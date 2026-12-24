@@ -57,6 +57,7 @@ from sessionorc.models import (
     stop_note,
 )
 from sessionorc.queue import TD_REF, card_entries, lift_ask_target, qid, repo_roots
+from sessionorc import spend as spend_mod
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
 from shiftlead import cardtext, feedback, flow3, layers, repoconfig, saved_prompts, teamrun, teams
@@ -1394,6 +1395,8 @@ def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None
             f["offer"] = f.get("billing") if f.get("billing") != "metered" else None
         if got.get("switched"):
             c["tree"] = login_tree(c, home, weights)
+            # + Add login's prices for a metered login: every model of the tool, its account being unread (TD-3822)
+            c["fills"] = price_fills(weights or {}, list(flow3.tool_families(str(c.get("adapter") or ""))))
             for acct in c["tree"]["accounts"]:  # its gauges as the read fills them (§4.2b *The gauge*)
                 acct["gauge"] = setmod.gauge_view(acct.get("gauges"), acct.get("billing"))
                 acct["gauge"]["each"] = ", ".join(
@@ -1401,6 +1404,35 @@ def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None
                     for lg in acct["logins"]
                 )
     return got
+
+
+def tools_shell_line(got: Mapping[str, Any], sid: str) -> dict[str, Any] | None:
+    """What a login's tools shell says over its terminal (design §4.5a *Focus: a login's tools shell*, TD-3822), from
+    the `tools` read: `{login, tool, signed, done, said}` — `signed` once the login reads signed in, `done` where nothing is
+    left to do on Tools. None for a session that is no login's tools shell, or whose login the read does not draw."""
+    if not naming.is_tools(sid):
+        return None
+    for c in got.get("tools") or []:
+        for lg in c.get("logins") or []:
+            if naming.tools_id(str(c.get("adapter")), str(lg.get("name"))) != sid:
+                continue
+            name, tool = str(lg.get("label") or lg.get("name")), str(c.get("label") or c.get("adapter"))
+            state = lg.get("state")
+            signed = state in ("signed_in", "limited", "name_account")
+            if not signed:
+                said = (
+                    "Press Enter in the terminal to run the command, then follow what it prints: open its link, and "
+                    "paste the code back here if the page gives you one. This line changes once you are signed in."
+                )
+            elif state == "name_account":
+                said = "Signed in. One step is left: on Tools, name the account this login is under."
+            elif lg.get("mismatch"):
+                said = "Signed in, but not as its account's other logins are. On Tools, name its account."
+            else:
+                said = "Signed in. There is nothing more to do in this terminal."
+            done = signed and state != "name_account" and not lg.get("mismatch")
+            return {"login": name, "tool": tool, "signed": signed, "done": done, "said": said}
+    return None
 
 
 def node_part(
@@ -3967,6 +3999,11 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if log := v.get("run_log"):
             there = v.get("host") == host_name() and await asyncio.to_thread(os.path.isfile, log)
             v["run_log_name"] = run_log_name(log, str(v.get("host") or ""), there)
+        # §4.5a *Focus: a login's tools shell* (TD-3822): what to press, then that it worked; the page asks again
+        tools_shell = None
+        if naming.is_tools(sid):
+            with contextlib.suppress(HTTPException):  # a read that fails draws no line: the terminal still works
+                tools_shell = tools_shell_line(await call("tools"), sid)
         # §4.5 *Saved prompts* (TD-3248): only the pinned rows' bodies go into the page, on an agent record alone
         pinned, saved_count = await asyncio.to_thread(saved_prompts.pinned) if v["agent"] else ([], 0)
         return templates.TemplateResponse(
@@ -3990,6 +4027,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 # composer; the count is the Saved tab's (TD-3249). Read here, never per delta
                 "pinned": pinned,
                 "saved_count": saved_count,
+                "tools_shell": tools_shell,
                 # §4.5a *Focus: copy on select* (TD-174): the person's, from `settings.yml`
                 "copy_on_select": uiconf.copy_on_select(),
                 # §4.5a *Focus composer* **the bar** (TD-500): folded to one bar under the terminal, or open
@@ -7155,6 +7193,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         body = await body_of(request)
         return await call("tools_install", tool=str(body.get("tool") or ""))
 
+    @app.get("/api/tools/shell/{sid}")
+    async def tools_shell(sid: str):
+        """§4.5a *Focus: a login's tools shell* (TD-3822): its line as the `tools` read has it now, which the host agent
+        refreshes every few seconds while the shell is open (§4.2b); empty where there is none."""
+        return tools_shell_line(await call("tools"), sid) or {}
+
     @app.post("/api/tools/login/{verb}")
     async def tools_login(verb: str, request: Request):
         """§4.5a *Tools page: a login* (TD-1974): a login's controls, each the person's own act (`mail.PERSON_ONLY`)
@@ -7194,26 +7238,51 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     @app.post("/api/tools/add")
     async def tools_add(request: Request):
-        """§4.5a *Tools page: + Add login*, *Add on a found row* (TD-1974): `{tool, name, path, account, billing}` →
-        `login_add` (`ao login add`), then, where a billing is chosen, `login_set` of it, whose refusal is a 400 naming
-        the login as added — or, where its tools shell opened, `billing_error` in the reply, so the page still goes to
-        its Focus; the person's own act — a `path` that is the tool's home is used, an empty or missing one made one,
-        and with none the adapter suggests the folder from the name; a login whose folder was made has its tools
-        shell opened for Sign in (`shell` in the reply), whose Focus the page then opens. On a node (`host`, TD-2768)
-        no shell opens."""
+        """§4.5a *Tools page: + Add login*, *Add on a found row* (TD-1974, TD-3822): `{tool, name, path, account,
+        billing, prices, amount, window}` → `login_add` with the billing and prices, a refusal of either adding nothing,
+        then, where an amount is given, `set_settings` of it as the account's reserve on that window; the person's own
+        act — a `path` that is the tool's home is used, an empty or missing one made one, and with none the adapter
+        suggests the folder from the name; a login whose folder was made has its tools shell opened for Sign in
+        (`shell` in the reply), whose Focus the page then opens. On a node (`host`, TD-2768) no shell opens, and the
+        billing and prices are `login_set` after the add, since an older node's `login_add` takes neither. What is
+        refused after the login was added is a 400 naming the login as added — or, where its tools shell opened,
+        `billing_error` in the reply, so the page still goes to its Focus."""
         body = await body_of(request)
         at = _on_node(body)
+        text = {k: str(body.get(k) or "").strip() for k in ("billing", "prices", "amount", "window")}
+        if text["billing"] != "metered" and (text["prices"] or text["amount"]):
+            raise HTTPException(400, "prices and an amount are a metered login's: choose metered billing")
+        writes = settings_writes({k: text[k] for k in ("billing", "prices") if text[k]}, None)
+        amount = text["amount"]
+        if amount:
+            if re.fullmatch(r"\d+(\.\d+)?", amount):
+                amount = f"${amount}"
+            if not (amount.startswith("$") or amount.endswith("tok")):
+                raise HTTPException(400, f"an amount is dollars ($20) or tokens (20M tok), not {amount!r}")
+            if amount.startswith("$") and not text["prices"]:
+                raise HTTPException(400, "an amount in dollars needs prices: with none, only tokens are counted")
+            if text["window"] not in spend_mod.LABELS:
+                raise HTTPException(400, f"an amount is for a {', '.join(spend_mod.LABELS)}")
         params = {k: str(body.get(k) or "").strip() or None for k in ("name", "path", "account")}
-        got = await call("login_add", tool=str(body.get("tool") or ""), **params, **at)
-        billing = str(body.get("billing") or "").strip()
-        if billing and isinstance(got, dict) and got.get("login"):  # the person's choice, written as Settings writes it
-            try:
-                await call("login_set", login=got["login"], key="billing", value=billing, **at)
-            except HTTPException as e:  # the login stands; its billing's refusal is drawn in place, as Settings'
-                words = f"{got['login']} was added, but its billing was not set: {e.detail}"
-                if (got.get("shell") or {}).get("id"):  # its Sign in shell opened: the page shows these, then goes
-                    return {**got, "billing_error": words}
-                raise HTTPException(e.status_code, words) from None
+        got = await call(
+            "login_add", tool=str(body.get("tool") or ""), **params, **({} if at else dict(writes)), **at
+        )
+        if not isinstance(got, dict) or not got.get("login"):
+            return got
+        what = "billing was"
+        try:
+            for k, v in writes if at else ():
+                what = "billing was" if k == "billing" else "prices were"
+                await call("login_set", login=got["login"], key=k, value=v, **at)
+            if amount:
+                what = "amount was"
+                account = str(got.get("account") or got["login"])
+                await call("set_settings", account=account, reserves={text["window"]: amount})
+        except HTTPException as e:  # the login stands; the refusal is drawn in place, as Settings'
+            words = f"{got['login']} was added, but its {what} not set: {e.detail}"
+            if (got.get("shell") or {}).get("id"):  # its Sign in shell opened: the page shows these, then goes
+                return {**got, "billing_error": words}
+            raise HTTPException(e.status_code, words) from None
         return got
 
     @app.post("/api/tools/account/label")
