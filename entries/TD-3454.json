@@ -2,19 +2,19 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3454",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T14:23:45Z",
+ "entered_at": "2026-12-24T14:26:31Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "55c3475eb3b2b5d81d61afaa71dd69adf44f1140",
+   "head": "853169ee27cdacffdf53a095ea644ac2cda758f4",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -404,6 +404,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T14:23:45Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 853169ee. 1 (build-changing): the bar cannot hold for a new model version, which is how models normally arrive. \u00a74.9b says 'a new version of a model is a new model' and a model builds only once a run of it holds, quoted by the PR or proposal that names it. But flows name a family (build-review flow.yml 'model: opus'), and built-in seats and their page store a family (\u00a74.9d The store). When a family moves to a new version, no file changes and nobody picks, so it builds untested and no session is told to run or quote anything. The design itself says a family 'runs whatever version is newest that day'. The synopsis ('a new version is a new model and gets a run of its own') and the question to Paul do not say this. Fix: either say who notices a new version and runs the set (and whether it builds meanwhile), or say plainly that a version arriving under a family name builds untested until someone runs it, in the design, synopsis and question. 2 (minor): TD-3884 sets 'regression = true' on cases 2 and 7, but neither the design nor TD-3883 says whether case 1, also a bug fix, sets it; two builders could differ, and the synopsis says a bug's fix comes with a test. State it for case 1. 3 (minor): the synopsis 'What it assumes' leaves out that the login's own CLAUDE.md, settings and hooks do not sway the result: \u00a74.9b applies them, puts them in no hash, and the first complete run of tool, model, brief and set counts whatever login made it.",
+   "by": "ao-shiftlead-first-read-td-3454",
+   "to": "design",
+   "head": "853169ee27cdacffdf53a095ea644ac2cda758f4",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T14:23:54Z",
+    "ended": "2026-12-24T14:26:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 882158,
+      "cache_write": 99976,
+      "input": 20,
+      "output": 12728,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6154
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 72,
+      "output": 56307,
+      "cache_read": 3414538,
+      "cache_write": 358624,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3392
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T14:26:31Z"
   }
  ],
  "intent": null,
