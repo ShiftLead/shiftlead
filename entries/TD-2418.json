@@ -2,17 +2,17 @@
  "id": "TD-2418",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2418",
+ "stage": "first-read",
+ "holder": null,
  "branch": "td-2418-builds",
  "pr": 6716,
- "entered_at": "2026-12-23T23:58:17Z",
+ "entered_at": "2026-12-24T01:17:25Z",
  "counts": {
-  "design:work-pushed": 1,
+  "design:work-pushed": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -337,6 +337,121 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T23:58:17Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-2418",
+   "to": "first-read",
+   "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
+   "run": {
+    "session": "ao-shiftlead-design-td-2418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T00:49:46Z",
+    "ended": "2026-12-24T01:17:25Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 1448910,
+      "cache_write": 108628,
+      "input": 30,
+      "output": 8912,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3371
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 44,
+      "output": 25408,
+      "cache_read": 2232952,
+      "cache_write": 139930,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6277
+      }
+     },
+     "claude-opus-5-5": {
+      "input": 432,
+      "output": 147931,
+      "cache_read": 40491175,
+      "cache_write": 385863,
+      "turns": 201,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.1455
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 56,
+      "output": 32469,
+      "cache_read": 5568928,
+      "cache_write": 266546,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8958
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 676,
+      "output": 240362,
+      "cache_read": 32500488,
+      "cache_write": 1354429,
+      "turns": 338,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.3228
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:17:25Z"
   }
  ],
  "intent": null,
