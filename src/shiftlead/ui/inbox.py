@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import functools
 import hashlib
+import html
 import json
 import pickle
 import re
@@ -71,7 +72,11 @@ from .common import (
     editor_file_link,
     ends_in,
     host_name,
+    not_answered,
+    passed_question,
+    routed_around,
     said_text,
+    short_date,
     stood,
     templates,
 )
@@ -3839,6 +3844,15 @@ def rail_kind(e: Mapping[str, Any]) -> str:
 
 
 def row_find(e: Mapping[str, Any], section: str = "") -> str:
+    """The row's find text (`_row_find`) and, beside it, every searched part of its words (`row_places`): a team, a
+    kind, a state row's own `find` among them, and the words its rows draw (§4.5 screen 12 *Filters*, TD-3760)."""
+    found = _row_find(e, section)
+    # only what it lacks: a part already in it finds nothing more, and the page carries these bytes
+    extra = [s.lower() for _, _, s in row_places(e, section)]
+    return " ".join([found, *dict.fromkeys(x for x in extra if x and x not in found)]).strip()
+
+
+def _row_find(e: Mapping[str, Any], section: str = "") -> str:
     """The row's whole visible text, lowercased once, which the find matches every word against
     (§4.5 screen 6 *Find*): a mail row's sender, team, kind, `about`, PR, text and subject; the rows
     the home builds carry their own (`find` on a state, alarm or board row) and their subject; a
@@ -3866,6 +3880,268 @@ def row_find(e: Mapping[str, Any], section: str = "") -> str:
         "your permissions: rules" if answered.get("answerer") == mail_mod.RULES else "",
     )
     return _with_subject(found, e)
+
+
+# -- a row's words by place (design §4.5 screen 12 *Filters*: *The find reads the card's page too*; TD-3498, built
+# by TD-3760) ----------------------------------------------------------------------------------------
+# The places of an item's words, as the Queue's card and its page draw them; `ui/cardfind.py` reads them card by card.
+QUESTION, ASKED, OTHERS, CONTEXT, FULL = "question", "asked", "others", "context", "full"
+
+_TAG = re.compile(r"<[^>]+>")
+
+
+@functools.lru_cache(maxsize=4096)
+def drawn_text(text: str) -> str:
+    """`text` as the closed markdown subset draws it, its tags off and its space folded; a long line kept once."""
+    return " ".join(html.unescape(_TAG.sub(" ", rendermod.render(text))).split())
+
+
+def _s(v: Any) -> str:
+    return str(v) if v not in (None, "") else ""
+
+
+def _words_of(v: Any) -> str:
+    return str(v.get("text") or "") if isinstance(v, Mapping) else _s(v)
+
+
+def _parts_words(e: Mapping[str, Any]) -> str:
+    """A row's sentence without its instants: an age is not searched."""
+    return "".join(p if isinstance(p, str) else str(p.get("lead") or "") for p in e.get("parts") or ())
+
+
+def row_places(e: Mapping[str, Any], section: str = "") -> list[tuple[str, str, str]]:
+    """A row's words as `(place, line, searched)`, `line` the whole line as it is drawn (what the *Matches* line
+    quotes) and `searched` the part of it the find reads: what a person, a session, the ledger, a board or the forge
+    wrote, whole, and of a line ShiftLead words itself only what it names (§4.5 screen 12's two tables). Made from the
+    row's fields, never from drawn markup, so no fixed wording is in a searched part; an item's foot is in none.
+    `e` is the row the Inbox builds (`want` the card's where it has one)."""
+    out: list[tuple[str, str, str]] = []
+
+    def add(place: str, line: Any, searched: Any = None) -> None:
+        line = _s(line)
+        searched = line if searched is None else _s(searched)
+        if searched.strip():
+            out.append((place, line or searched, searched))
+
+    def md_add(place: str, text: Any) -> None:
+        t = drawn_text(_s(text))
+        add(place, t)
+
+    def named(place: str, fmt: str, *names: Any) -> None:
+        if any(_s(n) for n in names):
+            add(place, fmt, " ".join(_s(n) for n in names))
+
+    def doing(v: Any) -> None:
+        if isinstance(v, Mapping) and v.get("text"):
+            add(QUESTION, f"doing: {v['text']}", v["text"])
+
+    def stuck(e: Mapping[str, Any]) -> None:
+        st = e.get("stuck")
+        for one in [st] if isinstance(st, Mapping) else []:
+            add(QUESTION, f"stuck: {one.get('text') or ''}", re.sub(r"^stuck \S+: ", "", _s(one.get("text"))))
+        for one in e.get("stuck_lines") or ():
+            if isinstance(one, Mapping):
+                add(QUESTION, f"stuck: {one.get('text') or ''}", re.sub(r"^stuck \S+: ", "", _s(one.get("text"))))
+
+    def answers(raw: Any, cs: Any, rec: Any, chosen: bool) -> None:
+        raw = [a for a in (raw if isinstance(raw, list) else []) if isinstance(a, str) and a.strip()]
+        cs = cs if isinstance(cs, list) and len(cs) == len(raw) else [""] * len(raw)
+        # the recommended answer's consequence is the card's own; with none, and on a Do item, each one is
+        own = rec if isinstance(rec, int) and e.get("want") != "do" and 0 <= rec < len(raw) else None
+        for i, (a, c) in enumerate(zip(raw, cs, strict=True)):
+            add(QUESTION, a)
+            if chosen and isinstance(c, str) and c.strip():
+                add(QUESTION if own is None or i == own else OTHERS, f"{a}: {c}", c)
+
+    def press(e: Mapping[str, Any]) -> None:
+        o = e.get("outcome") or {}
+        add(QUESTION, f"You answered “{e['answer_given']}”" if e.get("answer_given") else "", e.get("answer_given"))
+        if o.get("text"):
+            add(QUESTION, f"outcome: {o['text']}", o["text"])
+        if isinstance(was := e.get("was_blocked"), Mapping) and was.get("text"):
+            add(QUESTION, f"was blocked: {was['text']}", was["text"])
+
+    kind, date_words = e.get("row"), short_date(e.get("due"), True) if e.get("due") else ""
+    if kind == "ledger":
+        named(ASKED, f"held by {e.get('held')}", "" if e.get("with_you") else e.get("held"))
+        named(ASKED, f"with you in {e.get('with_you')}", e.get("with_you"))
+        if e.get("home") == "queue" and e.get("why") != "yours" and not e.get("with_you"):
+            named(ASKED, f"held until {e.get('until')}", e.get("until"))
+        named(ASKED, f"added {e.get('added')}", e.get("added"))
+        ans = e.get("answered") if isinstance(e.get("answered"), Mapping) else None
+        if ans:
+            named(ASKED, f"waits until {ans.get('until')}", ans.get("until"))
+            named(ASKED, f"waiting on {ans.get('name')}", ans.get("name"))
+        if e.get("ask"):
+            md_add(QUESTION, e["ask"])
+        else:
+            add(QUESTION, f"{e.get('id') or ''} {drawn_text(_s(e.get('title')))}")
+        add(ASKED, e.get("title"))
+        md_add(CONTEXT, e.get("detail"))
+        for q in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {q} closes", q)
+        if e.get("early_line"):
+            add(QUESTION, f"your answer acts {e['early_line']}", e["early_line"])
+        add(QUESTION, f"your answer: {e.get('applying_words')}", "")
+        if isinstance(app := e.get("applying"), Mapping):
+            named(QUESTION, f"you answered “{app.get('answer')}” — landing on {e.get('name')}", app.get("answer"))
+        if ans:
+            outcome = ans.get("outcome") or {}
+            words = " ".join(_s(x) for x in (ans.get("words"), ans.get("name"), _words_of(outcome), ans.get("until")))
+            add(QUESTION, words, " ".join(_s(x) for x in (ans.get("name"), _words_of(outcome), ans.get("until"))))
+            add(QUESTION, ans.get("words"), "")
+            named(QUESTION, f"carried to {', '.join(map(str, (ans.get('board') or {}).get('to') or ()))}",
+                  *((ans.get("board") or {}).get("to") or ()))  # fmt: skip
+        if not (ans or e.get("applying") or e.get("then_yours")):
+            answers(e.get("answers"), e.get("consequences"), None, True)
+    elif kind == "board":
+        add(ASKED, f"Due: {date_words}", date_words)
+        card = e.get("card") if isinstance(e.get("card"), Mapping) else None
+        if card:
+            md_add(QUESTION, card.get("sentence"))
+            md_add(QUESTION, card.get("leads"))
+            md_add(CONTEXT, card.get("context"))
+        elif e.get("lead") is not None:
+            md_add(QUESTION, e.get("lead"))
+            md_add(CONTEXT, e.get("rest"))
+        else:
+            add(QUESTION, e.get("body") or e.get("text"))
+        if e.get("key"):
+            add(CONTEXT, e.get("key"))
+        if e.get("detail"):
+            split = board_in_full(e["detail"])
+            md_add(CONTEXT, split["rest"])
+            md_add(FULL, split["full"])
+        for x in e.get("holds") or ():
+            named(QUESTION, f"holds {x.get('show')}", x.get("show"))
+        if isinstance(rel := e.get("releases"), Mapping):
+            for x in rel.get("ids") or ():
+                named(QUESTION, f"{rel.get('label')} releases {x.get('show')}", x.get("show"))
+        for r in e.get("replies") or ():
+            add(QUESTION, f"{r.get('by')}, {r.get('date')}: {drawn_text(_s(r.get('text')))}",
+                f"{r.get('by')} {r.get('date')} {drawn_text(_s(r.get('text')))}")  # fmt: skip
+        if isinstance(dec := e.get("decided"), Mapping):
+            add(QUESTION, f"decided: {dec.get('text')} · {dec.get('date')}",
+                " ".join(_s(dec.get(k)) for k in ("text", "date", "for")))  # fmt: skip
+        add(QUESTION, e.get("stale_line"))
+        if section == "waiting" or e.get("waiting_on"):
+            add(QUESTION, e.get("waiting_on"))
+        stuck(e)
+        if e.get("early_line"):
+            add(QUESTION, f"your answer acts {e['early_line']}", e["early_line"])
+        for q in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {q} closes", q)
+        for r in e.get("director_recommends") or ():
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+        if not (e.get("decided") or section == "waiting"):
+            answers(e.get("answers"), e.get("consequences"), None, True)
+    elif kind in ("red_pr", "fork_pr", "login_pr"):
+        add(ASKED, e.get("repo"), "")
+        state = said_text(e.get("state_parts") or []) or _s(e.get("state"))
+        if kind == "red_pr":
+            add(QUESTION, _parts_words(e) or e.get("text"))
+        elif kind == "fork_pr":
+            add(QUESTION, f"#{e.get('pr')}", f"#{e.get('pr')}")
+        else:
+            add(QUESTION, f"#{e.get('pr')} {e.get('whose')} — {state}", f"#{e.get('pr')} {e.get('whose')} {state}")
+        add(QUESTION, e.get("title"))
+        add(QUESTION, e.get("line"))
+    elif kind == "stuck":
+        add(ASKED, e.get("name"))
+        add(QUESTION, _parts_words(e) or e.get("text"),
+            re.sub(r"^stuck \S+: ", "", said_text(e.get("parts") or []) or _s(e.get("text"))))  # fmt: skip
+    elif kind == "trail":
+        add(ASKED, e.get("name"))
+        add(QUESTION, e.get("how"))
+        add(QUESTION, e.get("text"))
+    elif kind:  # a session's state row and the home's other rows
+        add(ASKED, e.get("name"))
+        add(ASKED, e.get("title"))
+        add(QUESTION, row_subject(e))
+        add(QUESTION, _parts_words(e) or e.get("text"))
+        add(QUESTION, _words_of(e.get("held")))
+        doing(e.get("doing"))
+        add(QUESTION, e.get("routed_to"))
+        stuck(e)
+    else:  # mail: an ask, a steer, a note, a handed entry, an answered or owed question
+        named(ASKED, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
+        named(ASKED, f"held by {e.get('holder_name')}", e.get("holder_name"))
+        pr = e.get("pr")
+        if isinstance(pr, int) and not isinstance(pr, bool):
+            add(ASKED, f"#{pr}")
+        named(ASKED, f"re {e.get('about')}", e.get("about"))
+        named(ASKED, f"reply to {e.get('reply_to')}", e.get("reply_to"))
+        if e.get("design_pr"):
+            add(ASKED, f"design #{e['design_pr']}", f"#{e['design_pr']}")
+        text, answered = _s(e.get("text")), e.get("answered") if isinstance(e.get("answered"), Mapping) else None
+        q = passed_question(e)
+        one = bool(q) or (not (e.get("routed") and not e.get("passed_up")) and rendermod.one_sentence(text))
+        # a one-sentence question is its own headline; a note's explicit subject is drawn beside its text
+        add(QUESTION, "" if one and (not e.get("subject") or e.get("kind") in ("ask", "steer")) else row_subject(e))
+        if q:
+            lead, rest = rendermod.paragraph_break(q) or (q, "")
+            md_add(QUESTION, lead)
+            md_add(CONTEXT, rest)
+        elif one:
+            lead, rest = rendermod.paragraph_break(text) or (text, "")
+            md_add(QUESTION, lead)
+            md_add(CONTEXT, rest)
+        else:
+            md_add(CONTEXT, text)
+        recommends = []
+        rec = e.get("recommend")
+        if isinstance(rec, Mapping) and rec.get("text"):
+            passes = [p["recommend"] for p in e.get("passes") or () if isinstance(p, Mapping) and p.get("recommend")]
+            names = e.get("passer_names") if isinstance(e.get("passer_names"), Mapping) else {}
+            for one in passes if len(passes) > 1 else [rec]:
+                who = names.get(_s(one.get("by"))) or e.get("passer_name") or one.get("by")
+                recommends.append((f"{who} recommends: {one.get('text')}", f"{who} {one.get('text')}"))
+        for line, searched in recommends:
+            add(CONTEXT if q else QUESTION, line, searched)
+        if q or (e.get("routed") and not e.get("passed_up")):
+            named(CONTEXT, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
+            if q:
+                md_add(CONTEXT, text)
+        if e.get("default"):
+            add(CONTEXT if q else QUESTION, f"unless you say otherwise: {e['default']}", e["default"])
+        if na := not_answered(e):
+            add(QUESTION, f"not answered by {na['name']}: {na['words']}", f"{na['name']} {na['words']}")
+        if around := routed_around(e):
+            add(QUESTION, around, re.sub(r"^routed around ", "", around))
+        add(QUESTION, e.get("holder_waits"), re.sub(r"^waits:? ", "", _s(e.get("holder_waits"))))
+        if isinstance(look := e.get("looked_by"), Mapping) and look.get("text"):
+            who = look.get("name") or look.get("seat") or ""
+            add(QUESTION, f"{who} read it: {look['text']}", f"{who} {look['text']}")
+        for r in e.get("director_recommends") or ():
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+        if e.get("early_line"):
+            add(QUESTION, f"your answer acts {e['early_line']}", e["early_line"])
+        for t in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {t} closes", t)
+        doing(e.get("asker_doing"))
+        doing(e.get("holder_doing"))
+        press(e)
+        stuck(e)
+        if answered:
+            named(ASKED, f"{e.get('asker_name') or answered.get('asker')} asked",
+                  e.get("asker_name") or answered.get("asker"))  # fmt: skip
+            md_add(QUESTION, answered.get("question"))
+            add(QUESTION, f"source: {answered.get('source')}", answered.get("source"))
+        shots = e.get("look_shots") or ()
+        for shot in shots:
+            add(QUESTION, shot.get("name") if isinstance(shot, Mapping) else shot)
+        if e.get("shows") == "recommend":
+            add(QUESTION, f"The director recommends: {text}", text)
+        if e.get("want") != "answered":
+            # an owed question's answers are drawn again as plain replies, with nothing beside them
+            owed = e.get("owes") or e.get("outcome")
+            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True)
+    return out
+
+
+def row_searched(e: Mapping[str, Any], section: str = "") -> str:
+    """Every searched part of a row, lowercased."""
+    return " ".join(s for _, _, s in row_places(e, section)).lower()
 
 
 def _with_subject(found: str, e: Mapping[str, Any]) -> str:

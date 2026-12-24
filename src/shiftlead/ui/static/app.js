@@ -8243,6 +8243,17 @@
     const n = $("#qfneedsn", top); if (n) n.textContent = String(k);
     return { bar, summary, words: w };
   };
+  // whether a find is one the server is asked for (§4.5 screen 12 *When it is asked*, TD-3760): a word that is an id or
+  // has three characters or more
+  AO.qAskable = (find) => String(find || "").split(/\s+/).filter(Boolean)
+    .some((w) => w.length >= 3 || AO.entryIds().isFindRef(AO.qWord(w)));
+  // the *Matches* line's words and pieces for a `where` (§4.5 screen 12 *Why a card is there*), `[[piece, marked], …]`;
+  // text, never markup
+  AO.qWhere = (where, find) => {
+    const words = String(find || "").split(/\s+/).filter(Boolean);
+    const more = where.more ? ` and ${where.more} more place${where.more === 1 ? "" : "s"}` : "";
+    return [[`Matches ${where.label}: `, false], ...AO.findSplit(where.text, words), [more, false]];
+  };
   AO.qFiltered = (picks) => !!(picks.filter || picks.team.length || picks.find.split(/\s+/).filter(Boolean).length);
   // `item`: {kind: "card" | "line" | "other", status, repos, find}; `teams`: a team's name → its repo, and a
   // name no team holds is a repo — a repo chip's pick (TD-1287)
@@ -8259,7 +8270,7 @@
     const words = picks.find.split(/\s+/).filter(Boolean).map(AO.qWord);
     const statusPick = !!picks.filter;
     if (item.kind === "other") return !(statusPick || !!repos || words.length > 0);
-    const byRepoFind = !(repos && !(item.repos || []).some((r) => repos.has(r)) && !(byDirector && item.director)) && words.every((w) => AO.qFinds(w, item.find || ""));
+    const byRepoFind = !(repos && !(item.repos || []).some((r) => repos.has(r)) && !(byDirector && item.director)) && (item.hit || words.every((w) => AO.qFinds(w, item.find || "")));
     if (item.kind === "line") return !statusPick && byRepoFind;
     let ok = byRepoFind;
     if (picks.filter === "needs-you") ok = ok && item.status === "needs you";
@@ -8810,15 +8821,86 @@
       return text;
     };
     // *Matches TD-n, <title>* on a card the find keeps only by an entry it does not draw (TD-3494)
-    const drawMatches = () => $$(".qgroup .qcard.tkt", lists).forEach((el) => {
-      const line = $(".qmatch", el);
-      if (!line) return;
-      const hits = AO.qMatched(AO.qEntries(el), el.dataset.lead, picks.find);
-      line.hidden = !hits.length;
-      line.textContent = hits.length ? `Matches ${hits[0].s || hits[0].q}, ${hits[0].t}${hits.length > 1 ? ` and ${hits.length - 1} more` : ""}` : "";
-    });
+    // a *Matches in <place>: …* line, its typed words marked: text nodes alone
+    const drawWhere = (line, where) => {
+      line.textContent = "";
+      AO.qWhere(where, picks.find).forEach(([piece, mark]) => {
+        if (!mark) { line.append(piece); return; }
+        const m = document.createElement("mark"); m.className = "findmark"; m.textContent = piece; line.append(m);
+      });
+    };
+    const drawMatches = () => {
+      $$(".qgroup .qcard.tkt", lists).forEach((el) => {
+        const line = $(".qmatch", el);
+        if (!line) return;
+        const where = hitOf("cards", el.dataset.card || "");
+        if (where && where.label) { line.hidden = false; drawWhere(line, where); return; }
+        const hits = AO.qMatched(AO.qEntries(el), el.dataset.lead, picks.find);
+        line.hidden = !hits.length;
+        line.textContent = hits.length ? `Matches ${hits[0].s || hits[0].q}, ${hits[0].t}${hits.length > 1 ? ` and ${hits.length - 1} more` : ""}` : "";
+      });
+      $$(".qdline", lists).forEach((el) => {
+        const where = hitOf("lines", el.dataset.key || "");
+        let line = $(".qmatch", el);
+        if (!(where && where.label)) { if (line) line.remove(); return; }
+        if (!line) { line = document.createElement("div"); line.className = "qmatch"; $(".qdhead", el).after(line); }
+        drawWhere(line, where);
+      });
+    };
+    // ---- the words of a card's page, asked of the server (§4.5 screen 12 *The find reads the card's page too*,
+    // TD-3760). `found` is the last answer, `{q, cards, lines}`; it only adds to what ids and titles show
+    let found = null, findFailed = false, findWait = null, findAbort = null, afterFind = null, waitY = null;
+    const answered = () => (found && found.q === picks.find ? found : null);
+    const hitOf = (map, key) => { const a = answered(); return a && Object.prototype.hasOwnProperty.call(a[map], key) ? a[map][key] : null; };
+    // the answer for these words is still to come: a landing and a scroll offset wait for it
+    const findOut = () => AO.qAskable(picks.find) && !answered() && !findFailed;
+    function findSaid() {
+      // made here and never sent: the page's bytes stay as they were
+      let fail = $("#qfindfail", box);
+      if (!fail && findFailed && filters) {
+        fail = document.createElement("div"); fail.className = "qnote"; fail.id = "qfindfail";
+        fail.textContent = "Only ids and titles were searched. Press Enter to try again.";
+        filters.appendChild(fail);
+      }
+      if (fail) fail.hidden = !findFailed;
+      const none = $("#qnone", lists);
+      if (none) none.textContent = findOut() ? "Looking in the cards’ pages…" : "no open card fits these picks";
+    }
+    async function askFind() {
+      clearTimeout(findWait); findWait = null;
+      if (findAbort) findAbort.abort();
+      findFailed = false;
+      const q = picks.find;
+      if (!AO.qAskable(q)) { findSaid(); return; }
+      const ctl = findAbort = new AbortController();
+      const bound = setTimeout(() => ctl.abort(), 10000);
+      findSaid();
+      let got = null;
+      try {
+        const res = await fetch(`/api/queue/find?${new URLSearchParams({ q })}`, { cache: "no-store", signal: ctl.signal });
+        if (res.ok) got = await res.json();
+      } catch (err) { got = null; }
+      clearTimeout(bound);
+      if (findAbort !== ctl) return;  // a later ask dropped this one
+      findAbort = null;
+      if (q !== picks.find) return;  // an older answer changes nothing
+      if (got && got.q === q) found = got; else findFailed = true;
+      apply();
+      const land = afterFind; afterFind = null;
+      if (land) land();
+    }
+    // 250 ms after the last key
+    function findLater() {
+      clearTimeout(findWait);
+      findFailed = false;
+      findWait = setTimeout(askFind, 250);
+    }
+    // a wheel, a touch, a press or a key made while the answer is out lets the landing go (a scroll with none of
+    // these before it is the browser's own)
+    ["wheel", "touchstart", "pointerdown", "keydown"].forEach((ev) =>
+      window.addEventListener(ev, () => { afterFind = null; waitY = null; }, { passive: true, capture: true }));
     const card = (el) => ({ kind: "card", status: el.dataset.status || "", director: el.dataset.director !== undefined,
-      repos: (el.dataset.repos || "").split(" ").filter(Boolean), find: cardFind(el) });
+      repos: (el.dataset.repos || "").split(" ").filter(Boolean), find: cardFind(el), hit: hitOf("cards", el.dataset.card || "") !== null });
     // ---- Up next's first thirty, Waiting's first ten and their stubs (§4.5 screen 12 *Up next* and *Waiting*: *Only
     // what is shown*, TD-3246, TD-3330) ----
     // a stubbed page draws each cut group's first cards and holds a stub for each of the rest (`#qcards`' `data-past`,
@@ -8878,7 +8960,8 @@
       AO.qStepsDraw(lists);  // the grouped steps count the lines the picks leave (TD-3497)
       // a find that passes a line under the grouped steps' *n more* opens it, to show what it found (TD-3497)
       if (picks.find) $$("details.qsteps-rest", lists).forEach((d) => { if (d.querySelector(".qstep:not(.qoff)")) d.open = true; });
-      $$(".qdline", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "line", repos: [el.dataset.repo || ""], find: el.dataset.find || "" }, picks, teams)));
+      $$(".qdline", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "line", repos: [el.dataset.repo || ""], find: el.dataset.find || "",
+        hit: hitOf("lines", el.dataset.key || "") !== null }, picks, teams)));
       $$(".qother", lists).forEach((el) => el.classList.toggle("qoff", !AO.qPass({ kind: "other" }, picks, teams)));
       // each group's share, *(n of m)* while anything is picked (§4.5 screen 12 *Groups*)
       const share = (el, shown) => { el.textContent = `(${filtered ? shown + " of " : ""}${el.dataset.of})`; };
@@ -8903,6 +8986,7 @@
       // no open card fits: no drawn card and no stub the picks pass is left (TD-3246)
       const none = $("#qnone", lists);
       if (none) none.hidden = !(filtered && !$(".qgroup .qcard:not(.qoff)", lists) && !pastOf().some((st) => !stubOff(st)));
+      findSaid();
       moreLine();
       const miss = $("#qfindmiss", lists); if (miss) miss.hidden = (miss.dataset.for || "") !== picks.find;
       if (filters) $$("a.qf[data-k]", filters).forEach((a) => {
@@ -8918,6 +9002,7 @@
     let keepRest = false;
     const restMark = (st) => { st = { ...(st || {}) }; if (!stubbed()) st.qrest = 1; else if (!keepRest) delete st.qrest; return st; };
     function setPicks(next, push) {
+      const was = picks.find;
       picks = next;
       const url = AO.qQuery(picks);
       if (url !== location.pathname + location.search) {
@@ -8925,6 +9010,7 @@
         else history.replaceState(restMark(history.state), "", url + location.hash);
       }
       if (stubbed()) readRest();  // a pick made in the browser reads Up next's rest once (TD-3246)
+      if (picks.find !== was) { afterFind = null; findLater(); }
       apply();
     }
     // an id the find names that no open card holds is asked of the server once, for the archive's line
@@ -8983,6 +9069,9 @@
     // returned: the caller lands nothing itself); a failed read still drops them (TD-3246)
     function hidden(el, keep, land) {
       if (!el.closest(".qoff")) return false;
+      // the find alone may hide a card its page's words are about to show: the chips and the switch pass it, so the
+      // landing waits for the answer, keeping the find where it names the card (TD-3760)
+      if (land && findOut() && findAlone(el)) { afterFind = () => { if (!hidden(el.isConnected ? el : document.body, keep, land)) land(); }; return true; }
       const drop = () => {
         picks = AO.qPicks(""); if (findbox) findbox.value = "";
         history.replaceState(restMark(history.state), "", `/queue${keep}${location.hash}`);
@@ -8991,6 +9080,14 @@
       if (stubbed() && land) { readRest().then(() => { drop(); land(); }); return true; }
       drop();
       return false;
+    }
+    // whether only the find hides `el`'s card or line: the chips and the switch pass it
+    function findAlone(el) {
+      const c = el.closest(".qcard, .qdline");
+      if (!c) return false;
+      const none = { ...picks, find: "" };
+      if (c.classList.contains("qdline")) return AO.qPass({ kind: "line", repos: [c.dataset.repo || ""], find: "" }, none, teams);
+      return AO.qPass(card(c), none, teams);
     }
     function reveal(el, ring) {
       const g = el.closest(".qgroup"); if (g && g.classList.contains("qgfolded")) toggleGroup(g, true);
@@ -9131,6 +9228,7 @@
       const was = AO.qQuery(picks);
       picks = AO.qPicks(location.search); if (findbox) findbox.value = picks.find;
       if (picks.filter || picks.team.length) remember(); else store.set("qpicks", "");
+      if (AO.qQuery(picks) !== was) { afterFind = null; if (!answered()) findLater(); }
       // a Back or Forward that changes the picks is a pick made in the browser and reads Up next's rest; one that moves
       // only the fragment (an in-page `#id` link's press among them) reads nothing here: `showHash` reads for a target
       // the stubs name, and for no other (TD-3246)
@@ -9147,7 +9245,9 @@
       });
       findbox.form.addEventListener("submit", (e) => {
         e.preventDefault(); clearTimeout(typing);
+        const again = findFailed;
         setPicks(typed(), false);
+        if (again) askFind();
         // on a stubbed Up next Enter waits for the rest before it decides; a failed read drops it (TD-3246)
         const decide = () => { if (AO.qRefs(AO.entryIds().upper(picks.find)).some((r) => !held(r))) reread(); };
         if (restRead) restRead.then((ok) => { if (ok) decide(); }); else if (!restFailed) decide();
@@ -9549,6 +9649,7 @@
         });
       passed = kept.length > 0;  // a kept node is not the reading's copy
       drawing = true;
+      if (picks.find) setTimeout(askFind, 0);  // the answer stands until this draw's own replaces it (TD-3760)
       kept.forEach((k) => k.node.remove());
       const opened = $$(".qdline .qdbody:not([hidden])", lists).map((el) => el.closest(".qdline").dataset.key);
       const menus = AO.openMenus(lists);
@@ -9744,6 +9845,11 @@
       AO.qSess.set(CARD_FROM, null);
       if (!(e.persisted || (nav && nav.type === "back_forward"))) return;
       const at = o && o.card ? o : null;
+      // a stored place only the find hides waits for the answer (TD-3760); a restored page holds its last one
+      if (!e.persisted && findOut()) {
+        const held = at && lists.querySelector(`.qgroup .qcard[data-card="${CSS.escape(at.card)}"]`);
+        if (held && held.classList.contains("qoff") && findAlone(held)) { afterFind = () => gate.ask({ whole: true, anchor: at, returned: true }); return; }
+      }
       // a stored ‹ Queue place a stub names: Up next's rest first, then that reading drawn whole on the place (TD-3246);
       // the read the return's `visibilitychange` asked becomes a patch, so whichever lands first it is the one whole draw
       if (at && stubbed() && stubNames(at.card, false)) {
@@ -9888,7 +9994,8 @@
       })();
     }
     window.addEventListener("pagehide", () => {  // the entry left keeps its `qrest` and its scroll offset
-      try { history.replaceState({ ...restMark(history.state), qy: window.scrollY }, ""); } catch (err) { /* nothing kept */ }
+      // left before the answer: the offset still waiting is written back, not where the page stands
+      try { history.replaceState({ ...restMark(history.state), qy: window.scrollY, ...(waitY === null ? {} : { qy: waitY }) }, ""); } catch (err) { /* nothing kept */ }
     });
     // the page as served is the first reading (TD-1761)
     readingHtml = servedHtml; reading = $("#qcounts", lists) ? parse(readingHtml) : null;
@@ -9903,7 +10010,16 @@
         if (o && o.card) drawWhole({ anchor: o }); else if (typeof st.qy === "number") window.scrollTo(0, st.qy);
       });
     } else history.replaceState(restMark(history.state), "");
+    // a Back or Forward load with a find the server is asked for, no `#<id>` and no stored place: the offset the entry
+    // holds is applied once the first answer is drawn, whatever the find hides (TD-3760)
+    const findNav = (((performance.getEntriesByType && performance.getEntriesByType("navigation")) || [])[0] || {}).type;
+    if (findNav === "back_forward" && !location.hash && findOut() && !(AO.qSess.get(CARD_FROM) || {}).card
+      && typeof (history.state || {}).qy === "number") {
+      waitY = history.state.qy;
+      afterFind = () => { if (waitY !== null && !findFailed) window.scrollTo(0, waitY); waitY = null; };
+    }
     apply();
+    if (picks.find) askFind();
     countedWith = countKey();
     wire();
     showHash();
