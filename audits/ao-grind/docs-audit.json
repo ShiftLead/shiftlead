@@ -7,10 +7,12 @@
   "reason": "TD-3911, TD-3912 filed; doc wording fixes in #6837"
  },
  "filing": 6839,
- "filing_head": "12acc2d5db6df320b281361de8de4866a3534cbc",
- "filing_merge": {
-  "since": "2026-12-24T18:21:47Z"
+ "filing_gate": {
+  "at": "2026-12-24T19:22:41Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "12acc2d5db6df320b281361de8de4866a3534cbc",
  "fix_pr": 6837,
  "handed": [
   {
