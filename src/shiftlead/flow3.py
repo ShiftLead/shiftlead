@@ -242,7 +242,9 @@ def _audits(
         if "touching" in a:
             every = str(a.get("every", ""))
             if every != NEVER and not every.endswith(" merged-pull-requests"):
-                bad.append(f"{name}: `touching:` stands only beside a count of merged pull requests (rule 10)")
+                bad.append(
+                    f"{name}: `touching:` stands only beside a count of merged pull requests or `never` (rule 10)"
+                )
             elif why := audit_globs.problem(a["touching"]):
                 bad.append(f"{name}: `touching:` {why} (rule 10)")
         if "batch" in a and (why := _batch_problem(a["batch"])) is not None:

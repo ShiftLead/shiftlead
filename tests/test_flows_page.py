@@ -389,3 +389,51 @@ def test_the_page_draws_an_audit_turned_off_and_a_repos_every(tmp_path):
     assert '<span class="flon"><b>never</b></span>' in html
     assert "<b>r</b> sets, in its .shiftlead.yml: every 180 days · touching taken off" in html
     assert "<b>s</b> sets, in its .shiftlead.yml: never starts" in html
+
+
+# The unit picker of an audit in a copy, driven through the page's own `change` handler: what each pick has checked.
+FLOWS_UNIT = r"""
+const fs = require("fs");
+const els = {};
+const el = (id) => els[id] || (els[id] = { id, innerHTML: "", textContent: "", hidden: false, dataset: {}, on: {},
+  addEventListener(t, f) { this.on[t] = f; } });
+const doc = { format: 3, name: "one", stages: [{ name: "Build", does: "build", model: "opus", takes: "any", "work-pushed": "merge" }],
+  audits: [{ name: "Docs audit", model: "opus", every: "10 merged-pull-requests", touching: ["src/**"], brief: "docs" }] };
+el("flowsdata").textContent = JSON.stringify({ in_use: true, flows: [{ name: "one", place: "own", version: "v1", text: "t", problems: [], info: [], doc }], models: ["opus"], briefs: {} });
+global.document = { getElementById: el };
+global.AO = { help: (key) => `help:${key}` };
+let checked;
+global.fetch = async (path, o) => {
+  if (path === "/api/flows/check") checked = JSON.parse(o.body).doc.audits[0];
+  return { ok: true, json: async () => ({ problems: [], info: [], text: "t" }) };
+};
+eval(fs.readFileSync(process.argv[2], "utf8"));
+const settle = () => new Promise((r) => setTimeout(r, 260));
+const pick = async (unit) => {
+  el("flowspage").on.change({ target: { closest: () => ({ dataset: { fl: "unit", ai: "0" }, value: unit, tagName: "SELECT" }) } });
+  await settle();
+  return [checked.every, checked.touching || null];
+};
+(async () => {
+  await settle();
+  const out = [await pick("never"), await pick("merged-pull-requests"), await pick("never"), await pick("days")];
+  console.log(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""  # noqa: E501
+
+
+def test_the_pages_unit_pick_writes_never_and_keeps_touching_and_a_time_clock_drops_it(tmp_path):
+    """TD-3644 (§4.5a *Flows page: Audits*): *never* is written whole and keeps `touching:`; hours or days take it
+    off, as rule 10 asks."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
+    probe = tmp_path / "unit.js"
+    probe.write_text(FLOWS_UNIT, encoding="utf-8")
+    js = app_mod.Path(app_mod.__file__).parent / "static" / "flows.js"
+    run = subprocess.run([node, str(probe), str(js)], capture_output=True, text=True, timeout=30)
+    assert run.returncode == 0, run.stderr
+    got = json.loads(run.stdout)
+    assert got[0] == ["never", ["src/**"]] and got[2] == ["never", ["src/**"]]
+    assert got[1] == ["1 merged-pull-requests", ["src/**"]]
+    assert got[3][1] is None and got[3][0].endswith(" days")

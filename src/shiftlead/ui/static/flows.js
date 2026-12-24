@@ -29,7 +29,7 @@
   const UNITS = [["merged-pull-requests", "merged pull requests"], ["hours", "hours"], ["days", "days"], ["never", "never"]];
   const clockOf = (every) => (every === "never" ? [every, "", "never"] : /^(\d+) (.+)$/.exec(String(every || "")) || [0, "", "days"]);
   const unitWord = (unit) => (UNITS.find((u) => u[0] === unit) || [0, unit])[1];
-  // an audit's `touching:` globs, comma-separated in one box, beside a count of merged pull requests alone (§4.5a
+  // an audit's `touching:` globs, comma-separated in one box, beside a count of merged pull requests or `never` (§4.5a
   // *Flows page: Audits*, §4.9c *An audit counts the merges that touch its paths*, TD-3037)
   const touchingOf = (a) => (Array.isArray(a.touching) ? a.touching.join(", ") : "");
   // an audit's `batch:`, `fixes:` and `coverage:`, set in the flow's file, as one read-only line under its row, each part
