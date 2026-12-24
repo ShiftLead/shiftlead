@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "second-read",
- "holder": null,
+ "holder": "ao-shiftlead-second-read-td-3498",
  "branch": "design-td-3498",
  "pr": 6671,
  "entered_at": "2026-12-24T01:32:00Z",
@@ -13,7 +13,7 @@
   "second-read:changes-wanted": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -704,7 +704,19 @@
     }
    }
   },
-  "ao-shiftlead-second-read-td-3498": {}
+  "ao-shiftlead-second-read-td-3498": {
+   "claude-fable-5-2": {
+    "input": 52,
+    "output": 24693,
+    "cache_read": 2894683,
+    "cache_write": 133552,
+    "turns": 26,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 3.7039
+    }
+   }
+  }
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
