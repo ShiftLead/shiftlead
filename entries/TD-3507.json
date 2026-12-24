@@ -2,18 +2,19 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3507",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-24T03:09:59Z",
+ "entered_at": "2026-12-24T03:14:35Z",
  "counts": {
   "design:work-pushed": 11,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "322e286e6ecc0d98661442e6c3aaf930cfbbb9d0",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "322e286e6ecc0d98661442e6c3aaf930cfbbb9d0",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -1150,6 +1156,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T03:09:59Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 322e286e6. Ready: the two points Paul sent back are answered in \u00a74.4b. At the move, what the person said on a board item goes onto an entry's question only where the item asks that question word for word, with the same answers, and was said after the gate was last added; anything else is an entry of its own and the entry's question stays asked (fixtures in TD-3594). The host agent's two full-inbox refusals and its wrap-up prompt name the ledger in a moved repo (TD-3623; agent_mail.py:2954 and models.py:842 are the texts today). Every heading and name \u00a74.4b cites exists at the head, the builds are filed with their blockers, the primer, glossary, history and \u00a74.5a rows are in the pull request, and the synopsis is 40 lines. 5 minor: (1) \u00a74.4b 'An entry with no number yet' still does not say whether the person may press its question or step; TD-3595 says it takes no press, while the record carries the file in the id's place. (2) For a repo with no shiftlead, \u00a74.4b gives 'ledger.py answer TD-n <label>' but a plain step has no label: say how Done (and Lift the hold) is given there. (3) migrate-body parts a second person's gate onto a new entry, and 'What the merge check asks' lists no road by which that gate may leave the first entry, so the gates row as written would refuse such a move's pull request; say it passes. (4) TD-3594 asks that person_pr_verdict pass 'the sweep as \u00a74.4b has it', but \u00a74.4b's list of what the one verdict passes does not name the sweep's writes (its lifts, its build entry for a broken check, a note's archive). (5) Synopsis, What it assumes: the first bullet is filler by the README's test, since nothing in the design changes if a repo cannot move; left out is that sessions will go on raising a one-line step as an entry as readily as a board line, and that you press Done on a last step, since what waits on its entry is held until you do.",
+   "by": "ao-shiftlead-second-read-td-3507",
+   "to": "fact-check",
+   "head": "322e286e6ecc0d98661442e6c3aaf930cfbbb9d0",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:10:15Z",
+    "ended": "2026-12-24T03:14:35Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1081636,
+      "cache_write": 125635,
+      "input": 24,
+      "output": 18666,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9733
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T03:14:35Z"
   }
  ],
  "intent": null,
