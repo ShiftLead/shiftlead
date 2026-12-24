@@ -5584,7 +5584,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             type_ = type_ if type_ in orgmod.ENTRY_TYPES else orgmod.ENTRY_TYPES[0]
             if kept is not None:  # an archived entry: neither the person's nor held by their decision
                 why_key = "card"
-            elif str(entry.get("owner") or "").lower() == ledger_mod.PERSON_OWNER:
+            elif ledger_mod.is_person_owner(entry.get("owner")):
                 why_key = "yours"
             elif ledger_mod.decided_by(entry, ledger_mod.PERSON_OWNER) or not card_id:
                 why_key = "decision"

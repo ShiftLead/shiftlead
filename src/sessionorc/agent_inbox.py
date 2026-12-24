@@ -1650,7 +1650,7 @@ class InboxMixin(OpsMixin):
                 if k in self._board_adding:
                     raise RpcError(f"{b} is already being decided")
             for q in qids:
-                if str((opens.get(q) or e).get("owner") or "").lower() == ledger_mod.PERSON_OWNER:
+                if ledger_mod.is_person_owner((opens.get(q) or e).get("owner")):
                     raise RpcError(f"{q.rpartition('#')[2]} is yours to do: its Done answers it")
             # among the press's own checks, before anything is written: a lifting reply is refused whole (TD-1926)
             self._refuse_waiting(qids, work)
@@ -1843,7 +1843,7 @@ class InboxMixin(OpsMixin):
         if e is None:
             raise RpcError(f"{id} is not an open entry of {name}'s ledger as the home last read it: reload the page")
         page = str(e.get("for_page") or "")
-        if road == "done" and str(e.get("owner") or "").lower() == ledger_mod.PERSON_OWNER and page == "for-you":
+        if road == "done" and ledger_mod.is_person_owner(e.get("owner")) and page == "for-you":
             raise RpcError(f"{id} is yours to do: its own Done says what was done")
         graph = self._graph()
         mine = mail.as_person(caller, graph)
