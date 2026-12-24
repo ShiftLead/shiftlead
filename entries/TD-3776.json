@@ -2,17 +2,17 @@
  "id": "TD-3776",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3776",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3776",
  "pr": 6801,
- "entered_at": "2026-12-24T10:58:39Z",
+ "entered_at": "2026-12-24T11:02:42Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "96bb6b555ec5950244074c24bac08d907bedda9e",
+   "head": "8298f4874bde22f9d7ef0266b2214767c4b22d26",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:58:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8298f4874. One build-changing finding, one minor. The entry's three faults are otherwise answered, and the claims about today's code that I checked hold. 1. build-changing. \u00a74.9c \"A question the home settles by itself is withdrawn\", bullet \"An intent not yet landed\": \"The home clears by the intent's mark, which finds something only where a crash came after the landing\". This is false for a Not clear rewrite (\u00a74.9c \"Not clear on a stage's question\"). Between the `rewritten` end and the tick's landing, the record holds the old question (`asked`, gate and item standing under the old mark) and an intent with a new mark that `replaces` it. If the pull request merges then, clearing by the intent's mark finds nothing, so the gate, its Ask and the item stay up: the fault the entry is about. An answer the person gave the old question meanwhile (\"The person may answer meanwhile\") is read \"under the intent's mark\", is not found, and gets no Log line and no note. The \"question being rewritten\" bullet says only to end the session and close the Not clear lines, and TD-3862's Fix and Done when do not name the mark either. Fix: say that where the intent `replaces` a mark, the old question (`asked`'s mark, map and parts) is the one cleared and whose answer is read, and add that case to TD-3862's Done when. 2. minor. A record the home has already moved to its parts with its question still up (waits `parts`, `asked` set: fault 3 as it happens today) is never withdrawn by this design: `stage_acts._merged` returns settled for `waits == \"parts\"`, and the withdrawal runs only at the wait write. The design and TD-3862 do not say what becomes of such records (TD-3863 does say it for records older than `merged`). I found none open in this repo's state branch; other repos not checked. Say that they are cleared by hand, or withdraw them too.",
+   "by": "ao-shiftlead-first-read-td-3776",
+   "to": "design",
+   "head": "8298f4874bde22f9d7ef0266b2214767c4b22d26",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3776",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:59:21Z",
+    "ended": "2026-12-24T11:02:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 715033,
+      "cache_write": 133360,
+      "input": 16,
+      "output": 16651,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7715
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 34796,
+      "cache_read": 1935864,
+      "cache_write": 275156,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6422
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T11:02:42Z"
   }
  ],
  "intent": null,
