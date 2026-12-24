@@ -66,8 +66,9 @@ def test_an_act_line_is_a_do_and_its_card_item_leads_with_its_task(tmp_path, mon
     # *context*: lazy on a card, its body the prefix, the rest of the line, the key and the sub-bullets
     assert 'data-fold="cb:board:' in html
     body = templates.get_template("fold_body.html").render(kind="boardcard", e=a)
-    assert "act 2026-10-26" in body and "The full text is in TD-1025." in body and "board:741e117b" in body
-    assert "agent-cadence#TD-151" in body and "the entry&#x27;s text is in TD-1025" in body
+    words = re.sub(r'<a class="reflink"[^>]*>(.*?)</a>', r"\1", body)  # its references are links (TD-2428)
+    assert "act 2026-10-26" in words and "The full text is in TD-1025." in words and "board:741e117b" in words
+    assert "agent-cadence#TD-151" in words and "the entry&#x27;s text is in TD-1025" in words
 
 
 def test_a_decide_line_on_the_same_card_stays_decide_and_the_card_counts_the_act_as_do(tmp_path, monkeypatch):
