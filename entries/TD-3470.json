@@ -2,18 +2,19 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3470",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-24T22:47:38Z",
+ "entered_at": "2026-12-24T22:50:50Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T22:47:38Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read 475fc059c. Three minor findings, none blocking. (1) The planned check passes anything the checker calls a warning: it reads the exit code, which is 0 on warnings alone, and auto mode never adds to the copy. At the basic level a name that may be unbound is a warning, so that kind of new mistake merges unrecorded; agent-cadence's design (its \u00a77) counts a warning and a note as an error, so each one added between TD-3892 and TD-3898 fails at the takeover. Design \u00a76 says 'an exit that is not 0 (a new error)' and should say this, or the config should fail on warnings. (2) Figures: 'the other recorded errors, about 400' in design \u00a76, the synopsis and the board item is 455 by the decision record's own table (978 less 523), 462 with the seven unreachable places; TD-3892's 'about 950 stand' is 978 to 985 by the same table. (3) The synopsis's What it assumes leaves out one the design makes: that agent-cadence's script, not yet built, will read the config and the record as they are, so the takeover changes neither file. Finding 1 shows it is not certain; pdm_build.py at the root is also neither under src nor excluded, and that script hands files by name. Checked and found true at the head: 134 type: ignore comments, 28 bases of the host agent (29 mixin classes, one through another), both TYPE_CHECKING uses and no no_type_check or pyright comment in src, the None counts' sum of 234, three in four (2,974 of 3,870), every entry the builds wait on, the precheck's place for the check, the primer's line, the history under both sections, and the synopsis's shape (38 lines, no code).",
+   "by": "ao-shiftlead-second-read-td-3470",
+   "to": "fact-check",
+   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T22:48:31Z",
+    "ended": "2026-12-24T22:50:50Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 475141,
+      "cache_write": 82581,
+      "input": 14,
+      "output": 4768,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6072
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T22:50:50Z"
   }
  ],
  "intent": null,
