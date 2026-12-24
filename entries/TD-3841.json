@@ -13,13 +13,51 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix both gaps": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "1220a9e904bf-2c9ea5fa809742db",
+  "ask": "Should the design close two gaps where the half-built pull request is missed, and be reviewed again?",
+  "context": "Read at ce7669f5c. Two build-changing findings, both in \u00a74.9c \"A design begun after a build starts clean\": in each, the home finds no pull request where the build has one. 1. A build's pull request that holds only ledger and board files is never matched. design-needs-changing writes no branch or pr on the record, so a build that found the fault before writing code, and did what the section tells it (\"push what is worth keeping to an open pull request, the entries and board items you filed included\"), is found only by Ways in's match. That match excludes a filing pull request (reports.filing, stage_work.may_be_work returns False; \u00a74.9e Work in flight, \"Never an entry's work\"). So the act closes nothing, lists nothing on set_aside, has no `filed`, and tells neither the design's session nor its reviews. The filing pull request then stays open and, after FILING_AFTER, is a work order for any lane to merge as it stands (\u00a74.4 A filing PR nobody holds is a work order), past the rule that the carrier leaves out archives and what is true only of the code, and able to collide with the home's own write of this entry's file. This is false against \"What the build filed is carried by the next session that writes\", the synopsis's \"are not lost\", and TD-3852's Done-when case of a build that filed an entry, a board item and a Log line. Say how the act finds this pull request (and add the case to Done when), or say that it is left to the filing rule and drop the claims. 2. A pull request the build opened just before ending is not yet in the reading. The repo's pull requests are read every REPOS_EVERY (300 s, agent_common.py) and `ao stage end` asks for no fresh read, while the section tells the build to push right before it ends. The act runs on a later tick; where the record names none and the rows do not hold it yet, the section's waits (\"held\", \"files or owner unread\") do not apply, since there is no row at all. The home then makes the entry a design, clears the mark and starts the session. A later reading matches the pull request, its number is not on set_aside, and reconcile's found-pr writes it on the design's record: the design is written on the half-built pull request, which is what the section exists to prevent. Require the act to read the forge afresh (or a reading taken after the move's write) before it concludes there is none, say that an unread or failed one leaves the mark, and add a test with a pull request the stored reading does not hold.",
+  "answers": {
+   "Fix both gaps \u2014 a session makes the design cover both missed cases, and it is reviewed again": {
+    "blocked": true
+   },
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "When building finds a design wrong, this sends the work back to design without asking you. The half-built pull request is closed first, so its code is never merged unreviewed.",
+   "rounds": [
+    "First read, 24 December: Cases around the Back to design button, pull requests closed by hand, entries never worked on, and the plain summary were missed.",
+    "First read, 24 December: A crash could lose the closed pull request's number, a later build could start on old files, and the summary overstated things.",
+    "First read, 24 December: A hand merge could be undone wrongly, filed questions could be lost, and another person's pull request could stall the work.",
+    "First read, 24 December: The home can miss a pull request holding only filings, or one opened moments earlier, so filings or half-built code could slip through."
+   ],
+   "open": "Two gaps. A pull request with only filed entries and questions is never found. One opened just before building stops is not yet visible when the home acts.",
+   "links": [
+    "[Pull request #6798](https://github.com/ShiftLead/shiftlead/pull/6798)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/ce7669f5c1ec9845e2bdde8dd06ac5cd3e4e33ac/docs/synopses/TD-3841.md)"
+   ],
+   "full": "Read at ce7669f5c. Two build-changing findings, both in \u00a74.9c \"A design begun after a build starts clean\": in each, the home finds no pull request where the build has one. 1. A build's pull request that holds only ledger and board files is never matched. design-needs-changing writes no branch or pr on the record, so a build that found the fault before writing code, and did what the section tells it (\"push what is worth keeping to an open pull request, the entries and board items you filed included\"), is found only by Ways in's match. That match excludes a filing pull request (reports.filing, stage_work.may_be_work returns False; \u00a74.9e Work in flight, \"Never an entry's work\"). So the act closes nothing, lists nothing on set_aside, has no `filed`, and tells neither the design's session nor its reviews. The filing pull request then stays open and, after FILING_AFTER, is a work order for any lane to merge as it stands (\u00a74.4 A filing PR nobody holds is a work order), past the rule that the carrier leaves out archives and what is true only of the code, and able to collide with the home's own write of this entry's file. This is false against \"What the build filed is carried by the next session that writes\", the synopsis's \"are not lost\", and TD-3852's Done-when case of a build that filed an entry, a board item and a Log line. Say how the act finds this pull request (and add the case to Done when), or say that it is left to the filing rule and drop the claims. 2. A pull request the build opened just before ending is not yet in the reading. The repo's pull requests are read every REPOS_EVERY (300 s, agent_common.py) and `ao stage end` asks for no fresh read, while the section tells the build to push right before it ends. The act runs on a later tick; where the record names none and the rows do not hold it yet, the section's waits (\"held\", \"files or owner unread\") do not apply, since there is no row at all. The home then makes the entry a design, clears the mark and starts the session. A later reading matches the pull request, its number is not on set_aside, and reconcile's found-pr writes it on the design's record: the design is written on the half-built pull request, which is what the section exists to prevent. Require the act to read the forge afresh (or a reading taken after the move's write) before it concludes there is none, say that an unread or failed one leaves the mark, and add a test with a pull request the stored reading does not hold.",
+   "recommend": "Fix both gaps",
+   "because": "Both gaps break what the design promises, one can merge half-built code, and each needs only a bounded change.",
+   "by": "ao-shiftlead-first-read-td-3841"
+  },
+  "at": "2026-12-24T10:42:04Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,41 +456,7 @@
    "at": "2026-12-24T10:42:04Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should the design close two gaps where the half-built pull request is missed, and be reviewed again?",
-  "context": "Read at ce7669f5c. Two build-changing findings, both in \u00a74.9c \"A design begun after a build starts clean\": in each, the home finds no pull request where the build has one. 1. A build's pull request that holds only ledger and board files is never matched. design-needs-changing writes no branch or pr on the record, so a build that found the fault before writing code, and did what the section tells it (\"push what is worth keeping to an open pull request, the entries and board items you filed included\"), is found only by Ways in's match. That match excludes a filing pull request (reports.filing, stage_work.may_be_work returns False; \u00a74.9e Work in flight, \"Never an entry's work\"). So the act closes nothing, lists nothing on set_aside, has no `filed`, and tells neither the design's session nor its reviews. The filing pull request then stays open and, after FILING_AFTER, is a work order for any lane to merge as it stands (\u00a74.4 A filing PR nobody holds is a work order), past the rule that the carrier leaves out archives and what is true only of the code, and able to collide with the home's own write of this entry's file. This is false against \"What the build filed is carried by the next session that writes\", the synopsis's \"are not lost\", and TD-3852's Done-when case of a build that filed an entry, a board item and a Log line. Say how the act finds this pull request (and add the case to Done when), or say that it is left to the filing rule and drop the claims. 2. A pull request the build opened just before ending is not yet in the reading. The repo's pull requests are read every REPOS_EVERY (300 s, agent_common.py) and `ao stage end` asks for no fresh read, while the section tells the build to push right before it ends. The act runs on a later tick; where the record names none and the rows do not hold it yet, the section's waits (\"held\", \"files or owner unread\") do not apply, since there is no row at all. The home then makes the entry a design, clears the mark and starts the session. A later reading matches the pull request, its number is not on set_aside, and reconcile's found-pr writes it on the design's record: the design is written on the half-built pull request, which is what the section exists to prevent. Require the act to read the forge afresh (or a reading taken after the move's write) before it concludes there is none, say that an unread or failed one leaves the mark, and add a test with a pull request the stored reading does not hold.",
-  "answers": {
-   "Fix both gaps \u2014 a session makes the design cover both missed cases, and it is reviewed again": {
-    "blocked": true
-   },
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "When building finds a design wrong, this sends the work back to design without asking you. The half-built pull request is closed first, so its code is never merged unreviewed.",
-   "rounds": [
-    "First read, 24 December: Cases around the Back to design button, pull requests closed by hand, entries never worked on, and the plain summary were missed.",
-    "First read, 24 December: A crash could lose the closed pull request's number, a later build could start on old files, and the summary overstated things.",
-    "First read, 24 December: A hand merge could be undone wrongly, filed questions could be lost, and another person's pull request could stall the work.",
-    "First read, 24 December: The home can miss a pull request holding only filings, or one opened moments earlier, so filings or half-built code could slip through."
-   ],
-   "open": "Two gaps. A pull request with only filed entries and questions is never found. One opened just before building stops is not yet visible when the home acts.",
-   "links": [
-    "[Pull request #6798](https://github.com/ShiftLead/shiftlead/pull/6798)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/ce7669f5c1ec9845e2bdde8dd06ac5cd3e4e33ac/docs/synopses/TD-3841.md)"
-   ],
-   "full": "Read at ce7669f5c. Two build-changing findings, both in \u00a74.9c \"A design begun after a build starts clean\": in each, the home finds no pull request where the build has one. 1. A build's pull request that holds only ledger and board files is never matched. design-needs-changing writes no branch or pr on the record, so a build that found the fault before writing code, and did what the section tells it (\"push what is worth keeping to an open pull request, the entries and board items you filed included\"), is found only by Ways in's match. That match excludes a filing pull request (reports.filing, stage_work.may_be_work returns False; \u00a74.9e Work in flight, \"Never an entry's work\"). So the act closes nothing, lists nothing on set_aside, has no `filed`, and tells neither the design's session nor its reviews. The filing pull request then stays open and, after FILING_AFTER, is a work order for any lane to merge as it stands (\u00a74.4 A filing PR nobody holds is a work order), past the rule that the carrier leaves out archives and what is true only of the code, and able to collide with the home's own write of this entry's file. This is false against \"What the build filed is carried by the next session that writes\", the synopsis's \"are not lost\", and TD-3852's Done-when case of a build that filed an entry, a board item and a Log line. Say how the act finds this pull request (and add the case to Done when), or say that it is left to the filing rule and drop the claims. 2. A pull request the build opened just before ending is not yet in the reading. The repo's pull requests are read every REPOS_EVERY (300 s, agent_common.py) and `ao stage end` asks for no fresh read, while the section tells the build to push right before it ends. The act runs on a later tick; where the record names none and the rows do not hold it yet, the section's waits (\"held\", \"files or owner unread\") do not apply, since there is no row at all. The home then makes the entry a design, clears the mark and starts the session. A later reading matches the pull request, its number is not on set_aside, and reconcile's found-pr writes it on the design's record: the design is written on the half-built pull request, which is what the section exists to prevent. Require the act to read the forge afresh (or a reading taken after the move's write) before it concludes there is none, say that an unread or failed one leaves the mark, and add a test with a pull request the stored reading does not hold.",
-   "recommend": "Fix both gaps",
-   "because": "Both gaps break what the design promises, one can merge half-built code, and each needs only a bounded change.",
-   "by": "ao-shiftlead-first-read-td-3841"
-  },
-  "at": "2026-12-24T10:42:04Z",
-  "nonce": "1220a9e904bf-2c9ea5fa809742db",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3841": {
