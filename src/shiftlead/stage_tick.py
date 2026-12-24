@@ -548,7 +548,7 @@ def notice_press(root: str | Path, key: str, action: str, reason: str = "") -> d
     store = StageStore(root)
     try:
         if action == "offer":
-            stage_notices.offer_again(store, key)
+            stage_notices.offer_again(store, key, lambda n: reports.pr_state_row(root, n))
         else:
             stage_notices.dismiss(store, key, reason)
     except stage_end.Refused as e:

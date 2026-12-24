@@ -27,6 +27,10 @@ def waiting(store, key=JOB, seat="unheld-pull-requests", reason=WHY, **kw):  # n
     store.put_job(stage_job.to_person(record, reason, "2026-11-25T10:00:00Z"), "to the person")
 
 
+def UNREAD(_pr):
+    raise AssertionError("a pull request's job reads no pull request")
+
+
 def read(store, rows=ROWS, orders=()):  # noqa: F811
     return stage_notices.notices(store.jobs(), store.audits(), rows=rows, orders=orders, docs={})
 
@@ -52,11 +56,38 @@ def test_a_board_answers_notice_goes_with_its_line(store):  # noqa: F811
 
 def test_a_second_stop_on_one_object_adds_no_second_notice(store):  # noqa: F811
     waiting(store)
-    stage_notices.offer_again(store, JOB)
+    stage_notices.offer_again(store, JOB, UNREAD)
     assert read(store) == [] and store.job(JOB)["waits"] is None and store.job(JOB)["offers"] == 0
     store.put_job(stage_job.to_person(store.job(JOB), "another reason"), "again")
     (got,) = read(store)
     assert (got["reason"], got["count"]) == ("another reason", 2)
+
+
+@pytest.mark.parametrize("state", ["closed", "merged"])
+def test_offer_again_after_a_closed_pull_request_leads_to_a_fresh_offer(store, state):  # noqa: F811
+    key = "board-1a2b3c4d"
+    record = put(store, key, "board-answers", pr=12, branch="old", stage="review", verdicts={"review": {"head": "h"}})
+    reach = stage_job_make.JobReach(lambda *a, **k: "s-2", lambda *a: None, lambda h: False)
+    named = {"seat": "board-answers", "obj": "1a2b3c4d", "team": "t", "opened_at": "x", "doc": FLOW}
+    gone = JobReading(own_pr="closed", may_start=True)
+    assert stage_job.choose(record, gone) == JobAct("reconcile", "pr-closed")
+    assert stage_job_make.make(store, key, stage_job.choose(record, gone), gone, reach, **named).made
+    assert [n["reason"] for n in read(store, orders=[ORDER])] == [stage_job_make.PR_CLOSED]
+    stage_notices.offer_again(store, key, lambda n: {"number": n, "state": state})
+    got = store.job(key)
+    assert (got["pr"], got["branch"], got["stage"], got["verdicts"]) == (None, None, None, {})
+    # with no pull request on the record the pass reads none, so `own_pr` is None
+    assert stage_job.choose(got, JobReading(may_start=True)) == JobAct("offer")
+
+
+def test_offer_again_keeps_an_open_pull_request_and_refuses_an_unread_one(store):  # noqa: F811
+    key = "board-1a2b3c4d"
+    waiting(store, key, "board-answers", pr=12, branch="mine")
+    with pytest.raises(Refused, match="could not be read"):
+        stage_notices.offer_again(store, key, lambda n: None)
+    assert store.job(key)["waits"] == "person"
+    stage_notices.offer_again(store, key, lambda n: {"number": n, "state": "open"})
+    assert (store.job(key)["waits"], store.job(key)["pr"], store.job(key)["branch"]) == (None, 12, "mine")
 
 
 def test_dismiss_stands_until_the_reason_changes(store):  # noqa: F811

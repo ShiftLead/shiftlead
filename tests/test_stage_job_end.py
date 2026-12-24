@@ -1,7 +1,7 @@
 """`ao stage end` from a built-in seat's job session (design §4.9d *How each one runs*, §4.7, TD-2053): `work-pushed`
 checked as a build stage's with no entry archived, the board line closed or the given pull request, the move the flow
 gives the stage that takes `other` entries, and `other`, a stage a job never goes to and a limit sending it to the
-person by the home's own board line."""
+person, its notice drawn from the record."""
 
 from __future__ import annotations
 

@@ -208,13 +208,32 @@ def _waiting(store: StageStore, key: str) -> tuple[Mapping[str, Any], str]:
     return record, _reason(record)
 
 
-def offer_again(store: StageStore, key: str) -> None:
-    """**Offer it again** (§4.5a): the job's wait and counts cleared, so it is offered afresh. A job's alone."""
+def _own_pr(record: Mapping[str, Any]) -> int | None:
+    """The pull request a board answer's job opened. A pull request's job's is its object, which it never lets go."""
+    pr = record.get("pr")
+    return pr if record.get("seat") == "board-answers" and isinstance(pr, int) else None
+
+
+def offer_again(store: StageStore, key: str, read_pr: Callable[[int], Mapping[str, Any] | None]) -> None:
+    """**Offer it again** (§4.5a): the job's wait and counts cleared, so it is offered afresh. A job's alone. A board
+    answer's job whose own pull request is no longer open lets go of it (`stage_job.let_go`): kept, the next pass would
+    send the job straight back. `read_pr` reads that pull request's row, with the lock let go; unread, the press is
+    refused."""
     if key.startswith(AUDIT_KEY):
         raise Refused("an audit's next run comes on its clock: there is nothing to offer again")
     with store.locked():
+        pr = _own_pr(_waiting(store, key)[0])
+    state = None
+    if pr is not None:
+        state = str((read_pr(pr) or {}).get("state") or "")
+        if not state:
+            raise Refused(f"pull request #{pr} could not be read: press again once the forge answers")
+    with store.locked():
         record, _ = _waiting(store, key)
-        store.put_job(stage_job.cleared(record), "the person offered it again")
+        if _own_pr(record) != pr:
+            raise Refused(f"{key} changed as you pressed: press again")
+        out = stage_job.cleared(record)
+        store.put_job(stage_job.let_go(out) if state not in (None, "open") else out, "the person offered it again")
 
 
 def dismiss(store: StageStore, key: str, reason: str) -> None:

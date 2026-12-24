@@ -1,6 +1,6 @@
 """`ao stage end` from an audit's session (design §4.9c *Audits start on a clock* and its outcome table, §4.7,
 TD-2053): `findings-filed` names entries whose ids the home gave the run's holder since the run started,
-`nothing-found` and `other` give a reason, `other` adds the home's plain board line, and the run record is written as
+`nothing-found` and `other` give a reason, `other` keeps why for the person's notice, and the run record is written as
 finished, its start and base standing."""
 
 from __future__ import annotations

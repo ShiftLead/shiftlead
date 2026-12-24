@@ -417,6 +417,12 @@ def cleared(record: Mapping[str, Any]) -> dict[str, Any]:
     return {**out, "waits": None, "offers": 0, "counts": {}, "moves": 0}
 
 
+def let_go(record: Mapping[str, Any]) -> dict[str, Any]:
+    """The record without its pull request, which is closed or merged: its branch, its stage in the flow and that
+    head's verdicts go with it, so the next session starts at the job's own stage with a branch of its own."""
+    return {**record, "branch": None, "pr": None, "flow": None, "stage": None, "verdicts": {}, "merging": None}
+
+
 def moved(record: Mapping[str, Any], team: str) -> dict[str, Any]:
     """Given to `team`: its branch and pull request kept, its counts dropped, to start again at a fresh job session."""
     return {**record, "team": team, "flow": None, "stage": None, "offers": 0, "counts": {}, "moves": 0}
