@@ -8964,15 +8964,6 @@
     }
     // an element on a card, opened and scrolled to: an entry's row or header by its id (`TD-n`, or
     // `<repo>#TD-n` where the page writes one bare), else an Inbox item drawn on a row by its id
-    // `onCard` for an address or a reference's press: a qualified id (`<repo>#TD-n`) takes the element its bare tail
-    // found only where that element's `data-qid`, always written qualified, is the id (§4.10 *A reference is drawn as
-    // a link*, TD-2428); a ticket card's data, a stub and a completed line are matched whole already
-    function onCardQualified(id) {
-      const el = onCard(id);
-      if (!el || !id.includes("#") || id.startsWith("loose:")) return el;
-      const tail = id.replace(/^.*#/, "");
-      return el.id === tail && el.dataset.qid !== id ? null : el;
-    }
     function onCard(id) {
       if (!id) return null;
       // a kept or a loose card by its own id first (TD-1468): `loose:other#TD-9` is no anchor, and its bare `TD-9`
@@ -8985,6 +8976,15 @@
         || $$(".qcard.tkt", box).find((c) => String(c.dataset.notes || "").split(" ").includes(id))
         || $$(".qcard.tkt, .qcard.qstep", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
       return el && box.contains(el) ? el : null;
+    }
+    // `onCard` for an address or a reference's press: a qualified id (`<repo>#TD-n`) takes the element its bare tail
+    // found only where that element's `data-qid`, always written qualified, is the id (§4.10 *A reference is drawn as
+    // a link*, TD-2428); a ticket card's data, a stub and a completed line are matched whole already
+    function onCardQualified(id) {
+      const el = onCard(id);
+      if (!el || !id.includes("#") || id.startsWith("loose:")) return el;
+      const tail = id.replace(/^.*#/, "");
+      return el.id === tail && el.dataset.qid !== id ? null : el;
     }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
     // in the browser (TD-829), so it is shown at once and the remembered picks stand

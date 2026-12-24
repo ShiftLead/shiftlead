@@ -4,7 +4,9 @@ forge table, the stamp of a mail entry's repo, and the rows that draw them."""
 
 from __future__ import annotations
 
+import asyncio
 import re
+import time
 
 import pytest
 
@@ -149,13 +151,43 @@ def test_the_cache_is_cleared_only_when_the_rows_differ():
 
 
 @pytest.mark.parametrize(
-    "lead", ["x" * 296 + " TD-5555", "y " * 148 + "shiftlead#1234 and more", "z" * 297 + "TD-12ab"]
+    "lead",
+    [
+        "x" * 296 + " TD-5555",
+        "y " * 148 + "shiftlead#1234 and more",
+        "z" * 297 + "TD-12ab",
+        # a `!` that is the 300th character is no sentence's stop, with a sentence end before it or none
+        "x" * 298 + " !34 is the merge request",
+        "A stop. " + "x" * 290 + " !34 is the merge request",
+        "x" * 293 + " tools!3 is the merge request",
+    ],
 )
-def test_fold_never_changes_what_is_read(lead):
+@pytest.mark.parametrize("repo", ["shiftlead", "tools"])
+def test_fold_never_changes_what_is_read(lead, repo):
     text = lead + " tail " * 10
     a, b = r.fold(text)
     assert b
-    assert refs(a) + refs(b) == refs(text)
+    assert refs(a, repo) + refs(b, repo) == refs(text, repo)
+
+
+@pytest.mark.parametrize(
+    "run,want",
+    [
+        ("#1/#2/TD-3 x", ["#1", "#2", "TD-3"]),
+        ("a/tools#1/tools#2", ["a/tools#1", "tools#2"]),
+        ("TD-1/ab/TD-2", ["TD-1"]),  # `ab/TD-2` is a path with an entry's name in it, and no reference ends before it
+        ("see https://x.io/a/#1/#2 #3", ["#3"]),
+    ],
+)
+def test_a_slash_admits_a_reference_only_where_one_ends(run, want):
+    assert [m.group(0) for m in r._matches(run)] == want
+
+
+def test_a_long_unbroken_path_is_read_in_linear_time():
+    run = "a/" * 50_000 + "-"
+    start = time.perf_counter()
+    assert r._matches(run) == []
+    assert time.perf_counter() - start < 1  # quadratic, this took minutes
 
 
 def test_the_forge_rows_from_a_repos_reading():
@@ -213,3 +245,64 @@ def test_a_board_and_a_ledger_rows_words_link_and_titles_do_not():
     assert got.count('class="reflink"') == 2
     ledger = {"name": "shiftlead", "detail": "after #5"}
     assert 'class="reflink"' in body.render(kind="ledger", e=ledger, origin="")
+
+
+# -- the routes: the home's reading fills the forge table, and each surface stamps the repo its mail is read by ----
+
+
+def test_the_routes_draw_forge_links_from_the_homes_reading(tmp_path, monkeypatch):
+    from test_ui_queue import client
+
+    r.set_forges(())  # the autouse fixture restores it: what is drawn below came from the reading alone
+    root = str(tmp_path / "shiftlead")
+    repos = {root: {"name": "shiftlead", "root": root, "remote": "git@github.com:ShiftLead/shiftlead.git"}}
+    fleet = [{"id": "s1", "name": "s1", "state": "working", "repo": root}]
+    entry = _mail("m-1", text="Merge #5?\n\nIt closes #6.")
+    reply = _mail("m-2", text="Yes, #7.", root="m-1", **{"from": "person", "to": ["s1"]})
+    home = {"repos_down": False}
+
+    class Fake:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def call(self, method, **kw):
+            if method == "repos":
+                if home["repos_down"]:
+                    raise RuntimeError("the node's link is down")
+                return repos
+            if method == "inbox":
+                return {"entries": [dict(entry)]}
+            if method == "thread":
+                return {"entries": [dict(entry), dict(reply)], "pruned": False}
+            return {"list": fleet, "host": {"name": "kmaster"}}.get(method, {})
+
+    c = client(monkeypatch, tmp_path, Fake)
+    pull = "https://github.com/ShiftLead/shiftlead/pull/"
+    for url in ("/api/sessions/s1/inbox", "/api/sessions/s1/inbox?sent=1"):
+        got = c.get(url).json()["entries"][0]
+        assert f'href="{pull}5"' in got["lead_html"] and f'href="{pull}6"' in got["rest_html"], url
+    assert f'href="{pull}6"' in c.get("/api/fold", params={"key": "m-1"}).text
+    page = c.get("/inbox/m-1").text
+    assert f'href="{pull}5"' in page and f'href="{pull}7"' in page  # its row, and its thread
+
+    home["repos_down"] = True  # a reading that fails leaves the table as it was
+    assert f'href="{pull}5"' in c.get("/api/sessions/s1/inbox").json()["entries"][0]["lead_html"]
+
+
+def test_a_read_of_the_roots_that_fails_keeps_the_forge_table():
+    from shiftlead.ui.app import Readings
+
+    held = r._forges
+
+    class Down:
+        async def repos(self):
+            raise RuntimeError("down")
+
+    assert asyncio.run(Readings.repo_roots(Down())) == {}  # type: ignore[arg-type]
+    assert r._forges == held

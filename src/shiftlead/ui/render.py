@@ -25,6 +25,7 @@ table (`set_forges`), never from a URL the text carried. Only where the caller p
 from __future__ import annotations
 
 import functools
+import itertools
 import re
 from collections.abc import Iterable
 from html import escape
@@ -77,15 +78,16 @@ def _link(text: str, url: str, origin: str | None) -> str | None:
 # -- references (§4.10 *A reference is drawn as a link*, TD-2428) ----------------------------------------------
 
 _REPO = r"[A-Za-z0-9][\w.-]*(?:/[\w.-]+)*"  # a name, or an origin path (a GitLab group's `group/sub/name`)
-# an entry (`TD-n`, `<repo>#TD-n`) or a number (`#n`, `!n`, `<repo>#n`), the leftmost match taken whole. Before it,
-# no word character and none of `- . # !`; a `/` is admitted here and kept only where a reference ends just before
-# it (`_read_run`: a lookbehind of a reference is of no fixed width)
-REFERENCE = re.compile(
-    r"(?<![\w.#!-])"
+# an entry (`TD-n`, `<repo>#TD-n`) or a number (`#n`, `!n`, `<repo>#n`), the leftmost match taken whole
+_FORM = (
     rf"(?:(?:(?P<erepo>{_REPO})#)?{entryid.linked_id()}|(?P<nrepo>{_REPO})?(?P<mark>[#!])(?P<num>\d+))"
-    r"(?![\w-]|\.\w)",
-    re.ASCII,
+    r"(?![\w-]|\.\w)"
 )
+# before it, no word character and none of `- . # ! /`. A `/` is admitted only where a reference ends just before it,
+# which `_matches` reads by `_CHAINED` from there (a lookbehind of a reference is of no fixed width). Refusing it here
+# also keeps a long path's time linear: no start stands inside a run of the name's characters (TD-2428)
+REFERENCE = re.compile(r"(?<![\w.#!/-])" + _FORM, re.ASCII)
+_CHAINED = re.compile(_FORM, re.ASCII)  # tried only at the character after such a `/`
 _URL = re.compile(r"https?://\S+")  # a bare URL: no reference inside it, its trailing stop or bracket left out
 _URL_TRAIL = ".,;:!?)]"
 
@@ -152,13 +154,13 @@ def _matches(run: str) -> list[re.Match[str]]:
         return []
     urls = [(u.start(), u.start() + len(u.group(0).rstrip(_URL_TRAIL))) for u in _URL.finditer(run)]
     out: list[re.Match[str]] = []
-    for m in REFERENCE.finditer(run):
-        s = m.start()
-        if any(a <= s < b for a, b in urls):
+    for first in REFERENCE.finditer(run):
+        m: re.Match[str] | None = first
+        if any(a <= first.start() < b for a, b in urls):
             continue
-        if s and run[s - 1] == "/" and not (out and out[-1].end() == s - 1):
-            continue
-        out.append(m)
+        while m:
+            out.append(m)
+            m = _CHAINED.match(run, m.end() + 1) if run.startswith("/", m.end()) else None
     return out
 
 
@@ -388,7 +390,8 @@ def fold(text: str) -> tuple[str, str]:
     t = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if len(t) <= FOLD_CHARS:
         return t, ""
-    ends = [m.end() for m in _SENTENCE_END.finditer(t, 0, FOLD_CHARS)]
+    # searched over the whole text: bounded by `endpos`, `$` would take a `!` at the limit for a stop (`tools!34`)
+    ends = [m.end() for m in itertools.takewhile(lambda m: m.end() <= FOLD_CHARS, _SENTENCE_END.finditer(t))]
     cut = ends[-1] if ends else _clear_of_references(t, FOLD_CHARS)
     return t[:cut].rstrip(), t[cut:].strip()
 
