@@ -117,7 +117,9 @@ class ShapeMixin:
             for m in got["members"]:
                 counts[str(m["id"])] = counts.get(str(m["id"]), 0) + len(m["ids"])
             for kind in set(shape_mod.LANE_KIND.values()):
-                ids.setdefault(kind, []).extend(f"{root}:{i}" for i in got.get(kind) or () if i not in held)
+                # a work order is a build too, in no kind (§4.4 *A work order is counted apart*)
+                got_ids = [*(got.get(kind) or ()), *(got.get("orders") or () if kind == "pickable" else ())]
+                ids.setdefault(kind, []).extend(f"{root}:{i}" for i in got_ids if i not in held)
         members = []
         for r in live:
             st = None if r is manager else shape_mod.stage_of(r, stages)

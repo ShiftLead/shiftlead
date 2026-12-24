@@ -143,7 +143,7 @@ class ScaleMixin:
             if got is None:
                 continue
             # a pickable entry (§6 rule 14): a design or a live check the lane's words also take is not a worker's fill
-            out |= {str(i) for i in got.get("pickable") or () if i not in held}
+            out |= {str(i) for i in [*(got.get("pickable") or ()), *(got.get("orders") or ())] if i not in held}
         return out
 
     def _scale_short(self, members: list[Session], now: datetime) -> bool:

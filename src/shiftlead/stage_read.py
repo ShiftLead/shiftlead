@@ -299,15 +299,13 @@ def nothing_to_read_on(
 
 
 def pickable_on(entry: dict[str, Any], team: str) -> bool:
-    """`Reading.pickable` of an entry from the repo's reading, for `team`: what a lane of that team would take by §6
-    rule 6's one test, of a kind a flow has a way in for, whose `Owner:` is neither the person nor the anchor. A live
-    check whose gates have lifted is taken as a lane takes it, by the stage for `other`; a work order is no entry."""
-    kind = str(entry.get("kind") or "")
-    if entry.get("work_order") or kind not in ("", "build", "live-check", "design-first"):
+    """`Reading.pickable` of an entry from the repo's reading, for `team`: one nothing keeps a session from
+    (`ledger.classify`, §4.4 *Whether a session can take an entry is one answer*, TD-3417), of this team where it
+    names one (`ledger.team_allows`). A live check whose gates have lifted is taken by the stage for `other`; a work
+    order is no entry."""
+    if entry.get("work_order"):
         return False
-    if ledger.is_person_owner(entry.get("owner")) or str(entry.get("owner") or "").lower() == "anchor":
-        return False
-    return ledger.lane_matches(["design-first" if kind == "design-first" else "free-pick"], entry, team)
+    return not ledger.classify(entry)["held"] and ledger.team_allows(entry, team)
 
 
 def held_on(prs: Iterable[dict[str, Any]], records: Iterable[Any]) -> frozenset[int]:

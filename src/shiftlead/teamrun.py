@@ -776,17 +776,6 @@ def repos_via(call: Call) -> orgmod.ReposOf:
 NOTHING_TO_PICK = "nothing to pick: every lane is empty, so the team will wind down as soon as it starts"
 # Stop now after the cut-over (§4.9d *Start and Wind down*): `ao team stop --now` and the page refuse it alike
 NO_STOP_NOW = "after the switch-over Wind down ends no session: a stop time is the harder stop"
-# the page's kinds in the kind bar's order, each in its word (§4.4 *Repo facts*; `ui.repo.LEDGER_LISTS`,
-# written out since the page imports this module): how a lane's count reads by kind before a start
-LANE_WORDS = (
-    ("pickable", "pickable"),
-    ("design", "design"),
-    ("for-you", "for you"),
-    ("live-check", "live check"),
-    ("blocked", "blocked"),
-    ("evaluation", "evaluation"),
-    ("other", "other"),
-)
 
 
 def _lane_count(role: str, got: dict[str, Any]) -> str:
@@ -795,7 +784,7 @@ def _lane_count(role: str, got: dict[str, Any]) -> str:
     count = (
         "ledger unreadable"
         if n is None
-        else ", ".join(f"{by_kind[k]} {w}" for k, w in LANE_WORDS if by_kind.get(k))
+        else ", ".join(f"{by_kind[k]} {w}" for k, w in ledger_mod.KIND_LABELS if by_kind.get(k))
         if n
         else "0"
     )
@@ -807,7 +796,8 @@ def lanes(call: Call, org: orgmod.Org, name: str, host: str, *, no_lane: bool = 
     lanes hold, before the start*; TD-262, built by TD-265; TD-558, built by TD-563): the manager's where
     its role carries one and each member role's once — the lanes the team's records carry once it runs
     — each read against its checkout's ledger as rules 6 and 8 read it (`ledger.lane_matches` over the
-    home's `repos` reading, whatever the entry's page kind) and said by the page's kinds: *grinder: 3
+    home's `repos` reading), an entry counted only where nothing holds it and worded by what it counts
+    under (`ledger.classify`, §4.4 *Whether a session can take an entry is one answer*): *grinder: 3
     pickable, 1 live check · designer: 0*. Returns `{line, empty, roles}`, `roles` as `{role: {n,
     by_kind}}` — `n` None for a ledger that cannot be read, which is *unknown*, never empty — and `ids`,
     the distinct ids every lane read matched, each once (a team with no record says *its lanes hold n
@@ -842,8 +832,15 @@ def lanes(call: Call, org: orgmod.Org, name: str, host: str, *, no_lane: bool = 
         if isinstance(entries, list) and seams_mod.unserved(reading):
             roles[x.role] = {"n": 0, "by_kind": {}}  # an unserved repo's lanes read empty (§5, TD-1011)
         elif isinstance(entries, list):
-            mine = [e for e in entries if isinstance(e, dict) and ledger_mod.lane_matches(x.lane, e, name)]
-            by_kind = {k: sum(1 for e in mine if (e.get("for_page") or "other") == k) for k, _ in LANE_WORDS}
+            mine = [
+                e
+                for e in entries
+                if isinstance(e, dict)
+                and not ledger_mod.classify(e)["held"]
+                and ledger_mod.lane_matches(x.lane, e, name)
+            ]
+            got_counts = [ledger_mod.classify(e)["counts"] for e in mine]
+            by_kind = {k: got_counts.count(k) for k, _ in ledger_mod.KIND_LABELS}
             roles[x.role] = {"n": len(mine), "by_kind": by_kind}
             ids.update((str(e.get("id")), None) for e in mine if e.get("id"))
         else:
@@ -1817,37 +1814,15 @@ def waits_tally(ids: Collection[str], entries: Mapping[str, Mapping[str, Any]]) 
     return ", ".join(parts)
 
 
-def lane_kinds(r: Mapping[str, Any] | None) -> dict[str, Any]:
-    """The ledger's counts by the page's kind, a work order — a decided line (§4.5a *Repo page:
-    decided lines*, TD-384) or a red PR nobody holds (TD-613) — counted *pickable*, as the lanes take
-    them; never in the priorities, which are the ledger's alone. An entry the home's settle clock
-    withholds (`settling`, §4.4 *What settling withholds*, TD-710), and one whose wait stands
-    (`waiting`, §4.4 *An entry says what it waits for*, TD-716), is not counted pickable, as `ao repo`
-    counts it; its page kind is unchanged. One marked `no_lane` is subtracted only where it is not marked: the
-    home's mark moved it to `no-lane` already (§4.4 *An entry no lane takes is marked*, TD-1573)."""
-    led = (r or {}).get("ledger") or {}
-    kinds = dict(led.get("by_kind") or {})
-    withheld = sum(
-        1
-        for e in led.get("entries") or ()
-        if isinstance(e, dict)
-        and e.get("for_page") == "pickable"
-        and (e.get("settling") or e.get("waiting"))
-        and not e.get("no_lane")  # a marked one has left *pickable*'s count already (TD-1573)
-    )
-    if n := len(work_orders(r)) + len(pr_orders(r)) - withheld:
-        kinds["pickable"] = max(0, int(kinds.get("pickable") or 0) + n)
-    return kinds
-
-
 def repo_lanes(
     entries: list[dict[str, Any]] | None, root: str | Path, sessions: list[dict[str, Any]]
 ) -> dict[str, dict[str, Any]]:
     """Each team servicing a repo, and what its lanes take of the repo's open entries (design §4.4
     *In a team's lanes*, TD-361): `ledger_mod.in_lanes` over the team's records in the repo — live or
     ended, never one resumed as another — with what a live record of the repo holds claimed. A team
-    whose records carry no lane, and a repo whose ledger was not read, give nothing."""
-    if entries is None:
+    whose records carry no lane, and a repo whose ledger was not read, give nothing; nor does any team after
+    the cut-over (§4.9e), where no lane exists and a stage's record names its one entry as its lane."""
+    if entries is None or teamstore.first_shape_off():
         return {}
     mine = in_repo(sessions, root)
     held = {

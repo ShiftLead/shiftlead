@@ -125,22 +125,12 @@ def entry_hand(servicing: list[dict[str, str]], records: Mapping[str, dict[str, 
 
 # -- the Repo page (design §4.5 screen 11, TD-176 slice 5) -------------------------------------------
 
-# the page's seven kinds and *no lane*, each a list with its `#debt-<key>` anchor (§4.5 screen 11, §4.4, TD-418)
-LEDGER_LISTS = (
-    ("pickable", "pickable"),
-    ("design", "design"),
-    ("for-you", "for you"),
-    ("live-check", "live check"),
-    # an entry the home marks `no_lane` leaves its kind's list for this one (§4.5 screen 11, TD-1573, built by TD-1687)
-    ("no-lane", "no lane"),
-    ("blocked", "blocked"),
-    ("evaluation", "evaluation"),
-    ("other", "other"),
-)
-# each kind's row flag (§4.4 *Repo facts*), the words `ledger.flags` uses: an *other* row fits no page
-# kind, and an *evaluation* row is in no lane since the anchor seat retired (§4.9b *No anchor seat*, TD-757)
-LEDGER_FLAG = ledger.NO_KIND
-LEDGER_FLAGS = {"other": ledger.NO_KIND, "evaluation": ledger.NO_LANE}
+# the page's seven kinds and *no lane*, each a list with its `#debt-<key>` anchor (§4.5 screen 11, §4.4, TD-418): an
+# entry the home marks `no_lane` leaves its kind's list for that one (TD-1573, built by TD-1687)
+LEDGER_LISTS = ledger.KIND_LABELS
+# an *other* or *evaluation* row's flag is why nothing takes it (`ledger.classify`, §4.4 *Repo facts*): an *other*
+# row fits no lane, and an *evaluation* row is in none since the anchor seat retired (§4.9b *No anchor seat*, TD-757)
+FLAGGED = ("other", "evaluation")
 LEDGER_FOLD = 4  # a list folds past this many rows, with *+n more*
 PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
 LOCAL_ID = entryid.ID_RE  # a `blocked_by` item that is a local id, not a decision or `<repo>#` item
@@ -468,7 +458,7 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
                     "wait_line": teamrun.wait_line(e),
                     # ids and decisions alone: the waits mark says the gate (§4.5a *Repo page: waits mark*, TD-1395)
                     "blocked_by": [b for b in e.get("blocked_by") or [] if not ledger.is_gate(str(b))],
-                    **({"flag": LEDGER_FLAGS[key]} if key in LEDGER_FLAGS else {}),
+                    **({"flag": ledger.classify(e)["why"]} if key in FLAGGED else {}),
                     # a marked row's flag is its own why, never a kind's word (TD-1573): the fold draws it
                     **(
                         {"flag": str(e["no_lane"].get("why") or "no lane takes it")}
@@ -517,7 +507,7 @@ def ledger_pass(
         {
             **e,
             "held": held.get(e["id"], ""),
-            "pickable_by": [t for t, got in (lanes or {}).items() if e["id"] in (got.get("pickable") or ())]
+            "pickable_by": [t for t, got in (lanes or {}).items() if e["id"] in (got.get("orders") or ())]
             if known
             else None,
             **({"for_name": (names or {}).get(str(e["for"])) or str(e["for"])} if e.get("for") else {}),

@@ -11,7 +11,7 @@ import subprocess
 import pytest
 
 from sessionorc import ledger
-from sessionorc.ledger import LiveReader, built, entries, kind_of, lane_matches
+from sessionorc.ledger import LiveReader, built, classify, entries, lane_matches
 
 
 def _git(root, *args: str) -> str:
@@ -57,7 +57,7 @@ def test_a_live_check_reads_live_only_when_every_build_named_is_live_and_the_rea
 
     yes = one("live-check #5 #6")
     assert yes["kind"] == "live-check" and yes["built"] == [5, 6] and yes["live"] == "yes"
-    assert lane_matches(["free-pick"], yes) and kind_of(yes) == "live-check"  # its own kind (TD-418)
+    assert lane_matches(["free-pick"], yes) and classify(yes)["page"] == "live-check"  # its own kind (TD-418)
     assert lane_matches(["free-pick", "owner:grinder"], yes)
     assert not lane_matches(["free-pick", "owner:grinder"], one("live-check #5", owner="anchor")), "the owner narrows"
     assert not lane_matches(["design-first"], yes)
@@ -68,10 +68,11 @@ def test_a_live_check_reads_live_only_when_every_build_named_is_live_and_the_rea
         one("live-check #5", with_live=None),  # no reading
     ):
         # the reading is words: an ungated live check is the lane's whatever it reads (§4.9b, TD-1452)
-        assert no["live"] == "no" and lane_matches(["free-pick"], no) and kind_of(no) == "live-check"
+        assert no["live"] == "no" and lane_matches(["free-pick"], no) and classify(no)["page"] == "live-check"
     for gated in (one("live-check #5 #7", gate=True), one("live-check #5 #6", gate=True)):
         # its gate alone holds it, live or not
-        assert gated["pickable"] == "no" and not lane_matches(["free-pick"], gated) and kind_of(gated) == "live-check"
+        assert gated["pickable"] == "no"
+        assert not lane_matches(["free-pick"], gated) and classify(gated)["page"] == "live-check"
     (b,) = entries(_ledger("build"), live=live)
     assert "live" not in b and "built" not in b and lane_matches(["free-pick"], b), "a build is as it was"
 
