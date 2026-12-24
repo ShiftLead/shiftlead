@@ -5,22 +5,27 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-job-board-25b2fc2",
+ "holder": null,
  "branch": "job-board-25b2fc2d",
  "pr": 6780,
- "entered_at": "2026-12-24T05:36:23Z",
+ "entered_at": "2026-12-24T05:37:39Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "592c28468b50fad7dc940540ed0301ff40d8286a",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "592c28468b50fad7dc940540ed0301ff40d8286a",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -42,7 +47,21 @@
    "to": "protected-read",
    "head": "592c28468b50fad7dc940540ed0301ff40d8286a",
    "at": "2026-12-24T05:36:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-protected-read-job-board-25b2fc2",
+   "to": "merge",
+   "head": "592c28468b50fad7dc940540ed0301ff40d8286a",
+   "at": "2026-12-24T05:37:39Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "592c28468b50fad7dc940540ed0301ff40d8286a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
