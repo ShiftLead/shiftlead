@@ -2,19 +2,20 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3470",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-24T22:50:50Z",
+ "entered_at": "2026-12-24T22:58:36Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -457,6 +463,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T22:50:50Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read 475fc059c. 1 (build-changing): the plan does not read every value that may be None. TD-3894 to TD-3897 take only the record's reportOptional* errors, and are done when none is left. basedpyright 1.40.2 at the head (ignores honoured, no shared base, no helper) also reports about 130 errors under reportArgumentType (124), reportReturnType (5) and reportAssignmentType (2) whose message says a None is not assignable, e.g. src/shiftlead/org.py:731 (Path | None passed as a path) and src/sessionorc/promote.py:821 (Any | None passed to killpg). No build reads them, so design \u00a76 'The values that may be None are all read' and TD-3470's Done when would not hold. The 'may be None' counts (496, 509, 234) appear to be reportOptional* alone. Cure: widen the four builds' error set and Done when to these (or say in \u00a76 and the synopsis that they are not read), and correct the figures. 2 (minor): the check reads the exit code, which is 0 on warnings alone (tried: a warning-only file exits 0 in auto mode), so a new warning merges unrecorded; say so in \u00a76 or fail on warnings. 3 (minor): 'the other recorded errors, about 400' (\u00a76, synopsis, board item) is 978 - 523 = 455 by the decision record's table; TD-3892's 'about 950' is 978 or more. 4 (minor): the synopsis's What it assumes leaves out that agent-cadence's unbuilt script will take the config and record unchanged. Checked and true: 134 type: ignore comments, 28 bases of HostAgent, two TYPE_CHECKING uses with no no_type_check or pyright comment in src, the None counts' sum of 234, the builds' blockers, the precheck's place for the check, the synopsis's shape.",
+   "by": "ao-shiftlead-fact-check-td-3470",
+   "to": "design",
+   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T22:51:32Z",
+    "ended": "2026-12-24T22:58:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1057027,
+      "cache_write": 83982,
+      "input": 26,
+      "output": 10222,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5439
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T22:58:36Z"
   }
  ],
  "intent": null,
