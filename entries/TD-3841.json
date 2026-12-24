@@ -2,22 +2,29 @@
  "id": "TD-3841",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3841",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3841",
  "pr": 6798,
- "entered_at": "2026-12-24T08:25:46Z",
+ "entered_at": "2026-12-24T08:28:42Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "b1c0852b41784651b3ecf82185ad1497dbd93dec",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:25:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b1c0852b. The route and the set-aside act hold up against stage_acts, stage_make, stage_end and stage_read, apart from these. 1. build-changing: Back to design's control text is left saying the opposite. \u00a74.4b now closes a build's pull request on that press, but \u00a74.5a's help entry (docs/design/4.5a-controls.md, \"Back to design\u2026\") and src/shiftlead/ui/help.py still say \"It closes no PR \u2014 the build's open one stays named on the entry\". TD-3853, which builds the close, lists neither file and has no step to reword them, so it can ship with the help false. Fix: put the new wording and both files in TD-3853's Fix and Location (a design PR cannot reword the help list itself, since tests/test_help.py binds it to help.py). 2. build-changing: docs/synopses/TD-3841.md says \"Flows with no Design stage are unchanged, and so is the older copy of the flow kept in this repo\". The first half aside, .shiftlead/flows/design-wise-shiftlead has a Design stage that merges by itself. Only its automatic route is absent: a person's answer naming Design (TD-3852) and Back to design (TD-3853) close its build's pull request and rewrite the entry's Kind. Paul approves from this page. Fix: say only that its builds still ask. 3. minor: after a pull request is closed by hand, stage_make._move already clears the record's branch and pr in the move's own write (the `s.pr_state in (\"merged\", \"closed\")` lines). The set-aside act then has no number: set_aside never lists it, the design's session is not told of it and the Log line omits it, although \u00a74.9c says an already closed one goes on to the second step and names the closed one. Say whether that is intended, or that the mark keeps the number. 4. minor: \u00a74.4b and TD-3853 leave open a pull request that no record names. The design stage's first offer then takes it by Ways in, so a build's code does go on a design that merges by itself, against \u00a74.9c's new \"never goes on a build's pull request\". Either name that exception there or cover the case.",
+   "by": "ao-shiftlead-first-read-td-3841",
+   "to": "design",
+   "head": "b1c0852b41784651b3ecf82185ad1497dbd93dec",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:26:18Z",
+    "ended": "2026-12-24T08:28:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 767294,
+      "cache_write": 135098,
+      "input": 18,
+      "output": 8766,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7048
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:28:42Z"
   }
  ],
  "intent": null,
