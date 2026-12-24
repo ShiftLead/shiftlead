@@ -6815,14 +6815,14 @@
   // `j` / `k` on the page: the next and previous entry of the list as it was filtered
   AO.entryStep = function (step) {
     const page = $(".msgpage"), o = sess.get(ENTRY_ORDER);
-    if (!page || !o || !Array.isArray(o.ids)) return;
+    if (!page || "readonly" in page.dataset || !o || !Array.isArray(o.ids)) return;  // in no list
     const i = o.ids.indexOf(page.dataset.msg), next = i < 0 ? null : o.ids[i + step];
     if (next) location.href = AO.entryUrl(next, o.back || "");
   };
   AO.inboxEntry = function () {
     const page = $(".msgpage"); if (!page) return;
     const o = sess.get(ENTRY_ORDER), i = o && Array.isArray(o.ids) ? o.ids.indexOf(page.dataset.msg) : -1;
-    if (i >= 0) $("#msgpos").textContent = `${i + 1} of ${o.ids.length} · j / k`;
+    if (i >= 0 && !("readonly" in page.dataset)) $("#msgpos").textContent = `${i + 1} of ${o.ids.length} · j / k`;
     // the row's team badge: back to the list with that team picked
     document.addEventListener("click", (e) => {
       const b = e.target.closest(".msgentry .badge.team"); if (!b) return;

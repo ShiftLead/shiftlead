@@ -3550,9 +3550,123 @@ def test_the_message_page_of_a_gone_entry_and_of_another_hosts_reads_words(clien
     """TD-136 *Done when* (3): an entry the person inbox no longer holds, and one another host holds,
     read their words — never a blank page or a 500."""
     gone = client.get("/inbox/m-000000000000")
-    assert gone.status_code == 200 and "gone: m-000000000000 is no longer in the person inbox" in gone.text
+    assert gone.status_code == 200
+    assert "gone — nothing holds m-000000000000: it was dismissed or pruned, or the id is mistyped" in gone.text
     elsewhere = client.get("/inbox/m-000000000000@far")
     assert elsewhere.status_code == 200 and 'class="note msggone"' in elsewhere.text
+
+
+# -- an entry no row of the page holds (§4.5 screen 6 *The message page*, TD-2430) ----------------
+
+
+def _rpc(method, caller=None, **kw):
+    from sessionorc.client import LocalClient
+
+    async def go():
+        async with LocalClient(caller=caller) as c:
+            return await c.call(method, **kw)
+
+    return asyncio.run(go())
+
+
+def _two_senders(client, tmp_path, one="one", two="two"):
+    """Two sessions, each with a directory of its own: one agent session per directory. The host agent is the
+    module's, so each test that asks names its own."""
+    for d in ("a", "b"):
+        (tmp_path / d).mkdir()
+    return sender_session(client, tmp_path / "a", one), sender_session(client, tmp_path / "b", two)
+
+
+def _read_only(client, mid):
+    """The page of an entry no row holds: its line, its head and body, with no control at all."""
+    page = client.get(f"/inbox/{mid}")
+    assert page.status_code == 200 and 'class="note msgreadonly"' in page.text, page.text
+    assert " data-readonly" in page.text
+    line = page.text.split('class="note msgreadonly">', 1)[1].split("</p>", 1)[0]
+    main = page.text.split('class="note msgreadonly">', 1)[1].split("<dialog", 1)[0]
+    assert "data-act=" not in main and "data-page=" not in main
+    return line, main
+
+
+@pytest.mark.integration
+def test_a_message_between_sessions_opens_read_only_with_its_thread(client, tmp_path):
+    """TD-2430 *Done when*: a message between sessions the home still holds opens read-only, with its thread."""
+    a, b = _two_senders(client, tmp_path)
+    first = _rpc("msg", a, to=b, text="look at #9 before noon", kind="ask")["entry"]["id"]
+    back = _rpc("msg", b, to=a, text="looked, it is fine", kind="reply", reply_to=first)["entry"]["id"]
+    line, main = _read_only(client, first)
+    assert line == "between sessions — not addressed to you, nothing to answer here"
+    assert '>one</span> <span class="st">→</span>' in main and ">two</span>" in main
+    assert "look at #9 before noon" in main and "looked, it is fine" in main.split('class="isec msgthread"')[1]
+    assert "answered by two" in main and f"answered by {back}" not in main
+    got = _rpc("thread", msg=back)
+    assert got["held_by"] == "inbox" and got["to"] == [a] and got["entry"]["id"] == back
+    # `ao inbox --thread` reads the same, and says where it was found
+    assert [e["id"] for e in got["entries"]] == [first, back]
+
+
+@pytest.mark.integration
+def test_each_of_the_other_read_only_lines(client, tmp_path):
+    a = sender_session(client, tmp_path, "lines")
+    # the person's own message to a session
+    mine = _mail_to(a, "start with #9")
+    line, main = _read_only(client, mine)
+    assert line == "from you — nothing to answer here" and "start with #9" in main
+    # the outcome note the person inbox lists under its question, in no section of its own
+    ask = send(a, text="which way?", kind="ask")["id"]
+    client.post("/api/person/reply", json={"reply_to": ask, "text": "left"})
+    done = _rpc("msg", a, to="person", text="done: went left", outcome="done", for_=ask)["entry"]["id"]
+    line, _ = _read_only(client, done)
+    assert line == "addressed to you — listed under the question it reports on; nothing to answer here"
+    # dismissed from the person inbox while its sender's outbox still holds it
+    note = send(a, text="for your information", kind="note")["id"]
+    client.post("/api/person/unmail", json={"msg": note})
+    got = _rpc("thread", msg=note)
+    assert got["held_by"] == "outbox" and got["to"] == ["person"]
+    line, _ = _read_only(client, note)
+    assert line == "addressed to you — no longer in your inbox; nothing to answer here"
+
+
+@pytest.mark.integration
+def test_an_archived_entry_opens_by_its_id_however_old_its_months_file(client):
+    """TD-2430 *Done when*: an FYI that aged into the archive, one a newer note folded, and one archived 100 days
+    ago whose month's file is still kept, each opens with the archive's line."""
+    from datetime import UTC, datetime, timedelta
+
+    from sessionorc.models import PERSON, SYSTEM, MailEntry
+    from sessionorc.store import PersonArchive
+
+    now = datetime.now(UTC)
+    for mid, why, age in (("m-0000000000a1", "age", 8), ("m-0000000000a2", "fold", 0), ("m-0000000000a3", "age", 100)):
+        at = now - timedelta(days=age)
+        e = MailEntry(id=mid, from_=SYSTEM, to=[PERSON], at=at.strftime("%Y-%m-%dT%H:%M:%SZ"), kind="note",
+                      text=f"archived {why} {age}", root=mid)  # fmt: skip
+        PersonArchive().append([e], why, at)
+        line, main = _read_only(client, mid)
+        since = at.astimezone().date().isoformat()
+        assert line == f"addressed to you — in the archive since {since}; nothing to answer here"
+        assert f"archived {why} {age}" in main
+        assert _rpc("thread", msg=mid)["held_by"] == "archive"
+
+
+@pytest.mark.integration
+def test_an_own_end_reads_only_what_the_person_inbox_holds(client, tmp_path):
+    a, b = _two_senders(client, tmp_path, "own", "other")
+    theirs = _mail_to(b, "for two only")
+    with pytest.raises(Exception, match=f"the person inbox holds no entry {theirs}"):
+        _rpc("thread", a, msg=theirs)
+    from datetime import UTC, datetime
+
+    from sessionorc.models import PERSON, SYSTEM, MailEntry
+    from sessionorc.store import PersonArchive
+
+    old = MailEntry(id="m-0000000000b1", from_=SYSTEM, to=[PERSON], at="2026-01-01T00:00:00Z", kind="note",
+                    text="gone by", root="m-0000000000b1")  # fmt: skip
+    PersonArchive().append([old], "age", datetime.now(UTC))
+    with pytest.raises(Exception, match="the person inbox holds no entry m-0000000000b1"):
+        _rpc("thread", a, msg=old.id)
+    mine = send(b, text="merge #9?", kind="ask")["id"]
+    assert _rpc("thread", a, msg=mine)["held_by"] == "person"
 
 
 @pytest.mark.unit

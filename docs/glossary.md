@@ -374,7 +374,7 @@ not mix:
   inbox sheds its own*, TD-2593; built by TD-2640).
 - **archive** (of the person inbox) — where an FYI nobody dismissed goes 7 days after it landed, and what a fold
   or the `system` cap moves out: monthly files, each kept 90 days past its month's end, read with
-  `ao inbox --old`, and one entry opened by its id on the message page (*designed, not built*, TD-2430). *Not:* the ledger's or the
+  `ao inbox --old`, and one entry opened by its id on the message page. *Not:* the ledger's or the
   board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
   sheds its own*, TD-2593; built by TD-2639).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.

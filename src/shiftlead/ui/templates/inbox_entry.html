@@ -18,12 +18,15 @@
 <div class="mailrow threadrow" tabindex="0" data-msg="{{ t.id }}"{{ r.paths_attr(t) }}>
   <div class="row gap wrap mhead">
     <span class="ref" title="{{ t['from'] }}">{{ t.from_name or t['from'] }}</span>
+    {%- if t.to_name %} <span class="st">→</span> <span class="ref" title="{{ t.to | join(', ') }}">{{ t.to_name }}</span>{% endif %}
     <span class="badge kindmark k-{{ t.kind }}">{{ t.kind }}</span>
+    {%- if t.to_name and t.pr is number %} {% if t.pr_url %}<a class="ref" href="{{ t.pr_url }}" target="_blank" rel="noopener">#{{ t.pr }}</a>{% else %}<span class="ref">#{{ t.pr }}</span>{% endif %}{% endif %}
     {%- if t.about %} <span class="st">re {{ t.about }}</span>{% endif %}
     {%- if t.passed_up %} <span class="st">passed up by {{ t.passed_up }}</span>{% endif %}
     <span class="grow"></span>
     <span class="st age" data-since="{{ t.at or '' }}">{{ t.age or '' }}</span>
   </div>
+  {%- if t.close_words %}<div class="st closed">{{ t.close_words }}{% if t.close_age %} · {{ t.close_age }} ago{% endif %}</div>{% endif %}
   {{ r.subj(t) }}
   {%- set s = shaped(t.text, origin, t.text_repo) %}
   <div class="body md">{{ s.lead }}</div>
@@ -34,7 +37,7 @@
 {%- endmacro %}
 
 {% block body %}
-<div class="page inboxpage msgpage" data-back="{{ back_url }}" data-msg="{{ mid }}"{% if rows_after is not none %} data-rows-after="{{ 1 if rows_after else 0 }}"{% endif %}{% if inbox_rev is not none %} data-inbox-rev="{{ inbox_rev }}"{% endif %}>
+<div class="page inboxpage msgpage" data-back="{{ back_url }}" data-msg="{{ mid }}"{% if readonly %} data-readonly{% endif %}{% if rows_after is not none %} data-rows-after="{{ 1 if rows_after else 0 }}"{% endif %}{% if inbox_rev is not none %} data-inbox-rev="{{ inbox_rev }}"{% endif %}>
   <div class="row gap wrap">
     <a class="btn sm" id="msgback" href="{{ back_url }}" title="back to the list, at this entry (Esc)">‹ Back</a>
     {%- set subject = row_subject(entry) if entry and not gone else '' %}
@@ -45,7 +48,12 @@
   {%- if gone %}
   <p class="note msggone">{{ gone }}</p>
   {%- else %}
+  {%- if readonly %}
+  <p class="note msgreadonly">{{ readonly }}</p>
+  <div class="msgentry">{{ thread_row(entry) }}</div>
+  {%- else %}
   <div class="msgentry">{{ r.row(entry, section) }}</div>
+  {%- endif %}
   <section class="isec msgthread">
     <div class="row gap wrap sechead"><span class="h2">Thread</span><span class="meta">{{ thread | length }}</span></div>
     {%- if pruned %}<p class="note">earlier entries pruned</p>{% endif %}

@@ -8340,6 +8340,41 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             html = templates.get_template("fold_body.html").render(kind=kind, e=e, origin=page_origin(request))
         return HTMLResponse(html)
 
+    def read_only_entry(
+        e: dict[str, Any], th: Mapping[str, Any], names: Mapping, records: Mapping, now: datetime
+    ) -> dict:
+        """The head of an entry no row holds: *<sender> → <addressee>*, its pull request's link, and its close."""
+
+        def known(sid: Any) -> str:
+            return "you" if sid == "person" else str(names.get(sid) or sid)
+
+        e["from_name"] = known(e.get("from"))
+        e["to_name"] = ", ".join(known(x) for x in th.get("to") or ())
+        if isinstance(e.get("pr"), int):
+            sender = records.get(e.get("from")) or {}
+            e["pr_url"] = reviewmod.pr_url(sender.get("repo") or sender.get("dir"), e["pr"])
+        # `closed_by` is the answering reply's id, and no message id is written for the person: name its sender
+        reply = next((t for t in th.get("entries") or () if t.get("id") == e.get("closed_by")), None)
+        e["close_words"] = mail.closed_words(e, sent=True, replier=known(reply.get("from")) if reply else "")
+        if e["close_words"]:
+            e["close_age"] = _age(e.get("closed_at") or e.get("expired_at"), now)
+        return e
+
+    def read_only_line(th: Mapping[str, Any]) -> str:
+        """The first of §4.5 screen 6 *The message page*'s lines that fits an entry no row of the page holds."""
+        e = th["entry"]
+        if e.get("from") == "person":
+            return "from you — nothing to answer here"
+        if th.get("held_by") == "person":  # the outcome note, which `inbox_sections` puts in no section
+            return "addressed to you — listed under the question it reports on; nothing to answer here"
+        if th.get("held_by") == "archive":
+            at = instant(e.get("archived_at"))
+            since = f" since {at.astimezone().date().isoformat()}" if at else ""
+            return f"addressed to you — in the archive{since}; nothing to answer here"
+        if "person" in (th.get("to") or ()):
+            return "addressed to you — no longer in your inbox; nothing to answer here"
+        return "between sessions — not addressed to you, nothing to answer here"
+
     @app.get("/inbox/{mid}", response_class=HTMLResponse)
     async def inbox_entry_page(request: Request, mid: str):
         """design §4.5 screen 6 *The message page*, §4.5a **Inbox message page** (TD-129, built by
@@ -8347,8 +8382,10 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         list has it in, so its controls, RPCs and confirms are the list's, with *details* open —
         then its thread from the person-only `thread` read, oldest first, none of it a control.
         **Back** returns to the list the page was opened from (`back`, the list's query) at this
-        row. An entry the person inbox no longer holds reads *gone*; a refusal (another host's id,
-        §4.4a) reads in the host agent's words. Reading marks nothing (§4.10)."""
+        row. An entry no row of the page holds is drawn read-only from the copy `thread` found, with
+        the line that says why nothing is to answer (TD-2430); one the home holds nowhere reads
+        *gone*; a refusal (another host's id, §4.4a) reads in the host agent's words. Reading marks
+        nothing (§4.10)."""
         repos_omit(REPOS_OMIT_INBOX)
         back = str(request.query_params.get("back") or "")
         # Back returns to the list the row is drawn in (§4.5 screen 6 *Where a row is drawn*, TD-771): the
@@ -8378,6 +8415,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "thread": [],
             "pruned": False,
             "gone": "",
+            "readonly": "",  # the line under an entry no row holds, which has no answer part
         }
         unreachable = f"{host_name()}: host agent unreachable — no mail can be read until it is back"
 
@@ -8423,44 +8461,59 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     roots=await h.repo_roots(),
                 )
             )
+        th = None
         if ctx["entry"] is None:
-            ctx["gone"] = f"gone: {mid} is no longer in the person inbox — pruned by retention, or dismissed"
-            if "@" in mid:  # another host's entry (§4.4a): the host agent says why in its own words
-                try:
-                    await call("thread", msg=mid)
-                except HTTPException as err:
-                    ctx["gone"] = str(err.detail)
-            return templates.TemplateResponse(request, "inbox_entry.html", ctx)
-        if ctx["entry"].get("handed_row"):
-            # a handed entry's one copy is its holder's, and `thread` reads the person inbox alone:
-            # its thread here is the person inbox's entries on its root — the seat's questions and
-            # the person's answers to them (§4.10 *An entry handed to a seat*)
+            # no row holds it: the copy `thread` finds, read-only (§4.5 screen 6 *An entry no row of the page holds*)
+            gone = f"gone — nothing holds {mid}: it was dismissed or pruned, or the id is mistyped"
+            try:
+                th = await call("thread", msg=mid)
+            except HTTPException as err:
+                if err.status_code == 503:
+                    ctx["gone"] = unreachable
+                else:  # an `@<host>` id (§4.4a) is refused in the host agent's own words
+                    words = str(err.detail)
+                    ctx["gone"] = gone if "nothing holds" in words else words
+                return templates.TemplateResponse(request, "inbox_entry.html", ctx)
+            if not th.get("entry"):  # an `@<host>` id the person inbox holds, or an older host agent's reply
+                ctx["gone"] = gone
+                return templates.TemplateResponse(request, "inbox_entry.html", ctx)
+        elif ctx["entry"].get("handed_row"):
+            # a handed entry's one copy is its holder's, and its thread here is the person inbox's
+            # entries on its root — the seat's questions and the person's answers to them (§4.10 *An
+            # entry handed to a seat*)
             th = {"entries": [e for e in got["entries"] if e.get("root") == mid], "pruned": False}
         else:
-            th = None
-        try:
-            th = th or await call("thread", msg=mid)
-        except HTTPException as err:
-            # an older host agent has no `thread`: the entry still reads whole, the thread says why
-            ctx["thread_error"] = str(err.detail)
-            th = {"entries": [], "pruned": False}
+            try:
+                th = await call("thread", msg=mid)
+            except HTTPException as err:
+                # an older host agent has no `thread`: the entry still reads whole, the thread says why
+                ctx["thread_error"] = str(err.detail)
+                th = {"entries": [], "pruned": False}
         # a thread reaches senders the person inbox never heard from (a techlead's reply to its asker)
         fleet = await call("list") if fleet is None else fleet
-        # the entry's repo is stamped already (the kept part, or `inbox_sections` above); its thread's here (TD-2428)
-        text_repos(th.get("entries") or (), fleet, await h.repo_roots())
+        # a row's entry's repo is stamped already (the kept part, or `inbox_sections` above); the thread's, and a
+        # read-only copy's, here (TD-2428)
+        read_only = ctx["entry"] is None
+        copies = [th["entry"]] if read_only else []
+        text_repos([*(th.get("entries") or ()), *copies], fleet, await h.repo_roots())
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
-        cwds = {o.get("id"): str(o.get("cwd") or "") for o in fleet}
-        ctx["thread"] = [
-            {
+        records = {o.get("id"): o for o in fleet}
+        now = datetime.now(UTC)
+
+        def drawn(t: Mapping[str, Any]) -> dict[str, Any]:
+            sender = records.get(t.get("from")) or {}
+            return {
                 **t,
                 "from_name": "person" if t.get("from") == "person" else names.get(t.get("from")) or t.get("from"),
                 "from_open": t.get("from") if t.get("from") in names else "",  # its paths' context (TD-1108)
-                "from_cwd": cwds.get(t.get("from")) or "",  # …and its asker's key (§4.6, TD-1988)
-                "age": _age(t.get("at"), datetime.now(UTC)),
+                "from_cwd": str(sender.get("cwd") or ""),  # …and its asker's key (§4.6, TD-1988)
+                "age": _age(t.get("at"), now),
             }
-            for t in th.get("entries") or ()
-            if t.get("id") != mid
-        ]
+
+        if read_only:
+            ctx["entry"] = read_only_entry(drawn(th["entry"]), th, names, records, now)
+            ctx["readonly"] = read_only_line(th)
+        ctx["thread"] = [drawn(t) for t in th.get("entries") or () if t.get("id") != mid]
         ctx["pruned"] = bool(th.get("pruned"))
         return templates.TemplateResponse(request, "inbox_entry.html", ctx)
 
