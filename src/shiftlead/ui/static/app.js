@@ -9561,6 +9561,15 @@
         || $$(".qcard.tkt, .qcard.qstep", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
       return el && box.contains(el) ? el : null;
     }
+    // `onCard` for an address or a reference's press: a qualified id (`<repo>#TD-n`) takes the element its bare tail
+    // found only where that element's `data-qid`, always written qualified, is the id (§4.10 *A reference is drawn as
+    // a link*, TD-2428); a ticket card's data, a stub and a completed line are matched whole already
+    function onCardQualified(id) {
+      const el = onCard(id);
+      if (!el || !id.includes("#") || id.startsWith("loose:")) return el;
+      const tail = id.replace(/^.*#/, "");
+      return el.id === tail && el.dataset.qid !== id ? null : el;
+    }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
     // in the browser (TD-829), so it is shown at once and the remembered picks stand
     // On a stubbed Up next the drop is a pick: it reads the rest first, then drops the picks and calls `land` (true
@@ -9652,8 +9661,8 @@
         if (!hidden(c, "", () => { const x = $(sel, lists); if (x) reveal(x, true); })) reveal(c, true);
         return;
       }
-      const el = onCard(id);
-      if (el) { if (!hidden(el, "", () => { const x = onCard(id); if (x) reveal(x, true); })) reveal(el, true); return; }
+      const el = onCardQualified(id);
+      if (el) { if (!hidden(el, "", () => { const x = onCardQualified(id); if (x) reveal(x, true); })) reveal(el, true); return; }
       // a card, an open member or a mail item a stub names: Up next's rest first, then the address again (TD-3246); a
       // failed read drops it, the line saying why
       if (stubbed() && stubNames(id, true)) {
@@ -9699,6 +9708,15 @@
       if (w) { store.set("qwin", w.dataset.win); return apply(); }
       const gh = e.target.closest(".qghead");
       if (gh) return toggleGroup(gh.closest(".qgroup"));
+      // a reference to an entry, pressed on the Queue: its card opened in the page, no reload (§4.10, TD-2428); a press
+      // with a modifier or the middle button is the browser's, as the filter links' is
+      const ref = e.target.closest('a.reflink[href^="/queue#"]');
+      if (ref && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
+        e.preventDefault();
+        history.pushState(restMark(history.state), "", `/queue${location.search}#${ref.getAttribute("href").slice("/queue#".length)}`);
+        showHash();
+        return;
+      }
       // an item about another row says *on TD-n*: the link scrolls to that row and rings it (§4.5 screen 12)
       const on = e.target.closest("a.qon[data-on]");
       if (on) { const el = onCard(on.dataset.on); if (el) { e.preventDefault(); reveal(el, true); } return; }

@@ -80,12 +80,12 @@ from .common import (
     short_date,
     stood,
     templates,
+    text_repos,
 )
 from .queue import (
     DIRECTOR_PICK,
     HOLDER,
     HOLDER_ROWS,
-    asker_repos,
     beside_td,
     design_link,
     digest_acts,
@@ -3642,6 +3642,10 @@ def inbox_sections(
     `Context:` entry through it, and is homed and draws its *holds* line by them (`ui.queue.covered`, TD-1380);
     without it a line covers what its text names alone."""
     at = now or datetime.now(UTC)
+    # each mail entry's repo, which its bare refs link by (§4.10 *The text's own repo*, TD-2428): whatever `cards` holds
+    entries, handed = list(entries), list(handed)
+    # one derivation with `ledger_for_you`'s, inside a build: the same items in the same order (TD-3410)
+    text_repos([*entries, *handed], fleet, roots)
     out: dict[str, list[dict[str, Any]]] = {k: [] for k in INBOX_SECTIONS}
     # a stuck decided line is drawn on its own row (§6 rule 13 *What the person sees*, TD-1497 slice 2)
     states, boards = stuck_onto_boards(list(states), boards)
@@ -3758,7 +3762,7 @@ def inbox_sections(
     # the Org rollup's *m overdue* (§4.5 screen 1, TD-178): a `Due:` is a civil date, read in this host's calendar
     today = at.astimezone().date().isoformat()
     # a question's bare `TD-n` is its asker's repo's (§4.5 screen 6 *A bare ref elsewhere*, TD-1509)
-    askers = asker_repos(entries, fleet, roots) if cards else {}
+    askers = {str(e["id"]): e["text_repo"] for e in entries if e.get("id") and e.get("text_repo")} if cards else {}
     for k, rows in out.items():
         # a snoozed row stays the Inbox's: the Queue has no Snooze (§4.5 screen 12)
         out[k] = [
@@ -4522,7 +4526,9 @@ def ledger_for_you(
         if isinstance(r, dict)
     }
     # a question's bare `TD-n` is its asker's repo's, as the Queue's reading links it (TD-1509)
-    askers = queue_mod.asker_repos(questions, fleet, queue_mod.repo_roots(every if every is not None else repos))
+    askers = queue_mod.asker_repos(
+        [*questions, *handed], fleet, queue_mod.repo_roots(every if every is not None else repos)
+    )
     boards, claims, alive = _hold_inputs(readings, fleet, now)
     # what reads every repo's ledger and boards, once a build where none of them moved (TD-3245)
     held = kept if every is None else None  # the Repo page's one repo keeps nothing
@@ -4631,7 +4637,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             (s for s in mine if not s.get("unattended") and (s in holders or beside_td(s.get("name"), e["id"]))),
             key=lambda s: str(s.get("id")),
         )
-        owner = str(e.get("owner") or "").lower() == ledger_mod.PERSON_OWNER
+        owner = ledger_mod.is_person_owner(e.get("owner"))
         # the labels and, beside each, what it leads to (§4.10 *The answers' split*, TD-913): a card draws both
         got = e.get("consequences") if isinstance(e.get("consequences"), list) else []
         pairs = [(str(a), str(got[i]) if i < len(got) else "") for i, a in enumerate(e.get("answers") or ())]

@@ -169,7 +169,7 @@ not mix:
   end-of-rounds item lists in `Parts:`, carrying the same `decision (paul)` hold as the design. It reads *waits on TD-n's
   question* and asks nothing of its own; the design's **Go now — build …** lifts it with the design (design §4.4
   *A design's question is asked once, on the design*, TD-2021). In a moved repo it is a part the design's `Covers` names
-  (design §4.4b; *designed, not built*, TD-3594). — *proposed* 2026-11-19.
+  (design §4.4b; *designed, not built*, TD-3507). — *proposed* 2026-11-19.
 - **answer bar** — the row of controls a question on the Queue and a card's page ends in: the item's answers, **Something else…**, **Start session**, then **Details** (on the Queue); its other controls are in **⋯**. An item that is no question keeps its own buttons (design §4.5 screen 12 *The ticket card*, TD-1832). *Not:* the Queue's **bar**, the Refresh bar at the page's top. — *proposed* 2026-11-14.
 - **press line** — the one sentence above an item's answer bar saying what became of the person's press that did not finish: still with a session, could not be done, or refused (design §4.5 screen 12 *A press is never left stranded*, TD-1832). *Not:* an outcome, which is the seat's report (§4.10) and which the press line quotes. — *proposed* 2026-11-14.
 - **left behind** — of a process: still running after the ShiftLead session or scratch home that started it has gone, by the rules of design §4.6 *Told what finished sessions left running*. ShiftLead names such a process to the person and never stops it. — *proposed* 2026-11-23 (TD-2127).
@@ -273,7 +273,7 @@ not mix:
   the context could mean either.)
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
-- **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself (*designed, not built*, TD-2428), `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
+- **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself, `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **address** — `<id>@<host>`, a session's org-wide name; a bare id means the record's own host. —
@@ -407,13 +407,13 @@ not mix:
   In the ledger's file and the code it is the *prefix*. *Not:* project key, code. — **decided** 2026-12-21 (Paul,
   TD-3506; designed, not built).
 - **step (`step (<person>)`)** — a gate on a ledger entry: something the person has to do before the entry goes on, or,
-  as its **last step**, before it is finished (design §4.4b; *designed, not built*, TD-3594). *Yours* on a screen.
+  as its **last step**, before it is finished (design §4.4b; *designed, not built*, TD-3507). *Yours* on a screen.
   *Not:* a stage, or a question, which is `decision (<person>)`. — *proposed* 2026-12-22.
 - **note** (of the board) — in a moved repo, the one kind of thing a board holds: what the person may want to know,
-  with nothing to do and no number (design §4.4b; *designed, not built*, TD-3594). — **decided** 2026-12-21 (Paul).
+  with nothing to do and no number (design §4.4b; *designed, not built*, TD-3507). — **decided** 2026-12-21 (Paul).
 - **Not yet** — of an entry's question or step, in a moved repo: the person puts it off, for 30 days or to a day they
   pick. It stays on its card, reads *you said not yet, asks again <date>*, can be answered at any time, and needs them
-  again on that day; its state is `waiting` (design §4.4b; *designed, not built*, TD-3594). *Not:* a **snooze**, which
+  again on that day; its state is `waiting` (design §4.4b; *designed, not built*, TD-3507). *Not:* a **snooze**, which
   is an Inbox row's, or hidden. — **decided** 2026-12-23 (Paul).
 - **moved repo** — one whose ledger declares `Ledgerboard: 4`, so what needs the person is on its entries alone
   (design §4.4b *How a repo moves*; *designed, not built*, TD-3601). — *proposed* 2026-12-22.
@@ -456,7 +456,7 @@ not mix:
 - **run window** — the hours unattended sessions would be allowed to work: *not built* (design §6 *Run window*, phase 3). — *proposed*.
 - **setting** — a value the person turns without redefining anything: a reserve, a team's stop time or priority, a schedule, the promote's `auto`, the person's own editor and terminal. Every setting lives in the home's `settings.yml` (design §5), written by the writers §5 lists: most keys through `set_settings`, and some by calls of their own (`set_reach`; the team page's and the Built-in seats page's) or by the person's hand; the Settings page (§4.5 screen 8), which writes through `set_settings`, is where most are turned. *Not:* definition, option, config. — *proposed* 2026-09-25 (Paul's line).
 - **definition** — what a team, a repo, a host or a profile *is*: `org.yml`, `.shiftlead.yml`, `hosts.yml`, `profiles.yml`, edited by hand or by PR and shown read-only on the Settings page with where each comes from. *Not:* setting. — *proposed* 2026-09-25.
-- **start time** — the instant a `scheduled` record becomes a session (design §6 *Start time*, TD-026): set at `ao new --at` or on the New session form, moved by `ao at`; the stop time's twin. *Not:* schedule (a team's standing rule), start_at (the field). — *proposed* 2026-09-25.
+- **start time** — the instant a `scheduled` record's start falls due (design §6 *Start time*, TD-026): it becomes a session then, or later, once its account has room (*A start waits for its account*; *designed, not built*, TD-3810): set at `ao new --at` or on the New session form, moved by `ao at`; the stop time's twin. *Not:* schedule (a team's standing rule), start_at (the field). — *proposed* 2026-09-25.
 - **schedule** — a person's standing press to start a team, kept in `settings.yml` under `teams.<team>.schedule` (design §6 *Schedule*, TD-026): today one shape, *at the reset* of a profile's window, carried out as a replay of the team's last start. *Not:* cron, timer, run window (the hours a schedule would keep a team inside; *not built*). — *proposed* 2026-09-24.
 - **promote** — make a repo's `main` the live copy: for this repo, install main's head, from a worktree made for the run, into the live venv and restart the units (design §6 *Promote*, *A rollback* → *How it reaches `run`*; the hand-run pair in `docs/promote.md` is the one road that installs the checkout); for any repo, its `promote.run` (design §5 `promote:`, §6 *Promote*, TD-120). While main's head is still being checked, a person's press can instead promote the newest commit of `main` the home's precheck passed (`ao promote --green`, **Promote `<sha7>`**; design §6 *The newest green commit*, TD-2405), a forward promote that leaves no hold. A person's press (`ao promote`, the Inbox row) or the home's policy under `auto: true`; never an agent's, the anchor session's included (neither its press nor the hand-run pair), and the pair is typed by the person themselves, only where no press can reach it: a first install, a press that cannot run (the host agent does not answer, or neither the row nor `ao promote` runs; for a going back, `ao`), and, for another repo's `run`, a checkout on a node only (design §6 *Who runs the pair by hand*, TD-2435). *Not:* deploy (a repo's own word for its `run`), release, upgrade. — *proposed* 2026-09-24.
 - **rollback** — a person's promote of a commit of `main` older than what is live (`ao promote --sha`, `--back`; design §6 *A rollback*, TD-212). It leaves a **hold**: the automatic promote starts nothing for that repo until a promote of main's head the person presses concludes (TD-1554: there is no Dismiss). *Not:* revert (a commit on `main` that undoes another; the cure a rollback buys time for), downgrade. — *proposed* 2026-09-28.
