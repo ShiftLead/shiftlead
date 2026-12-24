@@ -2,17 +2,18 @@
  "id": "TD-3542",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3542",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3542",
  "pr": 6697,
- "entered_at": "2026-12-24T00:59:25Z",
+ "entered_at": "2026-12-24T01:02:58Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c1ce98a4d3b64ac9e26c07d030beda832b717d44",
+   "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T00:59:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at aa6cbccaa: 3 minor findings, none blocks. 1. minor: docs/synopses/TD-3542.md says a failed try is followed by a wait at least as long as the try took, but section 4.4a holds back only the same finding (an up that fails at its install is followed by a provision at the next look). It also omits that a need larger than the disk is never met, so the node is then set up again only by ao host up. 2. minor: section 4.4a Rejected carries a dated fact ('which on 2026-12-22 was always'); this repo keeps those in docs/history/TD-3542.md, not in the design. 3. minor: section 4.4a The stop picks the place 'that fell lowest' where both ran out and keeps one unit, without saying how to compare a place short of bytes with one short of inodes, or what to keep when one place is short of both.",
+   "by": "ao-shiftlead-first-read-td-3542",
+   "to": "second-read",
+   "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3542",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:00:08Z",
+    "ended": "2026-12-24T01:02:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1126696,
+      "cache_write": 119849,
+      "input": 26,
+      "output": 20174,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7939
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 21071,
+      "cache_read": 1421301,
+      "cache_write": 201148,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1575
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:02:58Z"
   }
  ],
  "intent": null,
