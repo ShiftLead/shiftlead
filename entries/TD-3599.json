@@ -2,17 +2,18 @@
  "id": "TD-3599",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3599",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3599",
  "pr": 6794,
- "entered_at": "2026-12-24T10:34:57Z",
+ "entered_at": "2026-12-24T10:37:02Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "20b2c9fe043354d886ff3999e3c6e2a1f2993a88",
+   "head": "e40af72f834c5ad3552ade526400593a990d11ea",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:34:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e40af72f8. The second review's four findings are fixed: Offer it again takes a closed or merged own pull request, its branch, stage and verdicts off a board answer's record, keeps an open one and refuses an unread one, and a test goes from the pr-closed notice through the press to a chosen offer. The precheck is green and the three screenshots match their lines. I read the code and ran no tests myself. 1. minor: src/shiftlead/stage_job.py, _reconcile, the comment on the pr-closed return still says 'never offered again until that line is closed'; Offer it again now offers it with the line still open.",
+   "by": "ao-shiftlead-review-td-3599",
+   "to": "protected-read",
+   "head": "e40af72f834c5ad3552ade526400593a990d11ea",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:35:43Z",
+    "ended": "2026-12-24T10:37:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 131750,
+      "cache_write": 65646,
+      "input": 6,
+      "output": 1213,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5758
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 34,
+      "output": 19309,
+      "cache_read": 1802850,
+      "cache_write": 301173,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1563
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:37:02Z"
   }
  ],
  "intent": null,
