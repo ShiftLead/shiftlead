@@ -2,23 +2,23 @@
  "id": "TD-3498",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3498",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
- "entered_at": "2026-12-24T00:42:35Z",
+ "entered_at": "2026-12-24T01:29:55Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix and read again \u2014 A design session drops the hidden session name from what is searched, names the small progress count, and the design is read again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "6fbf4a624edb46873c9864c0c340a2ba8c78159e",
@@ -571,6 +571,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-24T00:42:35Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3498",
+   "to": "first-read",
+   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+   "run": {
+    "session": "ao-shiftlead-design-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:00:02Z",
+    "ended": "2026-12-24T01:29:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1690096,
+      "cache_write": 133053,
+      "input": 32,
+      "output": 12089,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6444
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 200,
+      "output": 97156,
+      "cache_read": 14515416,
+      "cache_write": 937928,
+      "turns": 93,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.3504
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:29:55Z"
   }
  ],
  "intent": null,
