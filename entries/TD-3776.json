@@ -2,17 +2,17 @@
  "id": "TD-3776",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3776",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3776",
  "pr": 6801,
- "entered_at": "2026-12-24T10:09:24Z",
+ "entered_at": "2026-12-24T10:13:20Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "02466776dcc4b18dea2b73f3c92e6447418a6e35",
+   "head": "96bb6b555ec5950244074c24bac08d907bedda9e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:09:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 96bb6b555. Two build-changing findings and one minor. 1. build-changing \u2014 \u00a74.9c \"A question the home settles by itself is withdrawn\": an answer to a session-written question can be dropped with no note. The note goes only where the map gives the label no move or `archive`; \"names a stage or tries the merge again is moot\". A question written by `ao stage end --question` (\u00a74.9c \"The stage's question\") maps every answer to a stage key, `carry-on` or `archive`, and its labels carry the decision (\"Drop the added Python\" and \"Keep it and fix containers\" are both `carry-on`: \"the label and what it leads to are what the next session is told\"). Such a record is neither `adopted` nor `kept`, so when its merge is read the person's choice goes only to the entry's Log as \"applied to nothing\": no session, no note. That contradicts the section's own \"Words that would be lost are told to the person\". Say that a session-written question's chosen answer gets the note too (or why not), name `carry-on`, and carry it into TD-3862 and its tests. 2. build-changing \u2014 same section with \"A gate the home did not write stands\": the new not-the-home's-gate test is applied to the clearing only, not to reading the answer. `stage_read.answer_on` returns `lifted=None` while a gate stands, and otherwise returns the LAST labelled lift after the mark, with `lifted_for` = the home's mark. So in #329's own shape (the home's question lifted with the person's words, then a session's gate set again): (a) with that second gate standing, the record goes to its parts and \"An answer to that question, not yet applied\" cannot be seen \u2014 no Log line, no note; (b) with it lifted too, as happened, \"Split it\" is taken as the answer to the home's question, so the Log and the note quote it and the person's own words are dropped unsaid. Say which lift answers the home's question (the first one after its mark) and that it is read with a later gate standing, and add both cases to TD-3862's Done when. 3. minor \u2014 docs/synopses/TD-3776.md: \"If it has merged, the design waits for its parts and no session is started\" is false for an adopted decision's answer, as the third bullet then says. And \"Some questions are a session's own\" reads as covering questions a session wrote at its stage end, which this design withdraws like the home's; only a standing decision the session itself put on the entry still reaches a session.",
+   "by": "ao-shiftlead-first-read-td-3776",
+   "to": "design",
+   "head": "96bb6b555ec5950244074c24bac08d907bedda9e",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3776",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:10:52Z",
+    "ended": "2026-12-24T10:13:20Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 558710,
+      "cache_write": 112924,
+      "input": 14,
+      "output": 9631,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6039
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 16816,
+      "cache_read": 919197,
+      "cache_write": 135567,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8024
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:13:20Z"
   }
  ],
  "intent": null,
