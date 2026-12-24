@@ -2,22 +2,29 @@
  "id": "TD-3612",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3612",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3612",
  "pr": 6810,
- "entered_at": "2026-12-24T17:18:29Z",
+ "entered_at": "2026-12-24T17:24:28Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "dd5aff1f445af9b9cd2239377653b02f923ef0e1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T17:18:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dd5aff1f4. Most of the change holds: the refusals in create and set_mode, the tick's restarts at the home, the pick and the cure. The new tests pass in a clone. Five things must change; the first three were reproduced by running the code. 1. build-changing. The person's Restart closes a running session it then cannot start again, for any session launched on a login list. src/sessionorc/agent.py:4272 skips the OK check when the launch record has `login_list`, taking it that the pick will test it. But the launch record of such a session keeps `login` beside `login_list`, and `rpc_create` picks only where `login` is absent (agent.py ~2366), so no pick runs: the session is closed, then create refuses. Reproduced with test_login_move's `_stage_session`, idle and pushed, its adapter then lacking usage: the record ends `closed` with \"the person's restart failed: Stub cannot run unattended here\". Design \u00a74.3 *A restart asks before it closes* and the entry's Done when forbid it. Skip the check only where there is a list and no `login`, with a test on a session launched on a list. `_team_needs_ok` (agent.py:3758) makes the same assumption from `r.login_list`; check it too. 2. build-changing. `ao tools allow <a name no host has>` is not refused. In `_cmd_tools_ok` (src/shiftlead/cli.py) the tool is not in the read, so `lacks` is [] and the command sends a withdraw, which set_settings accepts. It then dies with `KeyError: ()` in `unattended.allowed_words`; with --json it exits 0 as if allowed. `ao tools disallow gemni` (a typo) prints \"gemni no longer runs unattended where it lacks something\" and exits 0 while gemini stays allowed. Refuse a tool that no host has an adapter for on allow, never send an empty `lacks` from allow, and do not report a withdrawal that withdrew nothing. Add tests of the two commands; there are none. 3. build-changing. A node's login move closes before it asks. `_take_login_move` (src/sessionorc/agent_tick.py:4988) routes the close to the node, then calls `_replay`, whose `_start_refused` can now be true for a node's record. Nothing is launched, no entry is written, and it answers {\"moved\": true}. Reproduced with test_login_move's `_node_record` and tool_lacks [\"usage\"]: acts are [\"close\"] and the answer is moved. The window is narrow (the node judged by a settings copy older than a withdrawal), but it ends a running session, and \u00a74.3 says every caller of `_start_refused` closes nothing. Ask `_start_refused` before the close and answer not moved, with why. 4. build-changing. The entry is archived as Resolved with tests its Done when names not written. tests/test_unattended_ok.py has none for: the changed-brief, lost-brief and lapsed-cache restarts (a comment says they share the wanted restart's test, but each has its own call); an unattended create, resume, scheduled start or set_mode on a node, and the node's next create passing after the OK; a login move on a node's record; a *cannot run* and its cure in `ao team show` and on the page. Findings 1 and 3 are in cases those tests or their neighbours would have reached. 5. build-changing. docs/design/4.5a-controls.md is not changed. The team card's **starts** note row still says *held for your OK on Grok* is *designed, not built*, TD-3613, but this pull request builds it (`uiconf.held_words`, drawn through `team_starts`). The *cannot run* row lists every cure and link but not the new *Allow it on Tools* link in cure.html. 6. minor. src/sessionorc/settings.py: the new `unattended_ok` section was put between the `# -- spend` heading and the code it heads, leaving that heading over nothing. The UI check, its widths line and its screenshot match what they claim.",
+   "by": "ao-shiftlead-review-td-3612",
+   "to": "build",
+   "head": "dd5aff1f445af9b9cd2239377653b02f923ef0e1",
+   "findings": {
+    "all": 6,
+    "blocking": 5
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3612",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T17:19:36Z",
+    "ended": "2026-12-24T17:24:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1566431,
+      "cache_write": 193391,
+      "input": 24,
+      "output": 14179,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1441
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T17:24:28Z"
   }
  ],
  "intent": null,
