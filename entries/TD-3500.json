@@ -2,21 +2,21 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3500",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-24T00:44:37Z",
+ "entered_at": "2026-12-24T01:44:50Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it, read again \u2014 A designer session says how a retry finds its earlier push, answers the four small points, and it is read once more.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "496b492c0b4c9a25bbf62ae502ecd16c97f58770",
@@ -421,6 +421,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-24T00:44:37Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3500",
+   "to": "first-read",
+   "head": "02da8fadfdb2afe5f28803bed5000418846a2f0b",
+   "run": {
+    "session": "ao-shiftlead-design-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:18:30Z",
+    "ended": "2026-12-24T01:44:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2617557,
+      "cache_write": 167858,
+      "input": 38,
+      "output": 21088,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2883
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 276,
+      "output": 132304,
+      "cache_read": 20611844,
+      "cache_write": 981696,
+      "turns": 123,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.6231
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:44:50Z"
   }
  ],
  "intent": null,
