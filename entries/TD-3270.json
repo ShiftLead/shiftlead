@@ -2,17 +2,18 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3270",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T23:11:22Z",
+ "entered_at": "2026-12-24T23:14:43Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b2eacc37efff0b31ac977c240c43d5ee821f83cb",
+   "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -818,6 +819,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T23:11:22Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 002cae5e. The sixth read's three findings are closed in the design, synopsis and builds. One minor: the refusal for a second clone of the repo in the home's registry (\u00a74.4a, 'For the rest, the question is of one checkout') is asked by 'ao host up' alone. 'rebuild' and the supervisor's remake are not said to ask it, a clone registered after 'up' is unguarded (the home may run that clone's merged code), and neither TD-3886's nor TD-3878's Done when tests the refusal. The build (TD-3886 Fix 6) should ask it on all three roads and test it; a clone added later should at least be said under what stays.",
+   "by": "ao-shiftlead-first-read-td-3270",
+   "to": "second-read",
+   "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T23:12:12Z",
+    "ended": "2026-12-24T23:14:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1555167,
+      "cache_write": 135587,
+      "input": 30,
+      "output": 15940,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8573
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 246,
+      "output": 136852,
+      "cache_read": 14984341,
+      "cache_write": 899978,
+      "turns": 123,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.4674
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T23:14:43Z"
   }
  ],
  "intent": null,
