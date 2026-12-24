@@ -49,3 +49,4 @@
 - [When a new Claude model ships](when-a-new-claude-model-ships.md) — check `seats.WEIGHTS` and `CONTEXT_WINDOWS`
 - [An attended session is never rung](an-attended-session-is-never-rung.md) — after an ask, watch for its reply in the background
 - [Priority does not place a card](priority-does-not-place-a-card.md) — check `ao rank --list`, place it with `ao rank`
+- [A localhost sign-in callback is carried by hand](localhost-sign-in-callback-by-hand.md) — the browser is on another machine: `read -r U; curl -s "$U"` on kmaster
