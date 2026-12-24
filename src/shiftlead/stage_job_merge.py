@@ -13,16 +13,15 @@ again under it before anything is merged or written. The gate ends one of four w
   the job's own stage, where the seat's next pass starts a fresh job session told the failing rows, or to a review
   stage; anywhere else, a limit or the cap reached, the job goes to the person;
 - a row only a person can cure sends the job to the person, spending no limit: they merge by hand, which ends the job,
-  or close the home's line, which starts it afresh;
+  or press **Offer it again** on its notice, which starts it afresh;
 - no reading leaves the record `merging`, tried again on later passes for an hour, and then sends it to the person.
 
-A job goes to the person as any job does: the home's plain board line (`JobReach.line`) is written first and its id
-kept on the record as `person_line`.
+A job goes to the person as any job does: the record keeps why and waits, and its notice is drawn from it (§4.4b).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -45,8 +44,6 @@ from shiftlead.stage_merge import (
 )
 from shiftlead.stagerecord import StageStore, _now
 
-Line = Callable[[Mapping[str, Any], str], str | None]  # `JobReach.line`: the home's plain board line, its id or None
-
 
 def merging(store: StageStore) -> list[str]:
     """The keys of the open job records that wait on the home's merge, in key order."""
@@ -65,14 +62,8 @@ def _current(store: StageStore, key: str, head: str | None) -> dict[str, Any] | 
     return dict(record) if (record.get("merging") or {}).get("head") == head else None
 
 
-def _to_person(store: StageStore, record: dict[str, Any], reason: str, line: Line) -> Made:
-    """The job waits on the person, its merge given up: the home's line first, its id kept as `person_line`."""
-    try:
-        got = line(record, reason)
-    except Exception as e:  # noqa: BLE001 — nothing is written; the next pass tries again
-        return Made(False, f"the home's board line could not be written: {e}")
-    if not got:
-        return Made(False, "the home's board line could not be written")
+def _to_person(store: StageStore, record: dict[str, Any], reason: str) -> Made:
+    """The job waits on the person, its merge given up: why kept on the record (§4.4b)."""
     merging = record.get("merging") or {}
     step = {
         "from": merging.get("stage") or record.get("stage"),
@@ -84,13 +75,12 @@ def _to_person(store: StageStore, record: dict[str, Any], reason: str, line: Lin
         "at": _now(),
     }
     history = [*(record.get("history") or []), step]
-    store.put_job(
-        stage_job.to_person({**record, "merging": None, "history": history}, got), f"merging: to the person ({reason})"
-    )
+    waiting = stage_job.to_person({**record, "merging": None, "history": history}, reason)
+    store.put_job(waiting, f"merging: to the person ({reason})")
     return Made(True)
 
 
-def _no_reading(store: StageStore, key: str, head: str | None, why: str, line: Line, now: datetime) -> Made:
+def _no_reading(store: StageStore, key: str, head: str | None, why: str, now: datetime) -> Made:
     """The record stays `merging` and the first such pass is stamped; an hour on, the job goes to the person."""
     with store.locked():
         record = _current(store, key, head)
@@ -106,10 +96,10 @@ def _no_reading(store: StageStore, key: str, head: str | None, why: str, line: L
         began = instant(since) or now - NO_READING_FOR
         if now - began < NO_READING_FOR:
             return Made(False, why)
-        return _to_person(store, record, f"the merge gate gave no reading for an hour: {why}", line)
+        return _to_person(store, record, f"the merge gate gave no reading for an hour: {why}")
 
 
-def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, Any], why: str, line: Line) -> Made:
+def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, Any], why: str) -> Made:
     """A cause a session can cure: the `refused` move of the outcome and stage `merging` names (the job stage's
     `work-pushed`, or a review stage's `ship`), its limit and the flow's cap
     counted as any move's. A destination a job never goes to, `merge` among them, is the person's. An audit's fix job
@@ -124,20 +114,20 @@ def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, An
         at = str(merging.get("stage") or here or "")  # the stage whose outcome sent the job to merge
         stage = _stage(doc, at) if here is not None else None
         if here is None or stage is None:
-            return _to_person(store, record, f"the merge was refused: {why}", line)
+            return _to_person(store, record, f"the merge was refused: {why}")
         outcome = str(merging.get("outcome") or "work-pushed")
         raw = destination(stage, outcome).get("refused", "person")
         where = destination({"refused": raw}, "refused")
         fix = record.get("kind") == stage_job.FIX
         went = here if fix else _where(doc, here, str(where["to"]))
         if went in ("person", "merge"):
-            return _to_person(store, record, f"the merge was refused: {why}", line)
+            return _to_person(store, record, f"the merge was refused: {why}")
         count, counts = f"{at}:refused", dict(record.get("counts") or {})
         limit, cap = where.get("limit"), doc.get("max-moves", flow3.MAX_MOVES)
         if limit is not None and int(counts.get(count, 0)) >= int(limit):
-            return _to_person(store, record, f"the merge was refused ({why}), and refused reached its limit", line)
+            return _to_person(store, record, f"the merge was refused ({why}), and refused reached its limit")
         if int(record.get("moves") or 0) >= int(cap):
-            return _to_person(store, record, f"the merge was refused ({why}), and the job reached the flow's cap", line)
+            return _to_person(store, record, f"the merge was refused ({why}), and the job reached the flow's cap")
         counts[count] = int(counts.get(count, 0)) + 1
         step = {"from": at, "outcome": "refused", "reason": why, "by": "home", "to": went, "head": head, "at": _now()}
         store.put_job(
@@ -165,7 +155,6 @@ def run(
     doc: Mapping[str, Any],
     gate: Gate,
     land: Land,
-    line: Line,
     now: datetime | None = None,
     *,
     shut: bool = False,
@@ -184,7 +173,7 @@ def run(
         pr, head = record.get("pr"), (record.get("merging") or {}).get("head")
 
     def unread(why: str) -> Made:
-        return _no_reading(store, key, head, why, line, at)
+        return _no_reading(store, key, head, why, at)
 
     if not pr or not head:
         return unread("the record names no pull request or head to merge")
@@ -197,7 +186,7 @@ def run(
         if not head_now:
             return unread("the pull request's head was not read again after the record's")
         if head_now != head:
-            return _refused(store, key, head, doc, f"the head is {head_now[:12]}, not the one the job pushed", line)
+            return _refused(store, key, head, doc, f"the head is {head_now[:12]}, not the one the job pushed")
     try:
         got = gate(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a gate that cannot run is no reading, whatever it raised
@@ -211,8 +200,8 @@ def run(
                 record = _current(store, key, head)
                 if record is None:
                     return Made(False, "the record moved while the gate ran")
-                return _to_person(store, record, f"the merge gate failed on {rows}, which needs a person", line)
-        return _refused(store, key, head, doc, f"the merge gate failed on {rows}", line)
+                return _to_person(store, record, f"the merge gate failed on {rows}, which needs a person")
+        return _refused(store, key, head, doc, f"the merge gate failed on {rows}")
     if verdict != "pass":
         return unread("the merge gate gave no reading")
     with store.locked():
@@ -223,5 +212,5 @@ def run(
     except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves the record to be tried again
         why = f"the merge could not run: {e}"
     if why and conflicts(why):
-        return _refused(store, key, head, doc, CONFLICT, line)
+        return _refused(store, key, head, doc, CONFLICT)
     return unread(why) if why else Made(True)

@@ -1,0 +1,148 @@
+"""A notice of the machinery's own is read from the record that holds it (design §4.4b, TD-3599)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+import pytest
+from test_stage_job_pass import FLOW, put, store  # noqa: F401
+
+from shiftlead import stage_audit, stage_job, stage_job_make, stage_notices, stage_tick
+from shiftlead.stage_acts import Holder
+from shiftlead.stage_end import Refused
+from shiftlead.stage_job import JobAct, JobReading
+from shiftlead.ui import queue as queue_mod
+from shiftlead.ui.inbox import inbox_sections, notice_rows
+
+NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
+JOB = "pr-7"
+WHY = "two job sessions in a row were lost or went silent"
+ROWS = [{"number": 7, "state": "open", "url": "https://forge/7"}]
+ORDER = {"id": "board:1a2b3c4d", "decided": {"date": "2026-11-24"}}
+
+
+def waiting(store, key=JOB, seat="unheld-pull-requests", reason=WHY, **kw):  # noqa: F811
+    record = put(store, key, seat, **kw)
+    store.put_job(stage_job.to_person(record, reason, "2026-11-25T10:00:00Z"), "to the person")
+
+
+def read(store, rows=ROWS, orders=()):  # noqa: F811
+    return stage_notices.notices(store.jobs(), store.audits(), rows=rows, orders=orders, docs={})
+
+
+def test_a_job_that_goes_to_the_person_draws_one_notice_on_its_pull_request(store):  # noqa: F811
+    waiting(store)
+    (got,) = read(store)
+    assert (got["key"], got["object"], got["pr"], got["reason"], got["count"]) == (JOB, "pr:7", 7, WHY, 1)
+    assert got["job"] and got["url"] == "https://forge/7" and got["since"] == "2026-11-25T10:00:00Z"
+
+
+@pytest.mark.parametrize("state", ["merged", "closed"])
+def test_the_notice_goes_when_the_pull_request_merges_or_closes(store, state):  # noqa: F811
+    waiting(store)
+    assert read(store, rows=[{"number": 7, "state": state}]) == []
+
+
+def test_a_board_answers_notice_goes_with_its_line(store):  # noqa: F811
+    waiting(store, "board-1a2b3c4d", "board-answers")
+    assert [n["object"] for n in read(store, orders=[ORDER])] == ["board:1a2b3c4d"]
+    assert read(store, orders=[]) == []
+
+
+def test_a_second_stop_on_one_object_adds_no_second_notice(store):  # noqa: F811
+    waiting(store)
+    stage_notices.offer_again(store, JOB)
+    assert read(store) == [] and store.job(JOB)["waits"] is None and store.job(JOB)["offers"] == 0
+    store.put_job(stage_job.to_person(store.job(JOB), "another reason"), "again")
+    (got,) = read(store)
+    assert (got["reason"], got["count"]) == ("another reason", 2)
+
+
+def test_dismiss_stands_until_the_reason_changes(store):  # noqa: F811
+    waiting(store)
+    with pytest.raises(Refused, match="another reason"):
+        stage_notices.dismiss(store, JOB, "what it said before")
+    stage_notices.dismiss(store, JOB, WHY)
+    assert read(store) == [] and store.job(JOB)["waits"] == "person"
+    store.put_job({**store.job(JOB), "person_reason": "a new one"}, "changed")
+    assert [n["reason"] for n in read(store)] == ["a new one"]
+
+
+def test_a_press_on_a_notice_that_left_is_refused(store):  # noqa: F811
+    put(store, JOB, "unheld-pull-requests")
+    assert "no longer waits" in stage_tick.notice_press(store.root, JOB, "offer")["refused"]
+    assert "nothing to offer" in stage_tick.notice_press(store.root, "audit:t/docs", "offer")["refused"]
+
+
+def test_an_audits_notice_goes_at_its_next_good_run(store):  # noqa: F811
+    run = {"started_at": "2026-11-25T10:00:00Z", "base": "b" * 40}
+    person = stage_audit.person_fields(run, "the tree would not build", "2026-11-25T10:30:00Z")
+    store.put_audit("t", "docs", stage_audit.finished(run, "other", "why", NOW, person=person))
+    (got,) = read(store)
+    assert (got["key"], got["object"], got["job"], got["count"]) == ("audit:t/docs", "docs of t", False, 1)
+    again = stage_audit.started("h", "c" * 40, NOW, prior=store.audit("t", "docs"))
+    store.put_audit("t", "docs", again)
+    assert len(read(store)) == 1, "it stands while the next run runs"
+    store.put_audit("t", "docs", stage_audit.finished(again, "nothing-found", "read", NOW))
+    assert read(store) == []
+
+
+def test_the_job_pass_writes_nothing_outside_the_record(store):  # noqa: F811
+    """A job that goes to the person writes no file in any repo: `JobReach` has no writer of one."""
+    put(store, holder="s-1", offers=2)
+    reach = stage_job_make.JobReach(lambda *a, **k: "s-2", lambda *a: None, lambda h: False)
+    act, reading = JobAct("offer-again", "to-person"), JobReading(may_start=True, holder=Holder(ended=True))
+    named = {"seat": "board-answers", "obj": "1a2b3c4d", "team": "t", "opened_at": "x", "doc": FLOW}
+    got = stage_job_make.make(store, "board-1a2b3c4d", act, reading, reach, **named)
+    assert got.made and store.job("board-1a2b3c4d")["person_reason"] == stage_job_make.LOST_TWICE
+
+
+def boards(**lines):
+    return {"boards": [{"items": [{"key": f"board:{k}", "text": v} for k, v in lines.items()]}]}
+
+
+LINE = (
+    "The built-in seat for pull requests nobody holds stopped on pr:7: the gate gave no reading. Close this line to "
+    "have it offered again."
+)
+AUDIT_LINE = "The audit docs of team t stopped in its run: why. Its next run comes on its clock."
+
+
+def test_the_old_lines_are_closed_once_and_their_records_keep_their_wait(store):  # noqa: F811
+    put(store, JOB, "unheld-pull-requests", waits="person", person_line="aaaa0001")
+    put(store, "pr-8", "unheld-pull-requests", waits="person", person_line="aaaa0009", offers=2)
+    closed: list[str] = []
+    found = boards(aaaa0001=LINE, aaaa0002=AUDIT_LINE, aaaa0003="Deploy the thing. Close this line to have it offered.")
+    stage_notices.retire(store, found, closed.append)
+    assert sorted(closed) == ["aaaa0001", "aaaa0002"], "a person's own line is never closed"
+    kept = store.job(JOB)
+    assert "person_line" not in kept and kept["waits"] == "person"
+    cleared = store.job("pr-8")
+    assert "person_line" not in cleared and cleared["waits"] is None and cleared["offers"] == 0, "closed by the person"
+    stage_notices.retire(store, boards(), closed.append)
+    assert len(closed) == 2
+
+
+def test_a_line_that_cannot_be_closed_is_kept_and_tried_again(store):  # noqa: F811
+    put(store, JOB, "unheld-pull-requests", waits="person", person_line="aaaa0001")
+
+    def fails(_line):
+        raise OSError("no origin")
+
+    stage_notices.retire(store, boards(aaaa0001=LINE), fails)
+    assert store.job(JOB)["person_line"] == "aaaa0001" and read(store) == [], "not said twice meanwhile"
+    stage_notices.retire(store, {"error": "unread"}, fails)
+    assert store.job(JOB)["person_line"] == "aaaa0001"
+
+
+def test_the_row_counts_in_needs_you_and_draws_on_its_pull_requests_card():
+    notice = {"key": JOB, "job": True, "seat": "pull requests nobody holds", "object": "pr:7", "pr": 7, "entry": None,
+              "reason": WHY, "since": "2026-11-25T10:00:00Z", "count": 2, "url": ""}  # fmt: skip
+    rows = notice_rows({"/r/shiftlead": {"name": "shiftlead", "notices": [notice]}}, NOW)
+    (row,) = rows
+    assert row["text"].endswith("2 times") and row["subject"] and WHY in row["text"]
+    got = inbox_sections([], states=rows, now=NOW)
+    assert got["count"] == 1 and got["needs"][0]["home"] == "inbox"
+    home = queue_mod.item_home({**row, "entry": "TD-5"}, {"shiftlead#TD-005": ("shiftlead#TD-005", "shiftlead#TD-005")})
+    assert (home["home"], home["on_card"]) == ("queue", "shiftlead#TD-005")
+    assert queue_mod.want_of(row, "needs") == "do" and queue_mod.item_ref(row) == ""

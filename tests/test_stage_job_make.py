@@ -57,16 +57,12 @@ class World:
             self.claims.append((holder, ref))
             return self.refused
 
-        def line(record, reason):
-            self.lines.append((record["id"], reason))
-            return self.line_id
-
         def end(holder):
             if self.end_fails:
                 raise RuntimeError("no answer")
             self.ended.append(holder)
 
-        return stage_job_make.JobReach(start, claim, line, self.closed.append, end)
+        return stage_job_make.JobReach(start, claim, end)
 
 
 GO = JobReading(may_start=True)
@@ -219,22 +215,15 @@ def test_a_second_loss_goes_to_the_person_by_the_homes_line(store):
     got = make(store, act, s, w)
     assert got.made and got.end == "s-2" and not w.started
     r = store.job(KEY)
-    assert (r["waits"], r["person_line"], r["holder"]) == ("person", "line-1", None)
-    assert w.lines == [(KEY, stage_job_make.LOST_TWICE)]
+    assert (r["waits"], r["holder"]) == ("person", None)
+    assert r["person_reason"] == stage_job_make.LOST_TWICE
 
 
-def test_no_line_written_leaves_the_record_for_the_next_pass(store):
-    put(store, holder="s-2", offers=2)
-    s = JobReading(may_start=True, holder=Holder(ended=True))
-    got = make(store, JobAct("offer-again", "to-person"), s, World(line=None))
-    assert not got.made and store.job(KEY)["holder"] == "s-2"
-
-
-def test_an_object_gone_closes_the_record_and_the_homes_line(store):
-    put(store, waits="person", person_line="line-7")
+def test_an_object_gone_closes_the_record_that_waits_on_the_person(store):
+    put(store, waits="person", person_reason="why")
     w = World()
     got = make(store, JobAct("reconcile", "object-gone"), JobReading(live=False), w)
-    assert got.made and w.closed == ["line-7"] and store.job(KEY)["closed_at"]
+    assert got.made and store.job(KEY)["closed_at"]
 
 
 def test_an_object_gone_under_a_holder_ends_it(store):
@@ -248,14 +237,7 @@ def test_a_board_answers_pull_request_closed_unmerged_goes_to_the_person(store):
     w = World()
     got = make(store, JobAct("reconcile", "pr-closed"), JobReading(own_pr="closed"), w)
     assert got.made and got.end == "s-3" and store.job(KEY)["waits"] == "person"
-    assert w.lines == [(KEY, stage_job_make.PR_CLOSED)]
-
-
-def test_the_persons_line_closed_clears_the_wait_and_the_counts(store):
-    put(store, waits="person", person_line="line-1", offers=2, counts={"a": 1}, moves=3)
-    got = make(store, JobAct("reconcile", "person-cleared"), JobReading(person_line="closed"), World())
-    r = store.job(KEY)
-    assert got.made and (r["waits"], r["person_line"], r["offers"], r["counts"], r["moves"]) == (None, None, 0, {}, 0)
+    assert store.job(KEY)["person_reason"] == stage_job_make.PR_CLOSED
 
 
 def test_a_record_given_to_the_first_started_team_keeps_its_branch(store):
@@ -273,7 +255,6 @@ def test_a_stage_gone_starts_again_on_its_own_team_never_the_person(store):
     r = store.job(KEY)
     assert got.made and got.end == "s-4" and (r["team"], r["stage"], r["waits"]) == ("t", None, None)
     assert r["holder"] is None, "its holder ended first: the record offered afresh names none"
-    assert not w.lines
 
 
 def test_a_job_sent_back_by_a_move_is_told_that_moves_reason(store):
@@ -312,7 +293,7 @@ def test_a_start_that_raises_is_that_jobs_failure(store):
         raise RuntimeError("tmux")
 
     reach = w.reach()
-    reach = stage_job_make.JobReach(boom, reach.claim, reach.line, reach.close_line, reach.end)
+    reach = stage_job_make.JobReach(boom, reach.claim, reach.end)
     got = stage_job_make.make(
         store, KEY, JobAct("offer", "new"), GO, reach, seat="board-answers", obj="1a2b3c4d", team="t", opened_at="x"
     )
@@ -329,7 +310,7 @@ def test_an_offer_that_fails_after_its_session_started_names_that_session_to_end
         raise RuntimeError("disk full")
 
     if fails == "claim":
-        reach = stage_job_make.JobReach(reach.start, boom, reach.line, reach.close_line, reach.end)
+        reach = stage_job_make.JobReach(reach.start, boom, reach.end)
     else:
         monkeypatch.setattr(store, "put_job", boom)
     got = stage_job_make.make(

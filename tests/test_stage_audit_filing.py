@@ -191,7 +191,6 @@ def _end(store, reason, *, filing=None, cap=5, checked=(None, HEAD), outcome="fi
         reason,
         team="core",
         given=lambda: [{"id": t, "by": ME, "at": "2026-12-09T10:30:00Z"} for t in ("TD-12", "TD-13")],
-        line=lambda _text: "1a2b3c4d",
         now=lambda: NOW,
         filing=filing,
         cap=lambda _t, _k: cap,

@@ -58,6 +58,8 @@ PRESS_RPCS = frozenset(
         "inbox_not_clear",
         "close",
         "create",
+        "notice_offer",
+        "notice_dismiss",
     }
 )
 WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms

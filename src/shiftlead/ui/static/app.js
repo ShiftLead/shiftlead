@@ -1942,7 +1942,7 @@
     board_done: "checking off…", board_snooze: "snoozing…", board_decide: "deciding…", board_hand: "handing…", board_reply: "sending…",
     board_notright: "deciding…", board_add: "writing…", ledger: "deciding…", ledger_reply: "deciding…", ledger_start: "starting…", snooze: "snoozing…", attention_snooze: "snoozing…",
     dismiss: "dismissing…", identity_ack: "dismissing…", clear_work: "dismissing…",
-    clear_mark: "dismissing…", killed_dismiss: "dismissing…", pr_hand: "handing over…", unmail: "deleting…", allow: "sending…", deny: "sending…",
+    clear_mark: "dismissing…", killed_dismiss: "dismissing…", notice_offer: "offering…", notice_dismiss: "dismissing…", pr_hand: "handing over…", unmail: "deleting…", allow: "sending…", deny: "sending…",
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
     suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", work_start: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
@@ -1954,14 +1954,14 @@
   const PRESS_NOT = {
     board_done: "checked off", board_snooze: "snoozed", snooze: "snoozed", attention_snooze: "snoozed",
     dismiss: "dismissed", identity_ack: "dismissed", clear_work: "dismissed",
-    clear_mark: "dismissed", killed_dismiss: "dismissed", pr_hand: "handed over", unmail: "deleted", allow: "allowed", deny: "denied",
+    clear_mark: "dismissed", killed_dismiss: "dismissed", notice_offer: "offered again", notice_dismiss: "dismissed", pr_hand: "handed over", unmail: "deleted", allow: "allowed", deny: "denied",
     gowithit: "sent", notclear: "sent back", identity_log: "logged", restart: "restarted", resume: "resumed", "reopen-push": "resumed",
     "switch-profile": "switched",
   };
   // the presses that take their row away: it leaves as the request leaves (rule 3); a state or board
   // row leaves on any answer but Suspend and a decide, as it did on the answer before
   const PRESS_LEAVES = ["board_done", "board_snooze", "snooze", "attention_snooze", "dismiss", "identity_ack",
-    "clear_work", "clear_mark", "killed_dismiss", "pr_hand", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
+    "clear_work", "clear_mark", "killed_dismiss", "notice_offer", "notice_dismiss", "pr_hand", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
     "reopen-push"];
   AO.pressKey = (action, boardAct) => (action === "board" ? `board_${boardAct || ""}` : action);
   AO.pressVerb = (key) => PRESS_VERBS[key] || key;
@@ -3466,6 +3466,9 @@
       if (action === "clear_mark") body = { sid: b.dataset.sid, kind: b.dataset.kind, pr: b.dataset.pr ? Number(b.dataset.pr) : null };
       // §4.5a **Inbox row: sessions killed** (TD-2820): **Dismiss** is `killed_dismiss` with the incident's key alone
       if (action === "killed_dismiss") body = { key: b.dataset.key };
+      // §4.5a **Inbox row: a notice** (TD-3599): the repo and the notice's key; **Dismiss** the reason it read
+      if (action === "notice_offer") body = { root: b.dataset.root, key: b.dataset.key };
+      if (action === "notice_dismiss") body = { root: b.dataset.root, key: b.dataset.key, reason: b.dataset.reason };
       // §4.5a **Inbox row: another login's PR** (TD-3151): **Hand over** is `pr_hand` with the PR and the head drawn
       if (action === "pr_hand") body = { repo: b.dataset.repo, n: Number(b.dataset.n), head: b.dataset.head };
       // a team that runs on (§6 rule 8 *A member that finished while its team runs on*, TD-466): **Start**

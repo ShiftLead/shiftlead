@@ -76,14 +76,12 @@ class JobReading:
     """What the home read about one job's object, its record's team and its holder.
 
     `live`: the object still asks for the job — a board line open and decided, or a pull request open. `own_pr`: the
-    state of the pull request a board answer's job opened (None: none yet). `person_line`: the home's own board line the
-    job waits on, `open` or `closed` (None: not read, or the record names none). `team_started`: the record's team is
+    state of the pull request a board answer's job opened (None: none yet). `team_started`: the record's team is
     started; `first_started`: the first, by name, of the repo's started teams. `seat_busy`: a job session of this seat
     is live in the repo, so no other job of the seat starts one."""
 
     live: bool = True
     own_pr: Literal["open", "merged", "closed"] | None = None
-    person_line: Literal["open", "closed"] | None = None
     team_started: bool = True
     first_started: str | None = None
     at_job_stage: bool = True  # the record is at the job's own stage, or has not yet entered the flow; else a review's
@@ -134,7 +132,6 @@ def new_job(
         "moves": 0,
         "offers": 0,
         "waits": None,
-        "person_line": None,
         "verdicts": {},
         "history": [],
         "closed_at": None,
@@ -144,11 +141,11 @@ def new_job(
 def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
     waits = record.get("waits")
     if not s.live:
-        return "object-gone"  # closed, its holder ended and the home's own line closed
+        return "object-gone"  # closed, its holder ended
     if record.get("seat") == "board-answers" and s.own_pr == "closed" and waits != "person":
         return "pr-closed"  # its line still decided: to the person, never offered again until that line is closed
     if waits == "person":
-        return "person-cleared" if s.person_line == "closed" else None
+        return None  # the person's: their **Offer it again** clears it (§4.4b)
     if waits == "merging":
         return None  # the home's own merge closes the record itself
     if not s.stage_known:
@@ -405,14 +402,19 @@ def offered(record: Mapping[str, Any], holder: str, act: JobAct) -> dict[str, An
     return out
 
 
-def to_person(record: Mapping[str, Any], line: str) -> dict[str, Any]:
-    """The job waits on the person: the home's plain board line `line` (its id) named, and no holder."""
-    return {**record, "holder": None, "waits": "person", "person_line": line}
+def to_person(record: Mapping[str, Any], reason: str, at: str | None = None) -> dict[str, Any]:
+    """The job waits on the person, with no holder: why and when kept on the record, from which its notice is derived
+    (§4.4b), and nothing written in a repo. `stops` counts them, the notice's `count`."""
+    out = {k: v for k, v in record.items() if k != "dismissed"}
+    stops = int(record.get("stops") or 0) + 1
+    said = {"waits": "person", "person_reason": reason, "person_since": at or _now()}
+    return {**out, "holder": None, **said, "stops": stops}
 
 
 def cleared(record: Mapping[str, Any]) -> dict[str, Any]:
-    """The person closed the home's line: the wait and the counts cleared, the job offered afresh."""
-    return {**record, "waits": None, "person_line": None, "offers": 0, "counts": {}, "moves": 0}
+    """The person's **Offer it again**: the wait and the counts cleared, the job offered afresh."""
+    out = {k: v for k, v in record.items() if k not in ("person_reason", "person_since", "dismissed")}
+    return {**out, "waits": None, "offers": 0, "counts": {}, "moves": 0}
 
 
 def moved(record: Mapping[str, Any], team: str) -> dict[str, Any]:

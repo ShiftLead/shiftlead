@@ -278,6 +278,12 @@ def _item_home(
         ids = stage_work.branch_ids(e.get("branch"))
         named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
         refs, by = own_refs(_refs(named_in), e.get("repo")), "pr"
+    elif kind == "notice":
+        # a notice of the machinery's own (§4.4b, TD-3599): on the card of the entry it names, else of its pull
+        # request's, else the Inbox's *Needs you*: never a kept or a loose card
+        refs, by = own_refs(_refs(str(e.get("entry") or "")), e.get("repo")), "about"
+        if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
+            refs, by = [str(named_by)], "pr"
     elif kind == "stuck":
         # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
         # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
@@ -1305,7 +1311,7 @@ def attach(
             # standing in its place (TD-1926, TD-2172): *with you* and *answered* are no question to draw over
             return
         # starts no session (TD-1246, TD-1292, TD-1468, TD-1497)
-        pr_row = e.get("row") in (*PR_KINDS, "stuck", *HOLDER_ROWS) or stuck_line(e)
+        pr_row = e.get("row") in (*PR_KINDS, "stuck", "notice", *HOLDER_ROWS) or stuck_line(e)
         # an item *answered — waiting on <asker>* draws one too (TD-1843), beside a holder as any item's (TD-1984);
         # it counts only where no other session holds its entry (`starts`, below)
         waiting = want == "answered" and answered_case(e) in ("waiting", "early")

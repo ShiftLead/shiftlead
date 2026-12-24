@@ -5,9 +5,9 @@ the run with `findings-filed`, `nothing-found` or `other`. Each is checked as §
 end_refusal`): `findings-filed` names at least one entry, and each entry it names was **filed in this run** — its id
 was handed out by the home (`ao td reserve`, the `given` records of `ids.json`) to the run's holder at or after the
 run started; `nothing-found` and `other` give a reason. Accepted, the run record is written as finished
-(`stage_audit.finished`): no holder, its start and base standing, so its next clock runs from them. An `other` first
-adds the home's one plain board line naming the audit and the run (`line_text`, a `Due:` and no detail block); it
-offers no answers, and closing it does nothing more. A call repeated by the session that ended the run is answered with
+(`stage_audit.finished`): no holder, its start and base standing, so its next clock runs from them. An `other` keeps
+why on the record, from which its notice is drawn (§4.4b); nothing is written in a repo. A call repeated by the
+session that ended the run is answered with
 where it went.
 
 **A fix pull request** (§4.9c *An audit may fix the docs itself*, TD-3039): an audit whose flow gives it `fixes:` may
@@ -114,77 +114,23 @@ def _open_fix(facts: Any, branch: str) -> PullRequest | None:
     return pr if pr is not None and not pr.fork and pr.state == "OPEN" and pr.branch == branch else None
 
 
-def line_text(team: str, audit: str, run: Mapping[str, Any], reason: str) -> str:
-    """The home's plain board line for an audit's `other`: the audit, the run (by its start) and the reason."""
-    started = str(run.get("started_at") or "").replace("T", " ").removesuffix("Z")
-    when = f" started {started} UTC" if started else ""
-    return f"The audit {audit} of team {team} stopped in its run{when}: {reason}. Its next run comes on its clock."
-
-
-def other_line(
-    owner: str,
-    key: str,
-    run: Mapping[str, Any],
-    reason: str,
-    line: Callable[[str], str | None],
-    line_open: Callable[[str], bool | None] | None = None,
-    close: Callable[[str, str], Any] | None = None,
-) -> dict[str, Any]:
-    """The board-line fields an `other` of `reason` writes on the record (§4.9c *A repeat adds no line*, TD-3040), the
-    line written first where one is due: a repeat of the open line's reason writes none and counts itself
-    (`repeats`); another reason closes the open line and writes its own, `repeats` at 0. Raises `Refused` where the
-    line could not be written, nothing changed."""
-    held = str(run.get("person_line") or "")
-    is_open = None
-    if held and line_open is not None:
-        try:
-            is_open = line_open(held)
-        except Exception:  # noqa: BLE001 — unread: an open line is kept rather than a second written
-            is_open = None
-    how, fields = stage_audit.person_fields(run, reason, is_open)
-    if how == "repeat":
-        return fields
-    try:
-        got = line(line_text(owner, key, run, reason))
-    except Exception as e:  # noqa: BLE001 — nothing is written, and the caller tries again
-        raise Refused(f"the home's board line could not be written ({e}): try again") from None
-    if not got:
-        raise Refused("the home's board line could not be written: try again")
-    if how == "replace" and close is not None:
-        try:
-            close(held, f"the audit {key} stopped again for another reason (board:{got})")
-        except Exception:  # noqa: BLE001 — a line not closed is the person's to close; the newest names the failure
-            log.exception("the audit %s/%s's earlier board line %s could not be closed", owner, key, held)
-    return {**fields, "person_line": got}
-
-
 def end_other(
     store: StageStore,
     owner: str,
     key: str,
     run: Mapping[str, Any],
     reason: str,
-    line: Callable[[str], str | None],
-    line_open: Callable[[str], bool | None] | None = None,
-    close: Callable[[str, str], Any] | None = None,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> dict[str, Any] | None:
     """End a run under measure `other` before any session starts (§4.9c *The run ends `other` before any session
-    starts*, TD-3040), with the home's board line by the repeat rule (`other_line`): only where the record is still
+    starts*, TD-3040), with its notice by the repeat rule (`stage_audit.person_fields`): only where the record is still
     `run`'s measure, unheld and not ended. Returns the record as written, or None."""
     with store.locked():
         cur = store.audit(owner, key)
         if not stage_audit.same_measure(cur, run) or not cur or cur.get("holder") or cur.get("ended"):
             return None
-        person = other_line(owner, key, cur, reason, line, line_open, close)
-        out = stage_audit.finished(
-            cur,
-            "other",
-            reason,
-            now(),
-            line=str(person.get("person_line") or cur.get("person_line") or "") or None,
-            person=person,
-        )
+        person = stage_audit.person_fields(cur, reason, stage_audit._stamp(now()))
+        out = stage_audit.finished(cur, "other", reason, now(), person=person)
         out["measure"] = "ended"
         store.put_audit(owner, key, out)
     return out
@@ -301,7 +247,6 @@ def end_audit(
     *,
     team: str | None,
     given: Callable[[], Iterable[Mapping[str, Any]]],
-    line: Callable[[str], str | None],
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     leased: bool = False,
     filing: int | None = None,
@@ -310,16 +255,13 @@ def end_audit(
     waive: str | None = None,
     coverage_of: Callable[[str, str], tuple[bool, int]] = lambda _team, _key: (False, 0),
     read_findings: Callable[[Sequence[str], int | None, str | None], Any] | None = None,
-    line_open: Callable[[str], bool | None] | None = None,
-    close_line: Callable[[str, str], Any] | None = None,
     fix_pr: int | None = None,
     doc: Mapping[str, Any] | None = None,
     facts: Any = None,
 ) -> dict[str, Any]:
     """Check an audit session's `outcome` and write the run's end: `{entry, outcome, went, repeat}`, `entry` the run's
     lease, or `Refused` with nothing written. `team` is the calling session's; `given()` the home's handed-out ids of
-    the repo (`ids.json`'s `given`); `line(text)` writes the home's plain board line and returns its id. The line is
-    written before the record, so a record that then fails to be written leaves a line the retry writes again.
+    the repo (`ids.json`'s `given`).
 
     `filing` is `--filing <n>`; `cap(team, key)` the audit's `batch:` cap (None: no `batch:`); `check_filing(named,
     n, run, cap)` reads the filing pull request and returns `(why it is refused or None, the head it read)`
@@ -327,8 +269,7 @@ def end_audit(
 
     `waive` is the text of `--waive <file>`; `coverage_of(team, key)` whether the audit has `coverage:` and its
     `waive-max`; `read_findings(named, filing, filing_head)` the findings the coverage check reads
-    (`coverage_reading`). `line_open(id)` and `close_line(id, why)` read and close the home's board line, so an
-    `other` of the same reason adds none (`other_line`, TD-3040).
+    (`coverage_reading`).
 
     `doc` is the team's flow, whose audit's `fixes:` turns on the fix pull request, `fix_pr` the session's
     `--fix-pr`, and `facts` the forge's and the worktree's reader (`stage_end.ForgeFacts`, TD-3039). Under `batch:` a
@@ -406,7 +347,7 @@ def end_audit(
         if why:
             raise Refused(why)
         if open_fix is not None:  # `other` with a fix pull request open: the home closes it (§4.9c),
-            # before its board line, so a retry after a failed close writes no second line
+            # before the run's end is written, so a retry after a failed close counts no second stop
             why = (
                 f"The audit {key} of team {owner} ended its run `other` ({said}) without handing this pull request "
                 "on, so the home closes it: the audit's next run reads the same range again."
@@ -417,14 +358,13 @@ def end_audit(
                 raise Refused(f"pull request #{open_fix.number} could not be closed ({e}): try again") from None
         person = None
         if outcome == "other":
-            person = other_line(owner, key, run, said, line, line_open, close_line)
+            person = stage_audit.person_fields(run, said, stage_audit._stamp(now()))
         ended = stage_audit.finished(
             run,
             outcome,
             said,
             now(),
             by=caller,
-            line=str((person or {}).get("person_line") or run.get("person_line") or "") or None if person else None,
             filing=filing if head else None,
             filing_head=head,
             person=person,

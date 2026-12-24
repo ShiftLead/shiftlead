@@ -92,18 +92,9 @@ def _record(seat="board-answers", obj=ITEM, **kw) -> dict:
     return {**stage_job.new_job(seat, obj, "core", "2026-11-20T00:00:00Z"), "holder": ME, "offers": 1, **kw}
 
 
-class Lines:
-    def __init__(self, give="9f9f9f9f"):
-        self.give, self.written = give, []
-
-    def __call__(self, record, reason):
-        self.written.append((record["id"], reason))
-        return self.give
-
-
-def _end(store, outcome="work-pushed", reason="", facts=None, doc=None, ref=f"board:{ITEM}", lines=None, counts=None):
+def _end(store, outcome="work-pushed", reason="", facts=None, doc=None, ref=f"board:{ITEM}", counts=None):
     got = Fake(_pr()) if facts is None else facts
-    return end_job(store, ref, ME, outcome, reason, doc or flow(), got, lines or Lines(), review_counts=counts)
+    return end_job(store, ref, ME, outcome, reason, doc or flow(), got, review_counts=counts)
 
 
 def test_a_job_reference_is_its_key():
@@ -167,37 +158,28 @@ def test_a_pull_request_job_ends_on_the_pull_request_it_was_given():
 
 @pytest.mark.parametrize("to", ["design", "person"])
 def test_a_stage_a_job_never_goes_to_sends_it_to_the_person(to):
-    store, lines = Store(_record()), Lines()
-    assert _end(store, doc=flow(to), lines=lines)["went"] == "person"
+    store = Store(_record())
+    assert _end(store, doc=flow(to))["went"] == "person"
     r = store.record
-    assert (r["waits"], r["person_line"], r["holder"], r["stage"]) == ("person", "9f9f9f9f", None, "build")
-    assert r["pr"] == 41 and len(lines.written) == 1
+    assert (r["waits"], r["holder"], r["stage"]) == ("person", None, "build")
+    assert r["pr"] == 41
 
 
 def test_a_limit_reached_sends_the_job_to_the_person():
-    store, lines = Store(_record(counts={"build:work-pushed": 2})), Lines()
+    store = Store(_record(counts={"build:work-pushed": 2}))
     doc = flow()
     doc["stages"][1]["work-pushed"] = {"to": "review", "limit": 2}
-    assert _end(store, doc=doc, lines=lines)["went"] == "person"
-    assert "limit of 2" in lines.written[0][1] and store.record["counts"] == {"build:work-pushed": 2}
+    assert _end(store, doc=doc)["went"] == "person"
+    assert "limit of 2" in store.record["person_reason"] and store.record["counts"] == {"build:work-pushed": 2}
 
 
-def test_other_needs_a_reason_and_goes_to_the_person_by_the_homes_line():
-    store, lines = Store(_record()), Lines()
-    with pytest.raises(Refused, match="needs --reason"):
-        _end(store, "other", lines=lines)
-    got = _end(store, "other", "the line asks for a login only the person has", lines=lines)
-    assert got["went"] == "person" and lines.written == [
-        (f"board-{ITEM}", "the line asks for a login only the person has")
-    ]
-    assert store.record["waits"] == "person" and store.record["person_line"] == "9f9f9f9f"
-
-
-def test_a_line_not_written_writes_nothing():
+def test_other_needs_a_reason_and_goes_to_the_person():
     store = Store(_record())
-    with pytest.raises(Refused, match="could not be written"):
-        _end(store, "other", "stuck", lines=Lines(give=None))
-    assert store.writes == []
+    with pytest.raises(Refused, match="needs --reason"):
+        _end(store, "other")
+    got = _end(store, "other", "the line asks for a login only the person has")
+    assert got["went"] == "person" and store.record["waits"] == "person"
+    assert store.record["person_reason"] == "the line asks for a login only the person has"
 
 
 def test_an_entrys_outcome_is_refused():
@@ -313,26 +295,29 @@ def test_changes_wanted_on_a_job_is_taken_when_the_head_moved_since_it_was_read(
 def test_a_reviews_move_past_its_limit_or_the_cap_goes_to_the_person():
     doc = flow()
     doc["stages"][2]["changes-wanted"] = {"to": "build", "limit": 1}
-    store, lines = Store(_reviewed(counts={"review:changes-wanted": 1})), Lines()
-    assert _end(store, "changes-wanted", "again", doc=doc, lines=lines)["went"] == "person"
-    assert lines.written == [(f"board-{ITEM}", "changes-wanted from review reached its limit of 1")]
-    assert store.record["stage"] == "review" and store.record["person_line"] == "9f9f9f9f"
+    store = Store(_reviewed(counts={"review:changes-wanted": 1}))
+    assert _end(store, "changes-wanted", "again", doc=doc)["went"] == "person"
+    assert store.record["person_reason"] == "changes-wanted from review reached its limit of 1"
+    assert store.record["stage"] == "review" and store.record["waits"] == "person"
     doc = flow()
     doc["max-moves"] = 1
-    store, lines = Store(_reviewed()), Lines()
-    assert _end(store, "changes-wanted", "again", doc=doc, lines=lines)["went"] == "person"
-    assert lines.written[0][1] == "the job reached the flow's cap of 1 moves"
+    store = Store(_reviewed())
+    assert _end(store, "changes-wanted", "again", doc=doc)["went"] == "person"
+    assert store.record["person_reason"] == "the job reached the flow's cap of 1 moves"
 
 
 def test_a_reviews_other_and_a_stage_a_job_never_goes_to_are_the_persons():
-    store, lines = Store(_reviewed()), Lines()
-    assert _end(store, "other", "the diff is not what the line asked", lines=lines)["went"] == "person"
-    assert lines.written == [(f"board-{ITEM}", "the diff is not what the line asked")]
+    store = Store(_reviewed())
+    assert _end(store, "other", "the diff is not what the line asked")["went"] == "person"
+    assert store.record["person_reason"] == "the diff is not what the line asked"
     doc = flow()
     doc["stages"][2]["changes-wanted"] = "design"
-    store, lines = Store(_reviewed()), Lines()
-    assert _end(store, "changes-wanted", "x", doc=doc, lines=lines)["went"] == "person"
-    assert lines.written[0][1] == "the flow sends changes-wanted from review to design, a stage a job never goes to"
+    store = Store(_reviewed())
+    assert _end(store, "changes-wanted", "x", doc=doc)["went"] == "person"
+    assert (
+        store.record["person_reason"]
+        == "the flow sends changes-wanted from review to design, a stage a job never goes to"
+    )
 
 
 def test_a_job_outcome_is_refused_from_a_review_stages_session_and_a_review_outcome_from_a_job_session():
@@ -362,10 +347,8 @@ def test_the_call_routes_a_job_reference_to_the_job_end(monkeypatch, tmp_path):
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 
-    def fake_end_job(
-        store, ref, caller, outcome, reason, doc, facts, line, *, board, review_counts, leased=False, **kw
-    ):
-        seen.update(ref=ref, caller=caller, outcome=outcome, doc=doc, line=callable(line), board=board)
+    def fake_end_job(store, ref, caller, outcome, reason, doc, facts, *, board, review_counts, leased=False, **kw):
+        seen.update(ref=ref, caller=caller, outcome=outcome, doc=doc, board=board)
         seen.update(given=callable(kw["given"]), ledger_dir=kw["ledger_dir"])
         seen.update(review_counts=review_counts)
         return {"entry": ref, "outcome": outcome, "went": "review", "repeat": False}
@@ -387,7 +370,6 @@ def test_the_call_routes_a_job_reference_to_the_job_end(monkeypatch, tmp_path):
         "caller": ME,
         "outcome": "work-pushed",
         "doc": {"format": 3, "name": "t", "stages": []},
-        "line": True,
         "board": "docs/user_attention",
         "review_counts": None,
         "given": True,
@@ -410,7 +392,7 @@ def test_the_line_is_closed_only_under_the_boards_own_archive():
     assert closes_line((f"ops/board/archive/2026-11/2026-11-20-{ITEM}.md",), ITEM, "ops/board")
     store = Store(_record())
     with pytest.raises(Refused, match="does not close the board line"):
-        end_job(store, f"board:{ITEM}", ME, "work-pushed", "", flow(), Fake(_pr()), Lines(), board="ops/board")
+        end_job(store, f"board:{ITEM}", ME, "work-pushed", "", flow(), Fake(_pr()), board="ops/board")
 
 
 def test_a_move_back_to_the_jobs_own_stage_is_counted_and_offered_afresh():
@@ -520,7 +502,7 @@ def test_a_repeated_stage_end_prints_the_home_s_own_words(monkeypatch, capsys, s
 
 
 def _leased(store, leased=True):
-    return end_job(store, f"board:{ITEM}", ME, "work-pushed", "", flow(), Fake(_pr()), Lines(), leased=leased)
+    return end_job(store, f"board:{ITEM}", ME, "work-pushed", "", flow(), Fake(_pr()), leased=leased)
 
 
 @pytest.mark.parametrize("record", [None, _record(holder=None)], ids=["absent", "open-holderless"])
