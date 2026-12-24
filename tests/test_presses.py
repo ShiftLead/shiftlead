@@ -5,6 +5,7 @@ presses, a repeat answered from it, the witness recorded once, and a live look's
 from __future__ import annotations
 
 import asyncio
+import threading
 
 import pytest
 import test_board
@@ -12,7 +13,8 @@ import test_director_primer as primer
 import test_ledger_lift_press as lift
 from test_ask_lift import _worker
 
-from sessionorc import presses, witness
+from sessionorc import agent_inbox, board, presses, witness
+from sessionorc.agent import HostAgent
 from sessionorc.client import AgentError, LocalClient
 
 pytestmark = pytest.mark.integration
@@ -228,3 +230,73 @@ async def test_not_clear_on_a_question_a_director_passed_up_is_counted_under_its
         assert await me.call("inbox_not_clear", **kw) == {**first, "repeat": True}
     texts = [r["text"] for r in witness.records() if r["text"].startswith("not-clear ")]
     assert len(texts) == 1 and texts[0].endswith(f":{up.id} director"), texts
+
+
+class _Link:
+    """The node's link to the home, in process: a forwarded call run by the home's `_forwarded`, as a frame would."""
+
+    def __init__(self, home) -> None:
+        self.home = home
+
+    async def request(self, method, timeout=None, **params):
+        assert method == "forward"
+        return await self.home._forwarded("laptop", params)
+
+    async def notify(self, method, **params):
+        pass
+
+
+async def test_a_press_a_node_forwards_is_asked_after_at_the_home(agent, tmp_path, monkeypatch, forge):
+    """From a node's page an answer whose write outlasts the page's wait is answered *running* with the home's start
+    time; the page asks its node, which holds neither the operation nor the home's file of presses, and asks the home
+    (§4.4 *A press sent twice is carried out once*, *On a node's page*). Without that the page reads a start time that
+    moved and draws an answer that landed as failed, or one that arrived as *it did not reach shiftlead*."""
+    repo = lift.make_repo(tmp_path, forge)
+    test_board._registry(tmp_path, repo)
+    (tmp_path / "home" / "hosts.yml").write_text(
+        f"local:\n  repos_registry: {tmp_path / 'home' / 'repos.txt'}\nnodes:\n  laptop: {{}}\n"
+    )
+    node = HostAgent(tmux=agent.tmux)
+    node.mode, node.host, node.home, node.started_at = "node", "laptop", agent.host, "the node's own start"
+    node.home_link = {"up": True, "since": None, "why": "linked"}
+    node._home_mux = _Link(agent)
+    node._presses_file = presses.Presses(tmp_path / "node-presses.jsonl")
+
+    async def at_the_node(method, **params):
+        return await node._dispatch_inner({"id": 1, "method": method, "params": params})
+
+    started, release, add = threading.Event(), threading.Event(), board.add
+
+    def slow(*a, **kw):
+        started.set()
+        assert release.wait(30)
+        return add(*a, **kw)
+
+    monkeypatch.setattr(agent_inbox.board_mod, "add", slow)
+    async with LocalClient() as me:
+        q = await test_board._orphan(me, repo, tmp_path, "Which one?", "TD-149", kind="ask", answers=["this"])
+    kw = {"text": "this", "kind": "reply", "reply_to": q, "answer": 0, "op": "op-node", "wait": 0.15}
+    running = (await at_the_node("msg", **kw))["result"]
+    assert running == {"op": "op-node", "state": "running", "started": agent.started_at}
+    asked = (await at_the_node("ops", ids=["op-node"]))["result"]
+    assert asked["started"] == agent.started_at and [o["state"] for o in asked["ops"]] == ["running"]
+    node.home_link = {"up": False, "since": None, "why": "down"}
+    refused = await at_the_node("ops", ids=["op-node"])
+    assert "unreachable" in refused["error"], "left out, the id would read as ended"
+    node.home_link = {"up": True, "since": None, "why": "linked"}
+    release.set()
+    for _ in range(600):
+        (op,) = (await at_the_node("ops", ids=["op-node"]))["result"]["ops"]
+        if op["state"] != "running":
+            break
+        await asyncio.sleep(0.05)
+    assert op["state"] == "done", op
+    # a load after a home's restart: the file alone, still the home's to answer from
+    _restart(agent)
+    (told,) = (await at_the_node("ops", ids=["op-node"]))["result"]["ops"]
+    assert told["state"] == "done"
+    # one the node holds is its own to say, the link down or not
+    node._presses_file.begin("op-own", "close", "session:ao-x", "now")
+    node.home_link = {"up": False, "since": None, "why": "down"}
+    own = (await at_the_node("ops", ids=["op-own"]))["result"]
+    assert own["started"] == node.started_at and [o["id"] for o in own["ops"]] == ["op-own"]

@@ -26,6 +26,7 @@ from fastapi import HTTPException, Request
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
+from sessionorc import board as board_mod
 from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
@@ -1641,18 +1642,24 @@ def answer_said(how: str = "", e: Any = None, answer: Any = "", index: int | Non
 def read_answer(ans: Mapping[str, Any], e: Mapping[str, Any]) -> tuple[str, str]:
     """The reading's press line for an answer given (§4.5 screen 12 *After an answer*, TD-3496): `(words, said)`,
     chosen by the answer and the road it took, so it reads as the send did. A board answer took the ledger's road
-    where the line is the one written for the entry's answer (`ans.road`), else the board's; any other, mail's."""
+    where the line is the one written for the entry's answer (`ans.road`), else the board's; any other, mail's. The
+    words are the control's, as the send drew them, not the fixed text a press stored: **Not clear**, **Done: …**,
+    **Back to design: …**."""
     given = str(ans.get("given") or "")
     road = str(ans.get("road") or "board") if ans.get("kind") == "board" else ""
     offered = [str(a) for a in e.get("answers") or ()]
     # an offered answer is drawn capitalised, as its button was; words typed for an entry are as typed
     typed = road == "ledger" and given not in offered and given != "done"
     words = given if typed else cap_first(given)
-    if road == "ledger" and given not in offered:
-        if given == "done" or given.startswith("done — "):  # **Done** and **Done…**
+    if given in (board_mod.NOT_CLEAR, board_mod.LEDGER_NOT_CLEAR) and given not in offered:
+        words = "Not clear"
+    elif road == "ledger" and given not in offered:
+        if given == "done":  # **Done**
             return words, answer_said("done")
-        if given.startswith("back to design — "):
-            return words, answer_said()
+        if given.startswith("done — "):  # **Done…**
+            return f"Done: {given.removeprefix('done — ')}", answer_said("done")
+        if given.startswith("back to design — "):  # **Back to design…**
+            return f"Back to design: {given.removeprefix('back to design — ')}", answer_said()
     return words, answer_said(road, e, given, offered.index(given) if given in offered else None)
 
 

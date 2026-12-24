@@ -17,6 +17,7 @@ from test_ui_answered_hold import _ask, _pressed, _render, _repos, _rows
 from test_ui_inbox import entry
 from test_ui_queue_cards import _fold_world
 
+from sessionorc import board as board_mod
 from shiftlead.ui.app import ledger_for_you
 
 START = {"repo": "r", "ref": "TD-1", "card": "r#TD-1", "item": "m-1"}
@@ -396,8 +397,17 @@ def test_the_press_line_reads_as_the_send_did_by_the_road_the_answer_took(tmp_pa
     assert read("board", "now", {**entry_row, "why": "decision"}).endswith("A session picks this up next.")
     # **Done** and **Done…** close it; **Back to design…** carries no sentence of its own, so the send said the default
     assert read("ledger", "done", entry_row).endswith("<strong>Done</strong>. It is closed.")
-    assert read("ledger", "done — shipped", entry_row).endswith("It is closed.")
-    assert read("ledger", "back to design — too big", entry_row).endswith("A session picks this up next.")
+    assert read("ledger", "done — shipped", entry_row) == (
+        "qp-idle: You answered: <strong>Done: shipped</strong>. It is closed."
+    )
+    assert read("ledger", "back to design — too big", entry_row) == (
+        "qp-idle: You answered: <strong>Back to design: too big</strong>. A session picks this up next."
+    )
+    # **Not clear** stores a fixed sentence, and both readings name the control
+    for road, stored in (("board", board_mod.NOT_CLEAR), ("ledger", board_mod.LEDGER_NOT_CLEAR)):
+        assert read(road, stored, {**entry_row, "why": "yours"}) == (
+            "qp-idle: You answered: <strong>Not clear</strong>. A session picks this up next."
+        )
     # an answer the home archives the entry on, by either road
     for road in ("board", "ledger"):
         row = {**entry_row, "answers": ["Archive the entry", "Keep it"]}

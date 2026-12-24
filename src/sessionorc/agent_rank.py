@@ -1,7 +1,8 @@
 """The rank's moves and their flush at the home (design §4.4 *The Queue*: *A move lands*, §4.7 `ao rank`,
 TD-769): `rank_move` keeps a move as an intent in `ranks.json`, the `queue` reading serves the order with
 the intents applied, and each tick flushes what is due — the moves `RANK_FLUSH` after the last one, the
-joins and prunes `RANK_FLUSH` after they were found — one PR per repo per kind, by the board's road. The
+joins `RANK_FLUSH` after they were found — one PR per repo per kind, by the board's road. A line whose card
+is wholly archived goes with whichever of the two next writes its repo's file, never alone. The
 pure half is `sessionorc.rank`. A mixin `HostAgent` inherits.
 """
 
@@ -22,7 +23,7 @@ from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_steps import step_caught
 from sessionorc.models import now_iso
 
-KINDS = ("rank", "join", "prune")  # a flush's PRs, each kind its own (§4.4 *The rank file*)
+KINDS = ("rank", "join")  # a flush's PRs, each kind its own (§4.4 *The rank file*)
 # A landed move's key stands in for its card's until the home's reading shows it (the checkout pulled), or this long
 LANDED_KEEP = 3600.0
 
@@ -159,13 +160,9 @@ class RankMixin:
             out.setdefault(name, (str(v.get("root") or root), lb.rank_path(str(led["path"])), led))
         return out
 
-    def _rank_found(self, cards: list[dict[str, Any]], repos: Mapping[str, tuple[str, str, Any]]) -> dict[str, Any]:
-        """The joins and prunes the rank files and the cards call for now (`{qid: key or None}`)."""
-        return {**rank_mod.joins(cards), **rank_mod.prunes(cards, self._rank_lined(repos))}
-
     async def _rank_pass(self, now: datetime) -> None:
         """Each tick at the home: start a flush when one is due (§4.4 *A move lands*) — the moves
-        `RANK_FLUSH` after the last one, a join or a prune `RANK_FLUSH` after it was first found. One flush
+        `RANK_FLUSH` after the last one, a join `RANK_FLUSH` after it was first found. One flush
         at a time, detached as the promote's refresh is; a surprise is a log line, and the next tick tries."""
         if self._rank_task is not None and not self._rank_task.done():
             return
@@ -174,8 +171,10 @@ class RankMixin:
             return
         try:
             repos = self._rank_repos()
-            found = self._rank_found(cards, repos)
-            if _signature(found) == self.rank_store.load()["flushed"]:
+            found = rank_mod.joins(cards)
+            # a `ranks.json` from before TD-3631 also holds prunes (no key) in `flushed`: they are not weighed
+            said = [x for x in self.rank_store.load()["flushed"] if x[1] is not None]
+            if _signature(found) == said:
                 found = {}  # what the last flush wrote, or found already said: the checkout has not caught up yet
             t = time.time()
             with self.rank_store.lock:
@@ -223,15 +222,17 @@ class RankMixin:
 
     def _rank_flush(self, cards: list[dict[str, Any]], repos: Mapping[str, tuple[str, str, Any]]) -> set[str]:
         """One flush (§4.4 *A move lands*): every intent re-derived against `cards` in the order made, its
-        lines landed as one `queue: rank` PR per repo; then the joins and the prunes, each kind a PR per
-        repo. A repo whose rank PR fails after its retry keeps every intent that touches it, retried at the
-        next flush, and its cards read *not landed*; an intent that no longer derives is dropped. Returns the
+        lines landed as one `queue: rank` PR per repo; then the joins, a PR per repo. Each PR takes out,
+        in the same commit, its repo's lines whose card is wholly archived, its subject naming the moved or joined
+        ids alone; no PR is made to take a line out. A repo whose rank PR fails after its retry keeps every
+        intent that touches it, retried at the next flush, and its cards read *not landed*; an intent that no
+        longer derives is dropped. Returns the
         roots a PR landed in, for `_rank_run` to re-read (TD-1508)."""
         landed: set[str] = set()
         with self.rank_store.lock:
             state = self.rank_store.load()
         # the moves only once `RANK_FLUSH` has passed since the last one, so a run of drags lands as one PR
-        # even when a join or a prune comes due in the middle of it
+        # even when a join comes due in the middle of it
         due = state["intents"] and time.time() - float(state["moved_at"] or 0) >= rank_mod.RANK_FLUSH
         taken = list(state["intents"]) if due else []
         keys = _landed(cards, state)  # a move derives against the keys landed moves gave, not the stale reading
@@ -249,19 +250,17 @@ class RankMixin:
             lines.update({q: key for q in card.get("order") or ()})
             made.append((it, card))
         failed: dict[str, str] = {}
-        missed = False  # a join or a prune that did not land: found again at the next tick
-        batches = (
-            ("rank", lines),
-            ("join", rank_mod.joins(cards, keys)),
-            ("prune", rank_mod.prunes(cards, self._rank_lined(repos))),
-        )
+        missed = False  # a join that did not land: found again at the next tick
+        batches = (("rank", lines), ("join", rank_mod.joins(cards, keys)))
+        done = rank_mod.by_repo(rank_mod.prunes(cards, self._rank_lined(repos)))  # go with a write, never alone
         for kind, want in batches:
             for repo, ls in rank_mod.by_repo(want).items():
                 if repo not in repos:
                     continue  # a repo the home no longer reads: nothing to write
                 root, rel, _ = repos[repo]
                 try:
-                    got = board_mod.land_rank(root, rel, ls, lb.queue_subject(rank_mod.TOOL, kind, list(ls)))
+                    msg = lb.queue_subject(rank_mod.TOOL, kind, list(ls))  # the written ids, not the ones taken out
+                    got = board_mod.land_rank(root, rel, {**done.get(repo, {}), **ls}, msg)
                 except Exception as e:  # noqa: BLE001 — a refusal, or gh or git failing under it: kept, retried
                     log.warning("the %s flush of %s did not land: %s", kind, repo, e)
                     if kind == "rank":
@@ -286,7 +285,7 @@ class RankMixin:
                 if it not in keep:  # landed: its key stands in until the reading shows it
                     state["landed"][str(card["id"])] = {"key": keys[card["id"]], "at": t}
             state["found_at"] = None
-            state["flushed"] = [] if missed else _signature(self._rank_found(cards, repos))
+            state["flushed"] = [] if missed else _signature(rank_mod.joins(cards))
             if keep and not later:
                 state["moved_at"] = t  # retried at the next flush, `RANK_FLUSH` on, never every tick
             elif not state["intents"]:
@@ -311,8 +310,8 @@ class RankMixin:
         return out
 
 
-def _signature(found: Mapping[str, str | None]) -> list[list[Any]]:
-    """The joins and prunes found, as `ranks.json` keeps them."""
+def _signature(found: Mapping[str, str]) -> list[list[Any]]:
+    """The joins found, as `ranks.json` keeps them."""
     return [[q, k] for q, k in sorted(found.items())]
 
 

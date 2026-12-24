@@ -1816,7 +1816,8 @@ def _team_show_prose(got: dict[str, Any]) -> None:
             print(f"  {key}: at most {n}, no such stage")
     for a in got.get("audits") or ():
         now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
-        print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
+        clock = "off" if a["every"] == flow3.NEVER else f"every {a['every']}"
+        print(f"audit {a['name']}  {clock}  {a['model']} on {now}")
     for lg in got.get("logins") or ():
         if lg["state"] in ("not_read", "absent"):  # a node's report that is not held, or does not hold it (TD-2769)
             print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg.get('why') or 'not reported yet'}")

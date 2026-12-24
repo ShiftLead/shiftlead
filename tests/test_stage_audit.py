@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, Holder
+from shiftlead.stage_acts import NEVER_TOOK_AFTER, SILENT_AFTER, STAGE_NUDGE_AFTER, Holder
 from shiftlead.stage_audit import (
     AuditAct,
     AuditReading,
@@ -43,6 +43,7 @@ def done_run(**over: Any) -> dict[str, Any]:
         ("10 merged-pull-requests", Clock(10, "merged-pull-requests")),
         ("6 hours", Clock(6, "hours")),
         ("1 days", Clock(1, "days")),
+        ("never", Clock(0, "never")),
         ("0 hours", None),
         ("6 weeks", None),
         (None, None),
@@ -302,3 +303,24 @@ def test_a_second_kill_in_the_run_counts_and_a_fresh_run_starts_without_the_mark
     assert choose({**marked, "offers": 2}, every, AuditReading(holder=KILLED, **GO), NOW) == AuditAct("rest", "lost")
     assert "killed" not in started("audit-docs", "abc123", NOW)
     assert "killed" not in again(run(), "audit-docs-2", AuditAct("offer-again", "lost"))
+
+
+# -- an audit at `every: never` (§4.9c, TD-3644) -----------------------------------------------------------------------
+
+OFF = Clock(0, "never")
+
+
+@pytest.mark.parametrize("record", [None, done_run(), done_run(started_at="2020-01-01T00:00:00Z")])
+def test_an_audit_turned_off_never_starts(record) -> None:
+    for measures in (False, True):
+        assert choose(record, OFF, AuditReading(merged_since=999, measures=measures, **GO), NOW) is None
+    assert next_round(record, OFF, None, NOW) == "off"
+
+
+def test_a_run_under_way_at_never_may_end_and_one_that_would_be_offered_again_is_dropped() -> None:
+    assert choose(run(), OFF, AuditReading(holder=Holder(), **GO), NOW) is None
+    resting = Holder(told=True, at_composer=True, nudgeable=True, idle_for=STAGE_NUDGE_AFTER)
+    assert choose(run(), OFF, AuditReading(holder=resting, **GO), NOW) == AuditAct("nudge")
+    for holder in (Holder(ended=True), Holder(idle_for=SILENT_AFTER), Holder(ended=True, stopped=True)):
+        assert choose(run(), OFF, AuditReading(holder=holder, **GO), NOW).name == "drop"
+    assert choose(run(), OFF, AuditReading(holder=Holder(ended=True)), NOW) is None, "the team may not start"
