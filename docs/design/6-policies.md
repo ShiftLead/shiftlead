@@ -3600,7 +3600,7 @@ is agent code and needs no grant; a session doing the same work does.
   ([the figures](../decisions/2026-12-24-what-a-type-checker-finds.md)).
   - **The tool is basedpyright at its basic level**, agent-cadence's choice (agent-cadence#TD-317), at one exact version in the `dev` group.
     `pyrightconfig.json` at the root holds its settings: `include` is `src`, `exclude` is the vendored code and `tests`, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, and
-    `reportIgnoreCommentWithoutRule` and `reportUnnecessaryTypeIgnoreComment` as errors. `tests` is excluded by name because agent-cadence's own script hands the checker each file by name, and `include` does not keep a
+    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment` and `reportUnreachable` as errors. `tests` is excluded by name because agent-cadence's own script hands the checker each file by name, and `include` does not keep a
     file so named out, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
     own. Both files are then as agent-cadence's script reads them, so moving to it changes a command and neither file (TD-3898).
   - **What the host agent's partial classes share is declared once**, in `HostShared` (`sessionorc/agent_shared.py`), which every one of them takes as its base (TD-3891). It holds
@@ -3631,9 +3631,16 @@ is agent code and needs no grant; a session doing the same work does.
     the same command. Checking only the changed files is not an answer at any cost: a changed signature's errors are in the files that call it.
   - **An ignore names its rule and says why**: `# pyright: ignore[<rule>]  # <reason>`, for a limit of the checker alone. It excuses that rule on its line and no other.
     A `type: ignore` excuses nothing: with the checker's default it would pass any error on its line whatever rule it names, and a whole file from the first line, so the config turns
-    it off. The 134 old ones go when the check is turned on; what they hid is recorded like the rest. The checker also obeys a comment that turns a rule off for a whole file
-    (`# pyright: reportArgumentType=false`), which no setting stops, so `tests/test_type_comments.py` holds that the only `# pyright:` comment in `src` is an ignore with a rule and a reason, and
-    that no `type: ignore` is there.
+    it off. The 134 old ones go when the check is turned on; what they hid is recorded like the rest.
+  - **What would hide an error with no ignore is refused.** Three things no setting stops, so `tests/test_type_silence.py` (TD-3892) reads `src`, the vendored code left out, and fails on each, naming the line:
+    - *a comment the checker obeys that is not that ignore*. `# pyright: reportArgumentType=false` turns a rule off for a whole file, and it is obeyed with no space after the `#`, with more than one
+      before the word, and on any line of its own. So a comment that holds `pyright:`, whatever its spacing, is the ignore above written exactly, and nothing else; and no comment is a `type: ignore`. Comments are found with
+      `tokenize`, so a string that holds the words is not one.
+    - *`no_type_check`*, the decorator of `typing` that passes a function's whole body. The name is not in `src` at all, imported, renamed or read off a module.
+    - *a branch on `TYPE_CHECKING` that the checker never reads*: the name stands only as the whole test of an `if` with no `else` or `elif`, and is only ever imported from `typing`, never set.
+  - **Code the checker takes for unreachable is an error** (`reportUnreachable`), because it reads nothing there: a branch for another platform or Python version, the lines after a `raise`, or a check of a value
+    whose type says it cannot fail. `src` has seven, recorded like the rest; those read were checks of raw input. A new one is cured by giving the value the type it can really arrive with (`object`, for raw input),
+    or by taking the dead code out; a branch that must stay has the ignore above, and its reason.
   - **The values that may be `None` are all read** (TD-3893 to TD-3897), and each ends as one of these, never as an ignore, a `cast` or an `Any`:
     - *it can be `None` there*: a fault. A test that fails without the cure comes first, then the cure.
     - *it was read twice*: `x.get("k") if isinstance(x.get("k"), dict) else {}` is 130 of the places and the cause of over half the reports. Three helpers in `sessionorc/narrow.py`, `as_dict`, `as_mapping` and

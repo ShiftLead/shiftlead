@@ -59,6 +59,12 @@ run then writes the config's, so the copy is not used.
 **What a comment can silence**, tried on a wrong argument in a small file. By default a `# type: ignore[...]` passes it whatever the
 brackets name, and one on the first line passes the whole file; with `enableTypeIgnoreComments` false neither does. A
 `# pyright: ignore` with no rule, or with another rule than the error's, fails. `# pyright: reportArgumentType=false` passes that rule in
-the whole file, whatever the config says.
+the whole file, whatever the config says, from any line of its own, and so do `#pyright:` and `#   pyright:   ` before the same words. One after code on its line is an error, and
+`# basedpyright:` and a capital letter are not obeyed. `# pyright: ignore[<the rule>]` is obeyed after other words and a second `#` too.
+
+**What else can silence**, each tried on the same wrong argument. `@typing.no_type_check` on a function passes its whole body, under another name too; on a class it does not. The checker reads
+nothing under `if not TYPE_CHECKING:` or in the `else` of `if TYPE_CHECKING:`, and a name `TYPE_CHECKING` the file sets itself counts as the real one. It reads nothing either in a branch for another platform or Python
+version, after a call that never returns, under `if False:`, or behind an `isinstance` the types say cannot fail; `reportUnreachable` makes an error of each of these last, and of none under a plain `TYPE_CHECKING`.
+Over the whole of `src` that rule reports seven places. `src` has no `no_type_check` and no `# pyright:` comment, and both its uses of `TYPE_CHECKING` are an `if` with no `else`.
 
 **The install** is 275 MB, 202 of them its own copy of Node.
