@@ -2,17 +2,17 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-24T02:23:17Z",
+ "entered_at": "2026-12-24T02:27:14Z",
  "counts": {
   "design:work-pushed": 10,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8f7d85f8822d4c37e0c09bc03f5fa252c71b0fd2",
+   "head": "167c0abbaddcd251846127f211b6f247a30c6112",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -994,6 +994,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:23:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6570 at 167c0abba. One finding to fix, five minor. 1. build-changing. A press that archives an entry also has to gate the live checks waiting on it, and the one verdict cannot pass that write. \u00a74.4b \"Done\u2026 and Back to design\u2026 write the entry too\" says such a live check is \"gated in the same write\"; the tool's PR passes only if person_pr_verdict (ledgerboard's) \"makes the write again from the base and compares bytes\", \"with the covered parts' files that write changes\" and no others. The live gate (\u00a74.9b \"A live check waits on a gate\": event (live-td<m>), its section and check line on the repo's live ref) is shiftlead's; TD-3594 gives ledgerboard's Done writer only the entry, who pressed and the words, and no fixture has a waiting live check. So Done\u2026 on an entry a live check waits on either fails the merge check or lands ungated, and TD-3596's \"Done when\" asks for both. The same holds for a Last step's Done or Works, which \u00a74.4b's answers table archives with no word of live checks (TD-3598 says \"as today\"), and for \"ledger.py found\" on a last step, a session's PR where nothing says the session adds the gate (\u00a74.9b's rule names only the PR that archives a build, or the home). Say who writes the gate for each of the three archives and, for the presses, that the writer and the verdict cover those files (or that the gate is a second, separately merged write made first), with a fixture in TD-3594. 2. minor. \u00a76 rule 13 (stuck work) leaves a PR to the person's row only where its entry is gated decision (<person>) or an open board item names the entry or the PR. In a moved repo neither covers a step (<person>), or an entry of its own that asks about a PR, so such a PR draws a second, \"stuck\" row. Neither \u00a74.4b nor TD-3597 (which cites rule 13 for answered entries only) says so. 3. minor. \u00a74.4b take-board: \"a decide item is a question, a look where its answers are the fixed pair, and an act item is a step\". The board's kinds are decide, act, look, watch and fyi; where a `look` item and a `watch` item go is not said (the \"session's own check on a day\" row names no kind). 4. minor. \u00a74.4b \"An entry that is only a question says what its answer sets going\" gives Kind, Fix and Done when only to take-board's and migrate-body's entries. The entry an orphaned question's answer files (\u00a74.4b \"The board keeps notes\"), and take-board's new entry for a session's check on a day, get none, and a new entry with work is refused without them. 5. minor. \u00a74.4b \"What a session's start prints\" lists what needs the person for every session. Cadence \u00a73.9.3 gives an unattended session a count of those, not the list; say whether that stays. 6. minor. TD-3594's writers bullet says ask and step are \"refused over another gate that is not `answered`\". `answered` is a state (under three days, and it includes Not clear); \u00a74.4b's rule is that an answer other than Not clear stands, so a `returned` gate is taken and a Not clear one is not. This text goes to ledgerboard.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "design",
+   "head": "167c0abbaddcd251846127f211b6f247a30c6112",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:24:04Z",
+    "ended": "2026-12-24T02:27:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1969934,
+      "cache_write": 150653,
+      "input": 32,
+      "output": 16444,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9642
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 268,
+      "output": 138059,
+      "cache_read": 15741867,
+      "cache_write": 1288235,
+      "turns": 133,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.1082
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:27:14Z"
   }
  ],
  "intent": null,
