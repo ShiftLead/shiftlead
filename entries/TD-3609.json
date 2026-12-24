@@ -2,18 +2,19 @@
  "id": "TD-3609",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3609",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3609",
  "pr": 6768,
- "entered_at": "2026-12-24T08:50:04Z",
+ "entered_at": "2026-12-24T08:53:11Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "73ded677aaaf2fdd951fdc9747e73c75e6569fb9",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "73ded677aaaf2fdd951fdc9747e73c75e6569fb9",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:50:04Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 73ded677a, the design against the code and the entry's Done when: every case the entry names is settled, both builds are filed, and the code claims hold (the gate's project edge in mail.py, transcript --ended's runs, the names in agent_inbox.py). 3 minor findings. (1) Still standing from the first read: \u00a74.7 *A repo with no question seat* and TD-3819 item 4: where only another host has a seat of the repo's name, the unnamed form's refusal gives the branch alone as the road, though '--repo <name>' lands there (\u00a74.7 *With no --repo*); name it, or say why not. (2) \u00a74.4 *An entry can land held* marks the techlead seat's held filing *designed, not built*, TD-3819 alone, but TD-3814 builds it first for a part of a several-entry request (its brief and entry.md lines) and TD-3819 waits on TD-3814: once TD-3814 lands the mark is wrong for parts, and TD-3814's 'marks naming this entry go' will not touch it. (3) docs/synopses/TD-3609.md's heading is not the entry's title, as docs/synopses/README.md's shape asks: it reads 'in any repo, its own among them' where the entry reads 'in any repo but its own'.",
+   "by": "ao-shiftlead-second-read-td-3609",
+   "to": "fact-check",
+   "head": "73ded677aaaf2fdd951fdc9747e73c75e6569fb9",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3609",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:50:48Z",
+    "ended": "2026-12-24T08:53:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 999051,
+      "cache_write": 90011,
+      "input": 24,
+      "output": 5917,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8769
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:53:11Z"
   }
  ],
  "intent": null,
