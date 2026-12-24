@@ -2746,7 +2746,7 @@
     put(rec) {
       const v = this.read();
       v[rec.id] = { id: rec.id, key: rec.key, act: rec.act, url: rec.url, body: rec.body, words: rec.words, said: rec.said,
-        sig: rec.sig, at: rec.at, why: rec.why || "", noretry: !!rec.noretry };
+        box: rec.box, sig: rec.sig, at: rec.at, why: rec.why || "", noretry: !!rec.noretry };
       this.write(v);
     },
     drop(id) { const v = this.read(); if (v[id]) { delete v[id]; this.write(v); } },
@@ -2776,7 +2776,7 @@
     const d = { ...b.dataset }, a = d.act, line = lineText(b), row = b.closest(".mailrow");
     const label = String((b.querySelector(".alabel") || b).textContent || "").replace(/^✓\s*/, "").trim();
     const compose = async (opts) => AO.compose({ reply: true, item: AO.answerItem(b), row: AO.answerRow(b), ...opts,
-      text: AO.takeBack(row, b) || opts.text || "" });
+      text: AO.takeBack(b) || opts.text || "" });
     const unclear = a === "not-clear" ? d.via || "mail" : "";
     const lineNo = () => (d.line === undefined ? null : Number(d.line));
     let url = "", body = {}, words = label;
@@ -2848,21 +2848,36 @@
     if (unclear) words = "Not clear";
     return { url, body, words };
   };
+  // the item a control answers: a mail row's key, else a tree row's or card header's
+  const keyOf = (b) => {
+    const row = b.closest(".mailrow");
+    if (row) return row.dataset.msg;
+    const t = b.closest(".qrow[data-qid]") || b.closest(".qhead[data-qid]");
+    return t ? `q:${AO.qKey(t)}` : "";
+  };
+  // the box a control opens to be typed in, null for one that sends on the press: an item can offer several of one
+  // `act` (a form beside **Answer…**, two forms, a road beside **Lift the hold**)
+  const boxOf = (d) => {
+    const a = d.act;
+    const opens = (a === "reply" && !d.says) || a === "board_reply" || a === "board_notright" || a === "ledger_reply"
+      || (a === "ledger" && !!d.road);
+    return opens ? { act: a, form: d.form || "", road: d.road || "", ref: d.ref || "" } : null;
+  };
+  const sameBox = (x, y) => !!x && !!y && x.act === y.act && x.form === y.form && x.road === y.road && x.ref === y.ref;
   // the words put back in the box by **Undo** and **Change answer**, for the box that wrote them
-  AO.takeBack = (row, b) => {
-    const k = row ? row.dataset.msg : "";
-    const got = k && AO.put && AO.put.key === k && AO.put.act === b.dataset.act ? AO.put.words : "";
-    if (got) AO.put = null;
-    return got;
+  AO.takeBack = (b) => {
+    const put = AO.put;
+    if (!put || put.key !== keyOf(b) || !sameBox(put.box, boxOf(b.dataset))) return "";
+    AO.put = null;
+    return put.words;
   };
 
   // whether `b`'s press is one of these: claimed here, and carried from here on
   AO.heldPress = function (b) {
     AO.answersListen();
     if (!AO.onAnswerPage() || !AO.holdKind(b) || !b.closest(".qcard") || b.closest(".staterow")) return false;
-    const row = b.closest(".mailrow"), t = row ? null : b.closest(".qrow[data-qid]") || b.closest(".qhead[data-qid]");
-    if (!row && !t) return false;
-    const key = row ? row.dataset.msg : `q:${AO.qKey(t)}`;
+    const row = b.closest(".mailrow"), key = keyOf(b);
+    if (!key) return false;
     const had = AO.answers[key];
     if (had && had.state !== "failed") {  // an item has no second answer while it has one: its ⋯ says so
       AO.toast(`Not sent: an answer here is already on its way — ${had.words}`);
@@ -2872,7 +2887,7 @@
     AO.answerPress(b).then((got) => {
       if (!got) return;
       const at = row && row.isConnected ? row : itemOf(key);
-      const rec = { ...got, key, act: b.dataset.act, id: AO.mintKey(), sig: (at && at.dataset.sig) || "",
+      const rec = { ...got, key, act: b.dataset.act, box: boxOf(b.dataset), id: AO.mintKey(), sig: (at && at.dataset.sig) || "",
         said: b.dataset.said || ANSWER_SAID, control: AO.pressKey(b.dataset.act, b.dataset.boardAct) };
       rec.body = { ...rec.body, op: rec.id, wait: AO.OP_WAIT, was: rec.sig };
       if (had) answerStore.drop(had.id);  // a new answer in place of one that was not sent is a new press
@@ -2996,19 +3011,22 @@
       if (r ? !answerable(r) : whole) dropAnswered(rec);
     });
   };
-  // **Undo**, and **Change answer**: the buttons back, or the box with the words typed
+  // **Undo**, and **Change answer**: the buttons back, or the box with the words typed. It presses nothing that
+  // sends: only the control that opened the box the words were typed in.
   AO.answerBack = function (rec) {
     const el = itemOf(rec.key);
     const had = el && el.contains(document.activeElement);
-    const typed = rec.body.reply !== undefined || rec.body.road !== undefined || rec.body.form !== undefined
-      || (rec.body.words !== undefined && rec.act === "ledger_reply") || (rec.body.text !== undefined && rec.act === "reply")
-      || rec.act === "board_notright";
     forget(rec);
     if (!el) return;
-    if (typed) {
-      AO.put = { key: rec.key, act: rec.act, words: rec.body.reply || rec.body.words || rec.words };
-      const x = el.querySelector(`[data-act="${rec.act}"]`);
-      if (x) { x.click(); return; }
+    if (rec.box) {
+      el.querySelectorAll("details.qdots").forEach((d) => AO.fillMenu(d));  // a ⋯'s items are drawn when asked for
+      const x = [...el.querySelectorAll(`[data-act="${rec.box.act}"]`)].find((c) => sameBox(boxOf(c.dataset), rec.box));
+      if (x) {
+        const words = [rec.body.reply, rec.body.words, rec.body.text, rec.body.answer].find((w) => typeof w === "string");
+        AO.put = { key: rec.key, box: rec.box, words: words || "" };
+        x.click();
+        return;
+      }
     }
     if (had) AO.answerFocus(rec, firstAnswer);
   };

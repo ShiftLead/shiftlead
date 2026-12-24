@@ -4660,6 +4660,7 @@ def _held_answered(
             "kind": "board",
             "words": words,
             "given": "" if who else said,
+            "road": "ledger" if line.get("entry_answer") else "board",  # which sentence it reads (TD-3496)
             "age": _board_age(got.get("closed_at"), now),
             "outcome": None,
             "until": str(got.get("until") or ""),

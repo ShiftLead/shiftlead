@@ -1638,7 +1638,26 @@ def answer_said(how: str = "", e: Any = None, answer: Any = "", index: int | Non
     return "A session picks this up next."
 
 
+def read_answer(ans: Mapping[str, Any], e: Mapping[str, Any]) -> tuple[str, str]:
+    """The reading's press line for an answer given (§4.5 screen 12 *After an answer*, TD-3496): `(words, said)`,
+    chosen by the answer and the road it took, so it reads as the send did. A board answer took the ledger's road
+    where the line is the one written for the entry's answer (`ans.road`), else the board's; any other, mail's."""
+    given = str(ans.get("given") or "")
+    road = str(ans.get("road") or "board") if ans.get("kind") == "board" else ""
+    offered = [str(a) for a in e.get("answers") or ()]
+    # an offered answer is drawn capitalised, as its button was; words typed for an entry are as typed
+    typed = road == "ledger" and given not in offered and given != "done"
+    words = given if typed else cap_first(given)
+    if road == "ledger" and given not in offered:
+        if given == "done" or given.startswith("done — "):  # **Done** and **Done…**
+            return words, answer_said("done")
+        if given.startswith("back to design — "):
+            return words, answer_said()
+    return words, answer_said(road, e, given, offered.index(given) if given in offered else None)
+
+
 templates.env.globals["answer_said"] = answer_said
+templates.env.globals["read_answer"] = read_answer
 templates.env.globals["person_terminal"] = uiconf.terminal  # every page hands it to its terminals (goal 12)
 
 

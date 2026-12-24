@@ -586,3 +586,126 @@ def test_a_page_reloaded_or_navigated_away_from_sends_what_it_held(arrived, brow
     assert p.returncode == 0, p.stderr
     assert [x["path"] for x in got] == ["/api/person/reply", "/api/person/reply", "/api/person/board"], got
     assert got[2]["hand"] == {"repo": "r", "head": "The keys"} and got[2]["answer"] == "Not right: amber"
+
+
+# **Undo** takes back the press it was made on, whatever else of the same `act` the item offers (TD-3496's second
+# review): each control is put on a drawn row or header in the order the templates draw them.
+UNDO = (
+    MORE[: MORE.index("    # the home down")]
+    + r"""
+    say = ".qcard.tkt .mailrow[data-msg]:has([data-act='reply'])"
+
+    def held():
+        return pg.locator(".qhold").count()
+
+    def undo():
+        pg.wait_for_selector("[data-answer-undo]")
+        pg.click("[data-answer-undo]")
+
+    def nothing():
+        pg.clock.run_for(8000)
+        pg.wait_for_timeout(300)
+        return [len(sent), held()]
+
+    def before(row, data):  # ahead of the row's own **Answer…**, as the plain answers and the forms are drawn
+        row.evaluate("(r, d) => { const x = document.createElement('button'); x.type = 'button';"
+                     " x.id = 'put' + (d.says || d.form || ''); Object.assign(x.dataset, d);"
+                     " x.textContent = d.says || 'F';"
+                     " r.querySelector('.qanswers, .sugg').prepend(x); }", data)
+
+    def type_in(words):
+        pg.wait_for_selector(".qsay textarea")
+        pg.fill(".qsay textarea", words)
+        pg.click(".qsay button[type=submit]")
+
+    def box():
+        pg.wait_for_selector(".qsay textarea")
+        return pg.input_value(".qsay textarea")
+
+    def row_of_answer():
+        load()
+        clear()
+        mid = pg.locator(say).first.get_attribute("data-msg")
+        return mid, pg.locator(f'.mailrow[data-msg="{mid}"]').first
+
+    # a *could not be done* item's plain answers: the second is taken back, and the first is not held in its place
+    mid, row = row_of_answer()
+    for words in ("Stop it", "Carry on"):
+        before(row, {"act": "reply", "msg": mid, "says": words})
+    pg.click("[id='putStop it']", force=True)
+    pg.wait_for_selector(".qhold")
+    out["second"] = pg.locator(".qhold").first.inner_text()
+    undo()
+    out["second_back"] = nothing()
+
+    # own words on the same item: its box again, not the first plain answer
+    row.locator("[data-act='reply']:not([data-says])").first.dispatch_event("click")
+    type_in("wait a day")
+    undo()
+    out["own"] = box()
+    out["own_held"] = nothing()
+
+    # a form beside **Answer…**: own words come back to **Answer…**'s box and are sent as no form
+    mid, row = row_of_answer()
+    before(row, {"act": "reply", "msg": mid, "form": "3", "begun": "Another date: "})
+    before(row, {"act": "reply", "msg": mid, "form": "2", "begun": "Hold: "})
+    row.locator("[data-act='reply']:not([data-form])").first.dispatch_event("click")
+    type_in("not this week")
+    undo()
+    out["plain"] = box()
+    pg.click(".qsay button[type=submit]")
+    pg.wait_for_selector(".qhold")
+    pg.clock.run_for(5200)
+    posted(1)
+    out["plain_sent"] = [sent[0].get("text"), "form" in sent[0]]
+
+    # and the second of two forms comes back to its own
+    mid, row = row_of_answer()
+    before(row, {"act": "reply", "msg": mid, "form": "3", "begun": "Another date: "})
+    before(row, {"act": "reply", "msg": mid, "form": "2", "begun": "Hold: "})
+    pg.click("[id='put3']", force=True)
+    type_in("Another date: Friday")
+    undo()
+    out["form"] = box()
+    pg.click(".qsay button[type=submit]")
+    pg.wait_for_selector(".qhold")
+    pg.clock.run_for(5200)
+    posted(1)
+    out["form_sent"] = [sent[0].get("text"), sent[0].get("form")]
+
+    # a header's **Done…** beside its **Lift the hold**: **Undo** lifts nothing, and the road's words are kept
+    load()
+    clear()
+    pg.evaluate("() => { const h = document.querySelector('.qcard .qhead[data-qid]');"
+                " for (const [id, d] of [['lift', {act: 'ledger', repo: 'r', ref: 'TD-1', words: 'go ahead',"
+                " lift: '1'}], ['done', {act: 'ledger', repo: 'r', ref: 'TD-1', road: 'done'}]]) {"
+                " const x = document.createElement('button'); x.type = 'button'; x.id = id;"
+                " Object.assign(x.dataset, d); x.textContent = id; h.append(x); } }")
+    pg.click("#done", force=True)
+    pg.wait_for_selector("#mailbox[open]")
+    pg.fill("#mailtext", "shipped already")
+    pg.click("#mailsend")
+    undo()
+    pg.wait_for_selector("#mailbox[open]")
+    out["road"] = [pg.input_value("#mailtext"), held()]
+    pg.click("#mailsend")
+    pg.wait_for_selector(".qhold")
+    pg.clock.run_for(5200)
+    posted(1)
+    out["road_sent"] = [len(sent), sent[0].get("road"), sent[0].get("words"), "lift" in sent[0]]
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
+def test_undo_takes_back_the_control_that_was_pressed(served, browser_python):  # noqa: F811
+    p = subprocess.run([browser_python, "-c", UNDO, served], capture_output=True, text=True, timeout=240)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert "Stop it" in got["second"] and got["second_back"] == [0, 0]
+    assert got["own"] == "wait a day" and got["own_held"] == [0, 0]
+    assert got["plain"] == "not this week" and got["plain_sent"] == ["not this week", False]
+    assert got["form"] == "Another date: Friday" and got["form_sent"] == ["Another date: Friday", 3]
+    assert got["road"] == ["shipped already", 0]
+    assert got["road_sent"] == [1, "done", "shipped already", False]

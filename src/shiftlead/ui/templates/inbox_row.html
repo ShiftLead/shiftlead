@@ -1946,7 +1946,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- elif undone %}
 <div class="qpress qp-idle" role="status">You answered: <strong>{{ ans.given }}</strong>. {{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% if ans.outcome.replied %}; you replied{% if ans.outcome.replied_age %} {{ ago(ans.outcome.replied_at, ans.outcome.replied_age) }}{% endif %}{% endif %}.</div>
 {%- elif held %}
-<div class="qpress qp-idle" role="status">You answered: <strong>{{ ans.given }}</strong>. {{ answer_said('ledger' if ans.kind == 'board' else '', e) }}</div>
+{%- set words, said = read_answer(ans, e) %}
+<div class="qpress qp-idle" role="status">You answered: <strong>{{ words }}</strong>. {{ said }}</div>
 {%- else %}
 <div class="qpress qp-idle" role="status"{{ op_by(app, rest | trim) if app else '' }}>{{ cap_first(s) }}{% if not s.endswith(('.', '?', '!')) %}.{% endif %}</div>
 {%- endif %}

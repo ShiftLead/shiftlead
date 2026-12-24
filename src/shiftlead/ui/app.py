@@ -249,6 +249,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     passed_question,  # noqa: F401
     paths_ctx,  # noqa: F401
     promote_reading,  # noqa: F401
+    read_answer,  # noqa: F401
     repos_of,  # noqa: F401
     restart_note,  # noqa: F401
     role_icons,  # noqa: F401
