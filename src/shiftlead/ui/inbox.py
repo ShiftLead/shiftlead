@@ -4014,7 +4014,7 @@ def row_repo(e: Mapping[str, Any]) -> str:
 
 
 def text_refs(text: Any, repo: str) -> list[str]:
-    return [ref.lower() for _, ref, _, _ in rendermod.references(_s(text), repo)]
+    return list(rendermod.named_refs(_s(text), repo))
 
 
 def pr_refs(e: Mapping[str, Any], repo: str) -> list[str]:

@@ -30,7 +30,7 @@
       upper: (text) => String(text).replace(new RegExp(`\\b${alt}-(?=\\d)`, "gi"), (m) => m.toUpperCase()),
       isRef: (w) => new RegExp(`^(?:${path}#)?${id}$`).test(w),
       // a lower-cased id as a find's text writes it, bare or behind a checkout's name
-      isFindRef: (w) => new RegExp(`^(?:[\\w.-]+#)?${id.toLowerCase()}$`).test(w),
+      isFindRef: (w) => new RegExp(`^(?:${path}#)?${id.toLowerCase()}$`).test(w),
       endsInId: (text) => new RegExp(`${id}$`).test(text),
       // ---- a find word in an id's form (§4.5 screen 6 *Find*, TD-2429): `ui.findrule`, held to it by shared cases.
       // Every word here is lower-cased.

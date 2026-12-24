@@ -141,7 +141,7 @@ TOKEN_RE = re.compile(rf"(?<![a-z0-9]){_LOW}-?(\d+)(?![a-z0-9])", re.IGNORECASE)
 # the person's own session started beside another holder: `with-td-<n>`, else `with-td-<n>-<k>` for the second to the
 # ninth, tested on the lower-cased name (§4.5 screen 12 *Beside another holder*, TD-1984)
 BESIDE_RE = re.compile(rf"^with-{_LOW}-(\d+)(?:-[2-9])?$")
-FIND_RE = re.compile(rf"(?:[\w.-]+#)?{_LOW}-\d+")  # a find word that is an id, lower-cased (the Queue's find)
+FIND_RE = re.compile(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?{_LOW}-\d+")  # a find word that is an id, lower-cased
 NAME_RE = re.compile(rf"{_LOW}-(\d+)")  # a session named `td-<n>`, lower-cased and whole
 
 

@@ -129,6 +129,7 @@ def set_forges(rows: Iterable[tuple[str, str | None, str, str]]) -> None:
     _forges = new
     render.cache_clear()
     references.cache_clear()
+    named_refs.cache_clear()
 
 
 def _resolve(repo: str) -> Forge | None:
@@ -262,6 +263,24 @@ def references(text: str, repo: str) -> tuple[tuple[str, str, int, int], ...]:
         for at, run in _plain_runs(text)
         for r in _read_run(run, repo)
     )
+
+
+@functools.lru_cache(maxsize=4096)
+def named_refs(text: str, repo: str) -> tuple[str, ...]:
+    """What a find reads `text` as naming (§4.5 screen 6 *A row's refs*, TD-2429), lower-cased: `references`' refs,
+    and, where the forge table knows no such repo, the reference still — as written where it names its repo, else
+    with `repo`. None for a bare number in a text of no repo."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    out: list[str] = []
+    for _, run in _plain_runs(text):
+        for m in _matches(run):
+            if (r := _reference(m, repo)) is not None:
+                out.append(r.ref.lower())
+            elif m.group("erepo") or m.group("nrepo"):
+                out.append(m.group(0).lower())
+            elif repo and m.group("num"):
+                out.append(f"{repo}{m.group('mark')}{m.group('num')}".lower())
+    return tuple(dict.fromkeys(out))
 
 
 def _forms(text: str) -> list[str]:
