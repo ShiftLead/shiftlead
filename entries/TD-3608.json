@@ -2,17 +2,17 @@
  "id": "TD-3608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3608",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3608",
  "pr": 6767,
- "entered_at": "2026-12-24T05:40:34Z",
+ "entered_at": "2026-12-24T05:45:27Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "32f76ee0fc6ac4cdf472d9d9433aa1412dc6d363",
+   "head": "f7bb839e297109b2a117220d6f6df51080e3c62f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:40:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #6767 at f7bb839e: changes wanted. 3 findings, 2 build-changing, 1 minor. Read by refs; no tests run (design only). 1. BUILD-CHANGING. A landing counted in asks_waiting shows on the person's pages as a waiting question, and no \u00a74.5a row changes. \u00a74.10 says the count \"stands as it was\" for everything that reads it, and TD-3813 says \"asks_waiting and every reader of it follow\". Those readers include: the card's held line (\"held: team stopped ... n questions wait for Start\", ui/cards.py stop_held_line, \u00a74.5a line 106), the Sessions work-waiting note (line 371), and the Queue's team-start row (line 275), fed by seats_held in agent_tick.py _work_marks and \u00a76 rule 8 (under Needs you and told on Telegram for a stop by time or other). So a stopped team whose tech lead had already answered would ask the person to Start it for \"1 question\" that is an unmerged filing PR: up to a day on GitHub, 14 days on GitLab. A held seat is not filled either, so \"an exited or closed one is filled\" does not hold there. Say whether a landing counts toward seats_held and those lines, and in what words, and change the \u00a74.5a rows in this PR. 2. BUILD-CHANGING. The extra-seat text is about seats that no longer exist. The switch-over is done (first_shape_off true on this home since 2026-11-29); \u00a74.9e line 58 takes out \"every seat a team defined ... extras\", agent_mail.py _seat_move returns at once under first_shape_off, and \u00a74.9 line 166 calls scaling the first shape's, to be removed by TD-2056. Yet: \u00a74.10 \"An extra seat hands it to the seat's own record\" plus its \u00a74.9 and \u00a76 rule 3 pointers, and TD-3813's Fix and Done-when, ask a builder to build and test a hand-over that cannot run; and \u00a74.10 \"The bound itself does not move\" gives as its reason that \"a scaled seat already fills an extra, which stays the person's setting\", which is false, as is the synopsis line \"how many run stays your setting\" (docs/history/TD-3608.md repeats that several tech leads are built). Drop the extra-seat parts and restate the reason for no more seats from what runs today. 3. minor. A seat whose repo the home has no reading of (a node's, at a path the home does not hold) is never looked at: \u00a74.10 has the home look \"at each reading of that repo\", so \"read by its number\" never happens. The landing holds 14 days even after the seat merged the PR itself, its nudge says \"not merged yet\", and a close is told to nobody, against the synopsis's \"on GitHub and GitLab alike\". Say so, or read such a PR by another road.",
+   "by": "ao-shiftlead-first-read-td-3608",
+   "to": "design",
+   "head": "f7bb839e297109b2a117220d6f6df51080e3c62f",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:41:45Z",
+    "ended": "2026-12-24T05:45:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1357570,
+      "cache_write": 142636,
+      "input": 26,
+      "output": 11047,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8168
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 17653,
+      "cache_read": 1717512,
+      "cache_write": 143496,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9223
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:45:27Z"
   }
  ],
  "intent": null,
