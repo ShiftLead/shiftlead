@@ -31,6 +31,8 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    waits on it; a machine node in use (the devenv host, §4.9) wants the terminal over the link (§4.5b),
    which is when that is worth an entry. The attachment copy is refused today on a container node's
    session too (contractmatch's), and stays untracked until the person wants files in such a session.
+   **Designed, not built:** a sandbox node, a repo's agents in a microVM that holds placeholders for its secrets
+   (§4.4a *A sandbox node*, TD-3270).
 3. **tdgrind migration.** Port tdgrind's supervisor into policies (§6) driven by samscrape's
    `.shiftlead.yml`; run both side by side for one window with tdgrind's cron disabled and the
    host agent's policies enabled; compare `tdgrind runs` reports against shiftlead run logs;

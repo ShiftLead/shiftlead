@@ -30,8 +30,38 @@
       upper: (text) => String(text).replace(new RegExp(`\\b${alt}-(?=\\d)`, "gi"), (m) => m.toUpperCase()),
       isRef: (w) => new RegExp(`^(?:${path}#)?${id}$`).test(w),
       // a lower-cased id as a find's text writes it, bare or behind a checkout's name
-      isFindRef: (w) => new RegExp(`^(?:[\\w.-]+#)?${id.toLowerCase()}$`).test(w),
+      isFindRef: (w) => new RegExp(`^(?:${path}#)?${id.toLowerCase()}$`).test(w),
       endsInId: (text) => new RegExp(`${id}$`).test(text),
+      // ---- a find word in an id's form (§4.5 screen 6 *Find*, TD-2429): `ui.findrule`, held to it by shared cases.
+      // Every word here is lower-cased.
+      // a word without its edge punctuation, a `#` never, and a `!` not before a digit
+      trim(w) {
+        const edge = ",.;:!?()[]{}\"'“”‘’<>";
+        let a = 0, b = w.length;
+        while (b > a && edge.includes(w[b - 1])) b--;
+        while (a < b && edge.includes(w[a]) && !(w[a] === "!" && /\d/.test(w[a + 1] || ""))) a++;
+        return w.slice(a, b);
+      },
+      isMessage: (w) => /^m-[0-9a-f]{12}$/.test(w),
+      isIdWord(w) { return this.isFindRef(w) || this.isMessage(w) || new RegExp(`^(?:${path})?[#!]\\d+$`).test(w); },
+      unpad: (text) => String(text).replace(new RegExp(`(${alt.toLowerCase()})-0*(?=\\d)`, "g"), "$1-"),
+      // the word as a pattern of itself, an id's number at any padding
+      source: (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        .replace(new RegExp(`(${alt.toLowerCase()}-)(\\d+)`, "g"), (m, pre, n) => `${pre}0*${parseInt(n, 10)}`),
+      // where no letter, digit or underscore stands just before or after; a bare `#n` or `!n` after any word, and no
+      // `-` before a qualified one
+      edged(w) {
+        const before = /^[#!]/.test(w) ? "" : /[#!]/.test(w) ? "(?<![\\p{L}\\p{N}_-])" : "(?<![\\p{L}\\p{N}_])";
+        return `${before}${this.source(w)}(?![\\p{L}\\p{N}_])`;
+      },
+      inText(w, text) { return new RegExp(this.edged(w), "u").test(text); },
+      // among refs, written qualified: whole, a bare one its qualified form too
+      inRefs(w, refs) {
+        w = this.unpad(w);
+        const marked = /^[#!]/.test(w), bare = marked || (!/[#!]/.test(w) && !this.isMessage(w));
+        const tail = marked ? w : `#${w}`;
+        return refs.some((ref) => { const r = this.unpad(ref); return r === w || (bare && r.endsWith(tail)); });
+      },
       any: /^[A-Za-z]+-\d+$/,  // any prefix, as a ledger row's own id is read
     };
   };
@@ -5750,8 +5780,18 @@
     });
   };
 
+  // the message ids a find names
+  AO.findMessages = (find) => AO.findWords(find).filter((w) => AO.entryIds().isMessage(w));
   AO.inbox = function () {
     const f = $("#ifilter");
+    if (f) f.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Enter") return;
+      rail = { ...rail, find: f.value.trim() };
+      // the rows the picks leave, the id word alone asked of each
+      const rows = $$(".inboxpage .mailrow").map(railRow);
+      const id = AO.findMessages(rail.find).find((w) => !rows.some((r) => railPasses(r, rail, [w], r.section === "snoozed" ? "sec" : "")));
+      if (id) location.href = AO.entryUrl(id, AO.railQuery(rail));
+    });
     setupInfoMarks();
     $("#sec-fyi").open = store.get("inboxfyi", false);  // folded by default, remembered here
     // …but a fold the find opened is the find's, not the person's (§4.5 screen 6 *Find*)
@@ -6568,7 +6608,6 @@
   // count is a count of rows on the page now — and a test holds the two to one answer.
   const RAIL_SECS = ["needs", "steering", "waiting", "answered", "later", "fyi"];
   const RAIL_KINDS = ["questions", "steering", "states", "board", "ledger", "notes", "trail"];
-  const FIND_EDGE = ",.;:!?()[]{}\"'“”‘’<>";
   let rail = { team: [], repo: [], sec: [], kind: [], find: "" };
   const findOpened = new Set();
   // the Inbox's `?row=<key>` (§4.10 *Told on Telegram*, TD-319 slice 3): a Telegram message's link names
@@ -6598,8 +6637,13 @@
     return parts.length ? "?" + parts.join("&") : "";
   };
   AO.findWords = function (find) {
-    const trim = (w) => { let a = 0, b = w.length; while (a < b && FIND_EDGE.includes(w[a])) a++; while (b > a && FIND_EDGE.includes(w[b - 1])) b--; return w.slice(a, b); };
-    return String(find || "").toLowerCase().split(/\s+/).map(trim).filter(Boolean);
+    const ids = AO.entryIds();
+    return String(find || "").toLowerCase().split(/\s+/).map((w) => ids.trim(w)).filter(Boolean).map((w) => AO.qWord(w));
+  };
+  // whether a row holds a find word: an id word whole in its text or among its refs, any other as a substring
+  AO.findHas = (w, text, refs) => {
+    const ids = AO.entryIds();
+    return ids.isIdWord(w) ? ids.inText(w, text) || ids.inRefs(w, refs || []) : text.includes(w);
   };
   // the board's rows coming up and the fold's (TD-220) sit under *Later* (TD-565), counted and picked with it
   const RAIL_UNDER = { coming: "later", unshown: "later" };
@@ -6609,7 +6653,7 @@
     for (const g of ["team", "repo", "sec", "kind"]) {
       if (g !== skip && picks[g].length && !railVals(r, g).some((v) => picks[g].includes(v))) return false;
     }
-    return words.every((w) => r.find.includes(w));
+    return words.every((w) => AO.findHas(w, r.find, r.refs));
   }
   // the Director line's pick (§4.9b *The Director filter*, TD-1935): the Teams group's last line, drawn where
   // `director` (the rail's `data-director`, the server's reading) or the URL picks it
@@ -6647,7 +6691,13 @@
   AO.findSplit = function (text, words) {
     const t = String(text || ""), out = [];
     if (!words.length) return [[t, false]];
-    const re = new RegExp([...words].sort((a, b) => b.length - a.length).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+    // an id word is marked only where it matches (TD-2429), any other wherever it stands
+    const ids = AO.entryIds();
+    const one = (w) => {
+      const low = w.toLowerCase();
+      return ids.isIdWord(low) ? ids.edged(low) : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    };
+    const re = new RegExp([...words].sort((a, b) => b.length - a.length).map(one).join("|"), "giu");
     let at = 0;
     for (let m; (m = re.exec(t)); ) {
       if (m.index > at) out.push([t.slice(at, m.index), false]);
@@ -6711,7 +6761,8 @@
     let teams = board ? el.dataset.teams.split(" ").filter(Boolean) : [el.dataset.team || "none"];
     if (!teams.length) teams = ["none"];
     if (el.dataset.director !== undefined) teams = [...teams, AO.DIRECTOR_PICK];
-    return { section: el.dataset.section || "", teams, repo: board ? el.dataset.repo || "" : "", repo_label: board ? el.dataset.repoLabel || el.dataset.repo || "" : "", kind: el.dataset.rkind || "", find: el.dataset.find || "" };
+    return { section: el.dataset.section || "", teams, repo: board ? el.dataset.repo || "" : "", repo_label: board ? el.dataset.repoLabel || el.dataset.repo || "" : "", kind: el.dataset.rkind || "", find: el.dataset.find || "",
+      refs: (el.dataset.refs || "").split(" ").filter(Boolean) };
   };
 
   function inboxFilter() {
@@ -8629,8 +8680,13 @@
     return (refs[0] || w).toLowerCase();
   };
   AO.qFinds = (w, text) => {
-    if (AO.entryIds().isFindRef(w)) return String(text).split(/\s+/).some((t) => t === w || t.endsWith("#" + w));
-    return String(text).includes(w);
+    const ids = AO.entryIds();
+    if (!ids.isIdWord(w)) return String(text).includes(w);
+    const word = ids.unpad(w), entry = ids.isFindRef(w) && !w.includes("#");  // `findrule.in_tokens`
+    return String(text).split(/\s+/).some((x) => {
+      const t = ids.unpad(ids.trim(x));
+      return t === word || (entry && t.endsWith("#" + word));
+    });
   };
   AO.qPicks = (search) => {
     const p = new URLSearchParams(search || "");
@@ -8742,7 +8798,7 @@
   // whether a find is one the server is asked for (§4.5 screen 12 *When it is asked*, TD-3760): a word that is an id or
   // has three characters or more
   AO.qAskable = (find) => String(find || "").split(/\s+/).filter(Boolean)
-    .some((w) => w.length >= 3 || AO.entryIds().isFindRef(AO.qWord(w)));
+    .some((w) => w.length >= 3 || AO.entryIds().isIdWord(AO.qWord(w)));
   // the *Matches* line's words and pieces for a `where` (§4.5 screen 12 *Why a card is there*), `[[piece, marked], …]`;
   // text, never markup
   AO.qWhere = (where, find) => {
@@ -9766,6 +9822,19 @@
       if (stubbed() && AO.qQuery(picks) !== was) readRest();
       apply();
     });
+    // Enter on a message id no drawn card or line matches, once the server has answered, opens its page, Back to the
+    // Queue as it was, with no fragment where no card holds it (§4.5 screen 12 *Filters*, TD-2429)
+    async function openMessage(id) {
+      const q = picks.find;
+      if (!answered()) await askFind();
+      if (restRead) await restRead;
+      if (picks.find !== q || !answered()) return;
+      if ($(".qgroup .qcard:not(.qoff), .qdline:not(.qoff):not([hidden])", lists)) return;
+      // held by a card the picks hide: the answer names every card that holds it, whatever is picked
+      const held = Object.keys(answered().cards).length > 0 || !!$(`[data-msg="${CSS.escape(id)}"]`, lists);
+      const back = `/queue${location.search}`;
+      location.href = AO.entryUrl(id, back) + (held ? "" : "&held=0");
+    }
     let typing = null;
     const typed = () => ({ ...picks, find: String(findbox.value || "").split(/\s+/).filter(Boolean).join(" ") });
     if (findbox) {
@@ -9781,6 +9850,8 @@
         if (again) askFind();
         // on a stubbed Up next Enter waits for the rest before it decides; a failed read drops it (TD-3246)
         const decide = () => { if (AO.qRefs(AO.entryIds().upper(picks.find)).some((r) => !held(r))) reread(); };
+        const id = AO.findMessages(picks.find)[0];
+        if (id) openMessage(id);
         if (restRead) restRead.then((ok) => { if (ok) decide(); }); else if (!restFailed) decide();
       });
     }

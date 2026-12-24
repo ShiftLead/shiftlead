@@ -141,8 +141,21 @@ TOKEN_RE = re.compile(rf"(?<![a-z0-9]){_LOW}-?(\d+)(?![a-z0-9])", re.IGNORECASE)
 # the person's own session started beside another holder: `with-td-<n>`, else `with-td-<n>-<k>` for the second to the
 # ninth, tested on the lower-cased name (§4.5 screen 12 *Beside another holder*, TD-1984)
 BESIDE_RE = re.compile(rf"^with-{_LOW}-(\d+)(?:-[2-9])?$")
-FIND_RE = re.compile(rf"(?:[\w.-]+#)?{_LOW}-\d+")  # a find word that is an id, lower-cased (the Queue's find)
+FIND_RE = re.compile(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?{_LOW}-\d+")  # a find word that is an id, lower-cased
 NAME_RE = re.compile(rf"{_LOW}-(\d+)")  # a session named `td-<n>`, lower-cased and whole
+
+
+def unpad(text: str) -> str:
+    """A find word or ref, lower-cased, its id's number without padding, so `td-062` and `td-62` are one (§4.5 screen 6
+    *Find*)."""
+    if f"{_LOW}-0" not in text:  # nothing to strip: the Queue's find asks this of every token and ref
+        return text
+    return re.sub(rf"{_LOW}-0*(?=\d)", f"{_LOW}-", text)
+
+
+def find_source(word: str) -> str:
+    """`word`, a lower-cased find word, as a pattern of itself in a text: an id's number at any padding."""
+    return re.sub(rf"({_LOW}\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
 
 
 def name_forms(tid: str) -> tuple[str, str]:

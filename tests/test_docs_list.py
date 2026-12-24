@@ -31,6 +31,7 @@ EXCUSED = {
     "tests/test_cadence_pin.py": _SCRATCH.format("pyproject.toml, and a shim's own directory"),
     "tests/test_design_prep.py": _SCRATCH.format("scripts/design_prep.py"),
     "tests/test_design_replay.py": _SCRATCH.format("scripts/design_replay.py"),
+    "tests/test_find_references.py": "its docs/ paths are words a find is asked about, and it opens none",
     "tests/test_gate_pair.py": _SCRATCH.format("scripts/"),
     "tests/test_judge.py": "reads docs/judgment/, and docs at each case's pinned commit, never the checkout's",
     "tests/test_ledger_lift_press.py": _SCRATCH.format("scripts/"),

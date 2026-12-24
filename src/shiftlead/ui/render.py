@@ -129,6 +129,7 @@ def set_forges(rows: Iterable[tuple[str, str | None, str, str]]) -> None:
     _forges = new
     render.cache_clear()
     references.cache_clear()
+    _named_refs.cache_clear()
 
 
 def _resolve(repo: str) -> Forge | None:
@@ -137,6 +138,15 @@ def _resolve(repo: str) -> Forge | None:
     rows = dict(enumerate(_forges))
     hit = pick_repo(repo, {i: f.origin_path or "" for i, f in rows.items()}, {i: f.name for i, f in rows.items()})
     return None if hit is None else rows[hit]
+
+
+def pr_ref(repo: str, n: int) -> str:
+    """A pull request's number as a ref of `repo`: `<repo>!n` on GitLab, else `<repo>#n`; "" with no repo."""
+    if not repo:
+        return ""
+    f = _resolve(repo)
+    shape = SHAPES.get(f.forge) if f else None
+    return f"{f.name if f else repo}{shape.pull_mark if shape else '#'}{n}"
 
 
 class _Ref(NamedTuple):
@@ -253,6 +263,34 @@ def references(text: str, repo: str) -> tuple[tuple[str, str, int, int], ...]:
         for at, run in _plain_runs(text)
         for r in _read_run(run, repo)
     )
+
+
+# what every match of `REFERENCE` holds: a text with none names nothing, and costs no parse and no cache slot
+_MAY_NAME = re.compile(rf"[#!]\d|{entryid.linked_id()}", re.ASCII)
+
+
+def named_refs(text: str, repo: str) -> tuple[str, ...]:
+    """What a find reads `text` as naming (§4.5 screen 6 *A row's refs*, TD-2429), lower-cased: `references`' refs,
+    and, where the forge table knows no such repo, the reference still — as written where it names its repo, else
+    with `repo`. A bare number in a text of no repo is named as typed, `#n`, which no qualified word matches."""
+    return _named_refs(text, repo) if text and _MAY_NAME.search(text) else ()
+
+
+# the Queue's find reads every text of its cards and lines in one order on each ask (§4.5 screen 12 *Filters*): a
+# cache smaller than one ask's texts keeps none of them, so it holds several times the 5,166 one repo's ledger made
+@functools.lru_cache(maxsize=1 << 16)
+def _named_refs(text: str, repo: str) -> tuple[str, ...]:
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    out: list[str] = []
+    for _, run in _plain_runs(text):
+        for m in _matches(run):
+            if (r := _reference(m, repo)) is not None:
+                out.append(r.ref.lower())
+            elif m.group("erepo") or m.group("nrepo"):
+                out.append(m.group(0).lower())
+            elif m.group("num"):
+                out.append(f"{repo}{m.group('mark')}{m.group('num')}".lower())
+    return tuple(dict.fromkeys(out))
 
 
 def _forms(text: str) -> list[str]:
