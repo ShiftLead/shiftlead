@@ -15,7 +15,7 @@ from typing import Any
 from markupsafe import Markup
 
 from sessionorc.queue import DISK_WORD
-from shiftlead.ui.common import _clock, disk_title, templates
+from shiftlead.ui.common import _clock, disk_title, drawn_leads, templates
 from shiftlead.ui.help import BUTTON_SENTENCES
 from shiftlead.ui.queue import ANSWERED_CASES, acted_on, note_ids
 
@@ -466,8 +466,9 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
         )
     )
     pairs = [(_attrs(x.group(1)), _text(x.group(2)), _text(x.group(3))) for x in _QANS.finditer(bar)]
-    rec = [(label, c) for attrs, label, c in pairs if "rec" in attrs.get("class", "").split()]
-    leads = rec if rec and want != "do" else [(label, c) for _, label, c in pairs]
+    rec = [i for i, (attrs, _, _) in enumerate(pairs) if "rec" in attrs.get("class", "").split()]
+    drawn = drawn_leads(rec, want, len(pairs))
+    leads = [(label, c) for i, (_, label, c) in enumerate(pairs) if i in drawn]
 
     def proxy(tag: str, attrs: dict[str, str], body: str) -> str:
         label = _text(body)

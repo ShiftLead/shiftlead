@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import functools
 import hashlib
+import html
 import json
 import pickle
 import re
@@ -68,10 +69,15 @@ from .common import (
     _left,
     aged,
     clauses,
+    drawn_leads,
     editor_file_link,
     ends_in,
     host_name,
+    not_answered,
+    passed_question,
+    routed_around,
     said_text,
+    short_date,
     stood,
     templates,
     text_repos,
@@ -1034,6 +1040,7 @@ def red_pr_rows(
                     "age": _age(since, at),
                     "text": text,
                     "parts": parts,
+                    "named": _pr_named(e, n),
                     "find": " ".join(x for x in (repo, f"#{n}", "red PR", str(e.get("title") or ""), text) if x),
                     **({"sweep": e["sweep"]} if e.get("sweep") else {}),  # the mark's value, never True (TD-2225)
                 }
@@ -1084,6 +1091,7 @@ def fork_pr_rows(
                     "at": since,
                     "age": _age(since, at),
                     "text": text,
+                    "named": [f"#{n}", str(p.get("author") or "")],
                     "line": str(p["precheck_line"]),
                     "line_title": f"type it in a terminal on {home or 'the home'}, where {where} is",
                     "find": " ".join(x for x in (repo, f"#{n}", "fork's PR", str(p.get("title") or ""), text) if x),
@@ -1166,6 +1174,7 @@ def login_pr_rows(
                     "age": _age(since, at),
                     "text": text,
                     "parts": parts,
+                    "named": _login_named(p, n),
                     "whose": whose,
                     "state": said_text(state),
                     "state_parts": state,
@@ -1743,6 +1752,7 @@ def stuck_rows(
                 },
                 "work_words": what,
                 "reason_words": why,
+                "named": _stuck_named(v, work, reason, name),
                 "reason_base": base,
                 "head": said_text(_stuck_head(since, age, what)),
                 "subject": kind_subject("stuck", what),
@@ -1824,6 +1834,7 @@ def stuck_onto_boards(
             "stuck": {
                 "id": r["id"],
                 **_stuck_said(r, what),
+                **({"named": r["named"]} if r.get("named") else {}),
                 "work_words": what,
                 "head": said_text(_stuck_head(r.get("at"), r.get("age"), what)),
                 "age": r.get("age") or "",
@@ -1873,6 +1884,7 @@ def stuck_onto_handed(
                     "reason_base",
                     "at",
                     "age",
+                    "named",
                 )
                 if k in r
             }
@@ -1981,7 +1993,8 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
                 said = _stuck_cut(it, first[base])
             else:
                 first[base] = it
-            drawn.append({"id": str(it.get("id") or ""), **said})
+            named = {"named": it["named"]} if it.get("named") else {}
+            drawn.append({"id": str(it.get("id") or ""), **said, **named})
         # a session's pending row is its holder's row where it has one, so every line meets one row
         (pending.get(aid) or holders[aid])["stuck_lines"] = drawn
 
@@ -2019,6 +2032,55 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
             it["text"] = said_text(it["parts"])
         if it is r:
             r["find"] = " ".join(x for x in (str(r.get("name") or ""), "stuck", r["text"]) if x)
+
+
+def _stuck_named(v: Mapping[str, Any], work: Mapping[str, Any], reason: Mapping[str, Any], name: str) -> list[str]:
+    """What a stuck row's sentence names (§4.5 screen 12's second table): the sessions, the entry and its refs, the
+    pull request, and a reason given — never its own wording."""
+    named = [name, str(work.get("from_name") or ""), *(str(x) for x in work.get("to_names") or ())]
+    named += [str(work.get("about") or ""), *(str(x) for x in work.get("refs") or ()), str(v.get("entry") or "")]
+    if v.get("pr"):
+        named.append(f"#{v['pr']}")
+    if reason.get("state") == "unfillable":
+        named.append(str(reason.get("why") or ""))
+    elif reason.get("state") == "team":
+        named.append(str(reason.get("team") or ""))
+    return [x for x in dict.fromkeys(named) if x and x != PERSON]
+
+
+# the fixed words an order's reason is made of where no check or verdict gave one (`workorders.sync_reason`,
+# `handed_reason`)
+_FIXED_REASONS = ("conflicting", "draft", "CI never ran", "a check failed", "review and merge it",
+                  "green: review and merge it")  # fmt: skip
+
+
+def _reason_named(reason: Any) -> str:
+    return ", ".join(x for x in str(reason or "").split(", ") if x not in _FIXED_REASONS)
+
+
+def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
+    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, the entry and gate a
+    lift waits on, the ids a sweep's words hold, the author."""
+    named = [f"#{n}", str(e.get("author") or "")]
+    if e.get("sync") or e.get("handed"):
+        named.append(_reason_named(e.get("reason")))
+    elif e.get("lift"):
+        named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
+    elif e.get("sweep"):
+        named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1])))
+    else:
+        named += [str(x) for x in e.get("failing") or ()]
+    return [x for x in named if x]
+
+
+def _login_named(p: Mapping[str, Any], n: int) -> list[str]:
+    """What another login's PR row names: the number, the login, a sync's verdict or the failing checks."""
+    named = [f"#{n}", str(p.get("author") or "")]
+    if p.get("sync"):
+        named.append(str(p.get("sync_why") or _reason_named(workorders_mod.sync_reason(dict(p)))))
+    elif not p.get("conflicting") and p.get("checks") == "red":
+        named += [str(x) for x in p.get("failing") or ()]
+    return [x for x in named if x]
 
 
 def ci_not_run_kinds(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -2736,6 +2798,30 @@ def board_waiting_on(
                         words += f" · {t} stopped — Start it"
             return words
     return f"waiting on the next session to read {r.get('repo') or 'its repo'}'s board"
+
+
+def _waiting_names(words: str) -> str:
+    """What `board_waiting_on`'s words (or a press's, `queue.applying_words`) name: the sessions, teams and refs,
+    never their own wording (§4.5 screen 12 *The find reads the card's page too*)."""
+    if words.startswith("waiting on the next session "):
+        return ""
+    if m := re.match(r"waiting on (.+?)(?: — holds (.+))?$", words):
+        return " ".join(x for x in m.groups() if x)
+    if words.startswith("pickable by "):
+        teams, *rest = words[len("pickable by ") :].split(" · ")
+        named = [teams]
+        for part in rest:
+            if m := re.match(r"for (.+)$|(.+?) (?:wound down|stopped) — ", part):
+                named.append(m.group(1) or m.group(2))
+        return " ".join(named)
+    m = re.match(r".+ — by (.+)$", words)
+    return m.group(1) if m else ""
+
+
+def _early_names(line: str) -> str:
+    """What an early line waits on (`queue.early_line`): an id or a date, not *once*, *closes* or *its event lands*."""
+    named = re.sub(r" (closes|and \d+ more close)$", "", line.removeprefix("once "))
+    return "" if named == "its event lands" else named
 
 
 def _board_order(r: Mapping[str, Any]) -> str:
@@ -3843,6 +3929,15 @@ def rail_kind(e: Mapping[str, Any]) -> str:
 
 
 def row_find(e: Mapping[str, Any], section: str = "") -> str:
+    """The row's find text (`_row_find`) and, beside it, every searched part of its words (`row_places`): a team, a
+    kind, a state row's own `find` among them, and the words its rows draw (§4.5 screen 12 *Filters*, TD-3760)."""
+    found = _row_find(e, section)
+    # only what it lacks: a part already in it finds nothing more, and the page carries these bytes
+    extra = [s.lower() for _, _, s in row_places(e, section)]
+    return " ".join([found, *dict.fromkeys(x for x in extra if x and x not in found)]).strip()
+
+
+def _row_find(e: Mapping[str, Any], section: str = "") -> str:
     """The row's whole visible text, lowercased once, which the find matches every word against
     (§4.5 screen 6 *Find*): a mail row's sender, team, kind, `about`, PR, text and subject; the rows
     the home builds carry their own (`find` on a state, alarm or board row) and their subject; a
@@ -3870,6 +3965,284 @@ def row_find(e: Mapping[str, Any], section: str = "") -> str:
         "your permissions: rules" if answered.get("answerer") == mail_mod.RULES else "",
     )
     return _with_subject(found, e)
+
+
+# -- a row's words by place (design §4.5 screen 12 *Filters*: *The find reads the card's page too*; TD-3498, built
+# by TD-3760) ----------------------------------------------------------------------------------------
+# The places of an item's words, as the Queue's card and its page draw them; `ui/cardfind.py` reads them card by card.
+QUESTION, ASKED, OTHERS, CONTEXT, FULL = "question", "asked", "others", "context", "full"
+
+_TAG = re.compile(r"<[^>]+>")
+
+
+@functools.lru_cache(maxsize=4096)
+def drawn_text(text: str) -> str:
+    """`text` as the closed markdown subset draws it, its tags off and its space folded; a long line kept once."""
+    return " ".join(html.unescape(_TAG.sub(" ", rendermod.render(text))).split())
+
+
+def _s(v: Any) -> str:
+    return str(v) if v not in (None, "") else ""
+
+
+def _words_of(v: Any) -> str:
+    return str(v.get("text") or "") if isinstance(v, Mapping) else _s(v)
+
+
+def _parts_words(e: Mapping[str, Any]) -> str:
+    """A row's sentence without its instants: an age is not searched."""
+    return "".join(p if isinstance(p, str) else str(p.get("lead") or "") for p in e.get("parts") or ())
+
+
+# a state row's words where the record gave none: ShiftLead's own, searched for nothing
+_NO_STALLED = "no output for a while, and no note"
+_NO_LIMITED = "the profile is at its cap"
+
+
+def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str]]:
+    """A row's words as `(place, line, searched)`, `line` the whole line as it is drawn (what the *Matches* line
+    quotes) and `searched` the part of it the find reads: what a person, a session, the ledger, a board or the forge
+    wrote, whole, and of a line ShiftLead words itself only what it names (§4.5 screen 12's two tables). Made from the
+    row's fields, never from drawn markup, so no fixed wording is in a searched part; an item's foot is in none.
+    `e` is the row the Inbox builds (`want` the card's where it has one); `step`, a grouped step's line, which draws
+    no consequence and no second sentence: both are *the other answers' results*'."""
+    out: list[tuple[str, str, str]] = []
+
+    def add(place: str, line: Any, searched: Any = None) -> None:
+        line = _s(line)
+        searched = line if searched is None else _s(searched)
+        if searched.strip():
+            out.append((place, line or searched, searched))
+
+    def md_add(place: str, text: Any) -> None:
+        t = drawn_text(_s(text))
+        add(place, t)
+
+    def named(place: str, fmt: str, *names: Any) -> None:
+        if any(_s(n) for n in names):
+            add(place, fmt, " ".join(_s(n) for n in names))
+
+    def doing(v: Any) -> None:
+        if isinstance(v, Mapping) and v.get("text"):
+            add(QUESTION, f"doing: {v['text']}", v["text"])
+
+    def stuck(e: Mapping[str, Any]) -> None:
+        for one in [e.get("stuck"), *(e.get("stuck_lines") or ())]:
+            if isinstance(one, Mapping):
+                add(QUESTION, one.get("text"), " ".join(map(str, one.get("named") or ())))
+
+    def early(e: Mapping[str, Any]) -> None:
+        if line := _s(e.get("early_line")):
+            add(QUESTION, f"your answer acts {line}", _early_names(line))
+
+    def answers(raw: Any, cs: Any, rec: Any, chosen: bool) -> None:
+        raw = [a for a in (raw if isinstance(raw, list) else []) if isinstance(a, str) and a.strip()]
+        cs = cs if isinstance(cs, list) and len(cs) == len(raw) else [""] * len(raw)
+        own = set() if step else drawn_leads([rec] if isinstance(rec, int) else [], e.get("want"), len(raw))
+        for i, (a, c) in enumerate(zip(raw, cs, strict=True)):
+            add(QUESTION, a)
+            if chosen and isinstance(c, str) and c.strip():
+                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c)
+
+    def press(e: Mapping[str, Any]) -> None:
+        o = e.get("outcome") or {}
+        add(QUESTION, f"You answered “{e['answer_given']}”" if e.get("answer_given") else "", e.get("answer_given"))
+        if o.get("text"):
+            add(QUESTION, f"outcome: {o['text']}", o["text"])
+        if isinstance(was := e.get("was_blocked"), Mapping) and was.get("text"):
+            add(QUESTION, f"was blocked: {was['text']}", was["text"])
+        # an owed question's press line names whoever owes the outcome (`inbox_row.html` `owed_press`, the handed one)
+        blocked = o.get("state") == "blocked"
+        if section != "waiting" and (e.get("owes") or blocked) and not e.get("row"):
+            who = e.get("holder_name") if e.get("handed_row") else e.get("from_name") or e.get("from")
+            named(QUESTION, f"{who} could not do it: {o.get('text') or 'blocked'}" if blocked else f"{who}", who)
+
+    kind, date_words = e.get("row"), short_date(e.get("due"), True) if e.get("due") else ""
+    if kind == "ledger":
+        named(ASKED, f"held by {e.get('held')}", "" if e.get("with_you") else e.get("held"))
+        named(ASKED, f"with you in {e.get('with_you')}", e.get("with_you"))
+        if e.get("home") == "queue" and e.get("why") != "yours" and not e.get("with_you"):
+            named(ASKED, f"held until {e.get('until')}", e.get("until"))
+        named(ASKED, f"added {e.get('added')}", e.get("added"))
+        ans = e.get("answered") if isinstance(e.get("answered"), Mapping) else None
+        if ans:
+            named(ASKED, f"waits until {ans.get('until')}", ans.get("until"))
+            named(ASKED, f"waiting on {ans.get('name')}", ans.get("name"))
+        if e.get("ask"):
+            md_add(QUESTION, e["ask"])
+        else:
+            add(QUESTION, f"{e.get('id') or ''} {drawn_text(_s(e.get('title')))}")
+        add(ASKED, e.get("title"))
+        md_add(CONTEXT, e.get("detail"))
+        for q in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {q} closes", q)
+        early(e)
+        add(QUESTION, f"your answer: {e.get('applying_words')}", "")
+        if isinstance(app := e.get("applying"), Mapping):
+            named(QUESTION, f"you answered “{app.get('answer')}” — landing on {e.get('name')}", app.get("answer"))
+        if ans:
+            outcome = ans.get("outcome") or {}
+            words = " ".join(_s(x) for x in (ans.get("words"), ans.get("name"), _words_of(outcome), ans.get("until")))
+            add(QUESTION, words, " ".join(_s(x) for x in (ans.get("name"), _words_of(outcome), ans.get("until"))))
+            add(QUESTION, ans.get("words"), "")
+            named(QUESTION, f"carried to {', '.join(map(str, (ans.get('board') or {}).get('to') or ()))}",
+                  *((ans.get("board") or {}).get("to") or ()))  # fmt: skip
+        if not (ans or e.get("applying") or e.get("then_yours")):
+            answers(e.get("answers"), e.get("consequences"), None, True)
+    elif kind == "board":
+        add(ASKED, f"Due: {date_words}", date_words)
+        card = e.get("card") if isinstance(e.get("card"), Mapping) else None
+        if card:
+            md_add(QUESTION, card.get("sentence"))
+            md_add(OTHERS if step else QUESTION, card.get("leads"))
+            md_add(CONTEXT, card.get("context"))
+        elif e.get("lead") is not None:
+            md_add(QUESTION, e.get("lead"))
+            md_add(CONTEXT, e.get("rest"))
+        else:
+            add(QUESTION, e.get("body") or e.get("text"))
+        if e.get("key"):
+            add(CONTEXT, e.get("key"))
+        if e.get("detail"):
+            split = board_in_full(e["detail"])
+            md_add(CONTEXT, split["rest"])
+            md_add(FULL, split["full"])
+        for x in e.get("holds") or ():
+            named(QUESTION, f"holds {x.get('show')}", x.get("show"))
+        if isinstance(rel := e.get("releases"), Mapping):
+            for x in rel.get("ids") or ():
+                named(QUESTION, f"{rel.get('label')} releases {x.get('show')}", rel.get("label"), x.get("show"))
+        for r in e.get("replies") or ():
+            add(QUESTION, f"{r.get('by')}, {r.get('date')}: {drawn_text(_s(r.get('text')))}",
+                f"{r.get('by')} {r.get('date')} {drawn_text(_s(r.get('text')))}")  # fmt: skip
+        if isinstance(dec := e.get("decided"), Mapping):
+            add(QUESTION, f"decided: {dec.get('text')} · {dec.get('date')}",
+                " ".join(_s(dec.get(k)) for k in ("text", "date", "for")))  # fmt: skip
+        if line := _s(e.get("stale_line")):
+            add(QUESTION, line, m.group(1) if (m := re.match(r"\w+ (\w{3} \d+) —", line)) else "")
+        if section == "waiting" or e.get("waiting_on"):
+            add(QUESTION, e.get("waiting_on"), _waiting_names(_s(e.get("waiting_on"))))
+        stuck(e)
+        early(e)
+        for q in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {q} closes", q)
+        for r in e.get("director_recommends") or ():
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+        if not (e.get("decided") or section == "waiting"):
+            answers(e.get("answers"), e.get("consequences"), None, True)
+    elif kind in ("red_pr", "fork_pr", "login_pr"):
+        said = " ".join(e.get("named") or ())
+        if kind == "red_pr":
+            add(QUESTION, _parts_words(e) or e.get("text"), said)
+        elif kind == "fork_pr":
+            add(QUESTION, e.get("text"), said)
+        else:
+            state = said_text(e.get("state_parts") or []) or _s(e.get("state"))
+            add(QUESTION, f"#{e.get('pr')} {e.get('whose')} — {state}", said)
+        add(QUESTION, e.get("title"))
+    elif kind == "stuck":
+        add(ASKED, e.get("name"))
+        add(QUESTION, _parts_words(e) or e.get("text"), " ".join(e.get("named") or ()))
+    elif kind == "trail":
+        add(ASKED, e.get("name"))
+    elif kind:  # a session's state row and the home's other rows, whose own sentences are ShiftLead's
+        add(ASKED, e.get("name"))
+        add(ASKED, e.get("title"))
+        # the card draws the row's subject, *<kind> · <what>*: the kind is ShiftLead's word
+        add(QUESTION, e.get("subject"), _s(e.get("subject")).partition(" · ")[2])
+        text = _s(e.get("text"))
+        if kind in ("permission", "stalled", "limited"):
+            add(QUESTION, text, "" if text in (_NO_STALLED, _NO_LIMITED) else text)
+        elif kind == "question":
+            add(QUESTION, text, re.sub(r"^[a-z_]+: ", "", text))
+        elif kind == "restart" and (m := re.match(r"restart wanted · (.*?) — (.*)$", text)):
+            why = "" if m.group(2) == "no reason given" else m.group(2)
+            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1)))]))
+        if isinstance(held := e.get("held"), Mapping):
+            add(QUESTION, held.get("name"))
+        doing(e.get("doing"))
+        if m := re.match(r"its questions go to (.+) while it cannot answer$", _s(e.get("routed_to"))):
+            add(QUESTION, m.group(0), "" if m.group(1) == "you" else m.group(1))
+        stuck(e)
+    else:  # mail: an ask, a steer, a note, a handed entry, an answered or owed question
+        named(ASKED, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
+        named(ASKED, f"held by {e.get('holder_name')}", e.get("holder_name"))
+        pr = e.get("pr")
+        if isinstance(pr, int) and not isinstance(pr, bool):
+            add(ASKED, f"#{pr}")
+        named(ASKED, f"re {e.get('about')}", e.get("about"))
+        named(ASKED, f"reply to {e.get('reply_to')}", e.get("reply_to"))
+        if e.get("design_pr"):
+            add(ASKED, f"design #{e['design_pr']}", f"#{e['design_pr']}")
+        text, answered = _s(e.get("text")), e.get("answered") if isinstance(e.get("answered"), Mapping) else None
+        q = passed_question(e)
+        one = bool(q) or (not (e.get("routed") and not e.get("passed_up")) and rendermod.one_sentence(text))
+        # a one-sentence question is its own headline; a note's explicit subject is drawn beside its text
+        add(QUESTION, "" if one and (not e.get("subject") or e.get("kind") in ("ask", "steer")) else row_subject(e))
+        if q:
+            lead, rest = rendermod.paragraph_break(q) or (q, "")
+            md_add(QUESTION, lead)
+            md_add(CONTEXT, rest)
+        elif one:
+            lead, rest = rendermod.paragraph_break(text) or (text, "")
+            md_add(QUESTION, lead)
+            md_add(CONTEXT, rest)
+        else:
+            md_add(CONTEXT, text)
+        recommends = []
+        rec = e.get("recommend")
+        if isinstance(rec, Mapping) and rec.get("text"):
+            passes = [p["recommend"] for p in e.get("passes") or () if isinstance(p, Mapping) and p.get("recommend")]
+            names = e.get("passer_names") if isinstance(e.get("passer_names"), Mapping) else {}
+            for one in passes if len(passes) > 1 else [rec]:
+                who = names.get(_s(one.get("by"))) or e.get("passer_name") or one.get("by")
+                recommends.append((f"{who} recommends: {one.get('text')}", f"{who} {one.get('text')}"))
+        for line, searched in recommends:
+            add(CONTEXT if q else QUESTION, line, searched)
+        if q or (e.get("routed") and not e.get("passed_up")):
+            named(CONTEXT, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
+            if q:
+                md_add(CONTEXT, text)
+        if e.get("default"):
+            add(CONTEXT if q else QUESTION, f"unless you say otherwise: {e['default']}", e["default"])
+        if na := not_answered(e):
+            add(QUESTION, f"not answered by {na['name']}: {na['words']}", na["name"])
+        if around := routed_around(e):
+            add(QUESTION, around, re.sub(r"^routed around ", "", around))
+        add(QUESTION, e.get("holder_waits"), re.sub(r"^waits:? ", "", _s(e.get("holder_waits"))))
+        if isinstance(look := e.get("looked_by"), Mapping) and look.get("text"):
+            who = look.get("name") or look.get("seat") or ""
+            add(QUESTION, f"{who} read it: {look['text']}", f"{who} {look['text']}")
+        for r in e.get("director_recommends") or ():
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+        early(e)
+        for t in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {t} closes", t)
+        if section == "waiting":  # the one place the asker's line is drawn (`inbox_row.html` `waiting`)
+            doing(e.get("asker_doing"))
+        doing(e.get("holder_doing"))
+        press(e)
+        stuck(e)
+        if answered:
+            named(ASKED, f"{e.get('asker_name') or answered.get('asker')} asked",
+                  e.get("asker_name") or answered.get("asker"))  # fmt: skip
+            md_add(QUESTION, answered.get("question"))
+            add(QUESTION, f"source: {answered.get('source')}", answered.get("source"))
+        shots = e.get("look_shots") or ()
+        for shot in shots:
+            add(QUESTION, shot.get("name") if isinstance(shot, Mapping) else shot)
+        if e.get("shows") == "recommend":
+            add(QUESTION, f"The director recommends: {text}", text)
+        if e.get("want") != "answered":
+            # an owed question's answers are drawn again as plain replies, with nothing beside them
+            owed = e.get("owes") or e.get("outcome")
+            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True)
+    return out
+
+
+def row_searched(e: Mapping[str, Any], section: str = "") -> str:
+    """Every searched part of a row, lowercased."""
+    return " ".join(s for _, _, s in row_places(e, section)).lower()
 
 
 def _with_subject(found: str, e: Mapping[str, Any]) -> str:
