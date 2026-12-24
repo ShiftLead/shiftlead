@@ -72,7 +72,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   home's machine where a repo's agents hold placeholders for their secrets. The home runs none of such a repo's code
   but its image's build, on a person's press:
   its git runs there with hooks off, the prechecks it starts run on the node, the repo has no promote, and no unattended
-  session of it starts on the home.
+  session of it starts on the home. A session in it starts and acts on that node's sessions alone, reads its own repo, and
+  mails the person, its node and whoever wrote to it (TD-3943).
 - **State** (§4.2): hooks first, screen-scraping as a labelled fallback; a state shown as `hook`
   came from a hook (§9 invariant 4). Adapters (`src/shiftlead/adapters/`) hold everything that
   knows a tool: its hooks, its composer, its usage endpoint, its transcript.

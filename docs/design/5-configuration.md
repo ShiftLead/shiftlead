@@ -12,7 +12,7 @@
   `link:` and the home lists it under `nodes:` with its flags (`volatile` among them, which sorts
   that host's *unreachable* card with *idle*, §4.5; `container:` for one the home makes, whose `runtime: sbx` and the
   keys beside it are §4.4a *A sandbox node*'s, as is what such an entry takes from its repo: the promote, unattended
-  sessions on the home, and being served with a pin or a deploy script the home may not run, *designed, not built*, TD-3270). The UI process may run on a
+  sessions on the home, and being served with a pin, a deploy script or a git setting the home may not run, *designed, not built*, TD-3270). The UI process may run on a
   laptop; only the session hosts need to stay awake. The parser is `sessionorc.hosts`, shared by the UI and the host agent (there are
   no env-var overrides). A field the *agent* acts on (`runs_keep_days` and the disk sweep's) is read on the session host
   from its own file's `local` entry, so every session host carries its own copy. `local.name`, `home:` and `local.identity`
@@ -424,8 +424,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   pass starts no session of it, audits included, and runs no gate of its records at merge; its built-in seats
   are filled only to answer a session of it that is finishing, never its sweeper and no tagging; and its note
   ends *starts no work until it is cured*, §4.9d). A plain session in its directory starts
-  as in any directory (New session takes a path). A repo whose agents run in a sandbox node has two lacks more, a pin whose
-  source is not the one its entry names and a deploy script the merge check would run on the home (§4.4a *A sandbox node*, which
+  as in any directory (New session takes a path). A repo whose agents run in a sandbox node has three lacks more, a pin whose
+  source is not the one its entry names, a deploy script the merge check would run on the home, and a git setting that could run the repo's code there (§4.4a *A sandbox node*, which
   has their words; *designed, not built*, TD-3886). No reader degrades silently and no slot has a
   sentence for agent-cadence's absence. An external tracker is mapped *into* the ledger by an importer,
   never read in its place. The rest are keys of this file, each with a default:
