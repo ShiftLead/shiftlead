@@ -28,7 +28,7 @@ HEAD = "a" * 40
 MOVED = "b" * 40
 CADENCE = (
     '[precheck-paths]\n"docs/ledger/* docs/design/* docs/design.md docs/briefs/* docs/decisions/* docs/notes/* '
-    'README.md AGENTS.md" = "x"\n'
+    'docs/claude-memory/* README.md AGENTS.md" = "x"\n'
 )
 
 
@@ -61,7 +61,8 @@ def test_the_default_bound_is_the_docs_globs_less_the_design_briefs_decisions_an
     assert isinstance(b, director_merge.Bound) and b.docs
     assert b.covers("docs/notes/a.md") and b.covers("README.md") and b.covers("docs/ledger/TD-1.md")
     for path in ("docs/design/4.4.md", "docs/design.md", "docs/briefs/grinder.md", "docs/decisions/x.md",
-                 "AGENTS.md", "docs/notes/CLAUDE.md", "docs/notes/held/x.md", "src/sessionorc/agent.py"):  # fmt: skip
+                 "AGENTS.md", "docs/notes/CLAUDE.md", "docs/claude-memory/MEMORY.md",
+                 "docs/notes/held/x.md", "src/sessionorc/agent.py"):  # fmt: skip
         assert not b.covers(path), path
     assert b.outside(["docs/notes/a.md", "docs/design/4.4.md"]) == "docs/design/4.4.md"
     assert b.outside([]) == "(no files)", "a PR of no file is never in the line"
