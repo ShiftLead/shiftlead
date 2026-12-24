@@ -1134,7 +1134,8 @@ def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list
                             "refs": [str(r) for r in it.get("refs") or () if refs(r)],
                             "parts": [str(p) for p in it.get("parts") or ()], "closed": None, "to": [],
                             "gate": lb._context_gate(str(it.get("context") or ""))[1],
-                            "at": int(it.get("at") or 0), "session": str(it.get("session") or "")})  # fmt: skip
+                            "at": int(it.get("at") or 0), "session": str(it.get("session") or ""),
+                            **({"entry_answer": True} if it.get("entry_answer") else {})})  # fmt: skip
             for c in b.get("carried") or ():
                 if not isinstance(c, Mapping) or not isinstance(c.get("decided"), Mapping):
                     continue
@@ -1145,7 +1146,8 @@ def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list
                             "refs": [str(r) for r in c.get("refs") or ()],
                             "parts": [str(p) for p in c.get("parts") or ()], "gate": c.get("gate"),
                             "closed": dict(c.get("closed") or {}), "to": [str(t) for t in c.get("to") or ()],
-                            "at": int(c.get("at") or 0), "session": ""})  # fmt: skip
+                            "at": int(c.get("at") or 0), "session": "",
+                            **({"entry_answer": True} if c.get("entry_answer") else {})})  # fmt: skip
     return out
 
 
@@ -1411,6 +1413,8 @@ def board_hold(
         return None
     _, ln, covered = picked
     line = {"key": ln["key"], "open": ln["open"], "to": list(ln["to"]), "said": ln["said"]}
+    if ln.get("entry_answer"):  # the road the answer took, which the reading's sentence follows (TD-3496)
+        line["entry_answer"] = True
     if ln.get("delegate"):  # a delegated answer names its delegate and scope (ledgerboard v3.4, TD-1939)
         line.update(delegate=ln["delegate"], scope=ln.get("scope"))
     held = next((claims[q] for q in covered if q in claims), None)  # a covered member's holder, the member first

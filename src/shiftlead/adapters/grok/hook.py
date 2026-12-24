@@ -18,7 +18,8 @@ captured from the installed 1.0.77 (`tests/conformance/fixtures/grok/captured/ho
   its `promptId` as `turn` where it carries one); a `Stop` of any other `reason` (the session end's
   `shutdown`) is dropped.
 - A `StopFailure` whose `errorDetails` is the plan's limit (`limit_text`: a 402, a 403 that says *run out of
-  credits*, or a free plan's used-up allowance) → `limited` instead, the `limit` pending, still the turn's end.
+  credits*, or a free plan's used-up allowance) → `limited` instead, the `limit` pending, still the turn's end, with
+  `usage_lag`: how long the tool's billing reply may trail the refusal.
 - `SessionEnd` → `exited` with its `reason`, but a clear's, which is dropped.
 
 A `StopFailure`'s `error`, `promptId` and `errorDetails`, which the report does not carry, are captured under the
@@ -82,6 +83,9 @@ DETAIL_CAP = 2000  # a failed turn's `errorDetails`, as logged outside a capture
 LIMIT_STATUS = "API error (status 402"
 CREDIT_STATUS, CREDIT_WORDS = "API error (status 403", "run out of credits"
 FREE_ALLOWANCE = "subscription:free-usage-exhausted"
+# the billing reply trails the refusal (99 at 18 seconds after a 402, 100 at 48), so no reading fetched in this many
+# seconds after the `limited` lifts it (§4.3 *The mark allows for a late bill*, TD-3627)
+USAGE_LAG = 300
 SHELL_TOOL = "run_terminal_command"  # the tool's shell tool, both guards' (§4.3 *The kill guard and the wait guard*)
 # tools whose `toolInput.command` runs a shell command unasked under `--always-approve`: the kill guard's
 COMMAND_TOOLS = {SHELL_TOOL, "monitor"}
@@ -138,7 +142,7 @@ def translate(payload: dict[str, Any]) -> dict[str, Any] | None:
         return None  # the observe-only stop at the session's end, whatever its `promptId`
     if ev == "StopFailure" and (said := limit_text(payload)):
         pending = {"kind": "limit", "text": f"Grok Build: {said[:TEXT_CAP]}"}
-        return {**out, "state": "limited", "pending": pending, **_turn(turn, start=False)}
+        return {**out, "state": "limited", "pending": pending, "usage_lag": USAGE_LAG, **_turn(turn, start=False)}
     if ev == "Stop" or ev in TURN_ENDS:
         return {**out, "state": "idle", "pending": None, **_turn(turn, start=False)}
     return None

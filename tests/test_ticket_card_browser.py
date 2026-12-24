@@ -93,6 +93,9 @@ with sync_playwright() as p:
     out["kept"] = pg.input_value(".qsay textarea")
     pg.route("**/api/**", lambda r: answer(r) if r.request.method == "POST" else r.continue_())
     pg.click(".qsay button[type=submit]")
+    pg.wait_for_selector(".qhold")
+    out["held"] = [x for x in sent if "reply_to" in x]  # held for the undo wait (TD-3496)
+    pg.clock.run_for(6000)
     await_for("reply posted", lambda: any("reply_to" in x for x in sent), lambda: pg.wait_for_timeout(100))
     out["sent"] = sent
     pg.unroute("**/api/**")
@@ -156,7 +159,8 @@ def got(served, browser_python):
 
 def test_the_words_box_the_address_and_the_heading(got):
     assert got["dialogs"] == 0 and got["kept"] == "take the short way"
+    assert got["held"] == []
     replies = [json.loads(x) for x in got["sent"] if "reply_to" in x]  # beside the page's press timing
-    assert replies == [{"reply_to": got["msg"], "text": "take the short way"}]
+    assert [(r["reply_to"], r["text"]) for r in replies] == [(got["msg"], "take the short way")] and replies[0]["op"]
     assert got["landed"] is True
     assert got["after"] == got["before"]
