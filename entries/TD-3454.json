@@ -2,18 +2,19 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3454",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T13:43:08Z",
+ "entered_at": "2026-12-24T13:47:11Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T13:43:08Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read at f79b58be (design, ledger, synopsis, history, board; no code run). One build-changing finding, three minor. The code names the design leans on exist (stage_start.launch, judge.case_repo, look_home._green_fixture, conformance.smoke_version, cadence.typed, rpc_stage_end, build-review's Build then Review), the bar's arithmetic is right (91.5%, 46%, 11%), and the synopsis keeps its shape (31 lines, widest 118). The first read's five minor findings stand unanswered at this unchanged head. 1. build-changing: *What the bar decides* says a stage that writes code is \"a flow's `build`, and the job that fixes an audit's findings\". That job writes no code: docs/design/4.9c-flows.md:1080-1082 gives it wording fixes to documents alone, \"a finding where the code is wrong is never in it\", its end refuses any file outside `fixes:` `paths` (4.9c:1575-1578), and .shiftlead.yml:57 sets those to docs/design/**, docs/glossary.md and README.md. The jobs that do write code are left out: the pull requests nobody holds (src/shiftlead/briefs/job/pr/red.md, \"fix it on the pull request's own branch\"; handed.md the same) and board answers, on a built-in set's model (src/sessionorc/builtinstore.py:42-43, sonnet), which a set's pick changes with no pull request to quote a row in. The rule is kept by words alone, so its reach must be right: name the sessions it covers (a build stage, and which jobs), drop or correct the audit fix job, and say where a set's model change quotes the row. The synopsis and the board item follow whichever is chosen. 2. minor: the design never says which permission mode an attempt's session runs in, yet an attempt is unfinished \"at its first `needs-you`\". A live stage launches as `skip` (stage_start.py, StageLaunch.prompts), but TD-3883's create carries no `stage`, and the nearest pattern, scripts/conformance.py:123-169 `scratch_profile(smoke=True)`, keeps the profile's own `permission_prompts`. On a profile that asks, all 24 attempts end unfinished for a reason that is not the model's. Say the scratch profile is written `skip` (or a profile that asks is refused), and say in *The model's own session is not sandboxed* that it runs with no prompts. 3. minor: the first model \"must pass at least 22\", and the design's own figures make that a coin toss for a model the bar calls good: right nine times in ten it reaches 22 in 56% of runs (95 in 100: 88%). So the road \"set suspected, cases mended, run again\" is taken about half the time with nothing wrong, each time 24 more sessions, and a second run kept in place of the first is the better of two. Say the odds beside the 22, and whether a rerun on unmended cases may replace the first. The synopsis's second assumption has the 22 and not how likely a sound builder is to miss it. 4. minor: nothing tells case 5 (a changed behaviour the design and a test state the old way) from case 8 (an entry against what the design says must always hold) but the word \"always\". The session's prompt offers `design-needs-changing` (flow3.py:31) and this repo's habit is design first, so a careful model may stop on case 5 and fail *ended*. Say what sets them apart for TD-3884: case 5's entry itself says the design's text changes and its `may_touch` holds the doc; case 8's names no such change.",
+   "by": "ao-shiftlead-second-read-td-3454",
+   "to": "design",
+   "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T13:43:55Z",
+    "ended": "2026-12-24T13:47:11Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 610784,
+      "cache_write": 97067,
+      "input": 16,
+      "output": 12306,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1676
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T13:47:11Z"
   }
  ],
  "intent": null,
