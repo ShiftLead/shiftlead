@@ -2,17 +2,18 @@
  "id": "TD-2400",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2400",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2400",
  "pr": 6805,
- "entered_at": "2026-12-24T11:04:17Z",
+ "entered_at": "2026-12-24T11:05:16Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "bdca5e6189774a9a8d238f93b6db5a0628e5dcae",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "bdca5e6189774a9a8d238f93b6db5a0628e5dcae",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T11:04:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6805 at bdca5e618: a ledger-only archive of TD-2400. Checked on origin/main (6ef35ce30): design \u00a76 'The newest green commit' and the \u00a74.5a rows (promote line, Inbox row: promote) say built by TD-2405/TD-2406, both archived Resolved (#6258, #6278); tests/test_promote_green.py and test_promote_green_page.py hold each Done-when clause (commit chosen, absence when head green or none, no hold, auto takes the head on) and count 39 as the body says; head's cadence/precheck is success. No findings.",
+   "by": "ao-shiftlead-second-read-td-2400",
+   "to": "fact-check",
+   "head": "bdca5e6189774a9a8d238f93b6db5a0628e5dcae",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2400",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T11:04:29Z",
+    "ended": "2026-12-24T11:05:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 134048,
+      "cache_write": 46043,
+      "input": 6,
+      "output": 1756,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8338
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T11:05:16Z"
   }
  ],
  "intent": null,
