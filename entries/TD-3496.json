@@ -2,17 +2,17 @@
  "id": "TD-3496",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3496",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3496",
  "pr": 6685,
- "entered_at": "2026-12-23T23:54:50Z",
+ "entered_at": "2026-12-24T00:01:46Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c818b2daffcf94f4a2230b6931a311c425f54cf4",
+   "head": "90157d65d164f5c935168e491a75af4cf569041a",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-23T23:54:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 90157d65. The five findings on c818b2da are fixed, and test_held_answers_browser, test_presses, test_not_clear_board, test_ui_board and test_slow_home pass here (109). The three screenshots match their lines. Two things to fix. 1. build-changing: Undo (and Change answer) can hold and send a different answer. `AO.answerBack` (ui/static/app.js) treats every `act=reply` with text, every road and every form as typed, then clicks `el.querySelector('[data-act=\"<act>\"]')`: the first control of that kind in the item, not the one pressed. Reproduced in Chromium on the seeded home, with controls put on a drawn row or header in the order the templates draw them: a) A \"could not be done\" item's plain answers (`data-says`, inbox_row.html:312): press the second, \"Stop it\", then Undo. The page at once holds the first, \"Carry on\", and sends it 5 s later. Undo on the first re-holds the first by the same path, so it can never be taken back. b) Same item, own words in Answer..., then Undo: no box opens, \"Carry on\" is held and sent. c) Done... in a row's or header's menu that also has Lift the hold (queue_row.html `menu`, queue_ticket.html:107), then Undo: \"Lift the hold, lifts TD-1\" is held and sent (`lift: true`). A gate is lifted by pressing Undo. The road's typed words are lost too: `takeBack` needs a `.mailrow`, and a header or tree row has none. d) An item with a form (Hold..., Another date...) and Answer...: own words, Undo, Send again. They go with the form's index (`form: 2`), so they are sent as filling a form the person did not choose. By reading, two forms on one item swap the same way. Design 4.5 After an answer: Undo \"puts them back, a typed answer's words in the box again\", and nothing has left the browser. Fix: keep which control was pressed in the record (act plus form, says, road, ref, lift), never click a control that sends without a box, reopen only that control's own box, and carry the words for a header or tree row. Test each of a to d; the present tests only undo an `answer` button and take back words on an item with one reply control. 2. build-changing: the press line does not say the same at the send and at the reading, which the design (\"the page at the send and the reading after it say the same\") and the Done when (\"in each case of A press is never left stranded\") ask for. A board line's answer carries `answer_said('board', ...)`, \"A session picks this up next.\"; the held entry's reading of that board answer (`press_line`, inbox_row.html:1949) calls `answer_said('ledger', e)`, which for a `decision` entry gives \"It stays waiting.\" Confirmed by calling the function with both sets of arguments. The reading passes no answer or index either, so any sentence that depends on which answer was given (Archive the entry, the gate pair's Go) cannot be matched there. Only the mail case is tested (test_queue_answer_bar.py:231), while the entry's Log says none are owed. Fix: have the reading choose by the answer given and the road it took, and test send against reading for the board and ledger cases.",
+   "by": "ao-shiftlead-review-td-3496",
+   "to": "build",
+   "head": "90157d65d164f5c935168e491a75af4cf569041a",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3496",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-23T23:55:23Z",
+    "ended": "2026-12-24T00:01:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1425419,
+      "cache_write": 195424,
+      "input": 22,
+      "output": 11983,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0882
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 30,
+      "output": 15912,
+      "cache_read": 2141781,
+      "cache_write": 202113,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3636
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T00:01:46Z"
   }
  ],
  "intent": null,
