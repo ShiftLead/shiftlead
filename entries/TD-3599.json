@@ -2,17 +2,17 @@
  "id": "TD-3599",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3599",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3599",
  "pr": 6794,
- "entered_at": "2026-12-24T09:27:30Z",
+ "entered_at": "2026-12-24T09:29:51Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "952d8652a04f6ad24344584b0929399302836ae0",
+   "head": "20b2c9fe043354d886ff3999e3c6e2a1f2993a88",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T09:27:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 20b2c9fe0. The first round's five findings are fixed, the precheck is green, and the three screenshots match the lines that cite them. One case of the new control does not work. 1. build-changing: **Offer it again** does nothing on a board answer whose own pull request was closed unmerged. stage_job.cleared (src/shiftlead/stage_job.py) clears waits, offers, counts and moves but keeps the record's pr. The next pass reads own_pr as closed, and _reconcile (stage_job.py:145) returns pr-closed again before any offer, so the job goes straight back to the person with the same reason and the count one higher, on every press. I ran it at this head: choose(cleared(to_person(r, ...)), JobReading(own_pr=\"closed\", may_start=True)) gives JobAct('reconcile', 'pr-closed'). Closing the old board line had the same loop on main, but this pull request builds the button. Its help says \"a fresh session is offered it\", \u00a74.9d says the job is offered afresh, and the Done when says it starts a fresh job. Have the press let go of the closed pull request (and whatever else of the old branch would lead back to it), and add a test that goes from a pr-closed notice through offer_again to an offer chosen by stage_job.choose. The existing test checks only the cleared fields, on a pull request's job. 2. build-changing: docs/design/4.9c-flows.md, in \"A fix pull request its run does not hand on\", now reads \"so a retry after a failed close counts one line\". No line is counted or written; the leftover word makes the sentence false. It should say one stop, as the comment in stage_audit_end.py does (\"counts no second stop\"). 3. minor: docs/design/4.9e-switch-over.md, rule 13, says that once the person presses Dismiss the decided line \"is the Inbox's need again\". Nothing takes it out of the Inbox while the notice stands: the row returns to Needs you 3 days after the answer (BOARD_WAIT_DAYS, \u00a74.5 screen 6) whether or not there is a notice or a Dismiss. Say that instead. 4. minor: two test module docstrings still describe the removed line: tests/test_stage_audit_end.py:3 (\"other adds the home's plain board line\") and tests/test_stage_job_end.py:4 (\"to the person by the home's own board line\").",
+   "by": "ao-shiftlead-review-td-3599",
+   "to": "build",
+   "head": "20b2c9fe043354d886ff3999e3c6e2a1f2993a88",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T09:28:07Z",
+    "ended": "2026-12-24T09:29:51Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 496625,
+      "cache_write": 137857,
+      "input": 12,
+      "output": 6935,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3409
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 10508,
+      "cache_read": 976706,
+      "cache_write": 159730,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6834
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:29:51Z"
   }
  ],
  "intent": null,
