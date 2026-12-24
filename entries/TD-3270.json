@@ -2,17 +2,17 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3270",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T13:50:55Z",
+ "entered_at": "2026-12-24T13:55:31Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "29b230d2a21e5d3fc7ebb3e6406d16486a413f69",
+   "head": "7988590b3be9ebfb91d7d57abed59710b04fa453",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -309,6 +309,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T13:50:55Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7988590b. Three findings to fix, three minor. Line refs are in docs/design/4.4a-home-and-nodes.md \"A sandbox node\" unless said. 1 (build-changing) The supervisor's re-make of a sandbox is not said, and it can run merged code on the home with no press. \"The home supervises it by the same questions ... is the sandbox there\" and, for a container node, a gone container means `up` whole, which builds (containers.py decide/act/up). \"The image is built from a clean export\" says only that `ao host up` and `rebuild` fetch and export origin's default branch. So when a sandbox is gone, one builder has the supervisor fetch, export and build the newest merged Dockerfile in the home's docker unattended; another reuses the image or commit of the person's last `up`. Say which. 2 (build-changing) Hooks off and the person's own session contradict. \"Its git runs with hooks off\" covers every git the home runs there \"and every command it starts there that runs git in its turn\" (TD-3886 item 1: \"every command the home starts\"). The person's own session in the checkout is a command the home starts there and its agent runs git. Further down, what runs in such a session \"is theirs\" and \"the person's own hooks and config are not touched\". One builder sets GIT_CONFIG_COUNT on that pane, which also turns off the repo's pre-push block on main; another does not. Say whether the pane gets it, and test it in TD-3886's Done when. 3 (build-changing) The synopsis (docs/synopses/TD-3270.md) tells the person \"Your machine runs none of that repo's code by itself\" and leaves out the one road the design keeps open: \"the image's build runs the merged Dockerfile in the home's docker\", with the home's network (\"What is left\", \"What stays\"). That is code the sandboxed agents can write, run on the person's machine, and it is what the person would weigh most. Say it there, and qualify the sentence. 4 (minor) The synopsis says \"The network refuses any site that is not allowed\" and not that by default (`balanced`) Docker Sandboxes' own list of development sites is already open. 5 (minor) \"Each road the home has today\" omits an audit's `coverage:` `run`, a command line from a repo setting that the home starts with /bin/sh -c in a worktree of the checkout (stage_audit_measure.py:283, begun from stage_tick.py `_measure`). It is stopped only indirectly (a home team cannot start; audits of a team read as unserved start for none), TD-3886 does not name it, and its test \"in a registered checkout\" would not see the tree under ~/.shiftlead/audits. \"So worktree setup, an audit's tools and the repo's start hooks run where the agents are\" is also wrong for coverage, which is measured on the home alone. 6 (minor) The person's Restart closes an idle record before it calls create (agent.py rpc_restart, `_close` then `rpc_create`). With the one test in `create`, a session \"let finish\" on the home is closed and then refused. TD-3886 item 5 lists the starts that ask first and leaves Restart out; it should ask before the close.",
+   "by": "ao-shiftlead-first-read-td-3270",
+   "to": "design",
+   "head": "7988590b3be9ebfb91d7d57abed59710b04fa453",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T13:51:10Z",
+    "ended": "2026-12-24T13:55:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2108658,
+      "cache_write": 147234,
+      "input": 36,
+      "output": 23207,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.032
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 72,
+      "output": 41628,
+      "cache_read": 4068990,
+      "cache_write": 290697,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9861
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T13:55:31Z"
   }
  ],
  "intent": null,
