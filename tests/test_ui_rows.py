@@ -827,6 +827,13 @@ class _never:
         return False
 
 
+class _waits(_never):
+    """A client whose subscription is always about to connect: none is lost, so only a build can mark the rows down."""
+
+    async def __aenter__(self):
+        await asyncio.Event().wait()
+
+
 def test_a_sessions_state_moving_derives_no_repos_board_rows_again(tmp_path, monkeypatch):
     """What every repo's board rows read beside their reading is what a doer resolves by — the teams and the built-in
     tech leads' seats — never a session's state: one session going working to idle derives no repo again, and a seat
@@ -1595,7 +1602,7 @@ def test_an_end_that_raises_is_a_build_that_failed(monkeypatch, caplog):
                 raise ValueError("a bad row")
             return (x, None) if at == "parts" else (False, False)
 
-        keeper = rows.RowsKeeper(build, client=_never, keep=lines.append, **{at: surprise})
+        keeper = rows.RowsKeeper(build, client=_waits, keep=lines.append, **{at: surprise})
         assert await keeper.get() is not None
         took = keeper.took_ms
         home.update(row="b", n=2)
