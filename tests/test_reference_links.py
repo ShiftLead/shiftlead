@@ -328,6 +328,8 @@ def test_a_read_of_the_roots_that_fails_keeps_the_forge_table():
     held = r._forges
 
     class Down:
+        rows = None  # no rows kept: the roots are read
+
         async def repos(self):
             raise RuntimeError("down")
 
