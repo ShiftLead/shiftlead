@@ -346,14 +346,30 @@ Codex's sign-in answers on the host's `localhost:1455`, which a browser on anoth
   ran tmux and had the network and the GitHub placeholder. A container node's real image, 3.6 GB, was not tried.
 - **One login per service.** A second Claude sandbox answered at once on the first one's login, with no sign-in. `sbx`'s help
   offers a login (OAuth) for the whole install only, never for one sandbox. shiftlead keeps several logins of one service,
-  each its own folder (§4.2b), so **this does not fit as it stands**; a separate `sbx` home for each login is a way out nobody has tried.
+  each its own folder (§4.2b), so **this does not fit as it stands**; a separate `sbx` home for each login is the way out, tried in *Second pass* below.
+
+**Second pass, 2026-12-23: several logins, and Gemini's key** (`sbx` 0.57.0, on kmaster, itself a KVM guest).
+
+- **Two homes side by side: yes.** Two `HOME`s, each with its own daemon, Docker sign-in and Claude login (one a Max
+  subscription, one a Console organisation on prepaid credit), answered at the same moment. Each sandbox named its own organisation,
+  a search of each found only 26-character placeholders, and a secret stored in one home was not listed in the other. A forced
+  token refresh in the subscription login worked while the other answered. Each daemon held about 150 MB.
+  Not shown: two subscription logins at once (the Console login has no token to refresh).
+- **A home's path must be short.** With a long one `sbx` falls back to one shared socket under `/tmp`, and the second home
+  silently used the first's daemon. A design has to check which daemon it reached.
+- **Gemini's key as the `google` secret: works.** Gemini CLI 0.74.0 answered on `gemini-3.5-flash-lite` with `GEMINI_API_KEY=proxy-managed`
+  inside, and a search for a Google-key-shaped string found none. The key is withheld until a person approves the kit's binding, asked only
+  interactively, or written in `~/.config/sbx/credentials.yaml`: an unattended launch has to have it there first. Docker calls its
+  Gemini kit deprecated, in favour of Antigravity.
+- **Hosts.** Docker's install page names Ubuntu 24.04 or later as the only Linux it supports, and asks for nested virtualization inside a VM. The pages
+  read describe no client on one machine driving a local daemon on another.
 
 **Outcome.** The pass conditions this record set (items 2, 3 and 4) are met as far as tried: tmux outlives the exec that
 started it (not a stop of the sandbox, after which the session is gone), the attach works from a pty (not through the Focus bridge, its scroll commands not tried), and a `--settings` hook
 reaches the host. Item 7, the secret guard, held for Claude's and Codex's subscriptions, GitHub, and a value read by a host
-command. It does not cover a Grok subscription, and Gemini's real API key sat in a file inside the sandbox. `srt` as tried leaks the real values and does not swap git's token.
-Open for a design round: several logins of one service, Grok, the memory a sandbox takes, and the TCP link.
-Not tried: Gemini's key as `sbx`'s `google` secret, Codex's refresh, Doppler's own command, the Focus page, a variable passed by
+command. It held for Gemini's API key too, once stored as the `google` secret. It does not cover a Grok subscription. `srt` as tried leaks the real values and does not swap git's token.
+Several logins of one service work with a home and a daemon for each. Open for a design round: how shiftlead runs those homes, Grok, the memory a sandbox takes, and the TCP link.
+Not tried: two subscription logins of one service at once, Codex's refresh, Doppler's own command, the Focus page, a variable passed by
 `sbx exec -e`, and item 6's write to the mounted tree's `.git/hooks`.
 
 ## Questions for Paul
