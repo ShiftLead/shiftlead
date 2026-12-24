@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from markupsafe import Markup
+
 from sessionorc import balance as balance_mod
 from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
@@ -60,8 +62,8 @@ from shiftlead import stage_job, stage_seats, teamrun, teams
 from shiftlead.ending import clock as ending_clock
 from shiftlead.ending import exit_words
 
+from . import findrule, uiconf
 from . import render as rendermod
-from . import uiconf
 from .cards import MODE_VIA_WORDS, _clock, _first_line, alarm_note, alarm_to_view, fill_words, subagent_held
 from .common import (
     _age,
@@ -3949,7 +3951,7 @@ RAIL_KIND_NAMES = {
 # and picked with it: a section pick, a section line and a heading read them as *Later*
 RAIL_UNDER = {"coming": "later", "unshown": "later"}
 RAIL_NO_TEAM = "none"  # a row that carries no team, in the URL and on the rail's *no team* line
-_FIND_EDGE = ",.;:!?()[]{}\"'“”‘’<>"
+_FIND_EDGE = findrule.EDGE
 
 
 def rail_kind(e: Mapping[str, Any]) -> str:
@@ -4046,23 +4048,75 @@ _NO_LIMITED = "the profile is at its cap"
 
 
 def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str]]:
+    """`row_words` without what its refs are read from."""
+    return [(place, line, searched) for place, line, searched, _ in row_words(e, section, step)]
+
+
+def row_repo(e: Mapping[str, Any]) -> str:
+    """The one repo a row's bare references are of (§4.5 screen 6 *Find*, *A row's refs*): a mail row's `text_repo`, a
+    board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none."""
+    key = {None: "text_repo", "": "text_repo", "board": "repo_name", "ledger": "name"}.get(e.get("row"), "repo")
+    return _s(e.get(key))
+
+
+def text_refs(text: Any, repo: str) -> list[str]:
+    return list(rendermod.named_refs(_s(text), repo))
+
+
+def row_pr_refs(e: Mapping[str, Any], repo: str) -> list[str]:
+    """A row's `pr` as its ref, drawn or not."""
+    pr = e.get("pr")
+    if not isinstance(pr, int) or isinstance(pr, bool):
+        return []
+    ref = rendermod.pr_ref(repo, pr)
+    return [ref.lower()] if ref else []
+
+
+def row_refs(e: Mapping[str, Any], section: str = "") -> list[str]:
+    """A row's refs (§4.5 screen 6 *Find*, *A row's refs*): the references in every word it draws that a session, the
+    ledger, a board or the forge wrote, markdown or plain, each with the row's repo, lower-cased and written qualified;
+    its `pr`, and a mail row's own id. A list apart from the find text, which only an id word reads."""
+    repo, kind = row_repo(e), e.get("row")
+    sources = [src for *_, src in row_words(e, section)]
+    if not kind:
+        answered = e.get("answered") if isinstance(e.get("answered"), Mapping) else {}
+        sources += [e.get("text"), row_subject(e), e.get("about"), answered.get("question"), answered.get("source")]
+    elif kind == "ledger":
+        sources += [e.get("id"), e.get("title")]
+    elif kind != "board":  # any other row: the text it draws
+        sources += [e.get(k) for k in ("title", "text", "how", "subject", "find")]
+    found = [ref for src in sources for ref in text_refs(src, repo)]
+    found += row_pr_refs(e, repo)
+    if not kind and findrule.is_message(mid := _s(e.get("id")).lower()):
+        found.append(mid)
+    return list(dict.fromkeys(found))
+
+
+def refs_attr(e: Mapping[str, Any], section: str = "") -> Markup:
+    """A row's `data-refs`, beside its `data-find`; nothing where it has none."""
+    refs = row_refs(e, section)
+    return Markup(' data-refs="{}"').format(" ".join(refs)) if refs else Markup("")
+
+
+def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str]]:
     """A row's words as `(place, line, searched)`, `line` the whole line as it is drawn (what the *Matches* line
     quotes) and `searched` the part of it the find reads: what a person, a session, the ledger, a board or the forge
     wrote, whole, and of a line ShiftLead words itself only what it names (§4.5 screen 12's two tables). Made from the
     row's fields, never from drawn markup, so no fixed wording is in a searched part; an item's foot is in none.
     `e` is the row the Inbox builds (`want` the card's where it has one); `step`, a grouped step's line, which draws
     no consequence and no second sentence: both are *the other answers' results*'."""
-    out: list[tuple[str, str, str]] = []
+    out: list[tuple[str, str, str, str]] = []
 
-    def add(place: str, line: Any, searched: Any = None) -> None:
+    def add(place: str, line: Any, searched: Any = None, src: str = "") -> None:
         line = _s(line)
         searched = line if searched is None else _s(searched)
         if searched.strip():
-            out.append((place, line or searched, searched))
+            line = line or searched
+            # what its refs are read from: the raw words where the line was drawn from markdown (`src`)
+            out.append((place, line, searched, src or (line if line == searched else f"{line}\n{searched}")))
 
     def md_add(place: str, text: Any) -> None:
-        t = drawn_text(_s(text))
-        add(place, t)
+        add(place, drawn_text(_s(text)), src=_s(text))
 
     def named(place: str, fmt: str, *names: Any) -> None:
         if any(_s(n) for n in names):
@@ -4117,7 +4171,11 @@ def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> l
         if e.get("ask"):
             md_add(QUESTION, e["ask"])
         else:
-            add(QUESTION, f"{e.get('id') or ''} {drawn_text(_s(e.get('title')))}")
+            add(
+                QUESTION,
+                f"{e.get('id') or ''} {drawn_text(_s(e.get('title')))}",
+                src=f"{e.get('id') or ''} {_s(e.get('title'))}",
+            )
         add(ASKED, e.get("title"))
         md_add(CONTEXT, e.get("detail"))
         for q in e.get("then_yours") or ():
@@ -4160,7 +4218,8 @@ def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> l
                 named(QUESTION, f"{rel.get('label')} releases {x.get('show')}", rel.get("label"), x.get("show"))
         for r in e.get("replies") or ():
             add(QUESTION, f"{r.get('by')}, {r.get('date')}: {drawn_text(_s(r.get('text')))}",
-                f"{r.get('by')} {r.get('date')} {drawn_text(_s(r.get('text')))}")  # fmt: skip
+                f"{r.get('by')} {r.get('date')} {drawn_text(_s(r.get('text')))}",
+                f"{r.get('by')} {r.get('date')}\n{_s(r.get('text'))}")  # fmt: skip
         if isinstance(dec := e.get("decided"), Mapping):
             add(QUESTION, f"decided: {dec.get('text')} · {dec.get('date')}",
                 " ".join(_s(dec.get(k)) for k in ("text", "date", "for")))  # fmt: skip
@@ -4300,6 +4359,7 @@ def _with_subject(found: str, e: Mapping[str, Any]) -> str:
 
 templates.env.globals["rail_kind"] = rail_kind
 templates.env.globals["row_find"] = row_find
+templates.env.globals["refs_attr"] = refs_attr
 templates.env.globals["row_subject"] = row_subject
 templates.env.globals["rail_sections"] = RAIL_SECTIONS
 templates.env.globals["rail_section_names"] = RAIL_SECTION_NAMES
@@ -4308,15 +4368,18 @@ templates.env.globals["rail_kind_names"] = RAIL_KIND_NAMES
 
 
 def find_words(find: str) -> list[str]:
-    """The find's words (§4.5 screen 6 *Find*): lowercased, and a word's edge punctuation dropped,
-    so *517,* finds what *517* does; a `#` is kept, and a bare number finds *#517* as a substring
-    of it anyway."""
-    return [w for w in (x.strip(_FIND_EDGE) for x in str(find or "").lower().split()) if w]
+    """The find's words (§4.5 screen 6 *Find*): lowercased, a word's edge punctuation dropped, so
+    *517,* finds what *517* does, and a `TD-` number padded; a `#` is kept, as a `!` before digits
+    is, and a bare number finds *#517* as a substring of it anyway."""
+    return [findrule.find_word(w) for w in (findrule.trim(x) for x in str(find or "").lower().split()) if w]
 
 
-def find_matches(text: str, words: Collection[str]) -> bool:
-    """Every word must match, in any order, as a substring of the row's text."""
-    return all(w in text for w in words)
+def find_matches(text: str, words: Collection[str], refs: Collection[str] = ()) -> bool:
+    """Every word must match, in any order: an id word whole in the row's text or among its refs (`findrule`), any other
+    as a substring of the text."""
+    return all(
+        findrule.in_text(w, text) or findrule.in_refs(w, refs) if findrule.is_id_word(w) else w in text for w in words
+    )
 
 
 def rail_picks(query: Mapping[str, Any]) -> dict[str, Any]:
@@ -4358,6 +4421,7 @@ def rail_rows(
             "repo_label": str(e.get("repo") or e.get("repo_name") or "") if e.get("row") == "board" else "",
             "kind": rail_kind(e),
             "find": row_find(e, sec),
+            "refs": row_refs(e, sec),
         }
         for sec, rows in [*((s, sections.get(s) or ()) for s in RAIL_SECTIONS), ("coming", ahead), ("later", ledger)]
         for e in rows
@@ -4408,7 +4472,7 @@ def rail_counts(
         for g, want in pick.items():
             if g != skip and want and not want.intersection(vals(r, g)):
                 return False
-        return find_matches(r["find"], words)
+        return find_matches(r["find"], words, r.get("refs") or ())
 
     teams = sorted({t for r in rows for t in r["teams"] if t not in (RAIL_NO_TEAM, DIRECTOR_PICK)})
     if any(RAIL_NO_TEAM in r["teams"] for r in rows):

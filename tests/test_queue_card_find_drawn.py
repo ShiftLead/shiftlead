@@ -147,8 +147,29 @@ def _card(n: int, root: str, **top) -> dict:
             "order": [q], "repos": [PLACE], "passed_over": [], "start": q, "wait": None, "would_be": []}  # fmt: skip
 
 
+# the fields a session, the ledger, a board or the forge writes whole, where a number can be put after each word
+FREE = {"text", "answers", "consequences", "default", "subject", "question", "source", "detail", "ask", "resolved"}
+
+
+def _numbered(v, free=False):
+    """`v` with a pull request's number of its own after each word of its free text."""
+    if isinstance(v, str):
+        return re.sub(r"\bw[a-z]+\d+x\b", lambda m: f"{m[0]} #{60000 + WORDS.index(m[0])}", v) if free else v
+    if isinstance(v, list | tuple):
+        return [_numbered(x, free) for x in v]
+    if isinstance(v, dict):
+        return {k: _numbered(x, free or k in FREE) for k, x in v.items()}
+    return v
+
+
 @pytest.fixture
-def served(tmp_path, monkeypatch):
+def served(tmp_path, monkeypatch, request):
+    param = getattr(request, "param", "")
+    numbered = param == "numbered"
+    # a note about no entry, which the Inbox draws in its own list where every other item here is on a card
+    loose = [{"id": f"m-{12:012x}", "from": "s-9", "to": "person", "kind": "note", "at": _iso(NOW),
+              "text": "A loose note."}] if param == "loose" else []  # fmt: skip
+    say = _numbered if numbered else (lambda v, free=False: v)
     root = str(tmp_path / PLACE)
     repos, fleet, doing = _home(root)
     reading = repos[root]
@@ -204,12 +225,12 @@ def served(tmp_path, monkeypatch):
 
         async def call(self, method, **kw):
             if method == "inbox":
-                return {"entries": ITEMS, "handed": HANDED}
+                return say({"entries": ITEMS + loose, "handed": HANDED})
             if method == "queue":
-                return queue
+                return say(queue)
             got = {"repos": repos, "doing_log": doing, "list": fleet, "usage": {},
                    "host": {"name": "kmaster", "stuck": STUCK}}  # fmt: skip
-            return got.get(method, {})
+            return say(got.get(method, {}))
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     from shiftlead.ui import app as ui
@@ -226,7 +247,7 @@ def served(tmp_path, monkeypatch):
         return got
 
     monkeypatch.setattr(ui_inbox, "design_link", design_link)
-    monkeypatch.setattr(cardpage, "_show", lambda *a: SYNOPSIS)
+    monkeypatch.setattr(cardpage, "_show", lambda *a: say(SYNOPSIS, True))
     monkeypatch.setattr(ui, "LocalClient", Fake)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -283,3 +304,117 @@ NOWHERE = [
     "wg2x",  # the asker's *doing:* is drawn under *Waiting on them* alone
     "wri1x",  # the holder of an *in review* row, which the page hides
 ]  # fmt: skip
+
+
+NUMBERS = r"""
+import json, re, sys
+from urllib.parse import quote
+from playwright.sync_api import sync_playwright
+
+url = sys.argv[1]
+out = {"lost": [], "read": 0}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1200, "height": 900})
+    pg.context.route_web_socket("**/events*", lambda ws: None)
+    text = "(() => { document.querySelectorAll('details').forEach((d) => { d.open = true; });"
+    text += " return [...document.querySelectorAll(SEL)].map((c) => c.innerText).join('\\n'); })()"
+    pg.goto(url + "/queue", wait_until="load")
+    ids = pg.evaluate("[...document.querySelectorAll('#queuelists .qcard[data-card]')].map((c) => c.dataset.card)")
+    reads = {}
+
+    def read(n):
+        if n not in reads:
+            reads[n] = pg.evaluate(f"fetch('/api/queue/find?q=%23{n[1:]}').then((r) => r.json())")
+        return reads[n]
+
+    for cid in [i for i in ids if "#TD-400" in i]:
+        pg.goto(url + "/queue", wait_until="load")
+        sel = f".qcard[data-card='{cid}']"
+        shown = pg.evaluate(text.replace("SEL", json.dumps(sel)))
+        find = pg.evaluate(f"document.querySelector({json.dumps(sel)}).dataset.find || ''")
+        pg.goto(url + "/card/" + quote(cid, safe=""), wait_until="load")
+        shown += pg.evaluate(text.replace("SEL", json.dumps(".qcard")))
+        for n in sorted(set(re.findall(r"#\d{4,}", shown))):
+            out["read"] += 1
+            if n not in find and cid not in read(n)["cards"]:
+                out["lost"].append([cid, n])
+    pg.goto(url + "/queue", wait_until="load")
+    pg.evaluate("document.querySelectorAll('.qdline .qdhead').forEach((h) => h.click())")
+    pg.wait_for_timeout(800)
+    pg.evaluate("document.querySelectorAll('.qdline .qdbody').forEach((d) => { d.hidden = false; })")
+    for n in sorted(set(re.findall(r"#\d{4,}", pg.evaluate(text.replace("SEL", json.dumps(".qdline")))))):
+        out["read"] += 1
+        if not read(n)["lines"]:
+            out["lost"].append(["line", n])
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@pytest.mark.parametrize("served", ["numbered"], indirect=True)
+def test_every_number_a_card_its_page_or_a_line_shows_finds_it(served, browser_python):
+    """TD-2429, §4.5 screen 12 *A reference finds the cards that name it*: a number after each word of every field."""
+    p = subprocess.run([browser_python, "-c", NUMBERS, served], capture_output=True, text=True, timeout=400)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["read"] > 40 and got["lost"] == [], got
+
+
+ENTER = r"""
+import json, sys
+from urllib.parse import parse_qs, urlsplit
+from playwright.sync_api import sync_playwright
+
+url, ids = sys.argv[1], {"/queue": sys.argv[2]}
+NONE = "m-ffffffffffff"
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1200, "height": 900})
+    pg.context.route_web_socket("**/events*", lambda ws: None)
+
+    def where():
+        u = urlsplit(pg.url)
+        return u.path, parse_qs(u.query)
+
+    for page, box in (("/queue", "#qfindbox"), ("/inbox", "#ifilter")):
+        got = out[page] = {}
+        # an id a drawn row or card holds: nothing opens
+        pg.goto(url + page, wait_until="load")
+        if page == "/inbox":
+            ids[page] = pg.evaluate("[...document.querySelectorAll('.inboxpage .mailrow[data-msg^=\"m-\"]')]"
+                                    ".map((r) => r.dataset.msg)[0] || ''")
+        got["asked"] = ids[page]
+        pg.fill(box, ids[page])
+        pg.press(box, "Enter")
+        pg.wait_for_timeout(1500)
+        got["held"] = where()[0]
+        if got["held"] != page:
+            continue
+        # one nothing holds: its message page, and Back to the list as it was
+        pg.fill(box, NONE)
+        pg.press(box, "Enter")
+        pg.wait_for_url("**/inbox/" + NONE + "**")
+        got["path"], got["query"] = where()
+        got["back"] = pg.get_attribute("#msgback", "href")
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@pytest.mark.parametrize("served", ["loose"], indirect=True)
+def test_enter_on_a_message_id_nothing_drawn_holds_opens_its_page(served, browser_python):
+    """TD-2429, §4.5 screen 6 *Find* and screen 12 *Filters*, on both pages."""
+    args = [browser_python, "-c", ENTER, served, ITEMS[0]["id"]]
+    p = subprocess.run(args, capture_output=True, text=True, timeout=200)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    queue, mail = got["/queue"], got["/inbox"]
+    assert queue["asked"] and mail["asked"], got
+    assert queue["held"] == "/queue" and mail["held"] == "/inbox", got
+    assert queue["path"] == mail["path"] == "/inbox/m-ffffffffffff"
+    # no card holds it: the Queue's Back has no fragment
+    assert queue["query"]["held"] == ["0"]
+    assert queue["back"] == "/queue?find=m-ffffffffffff", got
+    assert mail["back"].startswith("/inbox?find=m-ffffffffffff"), got
