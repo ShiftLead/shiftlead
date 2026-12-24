@@ -2,22 +2,29 @@
  "id": "TD-3917",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3917",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3917",
  "pr": 6845,
- "entered_at": "2026-12-24T20:34:00Z",
+ "entered_at": "2026-12-24T20:39:13Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "aebb2c1e8bbd47cd1616e2481c306ba78da998a2",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T20:34:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at aebb2c1e8. The new tests, test_ui_rows and test_reference_links pass there; five of the six new tests fail on the old app.py. Two findings, both minor. 1. minor: tests/test_ui_fold_waits.py, test_a_mail_fold_and_the_panel_ask_the_home_at_once with ?sent=1 passes without the change. The barrier is for 3 but that route makes 4 calls (inbox twice, list, repos), so the repos call waits alone for 5 s, times out, and repo_roots swallows the error: 200 either way. It passes on the old app.py and takes 5.1 s of the suite. Use together=4 for that case. The code itself does ask for the four at once. 2. minor: docs/design/4.10-messages.md, \"The reads each surface makes\", still says the fold's mail branch reads `list` \"for any entry it holds\". It now reads it beside the inbox, for a key it does not hold too. The live timing the Done when asks for is not measured here; TD-3924 (live-check) carries it, as design 4.9b has it.",
+   "by": "ao-shiftlead-review-td-3917",
+   "to": "protected-read",
+   "head": "aebb2c1e8bbd47cd1616e2481c306ba78da998a2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3917",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T20:34:48Z",
+    "ended": "2026-12-24T20:39:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 235078,
+      "cache_write": 91721,
+      "input": 8,
+      "output": 5906,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8989
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T20:39:13Z"
   }
  ],
  "intent": null,
