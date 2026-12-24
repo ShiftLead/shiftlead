@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3776",
+ "holder": null,
  "branch": "design-td-3776",
  "pr": 6801,
  "entered_at": "2026-12-24T11:38:20Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T11:38:20Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at d5fe4e335 (design, three builds, synopsis) against the code; ready. Five minor findings, each checked; all match ones the earlier reads raised. 1: the read by number covers applying an answer and setting a gate again, not landing an intent, so a question can still land on a stale 'open' reading and then be withdrawn. 2: TD-3861 and TD-3862 both change stage_make._answer and the pass's step, and neither names the other. 3: 'the next reads the answer' after a press beats the clearing holds for the parts wait only: team-moved and check-merged come ahead of act 2 in _reconcile. 4: the unapplied note has no second try if the host dies after the record write (the Log line stays). 5: board._note_unapplied says the merge came after the question was asked, which is false where an intent lands after a hand merge or a question was asked knowing the merge.",
+   "by": "ao-shiftlead-fact-check-td-3776",
+   "to": "merge",
+   "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3776",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T11:39:07Z",
+    "ended": "2026-12-24T11:41:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 390626,
+      "cache_write": 102232,
+      "input": 12,
+      "output": 12803,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.576
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T11:41:37Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-3776": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
