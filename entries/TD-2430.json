@@ -2,22 +2,29 @@
  "id": "TD-2430",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2430",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2430",
  "pr": 6808,
- "entered_at": "2026-12-24T17:11:21Z",
+ "entered_at": "2026-12-24T17:14:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "56b959444ee0d6a4962d50268609284dcbc658e4",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T17:11:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Minor: tests/test_ui_inbox.py:1963 asserts 'no longer in the person inbox' is absent from the handed entry's page, but this change removes that phrase from src, so the assertion can no longer fail; it should look for 'gone \u2014 nothing holds'. The comment at line 1938 (thread reads the person inbox alone) is stale too. The neighbouring assertions still hold the behaviour.",
+   "by": "ao-shiftlead-review-td-2430",
+   "to": "protected-read",
+   "head": "56b959444ee0d6a4962d50268609284dcbc658e4",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2430",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T17:12:23Z",
+    "ended": "2026-12-24T17:14:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 304841,
+      "cache_write": 95360,
+      "input": 10,
+      "output": 3132,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8865
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T17:14:00Z"
   }
  ],
  "intent": null,
