@@ -715,6 +715,7 @@ class ClaudeCodeAdapter:
         }
     )
     marks_errors = True  # a tool result's `is_error` (design §4.3 `read_transcript`, TD-1491)
+    credit_url = "https://platform.claude.com/spending/billing"  # the Console's; no documented API reads it (TD-3822)
     # what it leaves out, and why (design §4.3, TD-3522). `usage` is read, but no real reply is saved to show it, and
     # `limited` rests on that reading: TD-3770 captures one and takes both out
     gaps = {"mail": Gap(entry="TD-2598"), "usage": Gap(entry="TD-3770"), "limited": Gap(entry="TD-3770")}
@@ -1209,10 +1210,12 @@ class ClaudeCodeAdapter:
         """The vendor's documented install line (§4.2b), for the person to run."""
         return INSTALL_LINE
 
-    def signin_command(self) -> list[str]:
-        """The sign-in command alone, run with `home_env(home)` (§4.2b): the tool itself, signed in with its own
-        `/login`, then quit."""
-        return [self.binary]
+    def signin_command(self, billing: str | None = None) -> list[str]:
+        """The sign-in command alone, run with `home_env(home)` (§4.2b): `claude auth login`, which ends by itself, on
+        the Console for a `metered` login and on claude.ai for a `subscription` one (TD-3822); with no billing the
+        tool itself, whose own `/login` asks which."""
+        kind = {"metered": "--console", "subscription": "--claudeai"}.get(billing or "")
+        return [self.binary, "auth", "login", kind] if kind else [self.binary]
 
     def is_home(self, path: Path) -> bool:
         """Whether `path` is a home of this tool, by what the tool writes there (§4.2b): its sign-in record — the

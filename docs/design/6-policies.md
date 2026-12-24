@@ -373,7 +373,9 @@ is agent code and needs no grant; a session doing the same work does.
      while the seat has used all but one of its 25 `FILL_CEILING` fills in the hour; a fill running when `director.work`
      turns off is closed at that tick (`watch` and `groom` are
      `by` words of the director's alone, beside `prompt` and `asks`), §4.9b *The director works for the person*, TD-1910), and kept until the fill: for `asks`, when `asks_waiting` leaves zero (and
-     cleared again if it returns to zero before a fill — the question was answered elsewhere);
+     cleared again if it returns to zero before a fill — the question was answered elsewhere), and, after the questions,
+     while a request for an entry the seat has answered has its pull request still to land (§4.10 *A session's request is
+     answered when its pull request opens*; *designed, not built*, TD-3813);
      for `prs: n`, when **`seat_count: {prs, at}`** (home-owned) reaches `n` — the PRs merged to
      the seat's repo's default branch since the seat's record was created, read with `gh` on the
      reports' five-minute cadence, one read per repo, at the home in the seat's checkout (a
@@ -658,7 +660,9 @@ is agent code and needs no grant; a session doing the same work does.
      <id>`*, after the open reference where there is one and alone (*you have been idle 20 minutes:
      you owe …*) where there is none; several are counted and named three at most, *and n more*,
      and a seat's clause counts its own answered questions, a handed entry being the part before
-     it; the slot's *idle · open work* follows this nudge as it follows any other, a debt being
+     it; a request for an entry the seat has answered and not landed is named apart too, *1
+     entry you filed is not merged yet: PR #<n>*, or §4.10's words for one the home cannot see (§4.10 *A session's request is answered when its pull request opens*;
+     *designed, not built*, TD-3813); the slot's *idle · open work* follows this nudge as it follows any other, a debt being
      work the member left — **but not a nudge for questions alone** (TD-1435): a member idle with nothing
      open but the questions waiting on it is not marked, and is not rule 3's `open` cause, since each
      question has an asker who hears of its lapse or asks again (§4.10 *How the sender hears that one
