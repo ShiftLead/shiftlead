@@ -2,17 +2,17 @@
  "id": "TD-3609",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3609",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3609",
  "pr": 6768,
- "entered_at": "2026-12-24T08:02:35Z",
+ "entered_at": "2026-12-24T08:05:39Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "097de7c39caaff427d4e0e5af229e3563205c32d",
+   "head": "c408b787811f742455b649e8b4ee5f01ee564597",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:02:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6768 at c408b7878 (design text, ledger entries and synopsis, checked against the code and design at that head). The design meets TD-3609's Done when; one statement must be fixed. 1. [build-changing] docs/design/4.10-messages.md, \"A team or a repo as the address\": the sentence this PR edits still says a ledger request \"reaches the team `--repo` and `--team` would\". The new rule in \u00a74.7 \"A session's own repo\" says that with no `--team`, where two teams serve the repo, a session's request takes the caller's own team, for any repo. `--repo` alone refuses there (the same section, and `_question_seat` in agent_mail.py), so the two sections disagree. Fix: add the exception in \u00a74.10, pointing at \u00a74.7. TD-3819 item 2 already has the right rule. 2. [minor] Dropping the pass-up also drops the director. A `--pass-up` goes to the director seat first where there is one (\u00a74.9b \"The director answers what is passed up to it\"), which may answer from the person's preferences. A held `decision (<person>)` entry goes to the person, and the director answers only board items with a granted scope. This holds for other repos' requests too. Neither \u00a74.7, the history nor the synopsis says so; the synopsis's \"Until now it passed the question to you\" is not so where a director runs, and the review record's `Reach:` reason (\"no ... gate on the person's acts ... changes\") leaves out that more now waits on the person. Fix: say it in \u00a74.7 and the synopsis, and correct the Reach reason. 3. [minor] docs/design/4.4-host-agent.md, \"An entry another repo's session asked for is landed by the seat\": the rule now covers a request for the session's own repo too, and the heading was not widened.",
+   "by": "ao-shiftlead-first-read-td-3609",
+   "to": "design",
+   "head": "c408b787811f742455b649e8b4ee5f01ee564597",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3609",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:02:44Z",
+    "ended": "2026-12-24T08:05:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1913014,
+      "cache_write": 159202,
+      "input": 32,
+      "output": 14868,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9769
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 50,
+      "output": 24042,
+      "cache_read": 2441522,
+      "cache_write": 265033,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5448
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:05:39Z"
   }
  ],
  "intent": null,
