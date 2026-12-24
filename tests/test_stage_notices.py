@@ -12,6 +12,7 @@ from shiftlead.stage_acts import Holder
 from shiftlead.stage_end import Refused
 from shiftlead.stage_job import JobAct, JobReading
 from shiftlead.ui import queue as queue_mod
+from shiftlead.ui.app import templates
 from shiftlead.ui.inbox import inbox_sections, notice_rows
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
@@ -146,3 +147,14 @@ def test_the_row_counts_in_needs_you_and_draws_on_its_pull_requests_card():
     home = queue_mod.item_home({**row, "entry": "TD-5"}, {"shiftlead#TD-005": ("shiftlead#TD-005", "shiftlead#TD-005")})
     assert (home["home"], home["on_card"]) == ("queue", "shiftlead#TD-005")
     assert queue_mod.want_of(row, "needs") == "do" and queue_mod.item_ref(row) == ""
+
+
+def test_on_a_card_both_presses_stand_in_the_answer_bar():
+    """A card's sheet hides `.mfoot`: the two controls drawn there are not on the card at all."""
+    from shiftlead.ui import ticket
+
+    row = notice_rows({"/r/s": {"name": "s", "notices": [{"key": JOB, "job": True, "object": "pr:7"}]}}, NOW)[0]
+    drawn = templates.get_template("queue_mail.html").render(e={**row, "home": "queue", "want": "do"}, section="needs")
+    html = str(ticket.item(drawn, "do")["html"])
+    bar = html[html.index('<div class="row gap wrap qabar">') :]
+    assert 'data-act="notice_offer"' in bar and 'data-act="notice_dismiss"' in bar and "mfoot" not in html

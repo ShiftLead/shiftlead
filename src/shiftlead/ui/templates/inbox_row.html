@@ -1814,12 +1814,20 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {{ subj(e) }}
 <div class="body">{{ e.text }}</div>
+{%- set link %}{% if e.url %}<a class="btn sm ghost" href="{{ e.url }}" target="_blank" rel="noopener">Open</a>{% endif %}{% endset %}
+{%- set press %}
+{%- if e.job %}<button class="btn sm{{ '' if card_whole(mode, e) else ' primary' }}" data-act="notice_offer" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}"{{ help_attr('notice-offer') }}>Offer it again</button>{% endif %}
+<button class="btn sm ghost" data-act="notice_dismiss" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}" data-reason="{{ e.reason }}"{{ help_attr('notice-dismiss') }}>Dismiss</button>
+{%- endset %}
+{%- if card_whole(mode, e) %}
+{#- on a card its controls are its answer bar, which a card's sheet does not hide as it does `.mfoot` -#}
+{{ bar(press, link) }}
+{%- else %}
 <div class="row gap wrap mfoot">
   <span class="grow"></span>
-  {%- if e.url %}<a class="btn sm ghost" href="{{ e.url }}" target="_blank" rel="noopener">Open</a>{% endif %}
-  {%- if e.job %}<button class="btn sm primary" data-act="notice_offer" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}"{{ help_attr('notice-offer') }}>Offer it again</button>{% endif %}
-  <button class="btn sm ghost" data-act="notice_dismiss" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}" data-reason="{{ e.reason }}"{{ help_attr('notice-dismiss') }}>Dismiss</button>
+  {{- link }}{{ press }}
 </div>
+{%- endif %}
 {%- endmacro %}
 
 {# ── design §4.5a **Queue card / Inbox: stuck row** (§6 rule 13 *Stuck work*, TD-1470, built by TD-1497) ──
