@@ -359,7 +359,7 @@ class GeminiAdapter:
     # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
     gaps = {
         "usage": Gap(without="TD-959"),
-        "prompts": Gap(entry="TD-3616"),
+        "prompts": Gap(entry="TD-3851"),
         "permission_channel": Gap(never="no hook answers a confirmation"),
         "external_sessions": Gap(never="the tool keeps no list of its live sessions"),
         "usage_report": Gap(never="it has no status-line command"),
