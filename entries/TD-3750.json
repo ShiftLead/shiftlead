@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3750",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
  "entered_at": "2026-12-24T09:03:58Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "head": "93404acac022dd7e66e39ba8deca5fb3aa4f7b55",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -557,6 +557,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T09:03:58Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 93404aca. Ready: I re-counted the merge figures from GitHub (339 home merges with no status, 1,660 passed first, agent-cadence #159 six minutes late), read the three repos' rulesets and protection, and checked the home's merge road, required_checks, precheck reuse, the pinned _judge_runs and the sweeper brief against the design; they hold. 1. minor: docs/design/4.9c-flows.md, 'How often it would have mattered', puts a dated count in the present-tense design; docs/history/TD-3750.md already holds it, and it will go stale there. 2. minor: docs/design/4.8-capabilities-roles.md says the required set never names cadence/precheck with no 'designed, not built' mark; reports.required_checks still returns it, and only the pointed-to section 4.4 carries the mark. Harmless while no base requires it.",
+   "by": "ao-shiftlead-fact-check-td-3750",
+   "to": "merge",
+   "head": "93404acac022dd7e66e39ba8deca5fb3aa4f7b55",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T09:04:27Z",
+    "ended": "2026-12-24T09:08:02Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1587449,
+      "cache_write": 115947,
+      "input": 32,
+      "output": 13659,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7592
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 16892,
+      "cache_read": 1370806,
+      "cache_write": 126703,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8129
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:08:02Z"
   }
  ],
  "intent": null,
@@ -616,5 +669,10 @@
   }
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "93404acac022dd7e66e39ba8deca5fb3aa4f7b55",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
