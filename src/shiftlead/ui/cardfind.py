@@ -226,8 +226,8 @@ def _snippet(line: str, w: str) -> str:
 def where(words: list[str], find: str, places: Iterable[Place]) -> dict[str, Any] | None:
     """Whether every word is in `find` (ids and titles) or a place, and where to say it matched: None where one is in
     neither, or where `find` alone holds them all (the browser shows the card anyway); `{}` where the card draws the
-    match; else `{label, text, more}` of the place holding the most of the words only the page has, the first in the
-    page's order where two are level."""
+    match; else `{place, label, text, more}` of the place holding the most of the words only the page has, the first in
+    the page's order where two are level."""
     places = list(places)
     missing = [w for w in words if not _finds(w, find)]
     if not missing or not all(any(_in_place(w, p) for p in places) for w in missing):
@@ -246,7 +246,7 @@ def where(words: list[str], find: str, places: Iterable[Place]) -> dict[str, Any
     word = next(w for w in hidden if w in held[place])
     line = next(p[1] for p in places if p[0] == place and _in_place(word, p))
     label = place[len(ENTRY) :] if place.startswith(ENTRY) else LABEL.get(place, "in the card's page")
-    return {"label": label, "text": _snippet(line, word), "more": len(held) - 1}
+    return {"place": place, "label": label, "text": _snippet(line, word), "more": len(held) - 1}
 
 
 def find(view: Mapping[str, Any], q: str) -> dict[str, Any]:
