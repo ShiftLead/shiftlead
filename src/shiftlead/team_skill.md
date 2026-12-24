@@ -70,9 +70,9 @@ never its prose (design §6 rule 6), so the ledger's entries carry them first:
 - **`**Kind:**`** — `build`, or none, is taken as ready to build (a switched team's build stage, a
   first-shape `free-pick` lane; a `live-check` once its `event (live…)` gate lifts, its build live);
   `design-first` needs a design first (a flow's design stage, a first-shape designer).
-- **`**Owner:**`** — on a switched home `paul` (the person's owner word, `PERSON_OWNER` in
-  `sessionorc/ledger.py`, as agent-cadence's seeded ledger's `Fields:` line declares it), `person` and
-  `anchor` keep an entry from every team, and no other Owner word is read. Before the switch-over
+- **`**Owner:**`** — on a switched home `paul` and `person` (the person's two owner words,
+  `ledger.is_person_owner` in `sessionorc/ledger.py`) and `anchor` keep an entry from every team, and no other
+  Owner word is read. Before the switch-over
   it is the word a lane's `owner:` matches (*What a lane takes*, step B3). **To keep an entry from
   every session, on either home**, block it: `**Blocked by:** decision (paul)`.
 - **`**Team:**`** — only in a repo with two or more teams, whose ledger declares them on its

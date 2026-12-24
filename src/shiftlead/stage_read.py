@@ -305,7 +305,7 @@ def pickable_on(entry: dict[str, Any], team: str) -> bool:
     kind = str(entry.get("kind") or "")
     if entry.get("work_order") or kind not in ("", "build", "live-check", "design-first"):
         return False
-    if str(entry.get("owner") or "").lower() in (ledger.PERSON_OWNER, "person", "anchor"):
+    if ledger.is_person_owner(entry.get("owner")) or str(entry.get("owner") or "").lower() == "anchor":
         return False
     return ledger.lane_matches(["design-first" if kind == "design-first" else "free-pick"], entry, team)
 
