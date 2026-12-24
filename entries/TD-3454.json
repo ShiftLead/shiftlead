@@ -2,18 +2,19 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3454",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T21:16:15Z",
+ "entered_at": "2026-12-24T21:20:02Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
+   "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -673,6 +674,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T21:16:15Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e9a097ed (design \u00a74.9b's new section, TD-3883/3884/3885, synopsis, history, board item, against the code; no tests run). The code bears out what the design names: stage_start.launch and its slots, a build stage's outcomes, permission_prompts skip, tool_version and smoke_version, cadence.typed, the two built-in seats, family names in flows and sets, and the bar's figures (91.5%, 11%, 56%, one in eleven with the no-case rule). The synopsis is 40 lines, in shape, and says nothing the design does not. 2 minor. (1) As the first read said: the design and TD-3883 do not say whether the first-complete-run guard applies to --continue, nor whether --continue needs --go or --again, so a stopped --again run, or a stopped first run continued after a fresh one finished, may be refused or add a second row; TD-3883 should say which and test it. (2) A family is told by --model having no digit, but Claude Code's alias opus[1m] has one (the adapter's model_family maps it to opus), so it starts sessions and is stopped only by the per-session id check; TD-3883 could ask the adapter's own family table before any session.",
+   "by": "ao-shiftlead-second-read-td-3454",
+   "to": "fact-check",
+   "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T21:16:59Z",
+    "ended": "2026-12-24T21:20:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 988606,
+      "cache_write": 93129,
+      "input": 24,
+      "output": 10745,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1178
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 20,
+      "output": 15653,
+      "cache_read": 847601,
+      "cache_write": 104309,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4647
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:20:02Z"
   }
  ],
  "intent": null,
