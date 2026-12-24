@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3500",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
  "entered_at": "2026-12-24T07:51:24Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -992,6 +997,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:51:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 5fa7395c: \u00a74.9f, its pointers, the synopsis and the eight builds, with the load-bearing claims checked against the code. Seven findings, all minor; none blocks. 1. minor. 4.9f, \"typed at the composer, as every session's brief is\": a prompt_from start moves the brief into the system-prompt file (agent.py _launch_texts). Say the sorter's create carries no prompt_from. 2. minor. docs/synopses/TD-3500.md, What it rules out: \"Entries not yet approved stay on the machine...\" has lost its own bullet. 3. minor. 4.10, \"A session's alone\" says \"each entry the person hands is a row of its own with its own outcome\", while the new text above it and 4.9f give one person's hand-off several entries and one outcome. Say the older line is about --entry. 4. minor. The synopsis's What it assumes omits that the model quotes up to half an hour of dictation back letter for letter. If it cannot, long notes return as \"This was not sorted\" cards. 5. minor. Build order: TD-3635 ships `ao entry add --to <repo>` with an empty type, a title and an owner, but the techlead's brief and entry.md learn of them only in TD-3638/TD-3637. Keep sending a type until then, or carry the brief lines in TD-3635. 6. minor. Pictures of a hand-off not yet answered: the sweep removes a `hand:` draft runs_keep_days (30) after the claim (agent_tick.py, draft prune), and 4.9f records `entries` only when the outcome names them. A team stopped for over 30 days, which this design hands to, loses the pictures before any entry exists. Say the folder is kept while the ask is open. 7. minor. 4.9f does not say what `ao entry add --to personal` does with no Personal repo set: refused, or taken and drawn with Set up Personal\u2026",
+   "by": "ao-shiftlead-fact-check-td-3500",
+   "to": "merge",
+   "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:52:27Z",
+    "ended": "2026-12-24T07:55:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1857176,
+      "cache_write": 142986,
+      "input": 34,
+      "output": 10351,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8612
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:55:12Z"
   }
  ],
  "intent": null,
@@ -1028,6 +1074,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
