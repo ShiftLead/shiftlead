@@ -301,9 +301,18 @@ class LiveReader:
         return self._seen[n]
 
 
-# the person's owner word, as this ledger's `Fields:` line declares it (§4.4 *Repo facts*): the `<person>` of every
-# `decision (<person>)` the code writes or reads, held here once (§4.4 *Holding an entry is a decision on it*)
+# the home's person word: the `<person>` of every `decision (<person>)` the code writes or reads, held here once
+# (§4.4 *Holding an entry is a decision on it*). On an `Owner:` line the person's words are two, this one and
+# `person`: `is_person_owner` reads them (§4.4 *The page's kinds*)
 PERSON_OWNER = "paul"
+_PERSON_OWNERS = (PERSON_OWNER, "person")
+
+
+def is_person_owner(owner: Any) -> bool:
+    """Whether an entry's `Owner:` is the person's (§4.4 *The page's kinds*, TD-3486): `paul` or agent-cadence's
+    generic `person`, compared lower-cased. The one test every reader of an `Owner:` calls; not `mail.is_person`,
+    which tests a caller."""
+    return str(owner or "").strip().lower() in _PERSON_OWNERS
 
 
 def decided_by(entry: dict[str, Any], who: str) -> bool:
@@ -520,13 +529,13 @@ def lane_gap(entry: dict[str, Any], lanes: Collection[tuple[list[str], str]]) ->
     TD-1573): None where some lane takes it or it is not tested, else `(case, why)`, `case` `team`, `kind` or
     `owner`, `why` naming the header field that keeps it out. `lanes` are `(lane words, team)`, a teamless
     record's team ''. Tested: an entry whose page kind is *design* or *live check* — or *pickable* tagged with a
-    team no lane's record carries — not the person's (`PERSON_OWNER`), not marked `needs_team`, which reads
+    team no lane's record carries — not the person's (`is_person_owner`), not marked `needs_team`, which reads
     pickable once its `settling` and `waiting` marks are dropped and its `until` and `event` gates read past
     (`_unwaited`), so one held by a decision, an open id or an open part is never marked."""
     page = entry.get("for_page")
     if page not in ("design", "live-check", "pickable") or entry.get("needs_team"):
         return None
-    if str(entry.get("owner") or "").casefold() == PERSON_OWNER:
+    if is_person_owner(entry.get("owner")):
         return None
     probe = _unwaited({k: v for k, v in entry.items() if k not in ("settling", "no_lane")})
     if probe.get("pickable") != "yes":

@@ -56,6 +56,7 @@ def test_login_rows_carry_the_accounts_models_and_state():
             "version": None,
             "host": None,
             "asks": False,
+            "mismatch": False,
             "models": ["opus", "fable"],
             "models_unread": False,
             "at_reserve": False,
@@ -463,3 +464,15 @@ def test_a_down_nodes_report_whose_time_cannot_be_read_is_said_as_last_reported(
         node = ts.HostLogins("laptop", {}, {"tools": []}, passed_at=passed, up=False)
         assert team_show.node_note(node) == "as laptop last reported"
     assert team_show.node_note(ts.HostLogins("laptop", {}, {"tools": []}, passed_at="yesterday")) is None, "link up"
+
+
+def test_an_audit_turned_off_needs_no_model_and_no_login():
+    """TD-3644 (§4.9c *`every: never` turns an audit off*): its model, which no login offers, keeps no team from
+    running."""
+    rows = {"claude:a": _row(["opus", "fable"])}
+    audit = {**FLOW["audits"][0], "every": "never"}
+    got = team_show.view("t", _doc(), rows, HEAD, "home", {**FLOW, "audits": [audit]}, ())
+    assert got["cannot_run"] is None
+    assert got["audits"][0]["every"] == "never" and got["audits"][0]["cure"] is None
+    on = team_show.view("t", _doc(), rows, HEAD, "home", FLOW, ())
+    assert on["cannot_run"] == "t cannot run build: no login in its list offers sonnet"

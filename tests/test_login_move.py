@@ -65,6 +65,7 @@ def _row(account: str, models: list[str], **kw) -> dict:
             "hookstub:third",
         ),
         ({"hookstub:first": {"state": "limited"}}, "hookstub:other", None),
+        ({"hookstub:first": {"mismatch": True}}, "hookstub:first", "hookstub:second"),
     ],
     ids=[
         "usable",
@@ -75,6 +76,7 @@ def _row(account: str, models: list[str], **kw) -> dict:
         "last",
         "not-offered",
         "not-listed",
+        "different-accounts",
     ],
 )
 def test_next_login_is_the_first_usable_one_below_that_offers_the_model(states, current, want):

@@ -344,6 +344,62 @@ def test_a_run_by_hand_of_four_workers_takes_a_slot_where_a_precheck_would(slot_
         cfg._suite_slot.release()
 
 
+# TD-3751 (design §6 *Suites at once*): a real run of four workers, its conftest the repo's own hooks, leaves one line
+_RUN_CONFTEST = """
+import importlib.util, os, sys
+sys.path.insert(0, {tests!r})
+spec = importlib.util.spec_from_file_location("_repo_conftest", os.path.join({tests!r}, "conftest.py"))
+repo = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(repo)
+pytest_keyboard_interrupt = repo.pytest_keyboard_interrupt
+pytest_sessionfinish = repo.pytest_sessionfinish
+pytest_unconfigure = repo.pytest_unconfigure
+
+def pytest_sessionstart(session):
+    if not os.environ.get("PYTEST_XDIST_WORKER"):
+        repo._take_suite_slot(session.config)
+        {after}
+"""
+
+
+def _real_run(tmp_path, slot_tree, body, *args, after="pass"):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "conftest.py").write_text(_RUN_CONFTEST.format(tests=str(REPO / "tests"), after=after))
+    (proj / "test_it.py").write_text(body)
+    (proj / "pytest.ini").write_text("[pytest]\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_")}
+    cmd = [sys.executable, "-m", "pytest", "-q", "-n", "4", "-p", "no:cacheprovider", "--basetemp", str(proj / "bt")]
+    done = subprocess.run([*cmd, *args], cwd=proj, env=env, capture_output=True, text=True, timeout=120)
+    use = slot_tree["dir"] / "use.jsonl"
+    lines = [json.loads(x) for x in use.read_text().splitlines()] if use.exists() else []
+    return done, lines
+
+
+@pytest.mark.parametrize(
+    "body, args, code, how",
+    [
+        ("def test_it():\n    pass\n", (), 0, "passed"),
+        ("def test_it():\n    assert False\n", (), 1, "failed"),
+        ("def test_it():\n    assert False\n", ("-x",), 2, "failed"),
+        ("def test_it():\n    raise KeyboardInterrupt\n", (), 2, "stopped"),
+        ("import no_such_module\n", (), 1, "failed"),
+    ],
+    ids=["pass", "failure", "failure under -x", "keyboard interrupt", "collection error"],
+)
+def test_a_real_run_leaves_one_line_saying_how_it_ended(tmp_path, slot_tree, body, args, code, how):
+    done, lines = _real_run(tmp_path, slot_tree, body, *args)
+    assert done.returncode == code, done.stdout + done.stderr
+    assert [(x["what"], x["ended"]) for x in lines] == [("by hand", how)]
+
+
+def test_a_run_whose_slot_has_no_ended_ends_as_it_did(tmp_path, slot_tree):
+    """An older pin's slot has no `ended()`; nothing is said of it and the run's exit status is its own."""
+    after = "session.config._suite_slot = object()"
+    done, _ = _real_run(tmp_path, slot_tree, "def test_it():\n    pass\n", after=after)
+    assert done.returncode == 0 and "not recorded" not in done.stderr, done.stdout + done.stderr
+
+
 def test_a_run_by_hand_is_a_persons_and_one_in_an_unattended_session_is_marked(slot_tree, monkeypatch):
     """TD-3477 (§6 *Suites at once*): the controller's take is marked by the environment it inherits — unmarked in a
     person's shell, `unattended` under an unattended session's `CADENCE_SUITE_UNATTENDED=1`, so it waits behind a

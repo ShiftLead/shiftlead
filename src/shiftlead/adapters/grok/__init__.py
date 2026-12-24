@@ -32,6 +32,7 @@ from sessionorc.adapters import (
     HANDOFF_TURNS,
     Conversation,
     ExternalSession,
+    Gap,
     LaunchSpec,
     Link,
     Prompt,
@@ -53,6 +54,7 @@ from sessionorc.tmux import PaneInfo
 from shiftlead import profiles as profiles_mod
 from shiftlead.adapters.grok import launch_home as launch_home_mod
 from shiftlead.adapters.grok import transcript as transcript_mod
+from shiftlead.adapters.grok import usage as usage_mod
 from shiftlead.profiles import Profile
 
 NAME = "grok"
@@ -165,6 +167,16 @@ ENV_KEYS = ("HOME", "GROK_", "XAI_")
 # history above with the same `❯` and no box, and a permission or question dialog takes the box's place (`┃` rows).
 COMPOSER_TOP, COMPOSER_BOTTOM = "╭", "╰"
 COMPOSER_ROW = re.compile(r"^\s*│\s*❯ ?")
+# The usage-limit dialog (design §4.3 *The limit's dialog*, TD-3626; captured on 1.0.116): a `┃` row that is one of its
+# four headings and, below it, the foot naming Shift+x, both in the last `LIMIT_DIALOG_ROWS` rows. `X` closes it with
+# nothing chosen; an Enter would take *Upgrade tier*
+LIMIT_DIALOG_ROWS = 20
+LIMIT_HEADING = re.compile(
+    r"┃\s*(?:You hit your weekly limit\.|You['’]ve hit your spending cap\."
+    r"|You['’]ve hit the credit limit for your plan\.|You hit your free usage limit\.)"
+)
+LIMIT_FOOT = re.compile(r"Shift\+x\s*:\s*dismiss")
+LIMIT_DISMISS_KEY = "X"
 # The terminal title (read 2026-11-14 on 1.0.77): `<name> - grok` at rest, `grok` before the tool names the session,
 # `<spinner> - <activity> - <name> - grok` in a turn (a braille spinner glyph) and `⚠  Action Required - <spinner> -
 # <activity> - <name> - grok` while a permission waits. A question tool's wait shows the spinner, so the title is
@@ -213,6 +225,15 @@ def write_hook_file(home: Path, hook_cmd: str) -> Path:
 
 class GrokAdapter:
     name = NAME
+    # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
+    gaps = {
+        "mail": Gap(entry="TD-2598"),
+        "permission_channel": Gap(never="a hook can deny or force a prompt, not answer one"),
+        "start_context": Gap(never="no hook hands the model text at the start"),
+        "start_context_system": Gap(never="no hook hands the model text at the start"),
+        "usage_report": Gap(never="the status line's data carries no limit window"),
+        "rule_matches": Gap(never="with no permission channel there is no prompt a rule could answer"),
+    }
     label = "Grok"  # the tool's display name: the usage chip's first word, never a key (§4.3, TD-122)
     state_source: Confidence = "hook"
     scratch_env: str | None = None  # Grok Build names no temp variable of its own: `TMPDIR` (§4.3, §4.6)
@@ -231,7 +252,7 @@ class GrokAdapter:
         {
             *("composer", "title", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
             *("models", "model_family", "model_arg", "new_home", "make_home", "handoff", "credentials_ok"),
-            *("background", "context", "conversations", "links", "prompts", "spend"),
+            *("background", "context", "conversations", "links", "prompts", "spend", "limit_dialog"),
         }
     )
     # its title does not tell a question tool's wait from a turn's spinner (§4.3 *The title as the check*)
@@ -335,6 +356,19 @@ class GrokAdapter:
             if m := COMPOSER_ROW.match(row):
                 return row[m.end() :].rstrip().removesuffix("│").strip("\xa0 ")
         return None
+
+    def limit_dialog(self, tail_raw: list[str]) -> str | None:
+        """The key that closes the usage-limit dialog with nothing chosen (design §4.3 `limit_dialog`), where the
+        dialog is on screen: a `┃` row that is one of its headings and, below it, its foot's *Shift+x:dismiss*. None
+        otherwise, so prose that quotes it in the transcript, which carries neither on such a row, matches nothing."""
+        rows = [painted_text(r).strip() for r in tail_raw]
+        while rows and not rows[-1]:
+            rows.pop()
+        rows = rows[-LIMIT_DIALOG_ROWS:]
+        head = next((i for i in reversed(range(len(rows))) if LIMIT_HEADING.fullmatch(rows[i])), None)
+        if head is None or not any(LIMIT_FOOT.search(r) for r in rows[head + 1 :]):
+            return None
+        return LIMIT_DISMISS_KEY
 
     def title(self, pane_title: str) -> str | None:
         """The session's name as the tool holds it (design §4.3 `title`): the title less its ` - grok` suffix and
@@ -548,6 +582,28 @@ class GrokAdapter:
         """The profiles naming this adapter, each `{name, account, billing}` (§4.3, TD-1581)."""
         return profiles_mod.for_adapter(NAME)
 
+    def usage_for(self, profile: str) -> dict | None:
+        """`usage` by profile name, the core's form (§4.3, TD-3627): `{windows, fetched, reason: "ok"}`, or why there
+        is no reading. A metered profile is never asked (§4.2a)."""
+        try:
+            prof = profiles_mod.get(profile or None)
+        except (KeyError, ValueError):
+            return {"reason": "no_profile"}
+        if prof.metered:
+            return {"reason": "metered"}
+        return self.usage(prof)
+
+    def usage(self, profile: Profile, timeout: float = usage_mod.TIMEOUT_S) -> dict:
+        """The plan's usage, asked of the tool with no session in the profile's home (§4.3 *The plan's usage*). A
+        signed-out home starts no process."""
+        if not profile.config_dir:
+            return {"reason": "no_profile"}
+        home = Path(profile.config_dir).expanduser()
+        if self.credentials_ok(home) is not True:
+            return {"reason": "no_credentials"}
+        env = {**os.environ, **self.home_env(home), **LAUNCH_ENV}
+        return usage_mod.read(self.binary, env, home, timeout)
+
     def billing_for(self, profile: str) -> dict | None:
         """How the profile is billed (design §4.2a, TD-151): `{billing, prices}` as `profiles.yml` declares it.
         None for a profile that does not resolve."""
@@ -565,13 +621,21 @@ class GrokAdapter:
         return Path(own).expanduser() if own else self.own_home
 
     def credentials_ok(self, profile: Profile | Path) -> bool | None:
-        """Whether the home is signed in: `<GROK_HOME>/auth.json` exists (§4.3 *Sign-in*). The home is a profile's
-        `config_dir`, or one given as a path (design §4.2b, TD-1971). None where it does not, or the profile names
-        no home; signing a home in is the person's (`GROK_HOME=<dir> grok login`)."""
+        """Whether the home is signed in: `<GROK_HOME>/auth.json` holds an entry (§4.3 *Sign-in*). The home is a
+        profile's `config_dir`, or one given as a path (design §4.2b, TD-1971). False for an emptied file, which the
+        tool leaves where a sign-in can no longer be renewed (TD-3627); None where there is no file or it cannot be
+        read, or the profile names no home. Signing a home in is the person's (`GROK_HOME=<dir> grok login`)."""
         home = profile if isinstance(profile, (str, os.PathLike)) else profile.config_dir
         if not home:
             return None
-        return True if (Path(home).expanduser() / "auth.json").is_file() else None
+        try:
+            text = (Path(home).expanduser() / "auth.json").read_text(encoding="utf-8")
+            doc = json.loads(text) if text.strip() else {}
+        except (OSError, ValueError):
+            return None
+        if not isinstance(doc, dict):
+            return None
+        return any(isinstance(entry, dict) and entry for entry in doc.values())
 
     # -- the Tools page's reads (design §4.2b *What the adapter reads*, TD-1971) -----------------
 
@@ -592,7 +656,7 @@ class GrokAdapter:
         """The vendor's documented install line (§4.2b, §4.3 *The install*), for the person to run."""
         return INSTALL_LINE
 
-    def signin_command(self) -> list[str]:
+    def signin_command(self, billing: str | None = None) -> list[str]:
         """The sign-in command alone, run with `home_env(home)` (§4.2b): `grok login`."""
         return [self.binary, "login"]
 

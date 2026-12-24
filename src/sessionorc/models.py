@@ -554,6 +554,10 @@ class MailEntry:
     # at their defaults, because `from_dict` keeps only the fields the class declares.
     answers: list[str] = field(default_factory=list)
     answer: int | None = None
+    # The person's own words, on a question their typed reply closed (§4.5 screen 12 *After an answer*, TD-3496):
+    # the reply itself goes to the asker's inbox, and the reading's press line quotes these. None on a picked
+    # answer, which `answer` names, and on a session's reply.
+    answer_words: str | None = None
     # A pull request the entry is about (design §4.9b *The reader*, TD-093): the PR number an
     # author's `ask` puts in front of its reader, an integer so a row can link it and a header can
     # count it — the text stays the author's summary. Only an `ask` carries one.

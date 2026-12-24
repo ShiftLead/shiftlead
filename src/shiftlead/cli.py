@@ -984,7 +984,14 @@ def cmd_login(args: argparse.Namespace) -> int:
     if act == "add":
         if host and args.attach:
             return fail(args, "ao login add --host opens no tools shell to attach to: sign in inside the node", 2)
+        if args.billing and not host:  # with the add: its shell types the sign-in that billing takes (TD-3822)
+            at = {**at, "billing": args.billing}
         r = call_sync("login_add", tool=args.tool, path=args.path, name=args.name, account=args.account, **at)
+        if args.billing and host:
+            try:
+                call_sync("login_set", login=r["login"], key="billing", value=args.billing, **at)
+            except AgentError as e:  # the login stands: say so, as the page does
+                return fail(args, f"{r['login']} was added, but its billing was not set: {e}", 1)
         s = r.get("shell")
         if s and getattr(args, "attach", False):
             return _attach(args, s["id"], s)
@@ -1816,7 +1823,8 @@ def _team_show_prose(got: dict[str, Any]) -> None:
             print(f"  {key}: at most {n}, no such stage")
     for a in got.get("audits") or ():
         now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
-        print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
+        clock = "off" if a["every"] == flow3.NEVER else f"every {a['every']}"
+        print(f"audit {a['name']}  {clock}  {a['model']} on {now}")
     for lg in got.get("logins") or ():
         if lg["state"] in ("not_read", "absent"):  # a node's report that is not held, or does not hold it (TD-2769)
             print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg.get('why') or 'not reported yet'}")
@@ -5650,6 +5658,16 @@ def shape_warning(text: str, question: bool = False) -> str | None:
     )
 
 
+def _warn_message_ids(*texts: str | None) -> None:
+    """Says each message id in what the person will read, one line per id (design §4.10 *Where the rule is held*,
+    TD-2427): no text they read opens a page by one. A warning, printed once the send has gone, never a refusal.
+    Each text is read on its own, so an unclosed fence in one hides nothing in the next."""
+    from sessionorc.mail import message_ids
+
+    for found in dict.fromkeys(i for t in texts for i in message_ids(t or "")):
+        print(f"the person cannot open {found}: say what the message was", file=sys.stderr)
+
+
 def _addressee(name: str) -> str:
     """An `ao msg` addressee resolved as `resolve` does, its *no session named* refusal pointing at
     the team and repo address (design §4.10 *A team or a repo as the address*, TD-1000)."""
@@ -5765,6 +5783,8 @@ def cmd_msg(args: argparse.Namespace) -> int:
         warn = shape_warning(text, question=params["kind"] in ("ask", "steer") and not args.source)
         if warn:
             print(warn, file=sys.stderr)
+    if "person" in (got.get("delivered") or ()) or args.source:  # a reply with no addressee lands there too
+        _warn_message_ids(text, args.subject, *(args.answer or ()), args.default)
     for warn in got.get("warnings") or []:  # the home's own, said and never refused (§4.10)
         print(warn, file=sys.stderr)
 
@@ -6024,6 +6044,8 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
     )
     for warn in got.get("warnings") or []:  # rule 4 of §4.10 *Text a person reads is checked at its writer*
         print(warn, file=sys.stderr)
+    if (got.get("id") or "person") == "person":  # it went to the person
+        _warn_message_ids(args.question, args.recommend, *(args.answer or ()))
 
     def prose() -> None:
         if got.get("repeat"):  # design §4.10 *A move outside a send saves the side the mail lands on first* (TD-2688)
@@ -7663,6 +7685,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--path", help="its folder: the tool's home, or one that does not exist or is empty")
     q.add_argument("--name", help="its name; with no --path, its folder is suggested from it (~/.claude-<name>)")
     q.add_argument("--account", help="the account it is under: <tool>:<name>, or a name")
+    q.add_argument("--billing", choices=logins.BILLINGS, help="how it is billed, which its sign-in follows")
     q.add_argument("--attach", action="store_true", help="then attach this terminal to its tools shell, if opened")
     q = add_login("shell", help="open the login's tools shell, its sign-in command typed and not run")
     q.add_argument("login", help=login_help)

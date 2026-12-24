@@ -48,14 +48,21 @@
   {
    "file": "captured/panes/limit-dialog-tall.txt",
    "state": null,
-   "composer": null
+   "composer": null,
+   "limit_dialog": "X"
   },
   {
    "file": "captured/panes/limit-dialog-short.txt",
    "state": null,
-   "composer": null
+   "composer": null,
+   "limit_dialog": "X"
   }
  ],
+ "usage": ["captured/billing.jsonl"],
+ "limit": {
+  "capped": {"hooks": "captured/hooks-limit.jsonl", "line": 3},
+  "busy": {"hooks": "captured/hooks-busy.jsonl", "line": 9}
+ },
  "titles": [
   {
    "file": "captured/titles.json",

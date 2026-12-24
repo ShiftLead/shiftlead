@@ -5,6 +5,7 @@ grey section beside *with you*, uncounted, with no answers, Answer… or Start s
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, date, timedelta
 
 from conftest import plain_ages
@@ -214,7 +215,8 @@ def test_the_queue_reading_feeds_the_row_and_the_ui_reads_it_aware(tmp_path):
 def test_on_a_card_it_is_drawn_whole_its_details_folded_and_with_you_wins(tmp_path):
     (row,) = _rows(_repos(tmp_path, "r"), [_ask()])
     html = _render({**row, "ask": "Lift the hold on TD-60?", "detail": "why"}, mode="card", home="queue")
-    assert '<div class="body sentence">Lift the hold on TD-60?</div>' in html, "its Ask: sentence, as a whole item"
+    words = re.sub(r'<a class="reflink"[^>]*>(.*?)</a>', r"\1", html)  # its references are links (TD-2428)
+    assert '<div class="body sentence">Lift the hold on TD-60?</div>' in words, "its Ask: sentence, as a whole item"
     assert '" open>' not in html.split("data-fold=")[1][:80], "its details folded though it has answers"
     # the person's own session holding it: *with you* wins over the answered word, in `put` and in the row
     from shiftlead.ui.app import templates
@@ -498,8 +500,11 @@ def test_a_ledger_row_under_a_press_reads_its_mark_and_draws_only_open(tmp_path)
     row = _pressed(tmp_path)
     assert row["applying"]["act"] == "decide" and row["applying_words"] == "answered — applying"
     for html in (_render(row), _render(row, mode="card", home="queue")):
-        assert "nswered — applying" in html and "waiting on designer" not in html  # a capital first on its card
-        assert "you answered &ldquo;Yes&rdquo; — landing on r's board" in html
+        assert "waiting on designer" not in html
+        # the card's line is what the send drew (TD-3496); the Inbox row keeps the mark's words
+        said = "You answered: <strong>Yes</strong>. Being written."
+        old = "nswered — applying" in html and "you answered &ldquo;Yes&rdquo; — landing on r's board" in html
+        assert said in html if "qpress" in html else old  # a capital first on its card
         assert 'data-index="0"' not in html and ">Reply<" not in html and ">Go with it<" not in html
         assert ">Start session<" not in html and ">Lift the hold<" not in html and "Answer…" not in html
     assert '<span class="st qans">answered — applying</span>' in _render(row), "the Inbox's word in its heading"

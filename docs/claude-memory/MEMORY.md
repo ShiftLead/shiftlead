@@ -5,6 +5,7 @@
 - [TD-grind mechanics in ShiftLead](shiftlead-td-grind-mechanics.md) — precheck not CI; a review comment after the merge never counts
 - [Claude Code composer ghost text](claude-code-composer-ghost-text.md) — faint `❯ text` is a suggestion, not an unsent prompt
 - [Design goals: effective and non-intrusive](design-goals-effective-non-intrusive.md) — another repo's work is its own sessions'
+- [Design for every code host](design-for-every-code-host.md) — GitLab at least, Bitbucket and others considered; never GitHub alone
 - [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — a mechanism that keeps failing rounds: ask if it is needed; after a push compare HEAD with origin
 - [Alternate review rounds](alternate-review-rounds.md) — outside a flow: Sonnet, fix, Fable, fix
 - [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home`; nothing in ~/.cache or /var/tmp
@@ -47,3 +48,5 @@
 - [Cross-repo blocks merge in order](cross-repo-blocks-merge-in-order.md) — the other repo's PR merges first
 - [When a new Claude model ships](when-a-new-claude-model-ships.md) — check `seats.WEIGHTS` and `CONTEXT_WINDOWS`
 - [An attended session is never rung](an-attended-session-is-never-rung.md) — after an ask, watch for its reply in the background
+- [Priority does not place a card](priority-does-not-place-a-card.md) — check `ao rank --list`, place it with `ao rank`
+- [A localhost sign-in callback is carried by hand](localhost-sign-in-callback-by-hand.md) — the browser is on another machine: `read -r U; curl -s "$U"` on kmaster

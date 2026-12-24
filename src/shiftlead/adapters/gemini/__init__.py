@@ -14,6 +14,7 @@ fixtures captured from the real tool (`tests/conformance/fixtures/gemini/`).
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -23,6 +24,7 @@ import shlex
 import shutil
 import stat
 import sys
+import time
 import uuid
 from collections.abc import Mapping
 from pathlib import Path
@@ -33,10 +35,10 @@ from sessionorc import paths
 from sessionorc.adapters import (
     HANDOFF_TURNS,
     Conversation,
+    Gap,
     LaunchSpec,
     Link,
     MailDelivery,
-    Prompt,
     Transcript,
     account_match,
     handoff_turns,
@@ -89,6 +91,22 @@ LAYER_SETTINGS = {
     "tools": {"shell": {"backgroundCompletionBehavior": "inject"}},
     "experimental": {"modelSteering": True},
 }
+# A brief in the tool's own system prompt (design §4.3 *A Gemini brief goes in the system prompt*, TD-3752):
+# the tool appends every `context.fileName` file under `<home>/.gemini/` after its prompt and expands `$VAR`
+# in settings strings, so the layer lists a name the launch sets. `GEMINI.md` stands first, the name the
+# tool's memory writes go to, and is what an unset variable reads as. The list replaces a repo's own and the
+# login's.
+BRIEF_ENV = "SHIFTLEAD_GEMINI_BRIEF"
+BRIEF_NAME = f"${{{BRIEF_ENV}:-GEMINI.md}}"
+BRIEF_DIR = "shiftlead"  # under `<home>/.gemini/`, outside `tmp/`, which the tool's chats are in
+BRIEF_KEEP_S = 30 * 24 * 3600  # a brief file no launch has asked for this long is removed at the next
+# What the tool's loader takes as a file import in a context file (its `processImports`, read on 0.66.0 and
+# 0.74.1): an `@` at the start or after a space, tab or line end, before a letter, `.` or `/`, outside a
+# backtick span. The `@word` of a brief would be replaced by the file, or by an *Import failed* comment.
+IMPORT_AT = re.compile(r"(?<![^ \t\r\n])@(?=[A-Za-z./])")
+CODE_SPAN = re.compile(r"(`+)[\s\S]*?\1")
+WORD_JOINER = "\u2060"  # no width, and none of the loader's four spaces, so an `@` after it is not one
+LAYER_SETTINGS["context"] = {"fileName": ["GEMINI.md", "AGENTS.md", BRIEF_NAME]}
 # The title's leading glyph and the state it means (design §4.3 *Two gaps*): `◇  Ready`, `✦  Working…`
 # responding, `⏲  Working…` its shell quiet with no output, `✋  Action Required` a confirmation or that
 # shell waiting for input. The glyph alone is matched; the words and the context after it are not.
@@ -274,6 +292,54 @@ def layer_wakes(path: Path | None = None) -> bool:
     return shell == "inject" and steering is True
 
 
+def layer_takes_brief(path: Path | None = None) -> bool:
+    """Whether the layer at `path` (default `MACHINE_LAYER`, read at call time) lists `BRIEF_NAME`, so a session
+    launched under it has its start context in the system prompt (design §4.3, TD-3752). False for a missing,
+    unreadable or older layer, under which the context stays the `SessionStart` hook's."""
+    try:
+        names = json.loads((path or MACHINE_LAYER).read_text(encoding="utf-8"))["context"]["fileName"]
+    except (OSError, ValueError, TypeError, KeyError):
+        return False
+    return isinstance(names, list) and BRIEF_NAME in names
+
+
+def no_imports(text: str) -> str:
+    """`text` with a word joiner before each `@` the tool would read as an import, so the system prompt holds the
+    text as written; a backtick span, which the tool leaves alone, is left as it is (§4.3, TD-3752)."""
+    spans = [m.span() for m in CODE_SPAN.finditer(text)]
+
+    def joined(m: re.Match[str]) -> str:
+        return "@" if any(a <= m.start() < b for a, b in spans) else WORD_JOINER + "@"
+
+    return IMPORT_AT.sub(joined, text)
+
+
+def write_brief(gemini_home: Path, text: str) -> str:
+    """`text` as a context file under `gemini_home`'s `.gemini/`, named by its content, so two starts with one
+    brief write one name into the tool's prompt; the name, relative to `.gemini/`, for `BRIEF_ENV`. No `@` in the
+    file is an import (`no_imports`). Brief files older than `BRIEF_KEEP_S` are removed; this one's time is
+    renewed."""
+    data = no_imports(text).encode("utf-8", errors="surrogateescape")
+    gem = Path(gemini_home) / ".gemini"
+    name = f"{BRIEF_DIR}/brief-{hashlib.sha256(data).hexdigest()[:16]}.md"
+    where = gem / BRIEF_DIR
+    where.mkdir(mode=0o700, parents=True, exist_ok=True)
+    now = time.time()
+    for old in where.glob("*brief-*"):  # an interrupted write's temporary file too
+        with contextlib.suppress(OSError):
+            if now - old.stat().st_mtime > BRIEF_KEEP_S:
+                old.unlink()
+    target = gem / name
+    tmp = where / f".{target.name}.{uuid.uuid4().hex}.tmp"
+    try:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
+            f.write(data)
+        os.replace(tmp, target)  # whole or not at all: another session of this brief may be starting
+    finally:
+        tmp.unlink(missing_ok=True)
+    return name
+
+
 def layer_reading(profile: Profile | None = None) -> list[dict]:
     """The machine's layer read against the wanted copy (`ao doctor`'s hooks check, design §4.7): one
     file for every Gemini profile, in the shape Claude Code's adapter reports, with `gemini` the reading."""
@@ -290,6 +356,15 @@ def title_state(pane_title: str) -> State | None:
 
 class GeminiAdapter:
     name = NAME
+    # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
+    gaps = {
+        "usage": Gap(without="TD-959"),
+        "prompts": Gap(entry="TD-3851"),
+        "permission_channel": Gap(never="no hook answers a confirmation"),
+        "external_sessions": Gap(never="the tool keeps no list of its live sessions"),
+        "usage_report": Gap(never="it has no status-line command"),
+        "rule_matches": Gap(never="with no permission channel there is no prompt a rule could answer"),
+    }
     label = "Gemini"  # the tool's display name: the usage chip's first word, never a key (§4.3, TD-122)
     marks_errors = True  # a tool call's `status` word (design §4.3 `read_transcript`, TD-1719)
     state_source: Confidence = "hook"
@@ -305,14 +380,15 @@ class GeminiAdapter:
     volatile_after = r"^\s*\u2580{8,}\s*$"
     # no hook answers a confirmation: a pending permission is answered in the terminal (§4.3, §4.5a)
     permission_channel = False
-    # held from its start, through `SessionStart`'s `additionalContext` (design §4.3 `start_context`)
+    # held from its start, in the system prompt or through `SessionStart`'s `additionalContext` (design §4.3
+    # `start_context`)
     start_context = True
     instructions_file = "GEMINI.md"  # in its home: what a login with its own folder does not load (§4.9e, TD-3418)
     # the optional methods it has, tested by the conformance suite (design §4.3, TD-112): the rest come
     # with TD-786's later slices
     implements: frozenset[str] = frozenset(
         {
-            *("background", "composer", "context", "conversations", "links", "mail", "prompts", "spend", "title"),
+            *("background", "composer", "context", "conversations", "links", "mail", "spend", "title"),
             *("find", "home_env", "install_command", "signin_command", "is_home", "identity", "models"),
             *("model_family", "new_home", "make_home", "env_signin", "handoff", "credentials_ok"),
         }
@@ -321,6 +397,12 @@ class GeminiAdapter:
     def __init__(self, binary: str | None = None, rules: Path | None = None):
         self._binary = binary
         self.rules = Manifest.load(rules or RULES_FILE)  # what neither hooks nor the title say (§4.3)
+
+    @property
+    def start_context_system(self) -> bool:
+        """True while the installed layer takes a brief into the system prompt (`layer_takes_brief`): read at
+        each asking, so a member's brief stays typed until the person installs that layer (§4.3, TD-3752)."""
+        return layer_takes_brief()
 
     @property
     def binary(self) -> str:
@@ -348,6 +430,7 @@ class GeminiAdapter:
         start_context: str | None = None,
         model: str | None = None,
         permission_prompts: str | None = None,
+        keep_context: bool = False,
     ) -> LaunchSpec:
         prof = profiles_mod.get(profile or None)
         # a flow stage's word from the record, in the profile's place (§4.3 `launch(permission_prompts=…)`, TD-2973)
@@ -383,9 +466,16 @@ class GeminiAdapter:
             # read again after `machine_reading`: a layer replaced between the two is the one the tool
             # reads at launch; the hook asks the wait guard only where this is set (design §4.3)
             env[WAKES_ENV] = "1"
-        if start_context:
-            # the hook reads it on every `SessionStart`, a resume's and a `/clear`'s too (design §4.3)
-            env[START_CONTEXT_ENV] = str(write_context_file(adapter_id, start_context))
+        if start_context or keep_context:
+            # `keep_context`: a resume keeps the conversation's file, a moved brief in it (§4.3, TD-1669)
+            kept = paths.context_file(adapter_id) if keep_context else write_context_file(adapter_id, start_context)
+            if layer_takes_brief():
+                # in the tool's system prompt, so the hook is told no file: it would be there twice
+                text = kept.read_text(encoding="utf-8", errors="surrogateescape")
+                env[BRIEF_ENV] = write_brief(home(prof), text)
+            else:
+                # the hook reads it on every `SessionStart`, a resume's and a `/clear`'s too (design §4.3)
+                env[START_CONTEXT_ENV] = str(kept)
         # the prompt is typed at the composer by the host agent once `SessionStart` reports (§4.1, TD-339)
         return LaunchSpec(argv=argv, env=env, adapter_id=adapter_id, first_prompt=prompt or None, model=prof.model)
 
@@ -505,7 +595,7 @@ class GeminiAdapter:
         """The vendor's documented install line for the CLI (§4.2b), for the person to run."""
         return CLI_INSTALL_LINE
 
-    def signin_command(self) -> list[str]:
+    def signin_command(self, billing: str | None = None) -> list[str]:
         """The sign-in command alone, run with `home_env(home)` (§4.2b): the tool itself, signed in with its own
         `/login`, then quit."""
         return [self.binary]
@@ -615,6 +705,7 @@ class GeminiAdapter:
         stale = r["state"] == "stale"
         # a stale layer still gives hooks; what it may lack is the wake (design §4.3 *The second adapter*)
         wakes = layer_wakes(Path(r["path"])) if stale else True
+        takes = layer_takes_brief(Path(r["path"])) if stale else True
         if stale:
             lead = "The Gemini layer is stale: the installed layer is not this install's."
             if not wakes:
@@ -622,6 +713,8 @@ class GeminiAdapter:
                     " Until it is reinstalled, a background command's end wakes no Gemini session launched "
                     "under it, and its foreground CI watch is not refused."
                 )
+            if not takes:
+                lead += " Until it is reinstalled, a Gemini member's brief stays typed."
         else:
             lead = f"The Gemini layer {words}, so a Gemini session gets no hooks and is refused."
         text = (
@@ -629,8 +722,9 @@ class GeminiAdapter:
             f"Gemini CLI reads its hooks only from a settings file root owns ({MACHINE_LAYER}: {r['why']}); "
             "ShiftLead writes the file it wants and never runs sudo (design §4.3)."
         )
-        # the wake's reading in the key: a stale layer's wording refreshes when it changes
-        return {"key": f"{digest}:{r['state']}" + ("" if wakes else ":no-wake"), "text": text}
+        # each reading the lead words is in the key: a stale layer's wording refreshes when one changes
+        lacks = ("" if wakes else ":no-wake") + ("" if takes else ":no-brief")
+        return {"key": f"{digest}:{r['state']}{lacks}", "text": text}
 
     def machine_layers(self, hook: str) -> list[tuple[str, str]]:
         """The machine layer a container node's root stage installs (design §4.3 *A container node needs
@@ -692,19 +786,6 @@ class GeminiAdapter:
             return None
         try:
             return transcript_mod.read(p, before=before, turns=turns, raw=raw)
-        except OSError:
-            return None
-
-    def prompts(
-        self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0
-    ) -> tuple[list[Prompt], str | None, int] | None:
-        """The lines typed that the chat holds past byte `cursor`, the first text line past it before any, and
-        the new cursor (design §4.3 `prompts`, TD-3616). None when there is no file, or the profile is unknown."""
-        p = self.transcript_path(session_id, cwd, profile)
-        if p is None:
-            return None
-        try:
-            return transcript_mod.prompts(p, cursor)
         except OSError:
             return None
 

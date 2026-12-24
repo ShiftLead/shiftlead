@@ -847,7 +847,8 @@ HELP: tuple[Help, ...] = (
         (
             "Is the card's place among the Up next cards with an entry in its repo, from 1, so two repos' first "
             "cards both read 1; where the home reads more than one repo each number carries its repo's name, and "
-            "a card whose entries span repos carries one per repo. Read it as the order that repo's lanes pick in, "
+            "a card whose entries span repos carries one per repo. Up next is drawn by it, every repo's 1, then "
+            "every repo's 2, a card spanning repos at its smallest. Read it as the order that repo's lanes pick in, "
             "the lowest number first — on a card spanning repos you never moved, a lane's own order can differ. "
             "It is not a control: a card moves by its grip or ⤒ ↑ ↓, and a Waiting or In progress card has no "
             "number."
@@ -1205,7 +1206,26 @@ HELP: tuple[Help, ...] = (
         (
             "Adds a login of this tool: a name, and a folder that is empty to make a new one beside the tool's own, "
             "or an existing folder to use. A new folder's tools shell opens for Sign in, but on a node you sign in "
-            "inside it; the account is named when it signs in, or now."
+            "inside it; the account is named when it signs in, or now. A metered login also takes prices and an amount "
+            "to pause at; on a node, set the amount with keep back after sign-in."
+        ),
+    ),
+    Help(
+        "tools-credit",
+        "remaining credit",
+        "Tools page: an account",
+        (
+            "Opens the vendor's own page with this account's remaining credit. ShiftLead cannot read that balance; the "
+            "spend beside it is what ShiftLead counted from this login's sessions, so use elsewhere is not in it."
+        ),
+    ),
+    Help(
+        "tools-shell-close",
+        "Close and return to Tools",
+        "Focus: a login's tools shell",
+        (
+            "Closes this shell and opens the Tools page. The line beside it says what to press, and changes once the "
+            "login is signed in; closing before then leaves the login as it was, and Sign in opens a shell again."
         ),
     ),
     Help(
@@ -1410,6 +1430,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "flows-delete",
             "flows-save",
             "tools-add-login",
+            "tools-credit",
+            "tools-shell-close",
             "tools-add-found",
             "tools-keep-back",
             "tools-kept-clear",

@@ -697,7 +697,9 @@ ATTACH_MAX = (1 << 20, 4 << 30)  # `1M` to `4G`: the bound is for the disk the s
 COMPOSER = ("folded", "open")  # §4.5a *Focus composer* **the bar** (TD-491): the first is the default
 FILE_LINK_KEYS = ("folder_first", "wait")
 FILE_LINK_WAIT = (0, 4)  # §4.6: seconds between a file link's launches, under the browser's five-second activation
-PERSON_KEYS = ("open_in", "file_link", "terminal", "inbox", "attach", "composer")
+PERSON_KEYS = ("open_in", "file_link", "terminal", "inbox", "attach", "composer", "answer_undo")
+ANSWER_UNDO = (0, 30)  # §4.5 screen 12 *After an answer*: seconds a pressed answer is held, 0 to send at once
+ANSWER_UNDO_DEFAULT = 5
 
 
 def _keyed(doc: dict[str, Any], key: str, parse: Any) -> dict[str, Any]:
@@ -1170,6 +1172,14 @@ def parse_file_link(v: Any, drop: bool = False) -> dict[str, Any]:
     return _each(_fields(v, FILE_LINK_KEYS, "file_link", drop), {"folder_first": folder_first, "wait": wait}, drop)
 
 
+def parse_answer_undo(n: Any) -> int:
+    """`person.answer_undo` (§5, TD-3496): a whole number of seconds within `ANSWER_UNDO`."""
+    lo, hi = ANSWER_UNDO
+    if isinstance(n, bool) or not isinstance(n, int) or not lo <= n <= hi:
+        raise ValueError(f"answer_undo is a whole number of seconds from {lo} to {hi}, not {n!r}")
+    return n
+
+
 def parse_terminal_grid(g: Any) -> list[int]:
     """`person.terminal.grid` (§5, TD-1919): `[columns, rows]`, two whole numbers within `TERMINAL_GRID` —
     the grid a new session's window is pinned at (§4.6)."""
@@ -1229,6 +1239,7 @@ def parse_person(value: Any, drop: bool = False) -> dict[str, Any]:
             "inbox": inbox,
             "attach": attach,
             "composer": parse_composer,
+            "answer_undo": parse_answer_undo,
         },
         drop,
     )

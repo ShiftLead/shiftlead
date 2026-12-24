@@ -377,6 +377,7 @@ class InboxMixin(OpsMixin):
         why: str = "",
         form: int | None = None,
         caller: Any = None,
+        hand: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """**Snooze**, **Done** or **Decide** on a board item (design §4.4 *Board write-back*, TD-069 step 3):
         the one line edited on origin's head in the host agent's own tree, committed with the fixed
@@ -443,6 +444,10 @@ class InboxMixin(OpsMixin):
                 raise RpcError(str(e)) from None
             log.info("board %s: %s", root, done["message"])
             await self._reread_board(root)
+        handed = None
+        if action == "decide" and hand:
+            answered = str(done.get("decided") or done.get("answer") or said or "")
+            handed = await self._hand_on(root, str(done.get("key") or key), hand, answered)
         return {
             "board": str(want),
             "line": done.get("line", line),
@@ -450,7 +455,45 @@ class InboxMixin(OpsMixin):
             "due": due,
             **({"answer": said} if said else {}),
             **done,
+            **({"handed": handed} if handed else {}),
         }
+
+    async def _hand_on(self, root: Path, key: str, hand: dict[str, Any], answer: str) -> dict[str, Any]:
+        """A live look's *Not right* hands its entry on, in the press that decided the line (§4.5 screen 12 *After an
+        answer*, *What follows an answer*; TD-3496): `hand` is what the page's route would send `entry_add` —
+        `{head, type, teams, team, priority, to, name}`, the entry's words the head and the decided `answer`, or
+        `{error}` where the repo's teams could not be read — filed under the line's own hand-off key, so a line is
+        handed on once. A node sends it to the home. `{ok, words}`, never raised: the decision stands."""
+
+        def no(why: str) -> dict[str, Any]:
+            return {"ok": False, "words": f"no entry was handed on: {why}"}
+
+        if why := str(hand.get("error") or ""):
+            return no(why)
+        params = {k: hand[k] for k in ("type", "teams", "team", "priority") if hand.get(k) is not None}
+        params["repo"] = root.name
+        params["text"] = f"{hand.get('head') or ''} — {answer}".strip(" —")
+        stored = f"{root.name}:{key if key.startswith('board:') else f'board:{key}'}"
+        if HAND_KEY_RE.fullmatch(stored):
+            params["key"] = stored
+        try:
+            if self.mode == "home":
+                got = await self.rpc_entry_add(**params)
+            elif not self.home_reachable():
+                return no(f"{self.home} (home) is unreachable from {self.host}")
+            else:
+                out = await self._forward(0, "entry_add", params, None)
+                if "error" in out:
+                    return no(str(out["error"]))
+                got = out.get("result") or {}
+        except RpcError as e:
+            return no(str(e))
+        except Exception as e:  # noqa: BLE001 — the decide is written: a surprise here never fails the press
+            log.exception("the hand-off of %s failed", stored)
+            return no(f"{type(e).__name__}: {e}")
+        to = str(got.get("to") or "")
+        name = str(hand.get("name") or "") if to == str(hand.get("to") or "") else ""
+        return {"ok": True, "words": f"handed to {name or to} · {got.get('id')}"}
 
     def _board_holders(self) -> dict[str, dict[str, str]]:
         """Each `board:<key>` a live session holds by an unexpired claim (`queue.held_claims`), to its holder `{id,
@@ -972,6 +1015,7 @@ class InboxMixin(OpsMixin):
         refs: list[str] | None = None,
         key: str = "",
         caller: Any = None,
+        hand: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """**Reply** on a board row (design §4.4 *Board write-back*, §4.5a *Due strip / Inbox board
         row → Reply*; TD-142 slice 1): the person's words appended to the item's own line as
@@ -1021,7 +1065,10 @@ class InboxMixin(OpsMixin):
         if done.get("decided"):
             # the Reply filled a form and decided the line (§4.4 *A Reply that fills a form decides*, TD-1698): no
             # lease holder is mailed and no reply trail line is written — the decided line is the work order
-            return {"board": str(want), "line": done.get("line", at), "action": "decide", **done}
+            said = str(done["decided"])
+            handed = await self._hand_on(root, str(done.get("key") or key), hand, said) if hand else None
+            more = {"handed": handed} if handed else {}
+            return {"board": str(want), "line": done.get("line", at), "action": "decide", **done, **more}
         text = str(done.get("text") or text)  # the line found, by its id where the press named one
         head = ledgerboard.bold_head(text) or " ".join(text.split())
         by = await asyncio.to_thread(board_mod.author, root)
@@ -1650,7 +1697,7 @@ class InboxMixin(OpsMixin):
                 if k in self._board_adding:
                     raise RpcError(f"{b} is already being decided")
             for q in qids:
-                if str((opens.get(q) or e).get("owner") or "").lower() == ledger_mod.PERSON_OWNER:
+                if ledger_mod.is_person_owner((opens.get(q) or e).get("owner")):
                     raise RpcError(f"{q.rpartition('#')[2]} is yours to do: its Done answers it")
             # among the press's own checks, before anything is written: a lifting reply is refused whole (TD-1926)
             self._refuse_waiting(qids, work)
@@ -1843,7 +1890,7 @@ class InboxMixin(OpsMixin):
         if e is None:
             raise RpcError(f"{id} is not an open entry of {name}'s ledger as the home last read it: reload the page")
         page = str(e.get("for_page") or "")
-        if road == "done" and str(e.get("owner") or "").lower() == ledger_mod.PERSON_OWNER and page == "for-you":
+        if road == "done" and ledger_mod.is_person_owner(e.get("owner")) and page == "for-you":
             raise RpcError(f"{id} is yours to do: its own Done says what was done")
         graph = self._graph()
         mine = mail.as_person(caller, graph)

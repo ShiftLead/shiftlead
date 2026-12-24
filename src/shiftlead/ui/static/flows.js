@@ -25,8 +25,11 @@
   const FIXED = ["person", "done", "merge"], CAN_MERGE = ["work-pushed", "ship"];
   const TAKES = [["", "only what other stages send it"], ["design-first", "new entries that need a design first"],
     ["other", "new entries that are ready to build"], ["any", "new entries of both those kinds"]];
-  const UNITS = [["merged-pull-requests", "merged pull requests"], ["hours", "hours"], ["days", "days"]];
-  // an audit's `touching:` globs, comma-separated in one box, beside a count of merged pull requests alone (§4.5a
+  // `never` turns the audit off and has no number (§4.9c, TD-3644)
+  const UNITS = [["merged-pull-requests", "merged pull requests"], ["hours", "hours"], ["days", "days"], ["never", "never"]];
+  const clockOf = (every) => (every === "never" ? [every, "", "never"] : /^(\d+) (.+)$/.exec(String(every || "")) || [0, "", "days"]);
+  const unitWord = (unit) => (UNITS.find((u) => u[0] === unit) || [0, unit])[1];
+  // an audit's `touching:` globs, comma-separated in one box, beside a count of merged pull requests or `never` (§4.5a
   // *Flows page: Audits*, §4.9c *An audit counts the merges that touch its paths*, TD-3037)
   const touchingOf = (a) => (Array.isArray(a.touching) ? a.touching.join(", ") : "");
   // an audit's `batch:`, `fixes:` and `coverage:`, set in the flow's file, as one read-only line under its row, each part
@@ -51,8 +54,12 @@
   const repoLinesOf = (f, a) => repoSetsOf(f).map((r) => {
     const set = isObj(r.sets) ? r.sets[keyOf(a.name)] : null;
     if (!isObj(set)) return "";
-    const parts = ["touching", "fixes", "coverage"].filter((k) => set[k] !== undefined).map((k) => {
+    const parts = ["every", "touching", "fixes", "coverage"].filter((k) => set[k] !== undefined).map((k) => {
       if (set[k] === null) return `${k} taken off`;
+      if (k === "every") {
+        const m = clockOf(set[k]);
+        return m[2] === "never" ? "never starts" : `every ${esc(m[1])} ${esc(unitWord(m[2]))}`;
+      }
       if (k !== "touching") return keyParts({ [k]: set[k] })[0];
       return `touching${touchingOf(set) ? ` <span class="mono">${esc(touchingOf(set))}</span>` : ""}`;
     });
@@ -311,17 +318,17 @@
 
   // Audits are one card under the stages, a row each (§4.5 screen 16).
   function auditRow(f, a, ai) {
-    const ro = !editable(f), at = `a${ai}`, errs = problemsOf(a.name), m = /^(\d+) (.+)$/.exec(String(a.every || "")) || [0, "", "days"];
+    const ro = !editable(f), at = `a${ai}`, errs = problemsOf(a.name), m = clockOf(a.every), off = m[2] === "never";
     let h = `<div class="flarow${errs.length ? " err" : ""}"><div class="flsh"><span class="flnum">${shape("audit")}</span>`;
     h += ro ? `<b class="nm">${esc(a.name)}</b>` : `<input type="text" class="input nm" id="an-${ai}" data-fl="aname" data-ai="${ai}" value="${esc(a.name)}" aria-label="Audit name">`;
     if (ro) {
-      h += `<span class="flon">on <span class="mono">${esc(a.model)}</span></span><span class="flon">every <b>${esc(m[1])}</b> ${esc((UNITS.find((u) => u[0] === m[2]) || [0, m[2]])[1])}</span>`;
+      h += `<span class="flon">on <span class="mono">${esc(a.model)}</span></span><span class="flon">${off ? "<b>never</b>" : `every <b>${esc(m[1])}</b> ${esc(unitWord(m[2]))}`}</span>`;
       if (m[2] === "merged-pull-requests" && touchingOf(a)) h += `<span class="flon">touching <span class="mono">${esc(touchingOf(a))}</span></span>`;
       if (a.prompts) h += `<span class="flon">its permission prompts: ${promptsPick(f, a, "", at)}</span>`;
       h += `<span class="grow"></span>${briefLink(at)}</div>`;
     } else {
       h += `<span class="grow"></span>${briefLink(at)}<button type="button" class="fllink danger" data-fl="delaudit" data-ai="${ai}">Remove audit</button></div>`;
-      h += `<div class="flfields"><label>Model ${modelPick(f, a, `am-${ai}`, at)}</label><label>Starts every <input type="number" min="1" class="input" id="ae-${ai}" data-fl="every" data-ai="${ai}" value="${esc(m[1])}" aria-label="Every"> <select class="input" id="au-${ai}" data-fl="unit" data-ai="${ai}" aria-label="Unit">${UNITS.map(([v, t]) => `<option value="${v}"${v === m[2] ? " selected" : ""}>${t}</option>`).join("")}</select></label>${m[2] === "merged-pull-requests" ? `<label>touching <input type="text" class="input mono fltouch" id="at-${ai}" data-fl="touching" data-ai="${ai}" value="${esc(touchingOf(a))}" placeholder="every file" aria-label="Touching"></label>` : ""}<label>Prompts ${promptsPick(f, a, `ap-${ai}`, at)}</label></div>`;
+      h += `<div class="flfields"><label>Model ${modelPick(f, a, `am-${ai}`, at)}</label><label>${off ? "Starts" : `Starts every <input type="number" min="1" class="input" id="ae-${ai}" data-fl="every" data-ai="${ai}" value="${esc(m[1])}" aria-label="Every">`} <select class="input" id="au-${ai}" data-fl="unit" data-ai="${ai}" aria-label="Unit">${UNITS.map(([v, t]) => `<option value="${v}"${v === m[2] ? " selected" : ""}>${t}</option>`).join("")}</select></label>${m[2] === "merged-pull-requests" ? `<label>touching <input type="text" class="input mono fltouch" id="at-${ai}" data-fl="touching" data-ai="${ai}" value="${esc(touchingOf(a))}" placeholder="every file" aria-label="Touching"></label>` : ""}<label>Prompts ${promptsPick(f, a, `ap-${ai}`, at)}</label></div>`;
     }
     h += keysLineOf(a) + repoLinesOf(f, a);
     if (S.brief === at) h += `<div class="flpad">${briefPanel(f, a, "audit", at)}</div>`;
@@ -451,7 +458,7 @@
   function drawWalk(f) {
     const w = S.walk;
     let h = '<div class="flwalk"><div class="btns">Start a new entry: <button type="button" class="btn sm" data-fl="wstart" data-k="other">ready to build</button><button type="button" class="btn sm" data-fl="wstart" data-k="design-first">needs a design first</button></div>';
-    if (auditsOf(f).length) h += `<div class="btns">Or let an audit's clock come round: ${auditsOf(f).map((a, i) => `<button type="button" class="btn sm" data-fl="wstart" data-k="clock" data-ai="${i}">${esc(a.name)}</button>`).join("")}</div>`;
+    if (auditsOf(f).some((a) => a.every !== "never")) h += `<div class="btns">Or let an audit's clock come round: ${auditsOf(f).map((a, i) => a.every === "never" ? "" : `<button type="button" class="btn sm" data-fl="wstart" data-k="clock" data-ai="${i}">${esc(a.name)}</button>`).join("")}</div>`;
     if (!w) return `${h}${drawPath(f, null)}<p class="note">Pick a kind of entry, then choose each outcome to see where the flow sends it.</p></div>`;
     let q = "";
     if (w.at === "none") q = "<p>No stage takes that kind of entry.</p>";
@@ -625,8 +632,9 @@
       case "aname": { const v = el.value.trim(); if (v) a.name = v; return touched(); }
       case "every": case "unit": {
         const m = /^(\d+) (.+)$/.exec(String(a.every || "")) || [0, "1", "days"];
-        a.every = d.fl === "every" ? `${el.value} ${m[2]}` : `${m[1]} ${el.value}`;
-        if (!a.every.endsWith(" merged-pull-requests")) delete a.touching;  // rule 10 refuses it beside hours or days
+        a.every = d.fl === "every" ? `${el.value} ${m[2]}` : el.value === "never" ? "never" : `${m[1]} ${el.value}`;
+        // rule 10 refuses `touching:` beside hours or days; `never` keeps it
+        if (a.every !== "never" && !a.every.endsWith(" merged-pull-requests")) delete a.touching;
         return touched();
       }
       case "touching": {

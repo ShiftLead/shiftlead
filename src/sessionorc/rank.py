@@ -5,8 +5,9 @@ A move is the person's: `rank_move {ids, prev, next, scope}` (`ao rank`, a drag 
 re-derives every intent against the cards as they are then and writes the lines — one key per open
 member of the moved card, the one new key between the keys of the two cards it now sits between —
 on each repo's rank file, one `queue: rank` PR per repo, landed by the board's road. The same flush
-writes a `queue: join` for an open member of a lined card whose line is not the card's key, and a
-`queue: prune` for the lines of a card wholly archived, each a PR of its own kind. This module holds
+writes a `queue: join` for an open member of a lined card whose line is not the card's key, a PR of its
+own kind. The lines of a card wholly archived go with whichever of the two next writes their file, and
+never by a PR of their own. This module holds
 the pure half — the intent, its re-derivation, what a join or a prune is — and the store; the landing
 is `board.land_rank`, and the agent's half is `agent_rank`.
 """
@@ -23,8 +24,8 @@ from sessionorc import entryid, paths
 from sessionorc import ledgerboard as lb
 from sessionorc.store import _atomic_write
 
-# A flush runs this long after the last move (§4.4 *A move lands*), and this long after a join or a
-# prune is first found, so a run of drags lands as one PR per repo
+# A flush runs this long after the last move (§4.4 *A move lands*), and this long after a join is
+# first found, so a run of drags lands as one PR per repo
 RANK_FLUSH = 60.0
 TOOL = "shiftlead"  # the `(<tool>)` of every rank PR's subject (ledgerboard's `queue_subject`)
 NEIGHBOURS_KEPT = 5  # the cards on each side of the place an intent remembers, for a neighbour that is gone
@@ -70,7 +71,12 @@ def turns(cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Up next as it is drawn, the repos taking turns (§4.5 screen 12 *The repos take turns*): every repo's 1,
     then every repo's 2, a card at the smallest number in its `places` (`number`), and the cards of one number
     as the key order has them. The browser's copy is read against the same table of cases."""
-    return sorted(up_next(cards), key=lambda c: min((p["n"] for p in c.get("places") or ()), default=0))
+    return in_turns(up_next(cards))
+
+
+def in_turns(ups: list[Any]) -> list[Any]:
+    """`turns` of Up next cards already in key order, as the page's view holds them."""
+    return sorted(ups, key=lambda c: min((p["n"] for p in c.get("places") or ()), default=0))
 
 
 def intent(
@@ -86,16 +92,15 @@ def intent(
     for a move that changes nothing. Refused: an id no open card holds, ids of two cards, a card In progress,
     a neighbour not in Up next or the card itself.
 
-    **With `scope`**, a repo (§4.4 *A move names one card and a repo*), the move is judged among that repo's
-    Up next cards: one neighbour (`prev`, just after it, or `next_`, just before it) or, from a Repo page,
+    Every move carries **`scope`**, a repo (§4.4 *A move names one card and a repo*), and is judged among that
+    repo's Up next cards: one neighbour (`prev`, just after it, or `next_`, just before it) or, from a Repo page,
     two. The card lands just after `prev`, else just before `next_`, whatever stands on the other side. None
-    where that leaves the order of the scope's cards as it is. Refused also: a card with no member in `scope`,
-    neighbours named where none has one, and two neighbours out of order.
-
-    **With none** (None: that end of the order) the two neighbours are adjacent in the whole Up next order
-    the card leaves, else refused."""
+    where that leaves the order of the scope's cards as it is. Refused also: no `scope`, a card with no member
+    in `scope`, neighbours named where none has one, and two neighbours out of order."""
     if not ids:
         raise Refused("a move names the card's ids")
+    if not scope:
+        raise Refused("a move names the repo it is made in")
     card = card_of(cards, ids[0])
     if card is None:
         raise Refused(f"{ids[0]} is not on an open card")
@@ -124,39 +129,27 @@ def intent(
     p, n = ends
     at_p = rest.index(p) if p is not None else -1
     at_n = rest.index(n) if n is not None else len(rest)
-    i = ups.index(card)
-    if scope:
-        if scope not in (card.get("repos") or ()):
-            raise Refused(f"{card['id']}'s card has no entry of {scope}, the repo it is moved in")
-        named = [c for c in ends if c is not None]
-        if not named:
-            return None  # it names no place: nothing lands
-        if all(scope not in (c.get("repos") or ()) for c in named):
-            raise Refused(f"no neighbour named has an entry of {scope}: a card moves among its own repo's cards")
-        if at_n <= at_p:
-            raise Refused("the neighbours are not in order in the Up next order")
-        # where it lands, as the flush derives it: just after `prev`, else just before `next_`
-        at_card = at_p + 1 if p is not None else at_n
-        landed = [*rest[:at_card], card, *rest[at_card:]]
+    if scope not in (card.get("repos") or ()):
+        raise Refused(f"{card['id']}'s card has no entry of {scope}, the repo it is moved in")
+    named = [c for c in ends if c is not None]
+    if not named:
+        return None  # it names no place: nothing lands
+    if all(scope not in (c.get("repos") or ()) for c in named):
+        raise Refused(f"no neighbour named has an entry of {scope}: a card moves among its own repo's cards")
+    if at_n <= at_p:
+        raise Refused("the neighbours are not in order in the Up next order")
+    # where it lands, as the flush derives it: just after `prev`, else just before `next_`
+    at_card = at_p + 1 if p is not None else at_n
+    landed = [*rest[:at_card], card, *rest[at_card:]]
 
-        def mine(cs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-            return [c for c in cs if scope in (c.get("repos") or ())]
+    def mine(cs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return [c for c in cs if scope in (c.get("repos") or ())]
 
-        if [c["id"] for c in mine(landed)] == [c["id"] for c in mine(ups)]:
-            return None  # the repo's order is as it was: accepted, and nothing lands
-        # the repo's cards on each side of the place, for a named neighbour that is gone by the flush
-        before = [c for c in mine(rest[:at_card]) if c is not p and c is not n]
-        after = [c for c in mine(rest[at_card:]) if c is not p and c is not n]
-    else:
-        if at_n != at_p + 1:
-            raise Refused("the neighbours are not adjacent in the Up next order")
-        now_p = ups[i - 1] if i > 0 else None
-        now_n = ups[i + 1] if i + 1 < len(ups) else None
-        if now_p is p and now_n is n:
-            return None  # where it is: accepted, and nothing lands
-        # the cards beyond each neighbour, nearest first: a neighbour archived or out of the order by the
-        # flush is replaced by the nearest of these that survives (§4.4 *A move lands*)
-        before, after = rest[: max(0, at_p)], rest[at_n + 1 :]
+    if [c["id"] for c in mine(landed)] == [c["id"] for c in mine(ups)]:
+        return None  # the repo's order is as it was: accepted, and nothing lands
+    # the repo's cards on each side of the place, for a named neighbour that is gone by the flush
+    before = [c for c in mine(rest[:at_card]) if c is not p and c is not n]
+    after = [c for c in mine(rest[at_card:]) if c is not p and c is not n]
     out = {
         "ids": list(card.get("order") or ids),
         "prev": prev,
@@ -165,9 +158,8 @@ def intent(
         "nexts": [c["id"] for c in after[:NEIGHBOURS_KEPT]],
         "by": by,
         "at": at,
+        "scope": scope,
     }
-    if scope:
-        out["scope"] = scope
     return out
 
 
@@ -311,7 +303,7 @@ def lined_ids(text: str) -> list[str]:
 
 class RankStore:
     """`ranks.json`: the intents not yet landed, when the last move was made, the cards whose rank PR
-    failed after its retry (`not_landed`, card id → why), when a join or a prune was first found, and what
+    failed after its retry (`not_landed`, card id → why), when a join was first found, and what
     the last flush found (`flushed`), so a checkout that has not caught up is not flushed again, and the keys
     landed moves gave (`landed`, card id → {key, at}) until the reading shows them. Written
     whole; a missing or unreadable file is no intents (an intent not landed is lost on a machine change,

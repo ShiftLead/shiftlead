@@ -26,13 +26,15 @@
    and changes no state (§4.10), where the graph reaches a person's session at all; a session
    that wants the *person* writes to the org's person inbox instead. Mail to an interactive
    target **lands and never wakes**, whatever wake budget the general rule would allow: the
-   mediator there is a person, and nothing starts a turn in their session but them.
+   mediator there is a person, and nothing starts a turn in their session but them. A wait the session
+   itself runs in the background (`ao wait --for`, §4.10, TD-3608; *designed, not built*, TD-3815) is its
+   own command ending, and no wake of the home's.
    A line of context on a prompt the person sends (the topic reminder, §4.8, TD-3526, *designed, not built*) starts no
    turn and is no send.
 6. The core never types a menu choice into a pane; permissions are answered through the hook
    where the tool has one (§4.3 `permission_channel`), everything else in the terminal. The one key it presses on
    a dialog chooses nothing: on an unattended session, the key that closes the tool's own usage-limit dialog, read on
-   the screen just before (§4.3 *The limit's dialog*, `limit_dialog`; TD-3520, *designed, not built*, TD-3626).
+   the screen just before (§4.3 *The limit's dialog*, `limit_dialog`; TD-3520, TD-3626).
 7. The host agent's edits to a repo's board file are always committed, never left in the tree.
 8. A session's process is launched as the adapter's argv, never through the person's
    interactive shell (§4.1); tmux, not the host agent, holds the process, and on the installed home

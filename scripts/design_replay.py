@@ -475,6 +475,7 @@ def run_command(
     )
     out = {k_: v for k_, v in env.items() if not k_.startswith("SHIFTLEAD_")}
     out["CLAUDE_CONFIG_DIR"] = str(config_dir)
+    out["ANTHROPIC_CONFIG_DIR"] = str(config_dir / "anthropic")  # its Console sign-in, as a launch reads it (TD-3821)
     out["TMPDIR"] = str(tmp)
     out["PATH"] = f"{stubs}{os.pathsep}{env.get('PATH', '')}"
     return ["sh", "-c", inner], out  # spawn makes it a session leader: the pid recorded is the wrapper's

@@ -41,6 +41,15 @@ LIVE_GATE = rf"live(?:-\d+|-{PREFIX.lower()}\d+)?"
 # `TD-n` or `<repo>#TD-n` as a whole reference typed in any case (a claim's, a lifting ask's `about`)
 REF_RE = re.compile(rf"(?:(?P<repo>[^#\s]+)#)?(?P<id>{ID})", re.IGNORECASE)
 
+
+def linked_id(prefixes: Sequence[str] = PREFIXES) -> str:
+    """The id part of a reference the UI's renderer draws as a link (§4.10 *A reference is drawn as a link*, TD-2428),
+    its digits captured as `n`: the prefix in any case, ASCII digits (compile with `re.ASCII`), and no edges of its
+    own — the renderer's, wider than prose's, stand around it (`ui.render.REFERENCE`)."""
+    alt = "|".join(re.escape(p) for p in prefixes)
+    return rf"(?i:{alt})-(?P<n>\d+)"
+
+
 # -- the spelling and the compare --------------------------------------------------------------------------------
 
 

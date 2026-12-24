@@ -405,6 +405,9 @@ details.fold.snoozedbox > summary .meta { color: var(--muted); }
 .body.md pre { white-space: pre-wrap; background: var(--line2); border-radius: 3px; padding: 6px 8px; }
 .body.md pre code { background: none; padding: 0; }
 .body.md .lhost { color: var(--muted); font-size: .85em; }
+/* a reference the renderer reads (design §4.10 *A reference is drawn as a link*, TD-2428): the body's link colour,
+   a dotted underline, no chrome, in the body's font wherever it stands */
+a.reflink { color: var(--link); font: inherit; text-decoration: underline dotted; }
 details.fold > summary { cursor: pointer; font-size: var(--t-small); color: var(--muted); width: max-content; border: 0; padding: 1px 0; }
 details.fold > summary:hover { color: var(--fg); }
 details.fold[open] > summary { margin-bottom: 3px; }
@@ -851,6 +854,10 @@ html.phonefocus .page.focus { position: fixed; left: 0; right: 0; top: var(--vvt
 html.phonefocus .focus .main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
 html.phonefocus #side, html.phonefocus #fhead, html.phonefocus #facts, html.phonefocus #help-focus,
 html.phonefocus .focus .termro, html.phonefocus .composerbar, html.phonefocus .cfoldhint { display: none !important; }
+/* a login's tools shell (§4.5a *Focus: a login's tools shell*, TD-3822): what to press, then that it worked */
+.toolsshell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--card); border-color: var(--line); color: var(--fg); }
+.toolsshell > div { flex: 1 1 20em; min-width: 0; }
+.toolsshell.done { border-color: var(--ok, var(--line)); }
 html.phonefocus .focus .inline-banner, html.phonefocus .focus .dropcard, html.phonefocus .focus .endcard { margin: 0; border-radius: 0; flex: none; }
 html.phonefocus .termwrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--term); }
 html.phonefocus .termwrap .termbox, html.phonefocus .termwrap.cfold .termbox { flex: 1; min-height: 0; height: auto; }
@@ -1314,7 +1321,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setarea .page.toolspage .toolpanel label.wide input.input { width: min(40em, 100%); }  /* a path or JSON: 40 em at most, over the compact field's `auto` */
 .toolspage .input.mono:is(.toolkeep, .toolpanel *) { font-family: "JetBrains Mono", ui-monospace, monospace; }  /* `.input` takes the page's face */
 .toolspage .toolpanel :is(input, select) { min-width: 0; }
-.toolspage .toolpanel[hidden] { display: none; }
+.toolspage .toolpanel[hidden], .toolspage .toolmetered[hidden] { display: none; }
+.toolspage .toolmetered .note { flex-basis: 100%; }
 /* the found row: a small line at the section's foot */
 .toolspage .toolfound { padding: 0 14px; overflow-wrap: anywhere; }
 .toolspage .toolfound .mono { font-size: var(--t-mono-s); margin-right: 6px; color: var(--fg); }
@@ -2639,6 +2647,11 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 #queuelists.qdg > :not(.qmate):not(:has(.qmate)), #queuelists.qdg :has(.qmate) > :not(.qmate):not(:has(.qmate)) { opacity: .25; }
 .qcards > .qcard.tkt.dropbefore { box-shadow: 0 -4px 0 var(--link); }
 .qcards > .qcard.tkt.dropafter { box-shadow: 0 4px 0 var(--link); }
+/* the line's number, the place the dragged card would take (§4.5 screen 12 *A move stays among its repo's cards*) */
+.qcards > .qcard[data-dropn] { position: relative; }
+.qcards > .qcard[data-dropn]::after { content: attr(data-dropn); position: absolute; right: 8px; z-index: 2; padding: 0 6px; border-radius: 4px; background: var(--link); color: var(--bg); font-size: var(--t-small); line-height: 1.5; pointer-events: none; }
+.qcards > .qcard.dropbefore[data-dropn]::after { top: -12px; }
+.qcards > .qcard.dropafter[data-dropn]::after { bottom: -12px; }
 .tkt.qnomate > .qblock .qgrip { display: none; }
 #queuelists .qcard.tkt.dragging { opacity: 1; outline: 2px dashed var(--muted); outline-offset: -2px; }  /* the card being dragged */
 /* the two arrows on the card, on a touch screen only: side by side at the block's foot, in the phone's strip at its ends */
@@ -2719,3 +2732,10 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .qstep .qabar .btn, .qsteps-acts .btn, .qsteps-rest > summary { min-height: 44px; }
   .qsteps-rest > summary { padding-block: 0; line-height: 44px; }
 }
+
+/* After an answer (§4.5 screen 12, TD-3496): the question's buttons give way to the line while it is held, not sent
+   or said; a sent one keeps Start session. The count is in figures of one width, in a place as wide as the wait's. */
+.qcard .qholding .qanswers, .qcard .qholding .sugg { display: none; }
+.qcard .qsent .qanswers > :not(.qistart), .qcard .qsent .sugg:not(.qanswers) { display: none; }
+.qhold .qhn { display: inline-block; font-variant-numeric: tabular-nums; text-align: right; }
+.qhold .qhsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

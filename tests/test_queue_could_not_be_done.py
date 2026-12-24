@@ -31,7 +31,7 @@ def press_line(html: str) -> str:
 def test_a_blocked_outcome_says_who_could_not_do_it_and_what_the_bar_offers():
     e = _owed(answer=0, answer_given="yes", outcome={"state": "blocked", "text": "the PR is red"})
     html = card(e, "do")
-    assert press_line(html) == "You answered &ldquo;yes&rdquo;. w1 could not do it: the PR is red. " + (
+    assert press_line(html) == "You answered: <strong>yes</strong>. w1 could not do it: the PR is red. " + (
         "Reply, start a session, or dismiss it."
     )
     # the press line is its only status words: no outcome badge, no answer line, no foot
@@ -52,7 +52,7 @@ def test_a_typed_reply_and_a_steers_default_have_their_own_first_sentence():
 def test_an_exited_asker_is_named_with_its_state():
     e = _owed(answer=1, answer_given="no", owes=True, asker_gone_quiet=True, asker_state="exited", from_open=None)
     assert press_line(card(e, "do")) == (
-        "You answered &ldquo;no&rdquo;. w1 exited without reporting what came of it. "
+        "You answered: <strong>no</strong>. w1 exited without reporting what came of it. "
         "Reply, start a session, or dismiss it."
     )
     assert slots(card(e, "do"))[:2] == ["Yes", "✓ No"], "the taken one by its index"

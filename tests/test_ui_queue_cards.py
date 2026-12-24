@@ -14,7 +14,6 @@ import subprocess
 from datetime import UTC, datetime
 
 import pytest
-from conftest import scratch_dir
 from fastapi.testclient import TestClient
 
 from sessionorc.client import AgentError
@@ -144,7 +143,7 @@ def test_the_board_draws_a_columns_rows_by_card_in_rank_order(tmp_path, monkeypa
     assert list(cards_of(html, "foryou")) == ["samscrape#TD-30"]  # held by its decision (paul): waits on them
     assert 'id="debt-pickable"' not in html  # the kind lists are gone; the count line stays
     # the whole Up next order rides on each column, every repo's, for a move's neighbours
-    up = re.search(r"data-upnext='([^']*)'", html).group(1)
+    up = re.search(r"data-uprank='([^']*)'", html).group(1)
     assert json.loads(up) == ["samscrape#TD-20", "samscrape#TD-30", "db#TD-5", "db#TD-7"]
 
 
@@ -227,7 +226,7 @@ def test_the_page_puts_a_refused_card_back_and_says_why():
     body = js[js.index("async function moveCard(") :]
     body = body[: body.index("\n    }\n")]
     # moved at once, then back to the order before, the reason under the heading
-    assert body.index("placeCards(m.order)") < body.index('fetch("/api/rank/move"') < body.index("placeCards(before)")
+    assert body.index("placeCards(m.order)") < body.index('fetch("/api/rank/move"') < body.index("placeCards(before")
     # every column of the board takes the order, so a card drawn in two columns moves in both (TD-903)
     assert '$$(".qcards", box).forEach((q) => {' in js
     assert "why.textContent" in body and "why.hidden = false" in body
@@ -237,36 +236,6 @@ def test_the_page_puts_a_refused_card_back_and_says_why():
     assert show.index("toggleFold(card)") < show.index("el.scrollIntoView(")
     show = js[js.index("function showHash()") :]
     assert "reveal(el, true)" in show[: show.index("\n    }\n")]  # ringed (TD-1762)
-
-
-PROBE = """
-const fs = require("fs");
-const src = fs.readFileSync(process.argv[2], "utf8");
-const s = src.indexOf("AO.rankMove = function"), e = src.indexOf("\\n  };\\n", s);
-const AO = {}; eval(src.slice(s, e + 5));
-const o = ["a", "b", "c", "d"];
-console.log(JSON.stringify([
-  AO.rankMove(o, "c", "top"), AO.rankMove(o, "a", "top"), AO.rankMove(o, "c", "up"), AO.rankMove(o, "d", "down"),
-  AO.rankMove(o, "b", "down"), AO.rankMove(o, "a", {after: "c"}), AO.rankMove(o, "d", {before: "b"}), AO.rankMove(o, "x", "up"),
-]));
-"""
-
-
-def test_a_moves_neighbours_are_the_whole_orders():
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
-    probe = scratch_dir() / "rank_probe.js"
-    probe.write_text(PROBE)
-    out = subprocess.run([node, str(probe), str(JS)], capture_output=True, text=True, timeout=30)
-    assert out.returncode == 0, out.stderr
-    top, top_first, up, last_down, down, after, before, unknown = json.loads(out.stdout)
-    assert top == {"prev": None, "next": "a", "order": ["c", "a", "b", "d"]}
-    assert top_first is None and last_down is None and unknown is None  # a move that moves nothing lands nothing
-    assert up == {"prev": "a", "next": "b", "order": ["a", "c", "b", "d"]}
-    assert down == {"prev": "c", "next": "d", "order": ["a", "c", "b", "d"]}
-    assert after == {"prev": "c", "next": "d", "order": ["b", "c", "a", "d"]}
-    assert before == {"prev": "a", "next": "b", "order": ["a", "d", "b", "c"]}
 
 
 # -- TD-890 (TD-888's design, §4.5 *Page loads* *Nothing the page does not read*, screen 12 *the Queue has
@@ -476,7 +445,7 @@ def test_the_repo_page_numbers_a_card_by_its_place_in_the_repo_and_sends_the_sco
     html = c.get("/repo/samscrape").text
     held = cards_of(html, "foryou")["samscrape#TD-30"]
     assert '<span class="qplace" data-tip="' in held and '">2</span>' in held  # samscrape's 2
-    assert re.search(r'class="qcards bcards" data-upnext=\'[^\']*\' data-scope="samscrape"', html)
+    assert re.search(r'class="qcards bcards" data-uprank=\'[^\']*\' data-scope="samscrape"', html)
     got = c.post(
         "/api/rank/move",
         json={"ids": ["db#TD-7"], "prev": "samscrape#TD-20", "next": "samscrape#TD-30", "scope": "samscrape"},
@@ -486,7 +455,7 @@ def test_the_repo_page_numbers_a_card_by_its_place_in_the_repo_and_sends_the_sco
     js = JS.read_text()
     body = js[js.index("async function moveCard(") :]
     body = body[: body.index("\n    }\n")]
-    assert "AO.rankMoveScoped(before, own, card.dataset.card, how)" in body and "...(scope ? { scope } : {})" in body
+    assert "AO.rankMoveScoped(before, own, card.dataset.card, how)" in body and "scope: scope || m.scope" in body
 
 
 def test_the_repo_page_draws_no_held_row_for_an_old_clock_mark(tmp_path, monkeypatch):

@@ -424,7 +424,18 @@ def test_a_repos_name_goes_with_its_last_row_and_the_poll_puts_later_back():
 
 
 def _start_world(
-    tmp_path, monkeypatch, *, fleet=(), team=True, entries=None, checks=None, refuse="", host="", queue=None, inbox=None
+    tmp_path,
+    monkeypatch,
+    *,
+    fleet=(),
+    team=True,
+    entries=None,
+    checks=None,
+    refuse="",
+    host="",
+    queue=None,
+    inbox=None,
+    owner="paul",
 ):
     """`test_ui_entry`'s repo, team and fake host agent, whose repo facts hold TD-9 (*ledger · yours*, a
     debt), TD-12 (*ledger · your decision*, a feature) and TD-20 (pickable: no longer for you); `queue` the
@@ -444,7 +455,7 @@ def _start_world(
         org.write_text(yaml.safe_dump(doc))
     root = str(repo.resolve())
     reading = {"name": "samscrape", "root": root, "ledger": {"entries": [
-        _e("TD-9", type="debt"),
+        _e("TD-9", owner=owner, type="debt"),
         _e("TD-12", owner="grinder", type="feature", blocked_by=["decision (paul)"]),
         _e("TD-20", page="pickable", owner="grinder"),
     ]}}  # fmt: skip
@@ -498,6 +509,8 @@ def test_start_session_starts_the_persons_session_in_td_n_with_work_md_sent(tmp_
     assert kw["project"] == "sam"  # the repo's project, as New session's badge (§4.9, TD-1043)
     assert kw["lane"] == [ref] and kw["controllers"] == ["ao-samscrape-manager-sam"]
     assert "start_context" not in kw and kw["ledger"] == "docs/technical_debt.md"
+    from test_queue_start import TAIL  # which imports this module, so it is read here
+
     # an entry on no card: *waits on me* is the entry, *the rest* none (TD-912)
     qid = f"samscrape#TD-{int(ref[3:]):03d}"
     assert kw["prompt"] == repoconfig.work_text(
@@ -505,9 +518,7 @@ def test_start_session_starts_the_persons_session_in_td_n_with_work_md_sent(tmp_
     )
     assert kw["prompt"] == (
         f"I opened this session from the Inbox to work {ref} of samscrape's ledger (docs/technical_debt.md) myself: "
-        f"it waits on me ({why}). Its entries are: waits on me — {qid}; the rest — none. Read the entry, check the "
-        "code and the design for what is already built or decided, and tell me in a few lines what it asks of me "
-        "and what you would do first."
+        f"it waits on me ({why}). Its entries are: waits on me — {qid}; the rest — none. {TAIL}"
     )
 
 

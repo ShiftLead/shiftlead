@@ -413,6 +413,21 @@ def swept(board: ledgerboard.Board | str) -> dict[str, str | None]:
     return {"at": _stamp(SWEEP_RE, content), "deep_at": _stamp(SWEEP_DEEP_RE, content)}
 
 
+def entry_answer(it: Any) -> bool:
+    """Whether a board item is the line written for a person's answer to a ledger entry (ledgerboard's
+    `decided_file`): made already decided, so it has no `Session:` and no body, its `Context:` one bare entry id and
+    `Added:` the day of its `Decided:`. A line asked on a board and answered there is any other (§4.5 screen 12
+    *After an answer*, TD-3496)."""
+    return bool(
+        it.kind == "decide"
+        and it.decided is not None
+        and it.session is None
+        and not it.detail
+        and it.added == it.decided[1]
+        and _ID_RE.fullmatch(str(it.context or "").strip())
+    )
+
+
 def board_items(board: ledgerboard.Board, today: date) -> list[dict[str, Any]]:
     """The open items of a board, each ledgerboard's `item_record` with its reference as `key` (`ref_of`), its
     class in ledgerboard's `needs_you` as `needs` (v2.3, TD-1330) — None for an item hidden today (a
@@ -420,7 +435,13 @@ def board_items(board: ledgerboard.Board, today: date) -> list[dict[str, Any]]:
     among the board's items, 1 first (v3.0: an item has no line, TD-1881)."""
     needs = {id(it): cls for it, cls, _ in ledgerboard.needs_you(board, today)}
     return [
-        {**ledgerboard.item_record(it, today), "key": ref_of(it), "needs": needs.get(id(it)), "at": n}
+        {
+            **ledgerboard.item_record(it, today),
+            "key": ref_of(it),
+            "needs": needs.get(id(it)),
+            "at": n,
+            **({"entry_answer": True} if entry_answer(it) else {}),
+        }
         for n, it in enumerate(board.items, 1)
     ]
 
@@ -485,6 +506,7 @@ def carried(board: ledgerboard.Board) -> list[dict[str, Any]]:
                 "refs": refs,
                 "parts": list(it.parts),
                 "gate": ledgerboard._context_gate(it.context or "")[1],  # its Context's one gate (TD-2026)
+                **({"entry_answer": True} if entry_answer(it) else {}),
             }
         )
     return out
