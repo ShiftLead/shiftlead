@@ -2,18 +2,19 @@
  "id": "TD-3592",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3592",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
- "entered_at": "2026-12-24T04:10:59Z",
+ "entered_at": "2026-12-24T04:14:01Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:10:59Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at daf08e23. The design's claims about today's code hold: nothing reads the account at a due start, a start replays the launch record's stop time, the tick writes a team's passed stop time back onto a scheduled record, a scheduled record keeps its account polled, and only ao new --at and the form make a timed start. The synopsis keeps its shape and says nothing the design does not. 2 minor, not blocking. (1) The synopsis's What it assumes leaves out that the usage reading is right: at the tool's own limit the start reads the raw reading (cap_window), which holds a 100% window with no reset known, with no bound and no message to the person, while the person's line has the old-reading rules (max_age, a projection). If such a reading is never replaced, the start waits unseen until someone looks at the card. (2) \u00a76 No room says 'a window past its reset or unknown' holds no start; read as a reset that is unknown, that contradicts cap_window and \u00a74.5a's 'no reset known' note. TD-3810's Done when ('a cap with and without a reset') settles what is built, so the words only want tightening there.",
+   "by": "ao-shiftlead-second-read-td-3592",
+   "to": "fact-check",
+   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:11:16Z",
+    "ended": "2026-12-24T04:14:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1388245,
+      "cache_write": 96416,
+      "input": 32,
+      "output": 7932,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1378
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:14:01Z"
   }
  ],
  "intent": null,
