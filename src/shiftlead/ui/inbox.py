@@ -4125,8 +4125,11 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         if e.get("ask"):
             md_add(QUESTION, e["ask"])
         else:
-            add(QUESTION, f"{e.get('id') or ''} {drawn_text(_s(e.get('title')))}",
-                src=f"{e.get('id') or ''} {_s(e.get('title'))}")
+            add(
+                QUESTION,
+                f"{e.get('id') or ''} {drawn_text(_s(e.get('title')))}",
+                src=f"{e.get('id') or ''} {_s(e.get('title'))}",
+            )
         add(ASKED, e.get("title"))
         md_add(CONTEXT, e.get("detail"))
         for q in e.get("then_yours") or ():
