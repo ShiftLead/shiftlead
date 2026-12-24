@@ -2,16 +2,17 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3500",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-24T07:44:44Z",
+ "entered_at": "2026-12-24T07:48:03Z",
  "counts": {
-  "design:work-pushed": 9
+  "design:work-pushed": 9,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5cdb85dabfa2bd459eee2e7e551b5bc4d8a8475f",
+   "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -891,6 +892,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:44:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 5fa7395c. The eighth read's three findings are answered and hold against the code: the sorter's prompt is typed, a full-size paste is tried first, the hourly ceiling has its why and no alarm, and both mockup shots show the Feature word. Three minor findings, none of which changes what gets built. 1. minor. docs/design/4.9f, \"What one fill is given has a bound\" (and TD-3636's Fix): \"typed at the composer, as every session's brief is\" overstates it. \u00a74.1 \"A member's brief moves into the file\" (TD-1669): a start the home makes with prompt_from puts the brief in the system-prompt file, and the other built-in seats are made with prompt_from (stage_seats._launch; agent.py _launch_texts). Cure: say the sorter's create carries no prompt_from, so nothing of it moves. A builder who missed this would be caught by TD-3636's test that get holds no word of a note. 2. minor. docs/synopses/TD-3500.md, \"What it rules out\": \"Entries not yet approved stay on the machine you added them on\" lost its bullet mark, apparently to fit the 40-line cap, and now reads as part of the Personal bullet. 3. minor. docs/design/4.10-messages.md, after the merge of main: TD-3608's \"each entry the person hands is a row of its own with its own outcome\" sits below this design's \"one hand-off may hold several entries, all named in its one outcome\". Cure: \"each hand-off the person makes is a row of its own\".",
+   "by": "ao-shiftlead-first-read-td-3500",
+   "to": "second-read",
+   "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:45:13Z",
+    "ended": "2026-12-24T07:48:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1525698,
+      "cache_write": 138928,
+      "input": 34,
+      "output": 18804,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8964
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 280,
+      "output": 139061,
+      "cache_read": 17257892,
+      "cache_write": 1231064,
+      "turns": 139,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.0412
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:48:03Z"
   }
  ],
  "intent": null,
