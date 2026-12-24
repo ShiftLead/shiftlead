@@ -80,14 +80,26 @@ is agent code and needs no grant; a session doing the same work does.
     on a metered profile, whose amount is no cap); or **the person's line**, a window over its line (`_profile_over`,
     with the record's team's reserve priority as every policy reads it, a projection counting as it does at the gate,
     *Usage gate*, below). Both read the account's reading as the gate does, a profile's own copy or its account's. So what
-    pauses nothing holds no start: no reading at all, a window past its reset or unknown, a tool that gives none. A record
+    pauses nothing holds no start: no reading at all, a tool that gives none, a window whose reset has passed (its number
+    is then unknown until it is read again), a reading past `usage.max_age` with no rate to project by. A window at 100% whose
+    reset is **not known** does hold it, as it marks a live session `limited`. A record
     with no agent (a shell, a command run) has no account and starts at its instant. The line is what a restart and a
     seat's fill wait for too (*Keeping a team running*, below). The tool's own limit is a timed start's alone: a restart or a
     fill reads only the line, so on an account with no reserve it goes ahead at the limit (TD-3812).
   - **How long.** As long as there is no room, with no bound of its own: a window past its reset holds nothing, so a
     wait with a known reset ends there at the latest unless another window is full. The wait writes no `restarts`
-    entry and counts toward no ceiling. A `scheduled` record is one whose account the usage poll asks for (§4.4
-    *Usage*), so the reading stays fresh with no other session on the account.
+    entry and counts toward no ceiling. At 100% with no reset known it lasts until a newer reading shows room; if none
+    comes, until a person acts, and the card says *no reset known*. A `scheduled` record is one whose account its own
+    host's usage poll asks for (§4.4 *Usage*), so that host's reading stays fresh with no other session on the account.
+  - **The account is read where the session would run**, since that host holds the login: a profile of one name may be
+    another login at the home, and a node's own answer from the endpoint stays at the node (§4.4 *Usage*). For its own
+    record the home reads itself. For a node's it asks the node, on each tick while the start is due and at `set_start`,
+    over the link method `start_room {id}` (§4.4a), and the node answers from its own readings and its copy of the
+    settings, by the same function: `{held: null}`, or `held` with the mark's fields. The home still decides and makes the
+    start, and it alone writes `start_held`. So a node's start is held by what would mark or pause the session there a
+    moment later. A node that does not answer within `START_ROOM_WAIT` (10 s), or answers with something else, is read as
+    its link being down: the start is not made on that pass, the mark stays as it was, nothing is counted, and the next
+    tick asks again. A node too old to have the method holds nothing, and its start is made at its instant as before.
   - **On the one login it was given.** A timed start is a person's or a session's own create, which names one login and
     carries no list (§4.9e), so there is no later login to try: it waits for that one.
   - **`start_held`** is the record's mark while it waits, home-owned as `start_at` is: `{why, since, …}`, `why` being `cap`,
@@ -100,10 +112,11 @@ is agent code and needs no grant; a session doing the same work does.
   - **`ao at <session> now` and Start now wait too.** They make the start due at once and pass no account over: the cap would
     refuse the brief, and the gate would pause what the press started, as it would a person's Restart, which is refused
     over the line for that (rule 2 *A person's restart*). `set_start` reads the account itself for a start then due, so its
-    answer carries the mark and says the wait. On a start already due `now` leaves `start_at` as it is. To go sooner the person keeps back
+    answer carries the mark and says the wait; where a node cannot be asked, the time is taken and the tick reads it later. On a start already due `now` leaves `start_at` as it is. To go sooner the person keeps back
     less (`ao gate`, the Tools page), where the line is what holds it; a new time (`ao at`) clears the mark with the due.
     A new time is refused when the record's stop time is not after it, as at any `ao at`, so where the stop time is in the
-    way it is changed first.
+    way it is changed first: with `ao until`, or, where it is the team's and still ahead, with `ao team until`, since the
+    tick gives a team's instant that is ahead back to the record.
   - **Its stop time can pass while it waits.** Then the start is not made, since the session would be asked to
     wrap up on its first tick: `why` is `stopped`, whatever the account reads, and one `system` note tells the person,
     *<name> was not started: its stop time <time> passed while it waited for <account>*. The same holds for a start that
@@ -121,7 +134,8 @@ is agent code and needs no grant; a session doing the same work does.
     a record that carries it leaves that record none. A record on a node whose link was down from before the
     instant was set until it passed never took it, and starts when the link is back.
   - **The order on a due start**: its host's link, the ceiling, the stop time, the account, then the tmux
-    server and the adapter (`_start_refused`), then the replay. Each reading is the home's, for a node's record as for its own.
+    server and the adapter (`_start_refused`), then the replay. The account alone is read at the record's host; the rest
+    are the home's readings, for a node's record as for its own.
 - **Keeping a team running**: rules that lived in the manager's brief, applied by a model every
   round, are policies of the host agent's tick; the manager preset is silent on them. **Scope: a
   session is *supervised* when its record says `unattended: true` and `supervised: true`.**
