@@ -2,17 +2,18 @@
  "id": "TD-2428",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2428",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2428",
  "pr": 6745,
- "entered_at": "2026-12-24T05:48:53Z",
+ "entered_at": "2026-12-24T05:53:35Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "038ad4ed36e5ec5683881f32edf6b8a3e0e893bc",
+   "head": "9b260f4dd4f7ee143e2526d42fd1c0311078172c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:48:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 9b260f4dd. Both blocking findings of the last review are fixed: the forge table has one row per checkout, so a shared name is characters and `b/tools#5` links to its own repo, and \u00a74.10 now describes how the reader treats a `/`. The three minor ones are done too. I ran the six changed or nearest unit test files (111 pass) and the new browser press test (passes); the precheck is green on this head. Over 49,609 random texts, the links drawn were the references read. Both shots match their claims, and the UI check names its widths and what page_widths.py found. Two minor findings, neither holding the merge. 1. minor: with two registered checkouts that share a name, `a/tools#TD-5` and `b/tools#TD-5` both link to `/queue#tools%23TD-005` with the same hover (render.py `_reference`), so one can open the other repo's entry. The design does say the target carries the table's name, and the Queue's own ids have the same limit; \u00a74.10 could say it, since it now promises that each `owner/name` form still links. 2. minor: `fold` guards only its backstop cut. A sentence end inside a code span still cuts there, so in a long text with no blank line \"`the log. TD-5 is there`\" is split and its `TD-5` is drawn as a link under details, though the whole text reads none. The broken code span is older than this change; the link is new.",
+   "by": "ao-shiftlead-review-td-2428",
+   "to": "protected-read",
+   "head": "9b260f4dd4f7ee143e2526d42fd1c0311078172c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2428",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:49:48Z",
+    "ended": "2026-12-24T05:53:35Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 324386,
+      "cache_write": 113315,
+      "input": 10,
+      "output": 4350,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0584
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 42,
+      "output": 28524,
+      "cache_read": 2230220,
+      "cache_write": 297760,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3988
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:53:35Z"
   }
  ],
  "intent": null,
