@@ -19,9 +19,9 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import agent_common, entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
 from sessionorc import settings as settings_mod
-from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log, person_only
+from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
 from sessionorc.client import AgentError, AgentUnavailable, HomeStopping
 from sessionorc.mail import PERSON
@@ -269,13 +269,13 @@ class StageMixin:
     async def rpc_notice_offer(self, root: str, key: str, caller: Any = None) -> dict[str, Any]:
         """**Offer it again** on a job's notice (design §4.5a, §4.4b): the record's wait and counts cleared, so the job
         is offered afresh. The person's own."""
-        person_only(caller, "offer a job again", "§4.4b", self._graph())  # type: ignore[attr-defined]
+        agent_common.person_only(caller, "offer a job again", "§4.4b", self._graph())  # type: ignore[attr-defined]
         return await self._notice_press(root, key, "offer", "")
 
     async def rpc_notice_dismiss(self, root: str, key: str, reason: str, caller: Any = None) -> dict[str, Any]:
         """**Dismiss** on a notice (design §4.5a, §4.4b): kept on the record, standing until the reason changes. The
         person's own."""
-        person_only(caller, "dismiss a notice", "§4.4b", self._graph())  # type: ignore[attr-defined]
+        agent_common.person_only(caller, "dismiss a notice", "§4.4b", self._graph())  # type: ignore[attr-defined]
         return await self._notice_press(root, key, "dismiss", reason)
 
     async def _notice_press(self, root: str, key: str, action: str, reason: str) -> dict[str, Any]:

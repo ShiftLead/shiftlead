@@ -234,7 +234,7 @@ def test_the_tick_reads_a_lagging_head_again_through_its_reread():
     store = Store(merging_record())
     gate, ran = gate_of()
     land, _ = land_of()
-    reach = JobReach(lambda r, c: None, lambda h, r: None(), lambda i: None, lambda h: None)
+    reach = JobReach(lambda r, c: None, lambda h, r: None, lambda h: None)
     rows = [{"number": 41, "state": "open", "head": "d" * 40}]
     got = stage_job_tick.merges(store, rows, {"core": flow()}, (gate, land), reach, lambda _n: HEAD)
     assert ran == [(41, HEAD)] and got["unheld-pull-requests"][0].made.made
@@ -293,7 +293,7 @@ def test_the_tick_merges_each_job_waiting_by_its_open_rows_head_and_its_teams_fl
     store = Store(merging_record(), other)
     gate, ran = gate_of()
     land, landed = land_of()
-    reach = JobReach(lambda r, c: None, lambda h, r: None(), lambda i: None, lambda h: None)
+    reach = JobReach(lambda r, c: None, lambda h, r: None, lambda h: None)
     rows = [{"number": 41, "state": "open", "head": HEAD}, {"number": 7, "state": "open", "head": "e" * 40}]
     got = stage_job_tick.merges(store, rows, {"core": flow()}, (gate, land), reach)
     assert ran == [(41, HEAD)], "a job whose team's flow is not read this pass is left as it is"

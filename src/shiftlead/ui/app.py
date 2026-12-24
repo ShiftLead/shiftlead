@@ -2038,6 +2038,12 @@ def _reply(_p: Mapping[str, Any], b: Mapping[str, Any], kept: Any) -> list[tuple
     return []
 
 
+def _notice(_p: Mapping[str, Any], b: Mapping[str, Any], _kept: Any) -> list[tuple[str, ...]]:
+    """A notice's row, by its repo and its record: its `id` holds the reading's repo name, the press none."""
+    root, key = str(b.get("root") or ""), str(b.get("key") or "")
+    return [("notice", root, key)] if root and key else []
+
+
 # What a press takes away, per action (§4.5 *What a press took away is held out*, TD-3262): `HOLDS[key](path params,
 # body, the kept reading)` is the rows it holds out of every read until a build begun after it keeps a reading. Set
 # only when the press is answered with a success.
@@ -2055,8 +2061,8 @@ HOLDS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any], Any], list[tupl
     "person/identity_log": _alarm,
     "person/clear_mark": _clear_mark,
     "person/killed_dismiss": lambda _p, b, _k: [("id", str(b.get("key") or "").strip())] if b.get("key") else [],
-    "person/notice_offer": lambda _p, b, _k: [("id", str(b.get("key") or "").strip())] if b.get("key") else [],
-    "person/notice_dismiss": lambda _p, b, _k: [("id", str(b.get("key") or "").strip())] if b.get("key") else [],
+    "person/notice_offer": _notice,
+    "person/notice_dismiss": _notice,
     "person/work_start": _team(lambda _p, b: b.get("team")),
     "person/clear_work": _team(lambda _p, b: b.get("team")),
     "/api/teams/{name}/start": _team(lambda p, _b: p.get("name")),

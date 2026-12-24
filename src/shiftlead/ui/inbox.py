@@ -3792,6 +3792,8 @@ def held_row(e: Mapping[str, Any], keys: Collection[tuple[str, ...]]) -> bool:
             return True
         if k[0] == "id" and rid == k[1]:
             return True
+        if k[0] == "notice" and row == "notice" and (e.get("root"), e.get("key")) == (k[1], k[2]):
+            return True
     return False
 
 
