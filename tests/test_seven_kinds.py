@@ -162,8 +162,8 @@ def test_a_priority_segment_keeps_its_word_apart_so_a_narrow_one_drops_it():
 
 def test_the_repo_page_board_places_each_kind_and_flags_the_other(tmp_path, monkeypatch):
     """§4.5 screen 11 *The columns* (TD-903): with no team, the fixed columns — design to Design, pickable and
-    live check to Build, for you to For you, blocked folded at Build's foot as a count, and what no lane takes
-    in For you's fold with its flag's words."""
+    live check to Build, for you to For you, blocked folded at Build's foot as a count, and what counts *other* or
+    *evaluation* in For you's fold with its why."""
     root = str(tmp_path / "samscrape")
     html = client(monkeypatch, tmp_path, fake({root: _reading(root)}, [])).get("/repo/samscrape").text
 
@@ -173,10 +173,11 @@ def test_the_repo_page_board_places_each_kind_and_flags_the_other(tmp_path, monk
 
     assert 'id="TD-012"' in col("foryou") and 'id="TD-011"' in col("design")
     build = col("build")
-    assert all(f'id="{t}"' in build for t in ("TD-010", "TD-013", "TD-014", "TD-015"))
+    assert all(f'id="{t}"' in build for t in ("TD-010", "TD-013", "TD-014"))
     assert 'id="TD-016"' not in html and 'data-unfold="build:blocked" data-unsent>1 blocked' in build
     fold = col("foryou")[col("foryou").index('class="bfold"') :]
-    assert "no lane takes these (2)" in fold and 'id="TD-017"' in fold and 'id="TD-018"' in fold
+    # …a check blocked by a decision nobody here answers is counted *other*, so it is there too (TD-3488)
+    assert "no lane takes these (3)" in fold and all(f'id="{t}"' in fold for t in ("TD-015", "TD-017", "TD-018"))
     opened = client(monkeypatch, tmp_path, fake({root: _reading(root)}, [])).get("/repo/samscrape?open=TD-016").text
     assert 'id="TD-016"' in opened  # an anchor's id sends its blocked fold
     row = html[html.index('id="TD-018"') :]
