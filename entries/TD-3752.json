@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3752",
+ "holder": null,
  "branch": "build-td-3752",
  "pr": 6679,
  "entered_at": "2026-12-24T01:14:40Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "06d3502c0c12d17c2065e3696f59515e13539af1",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "06d3502c0c12d17c2065e3696f59515e13539af1",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:14:40Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 06d3502c0. No findings. Both Done-when lines hold: \u00a74.3 says where a Gemini member's brief is and what a second start read of it, and the adapter's gaps no longer name TD-3752. Checked against the installed 0.66.0's own source: the variable's default expands, the system file's list replaces the repo's and the login's, the names load from the login's .gemini/, and no_imports covers what findImports and findCodeRegions take. TD-3764's gate names its own entry. This head's precheck is green, and it merges with main at 7d4b002cd with no conflict; on that merged tree lint passes, and so do tests/conformance, test_gemini_start.py, test_gemini_setup.py, test_gemini_adapter.py and test_start_context.py (229 passed, 14 skipped). Not run by me: the rest of the suite on the merged tree, and the cache captures, whose figures I did not re-measure.",
+   "by": "ao-shiftlead-protected-read-td-3752",
+   "to": "merge",
+   "head": "06d3502c0c12d17c2065e3696f59515e13539af1",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3752",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:15:24Z",
+    "ended": "2026-12-24T01:18:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 293983,
+      "cache_write": 86145,
+      "input": 10,
+      "output": 3661,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8212
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:18:53Z"
   }
  ],
  "intent": null,
@@ -444,5 +490,10 @@
   "ao-shiftlead-protected-read-td-3752": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "06d3502c0c12d17c2065e3696f59515e13539af1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
