@@ -2,21 +2,21 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3500",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-24T06:40:49Z",
+ "entered_at": "2026-12-24T07:44:44Z",
  "counts": {
-  "design:work-pushed": 8
+  "design:work-pushed": 9
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Correct it, read again \u2014 A designer session corrects the wrong sentences, adds a trial of a full-size paste, settles the two small points, and this stage reads it once more.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "5cdb85dabfa2bd459eee2e7e551b5bc4d8a8475f",
@@ -842,6 +842,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-24T06:40:49Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3500",
+   "to": "first-read",
+   "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
+   "run": {
+    "session": "ao-shiftlead-design-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T06:55:42Z",
+    "ended": "2026-12-24T07:44:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2810501,
+      "cache_write": 152307,
+      "input": 46,
+      "output": 19100,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1628
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 446,
+      "output": 215643,
+      "cache_read": 31889917,
+      "cache_write": 1637074,
+      "turns": 203,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 23.7892
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:44:44Z"
   }
  ],
  "intent": null,
