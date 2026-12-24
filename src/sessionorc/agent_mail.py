@@ -864,7 +864,7 @@ class MailMixin:
         p = ledger_mod.PERSON_OWNER
         if not ledger_mod.decided_by(e, p):
             raise RpcError(f"{tid} carries no decision ({p}): there is no hold of the person's to lift {LIFT_SECTION}")
-        if str(e.get("owner") or "").lower() == p:
+        if ledger_mod.is_person_owner(e.get("owner")):
             raise RpcError(f"{tid} is yours to do: its Done answers it")
         if t["asked"]:
             raise RpcError(f"{tid}'s hold is asked on {t['asked']}: answer it there")
