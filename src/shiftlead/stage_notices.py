@@ -16,7 +16,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from typing import Any
 
 from sessionorc import workorders
-from shiftlead import flow3, stage_audit, stage_job
+from shiftlead import flow3, stage_job
 from shiftlead.stage_end import Refused
 from shiftlead.stage_job_start import SEAT_WORDS, lane_of
 from shiftlead.stagerecord import StageStore
@@ -159,10 +159,10 @@ def home_lines(boards: Mapping[str, Any]) -> tuple[set[str], set[str]]:
 
 def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[[str], None]) -> None:
     """Close the board lines the home wrote before notices, and take `person_line` off the records (§4.4b). Each open
-    item that is one of the home's two sentences is closed, and so is one a record names. A record whose line this
-    closes, or closed already, keeps its wait and is drawn as a notice; one whose line the person had closed before
-    is read as that close always was: a job's wait and counts cleared, an audit's notice gone. A line that could not be
-    closed is kept on its record and tried again. Nothing is done where the board could not be read."""
+    item that is one of the home's two sentences is closed, and so is one a record names. A record that named a line
+    keeps its wait and is drawn as a notice, whether or not the reading still holds that line: one just written can be
+    missing from it, so a missing line is never read as the person's close. A line that could not be closed is kept on
+    its record and tried again. Nothing is done where the board could not be read."""
     if not isinstance(boards, Mapping) or "error" in boards:
         return
     every, own = home_lines(boards)
@@ -184,10 +184,7 @@ def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[
                 continue
             out = {k: v for k, v in record.items() if k != "person_line"}
             if out.get("waits") == "person" and not out.get("closed_at"):
-                if line in every:
-                    out.setdefault("person_reason", _reason(record))
-                else:
-                    out = stage_job.cleared(out)
+                out.setdefault("person_reason", _reason(record))
             store.put_job(out, "its board line is retired")
     for (team, name), found in audits.items():
         if not found.get("person_line"):
@@ -197,10 +194,7 @@ def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[
             line = str((run or {}).get("person_line") or "")
             if not run or not line or line in failed:
                 continue
-            out = {k: v for k, v in run.items() if k != "person_line"}
-            if line not in every:
-                out = {k: v for k, v in out.items() if k not in stage_audit.PERSON_KEYS}
-            store.put_audit(team, name, out)
+            store.put_audit(team, name, {k: v for k, v in run.items() if k != "person_line"})
 
 
 def _waiting(store: StageStore, key: str) -> tuple[Mapping[str, Any], str]:

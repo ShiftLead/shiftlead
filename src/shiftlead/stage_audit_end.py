@@ -40,7 +40,7 @@ from shiftlead.stagerecord import StageStore
 log = logging.getLogger(__name__)
 TID = re.compile(rf"\b{entryid.ID_FROM_1}\b")
 DONE = "done"  # where `findings-filed` and `nothing-found` take the run (§4.9c: both finish it, as `done`)
-PERSON = "person"  # where `other` takes it: the home's board line
+PERSON = "person"  # where `other` takes it: the person's notice
 
 
 def is_ref(ref: str) -> bool:

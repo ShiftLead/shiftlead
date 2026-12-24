@@ -111,15 +111,22 @@ AUDIT_LINE = "The audit docs of team t stopped in its run: why. Its next run com
 
 def test_the_old_lines_are_closed_once_and_their_records_keep_their_wait(store):  # noqa: F811
     put(store, JOB, "unheld-pull-requests", waits="person", person_line="aaaa0001")
+    # a line the reading does not hold (one written just before it was read) is not the person's close
     put(store, "pr-8", "unheld-pull-requests", waits="person", person_line="aaaa0009", offers=2)
+    run = stage_audit.started("h", "c" * 40, NOW)
+    person = stage_audit.person_fields(run, "the tree would not build", "2026-11-25T10:30:00Z")
+    ended = stage_audit.finished(run, "other", "why", NOW, person=person)
+    store.put_audit("t", "docs", {**ended, "person_line": "aaaa0008"})
     closed: list[str] = []
     found = boards(aaaa0001=LINE, aaaa0002=AUDIT_LINE, aaaa0003="Deploy the thing. Close this line to have it offered.")
     stage_notices.retire(store, found, closed.append)
     assert sorted(closed) == ["aaaa0001", "aaaa0002"], "a person's own line is never closed"
     kept = store.job(JOB)
     assert "person_line" not in kept and kept["waits"] == "person"
-    cleared = store.job("pr-8")
-    assert "person_line" not in cleared and cleared["waits"] is None and cleared["offers"] == 0, "closed by the person"
+    unread = store.job("pr-8")
+    assert "person_line" not in unread and unread["waits"] == "person" and unread["offers"] == 2
+    assert "person_line" not in store.audit("t", "docs")
+    assert [n["key"] for n in read(store) if not n["job"]] == ["audit:t/docs"]
     stage_notices.retire(store, boards(), closed.append)
     assert len(closed) == 2
 
@@ -147,6 +154,10 @@ def test_the_row_counts_in_needs_you_and_draws_on_its_pull_requests_card():
     home = queue_mod.item_home({**row, "entry": "TD-5"}, {"shiftlead#TD-005": ("shiftlead#TD-005", "shiftlead#TD-005")})
     assert (home["home"], home["on_card"]) == ("queue", "shiftlead#TD-005")
     assert queue_mod.want_of(row, "needs") == "do" and queue_mod.item_ref(row) == ""
+    # a pull request nobody holds names no entry: its card is the one the reading's `pr:` key names
+    index = {"shiftlead#TD-005": ("shiftlead#TD-005", "shiftlead#TD-005"), "pr:shiftlead#7": ("", "shiftlead#TD-005")}
+    home = queue_mod.item_home(row, index)
+    assert (row["entry"], home["home"], home["on_card"]) == (None, "queue", "shiftlead#TD-005")
 
 
 def test_on_a_card_both_presses_stand_in_the_answer_bar():

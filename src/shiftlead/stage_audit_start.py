@@ -144,7 +144,7 @@ def told(
         nothing += ", and no pull request is open from your fix branch"
     lines.append(nothing + ".")
     lines.append(
-        "- `other`: a reason is given, and the home puts one plain line on the board naming the audit and the run; "
+        "- `other`: a reason is given, and the person is shown a notice naming the audit, with your reason; "
         + ("a pull request open from your fix branch is closed; " if fixes else "")
         + "the last choice."
     )

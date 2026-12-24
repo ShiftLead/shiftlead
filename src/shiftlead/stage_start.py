@@ -267,7 +267,7 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
         lines.append(LIVE_CHECK)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
-    if entryid.has_prefix(work.entry):  # a job's end goes to the person as a plain line, and takes no question
+    if entryid.has_prefix(work.entry):  # a job's end goes to the person as a notice, and takes no question
         lines.append(TO_PERSON)
     if kind == "review":
         lines.append(REVIEW_LINE)

@@ -66,7 +66,7 @@ class MeasureReach:
     tool with the held slot's `env()` in its environment, so a suite it starts is nested and takes no second slot
     (agent-cadence's `CADENCE_SUITE_SLOT`), raising `coverage.Unanswered` where its command fails or outlasts its
     timeout; `other(run, reason)` ends the run `other`
-    with the home's board line (where the record is still `run`'s measure)."""
+    with the person's notice (where the record is still `run`'s measure)."""
 
     take_slot: Callable[[str], Any]
     files_at: Callable[[str], list[str]]
