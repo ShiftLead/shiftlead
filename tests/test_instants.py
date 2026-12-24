@@ -26,6 +26,7 @@ DAYS = {
     "src/sessionorc/reports.py",
     "src/sessionorc/seats.py",
     "src/sessionorc/workorders.py",
+    "src/shiftlead/unattended.py",
     "src/shiftlead/cli.py",
     "src/shiftlead/ui/cards.py",
     "src/shiftlead/ui/common.py",

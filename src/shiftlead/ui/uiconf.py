@@ -31,6 +31,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
+from sessionorc import adapters
 from sessionorc.instants import instant
 from sessionorc.models import stop_note
 from sessionorc.settings import (
@@ -194,15 +195,19 @@ def team_starts(team: str) -> str:
     when = stop_note({"run_until": starts.get("at")}).removeprefix("stops ") if starts.get("at") else ""
     if not when:
         return "starts at the reset · no reading yet"
-    return f"starts at the reset · {when}" + (f" · {held_words(starts['held'])}" if starts.get("held") else "")
+    return f"starts at the reset · {when}" + (
+        f" · {held_words(starts['held'], str(starts.get('adapter') or ''))}" if starts.get("held") else ""
+    )
 
 
-def held_words(held: object) -> str:
+def held_words(held: object, tool: str = "") -> str:
     """A held reset's why in words (design §6 *Schedule*, TD-2514), for the starts note and `ao schedule`: `tmux`
     while the tmux server would refuse the team's starts here, `adapter` while a member's adapter is one its host does
     not have (TD-3443), else (`link`, or an older reading's `true`) a node's link."""
     if held == "adapter":
         return "held for a tool's adapter"
+    if held == "ok":
+        return f"held for your OK on {adapters.tool_label(tool) if tool else 'a tool'}"
     return "held for the tmux server's unit" if held == "tmux" else "held for a node's link"
 
 
