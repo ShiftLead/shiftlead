@@ -3334,10 +3334,12 @@ is agent code and needs no grant; a session doing the same work does.
     takes its slot inside the host agent, which is not the suite, so it passes a line of its own that it never begins
     and leaves none.
   - **Another machine's slots** (agent-cadence's TD-401). Where the machine's `cadence.toml` names `[[suite-workers]]`,
-    `precheck.py` takes a free slot of one, a file `worker-<host>-<k>` in the same directory, before one of the host's
+    a `precheck.py` run that takes a slot, of a repo in the worker's `repos` and never of a fork's head, takes a free
+    slot of one, a file `worker-<host>-<k>` in the same directory, before one of the host's
     own, and runs the repo's command there over ssh; the verdict is recorded from here. N does not count such a run.
     One that ends with no verdict (the worker cannot be reached, or met its memory cap) starts again here in its old
-    place in the line. This holds for the home's prechecks as for a session's; a pytest run by hand never goes to
+    place in the line; one ended at `CADENCE_SUITE_MAX` does not. A run passes over a worker that an earlier waiter
+    still asks for. This holds for the home's prechecks as for a session's; a pytest run by hand never goes to
     one. The Settings page and `ao doctor` name the host's own holders alone; `suite_worker.py status` names a
     worker's.
   - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
