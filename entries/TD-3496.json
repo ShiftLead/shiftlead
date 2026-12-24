@@ -2,17 +2,18 @@
  "id": "TD-3496",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3496",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3496",
  "pr": 6685,
- "entered_at": "2026-12-24T01:35:29Z",
+ "entered_at": "2026-12-24T01:56:41Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "90157d65d164f5c935168e491a75af4cf569041a",
+   "head": "167da1138aee229dc4e5f9b3fd303a6720aca844",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:35:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 167da113. Both findings on 90157d65 are fixed: Undo and Change answer reopen only the pressed control's own box and never click a control that sends; the reading's sentence follows the answer and its road. The held-answer, press-line, delegated-answer and presses tests pass here (58), and the three screenshots match their lines. One finding. 1. minor: the sentence now matches at send and reading, but the quoted words still differ for some presses. app.js answerPress draws \"Not clear\" and \"Done: shipped\"; read_answer (ui/common.py) gives the board's stored text, \"Not clear: rewrite it \u2014 the person could not follow it.\" and \"done \u2014 shipped\". The test hides it for the roads by checking only the line's end (endswith), and has no Not clear case. The meaning is the same, so it does not hold the merge.",
+   "by": "ao-shiftlead-review-td-3496",
+   "to": "protected-read",
+   "head": "167da1138aee229dc4e5f9b3fd303a6720aca844",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3496",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:36:02Z",
+    "ended": "2026-12-24T01:56:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 861396,
+      "cache_write": 124774,
+      "input": 20,
+      "output": 8099,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3325
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 58,
+      "output": 29719,
+      "cache_read": 4214074,
+      "cache_write": 400059,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6379
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:56:41Z"
   }
  ],
  "intent": null,
