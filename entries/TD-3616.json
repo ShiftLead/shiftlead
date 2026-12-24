@@ -2,21 +2,21 @@
  "id": "TD-3616",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3616",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3616",
  "pr": 6644,
- "entered_at": "2026-12-24T06:40:51Z",
+ "entered_at": "2026-12-24T08:53:21Z",
  "counts": {
-  "build:work-pushed": 4
+  "build:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Ship the prices alone. Take the list of typed prompts out of pull request 6644 and land the finished Gemini prices, reviewed as usual. File the list as an entry of its own that waits for a recording of a real long Gemini session, with the four reviews' findings and the branch it can start from. We are open to push back if the two cannot be split cleanly.",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "5b0d9e58126c1de4f57d8e2ad3fc69017ea2944b",
@@ -575,6 +575,77 @@
    "to": "build",
    "head": null,
    "at": "2026-12-24T06:40:51Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3616",
+   "to": "review",
+   "head": "3f371f21167e9cf7e94a8e3a14448195f085abf9",
+   "run": {
+    "session": "ao-shiftlead-build-td-3616",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:51:30Z",
+    "ended": "2026-12-24T08:53:21Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 4135492,
+      "cache_write": 125524,
+      "input": 76,
+      "output": 18107,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0969
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 6,
+      "output": 4479,
+      "cache_read": 11013,
+      "cache_write": 27084,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0078
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 272,
+      "output": 87636,
+      "cache_read": 16159287,
+      "cache_write": 518450,
+      "turns": 126,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5666
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:53:21Z"
   }
  ],
  "intent": null,
