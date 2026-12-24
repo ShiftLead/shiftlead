@@ -1,0 +1,215 @@
+"""TD-2428, design §4.10 *A reference is drawn as a link* and *The text's own repo*, §4.5a **reference** link: `TD-n`,
+`#n` and `!n` in a rendered text are links the renderer makes itself; the forms, their edges and exclusions, the
+forge table, the stamp of a mail entry's repo, and the rows that draw them."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from shiftlead.ui import render as r
+from shiftlead.ui.app import forge_rows
+from shiftlead.ui.common import card_shape, md, shaped, templates, text_repos
+from shiftlead.ui.inbox import inbox_sections
+
+pytestmark = pytest.mark.unit
+
+ROWS = [
+    ("shiftlead", "shiftlead/shiftlead", "github", "https://github.com/ShiftLead/shiftlead"),
+    ("tools", "grp/sub/tools", "gitlab", "https://gitlab.com/grp/sub/tools"),
+    ("twin", "a/twin", "github", "https://github.com/a/twin"),
+    ("twin", "b/twin", "github", "https://github.com/b/twin"),
+    ("local", None, "github", ""),
+    ("odd", "x/odd", "other", "https://example.org/x/odd"),
+]
+
+
+@pytest.fixture(autouse=True)
+def table():
+    held = r._forges
+    r.set_forges(ROWS)
+    yield
+    r.set_forges(held)
+
+
+def links(text: str, repo: str = "shiftlead") -> list[tuple[str, str]]:
+    """`(ref, href)` of each reference drawn, which is the set `references` reads."""
+    html = r.render(text, repo=repo)
+    drawn = re.findall(r'<a class="reflink" href="([^"]*)"[^>]*>(.*?)</a>', html)
+    got = r.references(text, repo)
+    assert [d[1] for d in drawn] == [g[0] for g in got], html
+    return [(g[1], d[0]) for g, d in zip(got, drawn, strict=True)]
+
+
+def refs(text: str, repo: str = "shiftlead") -> list[str]:
+    return [ref for ref, _ in links(text, repo)]
+
+
+def test_each_form_and_its_target():
+    pull = "https://github.com/ShiftLead/shiftlead/pull/5003"
+    assert links("TD-2073 and #5003") == [
+        ("shiftlead#TD-2073", "/queue#shiftlead%23TD-2073"),
+        ("shiftlead#5003", pull),
+    ]
+    assert links("shiftlead#5003 ShiftLead/shiftlead#5003") == [("shiftlead#5003", pull)] * 2
+    assert links("tools#TD-5")[0] == ("tools#TD-005", "/queue#tools%23TD-005")
+    gl = "https://gitlab.com/grp/sub/tools/-/"
+    assert links("!12 #7", "tools") == [("tools!12", gl + "merge_requests/12"), ("tools#7", gl + "issues/7")]
+    assert links("grp/sub/tools!3", "shiftlead") == [("tools!3", gl + "merge_requests/3")]
+
+
+def test_padding_and_case():
+    assert links("td-5 and TD-62") == [
+        ("shiftlead#TD-005", "/queue#shiftlead%23TD-005"),
+        ("shiftlead#TD-062", "/queue#shiftlead%23TD-062"),
+    ]
+    assert ">td-5</a>" in r.render("td-5", repo="shiftlead")
+
+
+@pytest.mark.parametrize(
+    "text,want",
+    [
+        ("TD-2427/TD-2428", ["shiftlead#TD-2427", "shiftlead#TD-2428"]),
+        ("#5/#6", ["shiftlead#5", "shiftlead#6"]),
+        ("docs/ledger/TD-2418", []),
+        ("docs/TD-1/TD-2", []),
+        ("TD-2427–TD-2430", ["shiftlead#TD-2427", "shiftlead#TD-2430"]),
+        ("“TD-2073”", ["shiftlead#TD-2073"]),
+        ("TD-2418.md", []),
+        ("#5.2", []),
+        ("TD-2418.", ["shiftlead#TD-2418"]),
+        ("/repo/shiftlead#TD-5", []),
+        ("foo.#5", []),
+        ("x-shiftlead#5", []),
+        ("TD-12a abc#5 #5x", []),
+        ("#TD-5", []),
+        ("!4", []),  # no `!n` on GitHub
+        ("**#4** *TD-4*", ["shiftlead#4", "shiftlead#TD-004"]),
+        ("(TD-4), [TD-5]", ["shiftlead#TD-004", "shiftlead#TD-005"]),
+        ("- #1\n- TD-2\n\n1. #3\n   and #4", ["shiftlead#1", "shiftlead#TD-002", "shiftlead#3", "shiftlead#4"]),
+        ("m-0123456789ab", []),
+    ],
+)
+def test_edges(text, want):
+    assert refs(text) == want
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "`TD-5 #6`",
+        "```\nTD-5 #6\n```",
+        "```\nTD-5 #6",
+        "[TD-5 #6](https://example.com/x)",
+        "[x](docs/TD-5#6)",
+        "see https://github.com/a/b/issues#6 and http://x.io/TD-5.",
+        "nowhere#5 nowhere#TD-5 twin#5 twin#TD-5 odd#5 local#5",
+    ],
+)
+def test_what_stays_characters(text):
+    assert refs(text) == []
+
+
+def test_a_repo_with_no_web_and_text_with_no_repo():
+    assert refs("#5 TD-5", "local") == ["local#TD-005"]
+    assert refs("#5 TD-5", "nowhere") == ["nowhere#TD-005"]
+    assert links("#5 TD-5", "") == [("TD-005", "/queue#TD-005")]
+    assert refs("after https://x.io/a). TD-5") == ["shiftlead#TD-005"]
+
+
+def test_the_link_is_a_class_of_its_own_with_a_hover_and_no_host():
+    html = r.render("TD-2073, #5003, tools!12, tools#TD-1", repo="shiftlead")
+    assert 'title="TD-2073 on the Queue"' in html
+    assert 'title="shiftlead #5003 on github.com — pull request or issue"' in html
+    assert 'title="tools !12 on gitlab.com — merge request"' in html
+    assert 'title="tools#TD-001 on the Queue"' in html
+    assert 'rel="noopener noreferrer"' in html and "lhost" not in html and 'class="ref"' not in html
+
+
+def test_repo_none_reads_nothing_and_links_off_draws_characters():
+    assert "<a" not in r.render("TD-1 #2") and "<a" not in r.inline("TD-1 #2")
+    assert "<a" not in r.render("TD-1 #2", links=False, repo="shiftlead")
+    assert "<a" not in str(md("TD-1 #2")) and "<a" not in str(shaped("TD-1")["lead"])
+    assert "reflink" in str(md("TD-1", repo="shiftlead", inline=True))
+
+
+def test_the_origin_rule_is_unchanged_for_a_typed_link():
+    origin = "http://kmaster:8765"
+    assert "<a" not in r.render(f"[TD-1]({origin}/queue#TD-1)", origin, repo="shiftlead")
+
+
+def test_the_cache_is_cleared_only_when_the_rows_differ():
+    r.references.cache_clear()
+    r.render("#1", repo="shiftlead")
+    r.set_forges(ROWS)
+    assert r.render.cache_info().currsize >= 1
+    r.set_forges(ROWS[:1])
+    assert r.render.cache_info().currsize == 0 and r.references.cache_info().currsize == 0
+
+
+@pytest.mark.parametrize(
+    "lead", ["x" * 296 + " TD-5555", "y " * 148 + "shiftlead#1234 and more", "z" * 297 + "TD-12ab"]
+)
+def test_fold_never_changes_what_is_read(lead):
+    text = lead + " tail " * 10
+    a, b = r.fold(text)
+    assert b
+    assert refs(a) + refs(b) == refs(text)
+
+
+def test_the_forge_rows_from_a_repos_reading():
+    got = forge_rows(
+        {
+            "/r/a": {"name": "a", "remote": "git@github.com:Own/A.git"},
+            "/r/b": {"root": "/r/b", "remote": "ssh://git@gitlab.com/g/b.git"},
+            "/r/c": {"name": "c"},
+        }
+    )
+    assert got == [
+        ("a", "own/a", "github", "https://github.com/Own/A"),
+        ("b", "g/b", "gitlab", ""),
+        ("c", None, "github", ""),
+    ]
+
+
+def _mail(mid, **kw):
+    return {
+        "id": mid,
+        "kind": "note",
+        "from": "s1",
+        "to": ["person"],
+        "text": "TD-9",
+        "at": "2026-12-01T00:00:00Z",
+        **kw,
+    }
+
+
+def test_every_mail_entry_is_stamped_with_its_repo():
+    fleet = [{"id": "s1", "repo": "/src/shiftlead"}]
+    entries = [_mail("m-1"), _mail("m-2", **{"from": "system"}), _mail("m-3", repo="tools")]
+    text_repos(entries, fleet, {"shiftlead": "/src/shiftlead"})
+    assert [e["text_repo"] for e in entries] == ["shiftlead", "", "tools"]
+    # the sections stamp it too, with no Queue cards
+    got = inbox_sections([_mail("m-4")], fleet=fleet, roots={"shiftlead": "/src/shiftlead"})
+    assert [e["text_repo"] for rows in got.values() if isinstance(rows, list) for e in rows] == ["shiftlead"]
+
+
+def test_the_rows_draw_their_texts_references_and_keep_their_own_links():
+    e = _mail("m-1", text="Merge #12 for TD-9?\n\nSee `#13`.", kind="ask", text_repo="shiftlead", pr=None)
+    row = templates.get_template("fold_body.html").render(kind="mail", e={**e, "text": "x\n\nTD-7"}, origin="")
+    assert 'href="/queue#shiftlead%23TD-007"' in row
+    page = templates.get_template("inbox_rows.html").render(rows=[e], section="needs", origin="")
+    assert page.count('class="reflink"') == 2 and 'class="ref"' in page
+    assert 'class="ref" title="s1"' in page or "s1" in page
+    shaped_card = card_shape(e, "", repo="shiftlead")
+    assert "reflink" in str(shaped_card["sentence"])
+
+
+def test_a_board_and_a_ledger_rows_words_link_and_titles_do_not():
+    body = templates.get_template("fold_body.html")
+    board = {"id": "board:x:1", "repo_name": "shiftlead", "rest": "see #5", "detail": "TD-5", "replies": []}
+    got = body.render(kind="board", e=board, origin="")
+    assert got.count('class="reflink"') == 2
+    ledger = {"name": "shiftlead", "detail": "after #5"}
+    assert 'class="reflink"' in body.render(kind="ledger", e=ledger, origin="")

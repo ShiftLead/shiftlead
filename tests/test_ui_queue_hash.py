@@ -71,12 +71,15 @@ def _show() -> str:
 def test_the_hash_rings_what_it_opens_then_falls_back_in_order():
     show = _show()
     # an open card or row first, ringed (the ring new with TD-1762), the picks hiding it dropped
-    assert "const el = onCard(id);" in show
-    assert 'if (!hidden(el, "", () => { const x = onCard(id); if (x) reveal(x, true); })) reveal(el, true);' in show
+    assert "const el = onCardQualified(id);" in show
+    assert (
+        'if (!hidden(el, "", () => { const x = onCardQualified(id); if (x) reveal(x, true); })) reveal(el, true);'
+        in show
+    )
     # then the completed line, then the one read
-    assert show.index("onCard(id)") < show.index("lineFor(lists, id)") < show.index("findHash(id)")
+    assert show.index("onCardQualified(id)") < show.index("lineFor(lists, id)") < show.index("findHash(id)")
     # a loose id is matched whole and, finding none, ends on the plain /queue: no archive ask
-    loose = show[show.index('id.startsWith("loose:")') : show.index("const el = onCard(id);")]
+    loose = show[show.index('id.startsWith("loose:")') : show.index("const el = onCardQualified(id);")]
     assert 'data-card="${CSS.escape(id)}"' in loose and "location.pathname + location.search" in loose
     assert "findHash" not in loose and "return;" in loose
 
@@ -109,3 +112,38 @@ def test_the_hash_reads_the_queue_once_per_address_with_the_picks_untouched():
     assert find.index("if (notes.has(id))") < find.index("if (asked.has(id)) return;")
     assert "notes.set(id, n.cloneNode(true));" in find and "{ asked.delete(id); return; }" in find
     assert "lists.before(note)" in js
+
+
+QUALIFIED = """
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[2], "utf8");
+const s = src.indexOf("    function onCardQualified(id) {"), e = src.indexOf("\\n    }\\n", s);
+const rows = {"TD-5": {id: "TD-5", dataset: {qid: "other#TD-5"}}, "other#TD-5": null};
+const own = {id: "", dataset: {card: "s#TD-6"}};  // a ticket card holding the entry as data: matched whole already
+const onCard = (id) => (id.endsWith("TD-6") ? own : rows[id.replace(/^.*#/, "")] || null);
+eval(src.slice(s, e + 7));
+console.log(JSON.stringify([
+  !!onCardQualified("other#TD-5"), !!onCardQualified("s#TD-5"), !!onCardQualified("TD-5"),
+  !!onCardQualified("s#TD-6"), !!onCardQualified("s#TD-7"),
+]));
+"""
+
+
+def test_a_qualified_id_takes_a_bare_tail_match_only_where_its_qid_is_it(tmp_path):
+    # §4.10 *A reference is drawn as a link* (TD-2428): another repo's same number is never taken for this one's
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
+    probe = tmp_path / "qualified_probe.js"
+    probe.write_text(QUALIFIED)
+    out = subprocess.run([node, str(probe), str(JS)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    assert json.loads(out.stdout.strip().splitlines()[-1]) == [True, False, True, True, False]
+
+
+def test_a_reference_press_on_the_queue_pushes_the_address_and_shows_it():
+    js = JS.read_text()
+    at = js.index('e.target.closest(\'a.reflink[href^="/queue#"]\')')
+    press = js[at : js.index("return;", at)]
+    assert "e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1" in press
+    assert "history.pushState(" in press and "showHash();" in press
