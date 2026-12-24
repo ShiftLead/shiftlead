@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3270",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
  "entered_at": "2026-12-24T23:21:18Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -919,6 +924,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T23:21:18Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 002cae5e. Ready: nothing build-changing. The code names and lists the design rests on that I checked exist and read as it says (the director seat is told by its home-owned seat mark, so a sandbox's create cannot pose as it; TD-3880, which lifts the not-finished refusal, waits on TD-3886 and TD-3943). Three minors of my own, beside the second read's three, which I do not count again. 1. minor: \u00a74.4a A precheck on the node says what merges is still decided by the flow's review and the merge check. That holds only where the forge enforces it: the sandbox's token, swapped in on github.com and api.github.com, can push or merge by the API if it has that right, and it writes the status the merge check reads. Say so there or under 'What stays' (branch protection, or a token that cannot merge). 2. minor: \u00a74.4a What it takes caps the sandboxes at half the home's memory as 'the half scale.live leaves'. That half is left only by scale.live's default; a set value (settings.live_cap) may leave less, or none. 3. minor: Its git is given no command by the repo, third test, refuses a command with 'a word that is a relative path'. Git runs such a command at the tree's top, so a bare 'sh wrapper.sh' in the person's config names a tracked file, while TD-3886 lets 'gh auth git-credential' words through. Say, as the secrets rule does, that any word naming a file of the tree counts.",
+   "by": "ao-shiftlead-fact-check-td-3270",
+   "to": "merge",
+   "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T23:21:35Z",
+    "ended": "2026-12-24T23:25:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3080292,
+      "cache_write": 163498,
+      "input": 50,
+      "output": 21389,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.176
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T23:25:22Z"
   }
  ],
  "intent": null,
@@ -966,6 +1012,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
