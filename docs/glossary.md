@@ -169,7 +169,7 @@ not mix:
   end-of-rounds item lists in `Parts:`, carrying the same `decision (paul)` hold as the design. It reads *waits on TD-n's
   question* and asks nothing of its own; the design's **Go now — build …** lifts it with the design (design §4.4
   *A design's question is asked once, on the design*, TD-2021). In a moved repo it is a part the design's `Covers` names
-  (design §4.4b; *designed, not built*, TD-3594). — *proposed* 2026-11-19.
+  (design §4.4b; *designed, not built*, TD-3507). — *proposed* 2026-11-19.
 - **answer bar** — the row of controls a question on the Queue and a card's page ends in: the item's answers, **Something else…**, **Start session**, then **Details** (on the Queue); its other controls are in **⋯**. An item that is no question keeps its own buttons (design §4.5 screen 12 *The ticket card*, TD-1832). *Not:* the Queue's **bar**, the Refresh bar at the page's top. — *proposed* 2026-11-14.
 - **press line** — the one sentence above an item's answer bar saying what became of the person's press that did not finish: still with a session, could not be done, or refused (design §4.5 screen 12 *A press is never left stranded*, TD-1832). *Not:* an outcome, which is the seat's report (§4.10) and which the press line quotes. — *proposed* 2026-11-14.
 - **left behind** — of a process: still running after the ShiftLead session or scratch home that started it has gone, by the rules of design §4.6 *Told what finished sessions left running*. ShiftLead names such a process to the person and never stops it. — *proposed* 2026-11-23 (TD-2127).
@@ -407,13 +407,13 @@ not mix:
   In the ledger's file and the code it is the *prefix*. *Not:* project key, code. — **decided** 2026-12-21 (Paul,
   TD-3506; designed, not built).
 - **step (`step (<person>)`)** — a gate on a ledger entry: something the person has to do before the entry goes on, or,
-  as its **last step**, before it is finished (design §4.4b; *designed, not built*, TD-3594). *Yours* on a screen.
+  as its **last step**, before it is finished (design §4.4b; *designed, not built*, TD-3507). *Yours* on a screen.
   *Not:* a stage, or a question, which is `decision (<person>)`. — *proposed* 2026-12-22.
 - **note** (of the board) — in a moved repo, the one kind of thing a board holds: what the person may want to know,
-  with nothing to do and no number (design §4.4b; *designed, not built*, TD-3594). — **decided** 2026-12-21 (Paul).
+  with nothing to do and no number (design §4.4b; *designed, not built*, TD-3507). — **decided** 2026-12-21 (Paul).
 - **Not yet** — of an entry's question or step, in a moved repo: the person puts it off, for 30 days or to a day they
   pick. It stays on its card, reads *you said not yet, asks again <date>*, can be answered at any time, and needs them
-  again on that day; its state is `waiting` (design §4.4b; *designed, not built*, TD-3594). *Not:* a **snooze**, which
+  again on that day; its state is `waiting` (design §4.4b; *designed, not built*, TD-3507). *Not:* a **snooze**, which
   is an Inbox row's, or hidden. — **decided** 2026-12-23 (Paul).
 - **moved repo** — one whose ledger declares `Ledgerboard: 4`, so what needs the person is on its entries alone
   (design §4.4b *How a repo moves*; *designed, not built*, TD-3601). — *proposed* 2026-12-22.
