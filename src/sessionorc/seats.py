@@ -73,7 +73,9 @@ WEIGHTS: dict[str, Any] = {
     "claude-haiku-4-5": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 2},
     # Google's, read 2026-12-23: a model id carries its version before its family, so no row covers a family
     "gemini-3.1-pro": {"input": 2, "output": 12, "cache_read": 0.2},
+    "gemini-3-pro": {"input": 2, "output": 12, "cache_read": 0.2},
     "gemini-3.8-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
+    "gemini-3.7-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
     "gemini-3.6-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
     "gemini-3.5-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
     "gemini-3-flash": {"input": 0.5, "output": 3, "cache_read": 0.05},

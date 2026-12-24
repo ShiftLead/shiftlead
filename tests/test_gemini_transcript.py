@@ -345,12 +345,19 @@ def test_a_calls_status_word_marks_it_failed(tmp_path):
 
 # -- weights (TD-3616) ----------------------------------------------------------------------------------
 
-# the model ids each of the adapter's families stands for: those Gemini CLI 0.66.0 names and Google still serves
-# or routes (ai.google.dev's pricing and deprecations pages, read 2026-12-23)
+# the model ids each of the adapter's families stands for: each one Google serves or routes to another model
+# (ai.google.dev's pricing and deprecations pages, read 2026-12-24), whether or not Gemini CLI 0.66.0 names it; and
+# `gemini-3-pro-preview`, which 0.66.0 asks for and Google's changelog of 2026-03-09 points at 3.1 Pro
 FAMILY_MODELS = {
-    "pro": ("gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools", "gemini-2.5-pro"),
+    "pro": (
+        "gemini-3.1-pro-preview",
+        "gemini-3.1-pro-preview-customtools",
+        "gemini-3-pro-preview",
+        "gemini-2.5-pro",
+    ),
     "flash": (
         "gemini-3.8-flash",
+        "gemini-3.7-flash",
         "gemini-3.6-flash",
         "gemini-3.5-flash",
         "gemini-3-flash-preview",
