@@ -139,6 +139,15 @@ def _resolve(repo: str) -> Forge | None:
     return None if hit is None else rows[hit]
 
 
+def pr_ref(repo: str, n: int) -> str:
+    """A pull request's number as a ref of `repo`: `<repo>!n` on GitLab, else `<repo>#n`; "" with no repo."""
+    if not repo:
+        return ""
+    f = _resolve(repo)
+    shape = SHAPES.get(f.forge) if f else None
+    return f"{f.name if f else repo}{shape.pull_mark if shape else '#'}{n}"
+
+
 class _Ref(NamedTuple):
     start: int
     end: int

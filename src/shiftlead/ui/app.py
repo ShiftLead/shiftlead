@@ -8358,6 +8358,8 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # fragment (§4.5 screen 12 *The card's page*)
         on_card = bool(re.fullmatch(r"/card/[^/?#\\\s]+", back))
         back = back if back.startswith("?") or on_queue or on_card else ""
+        # a message no card of the Queue holds has no place to land on: `held=0` (TD-2429)
+        fragment = "" if request.query_params.get("held") == "0" else f"#{mid}"
         ctx: dict[str, Any] = {
             "host": host_name(),
             "active": "Inbox",
@@ -8367,7 +8369,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "mid": mid,
             "back_url": f"{back}?{urlencode({'item': mid})}"
             if on_card
-            else f"{back}#{mid}"
+            else f"{back}{fragment}"
             if on_queue
             else f"/inbox{back}#{mid}",
             "origin": page_origin(request),

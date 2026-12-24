@@ -1,7 +1,9 @@
-"""The Queue's find over each card's page (design §4.5 screen 12 *Filters*: *The find reads the card's page too*, §4.5a
-*Queue page: filters, find*; TD-3498, built by TD-3760): each card's words by place, in the page's order, and which
-cards and completed lines hold every word typed. Ids and titles stay the browser's (`queue._find_text`); this only
-adds. Pure but for a synopsis read, which is kept: run off the event loop."""
+"""The Queue's find over each card's page (design §4.5 screen 12 *Filters*: *The find reads the card's page too*,
+§4.5a *Queue page: filters, find*; TD-3498, built by TD-3760): each card's words by place, in the page's order, and
+which cards and completed lines hold every word typed. Ids and titles stay the browser's (`queue._find_text`); this
+only adds. An id word (`findrule`) is read from each place's refs, made of its words as `ui.render.references` reads
+them and of what a row names beside its words (§4.5 screen 12 *A reference finds the cards that name it*, TD-2429).
+Pure but for a synopsis read, which is kept: run off the event loop."""
 
 from __future__ import annotations
 
@@ -10,11 +12,22 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from sessionorc import entryid
-from sessionorc.queue import refs as _refs
-from shiftlead.ui import cardpage, ticket
+from shiftlead.ui import cardpage, findrule, ticket
+from shiftlead.ui import render as rendermod
 from shiftlead.ui.common import state_words
-from shiftlead.ui.inbox import _FIND_EDGE, ASKED, CONTEXT, FULL, OTHERS, QUESTION, drawn_text, row_places
+from shiftlead.ui.inbox import (
+    ASKED,
+    CONTEXT,
+    FULL,
+    OTHERS,
+    QUESTION,
+    drawn_text,
+    pr_refs,
+    row_refs,
+    row_repo,
+    row_words,
+    text_refs,
+)
 from shiftlead.ui.queue import _find_word, _finds, acted_on
 
 CARD, SYNOPSIS, NOTES, DONE, ENTRY = "card", "synopsis", "notes", "done", "entry:"
@@ -31,16 +44,21 @@ LABEL = {
 }
 SNIPPET = 90
 
-Place = tuple[str, str, str, str]  # (place, line, searched, the repo a bare id in it is of)
+Place = tuple[str, str, str, frozenset[str]]  # (place, line, searched, its refs, lower-cased)
+
+
+def _place(place: str, line: str, searched: str, repo: str, src: str | None = None, *more: str) -> Place:
+    """A place whose refs are those of `src` (its searched words where it has no other) read with `repo`, and `more`."""
+    return place, line, searched, frozenset([*text_refs(searched if src is None else src, repo), *more])
 
 
 @functools.lru_cache(maxsize=256)
-def _synopsis_words(root: str, sha: str, path: str, pr: str) -> tuple[str, ...]:
-    """A synopsis's sections as drawn, one string each, kept: a commit's file never changes."""
+def _synopsis_words(root: str, sha: str, path: str, pr: str) -> tuple[tuple[str, str], ...]:
+    """A synopsis's sections, each `(as drawn, its markdown)`, kept: a commit's file never changes."""
     got = cardpage.synopsis({"root": root, "sha": sha, "path": path, "pr": pr})
     if not got:
         return ()
-    return tuple(" ".join(f"{h} {drawn_text(str(body))}".split()) for h, body in got["sections"])
+    return tuple((" ".join(f"{h} {drawn_text(str(body))}".split()), f"{h}\n{body}") for h, body in got["sections"])
 
 
 def _strip_word(state: str) -> str:
@@ -59,36 +77,38 @@ def _strip_word(state: str) -> str:
     return " ".join(re.findall(r"#\d+|![0-9]+", state))
 
 
-def _own_words(c: Mapping[str, Any]) -> list[tuple[str, str]]:
-    """What a card's block, *Under way* line and the line after its priority name, `(line, searched)`, and who passed it
-    over and why, and *Last said*'s words (§4.5 screen 12's first table)."""
-    out: list[tuple[str, str]] = []
+def _own_words(c: Mapping[str, Any]) -> list[tuple[str, str, str]]:
+    """What a card's block, *Under way* line and the line after its priority name, `(line, searched, repo)` (`repo` ""
+    for the card's), and who passed it over and why, and *Last said*'s words (§4.5 screen 12's first table)."""
+    out: list[tuple[str, str, str]] = []
     block = ticket.block(c)
     css, lines = block["css"], block["lines"]
     wait = c.get("wait") or {}
     if css == "waiting" and str(wait.get("phrase") or "").startswith("waits until "):
-        out.append((str(block["word"]), str(block["word"])))
+        out.append((str(block["word"]), str(block["word"]), ""))
     for ln in lines:
         text = str(ln.get("text") or "")
         if css in ("with", "working", "limited", "review") or (css == "waiting" and ln.get("href")):
-            out.append((text, text.removeprefix("in ")))
+            out.append((text, text.removeprefix("in "), ""))
         elif css == "waiting":
-            out.append((text, _wait_names(text)))
+            out.append((text, _wait_names(text), ""))
     if one := (ticket.under_way(c, block["read"]) or {}).get("one"):
         word = str(one.get("word") or "")
-        out.append((f"Under way: {one['show']}, {word}", f"{one['show']} {_strip_word(word)}"))
+        out.append((f"Under way: {one['show']}, {word}", f"{one['show']} {_strip_word(word)}", ""))
     if rest := ticket.rest_waits(c):
         if m := re.match(r"Merged in (#\d+)$", rest):
-            out.append((rest, m.group(1)))
+            out.append((rest, m.group(1), ""))
         else:
-            out.append((rest, _wait_names(re.sub(r"^(It|The rest) (is )?", "", rest))))
+            out.append((rest, _wait_names(re.sub(r"^(It|The rest) (is )?", "", rest)), ""))
     for f in c.get("passed_over") or ():
         why = str(f.get("why") or "")
-        out.append((f"Passed over by {f.get('name')}: {why}", f"{f.get('name')} {why}"))
+        # a session's words, read with the repo of the entry that worker holds
+        holds = str(f.get("holding") or "").rpartition("#")[0]
+        out.append((f"Passed over by {f.get('name')}: {why}", f"{f.get('name')} {why}", holds))
     h = c.get("stalled_holder")
     doing = h.get("doing") if c.get("status") == "stalled" and isinstance(h, Mapping) else None
     if isinstance(doing, Mapping) and (text := " ".join(str(doing.get("text") or "").split())):
-        out.append((f"Last said: {text}", text))
+        out.append((f"Last said: {text}", text, ""))
     return out
 
 
@@ -127,40 +147,73 @@ def _row_of(m: Mapping[str, Any]) -> dict[str, Any]:
     return row
 
 
+def _item_places(m: Mapping[str, Any], repo: str, step: bool, note: bool) -> list[Place]:
+    """One item's places: its row's words (`inbox.row_words`), every one *the notes* on a note, and the refs no place
+    reads: its own id, its `pr` and any other the card draws nothing of, which say nothing, or on a note its subject."""
+    row = _row_of(m)
+    row.setdefault("repo", str(m.get("repo") or repo))
+    own_repo = row_repo(row)
+    pr = pr_refs(row, own_repo)
+    out: list[Place] = []
+    for place, line, searched, src in row_words(row, str(m.get("section") or ""), step):
+        # a mail item's `pr` is its kind line's, so *who asked*'s, spelled as its forge spells it
+        more = pr if line == f"#{row.get('pr')}" else ()
+        out.append(_place(NOTES if note else place, line, searched, own_repo, src, *more))
+    read = {r for p in out for r in p[3]}
+    if rest := [r for r in row_refs(row, str(m.get("section") or "")) if r not in read]:
+        subject = str(row.get("subject") or m.get("subject") or row.get("text") or "") if note else ""
+        out.append((NOTES if note else QUESTION, subject, "", frozenset(rest)))
+    return out
+
+
+def _row_places(r: Mapping[str, Any], card_repo: str, top: bool) -> list[Place]:
+    """A card's header or one of its page's rows: its title, its state word, each *after TD-n*, and its `pr`."""
+    show, state = str(r.get("show") or r.get("qid") or ""), state_words(r.get("state"))  # as drawn
+    repo = str(r.get("repo") or card_repo)
+    place = ENTRY + show
+    title = str(r.get("title") or "")
+    out = [_place(CARD if top else place, title, "", repo, title)]
+    if searched := _strip_word(state):
+        out.append(_place(place, state, searched, repo))
+    for a in r.get("afters") or ():
+        out.append(_place(place, f"after {a}", str(a), repo))
+    if pr := pr_refs(r, repo):
+        out.append((place, f"#{r.get('pr')}", "", frozenset(pr)))
+    return out
+
+
 def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
     """A card's words by place, in the page's order. `step`: a grouped step's line, which draws no consequence and no
     second sentence (`inbox.row_places`)."""
     top = c.get("top") or {}
     repo = str(top.get("repo") or "")
-    own: list[Place] = [(CARD, line, s, repo) for line, s in _own_words(c)]
+    own = [_place(CARD, line, s, r or repo) for line, s, r in _own_words(c)]
+    if phrase := str((c.get("wait") or {}).get("phrase") or ""):
+        own.append(_place(CARD, phrase, "", repo, _wait_names(phrase)))
+    if str(c.get("group") or "") == "loose":  # its head is the ref it was made for
+        own.append(_place(CARD, str(top.get("show") or ""), "", repo, None, str(top.get("qid") or "").lower()))
     by: dict[str, list[Place]] = {}
     drawn, notes = _items(c)
     syns: list[Place] = []
     for m in drawn:
         row, item_repo = _row_of(m), str(m.get("repo") or repo)
-        for place, line, searched in row_places(row, str(m.get("section") or ""), step):
-            by.setdefault(place, []).append((place, line, searched, item_repo))
+        for p in _item_places(m, repo, step, False):
+            by.setdefault(p[0], []).append(p)
         if isinstance(src := m.get("synopsis_src") or row.get("synopsis_src"), Mapping):
             pr = str(src.get("pr") or "")
             key = (str(src.get("root") or ""), str(src.get("sha") or ""), str(src.get("path") or ""), pr)
-            for text in _synopsis_words(*key):
-                syns.append((SYNOPSIS, text, text, item_repo))
+            for text, raw in _synopsis_words(*key):
+                syns.append(_place(SYNOPSIS, text, text, item_repo, raw))
             if pr:
-                syns.append((SYNOPSIS, f"Design PR #{pr}", f"#{pr}", item_repo))
-    entries: list[Place] = []
+                number = rendermod.pr_ref(item_repo, int(pr)).lower() if pr.isdigit() else ""
+                syns.append(_place(SYNOPSIS, f"Design PR #{pr}", f"#{pr}", item_repo, None, *filter(None, [number])))
+    entries = _row_places(top, repo, True) if top else []
     rows = ticket.page_rows(c)
     for r in [*rows["open"], *rows["done"]]:
-        show, state = str(r.get("show") or r.get("qid") or ""), state_words(r.get("state"))  # as drawn
-        erepo = str(r.get("repo") or repo)
-        place = ENTRY + show
-        if searched := _strip_word(state):
-            entries.append((place, state, searched, erepo))
-        for a in r.get("afters") or ():
-            entries.append((place, f"after {a}", str(a), erepo))
+        entries += _row_places(r, repo, False)
     for m in notes:
-        row, item_repo = _row_of(m), str(m.get("repo") or repo)
-        for _, line, searched in row_places(row, str(m.get("section") or "")):
-            by.setdefault(NOTES, []).append((NOTES, line, searched, item_repo))
+        for p in _item_places(m, repo, False, True):
+            by.setdefault(NOTES, []).append(p)
     return [
         *own,
         *by.get(QUESTION, []),
@@ -175,34 +228,28 @@ def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
 
 
 def line_places(ln: Mapping[str, Any]) -> list[Place]:
-    """A completed line's one place, *what was done*: each entry's `Resolved:` text, its `#n` and who closed it."""
+    """A completed line's words: its title and *on TD-n's card*, which the line draws, and its one place beside them,
+    *what was done*: each entry's title, `Resolved:` text, `#n` and who closed it."""
     repo = str(ln.get("repo") or "")
-    out: list[Place] = []
+    out: list[Place] = [_place(CARD, str(ln.get(k) or ""), "", repo, str(ln.get(k) or "")) for k in ("title", "on")]
     for e in ln.get("entries") or ():
+        if e.get("title"):
+            out.append(_place(DONE, str(e["title"]), "", repo, str(e["title"])))
         if e.get("resolved"):
-            out.append((DONE, str(e["resolved"]), str(e["resolved"]), repo))
+            out.append(_place(DONE, str(e["resolved"]), str(e["resolved"]), repo))
         if e.get("pr"):
-            out.append((DONE, f"#{e['pr']}", f"#{e['pr']}", repo))
+            out.append(_place(DONE, f"#{e['pr']}", f"#{e['pr']}", repo, None, *pr_refs(e, repo)))
         for part in e.get("who") or ():
             text = "".join(str(s.get("t") or "") for s in part)
-            out.append((DONE, text, re.sub(r"^closed by ", "", text), repo))
+            out.append(_place(DONE, text, re.sub(r"^closed by ", "", text), repo))
     return out
 
 
-def _is_id(w: str) -> bool:
-    return bool(entryid.FIND_RE.fullmatch(w))
-
-
 def _in_place(w: str, p: Place) -> bool:
-    searched, repo = p[2], p[3]
-    if not _is_id(w):
-        return w in searched.lower()
-    found = {r.lower() for r in _refs(searched)}
-    if repo:
-        found |= {f"{repo}#{r}".lower() for r in found if "#" not in r}
-    if any(t.strip(_FIND_EDGE).lower() == w for t in searched.split()):
-        return True
-    return w in found or ("#" not in w and any(r.endswith("#" + w) for r in found))
+    """A word in a place: an id word among its refs, any other in its searched words."""
+    if findrule.is_id_word(w):
+        return findrule.in_refs(w, p[3])
+    return w in p[2].lower()
 
 
 def _snippet(line: str, w: str) -> str:
@@ -210,7 +257,7 @@ def _snippet(line: str, w: str) -> str:
     line = " ".join(line.split())
     if len(line) <= SNIPPET:
         return line
-    at = max(line.lower().find(w.rpartition("#")[2] if _is_id(w) else w), 0)
+    at = max(line.lower().find(re.split(r"[#!]", w)[-1] if findrule.is_id_word(w) else w), 0)
     start = max(0, min(at - 30, len(line) - SNIPPET))
     if start:
         cut = line.find(" ", start)

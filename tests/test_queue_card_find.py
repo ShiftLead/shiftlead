@@ -10,8 +10,17 @@ import pytest
 from fastapi.testclient import TestClient
 from test_ui_page_bytes import WAITING, _app
 
-from shiftlead.ui import cardfind, inbox, ticket
+from shiftlead.ui import cardfind, inbox, render, ticket
 from shiftlead.ui.queue import _find_word
+
+
+@pytest.fixture(autouse=True)
+def forge():
+    """The repo `r` as a GitHub checkout, so that its `#n` is a reference (§4.10)."""
+    held = render._forges
+    render.set_forges([("r", "e/r", "github", "https://github.com/e/r")])
+    yield
+    render.set_forges(held)
 
 
 def _places(e, section=""):
@@ -230,7 +239,7 @@ def test_a_rows_state_is_searched_for_what_it_names_and_not_for_its_own_wording(
 )  # fmt: skip
 def test_the_blocks_own_words_find_what_the_table_says(card, found, lost):
     card = {"id": "r#TD-1", "top": {"qid": "r#TD-1"}, **card}
-    text = " ".join(s for _, s in cardfind._own_words(card)).lower()
+    text = " ".join(s for _, s, _ in cardfind._own_words(card)).lower()
     for word in found:
         assert word in text, (word, text)
     for word in lost:
@@ -295,7 +304,7 @@ def test_the_matches_line_names_the_place_holding_the_most_words():
 
 
 def test_an_id_matches_whole_and_a_bare_one_a_qualified_one():
-    p = lambda s: [(cardfind.NOTES, s, s, "shiftlead")]  # noqa: E731
+    p = lambda s: [cardfind._place(cardfind.NOTES, s, s, "shiftlead")]  # noqa: E731
     assert cardfind.where([_find_word("TD-7")], "x", p("see td-007,")) is not None
     assert cardfind.where([_find_word("TD-7")], "x", p("see TD-70")) is None
     assert cardfind.where([_find_word("TD-7")], "x", p("see other#TD-7")) is not None
@@ -310,14 +319,14 @@ def test_the_snippet_is_at_most_90_characters_cut_between_words():
 
 def test_a_cards_own_words_search_only_what_they_name():
     up = {"group": "up_next", "status": "", "places": [{"n": 1, "repo": "shiftlead"}], "top": {"qid": "r#TD-1"}}
-    assert cardfind._own_words(up) == [] or all(s == "" for _, s in cardfind._own_words(up))
+    assert cardfind._own_words(up) == [] or all(s == "" for _, s, _ in cardfind._own_words(up))
     held = {
         "group": "in_progress",
         "top": {"qid": "r#TD-1", "state": "held by build-td-1", "holder": {"name": "build-td-1"}},
     }
-    assert [s for _, s in cardfind._own_words(held)] == ["build-td-1"]
+    assert [s for _, s, _ in cardfind._own_words(held)] == ["build-td-1"]
     waits = {"group": "waiting", "top": {"qid": "r#TD-1"}, "wait": {"phrase": "waits on the build is live"}}
-    assert any("the build is live" in s for _, s in cardfind._own_words(waits))
+    assert any("the build is live" in s for _, s, _ in cardfind._own_words(waits))
     assert cardfind._wait_names("blocked: TD-7 and TD-9 block each other") == "TD-7 TD-9"
     assert cardfind._wait_names("blocked: no lane takes it") == ""
 
