@@ -153,7 +153,7 @@ async def test_a_low_disk_is_told_in_gigabytes(agent, disk):
     "fs, free, said, starts",
     [
         ("ext4", 1.4, "1.4 GB free", "no new session starts"),
-        ("tmpfs", 3.16, "2% free", "no command starts"),
+        ("tmpfs", 3.2, "2% free", "no command starts"),
     ],
 )
 async def test_a_full_spell_speaks_of_its_pool(agent, disk, tmp_path, monkeypatch, fs, free, said, starts):
