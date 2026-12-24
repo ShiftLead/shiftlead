@@ -4258,7 +4258,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             (s for s in mine if not s.get("unattended") and (s in holders or beside_td(s.get("name"), e["id"]))),
             key=lambda s: str(s.get("id")),
         )
-        owner = str(e.get("owner") or "").lower() == ledger_mod.PERSON_OWNER
+        owner = ledger_mod.is_person_owner(e.get("owner"))
         # the labels and, beside each, what it leads to (§4.10 *The answers' split*, TD-913): a card draws both
         got = e.get("consequences") if isinstance(e.get("consequences"), list) else []
         pairs = [(str(a), str(got[i]) if i < len(got) else "") for i, a in enumerate(e.get("answers") or ())]
@@ -4659,6 +4659,8 @@ def _held_answered(
             "name": names.get(asker, asker),
             "kind": "board",
             "words": words,
+            "given": "" if who else said,
+            "road": "ledger" if line.get("entry_answer") else "board",  # which sentence it reads (TD-3496)
             "age": _board_age(got.get("closed_at"), now),
             "outcome": None,
             "until": str(got.get("until") or ""),
@@ -4680,6 +4682,10 @@ def _held_answered(
         "name": names.get(str(got.get("asker") or ""), str(got.get("asker") or "")),
         "kind": str(got.get("kind") or ""),
         "words": f"you answered \u201c{given}\u201d" if given else str(q.get("answer_how") or "you answered"),
+        "given": given,
+        # what else the person's press drew, for the reading to quote: typed words, or **Go with it**
+        "typed": "" if given else str(q.get("answer_words") or ""),
+        "go_with_it": q.get("closed_reason") == "go_with_it",
         "at": str(got.get("closed_at") or ""),
         "age": _age(got.get("closed_at"), now),
         # its `state` and, on a replied `blocked` one, the question row's own `replied_age` (`_blocked_words`): the

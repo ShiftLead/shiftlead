@@ -126,13 +126,11 @@ def test_the_page_matches_no_form_and_reads_the_filled_answer_back():
     block = JS[at : JS.index('if (action === "board_notright") {', at)]
     assert "foot: at.foot" in block and "if (res.decided) {" in block
     assert "answered(`decided: ${res.decided} · ${AO.today()}`);" in block and "AO.qcardOff(r, msgOf)" in block
-    assert (
-        'say("decided — written on the board", true);' in block and "AO.handOn(at.repo, at.head, res.decided)" in block
-    )
+    assert 'say("decided — written on the board", true);' in block and "AO.handSaid(res)" in block
     # a Hold… press hands nothing on; an empty fill is refused before anything is sent
     nr = JS[JS.index('if (action === "board_notright") {') :]
     nr = nr[: nr.index('if (action === "board_add") {')]
-    assert nr.index("if (!at.pair)") < nr.index("AO.handOn") and nr.index("AO.formFilled") < nr.index("pressed(said)")
+    assert nr.index("if (!at.pair)") < nr.index("AO.handSaid") and nr.index("AO.formFilled") < nr.index("pressed(said)")
     assert (
         'id="mailfoot"'
         in (pathlib.Path(__file__).resolve().parent.parent / "src/shiftlead/ui/templates/base.html").read_text()

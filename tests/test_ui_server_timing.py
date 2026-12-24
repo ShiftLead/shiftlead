@@ -672,7 +672,6 @@ def test_the_page_times_a_press_from_its_send_to_its_answer_drawn(tmp_path):
 UNTIMED_SENDS = {
     ("app.js", 'fetch(id === "person" ? `/api/person/${action}`'): "act: the handler's channel and `clock.sent`'s",
     ("app.js", 'fetch(url, { method: "POST", body: fd })'): "an Attach's upload: timed at the server alone",
-    ("app.js", 'fetch("/api/entry/hand"'): "handOn: a second write after the press's answer",
     ("app.js", "fetch(`/api/teams/${encodeURIComponent(team)}/start`"): "the handler's work_start, after `pressed`",
     ("app.js", 'fetch("/api/ledger/start"'): "the handler's ledger_start, after `pressed`",
     ("app.js", "fetch(`/api/sessions/${encodeURIComponent(id)}/paths`"): "a read: the paths a screen names",
@@ -704,9 +703,5 @@ def test_every_write_the_page_sends_is_timed_or_named_as_no_press():
         named.append(hits[0])
     assert sorted(set(named)) == sorted(UNTIMED_SENDS)  # nothing named that no longer sends
     js = (static / "app.js").read_text()
-    # the handler: a look's decided line is the press's answer, timed before its hand-on (a second write)
-    for hand in ("AO.handOn(at.repo, at.head, res.decided)", "AO.handOn(at.repo, at.head, answer)"):
-        before = js[: js.index(hand)]
-        assert "AO.pressDrawn(clock);" in before[before.rindex("answered(") :], hand
     tail = js[js.index("clock.refused = refusedOn; clock.moving = moving;") :]
     assert tail.index("AO.pressTimed(clock);") < tail.index("\n  });")  # in the handler's own `finally`

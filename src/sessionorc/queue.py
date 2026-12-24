@@ -832,7 +832,7 @@ def gate_pair(
         ledger_mod.decided_by(dict(e), PERSON)
         and str(e.get("ask") or "").strip()
         and not any(str(a).strip() for a in e.get("answers") or ())
-        and str(e.get("owner") or "").strip().lower() != PERSON
+        and not ledger_mod.is_person_owner(e.get("owner"))
         and not fact
         and not held
         and not builds
@@ -1094,7 +1094,7 @@ def lift_here(
     texts the holder is read on the line alone — a claim on its `board:<key>` or its live recorded session — never a
     claim on an entry it covers, which the press does not count there (§4.4 case (b), TD-3455). The caller clears it on
     a *with you*, an applying or an archived row."""
-    if not ledger_mod.decided_by(dict(member), PERSON) or str(member.get("owner") or "").lower() == PERSON:
+    if not ledger_mod.decided_by(dict(member), PERSON) or ledger_mod.is_person_owner(member.get("owner")):
         return False
     me = qid(str(member.get("repo") or ""), str(member.get("id") or ""))
     mine = [(ln, cov) for ln, cov in lines if me in cov]
@@ -1134,7 +1134,8 @@ def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list
                             "refs": [str(r) for r in it.get("refs") or () if refs(r)],
                             "parts": [str(p) for p in it.get("parts") or ()], "closed": None, "to": [],
                             "gate": lb._context_gate(str(it.get("context") or ""))[1],
-                            "at": int(it.get("at") or 0), "session": str(it.get("session") or "")})  # fmt: skip
+                            "at": int(it.get("at") or 0), "session": str(it.get("session") or ""),
+                            **({"entry_answer": True} if it.get("entry_answer") else {})})  # fmt: skip
             for c in b.get("carried") or ():
                 if not isinstance(c, Mapping) or not isinstance(c.get("decided"), Mapping):
                     continue
@@ -1145,7 +1146,8 @@ def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list
                             "refs": [str(r) for r in c.get("refs") or ()],
                             "parts": [str(p) for p in c.get("parts") or ()], "gate": c.get("gate"),
                             "closed": dict(c.get("closed") or {}), "to": [str(t) for t in c.get("to") or ()],
-                            "at": int(c.get("at") or 0), "session": ""})  # fmt: skip
+                            "at": int(c.get("at") or 0), "session": "",
+                            **({"entry_answer": True} if c.get("entry_answer") else {})})  # fmt: skip
     return out
 
 
@@ -1176,7 +1178,7 @@ def held_builds(
     person's own, and named in the `Context:` of no open undecided line of its own. [] for any other entry. `lines`
     is `_board_lines(boards)`, `asked` `_asked_lines(lines, linked)` and `newest` `_newest_lines(lines, linked)`, each
     passed by a caller that reads many designs (TD-3192, TD-3475)."""
-    if not ledger_mod.decided_by(dict(design), PERSON) or str(design.get("owner") or "").lower() == PERSON:
+    if not ledger_mod.decided_by(dict(design), PERSON) or ledger_mod.is_person_owner(design.get("owner")):
         return []
     repo = str(design.get("repo") or "")
     me = qid(repo, str(design.get("id") or ""))
@@ -1193,7 +1195,7 @@ def held_builds(
         e = entries.get(q or "")
         if e is None or q == me or q in out or parent_qid(e) != me:
             continue
-        if not ledger_mod.decided_by(dict(e), PERSON) or str(e.get("owner") or "").lower() == PERSON:
+        if not ledger_mod.decided_by(dict(e), PERSON) or ledger_mod.is_person_owner(e.get("owner")):
             continue
         if q in asked:
             continue  # covered by an open undecided line of its own: it reads its own hold
@@ -1411,6 +1413,8 @@ def board_hold(
         return None
     _, ln, covered = picked
     line = {"key": ln["key"], "open": ln["open"], "to": list(ln["to"]), "said": ln["said"]}
+    if ln.get("entry_answer"):  # the road the answer took, which the reading's sentence follows (TD-3496)
+        line["entry_answer"] = True
     if ln.get("delegate"):  # a delegated answer names its delegate and scope (ledgerboard v3.4, TD-1939)
         line.update(delegate=ln["delegate"], scope=ln.get("scope"))
     held = next((claims[q] for q in covered if q in claims), None)  # a covered member's holder, the member first
@@ -1424,7 +1428,7 @@ def board_hold(
         for t in ln["to"]:
             tq = _line_qid(t, ln["repo"], refs_open)
             e = entries.get(tq or "")
-            if e is None or tq in covered or str(e.get("owner") or "").lower() == PERSON:
+            if e is None or tq in covered or ledger_mod.is_person_owner(e.get("owner")):
                 continue
             if ledger_mod.decided_by(dict(e), PERSON):
                 continue
@@ -2431,7 +2435,7 @@ def has_fact(q: str, counted: Counted, entries: Mapping[str, Mapping[str, Any]])
     if counted.parts.get(q):  # `counted` holds gated members alone, so the gate needs no test of its own
         return True
     e = entries.get(q) or {}
-    return bool(counted.wide.get(q)) and str(e.get("owner") or "").lower() == PERSON
+    return bool(counted.wide.get(q)) and ledger_mod.is_person_owner(e.get("owner"))
 
 
 def early_line(q: str, counted: Counted, entries: Mapping[str, Mapping[str, Any]]) -> str:
@@ -2487,7 +2491,7 @@ def asked(
             fact[q] = list(counted.wide.get(q) or ())
             continue
         e = entries.get(q) or {}
-        if q in held or q in designs or str(e.get("owner") or "").lower() == PERSON:
+        if q in held or q in designs or ledger_mod.is_person_owner(e.get("owner")):
             continue
         if line := early_line(q, counted, entries):
             early[q] = line
@@ -2544,7 +2548,7 @@ def _state(
     in *stalled*'s place, its holder carrying the spell (§4.4 *A holder a full disk stops is not stalled*)."""
     # `Owner: paul` holds nothing (TD-1375): the gate is the need, and the Owner says it is the person's to do
     need = (
-        ("owner" if str(e.get("owner") or "").lower() == PERSON else "decision")
+        ("owner" if ledger_mod.is_person_owner(e.get("owner")) else "decision")
         if ledger_mod.decided_by(dict(e), PERSON)
         else None
     )
@@ -2779,7 +2783,7 @@ def _start(members: list[str], open_: Mapping[str, Mapping[str, Any]], keyed: Ma
     owned = [
         q
         for q in by_key
-        if str(open_[q].get("owner") or "").lower() == PERSON and ledger_mod.decided_by(dict(open_[q]), PERSON)
+        if ledger_mod.is_person_owner(open_[q].get("owner")) and ledger_mod.decided_by(dict(open_[q]), PERSON)
     ]
     if len(owned) == 1:
         return owned[0]

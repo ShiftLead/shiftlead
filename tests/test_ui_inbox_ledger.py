@@ -424,7 +424,18 @@ def test_a_repos_name_goes_with_its_last_row_and_the_poll_puts_later_back():
 
 
 def _start_world(
-    tmp_path, monkeypatch, *, fleet=(), team=True, entries=None, checks=None, refuse="", host="", queue=None, inbox=None
+    tmp_path,
+    monkeypatch,
+    *,
+    fleet=(),
+    team=True,
+    entries=None,
+    checks=None,
+    refuse="",
+    host="",
+    queue=None,
+    inbox=None,
+    owner="paul",
 ):
     """`test_ui_entry`'s repo, team and fake host agent, whose repo facts hold TD-9 (*ledger · yours*, a
     debt), TD-12 (*ledger · your decision*, a feature) and TD-20 (pickable: no longer for you); `queue` the
@@ -444,7 +455,7 @@ def _start_world(
         org.write_text(yaml.safe_dump(doc))
     root = str(repo.resolve())
     reading = {"name": "samscrape", "root": root, "ledger": {"entries": [
-        _e("TD-9", type="debt"),
+        _e("TD-9", owner=owner, type="debt"),
         _e("TD-12", owner="grinder", type="feature", blocked_by=["decision (paul)"]),
         _e("TD-20", page="pickable", owner="grinder"),
     ]}}  # fmt: skip
