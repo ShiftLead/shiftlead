@@ -242,6 +242,18 @@ def test_every_mail_entry_is_stamped_with_its_repo():
     assert [e["text_repo"] for rows in got.values() if isinstance(rows, list) for e in rows] == ["shiftlead"]
 
 
+def test_a_system_note_about_a_team_with_a_worktree_shell_links_the_teams_repo():
+    fleet = [
+        {"id": "s1", "repo": "/src/shiftlead", "team": "t"},
+        {"id": "sh", "dir": "/src/shiftlead/.claude/worktrees/td-2073", "team": "t", "state": "exited"},
+    ]
+    e = _mail("m-1", **{"from": "system"}, team="t")
+    text_repos([e], fleet, {"shiftlead": "/src/shiftlead"})
+    assert e["text_repo"] == "shiftlead"
+    page = templates.get_template("inbox_rows.html").render(rows=[e], section="needs", origin="")
+    assert 'href="/queue#shiftlead%23TD-009"' in page
+
+
 def test_the_rows_draw_their_texts_references_and_keep_their_own_links():
     e = _mail("m-1", text="Merge #12 for TD-9?\n\nSee `#13`.", kind="ask", text_repo="shiftlead", pr=None)
     row = templates.get_template("fold_body.html").render(kind="mail", e={**e, "text": "x\n\nTD-7"}, origin="")
