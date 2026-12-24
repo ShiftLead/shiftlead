@@ -25,10 +25,12 @@
   "reason": "TD-3788 TD-3789 TD-3790 TD-3791 TD-3792 TD-3793 TD-3794 TD-3795 TD-3796 TD-3797 TD-3798 TD-3799 TD-3800 TD-3801 TD-3802 TD-3803 TD-3804"
  },
  "filing": 6735,
- "filing_head": "23c528ee6832e9e02e7d201b2a50b58159444487",
- "filing_merge": {
-  "since": "2026-12-24T01:52:35Z"
+ "filing_gate": {
+  "at": "2026-12-24T02:53:36Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "23c528ee6832e9e02e7d201b2a50b58159444487",
  "handed": [
   {
    "pr": 5780,
