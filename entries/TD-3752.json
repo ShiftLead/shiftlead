@@ -2,17 +2,18 @@
  "id": "TD-3752",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3752",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3752",
  "pr": 6679,
- "entered_at": "2026-12-24T01:03:24Z",
+ "entered_at": "2026-12-24T01:14:40Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ec68c281a525d593ab30991c4d3a99af64c17df3",
+   "head": "06d3502c0c12d17c2065e3696f59515e13539af1",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:03:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 06d3502c0. The last round's blocker is fixed: main is merged, the start_context_system gap line that named TD-3752 is gone, and test_gaps.py reads each offer under the harness's scratch layer. Both Done-when lines hold. This head's precheck is green and it merges with today's main (1967ba2f9) with no conflict; on that merged tree test_gaps.py, test_conformance.py, test_gemini_start.py, test_gemini_setup.py and test_gemini_adapter.py pass (196 passed, 12 skipped). Not run by me: the rest of the suite on the merged tree, and the cache captures, whose figures I did not re-measure.",
+   "by": "ao-shiftlead-review-td-3752",
+   "to": "protected-read",
+   "head": "06d3502c0c12d17c2065e3696f59515e13539af1",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3752",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:04:16Z",
+    "ended": "2026-12-24T01:14:40Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 212196,
+      "cache_write": 74361,
+      "input": 8,
+      "output": 2168,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6807
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 58,
+      "output": 25430,
+      "cache_read": 2564437,
+      "cache_write": 320225,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5835
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:14:40Z"
   }
  ],
  "intent": null,
