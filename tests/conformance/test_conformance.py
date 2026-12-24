@@ -72,9 +72,11 @@ def test_the_declared_methods_are_there_and_the_rest_absent(name):
 
 
 @pytest.mark.parametrize("name", AGENTS)
-def test_a_system_prompt_start_context_is_a_start_context(name):
+def test_a_system_prompt_start_context_is_a_start_context(name, tmp_path, monkeypatch):
     """§4.3's contract block (TD-1669): `start_context_system` implies `start_context`, and such a `launch` takes
-    `keep_context`, the conversation's file kept at a resume."""
+    `keep_context`, the conversation's file kept at a resume. Read under the harness's scratch layer: an adapter
+    may answer by what is installed (TD-3752)."""
+    HARNESSES[name].stub_setup(tmp_path, monkeypatch)
     ad = adapters.get(name)
     if getattr(ad, "start_context_system", False):
         assert getattr(ad, "start_context", False), f"{name} says start_context_system without start_context"
