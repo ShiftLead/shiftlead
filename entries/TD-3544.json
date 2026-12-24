@@ -2,18 +2,19 @@
  "id": "TD-3544",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3544",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3544",
  "pr": 6705,
- "entered_at": "2026-12-24T02:32:30Z",
+ "entered_at": "2026-12-24T02:37:06Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "053c0452db719b1141686a568f21990b19aea181",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "053c0452db719b1141686a568f21990b19aea181",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:32:30Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read 053c0452 (docs only; precheck green). Claims checked against the code: the next try clears the last error (agent_link.py:128), CHECKS has ten so disk is the eleventh, ASK_WAIT is 3 s, the listener header is added by the layer so the static file carries it (ui/listener.py:296), ss names the holder shiftlead-ui, diskbook.LOW is a tenth, rebuild is another act than provision, and \u00a74.4a's stop, spell and start_held are as \u00a74.7 cites them. Synopsis: 30 lines, in shape, says nothing the design does not; its one assumption is real. Three findings, all minor. (1) minor: \u00a74.7 carries two dated facts the repo rule sends to the history: the route bullet's 'on 2026-12-23 / took 0.8 to 1 s on a UI at rest and the file 7 ms', which docs/history/TD-3544.md does not hold at all, and the error bullet's 'as on 2026-12-22'. (2) minor: for a node linked but behind, the failures clause is written '\u00b7 the home's own try failed 3 times in a row, last at \u2026, a try running or not', and does not say whether between tries it ends with 'next try at', as the link-down form does; TD-3777's Done when only says 'as the design writes them'. (3) minor: \u00a74.5b now says a port not refused and not answered 'means a UI slow or stuck', while \u00a74.7 says the holder is ss's and 'never guessed to be the UI'; \u00a74.5b's words claim more than the line may. The first read's three minors still stand at this head; on its third, ui/app.py:4258 also falls back to 'never linked', beside cli.py:7016.",
+   "by": "ao-shiftlead-second-read-td-3544",
+   "to": "fact-check",
+   "head": "053c0452db719b1141686a568f21990b19aea181",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3544",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:34:21Z",
+    "ended": "2026-12-24T02:37:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 468195,
+      "cache_write": 76125,
+      "input": 14,
+      "output": 7529,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6129
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:37:06Z"
   }
  ],
  "intent": null,
