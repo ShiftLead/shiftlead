@@ -2,22 +2,29 @@
  "id": "TD-3472",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3472",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
- "entered_at": "2026-12-24T20:40:36Z",
+ "entered_at": "2026-12-24T20:43:35Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3870464edf04c9c8c8aa7ac074558d687f76e0b3",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -66,6 +73,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T20:40:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6847 at 3870464ed (TD-3472). Changes wanted: 4 findings, 1 blocking. 1. build-changing. Design \u00a74.9c: the home picks the 3 files with the most hit changed lines and names no other, and \"This repo's tool\" leaves a file whose changed source passes 10 MB not tried. The big modules are often those files: over main's last 80 merges src/shiftlead/ui/inbox.py (285 KB) and ui/app.py (551 KB) change most under src/. The trial's cli.py (465 KB) came to 203 MB, and the three modules it did try were not these. If the same holds here (inferred, not run), 2 of the 3 places are spent with nothing tried and nothing takes them over. The text also does not say whether the 10 MB is measured over changes made on the asked lines only or over all of the file's changes, which decides whether big files are ever tried. TD-3919's done-when (two modules run by hand) would not show this. The synopsis says nothing about files being left out for size, a choice Paul would weigh before Go. Say what happens to such a file (the home takes the next, or the tool shows it can try it), and say it in the synopsis. 2. minor. \u00a74.9c and \u00a74.4: `tools` is a list, but the record has one `mutation.failed` (\"a failed tool's reason\") and one `fails`. With two tools, \"failed, and failed the run before too\" cannot be told per tool. It is also unsaid that the count is carried into the next run's record (`queued` and `started` carry only named keys), and whether a run that runs no tool resets it. 3. minor. TD-3920 is titled \"Thirty\", its lines hold 27 tool-found gaps plus 2 found by hand (29), and TD-3472's Log says the hand loop found 3 real gaps. The third is missing or unmarked. 4. minor. docs/history/TD-3472.md has no section for \u00a74.6 or \u00a75, though the pull request changes both.",
+   "by": "ao-shiftlead-first-read-td-3472",
+   "to": "design",
+   "head": "3870464edf04c9c8c8aa7ac074558d687f76e0b3",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T20:41:13Z",
+    "ended": "2026-12-24T20:43:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 630781,
+      "cache_write": 106725,
+      "input": 16,
+      "output": 7996,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.57
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T20:43:35Z"
   }
  ],
  "intent": null,
