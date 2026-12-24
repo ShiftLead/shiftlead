@@ -93,3 +93,8 @@ through the state feed's `translate` as well.
   `idle_prompt` with the dialog still up. The two panes are that dialog (`capture-pane -p -e`), at 160×45 and after a
   resize to 97×20. `busy` is two headless runs (`-p`, `--always-approve`), the stub answering 429 and then, in a
   second home, 503, with `Retry-After: 1`, each left until the tool gave up (`error` `rate_limit`).
+- `captured/billing.jsonl` (Grok Build 1.0.116 on kmaster, 2026-12-24 03:10:26Z, TD-3627): the line, unchanged, that
+  `grok agent stdio` answered `_x.ai/billing` with on the signed-in `grok-reader` home (a SuperGrok plan), after
+  `initialize`, with no `session/new`; 2.6 seconds, start to exit. It holds no account id, name or address. The tool's
+  `/usage` on the same home 20 seconds later read *Weekly limit (SuperGrok)*, 0%, *Resets: December 28, 19:28* (that
+  machine's time, UTC−7: the reply's `end`, 2026-12-29T02:28:08Z). The reply leaves the zero percentage out.

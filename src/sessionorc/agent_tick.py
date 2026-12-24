@@ -9854,7 +9854,10 @@ class TickMixin:
             # only a reading taken after it lifts it (`_hook_lift_due`), since an older one cannot know the cap;
             # the mark is the record's, so a host-agent restart keeps it (TD-1750); to the microsecond, since a
             # reading fetched in the same second may be from before it
-            s.limited_hook_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+            # a tool whose billing trails its refusal asks for the mark that much later (`usage_lag`, §4.3, TD-3627)
+            lag = event.get("usage_lag")
+            lag = lag if isinstance(lag, int | float) and not isinstance(lag, bool) and 0 < lag <= 3600 else 0
+            s.limited_hook_at = (datetime.now(UTC) + timedelta(seconds=lag)).isoformat().replace("+00:00", "Z")
         elif thread is None and state and state != "needs-you":
             # any other main-thread state ends the hook's `limited` (a next prompt, an exit), so its mark goes
             # with it (TD-1752); a permission prompt does not: the `limited` is kept beneath it (TD-950)
