@@ -2,22 +2,29 @@
  "id": "TD-3584",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3584",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3584",
  "pr": 6753,
- "entered_at": "2026-12-24T03:34:01Z",
+ "entered_at": "2026-12-24T03:36:36Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "16750e7b6cb407b0733c3b45b13d23ea37056cea",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T03:34:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 16750e7b. The mark, its condition and the files the build names match the code, and the suite timing figures reproduce (260 runs; 9.5 / 25.6 / 35.7 min). One thing must change. 1. build-changing: the Queue page never shows the shell, though the design, PR body and synopsis say a stalled entry there does on hover. \u00a74.4, \u00a74.5a \"stalled's hover\" and TD-3809 step 6 add it to `common.stalled_title` only. Since TD-3495 the Queue draws the ticket card: a stalled card's block is \"Stalled / idle since 06:29\", built in `ui/ticket.py` block() from `stalled_holder.quiet_since`, its link titled \"open <name>\"; its \"Under way: \u2026, stalled\" line has no hover either. `stalled_title` reaches rows (`queue_row.html`), which the ticket draws only on a card's own page (`queue_ticket.html` rest(), `page=True`), and the old `queue_card.html`. So a builder following TD-3809 leaves the Queue page reading a bare \"idle since \u2026\" for a session whose command still runs, which is the harm the entry names. Say what the ticket card's block (\u00a74.5 screen 12 \"The block\") reads or hovers for such a holder, and add `ticket.py` to TD-3809; or say the Queue page leaves it out and correct the synopsis and PR body. 2. minor: the Repo page's column heading also draws a member's state word (\"grinder-ao-1 idle\", `ui/repo_board.py` _people). \u00a74.2 \"Where\" neither includes it nor says it is left out, and the entry's Done when asks for each place the state is drawn. 3. minor: in the mockup TD-3809 cites as the look, the full cards' mark has its outline cut off at the top by the caption line's height. The build should not copy that: say the mark's padding/line height fits the line whole. 4. minor: the new \u00a74.2 text carries dated facts (\"Paul, 2026-12-22\u2026\", \"260 suite runs \u2026 on 2026-12-23\"), which this repo keeps in docs/history; and the history file has no \u00a74.5a or \u00a74.7 section though both changed.",
+   "by": "ao-shiftlead-first-read-td-3584",
+   "to": "design",
+   "head": "16750e7b6cb407b0733c3b45b13d23ea37056cea",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:34:29Z",
+    "ended": "2026-12-24T03:36:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1741222,
+      "cache_write": 133744,
+      "input": 32,
+      "output": 10824,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8174
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T03:36:36Z"
   }
  ],
  "intent": null,
