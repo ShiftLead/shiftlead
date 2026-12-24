@@ -4,12 +4,12 @@
 
 **The answer.** basedpyright 1.40.2 at its basic level reports 3,870 errors in `src`. One shared base for the host agent's
 partial classes takes that to 1,012, and none of the base's kind is left. One small helper then takes the reports of a value
-that may be `None` from 509 to 234.
+that is used as if it were never `None` from 509 to 234. Counting every kind of report about `None`, the helper leaves 452.
 
 **How it was run.** A clone, with `pdm sync -G ui -G dev` in it, vendored code left out, Python 3.12 and Linux named in the
 config, four threads. Each step below was made by a script in the clone and is no part of this repo.
 
-| step | errors | of a value that may be `None` |
+| step | errors | of a value used as if it were never `None` (`reportOptional*`) |
 |---|---|---|
 | as it stands | 3,870 | 496 |
 | with the shared base | 1,012 | 509 |
@@ -25,8 +25,26 @@ config, four threads. Each step below was made by a script in the clone and is n
 - **The ignores.** `src` has 134 `type: ignore` comments, none read by any tool so far. With the shared base 87 excuse nothing.
 - **The helper.** 130 places read a value twice: `x.get("k") if isinstance(x.get("k"), dict) else {}`. The checker cannot know
   that the second read gives what the first did, so the result may be `None` to it, and each later use is an error.
-- **What is left of `None`** is 59 in `agent_mail.py`, 21 in `ui/app.py`, 20 in `agent_tick.py`, 76 in the rest of `sessionorc`
+- **What is left of those** is 59 in `agent_mail.py`, 21 in `ui/app.py`, 20 in `agent_tick.py`, 76 in the rest of `sessionorc`
   and 58 in the rest of `shiftlead`. 58 of the mail's are in `_msg`, nearly all because one name, `entry`, is used for two things.
+
+**Every kind of report about `None`**, counted later the same day over the same commit. The `reportOptional*` rules see a value that is *used*
+(`x.y`, `x[k]`, `for … in x`). One that is *passed*, *returned*, *assigned* or *compared* where `None` does not fit comes under `reportArgumentType`,
+`reportReturnType`, `reportAssignmentType`, `reportOperatorIssue` and a few more, and only the message says so. Two messages give no type at all:
+`Expected mapping for dictionary unpack operator`, where each of the nine left is of a value whose type has `None`, and `No overloads for …`,
+which nearly always stands beside an argument's error that names it. So an error is counted here when its message holds `None` or is one of
+those two. The settings are the design's: no `type: ignore` obeyed, unreachable code an error.
+
+| step | errors | about `None` | of them `reportOptional*` | the others |
+|---|---|---|---|---|
+| as it stands | 4,008 | 724 | 510 | 3,284 |
+| with the shared base | 964 | 755 | 523 | 209 |
+| with the shared base and the helper | 659 | 452 | 248 | 207 |
+
+The shared base was made again for this, with `Any` for the few values that say no type, so its 964 is a little under the 978 above, which also
+leaves out the seven unreachable places. The 452 are 66 in `agent_mail.py`, 76 in the other `agent*.py` modules but `agent_tick.py`, 32 in `agent_tick.py`, 89 in the
+rest of `sessionorc`, 37 in `ui/app.py`, 46 in the rest of `ui` and 106 in the rest of `shiftlead`, on 362 lines. 37 of them are the two
+messages that give no type, and in 34 more `None` is only in the type that was wanted, or inside a larger one.
 
 **A sample of 22 `None` reports and 16 others** was read with only the few lines above each. None was plainly a fault: most are the double
 read, one name used twice, or a value set under one condition and used under another that means the same.
@@ -51,10 +69,11 @@ record is by file.
 A new error still exits 1. So a gone error is found by comparing the record, tried with four threads, with `CI` set and unset: `auto` run on a
 copy left the copy byte for byte the same when nothing changed or lines moved, and changed it each time an error was cured.
 Over the whole of `src`, 4,130 errors recorded, the unchanged tree left it the same and one cured error changed it.
-A setting the tool does not know is said on stderr, and `auto` with threads exits 0. `--baselinefile` does nothing where the config has a `baselineFile`: the
+A warning exits 0 unless the config sets `failOnWarnings`: then a new one exits 1, with threads and without, and `--writebaseline` records one as it does an
+error, after which it passes. `src` has none. A setting the tool does not know is said on stderr, and `auto` with threads exits 0. `--baselinefile` does nothing where the config has a `baselineFile`: the
 run then writes the config's, so the copy is not used.
 
-**What is read.** A file given by name is checked though `include` leaves it out; one that `exclude` names is not.
+**What is read.** A file given by name is checked though `include` leaves it out; one that `exclude` names is not, a folder's or a single file's.
 
 **What a comment can silence**, tried on a wrong argument in a small file. By default a `# type: ignore[...]` passes it whatever the
 brackets name, and one on the first line passes the whole file; with `enableTypeIgnoreComments` false neither does. A

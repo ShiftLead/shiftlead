@@ -3604,14 +3604,15 @@ is agent code and needs no grant; a session doing the same work does.
   Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are
   divided** (they are two of the four files of `src` that change most, and would go on growing); **a list of today's figures in a file of its own** (every slice and every move would
   conflict in it, where a mark is beside its function).
-  **This repo's types are checked before every code merge** (TD-3470; *designed, not built*, TD-3891 to TD-3898). It is a rule of shiftlead's own code.
+  **This repo's types are checked before every code merge** (TD-3470; *designed, not built*, TD-3891 to TD-3898, TD-3952, TD-3953). It is a rule of shiftlead's own code.
   Nearly every function in `src` says its types; a checker holds the code to them, and fails on an error that is new
   ([the figures](../decisions/2026-12-24-what-a-type-checker-finds.md)).
   - **The tool is basedpyright at its basic level**, agent-cadence's choice (agent-cadence#TD-317), at one exact version in the `dev` group.
-    `pyrightconfig.json` at the root holds its settings: `include` is `src`, `exclude` is the vendored code and `tests`, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, and
-    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment` and `reportUnreachable` as errors. `tests` is excluded by name because agent-cadence's own script hands the checker each file by name, and `include` does not keep a
-    file so named out, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
-    own. Both files are then as agent-cadence's script reads them, so moving to it changes a command and neither file (TD-3898).
+    `pyrightconfig.json` at the root holds its settings: `include` is `src`, `exclude` is the vendored code, `tests`, `scripts`, `docs` and `pdm_build.py`, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, `failOnWarnings` true, and
+    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment` and `reportUnreachable` as errors. Everything outside `src` that holds Python is excluded by name because agent-cadence's own script is to hand the checker each file by
+    name, and `include` does not keep a file so named out, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
+    own. Both files are then as agent-cadence's design says its script will read them, so moving to it should change a command and neither file (TD-3898). That script is not built: where it comes out
+    otherwise, TD-3898 changes the file.
   - **What the host agent's partial classes share is declared once**, in `HostShared` (`sessionorc/agent_shared.py`), which every one of them takes as its base (TD-3891). It holds
     each name that one of them reads and another, or `HostAgent`, holds:
     - *a value* is an annotation alone (`_archived: dict[str, list[dict[str, Any]]]`). `HostAgent.__init__`, or the class that makes it, still sets it, with no second annotation. A name that only its own class reads
@@ -3624,7 +3625,7 @@ is agent code and needs no grant; a session doing the same work does.
   - **Today's errors are recorded and a new one fails** (TD-3892). `pdm run types` is the check: it fails on an error that is not in the record, and on a recorded one that
     is gone. `pdm run types-shrink` takes the gone ones out and can add none; while a new error stands it changes nothing. Both are `scripts/check_types.py`, which copies the record to a temporary file, runs
     `basedpyright --baselinefile <the copy> --baselinemode=auto --threads 4`, and fails, naming which, on anything on stderr (a setting the checker does not know is said there, and it then goes on without it), on an
-    exit that is not 0 (a new error), or on a copy that is no longer the record byte for byte (a gone one: the checker took it out). The check writes nothing in the tree; the shrink puts the copy in the record's place.
+    exit that is not 0 (a new error, or a new warning, which exits 0 without `failOnWarnings`; `src` has no warning today), or on a copy that is no longer the record byte for byte (a gone one: the checker took it out). The check writes nothing in the tree; the shrink puts the copy in the record's place.
     The checker's own check of a gone error, `--baselinemode=lock`, is not used: with `--threads` it prints that the record changed and exits 0. The record keeps an error by its file, rule and columns, not its line, so code that moves within a file
     keeps its record, and an edited line may have to be cured. For the same reason one error cured and another made, of the same rule at the same columns of the same file, passes as the old one. That is accepted:
     it is rare, and the count does not grow.
@@ -3650,22 +3651,28 @@ is agent code and needs no grant; a session doing the same work does.
   - **Code the checker takes for unreachable is an error** (`reportUnreachable`), because it reads nothing there: a branch for another platform or Python version, the lines after a `raise`, or a check of a value
     whose type says it cannot fail. `src` has seven, recorded like the rest; those read were checks of raw input. A new one is cured by giving the value the type it can really arrive with (`object`, for raw input),
     or by taking the dead code out; a branch that must stay has the ignore above, and its reason.
-  - **The values that may be `None` are all read** (TD-3893 to TD-3897), and each ends as one of these, never as an ignore, a `cast` or an `Any`:
+  - **The values that may be `None` are all read** (TD-3893 to TD-3897, TD-3952, TD-3953). The checker reports them under many rules: 248 of the 452 left after TD-3893 are *used* as if never `None` (the `reportOptional*` rules), and the rest
+    are mostly *passed*, *returned* or *compared* where `None` does not fit, under `reportArgumentType` and others. So what is read is told by the message and not by the rule: every error whose message holds `None`, and the two that
+    give no type, `Expected mapping for dictionary unpack operator` and `No overloads for`. A few more than the values themselves are caught so (a message may name `None` only in the type that was wanted), and they are cured as well.
+    `pdm run types-none [<file or folder> …]` (`scripts/types_none.py`, TD-3893) lists them: it runs the checker over an empty record in a temporary file, since the record keeps no message, prints those under the paths given, or all, and exits 1
+    while there is one. The last of the six slices to land takes it out: from then on a new one is a new error.
+    Each ends as one of these, never as an ignore, a `cast` or an `Any`:
     - *it can be `None` there*: a fault. A test that fails without the cure comes first, then the cure.
-    - *it was read twice*: `x.get("k") if isinstance(x.get("k"), dict) else {}` is 130 of the places and the cause of over half the reports. Three helpers in `sessionorc/narrow.py`, `as_dict`, `as_mapping` and
+    - *it was read twice*: `x.get("k") if isinstance(x.get("k"), dict) else {}` is 130 of the places and the cause of two reports in five. Three helpers in `sessionorc/narrow.py`, `as_dict`, `as_mapping` and
       `as_list`, take the value once and give it back, or an empty one (TD-3893). They change nothing that runs.
     - *one name is used for two things*, or the type says `| None` where none is ever given: the name or the type is put right.
     - *it is set under one condition and used under another that means the same*: the use tests the value itself, or the two are joined.
     - *something elsewhere makes sure of it*: an `assert` whose message says what does. It is the last choice, since it stops the program where it is wrong.
-  - **The two largest files are read after they are divided**: what comes out of `ui/app.py` after TD-3688 (TD-3896), of `agent_tick.py` after TD-3697 (TD-3897).
-  - **The other recorded errors**, about 400, have no slices of their own. Those met in edited lines are cured there, and agent-cadence's clean-up takes the rest in pieces once its script
+  - **Six slices read them**, each of a size a session can finish: the host agent's modules (TD-3894), the rest of `sessionorc` (TD-3952), `shiftlead` outside its pages (TD-3895), the pages' modules (TD-3953), and the two largest files.
+    **Those two are read after they are divided**: what comes out of `ui/app.py` after TD-3688 (TD-3896), of `agent_tick.py` after TD-3697 (TD-3897).
+  - **The other recorded errors**, about 210, have no slices of their own. Those met in edited lines are cured there, and agent-cadence's clean-up takes the rest in pieces once its script
     runs here.
   - **`tests` is not checked.** It would add 5,890 reports, mostly a stand-in passed for the real thing and a value a test knows is there, and more than double the time. A test that is wrong about a type
     fails when it runs, and a test runs every time; a line of `src` may wait months.
 
   Rejected: **mypy** (quicker, and no record of old errors); **pyright itself** (no such record either); **a `__getattr__` in the shared base that answers any name** (it would silence the errors and let a misspelt
   name through); **`self: HostAgent` on each method** (an error of its own on each of some 1,100 methods); **signatures copied into the base** (a second copy of 256, free to drift);
-  **waiting for agent-cadence's script** (it is held, behind two other builds, and the tool's own record does the work until then).
+  **waiting for agent-cadence's script** (it is not built and waits for another build, and the tool's own record does the work until then).
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
