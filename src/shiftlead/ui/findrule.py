@@ -65,5 +65,8 @@ def in_tokens(w: str, text: str) -> bool:
     """An id word as a whole token of the Queue's find text: a title's token without its edge punctuation, a bare
     `TD-n` also in its qualified form."""
     w = entryid.unpad(w)
+    # a token that matches ends with the word's last digits, padded or not: a text without them is not split
+    if w[len(w.rstrip("0123456789")) :] not in text:
+        return False
     entry = bool(entryid.FIND_RE.fullmatch(w)) and "#" not in w
     return any((t := entryid.unpad(trim(x))) == w or (entry and t.endswith(f"#{w}")) for x in text.split())

@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -172,10 +173,14 @@ def test_code_and_a_senders_link_add_no_ref():
     assert not [r for r in inbox.row_refs(row) if "910" in r]
 
 
-def test_a_pr_with_no_repo_yields_no_ref_and_is_found_as_text():
-    row = _mail(text_repo="", pr=9103)
-    assert not [r for r in inbox.row_refs(row) if "9103" in r]
+def test_a_bare_number_in_a_text_of_no_repo_is_found_as_typed_on_both_pages():
+    row = _mail(text_repo="", pr=9103, text="see #9105")
+    assert sorted(r for r in inbox.row_refs(row) if "910" in r) == ["#9103", "#9105"]
     assert inbox.find_matches(inbox.row_find(row), ["#9103"])
+    places = cardfind._item_places({"row": row, "section": "needs", "repo": ""}, "", False, False)
+    for word in ("#9103", "#9105"):
+        assert any(cardfind._in_place(word, p) for p in places), word
+    assert not any(cardfind._in_place("shiftlead#9105", p) for p in places), "no repo is made up for it"
 
 
 def test_the_rows_refs_are_apart_from_its_find_text():
@@ -247,3 +252,128 @@ def test_the_word_forms():
         assert findrule.is_id_word(findrule.find_word(word)), word
     for word in ("517", "m-012", "bed", "td-", "#", "utf-8"):
         assert not findrule.is_id_word(word), word
+
+
+# -- a row of each kind, a number in every field, drawn (§4.5 screen 6 *A row's refs*) -------------------------
+
+
+class _Drawn(HTMLParser):
+    """A drawn row: its root's attributes and the text the browser shows of it, every fold filled."""
+
+    VOID = frozenset({"input", "br", "img", "hr", "meta", "link", "wbr"})
+
+    def __init__(self, markup):
+        super().__init__()
+        self.attrs, self.text, self.open = None, [], []
+        self.feed(markup)
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if self.attrs is None and "mailrow" in (a.get("class") or "").split():
+            self.attrs = a
+        if tag not in self.VOID:
+            self.open.append((tag, "hidden" in a or tag in ("script", "template", "select", "svg")))
+
+    def handle_endtag(self, tag):
+        while self.open and self.open.pop()[0] != tag:
+            pass
+
+    def handle_data(self, data):
+        if not any(hidden for _, hidden in self.open):
+            self.text.append(data)
+
+
+def _rows():
+    """`(name, section, row)`, a number of its own in every field each row carries. A team's name is org.yml's and no
+    session's, so it takes none."""
+    numbers = iter(range(70000, 80000))
+
+    def n():
+        return f"#{next(numbers)}"
+
+    def i():
+        return next(numbers)
+
+    def said(word="x"):
+        return f"{word} {n()}"
+
+    def mail(**kw):
+        row = {"id": "m-0000000000aa", "from": "s-1", "from_name": said("w"), "kind": "ask", "text": said("Go")}
+        return {**row, "at": "2026-12-24T10:00:00Z", "age": "1h", "text_repo": "shiftlead", "to": ["person"], **kw}
+
+    def all_of():
+        return {
+            "about": n(), "pr": i(), "reply_to": n(), "design_pr": i(), "holder_name": said("h"),
+            "default": said("keep"), "recommend": {"by": "s-2", "text": said("go")}, "passer_name": said("p"),
+            "holder_waits": said("waits:"), "looked_by": {"name": said("l"), "text": said("ok")},
+            "director_recommends": [{"text": said("do")}], "early_line": f"when {n()} lands", "then_yours": [n()],
+            "holder_doing": {"text": said()}, "asker_doing": {"text": said()}, "subject": said("subject"),
+            "answers": [said("Yes"), said("No")], "consequences": [said("I"), said("you")], "recommended": 0,
+        }  # fmt: skip
+
+    yield "ask", "needs", mail(**all_of())
+    yield "steer", "needs", mail(kind="steer", **all_of())
+    yield "note", "fyi", mail(kind="note", **all_of())
+    yield "passed up", "needs", mail(
+        passed_up=True, recommend={"by": "s-2", "text": said("go"), "question": f"Shall {n()} go?"}
+    )
+    yield "handed", "waiting", mail(handed_row=True, holder_name=said("h"), holder_doing={"text": said()}, about=n())
+    yield "waiting", "waiting", mail(asker_doing={"text": said()}, about=n(), holder_waits=said("waits:"))
+    answered = {"question": f"Is {n()} in?", "source": said("s"), "asker": "s-3"}
+    yield "answered", "answered", mail(answered=answered, asker_name=said("a"), want="answered")
+    outcome = {"state": "blocked", "text": said("on")}
+    yield "owed", "needs", mail(owes=True, answer_given=said("Yes"), outcome=outcome, was_blocked={"text": said("on")})
+    yield "board", "needs", {
+        "row": "board", "id": "b1", "repo_name": "shiftlead", "repo": "shiftlead", "text": said("Look"),
+        "due": "2026-12-24", "detail": f"See {n()}.", "replies": [{"by": "p", "date": "Dec 24", "text": said("also")}],
+        "answers": [said("Go")], "board": "docs/user_attention.md", "line": 3,
+    }  # fmt: skip
+    yield "ledger", "needs", {
+        "row": "ledger", "id": "TD-1", "row_id": "ledger:shiftlead:TD-1", "name": "shiftlead", "title": said("fix"),
+        "detail": said("d"), "ask": f"Shall {n()}?", "answers": [said("Go")], "held": said("h"),
+        "kind": "ledger · yours", "added": "2026-12-24",
+    }  # fmt: skip
+    for kind in ("red_pr", "fork_pr", "login_pr"):
+        yield kind, "needs", {
+            "row": kind, "id": kind, "repo": "shiftlead", "pr": i(), "text": said("red"), "title": said("t"),
+            "named": [], "whose": said("w"), "state": said("s"),
+        }  # fmt: skip
+    yield "trail", "trail", {
+        "row": "trail", "id": "tr", "name": said("n"), "how": said("h"), "text": said(), "kind": "ask",
+    }  # fmt: skip
+    for kind in ("permission", "stalled", "question"):
+        yield kind, "needs", {
+            "row": kind, "id": kind, "name": said("n"), "title": said("t"), "subject": f"{kind} · {n()}",
+            "text": said(), "doing": {"text": said()},
+        }  # fmt: skip
+    named = n()
+    yield "stuck", "needs", {"row": "stuck", "id": "st", "name": said("n"), "text": f"x {named}", "named": [named]}
+
+
+@pytest.mark.parametrize(("name", "section", "row"), [pytest.param(*r, id=r[0]) for r in _rows()])
+def test_every_number_a_drawn_row_shows_keeps_it_and_is_in_its_refs(name, section, row):
+    from shiftlead.ui.app import templates
+
+    drawn = _Drawn(templates.get_template("inbox_rows.html").render(rows=[row], section=section))
+    shown = sorted(set(re.findall(r"#7\d{4}", " ".join(drawn.text))))
+    assert len(shown) >= 2, (name, shown)
+    refs = (drawn.attrs.get("data-refs") or "").split()
+    for number in shown:
+        assert inbox.find_matches(drawn.attrs["data-find"], inbox.find_words(number), refs), (name, number)
+        if inbox.row_repo(row):
+            assert findrule.in_refs(number, refs), (name, number)
+
+
+def test_one_asks_texts_stay_cached_and_a_text_naming_nothing_takes_no_slot():
+    """§4.5 screen 12 *The find reads the card's page too*: each ask reads every text in one order, so a cache smaller
+    than one ask keeps none of them. One repo's ledger alone made 5,166."""
+    render._named_refs.cache_clear()
+    texts = [f"row {n} names #{n}" for n in range(20000)]
+    for text in texts:
+        render.named_refs(text, "shiftlead")
+    before = render._named_refs.cache_info()
+    for text in texts:
+        assert render.named_refs(text, "shiftlead")
+    assert render._named_refs.cache_info().misses == before.misses
+    assert render.named_refs("a title with a hyphen-ed word and no number", "shiftlead") == ()
+    assert render._named_refs.cache_info().currsize == before.currsize
