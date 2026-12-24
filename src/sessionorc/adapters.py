@@ -309,7 +309,10 @@ class Adapter(Protocol):
     #   install_command() -> str                          the vendor's documented install line, the person's to run
     #   env_signin(env: Mapping) -> bool                  whether one key in `env` (the host agent's environment)
     #                                                      signs in every login of the tool on the host (§4.2b)
-    #   signin_command() -> list[str]                     the sign-in command alone, its environment `home_env`'s
+    #   signin_command(billing: str | None) -> list[str]  the sign-in command alone, its environment `home_env`'s, for
+    #                                                      a login billed so where the tool signs in differently
+    #   credit_url: str                                   the vendor's page that shows a metered account's remaining
+    #                                                      credit, linked from its card (§4.2b, TD-3822); unset: none
     #   is_home(path: Path) -> bool                       whether a folder is this tool's home, by the files the tool
     #                                                      writes there (§4.2b); each of these is declared in
     #                                                      `implements`, and none launches the tool or sends anything
@@ -405,6 +408,7 @@ FACT_MEMBERS = (
     "asking_args",
     "cadence_hook_line",
     "cadence_hook_lines_past",
+    "credit_url",
     "env_signin",
     "gaps",
     "implements",

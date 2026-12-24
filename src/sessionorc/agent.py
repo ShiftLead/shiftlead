@@ -668,6 +668,7 @@ async def _in_daemon_thread(fn: Callable[..., Any], *args: Any) -> Any:
 
 # how often a login's open tools shell has its identity read again (design §4.2b *The tools shell*: every few seconds)
 TOOLS_POLL_SECONDS = 5.0
+TOOLS_PROMPT_SECONDS = 3.0  # the longest a tools shell's command waits for its prompt (§4.2b, TD-3822)
 # how long a tools shell's poll waits after a full read that failed (§4.2b): it runs every tool's `--version`
 TOOLS_FULL_RETRY_SECONDS = 60.0
 # how old the kept read of the logins may be when a launch picks from it (§4.2b *A launch's pick reads the logins*,
@@ -5159,9 +5160,9 @@ class HostAgent(
             raise RpcError(f"the {tool} adapter names no install command (design §4.2b)")
         return await self._tools_shell(naming.tools_install_id(str(tool)), ad.install_command(), {})
 
-    async def _login_shell(self, tool: str, login: str, home: Path) -> dict[str, Any]:
+    async def _login_shell(self, tool: str, login: str, home: Path, billing: str | None = None) -> dict[str, Any]:
         """A login's tools shell (design §4.2b *The tools shell*, TD-1972): `ao--tools-<adapter>-<login>`, its
-        environment the adapter's `home_env(home)` and its `signin_command()` typed with no Enter. Opened by the
+        environment the adapter's `home_env(home)` and its `signin_command(billing)` typed with no Enter. Opened by the
         logins' verbs (`ao login shell`, + Add login), which check the login and the caller first."""
         try:
             ad = adapters.get(str(tool))
@@ -5169,7 +5170,7 @@ class HostAgent(
             raise RpcError(str(e).strip('"')) from None
         if not {"signin_command", "home_env"} <= adapters.implements(ad):
             raise RpcError(f"the {tool} adapter names no sign-in command (design §4.2b)")
-        typed = shlex.join(ad.signin_command())
+        typed = shlex.join(ad.signin_command(billing))
         return await self._tools_shell(naming.tools_id(str(tool), login), typed, dict(ad.home_env(Path(home))))
 
     async def _tools_shell(self, sid: str, typed: str, env: dict[str, str]) -> dict[str, Any]:
@@ -5214,6 +5215,7 @@ class HostAgent(
             if typed:
                 entry = self._record_send(s, SYSTEM, typed, own=True)  # the host agent's own typing: no secret
                 try:
+                    await self._prompt_drawn(sid)
                     await asyncio.to_thread(self.tmux.send_literal, sid, typed)  # no Enter: the person presses it
                 except TmuxError as e:  # the shell is open; its command is not typed, and the record says so
                     entry.verdict = f"not typed: {e}"[:200]
@@ -5221,6 +5223,13 @@ class HostAgent(
                     raise RpcError(f"{sid} is open, but its command could not be typed: {e}") from None
             await self._push_changes()
             return s.view()
+
+    async def _prompt_drawn(self, sid: str) -> None:
+        """Wait for a tools shell's prompt, `TOOLS_PROMPT_SECONDS` at most: text typed before it is echoed twice, by
+        the terminal and again by the shell (design §4.2b *The tools shell*, TD-3822)."""
+        end = time.monotonic() + TOOLS_PROMPT_SECONDS
+        while time.monotonic() < end and not await asyncio.to_thread(self.tmux.prompt_drawn, sid):
+            await asyncio.sleep(0.05)
 
     async def _tools_reread(self) -> dict[str, Any]:
         """Read this host's tools again and keep the read (design §4.2b *What the adapter reads*, TD-1973)."""

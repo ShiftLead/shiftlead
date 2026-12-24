@@ -595,7 +595,7 @@ class GeminiAdapter:
         """The vendor's documented install line for the CLI (§4.2b), for the person to run."""
         return CLI_INSTALL_LINE
 
-    def signin_command(self) -> list[str]:
+    def signin_command(self, billing: str | None = None) -> list[str]:
         """The sign-in command alone, run with `home_env(home)` (§4.2b): the tool itself, signed in with its own
         `/login`, then quit."""
         return [self.binary]

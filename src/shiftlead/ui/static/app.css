@@ -854,6 +854,10 @@ html.phonefocus .page.focus { position: fixed; left: 0; right: 0; top: var(--vvt
 html.phonefocus .focus .main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
 html.phonefocus #side, html.phonefocus #fhead, html.phonefocus #facts, html.phonefocus #help-focus,
 html.phonefocus .focus .termro, html.phonefocus .composerbar, html.phonefocus .cfoldhint { display: none !important; }
+/* a login's tools shell (§4.5a *Focus: a login's tools shell*, TD-3822): what to press, then that it worked */
+.toolsshell { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--card); border-color: var(--line); color: var(--fg); }
+.toolsshell > div { flex: 1 1 20em; min-width: 0; }
+.toolsshell.done { border-color: var(--ok, var(--line)); }
 html.phonefocus .focus .inline-banner, html.phonefocus .focus .dropcard, html.phonefocus .focus .endcard { margin: 0; border-radius: 0; flex: none; }
 html.phonefocus .termwrap { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--term); }
 html.phonefocus .termwrap .termbox, html.phonefocus .termwrap.cfold .termbox { flex: 1; min-height: 0; height: auto; }
@@ -1317,7 +1321,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .setarea .page.toolspage .toolpanel label.wide input.input { width: min(40em, 100%); }  /* a path or JSON: 40 em at most, over the compact field's `auto` */
 .toolspage .input.mono:is(.toolkeep, .toolpanel *) { font-family: "JetBrains Mono", ui-monospace, monospace; }  /* `.input` takes the page's face */
 .toolspage .toolpanel :is(input, select) { min-width: 0; }
-.toolspage .toolpanel[hidden] { display: none; }
+.toolspage .toolpanel[hidden], .toolspage .toolmetered[hidden] { display: none; }
+.toolspage .toolmetered .note { flex-basis: 100%; }
 /* the found row: a small line at the section's foot */
 .toolspage .toolfound { padding: 0 14px; overflow-wrap: anywhere; }
 .toolspage .toolfound .mono { font-size: var(--t-mono-s); margin-right: 6px; color: var(--fg); }
