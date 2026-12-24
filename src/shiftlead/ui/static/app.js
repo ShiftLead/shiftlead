@@ -8368,14 +8368,20 @@
       else showRest(p, false);
     });
     if (!first) return;
-    first.node.parentElement.scrollIntoView({ block: "center" });
-    if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight !== "function") return;
-    const ranges = hits.filter((h) => h.node.parentElement.getClientRects().length).map((h) => {
+    const rangeOf = (h) => {
       const r = document.createRange();
       r.setStart(h.node, h.at);
       r.setEnd(h.node, h.end);
       return r;
-    });
+    };
+    // the element into view first, which moves a box that scrolls inside itself; then the window by the match's own
+    // rectangle: a paragraph taller than the window, centred, leaves a match near either end off the screen
+    first.node.parentElement.scrollIntoView({ block: "center", behavior: "instant" });
+    const at = rangeOf(first).getBoundingClientRect();
+    window.scrollBy({ top: at.top + at.height / 2 - window.innerHeight / 2, behavior: "instant" });
+    if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight !== "function") return;
+    // every match, those in a fold or a section still shut among them: the person may open it
+    const ranges = hits.map(rangeOf);
     CSS.highlights.set("cardfind", new Highlight(...ranges));
   };
 

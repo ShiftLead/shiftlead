@@ -8,7 +8,12 @@ import os
 import subprocess
 
 import pytest
-from test_queue_card_find_drawn import BOARD, served  # noqa: F401  (the fixture: a word of its own in every field)
+from test_queue_card_find_drawn import (  # noqa: F401  (the fixture: a word of its own in every field)
+    BOARD,
+    ITEMS,
+    SYNOPSIS,
+    served,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -38,12 +43,13 @@ STATE = '''() => {
   const ranges = h ? [...h] : [];
   const open = [...document.querySelectorAll('#cardlists details[data-findopen]')].map((d) => d.className);
   if (!ranges.length) return { texts: [], open, y: window.scrollY };
-  const scoped = ranges.map((r) => r.startContainer.parentElement);
+  // the marks a person can see: text in a shut fold reports a rectangle too
+  const seen = ranges.filter((r) => r.startContainer.parentElement.checkVisibility());
   return { texts: ranges.map((r) => r.toString().toLowerCase()), open,
     connected: ranges.every((r) => r.startContainer.isConnected && r.toString().length > 0),
-    shown: scoped.every((e) => e.getClientRects().length > 0),
-    inview: scoped.some((e) => { const b = e.getBoundingClientRect();
-      return b.top >= 0 && b.bottom <= innerHeight; }) };
+    shown: seen.length > 0,
+    inview: seen.some((r) => { const b = r.getBoundingClientRect();
+      return b.height > 0 && b.top >= 0 && b.bottom <= innerHeight; }) };
 }'''
 
 
@@ -137,7 +143,7 @@ with sync_playwright() as p:
             for scheme in ("light", "dark"):
                 pg = page(b, width, height, scheme)
                 pg.goto(url + "/queue", wait_until="load")
-                pg.fill("#qfindbox", "wq5x")
+                pg.fill("#qfindbox", "8444")  # in a closed fold, which the link opens
                 pg.wait_for_selector(LINE, state="attached")
                 pg.locator(LINE).first.scroll_into_view_if_needed()
                 pg.screenshot(path=f"{shots}/queue-{name}-{scheme}.png")
@@ -183,3 +189,116 @@ def test_the_matches_line_opens_the_match(full_notes, served, browser_python):  
     assert got["odd_errors"] == []
     assert got["plain"] == {"open": 1, "inview": True, "errors": []}
     assert got["completed"] == [1, 0]
+
+
+# a paragraph taller than a phone's window, the typed word at its end
+TALL = "filler words " * 300
+
+TALL_SCRIPT = (
+    SCRIPT.split("with sync_playwright() as p:")[0]
+    + r"""
+# where the typed word stands, and how tall its paragraph is, read without the highlights
+WHERE = '''(word) => {
+  const walk = document.createTreeWalker(document.querySelector('#cardlists'), NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const n = walk.currentNode, at = n.nodeValue.indexOf(word);
+    if (at < 0 || !n.parentElement.getClientRects().length) continue;
+    const r = document.createRange(); r.setStart(n, at); r.setEnd(n, at + word.length);
+    const b = r.getBoundingClientRect();
+    return { top: b.top, bottom: b.bottom, window: innerHeight,
+      paragraph: n.parentElement.getBoundingClientRect().height };
+  }
+}'''
+NONE = "Object.defineProperty(CSS, 'highlights', { value: undefined });"
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for place, word in words.items():
+        for name, script in (("marked", None), ("unmarked", NONE)):
+            pg = page(b, 390, 800, script=script)
+            open_line(pg, word)
+            out["places"][place + " " + name] = pg.evaluate(WHERE, word)
+            pg.context.close()
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
+@pytest.fixture
+def tall_text(monkeypatch):
+    monkeypatch.setitem(ITEMS[0], "text", f"Should wq1x change?\n\n{TALL}wtallend1x")  # its context
+    monkeypatch.setitem(ITEMS[3], "text", f"A plain wq4x note.\n\n{TALL}wtallnote1x")  # a note
+
+
+def test_a_match_at_the_end_of_a_tall_paragraph_is_on_a_phones_screen(tall_text, served, browser_python):  # noqa: F811
+    words = {"context": "wtallend1x", "notes": "wtallnote1x"}
+    args = [browser_python, "-c", TALL_SCRIPT, served, json.dumps(words), ""]
+    p = subprocess.run(args, capture_output=True, text=True, timeout=400)
+    assert p.returncode == 0, p.stderr
+    places = json.loads(p.stdout)["places"]
+    assert len(places) == 4
+    for name, got in places.items():
+        assert got["paragraph"] > got["window"], (name, got)
+        assert got["top"] >= 0 and got["bottom"] <= got["window"], (name, got)
+
+
+LATER_SCRIPT = (
+    SCRIPT.split("with sync_playwright() as p:")[0]
+    + r"""
+# the highlighted words that are drawn, under `sel`
+DRAWN = '''(sel) => [...(CSS.highlights.get('cardfind') || [])].filter((r) =>
+  r.startContainer.parentElement.closest(sel) && r.startContainer.parentElement.checkVisibility()).length'''
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    # a fold the find left shut is marked when the person opens it: card 13's open rows and its *n done* fold
+    pg = page(b)
+    pg.goto(url + "/card/samscrape%23TD-40013?find=td-", wait_until="load")
+    pg.wait_for_timeout(500)
+    fold = pg.locator("#cardlists details.qfold")
+    got = [fold.get_attribute("open"), pg.evaluate(DRAWN, "details.qfold")]
+    fold.locator("> summary").click()
+    reread(pg)
+    out["fold"] = got + [pg.evaluate(DRAWN, "details.qfold"), pg.locator("#qbar .qbarw").inner_text(), pg.errors]
+    pg.context.close()
+
+    # a synopsis past its first section: the button, the marks past the first section, and the bar after each step
+    for name, find in (("first", "plain"), ("rest", "wsynrest1x")):
+        pg = page(b, 390, 800)
+        pg.goto(url + "/card/samscrape%23TD-40001?find=" + find + "&in=synopsis", wait_until="load")
+        pg.wait_for_timeout(500)
+        button = pg.locator("#cardlists .qsynmore")
+        read = lambda: [button.inner_text(), pg.evaluate(DRAWN, ".qsynrest")]
+        steps = [read()]
+        for step in (lambda: reread(pg), button.click, lambda: reread(pg)):
+            step()
+            steps.append(read())
+        out[name] = [steps, pg.locator("#qbar .qbarw").inner_text(), pg.errors]
+        pg.context.close()
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
+@pytest.fixture
+def two_sections(served, monkeypatch):  # noqa: F811
+    from shiftlead.ui import cardpage
+
+    two = SYNOPSIS + "\n## A second head\n\nMore plain wsynrest1x words.\n"
+    monkeypatch.setattr(cardpage, "_show", lambda *a: two)
+    return served
+
+
+def test_marks_wait_in_folds_and_sections_the_find_left_shut(two_sections, browser_python):
+    args = [browser_python, "-c", LATER_SCRIPT, two_sections, "{}", ""]
+    p = subprocess.run(args, capture_output=True, text=True, timeout=400)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    was_open, hidden, shown, bar, errors = got["fold"]
+    assert was_open is None and hidden == 0 and shown > 0, got["fold"]
+    assert (bar, errors) == ("· up to date", [])
+    # a match in the first section leaves the rest shut, until the person asks for it
+    shut, open_ = ["Show the rest", 0], ["Show less", 1]
+    assert got["first"] == [[shut, shut, open_, open_], "· up to date", []]
+    # one past it is shown by the find, and stays shut once the person shuts it
+    assert got["rest"] == [[open_, open_, shut, shut], "· up to date", []]
