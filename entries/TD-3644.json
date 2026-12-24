@@ -2,22 +2,29 @@
  "id": "TD-3644",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3644",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3644",
  "pr": 6711,
- "entered_at": "2026-12-24T00:06:57Z",
+ "entered_at": "2026-12-24T00:10:52Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a963bc6a64faa8045e8801d9d869be288f77e298",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T00:06:57Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a963bc6a64. The code does what the entry asks: off_act/drop, the handed read, the kept start, the touching rule, the Flows and team pages, and the screenshots match their lines. The six touched test files pass (289). The design is what must change. 1. build-changing: \u00a74.9c now contradicts itself on what `every:` may be. The PR updates the two new bullets and check rule 10, but the section that defines audits still says the old rule. docs/design/4.9c-flows.md:845-846 (*An audit counts the merges that touch its paths*) says `touching:` is \"allowed only beside `every: <n> merged-pull-requests`\"; it is now also allowed beside `never` (flow3.py `_audits`, rule 10 at :2391). Line 805 (*Audits start on a clock*) lists `every` as `<n> merged-pull-requests`, `<n> hours` or `<n> days`, without `never`. Lines 828-829 there say a run whose session is lost \"is offered again once\", with no exception for an audit at `never`, where it is ended (stage_audit.off_act). Fix: add `never` to both lists, and point the lost-run sentence at the *`every: never` turns an audit off* bullet. 2. minor: \u00a74.9c's opening paragraph of *A repo sets a built-in flow's audits without copying it* still says the repo's teams go on following the built-in's \"stages, models, clocks\"; a repo may now set a clock. 3. minor: src/shiftlead/flow3.py `_audits`: the problem text \"`touching:` stands only beside a count of merged pull requests (rule 10)\" leaves out `never`, which the check now accepts. 4. minor: no test covers the Flows page's change handler for the unit. tests/test_flows_page.py's new test only draws a read-only flow; that picking *never* writes `every: never` and keeps `touching:`, while hours or days drops it, rests on the UI check's words alone (its screenshot shows the row, not the check line or the saved file). The file's existing `change(...)` probe can drive it.",
+   "by": "ao-shiftlead-review-td-3644",
+   "to": "build",
+   "head": "a963bc6a64faa8045e8801d9d869be288f77e298",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3644",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T00:07:47Z",
+    "ended": "2026-12-24T00:10:52Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 453719,
+      "cache_write": 134308,
+      "input": 12,
+      "output": 5386,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.273
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T00:10:52Z"
   }
  ],
  "intent": null,
