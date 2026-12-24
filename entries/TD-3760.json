@@ -2,17 +2,17 @@
  "id": "TD-3760",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3760",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3760",
  "pr": 6763,
- "entered_at": "2026-12-24T07:50:30Z",
+ "entered_at": "2026-12-24T07:58:39Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0e04a3c2a2ce93ed73ac9350b9685fe1cec20129",
+   "head": "33dba85561bc809c9d1853c4b7fe9f6d913d03a8",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:50:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 33dba8556. The six earlier findings are answered, the precheck is green, the four new test files pass here, and all four shots match their lines. Four findings, two blocking. 1. build-changing: what a row's state names is not searched, except after \"held by\" and \"with you in\" and for #n. `cardfind._strip_word` returns \"\" for every other state, but the design says an entry's place holds \"what its state word and its *after TD-n* name\", dates, ids and sessions among them, and that \"a word the browser shows that is neither in this list, the tables nor a place is a fault in the build\". States `sessionorc/queue.py` makes, rendered through `queue_row.html`'s `state` and run through `card_places`: \"waits until Jan 19 2027\", \"waits on TD-40555's question\", \"handed to walrus\" and \"answered \u2014 waiting on quokka\" are all drawn on the card's page, and each gives no searched part. So a find for the date, TD-40555, walrus or quokka misses the card unless the word is also elsewhere on it. Search the date as drawn (`state_words`), not the ISO one the state holds. An applying mark that names a session (\"deciding \u2014 by <session>\") falls through the same way. The drawn test has only \"held by\", \"in review\" and \"done\" rows: add these. 2. build-changing: the failed-read notice stays after the find is dropped. Open /queue?find=long+way+round#<card only its page matches> with the find's read answering 502: the page drops the find and lands, but \"Only ids and titles were searched. Press Enter to try again.\" is still drawn beside an empty find box (seen in a browser 1.5 s after the landing). The design keeps it only \"until the next answer or the words change\". `askFind` sets `findFailed`, and `hidden()`'s `drop` clears `picks.find` without clearing it. The landing test's \"failed\" case checks only the ring and the box: check the notice too. 3. minor: the 300 ms limit has almost no margin, and the body says it was not measured again after the review's changes. Here, 40 warm reads on the seeded home took a median 332 ms (248 to 564) on a machine at load 30 to 37, and 259 ms of processor time. Most is `card_mail` and `queue_view`, not the matching. Measure this head on a quiet machine and put the figure in the body; if it is over, Fix 3 says to make the places when the rows are kept. 4. minor: the UI check says `page_widths.py` found nothing on /queue, while TD-3818, filed in this pull request, says the same script found the find box too small at 844x390 and 820x1180. Say what it found, and at which widths it was read.",
+   "by": "ao-shiftlead-review-td-3760",
+   "to": "build",
+   "head": "33dba85561bc809c9d1853c4b7fe9f6d913d03a8",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3760",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:51:37Z",
+    "ended": "2026-12-24T07:58:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 520151,
+      "cache_write": 145004,
+      "input": 12,
+      "output": 7005,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4042
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 9470,
+      "cache_read": 885348,
+      "cache_write": 140018,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4867
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:58:39Z"
   }
  ],
  "intent": null,
