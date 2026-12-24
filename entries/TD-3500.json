@@ -2,17 +2,17 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3500",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-24T02:14:28Z",
+ "entered_at": "2026-12-24T02:17:16Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "02da8fadfdb2afe5f28803bed5000418846a2f0b",
+   "head": "74b2cd482f8fd60a6b340f1adf6c833f11da4980",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:14:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 74b2cd482. One must be fixed; three are minor. 1. build-changing: a hand-off has a size limit the design never mentions. An approved part, and a whole note with a repo named, goes by entry_add as an ask's text (\u00a74.9f \"The hand-off, and what comes back\"), and mail refuses any text over mail.TEXT_CAP = 4096 bytes (src/sessionorc/mail.py:46, agent_mail.py:1840). A named-repo note is \"one hand-off however many things it holds\", so a long dictation (about 700 words), the case the entry exists for, is stored, the form says \"Handed to catalog.\", and the send is then refused. \"Leaves the part in the state it had, with the refusal as its why\" names no state for a part nobody approves, so nothing says where it is drawn or how it is ever sent; Fix it cannot shorten words that are cut from the note. Today's form refuses in place and keeps the words. Say what a long text does (a higher bound for a handed entry, the words as a file, or a refusal at Add), and put the case in TD-3635's Done when. 2. minor: the sorter at its limit. \u00a74.9f \"A fill that ends with no answer\" says a limited or gated sorter is closed and its items wait. \u00a74.9e \"A session moves down the list\" (and \u00a76 Usage gate) moves every unattended, supervised session with a login list to the next usable login under the same record, and _movable (agent_tick.py:4878) excludes no built-in seat. Only rule 1's lost-brief replay is excepted for the sorter. Say whether the sorter is moved or closed. 3. minor: \"The home files the entry itself\" writes the part's own words as the Why. ledgerboard's entry_text refuses words with a paragraph opening in bold (\"buy milk\\n\\n**Important:** before Friday\") or a pasted \"## TD-9: ...\" line (both run here, both Refused). Under the design that is \"any other refusal\": retried hourly for ever, and Not filed yet has no way to change the words. Say how the home writes such words (quoted or indented), and test it in TD-3640. 4. minor: the synopsis says \"ShiftLead gives no other session any of it, and shows none on its card\" and leaves out the design's own limit, which the person would weigh since these are their private words: it is a guard and no wall, a session running as the same user can read the run log and the login's files (\u00a74.9f \"Its conversation is the person's to read\").",
+   "by": "ao-shiftlead-first-read-td-3500",
+   "to": "design",
+   "head": "74b2cd482f8fd60a6b340f1adf6c833f11da4980",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:14:43Z",
+    "ended": "2026-12-24T02:17:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2061209,
+      "cache_write": 147281,
+      "input": 36,
+      "output": 12495,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9203
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 150,
+      "output": 82752,
+      "cache_read": 8660419,
+      "cache_write": 749012,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.6899
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:17:16Z"
   }
  ],
  "intent": null,
