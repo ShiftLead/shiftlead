@@ -2,17 +2,18 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3500",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-24T07:48:03Z",
+ "entered_at": "2026-12-24T07:51:24Z",
  "counts": {
   "design:work-pushed": 9,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -945,6 +951,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:48:03Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 5fa7395c, whole section, its pointers, the eight builds, the synopsis and both states shots, against the code. The design holds: create's 120,000-byte check, the board-only hand-off key, mail's 4 KB cap, the 25-fill ceiling and its alarm, ledgerboard's take field, the two-team refusal and Claude Code's four no-tools flags are all as the text says; the builds' blocks have no cycle and the Queue ones wait on the new card (TD-3494, TD-3496, TD-3504, all resolved). Five minor findings, none changes what is built. 1-3. minor. The first read's three stand at this head: 4.9f 'typed at the composer, as every session's brief is' (a prompt_from start moves the brief to the system-prompt file, agent.py _launch_texts; say the sorter's create carries no prompt_from); the synopsis line 'Entries not yet approved stay on the machine' has lost its bullet; 4.10 line 2546 'each entry the person hands is a row' sits beside line 2452's one hand-off of several entries. 4. minor. docs/synopses/TD-3500.md, What it assumes, leaves out one the design rests on: that the model can quote half an hour of dictation back word for word (4.9f 'What the home checks': every word not a filler must be in a quote). If it cannot, long notes come back as many 'This was not sorted' cards; TD-3636's live run tries only eight things. 5. minor. Build order: TD-3635 ships 'ao entry add --to <repo>' and the hand-off with an empty type, a title and an owner, but the techlead's brief and entry.md learn of them only in TD-3638 and TD-3637, which wait on TD-3639. In between, a note added from a terminal reaches a techlead told nothing of an empty type. Cure: TD-3635 keeps the type it sends until TD-3638 lands, or carries the brief's lines itself.",
+   "by": "ao-shiftlead-second-read-td-3500",
+   "to": "fact-check",
+   "head": "5fa7395c74653c3543cdfd2f355d107a09ebc66a",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:48:17Z",
+    "ended": "2026-12-24T07:51:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1945092,
+      "cache_write": 125222,
+      "input": 38,
+      "output": 12588,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8964
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:51:24Z"
   }
  ],
  "intent": null,
