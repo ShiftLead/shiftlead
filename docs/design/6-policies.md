@@ -40,7 +40,8 @@ is agent code and needs no grant; a session doing the same work does.
   under §4.1's rule, the worktree made, the launch record written (`launch/<id>.json`, the same one
   a restart replays, *Keeping a team running*) — in the state **`scheduled`**: no pane, no run log
   yet, the directory's agent slot held from this moment (§9 invariant 2: a second session there is
-  refused as if it were live), and `supervised` as any supervised create. At the instant the home's
+  refused as if it were live), and `supervised` as any supervised create. At the instant, once its
+  account has room (*A start waits for its account*, below), the home's
   tick creates the session from the launch record (`restarts: [{why: start}]`, under
   `RESTART_CEILING` as any replay is, a failed create counted and shown), and the record goes on as
   any session's; a `scheduled` record on a node whose link is down waits and is looked at again on
@@ -61,12 +62,53 @@ is agent code and needs no grant; a session doing the same work does.
   `start_at` writes it, and the tick's replay passes `start_of`, naming the record it starts, so the
   create supersedes it in place — its mail moved to the session — rather than refusing it as the
   live holder of its name and slot. The usage gate and the stop time pass a scheduled record by: it
-  has nothing running to pause or stop. Starting a scheduled record supersedes it and takes its
+  has nothing running to pause or stop, and what they mean for its start is *A start waits for its account*'s,
+  below. Starting a scheduled record supersedes it and takes its
   mailbox, so `start_of` is an act on that record: a person's, or one of its controllers' — as
   `keep_mail` is (§4.9b, §9 invariant 11); the tick's own start carries no caller. At the restart
   ceiling the record is a person's: a person's new time (`ao at`) spends the ceiling and the failed
   starts' count, while a controller's is refused, naming the ceiling, and below it moves the time
   and leaves the count.
+  **A start waits for its account** (TD-3592; *designed, not built*, TD-3810: until it lands a start comes at its
+  instant whatever the account's usage). A start whose instant has come is not made while the account it would run
+  on has no room, as a restart and a seat's fill are not: the record stays `scheduled`, holding its name and its
+  directory's slot, and the tick makes the start on the first pass that finds room, with no press. A start time is often
+  set for after a usage reset, and one that came too soon would spend its brief on a turn the cap refuses, which nothing
+  sends again.
+  - **No room** is either of two readings, the first that holds: **the tool's own limit**, a window of the account's
+    reading at 100% or more whose reset has not passed (`cap_window`, what marks a live session `limited`, §4.2; never
+    on a metered profile, whose amount is no cap); or **the person's line**, a window over its line (`_profile_over`,
+    with the record's team's reserve priority as every policy reads it, a projection counting as it does at the gate,
+    *Usage gate*, below). Both read the account's reading as the gate does, a profile's own copy or its account's. So what
+    pauses nothing holds no start: no reading at all, a window past its reset or unknown, a tool that gives none. A record
+    with no agent (a shell, a command run) has no account and starts at its instant.
+  - **How long.** As long as there is no room, with no bound of its own: a window past its reset holds nothing, so a
+    wait with a known reset ends there at the latest unless another window is full. The wait writes no `restarts`
+    entry and counts toward no ceiling. A `scheduled` record is one whose account the usage poll asks for (§4.4
+    *Usage*), so the reading stays fresh with no other session on the account.
+  - **On the one login it was given.** A timed start is a person's or a session's own create, which names one login and
+    carries no list (§4.9e), so there is no later login to try: it waits for that one.
+  - **`start_held`** is the record's mark while it waits, home-owned as `start_at` is: `{why, since, …}`, `why` being `cap`,
+    `line` or `stopped` (below), and for the first two the gate mark's own fields (`profile`, `account`, `label`, `pct`,
+    `line`, `next`, `resets`, `team_extra`, `projected`, `read_at`, as *Usage gate* gives them; a cap's `line` is 100 and
+    its `next` its `resets`). The tick writes it on the pass that finds no room, rewrites it when what it says changes,
+    a projection's by a whole point as the gate's is, and clears it when there is room or the start is no longer due.
+    `state` stays `scheduled` in every payload, and `start_at` stays the time that was set. The person is sent nothing:
+    the wait ends by itself, and the card, Focus and `ao status -v` say it (§4.5a **starts** note).
+  - **`ao at <session> now` and Start now wait too.** They make the start due at once and pass no account over: the cap would
+    refuse the brief, and the gate would pause what the press started, which is why a person's Restart is refused there
+    (rule 2 *A person's restart*). `set_start` reads the account itself for a start then due, so its answer carries the mark
+    and says the wait. On a start already due `now` leaves `start_at` as it is. To go sooner the person keeps back
+    less (`ao gate`, the Tools page), where the line is what holds it; a new time (`ao at`) clears the mark with the due.
+  - **Its stop time can pass while it waits.** Then the start is not made, since the session would be asked to
+    wrap up on its first tick: `why` is `stopped`, whatever the account reads, and one `system` note tells the person,
+    *<name> was not started: its stop time <time> passed while it waited for <account>*. The same holds for a start that
+    comes due past its stop time by any other road (a node's link down over both), its note then ending at *passed first*.
+    The record stays, a person's to end: a new stop time, or none (`ao until`, the **stops** note), and the start is
+    made on the next tick with room; or Cancel. The start is made with the record's `run_until`, not the launch
+    record's, so a stop time set while it was `scheduled` is the one it runs under.
+  - **The order on a due start**: its host's link, the ceiling, the stop time, the account, then the tmux
+    server and the adapter (`_start_refused`), then the replay. Each reading is the home's, for a node's record as for its own.
 - **Keeping a team running**: rules that lived in the manager's brief, applied by a model every
   round, are policies of the host agent's tick; the manager preset is silent on them. **Scope: a
   session is *supervised* when its record says `unattended: true` and `supervised: true`.**
@@ -2120,6 +2162,10 @@ is agent code and needs no grant; a session doing the same work does.
          waits only where its reset is within the wait (*A reason that names its own end waits*, below). It asks the
          person for **Switch profile…** or **Wait** already, on the holder's state row (§4.5 screen 6), and the stuck
          words are a line under that row, or a row of their own where the two are on different surfaces.
+       - **A start waiting for its account is read the same way** (*Start time*, *A start waits for its account*; *designed,
+         not built*, TD-3810): a `scheduled` actor whose `start_held` says `cap` or `line` is paused, its reason
+         `{state: "scheduled", start_at, held}` in `words`' own sentence, since the tick starts it by itself. One
+         whose `start_held` says `stopped` is not: only the person moves it, so it is a need at once.
        - **How it is served.** Stuck work drawn at *waiting*, for this reason or the next bullet's, carries `waiting:
          true` in the reading, the one key every reader tests, and `waiting_until` beside it only where an instant
          ahead is known (the earliest one named, a pause's `gate.resets` among them), which only the words *its reason
@@ -2128,7 +2174,8 @@ is agent code and needs no grant; a session doing the same work does.
          (§4.4 *When a holder is stuck*).
      - **A reason that names its own end waits.** (A person's own live session, passed over above, is
        neither acting nor a reason here, nor in `more`.) Where **every** actor not acting has a reason that
-       carries an instant when it comes back — `scheduled`'s `start_at`, `limited`'s `limited_reset` on
+       carries an instant when it comes back — `scheduled`'s `start_at` (one waiting for its account, *Start time*, is
+       read as a paused session is, by the bullet above; *designed, not built*, TD-3810), `limited`'s `limited_reset` on
        the record, `gated`'s `gate.resets` (the `unanswered` stamp's, from the profile's usage row; a paused
        session's reason waits with none, above), a team held `early` (its last start
        plus `WORK_EARLY`) or `usage` with a `resets` (one without is a need; a team held `until` is one too, its stop time
