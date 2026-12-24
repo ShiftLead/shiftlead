@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3829",
+ "holder": null,
  "branch": "design-td-3829",
  "pr": 6803,
  "entered_at": "2026-12-24T13:41:10Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "d612a7ba175450715e55cc09ebf6422f791408be",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "d612a7ba175450715e55cc09ebf6422f791408be",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T13:41:10Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check read at d612a7ba175450715e55cc09ebf6422f791408be (docs only), against TD-3829's Done when, \u00a74.4b, TD-3868, agent-cadence TD-395/396 and ledgerboard TD-416..418 on origin/main. \u00a74.4b says both things; TD-3868 carries the telling and matches those entries; ledger.py number is as described in ledgerboard's SPEC; dev-cadence's board does lack People:. Synopsis: 33 lines, 119 columns, five sections. 6 findings, all minor. 1. minor: \"A move that has fallen behind\": in a busy repo the \"what has come since\" row can refuse a move repeatedly until it goes to the person, and the text does not say what the person can then do. 2. minor: \"Giving the number\" step 4, \"The branch is deleted once that has merged\", names no lease, unlike step 3; a plain delete can remove a taker's lock. Say it names the merged commit. 3. minor: the move's person row says a missing Answered by:/Not answers: line is its default, then that a line the board did not have fails; \"Answered by: owner\" added passes one sentence and fails the other (TD-3868 repeats both). 4. minor: docs/briefs/techlead-context.md: \"Besides the home's own pull request for a press ... two kinds\" leaves out the other writes the one verdict passes with no review (a session's question, for one). 5. minor: \"take-board refuses while migrate-body has anything to do\": the put-back sequence runs take-board --put-back before migrate-body, so say the refusal is the plain take-board's, not --put-back's (TD-3868 words it the same way). 6. minor: docs/history/TD-3829.md, \"181 commits that day and its board in 45\", under 12-24: I count 186 and 47 for 12-23 local, and far fewer for 12-24 so far. Name the day.",
+   "by": "ao-shiftlead-fact-check-td-3829",
+   "to": "merge",
+   "head": "d612a7ba175450715e55cc09ebf6422f791408be",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3829",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T13:41:51Z",
+    "ended": "2026-12-24T13:44:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 934630,
+      "cache_write": 106747,
+      "input": 22,
+      "output": 17708,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6976
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T13:44:51Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-3829": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d612a7ba175450715e55cc09ebf6422f791408be",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
