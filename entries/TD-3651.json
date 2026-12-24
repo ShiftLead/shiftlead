@@ -2,22 +2,29 @@
  "id": "TD-3651",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3651",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3651",
  "pr": 6738,
- "entered_at": "2026-12-24T01:48:07Z",
+ "entered_at": "2026-12-24T01:56:47Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e1da01fe955cd591dbbc8e4daace5d26d3a6c628",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:48:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at e1da01fe9; ran the test plain (pass), with each partial read held 3 s (pass), and with three deliberate breaks, each of which fails it: the page drawing the reading's heading (with the 3 s hold), the heading never moved, and the reply never posted. The last two failures name the reads asked, the reads taken and the posts. minor: tests/test_ticket_card_browser.py await_for's 60 s bound is per wait and there are three, while pyproject.toml's pytest timeout is 120 s with method thread; on a machine slow enough that the last wait starts after about 60 s, pytest ends the run first and the message saying what was read is lost. A shared deadline for the script would keep it.",
+   "by": "ao-shiftlead-review-td-3651",
+   "to": "protected-read",
+   "head": "e1da01fe955cd591dbbc8e4daace5d26d3a6c628",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3651",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:48:14Z",
+    "ended": "2026-12-24T01:56:47Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 452349,
+      "cache_write": 74352,
+      "input": 14,
+      "output": 5872,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8028
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:56:47Z"
   }
  ],
  "intent": null,
