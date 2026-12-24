@@ -33,7 +33,15 @@ from urllib.parse import quote
 
 from sessionorc.instants import instant
 from sessionorc.models import stop_note
-from sessionorc.settings import BOARD_SHOW_DEFAULT, ON_WORK, ON_WORK_DEFAULT, parse_board_show, parse_file_link
+from sessionorc.settings import (
+    ANSWER_UNDO_DEFAULT,
+    BOARD_SHOW_DEFAULT,
+    ON_WORK,
+    ON_WORK_DEFAULT,
+    parse_answer_undo,
+    parse_board_show,
+    parse_file_link,
+)
 
 REFUSED_SCHEMES = ("javascript", "data", "vbscript", "file")
 _SCHEME = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*)://")
@@ -224,6 +232,15 @@ def file_link() -> dict[str, Any]:
     except ValueError:
         got = {}
     return {**FILE_LINK_DEFAULT, **got}
+
+
+def answer_undo() -> int:
+    """The person's `answer_undo` as last read (design §5 `person.answer_undo`, §4.5 screen 12 *After an answer*;
+    TD-3496): the default where unset or out of its bounds."""
+    try:
+        return parse_answer_undo(_read["person"].get("answer_undo"))
+    except ValueError:
+        return ANSWER_UNDO_DEFAULT
 
 
 def copy_on_select() -> bool:
