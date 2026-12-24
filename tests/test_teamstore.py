@@ -140,7 +140,13 @@ def test_a_pin_narrows_what_a_login_offers():
 
 @pytest.mark.parametrize(
     "row",
-    [_row(state="limited"), _row(state="not_signed_in"), _row(account=None), _row(at_reserve=True)],
+    [
+        _row(state="limited"),
+        _row(state="not_signed_in"),
+        _row(account=None),
+        _row(at_reserve=True),
+        _row(mismatch=True),
+    ],
 )
 def test_an_unusable_login_is_passed_over_and_alone_reads_as_a_wait(row):
     assert ts.pick(["t:a", "t:b"], "opus", {"t:a": row, "t:b": _row("two")})["login"] == "t:b"

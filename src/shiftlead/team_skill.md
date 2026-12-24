@@ -144,6 +144,7 @@ a `container:` block. A node whose link is down runs nothing.
   home does not hold. So make the team and give it its logins first, then run `ao host up <name>`
   (again, on a node already up: it adds what is missing and removes nothing), then sign each new
   `claude-code` login in: `docker exec -u <the image's user> -it <container> env
+  ANTHROPIC_CONFIG_DIR=/shiftlead/profiles/<login's name>/anthropic
   CLAUDE_CONFIG_DIR=/shiftlead/profiles/<login's name> claude`, the container's id from `ao host status
   <name>`. Before the switch-over the node runs the home's profiles instead (step B1).
 
@@ -326,7 +327,7 @@ session lands on that **node** (§4.4a). Skip to step B2 if it runs here.
 Set the node up by step 0d — its `hosts.yml` entry, `ao host up`, its `env` file and token, and what it
 does to the repo's devcontainer hold on either home — with **one `claude` login per profile** the team's
 roles name, inside the node:
-`docker exec -u <the image's user> -it <container> env CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`.
+`docker exec -u <the image's user> -it <container> env ANTHROPIC_CONFIG_DIR=/shiftlead/profiles/<profile>/anthropic CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`.
 A node whose link is down is not a team you can start — `ao team start` refuses before it creates anything.
 
 ## B2. Say where the repo is
