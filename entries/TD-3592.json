@@ -2,19 +2,20 @@
  "id": "TD-3592",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3592",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
- "entered_at": "2026-12-24T04:14:01Z",
+ "entered_at": "2026-12-24T04:16:46Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -253,6 +259,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:14:01Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at daf08e23. 4 findings, 1 blocking. The rest of \u00a76's claims I checked against the code hold. 1 (build-changing) A node's waiting start is not held by its own account's reading. \u00a76 'A start waits for its account' says 'Each reading is the home's, for a node's record as for its own' and 'A scheduled record is one whose account the usage poll asks for (\u00a74.4 Usage), so the reading stays fresh with no other session on the account.' The second is true only for the home's own records. The home never asks for a node's account (agent_tick.py _usage_remote_live; \u00a74.4 'never asking the endpoint for it'). A node's reading reaches the home only as usage_report, sent only from a session's own report (agent_settings.py rpc_usage_report -> agent_link.py _forward_usage_report). The node polls for its scheduled record, but that answer is never sent home; a scheduled record reports nothing. So with no other session on that account (the case the design is for, a start set after a reset) the home has no reading, 'no reading holds nothing' applies, and the node's start goes ahead into the cap. Where a session at the home runs under a profile of the same name, the home reads its own login instead (_usage_theirs). TD-3810's 'a node's scheduled record is held by the home's reading' would pass on an injected reading and hold nothing live. Decide how the reading gets there (the node sends its polled reading home, or the node judges the hold), or say that a node's start is held only on readings its sessions have reported; then correct TD-3810 and the synopsis. 2 (minor) \u00a76 'No room' says 'a window past its reset or unknown' holds no start. Read as 'reset unknown', it contradicts cap_window and \u00a74.5a's 'no reset known'. 3 (minor) \u00a74.10's sentence for a stopped start, 'read only if it is given a new stop time', leaves out that clearing the stop time also starts it (\u00a76 'a new stop time, or none'). 4 (minor) The synopsis's What it assumes leaves out that the usage reading is right: at the tool's own limit the wait has no bound and sends the person nothing, so a 100% reading with no reset that is never replaced holds the start unseen until someone looks at the card.",
+   "by": "ao-shiftlead-fact-check-td-3592",
+   "to": "design",
+   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:14:26Z",
+    "ended": "2026-12-24T04:16:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 984057,
+      "cache_write": 119849,
+      "input": 22,
+      "output": 11295,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6908
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:16:46Z"
   }
  ],
  "intent": null,
