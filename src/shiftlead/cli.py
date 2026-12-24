@@ -23,8 +23,8 @@ from typing import Any
 
 import yaml
 
-from sessionorc import agent_ids as ids_mod
 from sessionorc import (
+    adapters,
     balance,
     entryid,
     hosts,
@@ -39,6 +39,7 @@ from sessionorc import (
     teamstore,
     workorders,
 )
+from sessionorc import agent_ids as ids_mod
 from sessionorc import board as board_mod
 from sessionorc import client as clientmod
 from sessionorc import director_work as director_mod
@@ -91,6 +92,7 @@ from shiftlead import (
     service,
     teamrun,
     teams,
+    unattended,
 )
 from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
@@ -388,12 +390,20 @@ def cmd_status(args: argparse.Namespace) -> int:
             asked = teamrun.waiting_of_home(call_sync)
     # the wait the home reads: `-v` prints it, and with nothing of its own running it is *waiting* (§4.2 *One order*)
     waits = {s["id"]: bool(waiting_words(asked.get(s["id"]))) for s in sessions}
+    # the person's OKs (§4.3 *needs your OK*), read only where some record's tool lacks something
+    oks: dict[str, Any] = {}
+    if any(s.get("tool_lacks") and s.get("unattended") for s in sessions):
+        with contextlib.suppress(Exception):
+            got = call_sync("settings").get("unattended") or {}
+            oks = {t: v.get("ok") or {} for t, v in got.items()}
     sessions.sort(key=lambda s: (STATE_RANK.get(shown_state(s, waits[s["id"]])[0], 9), s["name"]))
     w = max(len(s["id"]) for s in sessions)
     id_names = {str(s["id"]): str(s.get("name") or "") for s in sessions}
     for s in sessions:
         print(status_line(s, w, waits[s["id"]]))
         if line := adapter_missing_words(s):  # why its state may be an old one (§4.3, TD-3443)
+            print(f"{'':<{w}}      {line}")
+        if line := unattended.status_line(s, oks):
             print(f"{'':<{w}}      {line}")
         if args.verbose:
             if s["state"] == "closed":  # who closed it, in the card's words (§4.5 row 5 (b), TD-265)
@@ -1101,6 +1111,7 @@ def _tools_prose(r: dict[str, Any]) -> None:
     from sessionorc import tools as tools_mod
 
     link = r.get("link")
+    home = hosts.local_host().name if link is not None else str(r.get("host") or "")
     if why := tools_mod.unreported(r):
         print(why + (f": its link is down, {link.get('why')}" if link and not link.get("up") else ""))
         return
@@ -1111,6 +1122,8 @@ def _tools_prose(r: dict[str, Any]) -> None:
         print(f"Tools on {r.get('host')}  (reported {_age(str(r.get('passed_at') or ''))} ago{down})")
     for t in r.get("tools") or []:
         print(f"{t['label']}  {t.get('version') or 'version not read'}  ({t.get('binary')})")
+        if line := unattended.line(t.get("unattended"), home, str(t.get("adapter"))):
+            print(f"  {line}")
         _login_tree_prose(t)
         for f in t.get("found") or []:
             if f.get("own_home"):
@@ -1137,11 +1150,37 @@ def cmd_tools(args: argparse.Namespace) -> int:
     (`check`, the page's **Check again**, a person's own act) read again. `--host`, at the home: a node's, from its
     last report (TD-2767); with `check`, that node reads its tools again and reports first (TD-2768)."""
     host = getattr(args, "host", None)
+    if getattr(args, "action", None) in ("allow", "disallow"):
+        return _cmd_tools_ok(args)
     if getattr(args, "action", None) == "check":
         r = call_sync("tools_check", **({"host": host, "_timeout": feedback.WAIT} if host else {}))
     else:
         r = call_sync("tools", **({"host": host} if host else {}))
     return emit(args, r, lambda: _tools_prose(r))
+
+
+def _cmd_tools_ok(args: argparse.Namespace) -> int:
+    """`ao tools allow <tool>` and `ao tools disallow <tool>` (design §4.7, §4.3, TD-3522): the person's OK for
+    unattended work on a tool with no usage reading or no limit ShiftLead can read, for every host."""
+    if getattr(args, "host", None):
+        return fail(args, "an OK is the tool's on every host: no --host (design §4.7)", 2)
+    tool, allow = args.tool, args.action == "allow"
+    said: dict[str, Any] = {}
+    lacks: list[str] = []
+    if allow:
+        said = (call_sync("settings").get("unattended") or {}).get(tool) or {}
+        lacks = unattended.missing(said)
+        if said and not lacks:
+            return fail(args, f"{adapters.tool_label(tool)} lacks nothing for unattended work: nothing to allow", 1)
+    r = call_sync("set_settings", unattended_ok={"tool": tool, "lacks": lacks})
+
+    def prose() -> None:
+        if allow:
+            print(unattended.allowed_words(said, hosts.local_host().name, tool))
+        else:
+            print(f"{adapters.tool_label(tool)} no longer runs unattended where it lacks something")
+
+    return emit(args, r, prose)
 
 
 def cmd_roles(args: argparse.Namespace) -> int:
@@ -3318,6 +3357,8 @@ def _schedule_words(t: dict[str, Any]) -> str:
     when = at.astimezone()
     # the wait's why (§6 *Schedule*, TD-2514), in the team card's words (`uiconf.held_words`; ui is an extra)
     whys = {"tmux": "the tmux server's unit", "adapter": "a tool's adapter"}
+    if starts.get("held") == "ok":
+        whys["ok"] = f"your OK on {adapters.tool_label(str(starts.get('adapter') or 'a tool'))}"
     why = whys.get(str(starts.get("held")), "a node's link")
     held = f" (held for {why})" if starts.get("held") else ""
     return f"{head} — {when:%a %H:%M}{held}"
@@ -7634,6 +7675,11 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--host", metavar="node", default=argparse.SUPPRESS, help=NODE_LOGINS)
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
     q.set_defaults(fn=cmd_tools)
+    for verb, what in (("allow", "let a tool run unattended"), ("disallow", "take that back")):
+        q = tools_sub.add_parser(verb, help=f"{what}, though ShiftLead cannot read its usage or limit (§4.3)")
+        q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+        q.add_argument("tool", help="the tool's adapter (claude-code, gemini, grok)")
+        q.set_defaults(fn=cmd_tools)
     q = tools_sub.add_parser("install", help="open the tool's install shell, its install command typed (§4.2b)")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
     q.add_argument("tool", help="the tool's adapter (claude-code, gemini, grok)")

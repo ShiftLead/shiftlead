@@ -1165,8 +1165,20 @@ def start(
     busy_ids = {b["name"]: b["id"] for b in busy if b["name"] in {x.name for x in plan.launches}}
     # §4.1's rule, asked of the agent rather than reimplemented here (`name_check`, the same verdict
     # `create` and the New session form use), for every session before any of them exists.
+    # a member started live is asked for the person's OK with its name (§4.3); a lead written held launches nothing
     verdicts = {
-        x.name: call("name_check", dir=str(x.dir), name=x.name, repo=str(x.dir), **on)
+        x.name: call(
+            "name_check",
+            dir=str(x.dir),
+            name=x.name,
+            repo=str(x.dir),
+            **on,
+            **(
+                {"adapter": x.adapter, "unattended": True}
+                if x.unattended and not (on_call_gate(x) or pool_gate(x))
+                else {}
+            ),
+        )
         for x in plan.launches
         if x.name not in busy_ids
     }

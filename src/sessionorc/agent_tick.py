@@ -3661,10 +3661,13 @@ class TickMixin:
         """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait, `SCHEDULE_WAITS`'
         — a member's node link down, the tmux server's refusal (§4.1, TD-2514) or a member's adapter its host does not
         have (§4.3, TD-3443)."""
+        how, _, tool = how.partition(":")  # `wait-ok:<tool>`: the tool whose OK is waited for
         if how in SCHEDULE_WAITS:
             # held, with its why: the same reset, next tick, however long the wait lasts; `held` names which, for the
             # starts note (§6 *Schedule*; an older record's `true` is a link)
             rec["schedule_next"] = {**which, "at": _iso_of(due), "held": SCHEDULE_WAITS[how]}
+            if tool:
+                rec["schedule_next"]["adapter"] = tool
             return
         rec["schedule_fired"] = _iso_of(due)
         if how == "started":
@@ -3690,6 +3693,9 @@ class TickMixin:
         if (gone := self._team_adapter_gone(replays)) is not None:
             log.info("schedule: %s waits for the adapter %s on %s", team, gone.adapter, gone.host)
             return "wait-adapter"
+        if (need := self._team_needs_ok(replays)) is not None:
+            log.info("schedule: %s waits for your OK on %s", team, need.adapter)
+            return f"wait-ok:{need.adapter}"
         if await self._team_refused(replays):
             # held as for a link: the same reset, next tick, never counted late, nothing written (§4.1, TD-2514)
             return "wait-tmux"
@@ -4116,6 +4122,8 @@ class TickMixin:
                 held = {"why": "link", "host": down[0], "hosts": down}
             elif (gone := self._team_adapter_gone(replays)) is not None:
                 held = {"why": "adapter", "adapter": gone.adapter, "host": gone.host}  # as for a link (§4.3, TD-3443)
+            elif (need := self._team_needs_ok(replays)) is not None:
+                held = {"why": "ok", "adapter": need.adapter, "host": need.host}  # as for a link (§4.3, TD-3522)
             elif await self._team_refused(replays):
                 # before `work_started` is written: a start the tmux server refuses is no start (§4.1, TD-2514)
                 held = {"why": "tmux"}
@@ -9255,6 +9263,9 @@ class TickMixin:
             log.warning("%s: its adapter %s is %s on this host", sid, s.adapter, "not available" if missing else "back")
             s.adapter_missing = missing
             self.store.save(s)
+        if not missing and (lacks := adapters.tool_lacks(s.adapter)) != s.tool_lacks:
+            s.tool_lacks = lacks
+            self.store.save(s)
         if s.state == "closed":
             if s.closed_at and _parse(s.closed_at) + agent_common.CLOSED_KEEP < now and not _seat_stands(s):
                 self._forget(sid)
@@ -10295,7 +10306,7 @@ class TickMixin:
 
 
 # what a schedule's start waits for, as `schedule_next.held` keeps it (§6 *Schedule*)
-SCHEDULE_WAITS = {"wait": "link", "wait-tmux": "tmux", "wait-adapter": "adapter"}
+SCHEDULE_WAITS = {"wait": "link", "wait-tmux": "tmux", "wait-adapter": "adapter", "wait-ok": "ok"}
 
 
 def _started_on(params: Mapping[str, Any]) -> str | None:

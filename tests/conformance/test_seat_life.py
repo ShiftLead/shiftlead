@@ -45,6 +45,10 @@ def _profiles(name: str, tmp: Path) -> None:
         f"  none: {{{tool}account: t, config_dir: {cfg}, permission_prompts: all}}\n",
         encoding="utf-8",
     )
+    # the person's OK for unattended work, whatever the tool lacks (§4.3 *Unattended work needs a usage reading*)
+    (paths.home() / "settings.yml").write_text(
+        f"unattended_ok: {{{name}: {{usage: 2026-12-24, limited: 2026-12-24}}}}\n", encoding="utf-8"
+    )
 
 
 def _stubbed(name: str, tmp: Path, monkeypatch: pytest.MonkeyPatch, key: str) -> Path:

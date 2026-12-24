@@ -330,6 +330,19 @@ def usage(doc: dict[str, Any]) -> dict[str, Any]:
 
 # -- spend (§5 `spend.weights`, §4.4 *Spend per seat*, TD-830) ---------------------------------------
 
+# -- unattended_ok: what the person allows a tool to run unattended without (§4.3, §5, TD-3522) -------------
+
+
+def unattended_ok(doc: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """`unattended_ok:` as `{tool: {lack: the day it was allowed}}`; a hand's date reads as its ISO word."""
+    held = doc.get("unattended_ok")
+    out: dict[str, dict[str, str]] = {}
+    for tool, lacks in (held if isinstance(held, dict) else {}).items():
+        if isinstance(lacks, dict) and lacks:
+            out[str(tool)] = {str(k): str(v) for k, v in lacks.items()}
+    return out
+
+
 # -- unattended_keep: how long an unattended record that ended badly is kept (§5, §4.4 *An ended unattended record goes
 # by how it ended*, TD-3025) ------------------------------------------------------------------------------------------
 UNATTENDED_KEEP = (5, 1440)  # minutes, from five to a day

@@ -11,6 +11,7 @@ class AgentShellStub(ShellAdapter):
 
     name = "agentshell"
     agent = True
+    gaps: dict = {}  # it lacks nothing for unattended work; a test of §4.3's OK sets its own
     permission_channel = True  # an agent's permission is answered through the hook, as Claude Code's (TD-785)
 
 

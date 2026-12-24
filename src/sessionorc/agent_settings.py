@@ -13,7 +13,7 @@ import copy
 import shutil
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -281,7 +281,7 @@ class SettingsMixin:
         `moved_while_running` where a session of this host runs on the login under another account (TD-2726).
         A read of a host not switched has none of them to fill."""
         if not read.get("switched"):
-            return read
+            return self._fill_unattended(read)
         filled = await self._tools_fill(read, self._login_lists_on(self.host))
         for card in filled["tools"]:
             card["logins"] = [self._login_moved(str(card.get("adapter")), lg) for lg in card["logins"]]
@@ -325,7 +325,83 @@ class SettingsMixin:
                     lg["lists"] = lists.get(f"{card.get('adapter')}:{lg.get('name')}") or {"teams": [], "sets": []}
                 rows.append(lg)
             cards.append({**card, "accounts": accounts, "logins": rows})
-        return {**read, "tools": cards}
+        return self._fill_unattended({**read, "tools": cards})
+
+    def _lacks_by_tool(self) -> dict[str, dict[str, list[str]]]:
+        """For each tool with an agent adapter here or on a node the home holds a report of, the hosts whose adapter
+        lacks each of `usage` and `limited` (§4.2b *The read*, §4.3): this host's own adapters, the tool installed or
+        not, joined at the home with every node's report. A report with no `unattended` adds nothing. On a node, its
+        own adapters alone."""
+        out: dict[str, dict[str, list[str]]] = {}
+
+        def put(tool: str, host: str, lacks: list[str]) -> None:
+            entry = out.setdefault(tool, {k: [] for k in adapters.UNATTENDED_NEEDS})
+            for k in lacks:
+                if host not in entry[k]:
+                    entry[k].append(host)
+
+        for name in adapters.names():
+            if adapters.has_agent(name):
+                put(name, self.host, adapters.tool_lacks(name))
+        if self.mode == "home":
+            for node, held in sorted(self._node_tools.items()):
+                read = held.get("read") or {}
+                for card in [*(read.get("tools") or []), *(read.get("not_ready") or [])]:
+                    said = card.get("unattended")
+                    lacks = said.get("lacks") if isinstance(said, dict) else None
+                    if isinstance(lacks, dict):
+                        put(str(card.get("adapter")), node, [k for k in adapters.UNATTENDED_NEEDS if lacks.get(k)])
+        return out
+
+    def _fill_unattended(self, read: dict[str, Any]) -> dict[str, Any]:
+        """Each card of a `tools` read with `unattended: {lacks, ok}`, filled at each read and never kept (§4.2b); null
+        for a tool that has an adapter on none of the hosts read."""
+        by_tool, ok = self._lacks_by_tool(), settings_mod.unattended_ok(settings_mod.load())
+        out = dict(read)
+        for part in ("tools", "not_ready"):
+            if part in out:
+                out[part] = [
+                    {
+                        **c,
+                        "unattended": (
+                            {"lacks": by_tool[str(c.get("adapter"))], "ok": ok.get(str(c.get("adapter"))) or {}}
+                            if str(c.get("adapter")) in by_tool
+                            else None
+                        ),
+                    }
+                    for c in out[part] or []
+                ]
+        return out
+
+    def _unattended_change(self, doc: dict[str, Any], change: Any) -> None:
+        """`set_settings`' `unattended_ok: {tool, lacks}` into `doc` (§4.3, §5): refused where the lacks sent are not
+        the tool's now or no host has an adapter for the tool; an empty `lacks` withdraws; one already allowed keeps
+        its day."""
+        tool = change.get("tool") if isinstance(change, dict) else None
+        lacks = change.get("lacks") if isinstance(change, dict) else None
+        if not isinstance(tool, str) or not tool or not isinstance(lacks, list) or set(change) != {"tool", "lacks"}:
+            raise RpcError("set_settings: unattended_ok is {tool, lacks} (design §5 settings.yml)")
+        held = settings_mod.unattended_ok(doc)
+        if not lacks:
+            held.pop(tool, None)
+        else:
+            now = self._lacks_by_tool().get(tool)
+            if now is None:
+                raise RpcError(f"no host here has an adapter for {tool!r}, so there is nothing to allow (design §4.3)")
+            missing = [k for k in adapters.UNATTENDED_NEEDS if now[k]]
+            if not missing:
+                raise RpcError(f"{adapters.tool_label(tool)} lacks nothing for unattended work: nothing to allow")
+            if sorted(map(str, lacks)) != sorted(missing):
+                raise RpcError(
+                    f"{adapters.tool_label(tool)} now lacks {' and '.join(missing)}, not what was sent: read it again "
+                    "and allow that (design §4.3)"
+                )
+            today = date.today().isoformat()
+            held[tool] = {k: (held.get(tool) or {}).get(k) or today for k in missing}
+        if held:
+            doc["unattended_ok"] = held
+        else:
+            doc.pop("unattended_ok", None)
 
     def _gate_accounts(
         self, whole: dict[str, Any], raw: dict[str, Any], watched: set[str], now: datetime
@@ -548,6 +624,11 @@ class SettingsMixin:
             "director": settings_mod.director(doc),
             "reach": settings_mod.reach(doc),
             "unattended_keep": settings_mod.unattended_keep(doc),  # minutes (§5, TD-3025)
+            # each tool's lacks by host and the person's dates for them (§4.3, TD-3522), as the `tools` cards say
+            "unattended": {
+                t: {"lacks": lacks, "ok": settings_mod.unattended_ok(doc).get(t) or {}}
+                for t, lacks in self._lacks_by_tool().items()
+            },
             "permissions": self._permissions_read(doc),
             # **suites at once** (§6 *Suites at once*, TD-2591): the number, its default and what holds and waits
             "suites": await asyncio.to_thread(self._suites_reading),
@@ -640,7 +721,8 @@ class SettingsMixin:
         upcoming reset the tick last read for this rule (`schedule_next` on the home's host record), else
         the reset in the profile's reading while it is ahead — `{at}`, with `held` while a passed reset
         waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514), `adapter` for a
-        member's adapter its host does not have (§4.3, TD-3443); `{at: None}` when nothing is known to wait for."""
+        member's adapter its host does not have (§4.3, TD-3443), `ok` with `adapter`, that tool, for the person's OK
+        (TD-3522); `{at: None}` when nothing is known to wait for."""
         if not isinstance(rule, dict) or not rule.get("window"):
             return {"at": None}
         login = None
@@ -667,7 +749,9 @@ class SettingsMixin:
         if same and (at := utc(nxt.get("at"))) is not None:
             # `held` the wait's why (§6 *Schedule*, TD-2514, TD-3443); an older record's `true` was a link
             held = nxt.get("held")
-            return {"at": said(at), **({"held": held if held in ("tmux", "adapter") else "link"} if held else {})}
+            why = held if held in ("tmux", "adapter", "ok") else "link"
+            tool = {"adapter": nxt["adapter"]} if why == "ok" and nxt.get("adapter") else {}
+            return {"at": said(at), **({"held": why, **tool} if held else {})}
         if login:
             at = self._login_resets(login, rule["window"])
             return {"at": said(at.replace(microsecond=0))} if at is not None and at > now else {"at": None}
@@ -757,6 +841,7 @@ class SettingsMixin:
         director: dict[str, Any] | None = None,
         scale: dict[str, Any] | None = None,
         unattended_keep: Any = None,
+        unattended_ok: Any = None,
     ) -> dict[str, Any]:
         """Write the home's `settings.yml` (design §5, §4.7 `ao gate` / `ao team until` / `ao team
         reserve`, the Settings page; TD-100, TD-146): any subset of its keys, each validated before
@@ -804,6 +889,8 @@ class SettingsMixin:
         - `unattended_keep`: minutes an unattended record that ended badly is kept after its end (§5, §4.4 *An ended
           unattended record goes by how it ended*, TD-3025), a whole number from 5 to 1440; a value out of bounds is
           refused.
+        - `unattended_ok`: `{tool, lacks}`, the person's OK for unattended work on a tool (§4.3, TD-3522): `lacks` all
+          the tool lacks now, `usage` and `limited`, on any host; an empty list withdraws.
 
         `reach` is refused, naming `ao connect`: `set_reach` is the one RPC that writes it (§4.7, TD-648)."""
         agent_common.person_only(caller, "change the settings", "§5 settings.yml", self._graph())
@@ -824,11 +911,12 @@ class SettingsMixin:
                 director,
                 scale,
                 unattended_keep,
+                unattended_ok,
             )
         ):
             raise RpcError(
                 "set_settings needs reserves, teams, repos, person, usage, notify, settle, spend, sweep, director, "
-                "scale or unattended_keep (design §5 settings.yml)"
+                "scale, unattended_keep or unattended_ok (design §5 settings.yml)"
             )
         doc = settings_mod.load()
         if (
@@ -933,6 +1021,9 @@ class SettingsMixin:
             except ValueError as e:
                 raise RpcError(str(e)) from None
             out["unattended_keep"] = doc["unattended_keep"]
+        if unattended_ok is not None:
+            self._unattended_change(doc, unattended_ok)
+            out["unattended_ok"] = settings_mod.unattended_ok(doc)
         for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director", "scale"):
             if key in doc and not doc[key]:
                 doc.pop(key)
@@ -965,6 +1056,7 @@ class SettingsMixin:
                 "director",
                 "scale",
                 "unattended_keep",
+                "unattended_ok",
             )
             if k in doc
         ]
