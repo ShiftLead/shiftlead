@@ -579,7 +579,9 @@ is agent code and needs no grant; a session doing the same work does.
      <id>`*, after the open reference where there is one and alone (*you have been idle 20 minutes:
      you owe …*) where there is none; several are counted and named three at most, *and n more*,
      and a seat's clause counts its own answered questions, a handed entry being the part before
-     it; the slot's *idle · open work* follows this nudge as it follows any other, a debt being
+     it; a request for an entry the seat has answered and not landed is named apart too, *1
+     entry you filed is not merged yet: PR #<n>* (§4.10 *A session's request is answered when its pull request opens*;
+     *designed, not built*, TD-3813); the slot's *idle · open work* follows this nudge as it follows any other, a debt being
      work the member left — **but not a nudge for questions alone** (TD-1435): a member idle with nothing
      open but the questions waiting on it is not marked, and is not rule 3's `open` cause, since each
      question has an asker who hears of its lapse or asks again (§4.10 *How the sender hears that one
