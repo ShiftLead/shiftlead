@@ -2,17 +2,17 @@
  "id": "TD-3612",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3612",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3612",
  "pr": 6810,
- "entered_at": "2026-12-24T17:54:01Z",
+ "entered_at": "2026-12-24T17:58:13Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "dd5aff1f445af9b9cd2239377653b02f923ef0e1",
+   "head": "f1ee17cb89d61c9dd7f4f8af5552bd9649602469",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T17:54:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f1ee17cb89d61c9dd7f4f8af5552bd9649602469. The six findings of the last review are fixed: the person's Restart of a list-launched session, the node's login move, allow/disallow of an unknown tool, the missing tests, the two 4.5a rows and the settings.py heading. The precheck is green, and test_unattended_ok, test_cannot_run_cure and test_login_move pass in a clone. Two things must change; both were reproduced by running the code. 1. build-changing. `ao status` run from inside a session says a tool needs the person's OK when it already has it. src/shiftlead/cli.py cmd_status reads the OKs from the `settings` RPC under `contextlib.suppress(Exception)`. `rpc_settings` is a person's own (agent_settings.py:590, person_only) and refuses a session, so `oks` stays {} and `unattended.status_line` prints *needs your OK to run unattended: ao tools allow <tool>* under every unattended record whose tool lacks something. Reproduced with agentshell lacking both and both allowed: the person's `ao status` prints no line; the same command with SHIFTLEAD_SESSION set prints *Shell needs your OK to run unattended*. Any failed read says the same to the person. Design 4.7 prints the line only while the OK is needed. Give the answer by a read a session may make (for example what is not allowed, on the record's view or another ungated read), and print no line where the OKs could not be read. Add a test of `ao status` from a session, with the OK and without it; the present tests call status_line alone. 2. build-changing. A tick replay on a node that picks its login from a list is refused, where design 4.3 says it *is tested by the pick instead, which passes over the tool*. The home's launch record for a node's session holds `login_list` and no `login` (stage_start.py:427, 451; `_node_seat_list`), while the session's record has the login the node picked. `_crash_restart` and `_lost_brief` call `_start_refused(s)` with no tool, and `_replay` calls it with `_started_on(extra)`, which reads only the extra arguments and never the launch record, so all of them judge the old login's tool. Reproduced with test_login_move's `_node_record`, tool_lacks [\"usage\"]: `_replay` for `crash` and for `lost-brief` routes nothing, though the list has other logins; with tool_lacks [] the create is routed. So a node's seat or stage session waits for an OK when the next login in its list could run it. `_team_needs_ok` (agent.py:3752) has the same fault: it reads `r.login`, which is set, and its docstring says a record with a login is replayed on it, which is false for these. Decide it from the launch record, as rpc_restart now does, in one helper that all of them use, with a test on a list-only launch record. 3. minor. No test holds that the tick writes `tool_lacks` (agent_tick.py, beside `adapter_missing`). The tests set the field by hand or read it after a create, so dropping the tick's write would pass, and a record made before this change would never gain it. The UI check, its widths line and its screenshot match what they claim.",
+   "by": "ao-shiftlead-review-td-3612",
+   "to": "build",
+   "head": "f1ee17cb89d61c9dd7f4f8af5552bd9649602469",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3612",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T17:54:40Z",
+    "ended": "2026-12-24T17:58:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 491964,
+      "cache_write": 127460,
+      "input": 12,
+      "output": 6838,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2549
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 14755,
+      "cache_read": 1778841,
+      "cache_write": 195340,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2137
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T17:58:13Z"
   }
  ],
  "intent": null,
