@@ -92,23 +92,23 @@
 {#- §4.5a **Inbox board row: detail block** (§4.5 screen 12 *An item's shape*, TD-3415): a board item's block, its
     **In full:** under **Context:** drawn apart in a closed fold of its own, *in full*, remembered as the other folds
     are (`data-fold`); a block with none is drawn whole, as before -#}
-{% macro detail_block(e, key) -%}
+{% macro detail_block(e, key, repo) -%}
 {%- if e.detail %}{% set sp = board_in_full(e.detail) %}
-{%- if sp.rest %}<div class="body md detailblock">{{ md(sp.rest, origin) }}</div>{% endif %}
-{%- if sp.full %}<details class="fold infull" data-fold="full:{{ key }}"><summary>in full</summary><div class="body md detailblock">{{ md(sp.full, origin) }}</div></details>{% endif %}
+{%- if sp.rest %}<div class="body md detailblock">{{ md(sp.rest, origin, repo=repo) }}</div>{% endif %}
+{%- if sp.full %}<details class="fold infull" data-fold="full:{{ key }}"><summary>in full</summary><div class="body md detailblock">{{ md(sp.full, origin, repo=repo) }}</div></details>{% endif %}
 {%- endif %}
 {%- endmacro %}
 {% macro fold_body(kind, e, rest=none) -%}
-{%- if kind == 'mail' %}<div class="body md">{{ rest if rest is not none else (card_shape(e, origin, False).context if passed_question(e) else shaped(e.text, origin).rest) }}</div>
-{%- elif kind == 'card' %}<div class="body md">{{ rest if rest is not none else card_shape(e, origin).context }}</div>
+{%- if kind == 'mail' %}<div class="body md">{{ rest if rest is not none else (card_shape(e, origin, False, e.text_repo).context if passed_question(e) else shaped(e.text, origin, e.text_repo).rest) }}</div>
+{%- elif kind == 'card' %}<div class="body md">{{ rest if rest is not none else card_shape(e, origin, repo=e.text_repo).context }}</div>
 {%- elif kind == 'boardcard' %}
-{%- if e.card.context %}<div class="body md">{{ md(e.card.context, origin) }}</div>{% endif %}
+{%- if e.card.context %}<div class="body md">{{ md(e.card.context, origin, repo=e.repo_name or "") }}</div>{% endif %}
 {%- if e.key %}<div class="st"><button class="mono boardkey" type="button" data-copy="{{ e.key }}" data-copied="copied {{ e.key }}" title="the line's id: type it in chat or in ao board show; a click copies it">{{ e.key }}</button></div>{% endif %}
-{{- detail_block(e, 'cb:' ~ e.id) }}
+{{- detail_block(e, 'cb:' ~ e.id, e.repo_name or '') }}
 {%- elif kind == 'board' %}
-{%- if e.rest %}<div class="body md">{{ md(e.rest, origin) }}</div>{% endif %}
-{{- detail_block(e, e.id) }}
-{%- else %}<div class="body md detailblock">{{ md(e.detail, origin) }}</div>{% endif %}
+{%- if e.rest %}<div class="body md">{{ md(e.rest, origin, repo=e.repo_name or "") }}</div>{% endif %}
+{{- detail_block(e, e.id, e.repo_name or "") }}
+{%- else %}<div class="body md detailblock">{{ md(e.detail, origin, repo=e.name or "") }}</div>{% endif %}
 {%- endmacro %}
 {#- a Decide or Do item drawn whole on a card folds its *context* in place of *details*, drawn closed even with
     answers to press and read on its first open (§4.5 screen 12 *An item's shape*) -#}
@@ -151,7 +151,7 @@
     leads with that question, the asker's text folded under *from <asker>*; a first paragraph that is not one
     sentence, or a seat's question rerouted here, draws the subject as the sentence and the text under
     *context* -#}
-{%- set c = card_shape(e, origin) %}
+{%- set c = card_shape(e, origin, repo=e.text_repo) %}
 {%- if c.one %}<div class="body md sentence">{{ c.sentence }}</div>{% else %}<div class="subj sentence">{{ plain(row_subject(e)) }}</div>{% endif %}
 {%- if c.context %}
 {{ fold('card:' ~ e.id, fold_open, 'card', e, c.context) }}
@@ -160,11 +160,11 @@
 {#- §4.5a *Inbox row: passed up* (TD-1847): led by the first paragraph of the passer's question, and under
     *details* its context, the *recommends* line, then the asker's text labelled *from <asker>* -#}
 {{ subj(e) }}
-<div class="body md">{{ shaped(passed_question(e), origin).lead }}</div>
-{{ fold(e.id, fold_open, 'mail', e, card_shape(e, origin, False).context) }}
+<div class="body md">{{ shaped(passed_question(e), origin, e.text_repo).lead }}</div>
+{{ fold(e.id, fold_open, 'mail', e, card_shape(e, origin, False, e.text_repo).context) }}
 {%- else %}
 {{ subj(e) }}
-{%- set s = shaped(e.text, origin) %}
+{%- set s = shaped(e.text, origin, e.text_repo) %}
 <div class="body md">{{ s.lead }}</div>
 {%- if s.rest %}
 {{ fold(e.id, fold_open, 'mail', e, s.rest) }}
@@ -875,7 +875,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 <div class="st asked"><span title="{{ a.asker or '' }}">{{ asker }}</span> asked{% if e.asker_open %} <a class="btn sm ghost" href="/focus/{{ e.asker_open }}" title="Focus on {{ asker }}">Open</a>{% endif %}</div>
 {#- the question's first paragraph (§4.5a *Inbox row: details*): the answer is what this row is for #}
-<div class="body md quoted">{% if a.question %}{{ shaped(a.question, origin).lead }}{% else %}—{% endif %}</div>
+<div class="body md quoted">{% if a.question %}{{ shaped(a.question, origin, e.text_repo).lead }}{% else %}—{% endif %}</div>
 <div class="st asked">{{ answerer }} answered</div>
 {{ body(e) }}
 {%- if by_rules %}
@@ -1267,19 +1267,19 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
     kept open across the poll as a message's fold is; the `Due:` is the head's due words, the
     `Context:` closes the fold, and the person's replies stand under the text, outside it. -#}
 {%- if card_whole(mode, e) and e.card %}
-<div class="body md sentence">{{ md(e.card.sentence, origin) }}</div>
-{%- if e.card.leads %}<div class="body md leads">{{ md(e.card.leads, origin) }}</div>{% endif %}
+<div class="body md sentence">{{ md(e.card.sentence, origin, repo=e.repo_name or "") }}</div>
+{%- if e.card.leads %}<div class="body md leads">{{ md(e.card.leads, origin, repo=e.repo_name or "") }}</div>{% endif %}
 {{- holds_line(e) }}
 {#- an item whose block has its **In full:** apart draws its *context* open at first: what is left is short, and it is
     what the answers are chosen by (§4.5 screen 12 *An item's shape*, TD-3415); the person's closing holds (`foldsShut`) -#}
 {%- if e.card.context or e.key or e.detail %}{{ fold('cb:' ~ e.id, fold_open or (e.detail and board_in_full(e.detail).full != ''), 'boardcard', e) }}{% endif %}
 {%- for r in e.replies %}
-<div class="st boardreply">{{ r.by }}, {{ r.date }}: {{ md(r.text, origin, inline=True) }}</div>
+<div class="st boardreply">{{ r.by }}, {{ r.date }}: {{ md(r.text, origin, inline=True, repo=e.repo_name or "") }}</div>
 {%- endfor %}
 {{- director_recommends(e) }}
 {%- elif e.lead is defined %}
 {%- if not card_whole(mode, e) %}{{ subj(e) }}{% endif %}
-<div class="body md{% if card_whole(mode, e) %} sentence{% endif %}">{{ md(e.lead, origin) }}</div>
+<div class="body md{% if card_whole(mode, e) %} sentence{% endif %}">{{ md(e.lead, origin, repo=e.repo_name or "") }}</div>
 {{- holds_line(e) }}
 {#- §4.5a **Inbox board row: detail block** (TD-312): the reader's `detail` drawn after the rest of
     the line inside the same fold, through the same renderer — text, never a control or a field. A
@@ -1291,7 +1291,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ fold(e.id, fold_open or (e.detail and press and not card_whole(mode, e)), 'board', e) }}
 {%- endif %}
 {%- for r in e.replies %}
-<div class="st boardreply">{{ r.by }}, {{ r.date }}: {{ md(r.text, origin, inline=True) }}</div>
+<div class="st boardreply">{{ r.by }}, {{ r.date }}: {{ md(r.text, origin, inline=True, repo=e.repo_name or "") }}</div>
 {%- endfor %}
 {{- director_recommends(e) }}
 {%- else %}
@@ -1995,7 +1995,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="st" title="Added: {{ e.at or 'not written' }} · Priority: {{ e.pri }}">{% if e.added %}{{ e.added }} · {% endif %}{{ e.pri }}</span>
 </div>
 {#- on a card its `**Ask:**` line is the sentence, else its title (§4.5 screen 12 *An item's shape*) -#}
-{%- if card_whole(mode, e) and e.ask %}<div class="body sentence">{{ md(e.ask, origin, inline=True) }}</div>
+{%- if card_whole(mode, e) and e.ask %}<div class="body sentence">{{ md(e.ask, origin, inline=True, repo=e.name or "") }}</div>
 {%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}"><b class="mono">{{ e.id }}</b> {{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
 {%- if e.detail %}
 {{ fold(e.row_id, fold_open or (e.answers and not card_whole(mode, e)), 'ledger', e) }}

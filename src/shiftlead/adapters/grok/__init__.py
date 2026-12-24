@@ -54,6 +54,7 @@ from sessionorc.tmux import PaneInfo
 from shiftlead import profiles as profiles_mod
 from shiftlead.adapters.grok import launch_home as launch_home_mod
 from shiftlead.adapters.grok import transcript as transcript_mod
+from shiftlead.adapters.grok import usage as usage_mod
 from shiftlead.profiles import Profile
 
 NAME = "grok"
@@ -226,7 +227,6 @@ class GrokAdapter:
     name = NAME
     # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
     gaps = {
-        "usage": Gap(entry="TD-3627"),
         "mail": Gap(entry="TD-2598"),
         "permission_channel": Gap(never="a hook can deny or force a prompt, not answer one"),
         "start_context": Gap(never="no hook hands the model text at the start"),
@@ -582,6 +582,28 @@ class GrokAdapter:
         """The profiles naming this adapter, each `{name, account, billing}` (§4.3, TD-1581)."""
         return profiles_mod.for_adapter(NAME)
 
+    def usage_for(self, profile: str) -> dict | None:
+        """`usage` by profile name, the core's form (§4.3, TD-3627): `{windows, fetched, reason: "ok"}`, or why there
+        is no reading. A metered profile is never asked (§4.2a)."""
+        try:
+            prof = profiles_mod.get(profile or None)
+        except (KeyError, ValueError):
+            return {"reason": "no_profile"}
+        if prof.metered:
+            return {"reason": "metered"}
+        return self.usage(prof)
+
+    def usage(self, profile: Profile, timeout: float = usage_mod.TIMEOUT_S) -> dict:
+        """The plan's usage, asked of the tool with no session in the profile's home (§4.3 *The plan's usage*). A
+        signed-out home starts no process."""
+        if not profile.config_dir:
+            return {"reason": "no_profile"}
+        home = Path(profile.config_dir).expanduser()
+        if self.credentials_ok(home) is not True:
+            return {"reason": "no_credentials"}
+        env = {**os.environ, **self.home_env(home), **LAUNCH_ENV}
+        return usage_mod.read(self.binary, env, home, timeout)
+
     def billing_for(self, profile: str) -> dict | None:
         """How the profile is billed (design §4.2a, TD-151): `{billing, prices}` as `profiles.yml` declares it.
         None for a profile that does not resolve."""
@@ -599,13 +621,21 @@ class GrokAdapter:
         return Path(own).expanduser() if own else self.own_home
 
     def credentials_ok(self, profile: Profile | Path) -> bool | None:
-        """Whether the home is signed in: `<GROK_HOME>/auth.json` exists (§4.3 *Sign-in*). The home is a profile's
-        `config_dir`, or one given as a path (design §4.2b, TD-1971). None where it does not, or the profile names
-        no home; signing a home in is the person's (`GROK_HOME=<dir> grok login`)."""
+        """Whether the home is signed in: `<GROK_HOME>/auth.json` holds an entry (§4.3 *Sign-in*). The home is a
+        profile's `config_dir`, or one given as a path (design §4.2b, TD-1971). False for an emptied file, which the
+        tool leaves where a sign-in can no longer be renewed (TD-3627); None where there is no file or it cannot be
+        read, or the profile names no home. Signing a home in is the person's (`GROK_HOME=<dir> grok login`)."""
         home = profile if isinstance(profile, (str, os.PathLike)) else profile.config_dir
         if not home:
             return None
-        return True if (Path(home).expanduser() / "auth.json").is_file() else None
+        try:
+            text = (Path(home).expanduser() / "auth.json").read_text(encoding="utf-8")
+            doc = json.loads(text) if text.strip() else {}
+        except (OSError, ValueError):
+            return None
+        if not isinstance(doc, dict):
+            return None
+        return any(isinstance(entry, dict) and entry for entry in doc.values())
 
     # -- the Tools page's reads (design §4.2b *What the adapter reads*, TD-1971) -----------------
 

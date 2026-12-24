@@ -684,7 +684,18 @@ class GrokHarness:
         monkeypatch.setattr(grok, "MANAGED_SETTINGS", tmp / "etc" / "claude-code" / "managed-settings.json")
 
     def sign_in(self, home: Path) -> None:
-        (home / "auth.json").write_text("{}", encoding="utf-8")
+        self.sign_in_as(home, "fixture-user", "Fixture")
+
+    def usage(self, tmp_path: Path, monkeypatch: Any, reply: Path) -> str:
+        """A signed-in scratch profile whose tool answers the captured billing `reply`; its name."""
+        from shiftlead.adapters.grok import usage
+
+        name = self.profile(tmp_path, monkeypatch)
+        (tmp_path / "gk").mkdir(exist_ok=True)
+        self.sign_in(tmp_path / "gk")
+        replies = {m["id"]: m for m in map(json.loads, reply.read_text(encoding="utf-8").splitlines())}
+        monkeypatch.setattr(usage, "ask", lambda *a, **k: (replies, None))
+        return name
 
     def mark_home(self, home: Path) -> None:
         (home / "auth.json").write_text("{}", encoding="utf-8")
