@@ -114,7 +114,7 @@ class NodeToolsMixin:
                 for lg in (self._login_moved(str(card.get("adapter")), x) for x in card.get("logins") or [])
             ]
             cards.append({**card, "accounts": accounts, "logins": rows})
-        return {**kept, "tools": cards}
+        return self._fill_unattended({**kept, "tools": cards})
 
     async def _tools_tell(self) -> None:
         """Send the home this node's report (§4.2b): the kept read where it differs from the last sent, `unchanged`

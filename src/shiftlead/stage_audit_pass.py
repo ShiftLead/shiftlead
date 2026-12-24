@@ -520,9 +520,9 @@ def _queue(
 
 def _stale(team: str, key: str, run: Mapping[str, Any], reach: AuditReach, s: AuditReading) -> Made:
     """A running measure past its tools' timeouts and ten minutes from its slot's take ends as a tool that outlasts
-    its timeout does: `other`, with the home's board line (TD-3040)."""
+    its timeout does: `other`, with the person's notice (TD-3040)."""
     if reach.other is None:
-        return Made(False, "no board line can be written on this host")
+        return Made(False, "a run cannot be ended `other` on this host")
     mins = int((s.measure_bound + stage_audit.STALE_PAST.total_seconds()) // 60)
     try:
         reach.other(team, key, run, f"its measure outlasted its tools' timeouts, running {mins} minutes")

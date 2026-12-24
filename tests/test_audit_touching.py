@@ -177,10 +177,10 @@ class _One:
 def test_an_other_end_through_ao_stage_end_carries_read_from():
     run = {**stage_audit.started("s-1", "b2", ap.NOW, read_from="b1"), "holder": "s-1"}
     s = _One(run)
-    end_audit(s, "audit:core/docs", "s-1", "other", "why", team="core", given=list, line=lambda _t: "L1")
+    end_audit(s, "audit:core/docs", "s-1", "other", "why", team="core", given=list)
     assert s.record["read_from"] == "b1" and s.record["ended"]["outcome"] == "other"
     s = _One(dict(run))
-    end_audit(s, "audit:core/docs", "s-1", "nothing-found", "looked", team="core", given=list, line=lambda _t: None)
+    end_audit(s, "audit:core/docs", "s-1", "nothing-found", "looked", team="core", given=list)
     assert s.record["read_from"] == "b2"
 
 

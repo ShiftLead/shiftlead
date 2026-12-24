@@ -988,7 +988,8 @@ def test_an_id_in_find_matches_that_id_whole():
     q = queue()
     q["cards"].append(card(row("s", "TD-200", "a later one"), place=3))
     q["cards"].append(card(row("s", "TD-2000", "much later, after TD-20"), place=4))
-    assert shown(apply_picks(queue_view(q, NOW), queue_picks({"find": "TD-20"}), {})) == ["s#TD-20"]  # not TD-200
+    # not TD-200; the card whose title names TD-20 names it, a number compared as a number (TD-2429)
+    assert shown(apply_picks(queue_view(q, NOW), queue_picks({"find": "TD-20"}), {})) == ["s#TD-20", "s#TD-2000"]
     assert shown(apply_picks(queue_view(q, NOW), queue_picks({"find": "s#TD-200"}), {})) == ["s#TD-200"]
     assert shown(apply_picks(queue_view(q, NOW), queue_picks({"find": "later"}), {})) == ["s#TD-200", "s#TD-2000"]
 

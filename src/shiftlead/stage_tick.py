@@ -31,7 +31,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import builtinstore, gitinfo, ledger, paths, reports, teamstore, workorders
+from sessionorc import board, builtinstore, gitinfo, ledger, paths, reports, teamstore, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
@@ -45,6 +45,7 @@ from shiftlead import (
     stage_job_pass,
     stage_job_tick,
     stage_merge,
+    stage_notices,
     stage_pass,
     stage_seats,
     stage_size,
@@ -408,6 +409,7 @@ def run(
         store.ask()
     except StateError:  # every read that must ask raises in its turn, as each did before
         log.warning("the stage pass of %s: origin's state branch could not be read", root, exc_info=True)
+    _retire_lines(store, root, boards)  # before the jobs' pass, which reads no board line (§4.4b)
     # each team's one `Room` for the pass, read as it begins and whether or not its entries can be read, carried to
     # its sweeps and its audits (§4.9 *Room on a host*, TD-2512)
     carry = stage_pass.Carry(
@@ -482,6 +484,8 @@ def run(
         # records that were not read keep the home's last reading (None), never an empty one
         got = dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
     got = dataclasses.replace(got, **accounts(got, jobs, audits, visited))
+    if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
+        got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs))
     if pr_orders is None:
         return got
     started = [t for t in teams if served and stage_start.team_started(host_teams, t)]
@@ -489,6 +493,83 @@ def run(
         store, root, teams, flows, pr_orders, prs, entries, sessions, local, call, now, started=started, held=got.held
     )
     return dataclasses.replace(got, pr_waits=waits_on)
+
+
+def _retire_lines(store: StageStore, root: Path, boards: Mapping[str, Any] | None) -> None:
+    """Close the board lines the home wrote before notices (`stage_notices.retire`, §4.4b). A failure is a log line
+    and never the pass's."""
+
+    def close(line: str) -> None:
+        board.write_back(root, None, "", "done", key=f"{workorders.PREFIX}{line}", why="it is a notice now")
+
+    try:
+        stage_notices.retire(store, boards, close)
+    except Exception:  # noqa: BLE001 — tried again at the next pass
+        log.exception("the home's board lines of %s could not be retired", root)
+
+
+# the rows the notices read by number and found merged or closed, by repo and number, for as long as the home runs: a
+# repo no team names closes no job record, so a pass would ask the forge for its pull request again each time. One
+# reopened is in the reading's open list, which is read before these
+_shut_rows: dict[tuple[str, int], Mapping[str, Any]] = {}
+
+
+def _notice_row(root: Path, pr: int) -> Mapping[str, Any] | None:
+    """`reports.pr_state_row`, asked once for a pull request it reads merged or closed (§4.4b)."""
+    if (held := _shut_rows.get((str(root), pr))) is not None:
+        return held
+    row = reports.pr_state_row(root, pr)
+    if row and row.get("state") in ("merged", "closed"):
+        _shut_rows[(str(root), pr)] = row
+    return row
+
+
+def _notices(
+    store: StageStore,
+    root: Path,
+    flows: Mapping[str, tuple[str | None, tuple[str, ...]]],
+    orders: Collection[Mapping[str, Any]],
+    prs: Mapping[str, Any] | None,
+) -> list[dict[str, Any]] | None:
+    """The repo's `notices` (`stage_notices.notices`, §4.4b). None where the records or the pull requests cannot be
+    read: the home keeps its last reading."""
+    try:
+        _records_, jobs, audits = _records(store)
+        rows = rows_of(prs, stage_notices.pr_numbers(jobs), lambda n: _notice_row(root, n))
+        if rows is None:
+            return None
+        docs, _copies = _docs(store, flows)
+        return stage_notices.notices(jobs, audits, rows=rows, orders=orders, docs=docs)
+    except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
+        log.exception("the notices of %s could not be read", root)
+        return None
+
+
+def unteamed_notices(
+    root: str | Path,
+    orders: Collection[Mapping[str, Any]],
+    boards: Mapping[str, Any] | None,
+    prs: Mapping[str, Any] | None,
+) -> list[dict[str, Any]] | None:
+    """A registered repo no team names: the home's old lines there retired, and its `notices` read, its audits' flows
+    unread (§4.4b holds in every repo)."""
+    store = StageStore(root)
+    _retire_lines(store, Path(root), boards)
+    return _notices(store, Path(root), {}, orders, prs)
+
+
+def notice_press(root: str | Path, key: str, action: str, reason: str = "") -> dict[str, Any]:
+    """The person's **Offer it again** or **Dismiss** on a notice (§4.5a): written on the record alone. A refusal is
+    `{refused}` in its words."""
+    store = StageStore(root)
+    try:
+        if action == "offer":
+            stage_notices.offer_again(store, key, lambda n: reports.pr_state_row(root, n))
+        else:
+            stage_notices.dismiss(store, key, reason)
+    except stage_end.Refused as e:
+        return {"refused": str(e)}
+    return {"key": key}
 
 
 def _pr_waits(
@@ -953,20 +1034,11 @@ def _audits(
     return steps
 
 
-def _measure_other(store: StageStore, root: Path, team: str, key: str, run: Mapping[str, Any], reason: str) -> Any:
-    """A run under measure ended `other` before any session, with the home's board line (TD-3040)."""
+def _measure_other(store: StageStore, team: str, key: str, run: Mapping[str, Any], reason: str) -> Any:
+    """A run under measure ended `other` before any session, its notice on its record (TD-3040, §4.4b)."""
     from shiftlead import stage_audit_end
 
-    return stage_audit_end.end_other(
-        store,
-        team,
-        key,
-        run,
-        reason,
-        line=lambda text: stage_end._home_line(Path(root), text),
-        line_open=stage_end._line_open(str(root)),
-        close=stage_end._close_line(str(root)),
-    )
+    return stage_audit_end.end_other(store, team, key, run, reason)
 
 
 def _measure(
@@ -982,7 +1054,7 @@ def _measure(
         diff=stage_audit_measure.diff(root),
         checkout=stage_audit_measure.checkout(root),
         run_tool=stage_audit_measure.run_tool,
-        other=lambda run, reason: _measure_other(store, root, team, key, run, reason),
+        other=lambda run, reason: _measure_other(store, team, key, run, reason),
     )
     return stage_audit_measure.spawn(store, team, key, cfg, record, reach)
 

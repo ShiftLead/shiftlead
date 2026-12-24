@@ -838,8 +838,8 @@ def suite_slot_dir() -> Path:
 
 
 def _slot_records(pattern: str) -> list[dict[str, Any]]:
-    """The live records of the slot directory's files matching `pattern` (`slot-*` or `wait-*`): a file
-    whose pid and start time are no live process's, or that cannot be read, is none."""
+    """The live records of the slot directory's files matching `pattern` (`slot-*`, `worker-*` or
+    `wait-*`): a file whose pid and start time are no live process's, or that cannot be read, is none."""
     out = []
     for p in suite_slot_dir().glob(pattern):
         try:
@@ -856,11 +856,11 @@ def _named(rec: dict[str, Any], f: dict[str, Any]) -> bool:
 
 
 def bound_state(f: dict[str, Any], now: datetime) -> tuple[str, float]:
-    """How a going run stands against its bounds (§6 *Suites at once*): `("held", s)`, holding a slot for
-    `s` seconds; `("waiting", s)`, waiting for one, `s` since the run's `at`; else `("plain", s)`, `s` since
-    its `at` (a run whose precheck takes no slot, or a pin without slots)."""
+    """How a going run stands against its bounds (§6 *Suites at once*): `("held", s)`, holding a slot, this
+    machine's or a worker's, for `s` seconds; `("waiting", s)`, waiting for one, `s` since the run's `at`; else
+    `("plain", s)`, `s` since its `at` (a run whose precheck takes no slot, or a pin without slots)."""
     since_at = _age(f.get("at"), now) or 0.0
-    for rec in _slot_records("slot-*"):
+    for rec in _slot_records("slot-*") + _slot_records("worker-*"):
         if _named(rec, f) and isinstance(rec.get("since"), (int, float)):
             return "held", max(0.0, now.timestamp() - rec["since"])
     if any(_named(rec, f) for rec in _slot_records("wait-*")):

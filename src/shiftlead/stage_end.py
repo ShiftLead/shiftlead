@@ -19,7 +19,7 @@ import tempfile
 import urllib.parse
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
 
@@ -775,13 +775,6 @@ def _given(root: Path) -> list[dict[str, Any]]:
     return agent_ids.given_of(agent_ids.origin_key(url)) if url else []
 
 
-def _home_line(root: Path, text: str) -> str | None:
-    """The home's plain board line (`board.add`, a `Due:` of today and no detail block): its eight hex digits."""
-    got = board.add(root, text, date.today().isoformat())
-    key = str(got.get("key") or "")
-    return key[len(workorders.PREFIX) :] if key.startswith(workorders.PREFIX) else None
-
-
 def call(
     *,
     root: str,
@@ -991,23 +984,6 @@ def _read_findings(
     return wheres, goals, body
 
 
-def _line_open(root: str) -> Callable[[str], bool | None]:
-    """Whether the home's board line is still open, read on the board against origin (None: not read)."""
-
-    def is_open(line: str) -> bool | None:
-        from shiftlead.stage_job_tick import lines_open
-
-        got = lines_open(workorders.read_boards(root))
-        return None if got is None else line in got
-
-    return is_open
-
-
-def _close_line(root: str) -> Callable[[str, str], Any]:
-    """Close the home's board line, as a Done of it (§4.4's write-back)."""
-    return lambda line, why: board.write_back(root, None, "", "done", key=f"{workorders.PREFIX}{line}", why=why)
-
-
 def _check_filing(
     facts: Facts, root: str, named: list[str] | tuple[str, ...], number: int, run: Mapping[str, Any], cap: int
 ) -> tuple[str | None, str]:
@@ -1072,7 +1048,7 @@ def _call(
     question: str | None = None,
     can_ask: bool = False,
 ) -> dict:
-    from shiftlead import stage_audit_end, stage_job_end, stage_job_tick  # each imports this module
+    from shiftlead import stage_audit_end, stage_job_end  # each imports this module
 
     found = counts(outcome, findings, blocking)
     if question is not None and (stage_audit_end.is_ref(tid) or stage_job_end.is_ref(tid)):
@@ -1087,7 +1063,6 @@ def _call(
             reason,
             team=team,
             given=lambda: _given(Path(root)),
-            line=lambda text: _home_line(Path(root), text),
             leased=leased,
             filing=filing,
             cap=lambda owner, key: _audit_cap(store, owner, key),
@@ -1095,8 +1070,6 @@ def _call(
             waive=waive,
             coverage_of=lambda owner, key: _audit_coverage(store, owner, key),
             read_findings=lambda named, n, head: _read_findings(facts, root, store, named, n, head),
-            line_open=_line_open(root),
-            close_line=_close_line(root),
             fix_pr=fix_pr,
             doc=_flow_doc(store, team),
             facts=facts,
@@ -1123,7 +1096,6 @@ def _call(
             reason,
             doc,
             facts,
-            stage_job_tick.home_line(Path(root)),
             board=stage_job_end.board_dir(root),
             review_counts=found,
             leased=leased,

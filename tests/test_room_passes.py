@@ -194,8 +194,6 @@ def test_an_offer_again_that_ended_a_live_holder_asks_its_create_freed(store):
         reach = stage_job_make.JobReach(
             start=start,
             claim=lambda *_a: None,
-            line=lambda *_a: None,
-            close_line=lambda _i: None,
             end=lambda _h, v=live: v,
         )
         got = stage_job_make._offer(
@@ -433,9 +431,7 @@ def job_reach(call: Call, out: dict[str, Any], *, live: bool = True, ended: list
             ended.append(holder)
         return live
 
-    return stage_job_make.JobReach(
-        start=start, claim=lambda *_a: None, line=lambda *_a: None, close_line=lambda _i: None, end=end
-    )
+    return stage_job_make.JobReach(start=start, claim=lambda *_a: None, end=end)
 
 
 def job(store, key: str, act: JobAct, reach: Any, s: Any = None) -> Made:

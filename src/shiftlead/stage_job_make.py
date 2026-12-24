@@ -2,7 +2,7 @@
 
 `stage_job.choose` names the act; `make` writes it on the job's record under the store's lock, as `stage_make` writes an
 entry's, after a fresh read still chooses it. What reaches the world — a session's start and its claim on the job's
-work order, the home's plain board line and its close — is given as a `JobReach`, so one job's failure is that job's.
+work order — is given as a `JobReach`, so one job's failure is that job's.
 A session the write took the record from is named in `Made.end` for the caller to end. `stage_job_pass` calls it. An
 offer on a record at a review stage starts that stage's session (the reach's `start` reads where the record stands),
 told the reason of the move that brought the job there.
@@ -33,16 +33,13 @@ class JobReach:
     of the review stage its record stands at, and returns its address, or None — `freed` where an offer again's end
     freed its live holder's place, so the pass's hold on a host that refused is not read (§4.9 *Room on a host*,
     TD-2512), and `NoRoom` raised where the start is held for room; `claim(holder, ref)` writes the holder's claim on
-    the job's work order and returns why it was refused, or None; `line(record, reason)` adds the home's plain board
-    line naming the seat, the object and the reason and returns its id, or None; `close_line(id)` closes that line;
-    `end(holder)` ends a session and says whether it was live; `look(record)`, an offer's second look once its session
+    the job's work order and returns why it was refused, or None; `end(holder)` ends a session and says whether it was
+    live; `look(record)`, an offer's second look once its session
     is created, says what moved of the flow pick, the flow as read now and the team's copy of its flow, or None (§4.9c
     act 5); None reads none."""
 
     start: Callable[..., str | None]
     claim: Callable[[str, str], str | None]
-    line: Callable[[Mapping[str, Any], str], str | None]
-    close_line: Callable[[str], None]
     end: Callable[[str], Any]
     look: Callable[[Mapping[str, Any]], str | None] | None = None
     nudge: Nudge | None = None  # a line to a holder at rest (§4.9c act 4, TD-3459); None: none
@@ -98,26 +95,14 @@ def _second_look(
     return look(record) if look is not None else None
 
 
-def _to_person(store: StageStore, record: dict[str, Any], reason: str, reach: JobReach) -> Made:
-    """The job waits on the person: the home's plain line written first, its id kept on the record."""
-    try:
-        line = reach.line(record, reason)
-    except Exception as e:  # noqa: BLE001 — one job's failure is that job's; the next pass writes it
-        return Made(False, f"the home's board line could not be written: {e}")
-    if not line:
-        return Made(False, "the home's board line could not be written")
-    store.put_job(stage_job.to_person(record, line), f"to the person: {reason}")
+def _to_person(store: StageStore, record: dict[str, Any], reason: str) -> Made:
+    """The job waits on the person: why kept on the record, from which its notice is drawn (§4.4b)."""
+    store.put_job(stage_job.to_person(record, reason), f"to the person: {reason}")
     return Made(True)
 
 
-def _gone(store: StageStore, record: dict[str, Any], reach: JobReach) -> Made:
-    """The object is gone: the home's own line closed where the job waited on the person, then the record."""
-    line = record.get("person_line")
-    if record.get("waits") == "person" and line:
-        try:
-            reach.close_line(str(line))
-        except Exception as e:  # noqa: BLE001 — the record stays open, so the next pass closes the line again
-            return Made(False, f"the home's line could not be closed: {e}")
+def _gone(store: StageStore, record: dict[str, Any]) -> Made:
+    """The object is gone: the record closed, and its notice with it."""
     store.put_job(stage_job.closed(record), "closed: its object is gone")
     return Made(True)
 
@@ -125,7 +110,7 @@ def _gone(store: StageStore, record: dict[str, Any], reach: JobReach) -> Made:
 def _pass(store: StageStore, record: dict[str, Any], s: JobReading, doc: Mapping[str, Any], reach: JobReach) -> Made:
     """An `only-when` review stage with nothing to read counts as `ship` at its head, with no session (§4.9c)."""
     try:
-        stage_job_end.pass_review(store, record, doc, s.head, reach.line)
+        stage_job_end.pass_review(store, record, doc, s.head)
     except Refused as e:  # nothing was written: the next pass tries again
         return Made(False, str(e))
     return Made(True)
@@ -173,7 +158,7 @@ def make(
             offering = (record, deepcopy(found), held)
         elif act.name == "offer-again" and act.case == "to-person":
             pr = stage_job.open_pr(record, s)  # the work is not lost (§4.9c *A second loss names the pull request*)
-            got = _to_person(store, record, f"{LOST_TWICE}. {pr_open(pr)[:-1]}" if pr else LOST_TWICE, reach)
+            got = _to_person(store, record, f"{LOST_TWICE}. {pr_open(pr)[:-1]}" if pr else LOST_TWICE)
         elif act.name == "offer-again":
             try:  # a silent holder may still run: it is ended before another takes the job (§4.9d)
                 freed = bool(reach.end(str(held)))  # a live holder's place is the replacement's (TD-2512)
@@ -181,12 +166,9 @@ def make(
                 return Made(False, f"the silent session could not be ended: {e}")
             offering = ({**record, "holder": None}, deepcopy(found), None)  # the old holder is ended already
         elif act.case == "object-gone":
-            got = _gone(store, record, reach)
+            got = _gone(store, record)
         elif act.case == "pr-closed":
-            got = _to_person(store, record, PR_CLOSED, reach)
-        elif act.case == "person-cleared":
-            store.put_job(stage_job.cleared(record), "the person closed the home's line: offered afresh")
-            got = Made(True)
+            got = _to_person(store, record, PR_CLOSED)
         elif act.case == "stage-gone":
             moved = {**stage_job.moved(record, str(record["team"])), "holder": None}  # its holder ended first
             store.put_job(moved, "its stage left the flow: offered afresh")

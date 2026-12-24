@@ -386,7 +386,6 @@ def _end(store, outcome, reason="looked", *, wheres=(), goals=(), body="", waive
         reason,
         team="core",
         given=lambda: [{"id": t, "by": ME, "at": "2026-12-09T10:30:00Z"} for t in filed],
-        line=lambda text: "1a2b3c4d",
         now=lambda: NOW,
         waive=waive,
         coverage_of=lambda team, key: (True, waive_max),
@@ -437,34 +436,22 @@ def test_waivers_over_the_cap_refuse_and_under_it_are_kept_on_the_record(tmp_pat
     assert store.record["waived"] == ["src/a.py:4-5 — live only"]
 
 
-def test_a_second_other_of_the_same_reason_writes_no_second_line_and_another_reason_replaces_it():
-    lines, closed = [], []
+def test_a_second_other_of_the_same_reason_adds_no_notice_and_another_reason_starts_over():
     run = {"started_at": "2026-12-09T10:00:00Z", "base": BASE}
-
-    def line(text):
-        lines.append(text)
-        return f"line{len(lines)}"
-
-    first = stage_audit_end.other_line("core", "tests", run, "pytest failed", line, lambda i: True, None)
-    assert first == {"person_reason": "pytest failed", "repeats": 0, "person_line": "line1"}
-    again = stage_audit_end.other_line("core", "tests", {**run, **first}, "pytest failed", line, lambda i: True, None)
-    assert again == {"repeats": 1} and len(lines) == 1
-    other = stage_audit_end.other_line(
-        "core", "tests", {**run, **first, **again}, "lcov failed", line, lambda i: True, lambda i, w: closed.append(i)
-    )
-    assert other == {"person_reason": "lcov failed", "repeats": 0, "person_line": "line2"} and closed == ["line1"]
-    gone = stage_audit_end.other_line("core", "tests", {**run, **first}, "pytest failed", line, lambda i: False, None)
-    assert gone["person_line"] == "line3"
+    first = stage_audit.person_fields(run, "pytest failed", "t1")
+    assert first == {"person_reason": "pytest failed", "person_since": "t1", "repeats": 0}
+    again = stage_audit.person_fields({**run, **first, "dismissed": "pytest failed"}, "pytest failed", "t2")
+    assert again == {**first, "repeats": 1, "dismissed": "pytest failed"}
+    other = stage_audit.person_fields({**run, **again}, "lcov failed", "t3")
+    assert other == {"person_reason": "lcov failed", "person_since": "t3", "repeats": 0}
 
 
-def test_the_line_fields_ride_the_next_start_and_an_end_other_keeps_them(tmp_path):
-    prior = {"started_at": "x", "person_line": "line1", "person_reason": "r", "repeats": 2, "ended": {}}
+def test_the_notice_fields_ride_the_next_start_and_an_end_other_keeps_them(tmp_path):
+    prior = {"started_at": "x", "person_reason": "r", "person_since": "t", "repeats": 2, "ended": {}}
     assert stage_audit.started("h", BASE, NOW, prior=prior)["repeats"] == 2
     store = Store({**stage_audit.queued(BASE, NOW, "agent-1", prior=prior), "measure": "running"})
-    got = stage_audit_end.end_other(
-        store, "core", "tests", store.record, "r", line=lambda t: "new", line_open=lambda i: True, now=lambda: NOW
-    )
-    assert got is not None and got["repeats"] == 3 and got["person_line"] == "line1"
+    got = stage_audit_end.end_other(store, "core", "tests", store.record, "r", now=lambda: NOW)
+    assert got is not None and got["repeats"] == 3 and got["person_since"] == "t"
     assert got["ended"]["outcome"] == "other" and not stage_audit.measuring(got)
 
 

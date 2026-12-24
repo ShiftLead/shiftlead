@@ -168,7 +168,7 @@ def test_the_repo_page_lists_a_marked_entry_under_no_lane_and_folds_it_with_its_
     at = html.index('id="col-design"')
     assert 'id="TD-011"' not in html[at : html.index('class="bcol"', at + 1)]
     fold = html[html.index('class="bfold"') :]
-    assert "no lane takes these (3)" in fold
+    assert "no lane takes these (4)" in fold
     row = fold[fold.index('id="TD-011"') :]
     assert f'<span class="meta flag">· {KIND_WHY}</span>' in row[: row.index("</div>")]
 

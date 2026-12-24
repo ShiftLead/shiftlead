@@ -315,6 +315,22 @@ class PersonArchive:
         got = [d for d in latest.values() if _archived(d) >= since]
         return sorted(got, key=_archived, reverse=True)
 
+    def find(self, id: str) -> dict[str, Any] | None:
+        """The archived line of `id` (§4.5 screen 6 *An entry no row of the page holds*, TD-2430): every month's file
+        still on disk, the newest first, the id's last line in the first file that has it; no window of days, since a
+        file is kept up to a month longer than `PERSON_ARCHIVE_DAYS`. None where no file holds it."""
+        try:
+            files = sorted(self.path.glob("*.jsonl"), reverse=True)
+        except OSError:
+            return None
+        for path in files:
+            if _month_of(path) is None:
+                continue
+            hits = [d for d in self._lines(path) if str(d["id"]) == id]
+            if hits:
+                return hits[-1]
+        return None
+
     def prune(self, now: datetime) -> list[Path]:
         """Remove each month's file whose month ended more than `PERSON_ARCHIVE_DAYS` ago; the files removed."""
         from sessionorc import mail  # mail imports the adapters, which this module must not
