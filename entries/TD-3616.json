@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-build-td-3616",
  "branch": "build-td-3616",
  "pr": 6644,
  "entered_at": "2026-12-24T06:40:51Z",
@@ -11,7 +11,7 @@
   "build:work-pushed": 4
  },
  "moves": 0,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -593,14 +593,14 @@
     }
    },
    "claude-sonnet-5-6": {
-    "input": 222,
-    "output": 66777,
-    "cache_read": 13511923,
-    "cache_write": 391060,
-    "turns": 102,
+    "input": 272,
+    "output": 87636,
+    "cache_read": 16159287,
+    "cache_write": 518450,
+    "turns": 126,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 3.5836
+     "\u2248$": 4.5666
     }
    }
   },
@@ -629,7 +629,7 @@
    }
   }
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
  "merging": null,
  "gate_after_merge": false
