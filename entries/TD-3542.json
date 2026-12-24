@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3542",
+ "holder": null,
  "branch": "design-td-3542",
  "pr": 6697,
  "entered_at": "2026-12-24T01:07:24Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:07:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at aa6cbccaa against containers.py (up, observe, decide, act, provision, start_agent, node_build), agent_link.py's supervisor, _note_build and diskbook.free_space: the design's statements about today's code that I checked hold. One new minor finding, none blocks. \u00a74.4a 'An agent is started only where one is installed' does not cover a half-made venv: where python3 -m venv fails at ensurepip (a full disk can do it), bin/python is left with no pip, since venv removes nothing on failure; provision (containers.py) skips making the venv on 'test -x .../bin/python', so every later provision fails on the missing pip however much space is free, and by the spell's rules that failure ends the stop, leaving an ordinary retry told on the card alone. The code does this today; TD-3772's fake runner would not catch it. The earlier reads' minor findings are not counted again.",
+   "by": "ao-shiftlead-fact-check-td-3542",
+   "to": "merge",
+   "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3542",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:08:16Z",
+    "ended": "2026-12-24T01:09:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 444053,
+      "cache_write": 84413,
+      "input": 14,
+      "output": 2534,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4074
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:09:55Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3542": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
