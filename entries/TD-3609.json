@@ -2,17 +2,17 @@
  "id": "TD-3609",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3609",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3609",
  "pr": 6768,
- "entered_at": "2026-12-24T06:55:08Z",
+ "entered_at": "2026-12-24T06:57:56Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2125aef9a5fa725a08a60b4b7e7f3fc384c7f393",
+   "head": "097de7c39caaff427d4e0e5af229e3563205c32d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T06:55:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6768 at 097de7c39. TD-3608's design (#6767, b9ce31448) is now on main and this branch predates it. 7 findings, 3 build-changing. 1. build-changing: the pull request does not merge. GitHub says CONFLICTING; docs/design/4.10-messages.md (*An entry handed to a seat*, the `entry_add` paragraph) and docs/ledger/TD-3608.md conflict with origin/main. Merge main in and rewrite against TD-3608's text, not only the two hunks: 4.7, 4.9b and 4.4 merge cleanly and then hold both designs' rules. 2. build-changing: two opposite rules for what only the person can settle. This PR (\u00a74.7 *A session's own repo*, \u00a74.9b): for any session's request the seat files the entry held and never passes it up, and never replies only to ask for more. Main (\u00a74.10 *Several entries go in one request*, TD-3814's Fix): such a part is answered *not filed: only the person can settle <what>, ask for it alone*, and that second request is the one the seat passes up; \u00a74.10 *A session's request is answered when its pull request opens* keeps `--pass-up`. Builders of TD-3814 and TD-3819 would write different briefs/techlead.md. Pick one and change the other's passages and build entry. TD-3819 item 6 also has to fit TD-3813's `--filed` reply. 3. build-changing: the bound. Main \u00a74.10 *The bound itself does not move* (TD-3608): one open question per sender per seat, \"a request for an entry among them\", and the bound's refusal names `--entry`. This PR exempts own-repo requests and allows five open (`ENTRY_REQUESTS_OPEN`), each of which could then carry five `--entry` parts. Neither \u00a74.7's new text nor TD-3819 says how `--entry` behaves for the own repo (with no `--repo` among them), what the five counts (requests or entries), or which refusal words apply. The reasons given for the wait on TD-3755/3756 (\"until the entry merged\") and the history's case for five also predate TD-3813's answer at pull-request open. 4. minor: \u00a74.7 says the seat itself files what it meets while drafting, but \u00a74.8's techlead row (changed in this PR) allows an entry only \"when the person hands it one or a session asks for one\". briefs/techlead.md says the same today; TD-3819 item 6 covers the brief, nothing covers \u00a74.8. 5. minor: \u00a74.7 has the seat read `ao transcript <asker>`, \"which reads an ended run too\". Without `--ended`, an id that a later run of the same name has taken reads that later run (\u00a74.7 *Transcript*), a case the same paragraph names. It needs `--ended N`. 6. minor: the three reasons to decline leave out an entry already decided against (archived as won't-do, or declined by the person): no open entry says it, and it is neither untrue nor fixed, so the seat must file it again. 7. minor: the synopsis's *What it assumes* leaves out an assumption the design rests on: that the seat can recover what a thin request lacks from the repo and the asker's transcript, so nothing need be asked back.",
+   "by": "ao-shiftlead-first-read-td-3609",
+   "to": "design",
+   "head": "097de7c39caaff427d4e0e5af229e3563205c32d",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3609",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T06:55:52Z",
+    "ended": "2026-12-24T06:57:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 930049,
+      "cache_write": 137984,
+      "input": 20,
+      "output": 11683,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7618
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 12061,
+      "cache_read": 1354354,
+      "cache_write": 124031,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7522
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T06:57:56Z"
   }
  ],
  "intent": null,
