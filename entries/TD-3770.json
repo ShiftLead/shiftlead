@@ -6,47 +6,15 @@
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-24T01:04:34Z",
+ "entered_at": "2026-12-24T06:40:53Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Try the grind login once": "build",
-  "Drop it": {
-   "archive": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "80e81080bf7f-52c85f4c91bf120e",
-  "ask": "Claude's usage service keeps refusing us, so should a session try once through your other Claude login, grind?",
-  "context": "No reply to save: both reads today (01:06 and 02:08 UTC on 2026-12-24, 62 minutes apart) were refused with HTTP 429, Retry-After 3600. Nothing was changed or pushed.",
-  "answers": {
-   "Try the grind login once \u2014 A session makes one read with that login, saves the reply without account details, and finishes the work; if refused, you are asked again.": "build",
-   "Not yet \u2014 Nobody works on it and you are asked again in 30 days; the check keeps counting this reading as missing.": {
-    "wait": true
-   },
-   "Drop it \u2014 Nobody works on it; the work is archived with no real reply saved, and the follow-up needs another way forward.": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "ShiftLead reads how much of your Claude plan is used. Its tests lack one saved real reply from that service, and follow-up work on unattended sessions waits for it.",
-   "rounds": [],
-   "open": "Both reads this evening, 62 minutes apart, were refused as too frequent, as were earlier ones today. Why is unknown; your weekly use was about 27%, so the plan is not spent.",
-   "links": [],
-   "full": "No reply to save: both reads today (01:06 and 02:08 UTC on 2026-12-24, 62 minutes apart) were refused with HTTP 429, Retry-After 3600. Nothing was changed or pushed.",
-   "recommend": "Try the grind login once",
-   "because": "It costs one request and tests whether the refusal is tied to the default login, which nothing yet shows either way.",
-   "by": "ao-shiftlead-build-td-3770"
-  },
-  "at": "2026-12-24T02:09:31Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Try the grind login once \u2014 A session makes one read with that login, saves the reply without account details, and finishes the work; if refused, you are asked again.",
  "verdicts": {},
  "history": [
   {
@@ -85,6 +53,15 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:09:31Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Try the grind login once \u2014 A session makes one read with that login, saves the reply without account details, and finishes the work; if refused, you are asked again.",
+   "by": "paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-24T06:40:53Z"
   }
  ],
  "intent": null,
@@ -93,5 +70,7 @@
   "ao-shiftlead-build-td-3770": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
