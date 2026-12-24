@@ -4,6 +4,7 @@ talking to a live host agent."""
 import asyncio
 import json
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -1801,3 +1802,12 @@ def test_the_tools_read_draws_a_keyed_folder_signed_in_and_an_expired_sign_in_ag
     assert teamstore.unusable(got["keyed"]) is None
     assert (got["expired"]["state"], got["expired"]["account"]) == ("sign_in_again", "claude-code:paul")
     assert teamstore.unusable(got["expired"]) == "not signed in"
+
+
+def test_the_captured_usage_reply_reads_its_week_and_names_no_one():
+    """TD-3770: the real endpoint's reply. An account with no five-hour window still has its week."""
+    text = (Path(__file__).parent / "conformance/fixtures/claude-code/captured/usage.json").read_text(encoding="utf-8")
+    read = parse_usage(json.loads(text))
+    assert read is not None and [(w.label, w.pct) for w in read.windows] == [("week", 40)]
+    uuid = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    assert not re.search(rf"sk-ant|Bearer |[\w.+-]+@[\w-]+\.\w+|{uuid}|\b(?:\d{{1,3}}\.){{3}}\d{{1,3}}\b", text)
