@@ -2,17 +2,17 @@
  "id": "TD-3496",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3496",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3496",
  "pr": 6685,
- "entered_at": "2026-12-24T00:01:46Z",
+ "entered_at": "2026-12-24T01:35:29Z",
  "counts": {
-  "build:work-pushed": 2,
+  "build:work-pushed": 3,
   "review:changes-wanted": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -205,6 +205,55 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T00:01:46Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "Both findings on 90157d65 fixed at 167da113, precheck green: Undo reopens only the pressed control's box; the reading's press line follows the answer and its road.",
+   "by": "ao-shiftlead-build-td-3496",
+   "to": "review",
+   "head": "167da1138aee229dc4e5f9b3fd303a6720aca844",
+   "run": {
+    "session": "ao-shiftlead-build-td-3496",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T00:07:41Z",
+    "ended": "2026-12-24T01:35:29Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 8706987,
+      "cache_write": 218062,
+      "input": 100,
+      "output": 36816,
+      "turns": 47,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1113
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 476,
+      "output": 196984,
+      "cache_read": 50774529,
+      "cache_write": 816649,
+      "turns": 228,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.3148
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:35:29Z"
   }
  ],
  "intent": null,
