@@ -2,22 +2,29 @@
  "id": "TD-3382",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3382",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3382",
  "pr": 6811,
- "entered_at": "2026-12-24T11:59:48Z",
+ "entered_at": "2026-12-24T12:02:33Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "531941d622a976fb97681abd25ce078b1601d540",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,58 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T11:59:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 531941d62. Meets the entry's Done when; TD-3876 is filed Part of it; the VS Code claim checks against its page. Two minor findings. (1) minor: the comparison cannot tell the person's own edits from the old default's lines that the new version rewrote, since no base text is kept, so an untouched copy is also told 'N lines that are only in yours go'. The mockup shows it: of its 2 lines, check 2 is the package's change, not the person's. Neither the design (\u00a74.5 'An edited copy') nor the synopsis says so, and it matters to a merge by hand. (2) minor: \u00a74.5 still heads a bullet 'The page edits no prompt' while Update now replaces a prompt's body from the page.",
+   "by": "ao-shiftlead-first-read-td-3382",
+   "to": "second-read",
+   "head": "531941d622a976fb97681abd25ce078b1601d540",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3382",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T12:00:37Z",
+    "ended": "2026-12-24T12:02:33Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 3978,
+      "cache_write": 23771,
+      "input": 4,
+      "output": 1663,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0056
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 484298,
+      "cache_write": 89624,
+      "input": 14,
+      "output": 8422,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4912
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T12:02:33Z"
   }
  ],
  "intent": null,
