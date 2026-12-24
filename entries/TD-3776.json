@@ -2,17 +2,18 @@
  "id": "TD-3776",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3776",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3776",
  "pr": 6801,
- "entered_at": "2026-12-24T11:26:51Z",
+ "entered_at": "2026-12-24T11:33:03Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8298f4874bde22f9d7ef0266b2214767c4b22d26",
+   "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T11:26:51Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at d5fe4e335. Ready to merge; three findings, all minor. 1. minor: \u00a74.9c \"A gate the home did not write stands\" ends \"the home writes nothing more on that pass, and the next reads the answer\", in a paragraph that says it holds for a team move's and a live check's clearing too. It does not there: the next pass chooses team-moved or check-merged again, both ahead of act 2 (stage_acts._reconcile), the clearing finds nothing, and the record closes with the answer unread. TD-3862's \"the next treats it as an answer\" should be scoped to the parts wait. 2. minor: the unapplied: note has none of the crash safety the section gives the Log line. TD-3862 writes the Log, then the record (emptying asked), and only then hands the note to the host agent; a restart in between, or a failed _system_note (logged only, agent_stage.py), loses it, and no later pass makes it again. The entry's Log still holds the answer. 3. minor: the withdrawal reuses act 2's Log line, \"its pull request merged after the question was asked\" (board._note_unapplied). That is false for a question put knowing the merge, e.g. merged-entry-open on a design with no parts, whose builds are filed before the answer is applied: _merged then gives wait-for-parts ahead of the answer.",
+   "by": "ao-shiftlead-first-read-td-3776",
+   "to": "second-read",
+   "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3776",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T11:27:02Z",
+    "ended": "2026-12-24T11:33:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1518096,
+      "cache_write": 138114,
+      "input": 30,
+      "output": 22155,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9259
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 55464,
+      "cache_read": 2972486,
+      "cache_write": 414475,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5099
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T11:33:03Z"
   }
  ],
  "intent": null,
