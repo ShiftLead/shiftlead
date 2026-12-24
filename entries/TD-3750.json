@@ -2,22 +2,29 @@
  "id": "TD-3750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3750",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
- "entered_at": "2026-12-24T05:22:42Z",
+ "entered_at": "2026-12-24T05:26:51Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "25b5e7eebcf7745123a648e79037111d2e6ec846",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:22:42Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 25b5e7eebcf7745123a648e79037111d2e6ec846. The home side holds against the code (board._land, required_checks/at_done, precheck.py's reuse rule), as do the live rulesets and the merge history. One thing must change before this goes to Paul's Go, and one sentence is false. 1. [build-changing] TD-3827 turns the ruleset on without waiting for the merge-check fix the design depends on. docs/ledger/TD-3827.md is \"Blocked by: TD-3825, decision (paul)\", and \u00a74.9c's condition for turning it on names only the home's build. With `cadence/precheck` required on the base, agent-cadence's check_cadence.py (pinned 4fbb6ad, _row_ci/_judge_runs) sets gate = required | {precheck} and judges only those, so every other red or running check on an open PR becomes a note, not a fail; a fork's red ci.yml run is one, and this is the gate that is meant to stop it. That is the loosening the design itself removes from the home's `done` (\u00a74.4 Repo facts) and lists as TD-3826 part 2, but nothing orders it first: TD-3826 is done once an agent-cadence entry is filed, not once it is fixed and the pin bumped. It also makes design \u00a76 rule 10's \"it judges those and cadence/precheck alone\" bite on all three repos. Fix: hold the turning-on behind that agent-cadence entry and the pin bump in each of the three repos (a gate on TD-3827, with TD-3826 writing it in), and say so in \u00a74.9c's \"It is turned on only once\"; if the looseness is accepted until then, say that and put it to Paul. 2. [build-changing, a false statement] \u00a74.9c's mark says \"until then GitHub refuses a direct push and asks for no check\" of all three repos. ledgerboard has no ruleset and no branch protection today (read with gh api: rulesets [], \"Branch not protected\"), so it refuses no direct push, force push or deletion; TD-3750's Why and the synopsis say so. Fix: say shiftlead and agent-cadence refuse a direct push, and ledgerboard refuses nothing. 3. [minor] The merge rules change and docs/briefs/techlead-context.md \u00a76 (\"merge only when check_cadence.py --pr N exits 0\") is not updated to say GitHub will also refuse a merge without the precheck status (designed, not built), as this repo's review rule asks.",
+   "by": "ao-shiftlead-first-read-td-3750",
+   "to": "design",
+   "head": "25b5e7eebcf7745123a648e79037111d2e6ec846",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:23:15Z",
+    "ended": "2026-12-24T05:26:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 680836,
+      "cache_write": 105283,
+      "input": 18,
+      "output": 9419,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5834
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:26:51Z"
   }
  ],
  "intent": null,
