@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3454",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
  "entered_at": "2026-12-24T21:20:02Z",
@@ -15,7 +15,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -727,6 +732,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T21:20:02Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at e9a097ed against the code; no tests run. The bar's figures recompute (91.5%, 46%, 11%, 56%, about one in eleven with the no-case-fails-three rule), and the code and functions the design and TD-3883 name are there and do what is said. The synopsis is 40 lines and within 120 columns. 2 minor, both carried from the second read and re-checked, for TD-3883: (1) neither the design nor TD-3883 says whether --continue needs --go or --again, or whether the first-complete-run guard applies to it; say which and test it. (2) A family is told by --model having no digit, but opus[1m] has one and the adapter's model_family maps it to opus, so it starts sessions and only the per-session id check stops it; the adapter's family table could refuse it first.",
+   "by": "ao-shiftlead-fact-check-td-3454",
+   "to": "merge",
+   "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T21:20:13Z",
+    "ended": "2026-12-24T21:22:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 606158,
+      "cache_write": 101779,
+      "input": 16,
+      "output": 6490,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5327
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:22:42Z"
   }
  ],
  "intent": null,
@@ -775,6 +821,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
