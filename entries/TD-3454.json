@@ -2,18 +2,18 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3454",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T21:13:02Z",
+ "entered_at": "2026-12-24T21:16:15Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "75d4f4e3b3f8d6b7abdfc562d1e8241b981d8719",
+   "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
@@ -620,6 +620,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T21:13:02Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e9a097ed (design, ledger, synopsis, history, board against the code; no tests run). Both findings of the fifth read are answered. 1 minor: design \u00a74.9b and TD-3883 do not say whether the first-complete-run guard applies to --continue. A --again run stopped at the account's limit has a complete row of the same tool, model, brief and set, so one builder refuses its --continue unless --again is repeated and another lets it through; likewise a stopped run continued after a fresh one finished may or may not add a second row. TD-3883 should say which and test it.",
+   "by": "ao-shiftlead-first-read-td-3454",
+   "to": "second-read",
+   "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T21:14:08Z",
+    "ended": "2026-12-24T21:16:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 514782,
+      "cache_write": 125932,
+      "input": 14,
+      "output": 5800,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6132
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 130,
+      "output": 93940,
+      "cache_read": 6443338,
+      "cache_write": 609466,
+      "turns": 65,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0219
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:16:15Z"
   }
  ],
  "intent": null,
