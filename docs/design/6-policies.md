@@ -71,7 +71,7 @@ is agent code and needs no grant; a session doing the same work does.
   and leaves the count.
   **A start waits for its account** (TD-3592; *designed, not built*, TD-3810: until it lands a start comes at its
   instant whatever the account's usage). A start whose instant has come is not made while the account it would run
-  on has no room, as a restart and a seat's fill are not: the record stays `scheduled`, holding its name and its
+  on has no room: the record stays `scheduled`, holding its name and its
   directory's slot, and the tick makes the start on the first pass that finds room, with no press. A start time is often
   set for after a usage reset, and one that came too soon would spend its brief on a turn the cap refuses, which nothing
   sends again.
@@ -81,7 +81,9 @@ is agent code and needs no grant; a session doing the same work does.
     with the record's team's reserve priority as every policy reads it, a projection counting as it does at the gate,
     *Usage gate*, below). Both read the account's reading as the gate does, a profile's own copy or its account's. So what
     pauses nothing holds no start: no reading at all, a window past its reset or unknown, a tool that gives none. A record
-    with no agent (a shell, a command run) has no account and starts at its instant.
+    with no agent (a shell, a command run) has no account and starts at its instant. The line is what a restart and a
+    seat's fill wait for too (*Keeping a team running*, below). The tool's own limit is a timed start's alone: a restart or a
+    fill reads only the line, so on an account with no reserve it goes ahead at the limit (TD-3812).
   - **How long.** As long as there is no room, with no bound of its own: a window past its reset holds nothing, so a
     wait with a known reset ends there at the latest unless another window is full. The wait writes no `restarts`
     entry and counts toward no ceiling. A `scheduled` record is one whose account the usage poll asks for (§4.4
@@ -96,10 +98,12 @@ is agent code and needs no grant; a session doing the same work does.
     `state` stays `scheduled` in every payload, and `start_at` stays the time that was set. The person is sent nothing:
     the wait ends by itself, and the card, Focus and `ao status -v` say it (§4.5a **starts** note).
   - **`ao at <session> now` and Start now wait too.** They make the start due at once and pass no account over: the cap would
-    refuse the brief, and the gate would pause what the press started, which is why a person's Restart is refused there
-    (rule 2 *A person's restart*). `set_start` reads the account itself for a start then due, so its answer carries the mark
-    and says the wait. On a start already due `now` leaves `start_at` as it is. To go sooner the person keeps back
+    refuse the brief, and the gate would pause what the press started, as it would a person's Restart, which is refused
+    over the line for that (rule 2 *A person's restart*). `set_start` reads the account itself for a start then due, so its
+    answer carries the mark and says the wait. On a start already due `now` leaves `start_at` as it is. To go sooner the person keeps back
     less (`ao gate`, the Tools page), where the line is what holds it; a new time (`ao at`) clears the mark with the due.
+    A new time is refused when the record's stop time is not after it, as at any `ao at`, so where the stop time is in the
+    way it is changed first.
   - **Its stop time can pass while it waits.** Then the start is not made, since the session would be asked to
     wrap up on its first tick: `why` is `stopped`, whatever the account reads, and one `system` note tells the person,
     *<name> was not started: its stop time <time> passed while it waited for <account>*. The same holds for a start that
@@ -107,6 +111,15 @@ is agent code and needs no grant; a session doing the same work does.
     The record stays, a person's to end: a new stop time, or none (`ao until`, the **stops** note), and the start is
     made on the next tick with room; or Cancel. The start is made with the record's `run_until`, not the launch
     record's, so a stop time set while it was `scheduled` is the one it runs under.
+  - **A team's stop time holds a start only while it is ahead.** A `scheduled` record with the team's badge takes the team's
+    instant (*Team stop time*, below), at its create or on a tick, only while that instant is ahead and after the
+    record's `start_at`. So a start that waits past the instant it took is `stopped` as by its own stop time, and
+    the passed instant is never written back: the person's `ao until` on the record, a time or none, stands, and the
+    start is made with room, the team's stop being spent as it is for any session created after it. `ao team until`
+    releases it too: a Clear takes the instant back from the record that carries it, and a later one replaces it. A
+    start set for after the team's instant is not stopped by it, and an instant moved to one not after the `start_at` of
+    a record that carries it leaves that record none. A record on a node whose link was down from before the
+    instant was set until it passed never took it, and starts when the link is back.
   - **The order on a due start**: its host's link, the ceiling, the stop time, the account, then the tmux
     server and the adapter (`_start_refused`), then the replay. Each reading is the home's, for a node's record as for its own.
 - **Keeping a team running**: rules that lived in the manager's brief, applied by a model every
@@ -3844,7 +3857,9 @@ teams:
   instant, exactly as `set_stop` would give it (`wrapup_sent_at` reset, the wrap-up then the kill
   as the stop time's own rule says), and a start the team makes after the instant is set stamps it
   on what it creates — while the instant is still ahead: a session created after it has passed is
-  not given it, since starting the team again after its stop time is the person's word. It runs at
+  not given it, since starting the team again after its stop time is the person's word. (A `scheduled` record takes it
+  only while it is ahead and after the record's start time: *Start time*, *A team's stop time holds a start only while it
+  is ahead*; *designed, not built*, TD-3810.) It runs at
   the home, whose file it is; a node's member takes it through `set_stop` over the link, and waits
   for the link. **Clear** removes the key and takes the team's instant back from the members that
   carry it, and a moved instant moves the unattended ones with it (a session a person took over
