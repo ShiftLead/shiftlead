@@ -2,22 +2,29 @@
  "id": "TD-3829",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3829",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3829",
  "pr": 6803,
- "entered_at": "2026-12-24T10:36:55Z",
+ "entered_at": "2026-12-24T10:41:14Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "7a66287bebd60783c8cce1b871644319864b5397",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:36:55Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7a66287be. One build-changing finding. [build-changing] docs/design/4.4b-what-needs-the-person.md, \u00a74.4b 'Which rules judge a pull request' and 'The merge check on the pull request that moves a repo': a move pull request that is behind the default branch is not covered. The design handles only the mirror case (a PR branched before the move and merged after it). If a board question is added to the default branch after the move PR branched (a new file under docs/user_attention/), the move's '*gates*, what is left' looks only at the board at its head, so it passes; the squash merge does not conflict, and the moved repo then holds a question on the board that nothing reads (person_needs reads the ledger, the sweep only archives notes). That is the harm the table's first row says it prevents. A gate added on the default branch in that window also escapes 'what was there', which compares with the merge base. A move carries hundreds of items (307 counted open on 2026-12-21) and no branch rule here requires an up-to-date head. Fix in the design: the gates row also fails a move PR while the default branch has a board item or ledger gate that the PR's base lacks (rebase and run take-board again), and say which reads the default branch; carry it into TD-3868's points for agent-cadence TD-395 and ledgerboard TD-418.",
+   "by": "ao-shiftlead-first-read-td-3829",
+   "to": "design",
+   "head": "7a66287bebd60783c8cce1b871644319864b5397",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3829",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:39:03Z",
+    "ended": "2026-12-24T10:41:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 504114,
+      "cache_write": 102664,
+      "input": 14,
+      "output": 9507,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5562
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:41:14Z"
   }
  ],
  "intent": null,
