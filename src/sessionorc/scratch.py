@@ -797,6 +797,8 @@ PRESSURE_HOLDERS = 3
 PRESSURE_FULL = 0.05  # under this share free a full spell begins: no command starts (§4.6, TD-3460)
 PRESSURE_USABLE = 0.10  # at or over this it ends
 FULL_KEEP = 86_400  # seconds an ended spell is kept
+FULL_LOG_KEEP = 90 * 86_400  # seconds `full_log` keeps an ended spell (§4.6 *A lasting record of full spells*)
+TMP_ROOT = "/tmp"  # watched as the pool `tmp` where it lies on a file system no named pool is on
 FULL_LEAD = 120  # seconds before a spell's start that still count as in it (both edges in)
 # told when memory runs short (§4.6, TD-2127, built by TD-2136): read every `PRESSURE_EVERY` too (`sessionorc.memory`)
 MEMORY_LOW = 0.10  # two readings running under this share free make a half *turning*
@@ -1682,6 +1684,42 @@ def step_full(spells: list[dict[str, str]], share: float | None, now: str) -> li
     elif share < PRESSURE_FULL:
         out.append({"since": now})
     return out
+
+
+def step_log(
+    log: dict[str, Any] | None, readings: list[tuple[str, str, float | None, str | None]], now: str
+) -> dict[str, Any]:
+    """The lasting record after one full reading (§4.6 *A lasting record of full spells*, TD-3854): `{since, watched:
+    {pool: since}, spells: [{pool, path, since, until, lowest}]}`, `until` absent while open. `readings` is every pool
+    watched now, `(pool, path, share, opened)`, `opened` the start of the spell `full` holds open for it, else None. A
+    spell begins and ends on `step_full`'s lines; one ended `FULL_LOG_KEEP` ago is dropped, one still open on a pool no
+    longer watched ends now, and a pool with no reading changes nothing."""
+    got = log if isinstance(log, dict) else {}
+    at = instant(now)
+    names = {pool for pool, _path, _share, _opened in readings}
+    watched = {str(k): v for k, v in (got.get("watched") or {}).items() if k in names}
+    spells: list[dict[str, Any]] = []
+    for one in got.get("spells") or []:
+        until = instant(one.get("until"))
+        if until is not None and at is not None and (at - until).total_seconds() >= FULL_LOG_KEEP:
+            continue
+        spells.append(dict(one))
+        if "until" not in one and one.get("pool") not in names:
+            spells[-1]["until"] = now
+    for pool, path, share, opened in readings:
+        if share is None:
+            continue
+        watched.setdefault(pool, now)
+        spell = next((s for s in spells if s.get("pool") == pool and "until" not in s), None)
+        if spell is None:
+            if opened is None and share >= PRESSURE_FULL:
+                continue
+            spell = {"pool": pool, "path": path, "since": opened or now, "lowest": round(share, 4)}
+            spells.append(spell)
+        spell["lowest"] = min(spell.get("lowest", 1.0), round(share, 4))
+        if share >= PRESSURE_USABLE:
+            spell["until"] = now
+    return {"since": got.get("since") or now, "watched": watched, "spells": spells}
 
 
 def open_spell(spells: list[dict[str, str]]) -> dict[str, str] | None:
