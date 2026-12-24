@@ -10,7 +10,6 @@ import contextlib
 import hashlib
 import json
 import logging
-import re
 import secrets
 import time
 from collections.abc import Callable, Mapping
@@ -1732,7 +1731,7 @@ class MailMixin:
             for e in r.outbox
             if e.closed_reason == "rerouted"
         }
-        for named in re.findall(r"(?<![\w-])m-[0-9a-f]{12}(?![0-9a-f])", text):
+        for named in mail.MESSAGE_ID.findall(text):
             hit = by_id.get(named)
             if hit is None and named in rerouted:
                 hit = next((e for e in open_qs if e.root == rerouted[named]), None)
