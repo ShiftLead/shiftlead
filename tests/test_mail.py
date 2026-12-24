@@ -2356,7 +2356,7 @@ async def test_a_picked_answer_is_an_ordinary_reply_on_an_ask_and_on_a_steer(age
             assert held["closed_reason"] == "replied" and held["closed_by"] == got["entry"]["id"]
             # and the question keeps which was pressed, which is what the Inbox's *Waiting on
             # them* row says was answered (§4.5a, TD-296 #14)
-            assert held["answer"] == index
+            assert held["answer"] == index and held["answer_words"] is None
         async with LocalClient(caller=loner) as c:
             got = [e for e in (await c.call("inbox"))["entries"] if e["kind"] == "reply"]
             # the sender reads the index and need not compare strings
@@ -2369,6 +2369,11 @@ async def test_a_picked_answer_is_an_ordinary_reply_on_an_ask_and_on_a_steer(age
         await person.call("msg", kind="reply", reply_to=typed, text="yes, after lunch")
         held = [e for e in (await person.call("inbox"))["entries"] if e["id"] == typed][0]
         assert held["closed_reason"] == "replied" and held["answer"] is None
+        # the typed words stay on the question, where the reading's press line quotes them (TD-3496)
+        assert held["answer_words"] == "yes, after lunch"
+        await person.call("msg", kind="reply", reply_to=typed, text="and bring it")  # a second reply closes nothing
+        held = [e for e in (await person.call("inbox"))["entries"] if e["id"] == typed][0]
+        assert held["answer_words"] == "yes, after lunch"
         await person.call("kill", id=loner)
 
 

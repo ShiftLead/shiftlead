@@ -765,10 +765,12 @@ class ServeMixin:
             return {"id": rid, "error": "params must be an object"}
         params = dict(req.get("params") or {})
         press: agent_ops.Press | None = None
+        pressed: dict[str, Any] = {}  # the press's own params, which a node hands the home with the call
         if name in agent_ops.PRESS_RPCS:  # the call's own, never the method's (§4.4 *A press is an operation*)
             try:
                 who = req.get("caller")
                 who = who if mail.is_person(who) else self._caller_address(who, link_host)
+                pressed = {k: params[k] for k in ("op", "wait", "was", "witness") if k in params}
                 press = agent_ops.Press.take(params, str(name), who)
             except RpcError as e:
                 return {"id": rid, "error": str(e)}
@@ -796,7 +798,12 @@ class ServeMixin:
                             refusal
                             or f"a wait sees the org at the home: {self.home} (home) is unreachable from {self.host}"
                         )
-                    return {**await self._forward(rid, str(name), params, caller), "_via_home": True}
+                    return {
+                        **await self._forward(rid, str(name), {**params, **pressed}, caller),
+                        "_via_home": True,
+                    }
+                if name == "ops" and params.get("ids"):
+                    return await self._node_ops(rid, params, caller)
             self._gate(caller, str(name), params)
             if name == "create" and params.pop("team_start", False) is True and params.get("unattended"):
                 self._mark_team_start(str(params.get("team") or ""))  # §4.9a, TD-468: the home's, wherever it lands

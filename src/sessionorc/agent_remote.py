@@ -144,6 +144,25 @@ class RemoteMixin:
         out = naming.readdress({k: v for k, v in reply.items() if k != "id"}, self._from_home_form)
         return {"id": rid, **out}
 
+    async def _node_ops(self, rid: Any, params: dict[str, Any], caller: Any) -> dict[str, Any]:
+        """A node's `ops` by id (design §4.4 *A press is an operation*, TD-3496): its own presses from its own
+        record, and the ids it does not hold asked of the home, which took the presses it forwarded — with the home's
+        start time, which the running answer gave the page. With the link down such an id is refused rather than left
+        out: an id left out reads as ended."""
+        mine = await self.rpc_ops(ids=params["ids"])
+        held = {o["id"] for o in mine["ops"]}
+        rest = [i for i in (str(x) for x in params["ids"]) if i not in held]
+        if not rest:
+            return {"id": rid, "result": mine}
+        if not self.home_reachable():
+            raise RpcError(
+                f"a press forwarded to {self.home} is asked there: {self.home} is unreachable from {self.host}"
+            )
+        got = await self._forward(rid, "ops", {"ids": rest}, caller)
+        if "error" not in got:
+            got["result"] = {**got["result"], "ops": mine["ops"] + got["result"]["ops"]}
+        return {**got, "_via_home": True}
+
     async def _await_home_link(self, dropped: Any) -> Any:
         """A blocking call held across a dropped link (§4.10 *What survives a restart and a dropped link*): the new
         link to the home once its snapshot has landed, so the home holds this node's records before the call is read

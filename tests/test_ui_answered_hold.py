@@ -498,8 +498,11 @@ def test_a_ledger_row_under_a_press_reads_its_mark_and_draws_only_open(tmp_path)
     row = _pressed(tmp_path)
     assert row["applying"]["act"] == "decide" and row["applying_words"] == "answered — applying"
     for html in (_render(row), _render(row, mode="card", home="queue")):
-        assert "nswered — applying" in html and "waiting on designer" not in html  # a capital first on its card
-        assert "you answered &ldquo;Yes&rdquo; — landing on r's board" in html
+        assert "waiting on designer" not in html
+        # the card's line is what the send drew (TD-3496); the Inbox row keeps the mark's words
+        said = "You answered: <strong>Yes</strong>. Being written."
+        old = "nswered — applying" in html and "you answered &ldquo;Yes&rdquo; — landing on r's board" in html
+        assert said in html if "qpress" in html else old  # a capital first on its card
         assert 'data-index="0"' not in html and ">Reply<" not in html and ">Go with it<" not in html
         assert ">Start session<" not in html and ">Lift the hold<" not in html and "Answer…" not in html
     assert '<span class="st qans">answered — applying</span>' in _render(row), "the Inbox's word in its heading"

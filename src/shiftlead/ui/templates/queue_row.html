@@ -26,7 +26,7 @@
    holders, then writes the decided line. `root` is the checkout the press names the repo by (a Queue row's repo is its name). #}
 {% macro controls(r, root='', in_menu=False) %}{% if r and not r.archived and r.id %}{% set b = 'role="menuitem"' | safe if in_menu else 'class="btn sm ghost"' | safe %}
   {%- set repo = root or r.repo %}{% set board = (r.repo or 'the repo') ~ "'s board" %}
-  {%- set done %}{% if r.needs != 'owner' and not r.builds_open %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-done') }}>Done…</button>{% endif %}{% endset %}
+  {%- set done %}{% if r.needs != 'owner' and not r.builds_open %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-said="It is closed." data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-done') }}>Done…</button>{% endif %}{% endset %}
   {%- set design %}{% if r.page in ('pickable', 'live-check') or (r.page == 'blocked' and r.blocked_open) %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="design" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-back-to-design') }}>Back to design…</button>{% endif %}{% endset %}
   {#- inline the Inbox's order; in the ⋯ the design's (§4.5 screen 12 *Three verbs: ⋯*) #}
   {%- if in_menu %}{{ design }}{{ done }}{% else %}<span class="qctl">{{ done }}{{ design }}</span>{% endif %}

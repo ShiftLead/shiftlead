@@ -2724,3 +2724,10 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   .qstep .qabar .btn, .qsteps-acts .btn, .qsteps-rest > summary { min-height: 44px; }
   .qsteps-rest > summary { padding-block: 0; line-height: 44px; }
 }
+
+/* After an answer (§4.5 screen 12, TD-3496): the question's buttons give way to the line while it is held, not sent
+   or said; a sent one keeps Start session. The count is in figures of one width, in a place as wide as the wait's. */
+.qcard .qholding .qanswers, .qcard .qholding .sugg { display: none; }
+.qcard .qsent .qanswers > :not(.qistart), .qcard .qsent .sugg:not(.qanswers) { display: none; }
+.qhold .qhn { display: inline-block; font-variant-numeric: tabular-nums; text-align: right; }
+.qhold .qhsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
