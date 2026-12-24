@@ -169,6 +169,7 @@ NODE_OWNED = frozenset(
         "worktree_reaping",
         "git_end",
         "adapter_missing",
+        "tool_lacks",
         "branch_kept",
         "branches_deleted",
         "wrapup_sent_at",
@@ -1376,6 +1377,9 @@ class Session:
     # Its adapter is not registered on its own host (§4.3 *An adapter this host does not have*, TD-3443), written by
     # that host's tick, so the home reads a node's record by the node's word and never by its own adapters.
     adapter_missing: bool = False
+    # what its tool lacks for unattended work, of `usage` and `limited`, by the adapter of the host that holds the
+    # session, written each tick beside `adapter_missing` (§4.3 *Unattended work needs a usage reading and a limit*)
+    tool_lacks: list[str] = field(default_factory=list)
     branch_kept: dict[str, str] = field(default_factory=dict)
     branches_deleted: list[str] = field(default_factory=list)
     last_output: str | None = None  # ISO time the run log last grew (no longer the liveness clock, TD-1443)

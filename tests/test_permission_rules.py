@@ -264,6 +264,7 @@ class _RuleStub:
 
     name = "rulestub"
     state_source = "hook"
+    gaps: dict = {}  # it lacks nothing for unattended work (§4.3)
 
     def launch(self, *, profile, resume, prompt, unattended, cwd, name=""):
         from sessionorc.adapters import LaunchSpec

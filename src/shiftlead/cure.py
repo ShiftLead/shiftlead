@@ -14,10 +14,10 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable, Mapping
 from typing import Any
 
-from sessionorc import logins, teamstore
+from sessionorc import adapters, logins, teamstore
 from shiftlead import flow3
 
-KINDS = ("pin", "sign_in", "name_account", "no_tool", "absent")
+KINDS = ("pin", "sign_in", "name_account", "no_tool", "absent", "allow")
 
 
 def read(
@@ -82,6 +82,8 @@ def _login(
         kind = "no_tool" if on.not_installed(tool) else "absent" if node else None
         return {"kind": kind, "login": lk, "shown": _shown(lk, {}), "tool": tool} if kind else None
     pin = row.get("pin") if row.get("pin") != model else None
+    # its tool needs the person's OK (§4.3): named with that cure where the tool can offer the model, beside another
+    needs_ok = bool(row.get("needs_ok")) and model in (*families, *(row.get("models") or ()))
     one = {
         "login": lk,
         "shown": _shown(lk, row),
@@ -89,12 +91,16 @@ def _login(
         "pin": pin,
         "version": row.get("version"),
         "host": row.get("host"),
+        "allow": adapters.tool_label(tool) if needs_ok else None,
     }
     if model in (row.get("models") or ()):
-        return {"kind": "pin", **one} if pin else None
-    kind = {"not_signed_in": "sign_in", "name_account": "name_account"}.get(str(row.get("state")))
-    if kind is None or model not in families or _account_read(lk, row, on.rows):
-        return None
+        kind = "pin" if pin else None
+    else:
+        kind = {"not_signed_in": "sign_in", "name_account": "name_account"}.get(str(row.get("state")))
+        if model not in families or _account_read(lk, row, on.rows):
+            kind = None
+    if kind is None:
+        return {"kind": "allow", **one} if needs_ok else None
     return {"kind": kind, **one}
 
 
@@ -111,6 +117,13 @@ def _verb(one: Mapping[str, Any], node: str | None) -> str:
     """One login's cure as `ao` says it, the login by its key."""
     lk, pin, at = one["login"], one.get("pin"), f" --host {node}" if node else ""
     clear = f'ao login set {lk} pin ""{at}'
+    allow = ""
+    if one.get("allow"):
+        allow = f"on {one['allow']}, which needs your OK to run unattended: ao tools allow {one['tool']}"
+    if one["kind"] == "allow":
+        return f"{lk} is {allow}"
+    if allow:  # it has another cure as well: the line names both
+        return f"{_verb({**one, 'allow': None}, node)}, and it is {allow}"
     if one["kind"] == "pin":
         return f"{lk} is pinned to {pin}: {clear}"
     if one["kind"] == "no_tool":

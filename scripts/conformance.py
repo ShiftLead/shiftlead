@@ -50,6 +50,7 @@ import sys
 import time
 import uuid
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -168,10 +169,16 @@ def scratch_profile(
 
 
 def write_profiles(home: Path, name: str, entry: dict[str, Any]) -> None:
-    """The scratch home's `profiles.yml`: the one profile, its default."""
+    """The scratch home's `profiles.yml`: the one profile, its default; and in its `settings.yml` the person's OK for
+    unattended work on the profile's tool, whatever it lacks, since the run is watched and ends in minutes (design §4.3
+    *Unattended work needs a usage reading and a limit*)."""
     import yaml
 
     (home / "profiles.yml").write_text(yaml.safe_dump({"default": name, "profiles": {name: entry}}), encoding="utf-8")
+    today = date.today().isoformat()
+    tool = str(entry.get("adapter") or "claude-code")
+    ok = {"unattended_ok": {tool: {"usage": today, "limited": today}}}
+    (home / "settings.yml").write_text(yaml.safe_dump(ok), encoding="utf-8")
 
 
 def write_home(home: Path, name: str, entry: dict[str, Any]) -> Path:

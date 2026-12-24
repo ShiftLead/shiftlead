@@ -31,6 +31,7 @@ from sessionorc import (
 )
 from sessionorc import cadence as cadence_mod
 from sessionorc import held as held_mod
+from sessionorc import settings as settings_mod
 from sessionorc.agent_common import (
     BRIEF_CLAUSE,
     FLOW_CLAUSE,
@@ -121,6 +122,11 @@ class ServeMixin:
         # §4.3 *A record with no agent* (TD-665): derived here from the adapter, a node's own
         # records included, never stored — every reader keys on it, never on an adapter's name
         v["agent"] = adapters.has_agent(s.adapter)
+        # §4.3 *Unattended work needs a usage reading and a limit* (TD-3522): what the person has not allowed of what
+        # the tool lacks, here so a session reads it too — the `settings` RPC is a person's own
+        live = s.tool_lacks and s.unattended and s.state != "closed"
+        if live and (missing := adapters.unallowed(s.adapter, s.tool_lacks, settings_mod.load())):
+            v["needs_ok"] = missing
         # §4.3 *Permissions: no channel* (TD-785): whether Allow / Deny can answer its permission, the
         # same derivation — a tool with no channel (Gemini CLI) is answered in its terminal alone
         v["permission_channel"] = adapters.permission_channel(s.adapter)
