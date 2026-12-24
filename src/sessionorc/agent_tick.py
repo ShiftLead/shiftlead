@@ -5012,7 +5012,7 @@ class TickMixin:
         if why:
             raise link.LinkError(f"{rid}@{host}: no move to {to}: {why} (design §4.9e)")
         tool = logins.split(to)[0]
-        if await self._start_refused(s, tool):
+        if await self._start_refused(s, tool, {"login": to}):
             # before the close, as at the home (§4.3 *A restart asks before it closes*): the session runs on
             missing = self._ok_missing(s, tool)
             why = adapters.unattended_refusal(tool, missing) or f"{host} has no {tool} adapter"
@@ -5050,7 +5050,7 @@ class TickMixin:
         handoff — then clear the mark and add the move to `login_moves`. A close or a launch that fails clears the
         mark; after a failed launch the session is ended and its holder lost by §4.9c's own rule, and no crash
         restart applies, since the tick closed it."""
-        if await self._start_refused(s, logins.split(to)[0]):
+        if await self._start_refused(s, logins.split(to)[0], {"login": to}):
             return  # before the close: it runs on under its login, and the next tick reads it again (TD-2514)
         frm, at = str(s.login), now_iso()
         s.moving = {"at": at, "from": frm, "to": to}
@@ -5119,7 +5119,7 @@ class TickMixin:
         the closed run's mail is the new record's, so a reply to its `ask` still has a thread (TD-352).
         Every entry, a failed one's too, carries `done` and `left` — what the run it replaces reported
         (`agent_common._reported`) — since the new record keeps none of the old one's `progress` (§4.9a, TD-245)."""
-        if not held and await self._start_refused(s, _started_on(extra)):
+        if not held and await self._start_refused(s, _started_on(extra), extra):
             return  # the server's refusal is the home's, not the member's: no entry, no ceiling (§4.1, TD-2514)
         if why in (
             "start",
@@ -5986,7 +5986,7 @@ class TickMixin:
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
-        if await self._start_refused(s, _started_on(on_login)):
+        if await self._start_refused(s, _started_on(on_login), on_login):
             return  # left closed and due, no fill counted: filled once the server is the unit's (§4.1, TD-2514)
         log.info("%s: the seat is due (%s) — filling it", s.id, (s.seat_due or {}).get("by"))
         seat = s.seat or {}

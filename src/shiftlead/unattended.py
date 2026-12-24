@@ -84,12 +84,10 @@ def allowed_words(said: Mapping[str, Any], home: str, tool: str) -> str:
     )
 
 
-def status_line(rec: Mapping[str, Any], ok: Mapping[str, Mapping[str, Any]]) -> str:
-    """`ao status`'s line under an unattended record that is not closed and whose tool needs the person's OK (§4.7),
-    "" under any other."""
+def status_line(rec: Mapping[str, Any]) -> str:
+    """`ao status`'s line under a record whose view says its tool needs the person's OK (`needs_ok`, §4.7), "" under
+    any other."""
     tool = str(rec.get("adapter") or "")
-    if not rec.get("unattended") or rec.get("state") == "closed":
-        return ""
-    if not adapters.unallowed(tool, rec.get("tool_lacks") or (), {"unattended_ok": ok}):
+    if not rec.get("needs_ok"):
         return ""
     return f"{adapters.tool_label(tool)} needs your OK to run unattended: `ao tools allow {tool}`"

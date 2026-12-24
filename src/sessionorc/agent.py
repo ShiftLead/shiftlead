@@ -689,6 +689,13 @@ def _keep_file(path: Path) -> bool:
 _ROOM_KEYS = ("host", "why", "live", "cap", "share_free")  # a refusal's `room` (§4.9 *Room on a host*, TD-2512)
 
 
+def _picked_later(params: Mapping[str, Any]) -> bool:
+    """Whether the `create` these arguments make picks its login from a list, which passes over a tool that needs the
+    person's OK (design §4.3): a list with no login. A launch record that holds a login beside its list picks
+    nothing."""
+    return bool(params.get("login_list")) and not params.get("login")
+
+
 class HostAgent(
     ServeMixin,
     TickMixin,
@@ -3717,17 +3724,26 @@ class HostAgent(
         pid = self.tmux.server_pid()
         return identity.server_refusal(pid, self.proc.cgroup(pid) if pid else None)
 
-    async def _start_refused(self, s: Session, tool: str | None = None) -> bool:
+    async def _start_refused(self, s: Session, tool: str | None = None, extra: Mapping[str, Any] | None = None) -> bool:
         """The tick's test before a close made to restart `s`, before a replay and before the line that says one is
         made (design §4.1, TD-2514): a member of this host whose start would be refused is left as it is — running,
         or closed for a retry — with no `restarts` entry, so it counts toward no ceiling, and is taken again once
         the server is the unit's. Refused the same way where the adapter it would start on, `tool` or the record's own
-        (`""`: not known here), is one its host does not have (§4.3 *An adapter this host does not have*, TD-3443)."""
+        (`""`: not known here), is one its host does not have (§4.3 *An adapter this host does not have*, TD-3443).
+        `extra` is what the replay lays over the launch record, which says whether a pick from a list follows."""
         if self._adapter_gone(s, tool):
             return True
-        if s.unattended and tool != "" and self._ok_missing(s, tool):
+        if s.unattended and tool != "" and self._ok_missing(s, tool) and not self._replay_picks(s, extra or {}):
             return True  # §4.3 *Unattended work needs a usage reading and a limit*: not made until the OK is given
         return s.host == self.host and bool(await self._tick_refusal())
+
+    def _replay_picks(self, s: Session, extra: Mapping[str, Any]) -> bool:
+        """`_picked_later` of what a replay of `s` hands `create`: its launch record with `extra` over it. A record
+        with no readable launch record is judged by its own tool."""
+        launch: dict[str, Any] = {}
+        with contextlib.suppress(Exception):  # the replay reads it again and says why it cannot
+            launch = self._read_launch(self._address(s))
+        return _picked_later({**launch, **extra})
 
     def _ok_missing(self, s: Session, tool: str | None = None) -> list[str]:
         """What a launch of `s`, on `tool` or the record's own adapter, lacks for unattended work and the person has
@@ -3751,13 +3767,13 @@ class HostAgent(
 
     def _team_needs_ok(self, replays: list[Session]) -> Session | None:
         """A team start's third test (§4.3): the first record it would start live on a tool that needs the person's
-        OK, else None. One whose replay picks its login from a list is tested by the pick, which passes over it: a
-        list with no login, since a record with a login is replayed on it."""
+        OK, else None. One whose replay picks its login from a list is tested by the pick, which passes over it: its
+        launch record says so (`_picked_later`), never the session's record, which keeps the login picked."""
         return next(
             (
                 r
                 for r in replays
-                if r.unattended and not r.seat and not (r.login_list and not r.login) and self._ok_missing(r)
+                if r.unattended and not r.seat and self._ok_missing(r) and not self._replay_picks(r, {})
             ),
             None,
         )
@@ -4271,10 +4287,7 @@ class HostAgent(
             return self._view(s)
         read = await self._refill_prompt(s, params, entry)  # before the close: a read that raises touches nothing
         tool = str(params.get("adapter") or s.adapter)
-        # a list with no login is picked by the create, and the pick passes over such a tool; a launch record with a
-        # login keeps it beside its list, and no pick runs
-        picked_later = params.get("login_list") and not params.get("login")
-        if params.get("unattended") and not picked_later and (missing := self._ok_missing(s, tool)):
+        if params.get("unattended") and not _picked_later(params) and (missing := self._ok_missing(s, tool)):
             # before the close, as below: a refusal never ends a session that was running (§4.3)
             raise RpcError(adapters.unattended_refusal(tool, missing))
         if s.host == self.host and (why := await asyncio.to_thread(self._server_refusal)):

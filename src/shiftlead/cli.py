@@ -390,12 +390,6 @@ def cmd_status(args: argparse.Namespace) -> int:
             asked = teamrun.waiting_of_home(call_sync)
     # the wait the home reads: `-v` prints it, and with nothing of its own running it is *waiting* (§4.2 *One order*)
     waits = {s["id"]: bool(waiting_words(asked.get(s["id"]))) for s in sessions}
-    # the person's OKs (§4.3 *needs your OK*), read only where some record's tool lacks something
-    oks: dict[str, Any] = {}
-    if any(s.get("tool_lacks") and s.get("unattended") for s in sessions):
-        with contextlib.suppress(Exception):
-            got = call_sync("settings").get("unattended") or {}
-            oks = {t: v.get("ok") or {} for t, v in got.items()}
     sessions.sort(key=lambda s: (STATE_RANK.get(shown_state(s, waits[s["id"]])[0], 9), s["name"]))
     w = max(len(s["id"]) for s in sessions)
     id_names = {str(s["id"]): str(s.get("name") or "") for s in sessions}
@@ -403,7 +397,7 @@ def cmd_status(args: argparse.Namespace) -> int:
         print(status_line(s, w, waits[s["id"]]))
         if line := adapter_missing_words(s):  # why its state may be an old one (§4.3, TD-3443)
             print(f"{'':<{w}}      {line}")
-        if line := unattended.status_line(s, oks):
+        if line := unattended.status_line(s):
             print(f"{'':<{w}}      {line}")
         if args.verbose:
             if s["state"] == "closed":  # who closed it, in the card's words (§4.5 row 5 (b), TD-265)

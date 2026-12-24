@@ -14,7 +14,7 @@ from test_cli_teams import world  # noqa: F401  (the fixture)
 from test_login_move import HANDOFF, _node_record, _stage_session, launched, rows  # noqa: F401  (the fixtures)
 from test_tmux_server_outside_unit import _idle_member, _pane
 
-from sessionorc import adapters, settings, teamstore
+from sessionorc import adapters, paths, settings, teamstore
 from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
 from shiftlead import cure, unattended
@@ -181,9 +181,9 @@ def test_the_cli_lines() -> None:
     assert unattended.line(node, "kmaster", "gemini").startswith("Not run unattended on laptop: ")
     assert unattended.line({"lacks": {"usage": [], "limited": []}}, "kmaster", "x") == ""
     rec = {"adapter": "gemini", "unattended": True, "state": "exited", "tool_lacks": ["usage"]}
-    assert unattended.status_line(rec, {}).endswith("needs your OK to run unattended: `ao tools allow gemini`")
-    assert unattended.status_line(rec, {"gemini": {"usage": "2026-12-22"}}) == ""
-    assert unattended.status_line(rec | {"state": "closed"}, {}) == ""
+    said_line = unattended.status_line(rec | {"needs_ok": ["usage"]})
+    assert said_line.endswith("needs your OK to run unattended: `ao tools allow gemini`")
+    assert unattended.status_line(rec) == ""  # a view that says nothing draws nothing
 
 
 # the tick and the person's restart ask before they close (§4.3 *A restart asks before it closes*)
@@ -471,3 +471,71 @@ async def test_ao_tools_allow_and_disallow(agent, capsys, monkeypatch: pytest.Mo
     assert settings.unattended_ok(settings.load()) == {}
     code, out = await ao("disallow", "agentshell")
     assert code == 1 and "nothing was withdrawn" in out
+
+
+@pytest.mark.parametrize("why", ["crash", "lost-brief"])
+async def test_a_nodes_replay_on_a_list_is_tested_by_the_pick(agent, monkeypatch: pytest.MonkeyPatch, why: str) -> None:
+    """The home's launch record holds the list and no login, while the record holds the login the node picked."""
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    s = _node_record(agent, tool_lacks=["usage"])
+    monkeypatch.setitem(agent._link_muxes, "laptop", object())
+    routed = AsyncMock(return_value={"id": "ao-build@laptop"})
+    monkeypatch.setattr(agent, "_route_act", routed)
+    assert s.login and not await agent._start_refused(s)
+    assert agent._team_needs_ok([s]) is None
+    await agent._replay(s, why, keep_mail=True)
+    method, params = routed.call_args.args[:2]
+    assert method == "create" and params["login_list"] and not params.get("login")
+    # a move names its login, so no pick follows and it is asked
+    assert await agent._start_refused(s, "hookstub", {"login": "hookstub:second"})
+
+
+async def test_a_nodes_replay_on_a_named_login_waits_for_the_ok(agent, monkeypatch: pytest.MonkeyPatch) -> None:
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    s = _node_record(agent, tool_lacks=["usage"])
+    path = paths.launch_dir() / "ao-build@laptop.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"login": s.login}))
+    routed = AsyncMock()
+    monkeypatch.setattr(agent, "_route_act", routed)
+    assert await agent._start_refused(s)
+    assert agent._team_needs_ok([s]) is s
+    await agent._replay(s, "crash", keep_mail=True)
+    routed.assert_not_called()
+
+
+async def test_the_tick_writes_what_the_tool_lacks(agent, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A record made before the field existed gains it."""
+    s = await _idle_member(agent, tmp_path, "w")
+    assert s.tool_lacks == []
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+    await agent.tick()
+    assert s.tool_lacks == ["usage", "limited"]
+    assert agent.store.load(s.id).tool_lacks == ["usage", "limited"]
+    await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
+async def test_ao_status_from_a_session_says_the_ok_only_while_it_is_needed(
+    agent, tmp_path, capsys, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from shiftlead import cli
+
+    s = await _idle_member(agent, tmp_path, "s")
+    s.tool_lacks = ["usage", "limited"]
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+    said = "Shell needs your OK to run unattended: `ao tools allow agentshell`"
+
+    async def status(session: str) -> str:
+        monkeypatch.setenv("SHIFTLEAD_SESSION", session)
+        assert await asyncio.to_thread(cli.main, ["status"]) == 0
+        return capsys.readouterr().out
+
+    for who in (s.id, ""):
+        _ok()
+        assert said in await status(who)
+        _ok("usage", "limited")
+        assert "needs your OK" not in await status(who)
+    await asyncio.to_thread(agent.tmux.kill_session, s.id)
