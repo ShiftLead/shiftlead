@@ -3659,23 +3659,44 @@ class MailMixin:
 
     async def rpc_thread(self, msg: str, caller: Any = None) -> dict[str, Any]:
         """`ao inbox --thread <id>` and the Inbox's message page (design §4.7, §4.5 screen 6,
-        TD-136): the whole thread of one entry in the person inbox — every entry sharing its
-        `root`, gathered across the person inbox and every record's inbox and outbox, one per id
-        (the person inbox's copy first, then the first found), oldest first. The person's own
-        replies are in it though the person inbox keeps no sent list: they live in the askers'
-        inboxes. `pruned` says the root itself is held nowhere any more, so the thread starts
-        after a gap. A read, marking nothing; **a person's only, and an own end's** — a thread spans
-        other sessions' mailboxes, which no other session reads (§4.10); an own end (`mail.own_end`)
-        reads it whatever its `controllers`, so a session the person started from a Queue card's mail
-        item reads the item it was started on (§4.8 *`thread` passes an own end*, TD-1066)."""
+        TD-136, TD-2430): one entry and its whole thread — every entry sharing its `root`, gathered
+        across the person inbox and every record's inbox and outbox the home holds (the one graph,
+        a node's records among them), one per id (the person inbox's copy first, then the first
+        found), oldest first. The person's own replies are in it though the person inbox keeps no
+        sent list: they live in the askers' inboxes. `pruned` says the root itself is held nowhere
+        any more, so the thread starts after a gap. A read, marking nothing; **a person's only, and
+        an own end's** — a thread spans other sessions' mailboxes, which no other session reads
+        (§4.10); an own end (`mail.own_end`) reads it whatever its `controllers`, so a session the
+        person started from a Queue card's mail item reads the item it was started on (§4.8
+        *`thread` passes an own end*, TD-1066).
+
+        For the person alone (`mail.as_person`; an own end reads only what the person inbox holds) an
+        id the person inbox does not hold is looked up in every mailbox, and last, where no mailbox
+        holds it, in the person inbox's archive (§4.5 screen 6 *An entry no row of the page holds*).
+        `entry` is the copy found — the person inbox's, else its (first) addressee's inbox, else its
+        sender's outbox, ties by record id — `to` its addressees, and `held_by` where that copy is:
+        `person`, `inbox`, `outbox` or `archive`."""
         agent_common.person_only(
             caller, "read a thread, gathered across every session's mailbox", "§4.10", self._graph(), own_end_ok=True
         )
-        held = [e for e in self.person_inbox if e.id == msg]
-        if not held:
-            raise RpcError(f"the person inbox holds no entry {msg}")
-        root = held[0].root
-        boxes = [self.person_inbox, *(box for s in self.sessions.values() for box in (s.inbox, s.outbox))]
+        graph = self._graph()
+        # an `@<host>` id reads as it always did: the person inbox alone
+        wide = mail.as_person(caller, graph) and "@" not in msg
+        held = next((e for e in self.person_inbox if e.id == msg), None)
+        held_by, archived = "person", None
+        if held is None and wide:
+            held, held_by = self._held_copy(graph, msg)
+            if held is None:
+                line = await asyncio.to_thread(self.person_archive.find, msg)  # reads files
+                if line is not None:
+                    held, held_by, archived = MailEntry.from_dict(line), "archive", line.get("archived_at")
+                    graph = self._graph()  # read again: the loop ran meanwhile
+        if held is None:
+            raise RpcError(f"nothing holds {msg}" if wide else f"the person inbox holds no entry {msg}")
+        root = held.root
+        boxes = [self.person_inbox, *(box for s in graph.values() for box in (s.inbox, s.outbox))]
+        if archived is not None:
+            boxes.append([held])
         found: dict[str, MailEntry] = {}
         chains: list[list[str]] = []  # each mailbox's thread entries in the order they landed there
         for box in boxes:
@@ -3684,19 +3705,38 @@ class MailMixin:
                 if e.root == root:
                     found.setdefault(e.id, e)
             chains.append(chain)
-        graph = self._graph()
+
+        def read(e: MailEntry) -> dict[str, Any]:
+            return {
+                **mail.read_answers(e.to_dict()),
+                "from_role": mail.from_role(graph, PERSON, e.from_, controllers=self._ctl),
+            }
+
         return {
             "id": msg,
             "root": root,
-            "entries": [
-                {
-                    **mail.read_answers(e.to_dict()),
-                    "from_role": mail.from_role(graph, PERSON, e.from_, controllers=self._ctl),
-                }
-                for e in _oldest_first(found, chains)
-            ],
+            "entry": {**read(held), **({"archived_at": archived} if archived is not None else {})},
+            "to": list(held.to),
+            "held_by": held_by,
+            "entries": [read(e) for e in _oldest_first(found, chains)],
             "pruned": root not in found,
         }
+
+    def _held_copy(self, graph: Mapping[str, Session], msg: str) -> tuple[MailEntry | None, str]:
+        """The copy of `msg` a session's mailbox holds, for an id the person inbox does not (design §4.5 screen 6
+        *An entry no row of the page holds*): its addressee's inbox (the first addressee's, for one sent to
+        several), else its sender's outbox, ties by record id; and which, `inbox` or `outbox`."""
+        best: tuple[tuple[int, int, str], MailEntry, str] | None = None
+        for address, s in graph.items():
+            for kind, rank, box in (("inbox", 0, s.inbox), ("outbox", 1, s.outbox)):
+                for e in box:
+                    if e.id != msg:
+                        continue
+                    place = e.to.index(address) if not rank and address in e.to else len(e.to)
+                    key = (rank, place, address)
+                    if best is None or key < best[0]:
+                        best = (key, e, kind)
+        return (best[1], best[2]) if best else (None, "")
 
     async def rpc_inbox_delete(self, msg: str, id: str | None = None, caller: Any = None) -> dict[str, Any]:
         """The Inbox panel's delete (design §4.10 lifecycle, §4.5a): a person removes one entry
