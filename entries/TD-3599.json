@@ -2,18 +2,19 @@
  "id": "TD-3599",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3599",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3599",
  "pr": 6794,
- "entered_at": "2026-12-24T10:37:02Z",
+ "entered_at": "2026-12-24T10:40:59Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 2,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "e40af72f834c5ad3552ade526400593a990d11ea",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "e40af72f834c5ad3552ade526400593a990d11ea",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -308,6 +314,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:37:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e40af72f8. The code holds: both presses are the person's alone and go to the home, the write is made on the record under the lock, the retire pass and Offer it again do what \u00a74.4b and \u00a74.9d say, the three screenshots match their lines, and the precheck is green. I read the code and ran no tests. One design statement this change makes false was missed. 1. build-changing: docs/design/6-policies.md:1916-1917 (rule 13, 'Its clock') still says the person's answer restarts the clock because 'a job whose board line the person closed only stops waiting'. No such line is written and closing one does nothing now; the person presses Offer it again, whose wait then clears. Say that. tests/test_stuck.py:1374's docstring repeats the old words. A one-sentence fix. 2. minor: src/shiftlead/stage_job.py:146, the comment on the pr-closed return still says 'never offered again until that line is closed' (the last review's finding, still there). 3. minor: no test covers the road from the pass to the page. Searching tests/ finds none that names stage_tick.unteamed_notices, _retire_lines, RepoPass.notices or the repo view's 'notices' (agent_tick._repo_view); test_slow_home puts the notice in by hand with _keep_notices, and test_stage_notices calls the pure functions. Removing the two lines in _repo_view would draw no notice anywhere and fail no test that names them. One test from a waiting record through stage_tick.run or unteamed_notices to _repo_view would hold it. 4. minor: in a repo no team names, nothing closes a job record whose pull request merged (Reconcile does not run there), so stage_notices.pr_numbers keeps asking for it, and once it leaves the reading's recent rows unteamed_notices reads it from the forge on every stage pass, up to once a minute per record, awaited before any repo's pass is started. A merged or closed row could be remembered, or the record closed.",
+   "by": "ao-shiftlead-protected-read-td-3599",
+   "to": "build",
+   "head": "e40af72f834c5ad3552ade526400593a990d11ea",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:38:47Z",
+    "ended": "2026-12-24T10:40:59Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 990084,
+      "cache_write": 175350,
+      "input": 18,
+      "output": 8993,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7807
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:40:59Z"
   }
  ],
  "intent": null,
