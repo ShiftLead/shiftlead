@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2427",
+ "holder": null,
  "branch": "build-td-2427",
  "pr": 6743,
  "entered_at": "2026-12-24T02:57:33Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "5588facddc6d00f7213af5dbe5e418fad30e0592",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5588facddc6d00f7213af5dbe5e418fad30e0592",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:57:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5588facdd. Minor (1): docs/design/4.5a-controls.md, row 'Inbox row: ledger entry: Start session', still quotes the opening prompt as ending at 'what you would do first', without the naming paragraph work.md now adds after it; \u00a74.5 screen 12, which the row points to, has it. Checked with no finding: the warning follows \u00a74.10 'Where the rule is held' for sends, --source replies and --pass-up, and reads fences and code spans as render does; every text step 3 names carries the rule once; the marks naming TD-2427 are gone; the render pattern and its flags equal main's, so no page draws differently; the targeted cli, queue-start, inbox and brief tests and ruff pass; precheck is green on this head; it merges cleanly with main.",
+   "by": "ao-shiftlead-protected-read-td-2427",
+   "to": "merge",
+   "head": "5588facddc6d00f7213af5dbe5e418fad30e0592",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2427",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:57:55Z",
+    "ended": "2026-12-24T03:00:16Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 134728,
+      "cache_write": 68705,
+      "input": 6,
+      "output": 2074,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6181
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T03:00:16Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2427": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5588facddc6d00f7213af5dbe5e418fad30e0592",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
