@@ -2,19 +2,21 @@
  "id": "TD-3770",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3770",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3770",
  "pr": 6802,
- "entered_at": "2026-12-24T06:40:53Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-24T09:58:19Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Try the grind login once \u2014 A session makes one read with that login, saves the reply without account details, and finishes the work; if refused, you are asked again.",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -62,6 +64,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-24T06:40:53Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3770",
+   "to": "review",
+   "head": "25eda91c8605481349e5dc4e8f079ab278ceeed3",
+   "run": {
+    "session": "ao-shiftlead-build-td-3770",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T09:28:14Z",
+    "ended": "2026-12-24T09:58:19Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1924469,
+      "cache_write": 101681,
+      "input": 42,
+      "output": 12172,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.721
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 7047,
+      "cache_read": 1369019,
+      "cache_write": 143820,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7827
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:58:19Z"
   }
  ],
  "intent": null,
