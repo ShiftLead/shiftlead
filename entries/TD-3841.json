@@ -2,17 +2,17 @@
  "id": "TD-3841",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3841",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3841",
  "pr": 6798,
- "entered_at": "2026-12-24T09:43:32Z",
+ "entered_at": "2026-12-24T09:46:14Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2a27a9e08e6cf3a81d91a7e70a447d203743bddd",
+   "head": "bd3bffe73525edb8ba9caa6d090295b3911843cc",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T09:43:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at bd3bffe73. 1 (build-changing), \u00a74.9c A design begun after a build starts clean: a marked record whose pull request merged is still set aside later. The act is read ahead of every case but those listed, a merged pull request among them, and only its step 3 removes set_aside_from. With the pull request merged by hand before the act, reconcile returns merged-entry-open (stage_acts._merged); once that question is put, waits is person, _merged returns None, and the set-aside case is next: it acts on a record waiting on the person, writes Kind design-first and clears branch and pr. An answer that sends it back to Build leaves the mark too. This contradicts \"One that merged first is not set aside\". Say that the merge removes the mark (and when), and make the TD-3852 test check the Kind and the mark after that answer. 2 (build-changing), same section: closing the build pull request drops what the build filed on it. Builds file follow-up entries (standard build brief: \"File anything else you meet as an entry of its own\"), board items and ledger notes on their own branch; the home closes it unmerged, the builder is told only that the design starts without it, and the designer is told \"put none of it on your branch\". So new entries and items for the person never reach the default branch, with nobody told. Say how the ledger and board files are carried (e.g. the home lands them with the step 2 write, or the designer carries them), say it in the synopsis, and add a test. 3 (minor), step 1: \"One that is another login's or a job's is left alone\" does not say whether the act goes on to steps 2 and 3 and the design starts, or the mark stays and the entry waits for that pull request.",
+   "by": "ao-shiftlead-first-read-td-3841",
+   "to": "design",
+   "head": "bd3bffe73525edb8ba9caa6d090295b3911843cc",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T09:44:28Z",
+    "ended": "2026-12-24T09:46:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 369378,
+      "cache_write": 85852,
+      "input": 12,
+      "output": 7580,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4561
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 39105,
+      "cache_read": 3052273,
+      "cache_write": 295244,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8774
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:46:14Z"
   }
  ],
  "intent": null,
