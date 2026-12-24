@@ -2,17 +2,17 @@
  "id": "TD-3761",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3761",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3761",
  "pr": 6850,
- "entered_at": "2026-12-24T22:30:16Z",
+ "entered_at": "2026-12-24T22:54:50Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "dc445b3a1475275461fb6bf51f906b7446d286d4",
+   "head": "7973ccdb6686937807b13104a5e25fad9abdb199",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T22:30:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7973ccdb. The four findings of the last review are fixed. One new finding must be fixed, and it goes with the conflict this pull request already has with main. One is minor. 1. build-changing: once merged with main, the line does not open the match for a find of the form <repo>#n. #6838 (TD-2429) landed after this branch's base, d891239c. The Queue's find now matches a pull request's number in its qualified form and draws the Matches line for it. `findPattern` (src/shiftlead/ui/static/app.js) still takes only an entry's id for an id word (`isFindRef`), so `samscrape#8444` is searched for as typed, and the page draws `#8444`. app.js merges with no conflict, so nothing shows this at the rebase; only docs/design/4.5a-controls.md conflicts. I exported the merge of this head with origin/main and ran it on this pull request's fixture. `8444` and `#8444` open the done fold and mark the number. `samscrape#8444` draws \"Matches TD-40115: done #8444\" with its link, but the page opens at its top: no fold open, no mark. Design \u00a74.5 *The line opens the match* says the page opens the fold that holds the first match in that place. Fix: after taking main in, build the pattern on main's own rule for id words (`AO.entryIds().isIdWord`, and `edged` as `AO.findSplit` uses it), with the bare `#n` or `!n` form beside the qualified one, and an entry's number at any padding. Add a test that finds `<repo>#n` in the closed done fold. 2. minor: `#844` is marked inside `#8444`. `findPattern` stops at a digit only for an entry's id. Opened at `?find=%23844&in=entry%3ATD-40115`, the page marks `#844` in `#8444`. On main a `#n` matches whole, so the first mark can be on another number. The fix of 1 covers it. Not this pull request's, so not counted: the Matches line for a synopsis shows its HTML tags (\"Matches in the design in plain words: ... <p>Plain ... words.</p>\"), because `_synopsis_words` in cardfind.py passes HTML already rendered to `drawn_text`. It is the same on this branch and on main's version of the function. Checked and sound: this pull request's browser tests and test_queue_card_find_browser.py and test_queue_card_find_drawn.py pass here on the head, and its own tests pass on the merged tree too. On the merged tree I also opened the page from the line for 35 of the 37 words the drawn-markup test names, at 390x800: each was marked, in view, and the bar stayed \"up to date\" after a re-read. The other two are drawn on the card itself, so have no line. The precheck is green on this head. The design rows, the history and the four screenshots match what is built.",
+   "by": "ao-shiftlead-review-td-3761",
+   "to": "build",
+   "head": "7973ccdb6686937807b13104a5e25fad9abdb199",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3761",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T22:31:07Z",
+    "ended": "2026-12-24T22:54:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1645419,
+      "cache_write": 133857,
+      "input": 30,
+      "output": 13219,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6644
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 11342,
+      "cache_read": 982953,
+      "cache_write": 108984,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2954
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T22:54:50Z"
   }
  ],
  "intent": null,
