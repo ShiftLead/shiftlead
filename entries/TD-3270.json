@@ -2,18 +2,19 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3270",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T23:14:43Z",
+ "entered_at": "2026-12-24T23:21:18Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -872,6 +878,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T23:14:43Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at 002cae5e. Ready: nothing build-changing. The design's code names (FORWARDED, ACTING_RPCS, HOME_OWNED, the readers TD-3877 lists, the take and lease functions, the sync constants) and its section references all exist, the synopsis keeps its shape and says what the design says, and the first read's minor on a second clone stands as it wrote it. Three minors, each for a build to carry. 1. minor: the agent-cadence pin is held to its source, not to a commit. \u00a74.4a 'agent-cadence is run from a source the person named' checks `source` alone, and the launcher (src/sessionorc/agent_cadence.py, ensure_tree) fetches every branch and tag of that source and runs any commit among them. So a sandbox whose token can push a branch to the cadence source (a token wider than the one repo, or a repo whose agents fix agent-cadence upstream) can pin that branch's commit by a merge, and the home runs it with no press. Either hold the ref to the history of the source's default branch (TD-3886 Fix 3, with a test), or say under 'What stays' that the guard rests on the sandbox's token not writing to the cadence source. The synopsis's 'What it assumes' leaves out that the token given to a sandbox reaches that repo alone, which this and 'a token is scoped to the repo' both rest on. 2. minor: 'Its git is given no command by the repo' tests the config before 'each such act', which TD-3886 Fix 4 reads as a pull, a worktree, a merge tree and a gate sweep. The home also runs `git status` in the checkout on its own (gitinfo.py), and status is what runs `core.fsmonitor` and a clean filter. Say whether a read is an act; if not, a setting written after `up` runs at the next status, before the next act, which TD-3886's Done when ('refused at the next act') would not catch. 3. minor: a clone of the repo on a machine node is not said. The container rule covers the home's own container nodes and the registry test the home's clones, but a machine node with the same origin pulls the merged code by its own policy and starts sessions in it with that machine's secrets. Name it under 'What stays', or have `ao host up` say so.",
+   "by": "ao-shiftlead-second-read-td-3270",
+   "to": "fact-check",
+   "head": "002cae5e162f87446a82bebf96320a07c0446d3e",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T23:15:18Z",
+    "ended": "2026-12-24T23:21:18Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2487460,
+      "cache_write": 166092,
+      "input": 38,
+      "output": 25207,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1635
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T23:21:18Z"
   }
  ],
  "intent": null,
