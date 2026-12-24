@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3498",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
  "entered_at": "2026-12-24T02:15:53Z",
@@ -16,7 +16,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+   "head": "c007550af2549a60d040d72e79e71be3c87fe7e2",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -938,6 +938,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:15:53Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read c007550af. 2 findings, both minor. (1) A grouped step's line draws only id, priority and the item (queue_ticket.html step_line), so its page's 'Merged in #n' and passed-over notices are not on the Queue there, yet design \u00a74.5 screen 12 lists them in 'the card's own words', a place the card draws itself: a step found by one would carry no Matches line. TD-3760 should treat them as page-only on a grouped step. (2) TD-3498's Log line for the second read says TD-2418's synopsis says the Queue's lists stay on the server; docs/synopses/TD-2418.md at this head does not (rewritten by #6716). Checked and true: the entry counts (351 open, 10/115, 4/50, 4/30, as at 2d53ede94), the named functions and today's placeholder and label, the grouped-step template, and a clean merge with origin/main.",
+   "by": "ao-shiftlead-fact-check-td-3498",
+   "to": "merge",
+   "head": "c007550af2549a60d040d72e79e71be3c87fe7e2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:16:50Z",
+    "ended": "2026-12-24T02:18:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 478493,
+      "cache_write": 78941,
+      "input": 14,
+      "output": 4183,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4055
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 11370,
+      "cache_read": 1488843,
+      "cache_write": 122362,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7521
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:18:13Z"
   }
  ],
  "intent": null,
@@ -998,6 +1051,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "c007550af2549a60d040d72e79e71be3c87fe7e2",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
