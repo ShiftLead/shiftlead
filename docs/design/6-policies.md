@@ -294,7 +294,9 @@ is agent code and needs no grant; a session doing the same work does.
      while the seat has used all but one of its 25 `FILL_CEILING` fills in the hour; a fill running when `director.work`
      turns off is closed at that tick (`watch` and `groom` are
      `by` words of the director's alone, beside `prompt` and `asks`), §4.9b *The director works for the person*, TD-1910), and kept until the fill: for `asks`, when `asks_waiting` leaves zero (and
-     cleared again if it returns to zero before a fill — the question was answered elsewhere);
+     cleared again if it returns to zero before a fill — the question was answered elsewhere), and, after the questions,
+     while a request for an entry the seat has answered has its pull request still to land (§4.10 *A session's request is
+     answered when its pull request opens*; *designed, not built*, TD-3813);
      for `prs: n`, when **`seat_count: {prs, at}`** (home-owned) reaches `n` — the PRs merged to
      the seat's repo's default branch since the seat's record was created, read with `gh` on the
      reports' five-minute cadence, one read per repo, at the home in the seat's checkout (a
@@ -475,8 +477,7 @@ is agent code and needs no grant; a session doing the same work does.
      fill, and a second ask that landed on a closed seat behind the first before its fill, are one case. The same
      pass moves unread mail left on an extra that is not live (held, closed, or `exited` and not restarted) to
      the seat's first free live record, else to the own record filled on its cause (§4.9 *Mail to a scaled
-     seat*), and a request it answered whose pull request has not landed to the own record (§4.10 *A session's request is
-     answered when its pull request opens*; *designed, not built*, TD-3813); the send's choice of record and its delivery are one step under the lock, new with td-max, that serializes `create`
+     seat*); the send's choice of record and its delivery are one step under the lock, new with td-max, that serializes `create`
      and the eviction.
      **The cause pass never fills an extra**: `seat_due` and a seat's fill on its cause pass over a record
      carrying `scale`, whose fills are the send's and this mover's alone, both reading `scale.live`. An idle record, one lingering, is free and takes its mail
@@ -581,7 +582,7 @@ is agent code and needs no grant; a session doing the same work does.
      you owe …*) where there is none; several are counted and named three at most, *and n more*,
      and a seat's clause counts its own answered questions, a handed entry being the part before
      it; a request for an entry the seat has answered and not landed is named apart too, *1
-     entry you filed is not merged yet: PR #<n>* (§4.10 *A session's request is answered when its pull request opens*;
+     entry you filed is not merged yet: PR #<n>*, or §4.10's words for one the home cannot see (§4.10 *A session's request is answered when its pull request opens*;
      *designed, not built*, TD-3813); the slot's *idle · open work* follows this nudge as it follows any other, a debt being
      work the member left — **but not a nudge for questions alone** (TD-1435): a member idle with nothing
      open but the questions waiting on it is not marked, and is not rule 3's `open` cause, since each
