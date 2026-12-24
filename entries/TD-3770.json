@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3770",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-24T01:04:34Z",
@@ -16,11 +16,77 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
- "intent": null,
+ "history": [
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "No reply to save: both reads today (01:06 and 02:08 UTC on 2026-12-24, 62 minutes apart) were refused with HTTP 429, Retry-After 3600. Nothing was changed or pushed.",
+   "by": "ao-shiftlead-build-td-3770",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-build-td-3770",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:04:33Z",
+    "ended": "2026-12-24T02:09:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1177906,
+      "cache_write": 142039,
+      "input": 36,
+      "output": 6301,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.749
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:09:31Z"
+  }
+ ],
+ "intent": {
+  "person": "paul",
+  "ask": "Claude's usage service keeps refusing us, so should a session try once through your other Claude login, grind?",
+  "context": "No reply to save: both reads today (01:06 and 02:08 UTC on 2026-12-24, 62 minutes apart) were refused with HTTP 429, Retry-After 3600. Nothing was changed or pushed.",
+  "answers": {
+   "Try the grind login once \u2014 A session makes one read with that login, saves the reply without account details, and finishes the work; if refused, you are asked again.": "build",
+   "Not yet \u2014 Nobody works on it and you are asked again in 30 days; the check keeps counting this reading as missing.": {
+    "wait": true
+   },
+   "Drop it \u2014 Nobody works on it; the work is archived with no real reply saved, and the follow-up needs another way forward.": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "ShiftLead reads how much of your Claude plan is used. Its tests lack one saved real reply from that service, and follow-up work on unattended sessions waits for it.",
+   "rounds": [],
+   "open": "Both reads this evening, 62 minutes apart, were refused as too frequent, as were earlier ones today. Why is unknown; your weekly use was about 27%, so the plan is not spent.",
+   "links": [],
+   "full": "No reply to save: both reads today (01:06 and 02:08 UTC on 2026-12-24, 62 minutes apart) were refused with HTTP 429, Retry-After 3600. Nothing was changed or pushed.",
+   "recommend": "Try the grind login once",
+   "because": "It costs one request and tests whether the refusal is tied to the default login, which nothing yet shows either way.",
+   "by": "ao-shiftlead-build-td-3770"
+  },
+  "at": "2026-12-24T02:09:31Z",
+  "nonce": "80e81080bf7f-52c85f4c91bf120e",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3770": {}
  },
- "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+ "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
+ "check_waits": null
 }
