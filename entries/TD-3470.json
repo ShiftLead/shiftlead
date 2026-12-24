@@ -2,22 +2,29 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3470",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-24T14:13:44Z",
+ "entered_at": "2026-12-24T14:17:18Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "7eaccb379d72904c83927c9b26a2323bf6e0ca96",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T14:13:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7eaccb379. The tool was run (basedpyright 1.40.2, small scratch cases). 4 findings, 2 of them blocking. 1. build-changing: an ignore comment can pass any new error (design \u00a76 \"An ignore names its rule\"; TD-3891 step 1, TD-3892). Under the config the design lists, `f(\"a\") # type: ignore[attr-defined]` on a wrong-argument error gives 0 errors, exit 0: pyright honours `type: ignore` whatever the bracket names, and reportIgnoreCommentWithoutRule fires only on a bare one with no rule. A `# type: ignore` on a file's first line silences the whole file, also exit 0. The repo writes `type: ignore[...]` 134 times today, so a builder will write another. TD-3892 removes the old ones once and nothing holds that. Cure tried: `\"enableTypeIgnoreComments\": false` in pyrightconfig.json makes the first case fail; put it in \u00a76's settings, or a test that no `type: ignore` is in src. 2. build-changing: which comes first, the shared base or TD-3442's slices, is not in the design, and nothing enforces the order claimed. The entry's Fix 1 asks the design to say. docs/history/TD-3470.md says \"The base comes first, after TD-2056\", and the synopsis says it comes before the main loop is divided. \u00a74.4 says only \"Once types are checked, a slice ...\", \u00a76 says no order, and no slice (TD-3689 ff.) is Blocked by TD-3891, which also waits on Paul's Go while the slices do not. TD-3891 itself provides for \"a slice of TD-3442 took a name off the host agent first\". So the tick may be divided before the base lands, and the synopsis tells Paul something the design does not (docs/synopses/README.md). Say the order in \u00a74.4 and block TD-3689 on TD-3891, or drop the claim from history and synopsis and say either order works. 3. minor: \u00a76 says the check \"fails on an error that is not in the record ... so what is cured stays cured\". The record matches by file, rule and columns, so curing one error and adding another of the same rule at the same columns in the same file exits 0 under --baselinemode=lock (tried). Say so in \u00a76. 4. minor: \u00a76 \"A conflict in the record is resolved by taking main's copy and running pdm run types-shrink\" does not work for a slice: the new file's errors are not in main's copy and shrink can add none. That case needs --writebaseline again, with the per-rule counts. Checked and holding: 28 bases of HostAgent; 134 type: ignore; 130 double-read places (4 in ui/app.py, 9 in agent_tick.py); the None counts add to 234; exit 1 on a new error, 3 on a recorded one gone.",
+   "by": "ao-shiftlead-first-read-td-3470",
+   "to": "design",
+   "head": "7eaccb379d72904c83927c9b26a2323bf6e0ca96",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T14:14:51Z",
+    "ended": "2026-12-24T14:17:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 279140,
+      "cache_write": 66469,
+      "input": 10,
+      "output": 6462,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3584
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T14:17:18Z"
   }
  ],
  "intent": null,
