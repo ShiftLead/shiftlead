@@ -656,7 +656,7 @@ class GrokAdapter:
         """The vendor's documented install line (§4.2b, §4.3 *The install*), for the person to run."""
         return INSTALL_LINE
 
-    def signin_command(self) -> list[str]:
+    def signin_command(self, billing: str | None = None) -> list[str]:
         """The sign-in command alone, run with `home_env(home)` (§4.2b): `grok login`."""
         return [self.binary, "login"]
 

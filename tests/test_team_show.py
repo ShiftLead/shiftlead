@@ -56,6 +56,7 @@ def test_login_rows_carry_the_accounts_models_and_state():
             "version": None,
             "host": None,
             "asks": False,
+            "mismatch": False,
             "models": ["opus", "fable"],
             "models_unread": False,
             "at_reserve": False,

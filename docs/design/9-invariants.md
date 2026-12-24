@@ -26,7 +26,9 @@
    and changes no state (§4.10), where the graph reaches a person's session at all; a session
    that wants the *person* writes to the org's person inbox instead. Mail to an interactive
    target **lands and never wakes**, whatever wake budget the general rule would allow: the
-   mediator there is a person, and nothing starts a turn in their session but them.
+   mediator there is a person, and nothing starts a turn in their session but them. A wait the session
+   itself runs in the background (`ao wait --for`, §4.10, TD-3608; *designed, not built*, TD-3815) is its
+   own command ending, and no wake of the home's.
    A line of context on a prompt the person sends (the topic reminder, §4.8, TD-3526, *designed, not built*) starts no
    turn and is no send.
 6. The core never types a menu choice into a pane; permissions are answered through the hook
@@ -89,7 +91,7 @@
     and without being in its `controllers`, never on itself, and a repo's prompts seat on a record
     of its own repo only (§4.8 *Grants*). Grant and membership are both read from
     the records on every call, so a revoke or a membership edit takes effect on the session's
-    next call and neither is cached. Reads are never gated (save a Tools page's tools shell, whose pane reads are the person's, §4.2b), and a person at a terminal or the
+    next call and neither is cached. Reads are never gated (save a Tools page's tools shell, whose pane reads are the person's, §4.2b, and the sorter's pane and transcript, §4.9f, *designed, not built*, TD-3636), and a person at a terminal or the
     UI is not a session, nor is the person's own shell (§4.8, TD-801). Acting is what changes a
     session — the host agent's `ACTING_RPCS`:
     `send`, `keys`, `kill`, `close`, `set_mode`, `keep`, `create`, `remove`, `decide`, `set_grants`,
