@@ -10,7 +10,7 @@ import json
 import subprocess
 
 import pytest
-from test_ui_repo_page import client, fake, reading
+from test_ui_repo_page import NOW, client, fake, reading
 from test_ui_repo_waiting_browser import _serve
 
 from sessionorc import ledger
@@ -52,12 +52,12 @@ def _entries() -> list[dict]:
     ]
 
 
-def _lists(entries: list[dict]) -> list[dict]:
-    return repomod.ledger_lists({"ledger": {"entries": entries}, "boards": {}}, [])
+def _lists(entries: list[dict], motion=()) -> list[dict]:
+    return repomod.ledger_lists({"ledger": {"entries": entries}, "boards": {}}, list(motion))
 
 
-def _board(entries: list[dict], opened=()) -> dict:
-    return rb.board(None, _lists(entries), [], [], "r", opened)
+def _board(entries: list[dict], opened=(), motion=()) -> dict:
+    return rb.board(None, _lists(entries, motion), [], [], "r", opened)
 
 
 def _rows(col: dict) -> list[dict]:
@@ -105,6 +105,43 @@ def test_each_kind_lands_on_its_first_row_and_a_kind_with_none_is_not_named():
     assert _board([_entry("TD-1")])["lands"] == {"pickable": {"at": "col-build", "row": "TD-1"}}
 
 
+@pytest.mark.unit
+def test_blocked_opens_the_fold_though_a_claimed_entry_is_blocked_too():
+    entries = [_entry("TD-1", blocked=("TD-9",)), _entry("TD-2", blocked=("TD-9",))]
+    claim = [{"ref": "TD-1", "members": [{"name": "grind-1"}]}]
+    assert _board(entries, motion=claim)["lands"]["blocked"] == {"at": "col-build", "row": "TD-2"}
+    alone = _board(entries[:1], motion=claim)["lands"]["blocked"]  # no fold: the claimed row
+    assert alone == {"at": "col-build", "row": "TD-1"}
+
+
+@pytest.mark.unit
+def test_a_yours_row_a_board_line_covers_has_no_menu(tmp_path, monkeypatch):
+    """§4.5 screen 11 *For you*: the line is drawn at the first row it covers, and the others stand plain."""
+    root = str(tmp_path / "samscrape")
+    r = reading(root)
+    entries = [_entry("TD-205", owner="paul"), _entry("TD-211", owner="paul"), _entry("TD-212", owner="paul")]
+    r["ledger"] = {**r["ledger"], "entries": entries, "by_kind": ledger.counts(entries)}
+    day = NOW.date().isoformat()
+    line = {
+        "at": 1,
+        "text": f"decide {day} — **Which of the two.** Context: TD-205, TD-211. Due: {day}.",
+        "context": "TD-205, TD-211",
+        "kind": "decide",
+        "due": day,
+        "refs": ["TD-205", "TD-211"],
+        "key": "board:00000001",
+    }
+    r["boards"] = {"today": day, "boards": [{"root": root, "board": f"{root}/docs/user_attention.md", "items": [line]}]}
+    html = client(monkeypatch, tmp_path, fake({root: r}, [])).get("/repo/samscrape").text
+    assert "Which of the two" in html[html.index('id="col-foryou"') : html.index('id="waiting"')]
+
+    def row(tid: str) -> str:
+        at = html.index(f'id="{tid}"')
+        return html[at : html.index("</div>", at)]
+
+    assert "qdotsbtn" not in row("TD-211") and "qdotsbtn" in row("TD-212")
+
+
 READ = r"""
 import json, sys
 from playwright.sync_api import sync_playwright
@@ -127,6 +164,23 @@ with sync_playwright() as p:
         pg.click(f"a.bseg[href$='#debt-{kind}']")
         pg.wait_for_function(f"(k) => (({LANDED})(k) || {{}}).seen", arg=kind, timeout=20000)
         out[kind] = pg.evaluate(LANDED, kind)
+    pg.goto(sys.argv[1], wait_until="load")
+    pg.click("a.bseg[href$='#debt-other']")
+    pg.wait_for_function("document.querySelector('#bfold').open")
+    pg.evaluate("document.querySelector('#bfold').dataset.old = 1")
+    pg.click('[data-unfold="build:queued"]')  # reads the part again, as the poll does
+    pg.wait_for_function("!document.querySelector('#bfold').dataset.old", timeout=20000)
+    out["reread"] = pg.eval_on_selector("#bfold", "d => d.open")
+    # the first row of a kind changes under a standing page: one not sent is read, though the link was landed on before
+    pg.goto(sys.argv[1], wait_until="load")
+    swap = ('(row) => { const s = document.querySelector("#debtlands"), l = JSON.parse(s.dataset.lands); '
+            'l.pickable = { at: "col-build", row }; s.dataset.lands = JSON.stringify(l); '
+            'document.querySelector("a.bseg[href$=\'#debt-pickable\']").click(); }')
+    for row in ("TD-108", "TD-202"):  # past the queued fold, then in the blocked one
+        assert not pg.locator(f"#{row}").count()
+        pg.evaluate(swap, row)
+        pg.wait_for_selector(f"#{row}", timeout=20000)
+        out.setdefault("swapped", []).append(row)
     pg.click("#TD-205 .qdotsbtn")
     out["menu"] = pg.eval_on_selector_all("#TD-205 .menu [role=menuitem]", "a => a.map(x => x.textContent.trim())")
     b.close()
@@ -150,7 +204,7 @@ def test_each_segment_of_the_bar_lands_on_a_row_of_its_kind(served, browser_pyth
     )
     assert p.returncode == 0, p.stderr
     got = json.loads(p.stdout)
-    menu = got.pop("menu")
+    menu, reread, swapped = got.pop("menu"), got.pop("reread"), got.pop("swapped")
     assert set(got) == {k for k, n in ledger.counts(_entries()).items() if n}
     assert {k: (v["col"], v["row"]) for k, v in got.items()} == {
         "for-you": ("col-foryou", "TD-205"),
@@ -162,4 +216,6 @@ def test_each_segment_of_the_bar_lands_on_a_row_of_its_kind(served, browser_pyth
         "evaluation": ("col-foryou", "TD-210"),
     }
     assert got["other"]["fold"] is True
+    assert reread is True  # the fold a segment opened stays open across a read
+    assert swapped == ["TD-108", "TD-202"]
     assert menu == ["Back to design…", "Done…", "Open"]

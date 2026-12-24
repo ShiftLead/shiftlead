@@ -4100,7 +4100,7 @@
   AO.pressedFold = (id) => foldsOpen.has(id) || foldsShut.has(id);
   AO.shutFold = (id) => foldsShut.has(id);
   document.addEventListener?.("click", (ev) => {
-    const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary");
+    const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary, details.bfold > summary");
     const d = s && s.parentElement;
     if (!d || !d.dataset.fold) return;
     const id = d.dataset.fold;
@@ -4123,7 +4123,7 @@
   };
   AO.reopenFolds = function (root) {
     // a Queue card's Read and its ✓ n done folds too (TD-911, TD-1315): a re-read never opens or shuts one
-    (root ? $$("details.fold, details.cardline, details.qread, details.qfold", root) : []).forEach((d) => {
+    (root ? $$("details.fold, details.cardline, details.qread, details.qfold, details.bfold", root) : []).forEach((d) => {
       if (foldsShut.has(d.dataset.fold)) d.open = false;
       else if (foldsOpen.has(d.dataset.fold)) { d.open = true; AO.fillFold(d); }
     });
@@ -10603,7 +10603,7 @@
       if (card && card.classList.contains("folded")) toggleFold(card);
       else if (!card && !row.dataset.list && !row.closest("#board")) return;
       else if (!card && row.dataset.list && row.classList.contains("folded")) unfold(row.dataset.list);
-      const fold = row.closest("details.bfold"); if (fold) fold.open = true;  // For you's *no lane takes these*
+      const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no lane takes these*
       row.scrollIntoView({ block: "center" });
     }
     // `#debt-<kind>`: the board names the column or the fold that holds that kind, and its first row there
@@ -10614,7 +10614,8 @@
       try { to = JSON.parse($("#debtlands", lists).dataset.lands)[kind]; } catch (e) { /* no ledger drawn */ }
       if (!to) { const debt = $("#debt", lists); if (debt) debt.scrollIntoView({ block: "start" }); return; }
       const row = document.getElementById(to.row);
-      if (!row && !sought.has(hash)) { sought.add(hash); opened.add(to.row); want = hash; return reread(); }
+      const key = hash + " " + to.row;  // once per row: the first of a kind changes under a standing page
+      if (!row && !sought.has(key)) { sought.add(key); opened.add(to.row); want = hash; return reread(); }
       const at = document.getElementById(to.at);
       if (!at) return;
       // the fold is opened as the person's own press opens it, which the re-reads keep (`AO.reopenFolds`)

@@ -3919,6 +3919,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 if not b.get("decided") and want_of(b, "needs") in ("decide", "do")
             ]
             fy_covered = {q.removeprefix(f"{name}#") for b in fy_asks for q in covered(b, fy_entries)}
+            repo_board.uncover(bd["foryou"], fy_covered)
             fy_rows = {
                 str(x.get("id") or ""): {**x, **design_link(x, fy_index)}
                 for x in ledger_rows(fy)

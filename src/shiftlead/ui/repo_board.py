@@ -135,15 +135,24 @@ def _yours(r: Mapping[str, Any]) -> dict[str, Any]:
     return {**r, "yours": True, "needs": "", "page": page, "ext": {**e, "kind_label": "yours"}}
 
 
+def uncover(col: Mapping[str, Any], covered: Collection[str]) -> None:
+    """Takes the ⋯ off each *yours* row an open board line covers: the line is its question, and the row's
+    controls wait while the line covers it (§4.5 screen 11 *For you*)."""
+    for r in [*col["claimed"], *(r for g in col["groups"] for r in g["rows"])]:
+        if r["id"] in covered:
+            r.pop("yours", None)
+
+
 def _lands(cols: list[dict[str, Any]], fold: list[tuple[dict[str, Any], str]]) -> dict[str, dict[str, str]]:
     """Where each `#debt-<kind>` link lands (§4.5 screen 11 *The facet's segments land here*): `{kind: {at,
     row}}`, `at` the element's id and `row` the entry's, the first of that kind in the page's order — a column,
-    or the fold (*evaluation*, *other*, *no lane*). Within a column the *blocked* fold's rows come before the
-    queued ones, so *blocked* opens the fold where the column has one. A kind with no row is not named."""
+    or the fold (*evaluation*, *other*, *no lane*). *Blocked* takes a row of the column's *blocked* fold before
+    a claimed or waiting one, so the fold is opened where the column has one. A kind with no row is not named."""
     out: dict[str, dict[str, str]] = {}
     for c in cols:
         queued = [r for g in c["groups"].values() for r in g["rows"]]
-        for r in [*c["claimed"], *c["blocked"], *queued]:
+        folded = [r for r in c["blocked"] if _counted(r["ext"]) == "blocked"]  # landing on one opens the fold
+        for r in [*folded, *c["claimed"], *c["blocked"], *queued]:
             out.setdefault(_counted(r["ext"]), {"at": f"col-{c['key']}", "row": r["id"]})
     for r, _ in fold:
         if not r.get("work_order"):
