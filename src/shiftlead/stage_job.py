@@ -143,7 +143,7 @@ def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
     if not s.live:
         return "object-gone"  # closed, its holder ended
     if record.get("seat") == "board-answers" and s.own_pr == "closed" and waits != "person":
-        return "pr-closed"  # its line still decided: to the person, never offered again until that line is closed
+        return "pr-closed"  # its line still decided: to the person, offered again only by their **Offer it again**
     if waits == "person":
         return None  # the person's: their **Offer it again** clears it (§4.4b)
     if waits == "merging":

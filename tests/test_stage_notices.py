@@ -6,11 +6,14 @@ from datetime import UTC, datetime
 
 import pytest
 from test_stage_job_pass import FLOW, put, store  # noqa: F401
+from test_stage_tick import a_pass, quiet, root  # noqa: F401 — `quiet` and `root` are fixtures
 
 from shiftlead import stage_audit, stage_job, stage_job_make, stage_notices, stage_tick
 from shiftlead.stage_acts import Holder
 from shiftlead.stage_end import Refused
 from shiftlead.stage_job import JobAct, JobReading
+from shiftlead.stage_tick import Kept
+from shiftlead.stagerecord import StageStore
 from shiftlead.ui import queue as queue_mod
 from shiftlead.ui.app import templates
 from shiftlead.ui.inbox import inbox_sections, notice_rows
@@ -200,3 +203,38 @@ def test_on_a_card_both_presses_stand_in_the_answer_bar():
     html = str(ticket.item(drawn, "do")["html"])
     bar = html[html.index('<div class="row gap wrap qabar">') :]
     assert 'data-act="notice_offer"' in bar and 'data-act="notice_dismiss"' in bar and "mfoot" not in html
+
+
+# -- from the pass to the page ---------------------------------------------------------------------------------------
+
+
+async def test_a_waiting_record_of_a_repo_no_team_names_reaches_the_repos_view(agent, root, monkeypatch):  # noqa: F811
+    store = StageStore(root)  # noqa: F811
+    waiting(store)
+    monkeypatch.setattr(stage_tick.reports, "pr_state_row", UNREAD)
+    reading = {"work_orders": {"orders": []}, "boards": {"boards": []}, "prs": {"open": ROWS, "recent": []}}
+    agent._repos[str(root)] = reading
+    await agent._unteamed_notices(stage_tick, {"fx": str(root)}, set())
+    (got,) = agent._repo_view(str(root))["notices"]
+    assert (got["key"], got["reason"], got["url"]) == (JOB, WHY, "https://forge/7")
+
+
+def test_a_pass_over_a_teams_repo_hands_back_its_notices(root, quiet):  # noqa: F811
+    waiting(StageStore(root))
+    got = a_pass(root, Kept(), orders=[], pr_orders=[], boards={"boards": []}, prs={"open": ROWS, "recent": []})
+    assert [n["key"] for n in got.notices] == [JOB]
+
+
+@pytest.mark.parametrize("state", ["merged", "closed"])
+def test_a_shut_pull_request_the_reading_no_longer_holds_is_read_once(root, monkeypatch, state):  # noqa: F811
+    waiting(StageStore(root))
+    asked: list[int] = []
+
+    def read_one(_root, n):
+        asked.append(n)
+        return {"number": n, "state": state}
+
+    monkeypatch.setattr(stage_tick.reports, "pr_state_row", read_one)
+    for _ in range(3):
+        assert stage_tick.unteamed_notices(root, [], None, {"open": [], "recent": []}) == []
+    assert asked == [7]

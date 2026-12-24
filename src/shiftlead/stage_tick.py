@@ -508,6 +508,22 @@ def _retire_lines(store: StageStore, root: Path, boards: Mapping[str, Any] | Non
         log.exception("the home's board lines of %s could not be retired", root)
 
 
+# the rows the notices read by number and found merged or closed, by repo and number, for as long as the home runs: a
+# repo no team names closes no job record, so a pass would ask the forge for its pull request again each time. One
+# reopened is in the reading's open list, which is read before these
+_shut_rows: dict[tuple[str, int], Mapping[str, Any]] = {}
+
+
+def _notice_row(root: Path, pr: int) -> Mapping[str, Any] | None:
+    """`reports.pr_state_row`, asked once for a pull request it reads merged or closed (§4.4b)."""
+    if (held := _shut_rows.get((str(root), pr))) is not None:
+        return held
+    row = reports.pr_state_row(root, pr)
+    if row and row.get("state") in ("merged", "closed"):
+        _shut_rows[(str(root), pr)] = row
+    return row
+
+
 def _notices(
     store: StageStore,
     root: Path,
@@ -519,7 +535,7 @@ def _notices(
     read: the home keeps its last reading."""
     try:
         _records_, jobs, audits = _records(store)
-        rows = rows_of(prs, stage_notices.pr_numbers(jobs), lambda n: reports.pr_state_row(root, n))
+        rows = rows_of(prs, stage_notices.pr_numbers(jobs), lambda n: _notice_row(root, n))
         if rows is None:
             return None
         docs, _copies = _docs(store, flows)

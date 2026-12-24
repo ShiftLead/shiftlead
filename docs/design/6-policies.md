@@ -1914,9 +1914,9 @@ is agent code and needs no grant; a session doing the same work does.
          So a move starts the wait again by the record's own row, and an offer, which writes neither a row nor
          `entered_at`, by the claim the home takes for the new holder: one offered a pull request that sat for hours
          has its whole wait to begin. The person's answer starts it again whatever it writes on the record: *Try the
-         merge again* sets `merging` with no row, and a job whose board line the person closed only stops waiting,
-         and each has a whole wait from the tick that reads it waiting on the person no longer. No release is kept
-         and no holder marker, which is what TD-1470's rounds kept finding edges in: a session outside a flow that
+         merge again* sets `merging` with no row, and **Offer it again** on a job's notice (§4.4b) clears its wait with
+         none, and each has a whole wait from the tick that reads it waiting on the person no longer. No release is
+         kept and no holder marker, which is what TD-1470's rounds kept finding edges in: a session outside a flow that
          lets go starts no clock, and a pull request untouched for longer than its wait reads stuck the tick its
          last holder lets go, on purpose, since nothing has moved on it for that long. An idle holder's figure is
          that open time, as an order's is its `stuck_open` `at`; an idle session it only waits behind gives its own
