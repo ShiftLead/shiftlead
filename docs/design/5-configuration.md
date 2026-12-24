@@ -11,7 +11,7 @@
   was replaced by the home and node split (§4.4a, §7 phase 2), where a node dials the home with its
   `link:` and the home lists it under `nodes:` with its flags (`volatile` among them, which sorts
   that host's *unreachable* card with *idle*, §4.5; `container:` for one the home makes, whose `runtime: sbx` and the
-  keys beside it are §4.4a *A sandbox node*'s, as is what such an entry takes from its repo: the promote, unattended
+  keys beside it are §4.4a *A sandbox node*'s, as is what such an entry takes from its repo: a container node there, the promote, unattended
   sessions on the home, and being served with a pin, a deploy script or a git setting the home may not run, *designed, not built*, TD-3270). The UI process may run on a
   laptop; only the session hosts need to stay awake. The parser is `sessionorc.hosts`, shared by the UI and the host agent (there are
   no env-var overrides). A field the *agent* acts on (`runs_keep_days` and the disk sweep's) is read on the session host
