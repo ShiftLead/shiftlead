@@ -116,6 +116,25 @@ PERSON_ACTORS = (
 PERSON_TEXT_CHECK = True
 # a fenced block's opening or closing line: a blank line inside one is no paragraph break
 _FENCE = re.compile(r"^[ \t]*```")
+# a code span, its contents characters: `ui.render`'s rule, held here since `sessionorc` never imports `shiftlead`
+CODE_SPAN = r"(?P<code>`+)(?P<ctext>.+?)(?P=code)"
+_CODE_SPAN = re.compile(CODE_SPAN)
+# a message id, which no text for the person carries (§4.10 *How work is named in text for the person*, TD-2427):
+# the blocked-outcome check and `ao msg`'s warning read this one pattern
+MESSAGE_ID = re.compile(r"(?<![\w-])m-[0-9a-f]{12}(?![0-9a-f])")
+
+
+def message_ids(text: str) -> list[str]:
+    """The message ids in `text` outside fenced blocks and code spans, each once, in order. A fence is opened and
+    closed by a `_FENCE` line and an unclosed one runs to the end, as `ui.render` reads it."""
+    found: dict[str, None] = {}
+    fenced = False
+    for line in (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if _FENCE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            found.update(dict.fromkeys(MESSAGE_ID.findall(_CODE_SPAN.sub(" ", line))))
+    return list(found)
 
 
 def paragraph_break(text: str) -> tuple[str, str] | None:
