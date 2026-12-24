@@ -79,10 +79,12 @@ is agent code and needs no grant; a session doing the same work does.
     reading at 100% or more whose reset has not passed (`cap_window`, what marks a live session `limited`, §4.2; never
     on a metered profile, whose amount is no cap); or **the person's line**, a window over its line (`_profile_over`,
     with the record's team's reserve priority as every policy reads it, a projection counting as it does at the gate,
-    *Usage gate*, below). Both read the account's reading as the gate does, a profile's own copy or its account's. So what
-    pauses nothing holds no start: no reading at all, a tool that gives none, a window whose reset has passed (its number
-    is then unknown until it is read again), a reading past `usage.max_age` with no rate to project by. A window at 100% whose
-    reset is **not known** does hold it, as it marks a live session `limited`. A record
+    *Usage gate*, below). Both read the account's reading as the gate does, a profile's own copy or its account's. So these
+    hold no start: no reading at all, a tool that gives none, a window whose reset has passed (its number
+    is then unknown until it is read again). **How old a reading may be is the line's rule alone**: one past `usage.max_age`
+    with no rate to project by holds nothing at the person's line, while the tool's own limit has no age test, so a window
+    last read at 100% holds the start however old the reading, until its reset passes or a newer reading shows room. A window
+    at 100% whose reset is **not known** holds it too, as it marks a live session `limited`. A record
     with no agent (a shell, a command run) has no account and starts at its instant. The line is what a restart and a
     seat's fill wait for too (*Keeping a team running*, below). The tool's own limit is a timed start's alone: a restart or a
     fill reads only the line, so on an account with no reserve it goes ahead at the limit (TD-3812).
@@ -93,13 +95,19 @@ is agent code and needs no grant; a session doing the same work does.
     host's usage poll asks for (§4.4 *Usage*), so that host's reading stays fresh with no other session on the account.
   - **The account is read where the session would run**, since that host holds the login: a profile of one name may be
     another login at the home, and a node's own answer from the endpoint stays at the node (§4.4 *Usage*). For its own
-    record the home reads itself. For a node's it asks the node, on each tick while the start is due and at `set_start`,
+    record the home reads itself. For a node's it asks the node, while the start is due and at `set_start`,
     over the link method `start_room {id}` (§4.4a), and the node answers from its own readings and its copy of the
     settings, by the same function: `{held: null}`, or `held` with the mark's fields. The home still decides and makes the
     start, and it alone writes `start_held`. So a node's start is held by what would mark or pause the session there a
-    moment later. A node that does not answer within `START_ROOM_WAIT` (10 s), or answers with something else, is read as
-    its link being down: the start is not made on that pass, the mark stays as it was, nothing is counted, and the next
-    tick asks again. A node too old to have the method holds nothing, and its start is made at its instant as before.
+    moment later. **The tick never waits on that answer**, since it takes each record in turn and a silent node would hold up
+    every later one. A pass that finds the start due and no ask of that record's out sends one beside the tick and goes on;
+    the first pass after the answer comes uses it, once, for that record alone, behind the checks that come before the
+    account (*The order on a due start*, below), and where the start is still not made the next ask goes out. So a node's
+    start comes a tick or two after its instant. An answer for a record that has since gone, or been given another start
+    time, is dropped. A node that does not answer within `START_ROOM_WAIT` (10 s), or answers with something else, is read
+    as its link being down: no start is made, the mark stays as it was, nothing is counted, and the next pass asks again.
+    `set_start`, a call whose caller waits on its reply, does wait for the answer, for no longer than that. A node too old
+    to have the method holds nothing, and its start is made once it has said so.
   - **On the one login it was given.** A timed start is a person's or a session's own create, which names one login and
     carries no list (§4.9e), so there is no later login to try: it waits for that one.
   - **`start_held`** is the record's mark while it waits, home-owned as `start_at` is: `{why, since, …}`, `why` being `cap`,
@@ -122,8 +130,10 @@ is agent code and needs no grant; a session doing the same work does.
     *<name> was not started: its stop time <time> passed while it waited for <account>*. The same holds for a start that
     comes due past its stop time by any other road (a node's link down over both), its note then ending at *passed first*.
     The record stays, a person's to end: a new stop time, or none (`ao until`, the **stops** note), and the start is
-    made on the next tick with room; or Cancel. The start is made with the record's `run_until`, not the launch
-    record's, so a stop time set while it was `scheduled` is the one it runs under.
+    made on the next tick with room; or Cancel. The start is made with the record's `run_until` and `wrapup_prompt`, the two
+    fields `set_stop` writes, not the launch record's, so a stop time set while it was `scheduled` is the one it runs under,
+    and at it the session is asked to wrap up, in the words that came with it (*Stop time*, above), though it was
+    scheduled with no stop time and so with no such words.
   - **A team's stop time holds a start only while it is ahead.** A `scheduled` record with the team's badge takes the team's
     instant (*Team stop time*, below), at its create or on a tick, only while that instant is ahead and after the
     record's `start_at`. So a start that waits past the instant it took is `stopped` as by its own stop time, and
