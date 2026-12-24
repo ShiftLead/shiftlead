@@ -194,6 +194,26 @@ with sync_playwright() as p:
     out["box"] = pg.input_value(".qsay textarea")
     how["status"] = 200
 
+    # typed words and **Go with it**, sent: the lines the reading is read against
+    # (test_queue_answer_bar.test_typed_words_and_go_with_it_read_at_the_reading_as_at_the_send)
+    def sent_line():
+        pg.clock.run_for(5200)
+        pg.wait_for_function("document.querySelector('.qhold').innerText.startsWith('You answered')")
+        return pg.locator(".qhold").first.inner_text()
+
+    pg.click(".qsay button[type=submit]")
+    pg.wait_for_selector(".qhold")
+    out["typed_sent"] = sent_line()
+    load()
+    pg.evaluate("localStorage.clear()")
+    row = pg.locator(item).first
+    row.evaluate("(r) => { const x = document.createElement('button'); x.type = 'button'; x.id = 'gwi';"
+                 " Object.assign(x.dataset, {act: 'gowithit', msg: r.dataset.msg}); x.textContent = 'Go with it';"
+                 " r.querySelector('.qanswers, .sugg').append(x); }")
+    pg.click("#gwi", force=True)
+    pg.wait_for_selector(".qhold")
+    out["gwi_sent"] = sent_line()
+
     # a steer whose bound would pass inside the wait is sent on the press
     load()
     sent.clear()
@@ -232,6 +252,8 @@ def test_a_held_answer_is_taken_back_sent_once_and_kept_where_it_fails(got):
     assert len(got["fresh"]) == 2 and got["fresh"][0] != got["fresh"][1]
     assert got["asking"][0].startswith("Sending: ") and got["asking"][1] == 0
     assert "It did not reach shiftlead" in got["lost"]
+    assert got["typed_sent"] == "You answered: take the short way. A session picks this up next."
+    assert got["gwi_sent"] == "You answered: Go with it. A session picks this up next."
     assert got["old"] == [0, "{}"]
     assert got["zero"] == [1, 0]
     assert got["elsewhere"] == [0, True, 0]

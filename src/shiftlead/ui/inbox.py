@@ -4683,6 +4683,9 @@ def _held_answered(
         "kind": str(got.get("kind") or ""),
         "words": f"you answered \u201c{given}\u201d" if given else str(q.get("answer_how") or "you answered"),
         "given": given,
+        # what else the person's press drew, for the reading to quote: typed words, or **Go with it**
+        "typed": "" if given else str(q.get("answer_words") or ""),
+        "go_with_it": q.get("closed_reason") == "go_with_it",
         "at": str(got.get("closed_at") or ""),
         "age": _age(got.get("closed_at"), now),
         # its `state` and, on a replied `blocked` one, the question row's own `replied_age` (`_blocked_words`): the

@@ -13,7 +13,7 @@ import pytest
 from conftest import plain_ages
 from test_queue_board_item import rows as board_world
 from test_queue_item_shape import card, inbox
-from test_ui_answered_hold import _ask, _pressed, _render, _repos, _rows
+from test_ui_answered_hold import NOW, _ask, _pressed, _render, _repos, _rows
 from test_ui_inbox import entry
 from test_ui_queue_cards import _fold_world
 
@@ -412,3 +412,24 @@ def test_the_press_line_reads_as_the_send_did_by_the_road_the_answer_took(tmp_pa
     for road in ("board", "ledger"):
         row = {**entry_row, "answers": ["Archive the entry", "Keep it"]}
         assert read(road, "Archive the entry", row).endswith("The home archives it.")
+
+
+@pytest.mark.parametrize(
+    "kw, words",
+    [
+        ({"answer_words": "take the short way"}, "take the short way"),  # typed, as typed
+        ({"closed_reason": "go_with_it"}, "Go with it"),
+    ],
+)
+def test_typed_words_and_go_with_it_read_at_the_reading_as_at_the_send(tmp_path, kw, words):
+    """TD-3496: a mail question answered by neither picked answer. The send's half, the same literal line, is
+    test_held_answers_browser's."""
+    from shiftlead.ui.inbox import _owing
+
+    question = _ask(**kw)
+    question.pop("answer_given"), question.pop("answer_how")
+    _owing(question, None, NOW)  # as the page's read stamps it
+    (held,) = _rows(_repos(tmp_path, "r"), [question])
+    assert press(_render(held, mode="card", home="queue")) == (
+        f"qp-idle: You answered: <strong>{words}</strong>. A session picks this up next."
+    )

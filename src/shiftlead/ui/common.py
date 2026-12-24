@@ -1644,7 +1644,11 @@ def read_answer(ans: Mapping[str, Any], e: Mapping[str, Any]) -> tuple[str, str]
     chosen by the answer and the road it took, so it reads as the send did. A board answer took the ledger's road
     where the line is the one written for the entry's answer (`ans.road`), else the board's; any other, mail's. The
     words are the control's, as the send drew them, not the fixed text a press stored: **Not clear**, **Done: …**,
-    **Back to design: …**."""
+    **Back to design: …**. A mail question's typed words are quoted as typed, and **Go with it** by its name."""
+    if ans.get("typed"):
+        return str(ans["typed"]), answer_said()
+    if ans.get("go_with_it"):
+        return "Go with it", answer_said()
     given = str(ans.get("given") or "")
     road = str(ans.get("road") or "board") if ans.get("kind") == "board" else ""
     offered = [str(a) for a in e.get("answers") or ()]

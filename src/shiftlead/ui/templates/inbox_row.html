@@ -1940,7 +1940,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- set s = s | trim %}
 {%- set mine = app and app.answer and (app.actor or 'person') == 'person' %}
 {%- set undone = not app and ans.given and ans.outcome and ans.outcome.state == 'blocked' and ans.kind not in ('handed', 'board') %}
-{%- set held = not app and ans.given and not ans.until and ans.kind != 'handed' and not ans.outcome and not (ans.kind == 'board' and ans.board.to) %}
+{%- set held = not app and (ans.given or ans.typed or ans.go_with_it) and not ans.until and ans.kind != 'handed' and not ans.outcome and not (ans.kind == 'board' and ans.board.to) %}
 {%- if mine %}
 <div class="qpress qp-idle" role="status"{{ op_by(app, rest | trim) }}>You answered: <strong>{{ app.answer }}</strong>. Being written.</div>
 {%- elif undone %}
