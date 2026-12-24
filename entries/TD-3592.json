@@ -2,20 +2,20 @@
  "id": "TD-3592",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3592",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
- "entered_at": "2026-12-24T05:50:12Z",
+ "entered_at": "2026-12-24T05:55:38Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "head": "6e4e0e2bd7afbd631feb2f642e0908671b4376bf",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -504,6 +504,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:50:12Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 6e4e0e2bd. The design's claims about today's code hold at this head: nothing reads the account at a due start (_scheduled_start); a start replays the launch record's run_until and wrapup_prompt, and set_stop writes both on the record; _team_stop_times writes a team's passed instant back onto a scheduled record created before it; cap_window has no age test and holds a 100% window with no reset; a scheduled record is unattended, lives at its node, and keeps its account polled there (_usage_live); a node has its own copy of the settings and no start_room method yet; set_start refuses a new time once the stop time has passed and \"now\" is not checked against it. The earlier rounds' findings are answered in \u00a76, TD-3810, TD-3812, TD-3824 and TD-3832, and each new statement carries \"designed, not built\". The synopsis keeps its shape (34 lines), says nothing the design does not, and its two assumptions are real ones. 1 minor, not blocking: \u00a74.5a's press rule (docs/design/4.5a-controls.md line 16) still says a scheduled session's Focus page draws Start now \"starting\u2026\" \"while the record's start is due, twenty seconds at most and no restart ceiling reached\", without the \"and not waiting for its account\" that \u00a74.5 gained; the starts note row, \u00a74.5 and TD-3810 item 8 agree with each other, so the builder is not misled, and TD-3810 can add the words there when it builds the page.",
+   "by": "ao-shiftlead-second-read-td-3592",
+   "to": "fact-check",
+   "head": "6e4e0e2bd7afbd631feb2f642e0908671b4376bf",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:51:57Z",
+    "ended": "2026-12-24T05:55:38Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1479271,
+      "cache_write": 116752,
+      "input": 30,
+      "output": 12038,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6457
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 44,
+      "output": 12688,
+      "cache_read": 2115999,
+      "cache_write": 107472,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6506
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:55:38Z"
   }
  ],
  "intent": null,
