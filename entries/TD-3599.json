@@ -2,19 +2,19 @@
  "id": "TD-3599",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3599",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3599",
  "pr": 6794,
- "entered_at": "2026-12-24T18:31:00Z",
+ "entered_at": "2026-12-24T18:36:59Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e40af72f834c5ad3552ade526400593a990d11ea",
+   "head": "c764727ab84bf58108f69f465f5f145b4d1b30f6",
    "stage": "review",
    "outcome": "ship"
   },
@@ -404,6 +404,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T18:31:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c764727ab. The protected read's four findings are fixed: rule 13's clock and the pr-closed comment name Offer it again, tests go from a waiting record to the repo view and through the pass, and a merged or closed pull request is read by number once. The three screenshots match their lines, the precheck is green, and 1013 tests in the affected files passed when I ran them. 1. minor: docs/design/4.4b-what-needs-the-person.md gives a notice as {key, seat, object, reason, since, count}, but stage_notices.notices also carries job, pr, entry and url, which the card and its controls are drawn from; name them there.",
+   "by": "ao-shiftlead-review-td-3599",
+   "to": "protected-read",
+   "head": "c764727ab84bf58108f69f465f5f145b4d1b30f6",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T18:31:22Z",
+    "ended": "2026-12-24T18:36:59Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 300990,
+      "cache_write": 105671,
+      "input": 10,
+      "output": 3700,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9796
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 50,
+      "output": 25282,
+      "cache_read": 2551654,
+      "cache_write": 440112,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5371
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T18:36:59Z"
   }
  ],
  "intent": null,
