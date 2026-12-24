@@ -2,22 +2,29 @@
  "id": "TD-3488",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3488",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3488",
  "pr": 6809,
- "entered_at": "2026-12-24T17:25:35Z",
+ "entered_at": "2026-12-24T17:35:23Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "faf4541ff58c9cd4106039f13caec9224366c327",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T17:25:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at faf4541ff. Placement, counts and the segments' landing do what the entry asks; its three test files pass (17). Two things must change. 1. build-changing: the fold a segment opens shuts again on the next re-read. `landKind` (`src/shiftlead/ui/static/app.js`) clicks the summary and says the re-reads keep it (`AO.reopenFolds`), and `repo_part.html` gives the fold a `data-fold` for that. But the press recorder and `AO.reopenFolds` select only `details.fold`, `.cardline`, `.qread` and `.qfold`, and this one is `details.bfold`. In a browser on the new test's fixture: press *other*, the fold is open; one `part=1` re-read, it is shut. The page re-reads at least every 30 s, so `#debt-other` and `#debt-evaluation` lose their rows while the person reads them. Have both selectors take the fold, and test it across a re-read. 2. build-changing: a *yours* row that a board line covers draws a \u22ef with Back to design\u2026, Done\u2026 and Open. Design \u00a74.5 screen 11 *For you*: the other rows a line covers stand as the plain row with no \u22ef, those controls waiting while the line covers the row. `_yours` sets `yours` with no look at what is covered, and `queue_row.html` draws the menu on it. Reproduced: a due line covering TD-205 and TD-211, both `Owner: paul`; the line is drawn in TD-205's place and TD-211 keeps `data-menu=\"design,done,open\"`. Leave the \u22ef off a covered row (`fy_covered` in `app.py` has the ids), with a test. 3. minor: `#debt-blocked` misses the *blocked* fold where the column has a claimed entry counted blocked: `_lands` puts claimed rows first, so it lands on that row and the fold stays shut. The design says the fold is opened where the column has one, and `_lands`' docstring says so too. 4. minor: `landKind` reads an unsent row once per hash (`sought`), not per row. If the first blocked row changes after the first landing and the fold is no longer sent, a later press scrolls to the column without opening the fold. Read from the code, not run.",
+   "by": "ao-shiftlead-review-td-3488",
+   "to": "build",
+   "head": "faf4541ff58c9cd4106039f13caec9224366c327",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3488",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T17:26:39Z",
+    "ended": "2026-12-24T17:35:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 776334,
+      "cache_write": 137072,
+      "input": 16,
+      "output": 7933,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4106
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T17:35:23Z"
   }
  ],
  "intent": null,
