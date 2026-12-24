@@ -3860,7 +3860,8 @@ teams:
   reads a session's login's account where it read its profile's, and **a session is held only when no
   later login in its team's list, or for a built-in seat its repo's built-in set's, is usable for its model**: one whose login reaches its line is moved to the
   next usable login below it in the list first, and pauses, as above, only where there is none, even while an earlier login is usable
-  (a running session never moves back up, §4.9e *A session moves down the list*).
+  (a running session never moves back up, §4.9e *A session moves down the list*). The sorter is neither moved nor
+  paused: it is closed, and filled afresh on the next usable login (§4.9f; *designed, not built*, TD-3636).
 
   **A tool with no usage reading** (TD-3522, *designed, not built*, TD-3612) gives the gate no number for a
   subscription, so the gate never pauses a session on one; a metered login is still paused at its amount, where it has
