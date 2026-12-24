@@ -11,7 +11,7 @@ import hmac
 import logging
 import shutil
 import subprocess
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import entry_points
@@ -979,3 +979,52 @@ def load_all() -> None:
         except Exception:  # noqa: BLE001 — one broken adapter never takes the agent down
             log.exception("adapter %s failed to load and is unavailable", getattr(ep, "name", ep))
             continue
+
+
+# -- unattended work needs a usage reading and a limit (design §4.3, TD-3522) -----------------
+
+UNATTENDED_NEEDS = ("usage", "limited")  # the two offers, in the order a refusal and the Tools page say them
+UNATTENDED_REASONS = {
+    ("usage", "limited"): "ShiftLead cannot read its usage or tell when it has met its limit",
+    ("usage",): "ShiftLead cannot read its usage",
+    ("limited",): "ShiftLead cannot tell when it has met its limit",
+}
+
+
+def tool_lacks(name: str) -> list[str]:
+    """What the tool's adapter here lacks for unattended work, of `UNATTENDED_NEEDS`: those in its `gaps`, whichever
+    answer stands there. An agent adapter with no `gaps` (one from outside this repo) lacks both where it has no
+    `usage_for`, and neither where it has one. Empty for a `shell` and for a tool with no adapter here."""
+    ad = find(name)
+    if ad is None or not has_agent(name):
+        return []
+    gaps = getattr(ad, "gaps", None)
+    if gaps is None:
+        return [] if getattr(ad, "usage_for", None) else list(UNATTENDED_NEEDS)
+    return [k for k in UNATTENDED_NEEDS if k in gaps]
+
+
+def unallowed(tool: str, lacks: Iterable[str], doc: Mapping[str, Any]) -> list[str]:
+    """Those of `lacks` the person's `unattended_ok` in `doc` (the home's `settings.yml`, or a node's replica) does not
+    cover for `tool`: an OK names the lacks the person was shown, so a later one asks again."""
+    held = doc.get("unattended_ok")
+    ok = held.get(tool) if isinstance(held, Mapping) else None
+    ok = ok if isinstance(ok, Mapping) else {}
+    return [k for k in UNATTENDED_NEEDS if k in set(lacks) and k not in ok]
+
+
+def tool_label(name: str) -> str:
+    """The tool's display name, or `name` where no adapter here has it."""
+    return str(getattr(find(name), "label", None) or name)
+
+
+def unattended_refusal(tool: str, missing: Iterable[str]) -> str:
+    """The sentence a launch that needs the person's OK is refused in (§4.3), naming only what is lacking and not
+    allowed; "" where nothing is."""
+    reason = UNATTENDED_REASONS.get(tuple(k for k in UNATTENDED_NEEDS if k in set(missing)))
+    if reason is None:
+        return ""
+    return (
+        f"{tool_label(tool)} cannot run unattended here until you allow it: {reason}. "
+        f"Allow it on Tools, or `ao tools allow {tool}`."
+    )

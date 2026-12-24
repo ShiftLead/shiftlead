@@ -458,8 +458,10 @@ def asker_repos(
     `repo`, else its orphan stamp's, else its sender's record (`records`: live, ended or kept; `Session`s or their
     view dicts, keyed by `record_keys` against `host`, the home's own host, which the home's callers pass and the
     UI's need not), else its team's one repo (`team_repos`). A root is named as the readings name it (`roots`,
-    `{name: root}`), else — on the home's own host alone — by its last component; a node's path never by the name
-    it happens to end in. An item with none is left out, and its bare refs are read as no repo's. Inside a reading
+    `{name: root}`), as `record_repo` matches them (a path inside a checkout, a worktree of it among them, is that
+    repo), else — on the home's own host alone — by its last component; a node's path never by the name it happens
+    to end in. The team step counts the named roots alone: a record in none of them is no second repo of its team
+    (TD-3916). An item with none is left out, and its bare refs are read as no repo's. Inside a reading
     it is answered once for the same items, records and roots (TD-3410); the map is read, never written."""
     if reading_mod.memo() is None or not isinstance(records, Collection):
         return _asker_repos(questions, records, roots, host)
@@ -471,17 +473,21 @@ def asker_repos(
 def _asker_repos(
     questions: Iterable[Any], records: Iterable[Any], roots: Mapping[str, str] | None, host: str
 ) -> dict[str, str]:
-    named: dict[tuple[str, str], str] = {}
+    held: dict[str, str] = {}  # a record's root to the readings' name of the checkout it is in, "" for none
+
+    def held_name(_h: str, root: Any) -> str:
+        path = str(root or "")
+        if path not in held:
+            held[path] = record_repo(path, None, (roots or {}).values(), roots) or ""
+        return held[path]
 
     def name_of(h: str, root: Any) -> str:
-        key = (str(h or ""), str(root or ""))
-        if key[1] and key not in named:
-            hit = next((n for n, r in (roots or {}).items() if _same_dir(key[1], r)), None)
-            named[key] = hit or (_repo_name(key[1]) if not key[0] or key[0] == host else "")
-        return named.get(key, "")
+        if name := held_name(h, root):
+            return name
+        return _repo_name(root) if not h or h == host else ""
 
     keyed = record_keys(records, host)
-    teams = team_repos(keyed, name_of)
+    teams = team_repos(keyed, held_name)
     pairs = {k: (h, root) for k, (h, root, _t) in keyed.items()}
     out: dict[str, str] = {}
     for q in questions:

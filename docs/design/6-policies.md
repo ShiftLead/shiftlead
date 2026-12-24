@@ -1122,7 +1122,7 @@ is agent code and needs no grant; a session doing the same work does.
        the whole start waiting for a tick the links are up; one with a member to replay live whose adapter its host does
        not have (§4.3, TD-3443) as `adapter` with the `adapter` and the `host`, waiting in the same way, and one with a
        member to replay live on a tool that needs the person's OK (§4.3 *Unattended work needs a usage reading and a
-       limit*; TD-3522, *designed, not built*, TD-3612) as `ok` with the same two; one with a record to replay live on this home while
+       limit*; TD-3522) as `ok` with the same two; one with a record to replay live on this home while
        the tmux server is not the unit's (§4.1, TD-2514) is held as `tmux`, asked before `work_started` is
        written, so the start it could not make counts toward no `WORK_STARTS_DAY` and is made on the tick
        the unit's server answers. The row is drawn from `held`.
@@ -3869,8 +3869,8 @@ teams:
   down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
   TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
   have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
-  TD-3522, *designed, not built*, TD-3612): nothing is written until it is. The held reset
-  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter` or, with TD-3612, `ok`; an older record's `true` reads as
+  TD-3522): nothing is written until it is. The held reset
+  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter` or `ok` (with `adapter`, the tool waited for); an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
   reset counts as fired. One with no launch
@@ -3968,7 +3968,7 @@ teams:
   (a running session never moves back up, §4.9e *A session moves down the list*). The sorter is neither moved nor
   paused: it is closed, and filled afresh on the next usable login (§4.9f; *designed, not built*, TD-3636).
 
-  **A tool with no usage reading** (TD-3522, *designed, not built*, TD-3612) gives the gate no number for a
+  **A tool with no usage reading** (TD-3522) gives the gate no number for a
   subscription, so the gate never pauses a session on one; a metered login is still paused at its amount, where it has
   one. That is why no session runs unattended on such a tool until the person allows it (§4.3 *Unattended work needs a
   usage reading and a limit*); once allowed, a session on a subscription runs
