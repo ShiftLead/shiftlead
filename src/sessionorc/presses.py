@@ -100,4 +100,6 @@ def target_of(kind: str, params: dict[str, Any]) -> str:
         return f"mail:{params.get('reply_to') or ''}"
     if kind in ("inbox_go_with_it", "inbox_not_clear"):
         return f"mail:{params.get('msg') or ''}"
+    if kind in ("notice_offer", "notice_dismiss"):
+        return f"notice:{params.get('key') or ''}"
     return f"session:{params.get('id') or params.get('name') or 'new'}"

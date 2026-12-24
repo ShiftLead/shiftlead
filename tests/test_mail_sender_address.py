@@ -84,6 +84,37 @@ def test_the_team_step_names_one_repo_and_never_several_or_none():
     assert q.mail_repo(_ask(sender="ghost", team="u"), {}, name_of, {"t": "a"}) is None
 
 
+def _shell(sid: str, at: str) -> Session:
+    """An exited shell sitting in a folder: no `repo`, its `dir` alone (TD-3916)."""
+    return _rec(sid, at, host="kmaster", team="t", state="exited")
+
+
+def test_a_worktree_of_a_checkout_is_that_repo_and_no_second_one_of_its_team():
+    recs = [
+        _rec("w", "/home/k/shiftlead", host="kmaster", team="t"),
+        _shell("sh-1", "/home/k/shiftlead/.claude/worktrees/fact-check-ao-1"),
+        _shell("sh-2", "/home/k/shiftlead/.claude/worktrees/td-2073"),
+    ]
+    note = _ask(sender="system", team="t")
+    assert q.asker_repos([note], recs, ROOTS, "kmaster") == {"m-1": "shiftlead"}
+    # a record's own item from a worktree, or a folder below the checkout, is the checkout's too
+    assert q.asker_repos([_ask(sender="sh-1")], recs, ROOTS, "kmaster") == {"m-1": "shiftlead"}
+
+
+def test_a_root_in_no_checkout_is_no_second_repo_of_its_team_and_keeps_its_own_name():
+    recs = [_rec("w", "/home/k/shiftlead", host="kmaster", team="t"), _shell("sh", "/tmp/elsewhere")]
+    assert q.asker_repos([_ask(sender="system", team="t")], recs, ROOTS, "kmaster") == {"m-1": "shiftlead"}
+    assert q.asker_repos([_ask(sender="sh", team="t")], recs, ROOTS, "kmaster") == {"m-1": "elsewhere"}
+
+
+def test_a_team_across_two_checkouts_still_has_no_repo():
+    recs = [
+        _rec("w", "/home/k/shiftlead", host="kmaster", team="t"),
+        _shell("sh", "/home/k/contractmatch/.claude/worktrees/x"),
+    ]
+    assert q.asker_repos([_ask(sender="system", team="t")], recs, ROOTS, "kmaster") == {}
+
+
 def test_the_persons_own_item_reads_its_first_addressee():
     recs = [{"id": "x@node", "repo": "/home/k/contractmatch"}, {"id": "y", "repo": "/home/k/shiftlead"}]
     mine = {"id": "m-p", "from": "person", "to": ["x@node", "y"], "kind": "ask", "about": "TD-064"}

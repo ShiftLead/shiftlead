@@ -19,7 +19,7 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import agent_common, entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
@@ -244,6 +244,55 @@ class StageMixin:
         work order or one audit run's lease (§4.8; §4.9e: each ends by `ao stage end`, never a restart)."""
         refs = [r for r in lane_refs(s.lane or []) if held_ref(r, jobs=True)]
         return bool(s.team) and s.seat is None and not s.builtin and len(refs) == 1
+
+    def _keep_notices(self, root: str, notices: Any) -> bool:
+        """What the stage pass read of the repo at `root`'s notices (§4.4b), kept and never stored. Whether it changed
+        what is kept; None, a repo not read, keeps the last reading."""
+        if not isinstance(notices, list):
+            return False
+        kept: dict[str, Any] = self.__dict__.setdefault("_notices", {})
+        got = [dict(n) for n in notices if isinstance(n, Mapping)]
+        if kept.get(root, []) == got:
+            return False
+        if got:
+            kept[root] = got
+        else:
+            kept.pop(root, None)
+        return True
+
+    async def _push_notices(self, root: str) -> None:
+        """`repos` pushed for a repo whose notices changed: they are laid on the view, so its count moves."""
+        if root in self._repos:  # type: ignore[attr-defined]
+            self._repos.bump(root)  # type: ignore[attr-defined]
+            await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})  # type: ignore[attr-defined]
+
+    async def rpc_notice_offer(self, root: str, key: str, caller: Any = None) -> dict[str, Any]:
+        """**Offer it again** on a job's notice (design §4.5a, §4.4b): the record's wait and counts cleared, so the job
+        is offered afresh. The person's own."""
+        agent_common.person_only(caller, "offer a job again", "§4.4b", self._graph())  # type: ignore[attr-defined]
+        return await self._notice_press(root, key, "offer", "")
+
+    async def rpc_notice_dismiss(self, root: str, key: str, reason: str, caller: Any = None) -> dict[str, Any]:
+        """**Dismiss** on a notice (design §4.5a, §4.4b): kept on the record, standing until the reason changes. The
+        person's own."""
+        agent_common.person_only(caller, "dismiss a notice", "§4.4b", self._graph())  # type: ignore[attr-defined]
+        return await self._notice_press(root, key, "dismiss", reason)
+
+    async def _notice_press(self, root: str, key: str, action: str, reason: str) -> dict[str, Any]:
+        """The press's write on the record, on the state branch, as an operation (§4.4 *A press is an operation*)."""
+        root, key = str(root), str(key)
+        if not any(n.get("key") == key for n in (self.__dict__.get("_notices") or {}).get(root, ())):
+            raise RpcError(f"no notice {key!r}: it has left")
+        calls = home_call(TICK)
+        pool = await self._stage_end_pool(root)
+        async with self._applying_mark(root, f"notice:{key}", action):  # type: ignore[attr-defined]
+            got = await asyncio.get_running_loop().run_in_executor(
+                pool, functools.partial(calls.notice_press, root, key, action, str(reason))
+            )
+            if "refused" in got:
+                raise RpcError(str(got["refused"]))
+            self._keep_notices(root, [n for n in self._notices.get(root, ()) if n.get("key") != key])  # type: ignore[attr-defined]
+        return got
 
     async def rpc_stage_end(
         self,
@@ -494,6 +543,7 @@ class StageMixin:
                     del held[name]
         if not self._first_shape_off:  # type: ignore[attr-defined]
             return
+        await self._unteamed_notices(calls, names, named)
         read = getattr(calls, "unteamed_waits", None)
         read_prs = getattr(calls, "unteamed_pr_waits", None)
         for name, root in sorted(names.items()):
@@ -515,6 +565,26 @@ class StageMixin:
                     continue
                 if isinstance(got, Mapping):
                     into[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
+
+    async def _unteamed_notices(self, calls: Any, names: Mapping[str, str], named: set[str]) -> None:
+        """The notices of each registered repo no team names, its records' and the old lines' (§4.4b holds in every
+        repo). A repo whose orders or boards cannot be read keeps its last reading."""
+        read = getattr(calls, "unteamed_notices", None)
+        for name, root in sorted(names.items()):
+            if name in named or read is None:
+                continue
+            reading = self._repos.get(root) or {}  # type: ignore[attr-defined]
+            orders, boards = board_orders(reading), reading.get("boards")
+            if orders is None:
+                continue
+            try:
+                prs = copy.deepcopy(reading.get("prs"))
+                got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs)
+            except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
+                log.exception("the notices of %s could not be read", root)
+                continue
+            if self._keep_notices(root, got):
+                await self._push_notices(root)
 
     async def _stage_nodes(
         self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None
@@ -582,6 +652,8 @@ class StageMixin:
                     frozenset(getattr(tp, "holders", ()) or ()),
                     frozenset(getattr(tp, "closing", ()) or ()),
                 )
+        if self._keep_notices(root, getattr(got, "notices", None)):
+            await self._push_notices(root)
         # rule 13's reading of the lines' jobs (§4.9e *Rule 13*, TD-2539) and of the pull requests' work (TD-3152)
         for field, kept_as in (("board_waits", "_board_waits"), ("pr_waits", "_pr_waits")):
             waits = getattr(got, field, None)

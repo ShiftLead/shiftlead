@@ -110,7 +110,7 @@ def test_the_kept_rows_are_the_rows_a_request_derived(tmp_path, monkeypatch):
         k: derived[k] for k in ("ledger", "sections", "later")
     }
     assert mine["ledger"]["n"] >= 1 and set(kept) == {
-        *("board", "lists", "people"),
+        *("board", "lists", "people", "roots"),
         *("counts", "whole", "read_ms", "repos_n", "work"),  # what the keeper takes off
     }
 
@@ -825,6 +825,13 @@ class _never:
 
     async def __aexit__(self, *a):
         return False
+
+
+class _waits(_never):
+    """A client whose subscription is always about to connect: none is lost, so only a build can mark the rows down."""
+
+    async def __aenter__(self):
+        await asyncio.Event().wait()
 
 
 def test_a_sessions_state_moving_derives_no_repos_board_rows_again(tmp_path, monkeypatch):
@@ -1595,7 +1602,7 @@ def test_an_end_that_raises_is_a_build_that_failed(monkeypatch, caplog):
                 raise ValueError("a bad row")
             return (x, None) if at == "parts" else (False, False)
 
-        keeper = rows.RowsKeeper(build, client=_never, keep=lines.append, **{at: surprise})
+        keeper = rows.RowsKeeper(build, client=_waits, keep=lines.append, **{at: surprise})
         assert await keeper.get() is not None
         took = keeper.took_ms
         home.update(row="b", n=2)

@@ -55,6 +55,8 @@ PAGE_ROUTES = (
     (re.compile(r"/transcript/[^/]+"), "/transcript/{sid}"),
     (re.compile(r"/card/.+"), "/card/{cid}"),  # a card's page; its id, decoded, may hold a slash (TD-3250)
     (re.compile(r"/api/fold"), "/api/fold"),  # a Queue card's fold, read on its first open (TD-891)
+    # the Focus Inbox panel's read, its **Sent** card's (`sent=1`) kept apart (TD-3917)
+    (re.compile(r"/api/sessions/[^/]+/inbox"), "/api/sessions/{sid}/inbox"),
     # the Inbox's poll and the top bar's counts read (`counts=1`, kept apart as a fragment is): each names its
     # `sections` and `cards` (§4.5 *The Inbox's own time*, TD-3261)
     (re.compile(r"/api/person/inbox"), "/api/person/inbox"),
@@ -78,11 +80,11 @@ _FILE_LOCK = threading.Lock()
 _LOADED: dict[str, int] = {}  # the press file read back, by path: its line count since
 
 
-def route_key(path: str, part: bool = False, counts: bool = False) -> str | None:
+def route_key(path: str, part: bool = False, counts: bool = False, sent: bool = False) -> str | None:
     """The key a page route's loads are kept under, or None for a path that is no page."""
     for pattern, key in PAGE_ROUTES:
         if pattern.fullmatch(path):
-            return f"{key}?part=1" if part else f"{key}?counts=1" if counts else key
+            return f"{key}?part=1" if part else f"{key}?counts=1" if counts else f"{key}?sent=1" if sent else key
     return None
 
 

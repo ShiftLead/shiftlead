@@ -10,8 +10,8 @@ board answer, that the pull request closes the decided line (it moves the line's
 pull request nobody holds, that it is the one the job was given. Accepted, the record stands in its team's flow as a
 record of the stage that takes `other` entries would: it takes that stage's `work-pushed` destination, counted against
 the flow's limits and its cap on moves as an entry's move is. A job goes only to that stage, to a review stage and to
-`merge`; any other destination, a limit or the cap reached, and `other` send the job to the person: the home's plain
-board line is written first (`line`), its id kept on the record as `person_line`, and the record waits.
+`merge`; any other destination, a limit or the cap reached, and `other` send the job to the person: the record keeps why
+and waits, its notice drawn from it and nothing written in a repo (§4.4b).
 
 A record the flow sent to one of its review stages is ended by that stage's session, which holds the same reference:
 its outcomes are the review stage's (`ship`, `changes-wanted`, `other`), checked as an entry's verdict is (`ship` on
@@ -224,7 +224,7 @@ def _route(
     outcome: str,
     said: str,
 ) -> tuple[str, str]:
-    """Where `outcome` at stage `at` takes the job, its move counted, and why, for the home's line when it is the
+    """Where `outcome` at stage `at` takes the job, its move counted, and why, for the notice when it is the
     person's."""
     where = destination(stage, outcome)
     target = fix_target(record, doc, here, at, outcome) or str(where["to"])  # a fix job's two moves (TD-3039)
@@ -249,11 +249,8 @@ def _write_move(
     head: str | None,
     went: str,
     why: str,
-    line: Callable[[Mapping[str, Any], str], str | None],
 ) -> None:
-    """Write the move from `at` on the record: its history row, no holder, and `merging`, the person or the stage. The
-    home's line for the person is written first, so a record that then fails to be written leaves a line the retry
-    writes again. `Refused` where the line could not be written, with nothing else written."""
+    """Write the move from `at` on the record: its history row, no holder, and `merging`, the person or the stage."""
     step = {"from": at, "outcome": outcome, "reason": said, "by": by, "to": went, "head": head, "at": _now()}
     record["history"] = [*(record.get("history") or []), step]
     record["holder"] = None
@@ -265,13 +262,7 @@ def _write_move(
         record["merging"] = {"head": head, "stage": at, "outcome": outcome}
         store.put_job(record, f"{outcome}: merging")
     elif went == "person":
-        try:
-            got = line(record, why)
-        except Exception as e:  # noqa: BLE001 — nothing is written, and the session tries again
-            raise Refused(f"the home's board line could not be written ({e}): try again") from None
-        if not got:
-            raise Refused("the home's board line could not be written: try again")
-        store.put_job(stage_job.to_person(record, got), f"{outcome}: to the person")
+        store.put_job(stage_job.to_person(record, why), f"{outcome}: to the person")
     else:
         store.put_job(record, f"{outcome}: to {went}")
 
@@ -281,7 +272,6 @@ def pass_review(
     record: dict[str, Any],
     doc: Mapping[str, Any],
     head: str | None,
-    line: Callable[[Mapping[str, Any], str], str | None],
 ) -> None:
     """Pass the `only-when` review stage the job stands at, with no session (§4.9c *A review that runs only
     sometimes*): `{head, passed}` written and the stage's `ship` move taken, no review posted. `Refused` with nothing
@@ -294,7 +284,7 @@ def pass_review(
         raise Refused("the pull request's head was not read")
     record.setdefault("verdicts", {})[at] = {"head": head, "passed": True}
     went, why = _route(record, doc, stage, here, at, "ship", "passed: nothing for this stage to read")
-    _write_move(store, record, at, "ship", "passed: nothing for this stage to read", "home", head, went, why, line)
+    _write_move(store, record, at, "ship", "passed: nothing for this stage to read", "home", head, went, why)
 
 
 def _close_unmerged(
@@ -323,7 +313,6 @@ def end_job(
     reason: str,
     doc: Mapping[str, Any],
     facts: Any,
-    line: Callable[[Mapping[str, Any], str], str | None],
     *,
     board: str = BOARD_DIR,
     review_counts: tuple[int, int] | None = None,
@@ -332,9 +321,8 @@ def end_job(
     ledger_dir: str = "docs/ledger",
 ) -> dict[str, Any]:
     """Check a job session's `outcome` and write its move: `{entry, outcome, went, repeat}`, `entry` the job's
-    reference, or `Refused` with nothing written. `line(record, reason)` writes the home's plain board line for a job
-    sent to the person and returns its id; `board` is the board's directory (`board_dir`). The line is written before
-    the record, so a record that then fails to be written leaves a line the retry writes again.
+    reference, or `Refused` with nothing written. `board` is the board's
+    directory (`board_dir`).
     `review_counts` is a review stage's `(n, m)` (`stage_end.counts`): `n` is posted on its comment, and no row of a
     job's record carries it. `leased`: the caller holds the job's live lease, so an end on a record absent, or open with
     no holder and waiting on nothing, is refused with *run it again* (§4.9c act 5, `stage_end.end`). `given()` is the
@@ -390,5 +378,5 @@ def end_job(
             record.setdefault("verdicts", {})[at] = {"head": head, "stage": at, "outcome": outcome}
         if outcome != flow3.OTHER:
             went, why = _route(record, doc, stage, here, at, outcome, said)
-        _write_move(store, record, at, outcome, said, caller, head, went, why, line)
+        _write_move(store, record, at, outcome, said, caller, head, went, why)
     return {"entry": lane_of(record), "outcome": outcome, "went": went, "repeat": False}

@@ -2536,7 +2536,7 @@ async def test_a_thread_is_read_whole_across_mailboxes_by_the_person_only(agent,
             # a session reads no thread, its own included
             with pytest.raises(AgentError, match="cannot read a thread"):
                 await w.call("thread", msg=first["id"])
-        with pytest.raises(AgentError, match="the person inbox holds no entry m-nope"):
+        with pytest.raises(AgentError, match="nothing holds m-nope"):
             await person.call("thread", msg="m-nope")
         # retention took the root from every mailbox: the thread starts after a gap, and says so
         agent.person_inbox[:] = [e for e in agent.person_inbox if e.id != first["id"]]

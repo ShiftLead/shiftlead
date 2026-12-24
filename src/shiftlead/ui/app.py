@@ -477,6 +477,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     memory_low_rows,
     needs_person,  # noqa: F401
     not_clear_on,  # noqa: F401
+    notice_rows,
     origin_case,  # noqa: F401
     origin_firsts,  # noqa: F401
     origin_note,  # noqa: F401
@@ -2009,6 +2010,8 @@ PERSON_ACTIONS = (
     "ledger",
     "dismiss",
     "killed_dismiss",
+    "notice_offer",
+    "notice_dismiss",
     "pr_hand",
     "attention_snooze",
     "promote",
@@ -2114,6 +2117,12 @@ def _reply(_p: Mapping[str, Any], b: Mapping[str, Any], kept: Any) -> list[tuple
     return []
 
 
+def _notice(_p: Mapping[str, Any], b: Mapping[str, Any], _kept: Any) -> list[tuple[str, ...]]:
+    """A notice's row, by its repo and its record: its `id` holds the reading's repo name, the press none."""
+    root, key = str(b.get("root") or ""), str(b.get("key") or "")
+    return [("notice", root, key)] if root and key else []
+
+
 # What a press takes away, per action (§4.5 *What a press took away is held out*, TD-3262): `HOLDS[key](path params,
 # body, the kept reading)` is the rows it holds out of every read until a build begun after it keeps a reading. Set
 # only when the press is answered with a success.
@@ -2131,6 +2140,8 @@ HOLDS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any], Any], list[tupl
     "person/identity_log": _alarm,
     "person/clear_mark": _clear_mark,
     "person/killed_dismiss": lambda _p, b, _k: [("id", str(b.get("key") or "").strip())] if b.get("key") else [],
+    "person/notice_offer": _notice,
+    "person/notice_dismiss": _notice,
     "person/work_start": _team(lambda _p, b: b.get("team")),
     "person/clear_work": _team(lambda _p, b: b.get("team")),
     "/api/teams/{name}/start": _team(lambda p, _b: p.get("name")),
@@ -2293,6 +2304,11 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
             path = lb.origin_path(remote)
             out.setdefault((name, path or root), (name, path, reports.forge_of(remote)[0], _https(remote)))
     return list(out.values())
+
+
+# the reads made on a person's press that are held under 200 ms to their first byte: a fold's body and the Focus
+# Inbox panel's (§4.5 *Page loads*, TD-3917)
+_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox")
 
 
 def repos_omit(paths: tuple[str, ...]) -> None:
@@ -2476,7 +2492,7 @@ class Readings:
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
         repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
-        made = {"counts": counts, "whole": whole, "repos_n": repos_n}
+        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots()}
         return {**everyone, "people": people, **made}
 
     async def person_rows(
@@ -2540,7 +2556,12 @@ class Readings:
 
     async def repo_roots(self) -> dict[str, str]:
         """`{name: root}` of the `repos` reading (`queue.repo_roots`), so a question's bare `TD-n` is linked by its
-        asker's repo as the Queue's reading names it (TD-1509); `{}` when the reading cannot be had."""
+        asker's repo as the Queue's reading names it (TD-1509); `{}` when the reading cannot be had. Where the rows
+        are kept, the last build's (§4.5 *Page loads*, TD-3917): no request waits on the `repos` RPC for it, and the
+        build set the forge table. The kept reading is peeked, never waited for or copied."""
+        kept = self.rows.peek() if self.rows is not None and rows_mod.KEEP and not _DERIVING.get() else None
+        if roots := (kept or {}).get("roots"):
+            return dict(roots)
         try:
             repos = await self.repos()
             roots = repo_roots(repos)
@@ -2735,6 +2756,8 @@ class Readings:
             + lanes_rows(teams, await self.team_lanes(teams, fleet), records=fleet)
             # §4.5a *Inbox row: red PR* (TD-613): a repo no team services, from the repo readings
             + red_pr_rows(repos, fleet, cut_over=await timing.off(teamstore.first_shape_off))
+            # §4.5a *Inbox row: a notice* (TD-3599): what a job or an audit's record holds for the person
+            + notice_rows(repos)
             # §4.5a *Inbox row: fork's PR* (TD-1292): ready to precheck, in any repo; the line's host the home's
             + fork_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
             # §4.5a *Inbox row: another login's PR* (TD-3151): not handed over, in any repo
@@ -2970,7 +2993,7 @@ class Readings:
 
     @timing.timed("ledger")
     async def ledger_view(
-        self, fleet: list[dict[str, Any]], inbox: Any = (), handed: Any = (), rev: Any = None
+        self, fleet: list[dict[str, Any]] | None, inbox: Any = (), handed: Any = (), rev: Any = None
     ) -> dict[str, Any]:
         """The ledger's rows of *Later* (§4.5 screen 6, TD-368, TD-565) from the home's repo facts and the
         definitions' team per repo; empty when either cannot be read — nothing is then drawn. `inbox` is the
@@ -2985,6 +3008,10 @@ class Readings:
             return mine["ledger"]
         if (built := _BUILT.get()) is not None and "ledger" in built:  # the build's own, derived once (TD-3217)
             return built["ledger"]
+        if fleet is None:  # the fold's, which asks for the records only where it derives (TD-3917)
+            fleet = []
+            with contextlib.suppress(HTTPException):
+                fleet = await self.call("list")
         repos: dict[str, Any] = {}
         named: dict[str, str] = {}
         with contextlib.suppress(Exception):
@@ -3138,6 +3165,13 @@ def create_app() -> FastAPI:
         return templates.get_template("card.html").render(s=v)
 
     settings_at = {"at": 0.0}
+    settings_reads: set[asyncio.Task[None]] = set()  # the reads made beside a request: a bare task may be collected
+
+    async def read_settings() -> None:
+        try:
+            uiconf.set_read(await call("settings"))
+        except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
+            log.debug("the settings read failed; the last person: stands", exc_info=True)
 
     @app.middleware("http")
     async def person_settings(request: Request, call_next: Any) -> Any:
@@ -3166,11 +3200,17 @@ def create_app() -> FastAPI:
         rd.rows.start()
         now = time.monotonic()
         if now - settings_at["at"] > DEFS_TTL and not request.url.path.startswith("/static"):
+            # a fold's read and the panel's do not wait for a read that is only due again (§4.5 *Page loads*,
+            # TD-3917); one never made, or made stale by a write here, is waited for as a page's is (TD-174)
+            beside = bool(settings_at["at"]) and _NOT_HELD_BY_SETTINGS.fullmatch(request.url.path)
             settings_at["at"] = now
-            try:
-                uiconf.set_read(await call("settings"))
-            except Exception:  # noqa: BLE001 — a read that failed keeps the last answer; it never costs the page
-                log.debug("the settings read failed; the last person: stands", exc_info=True)
+            if beside:
+                # a context of its own: its RPC is no step of this request's `Server-Timing`
+                task = asyncio.create_task(read_settings(), context=contextvars.Context())
+                settings_reads.add(task)
+                task.add_done_callback(settings_reads.discard)
+            else:
+                await read_settings()
         response = None
         try:
             response = await call_next(request)
@@ -3265,7 +3305,8 @@ def create_app() -> FastAPI:
                 response.headers["Server-Timing"] = timing.finish(steps, key, (time.perf_counter() - t0) * 1000)
             return response
         qp = request.query_params
-        key = timing.route_key(request.url.path, bool(qp.get("part")), qp.get("counts") == "1")
+        counts, sent = qp.get("counts") == "1", qp.get("sent") == "1"
+        key = timing.route_key(request.url.path, bool(qp.get("part")), counts, sent)
         if key is None:
             return await call_next(request)
         steps, t0 = timing.begin(lag=True), time.perf_counter()
@@ -3617,6 +3658,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # …and a red PR of a repo no team services, and after the cut-over a fork's sync (§4.5a, TD-613, TD-2165)
         cut_over = False if agent_down else await asyncio.to_thread(teamstore.first_shape_off)
         promos += red_pr_rows(repos, sessions, cut_over=cut_over)
+        # …and a job or audit that stopped and waits on the person (§4.5a *Inbox row: a notice*, TD-3599)
+        promos += notice_rows(repos)
         # …and a fork's PR ready to precheck, in any repo (§4.5a *Inbox row: fork's PR*, TD-1292)
         promos += fork_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
         # …and another login's PR not handed over, in any repo (§4.5a *Inbox row: another login's PR*, TD-3151)
@@ -3937,6 +3980,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 if not b.get("decided") and want_of(b, "needs") in ("decide", "do")
             ]
             fy_covered = {q.removeprefix(f"{name}#") for b in fy_asks for q in covered(b, fy_entries)}
+            repo_board.uncover(bd["foryou"], fy_covered)
             fy_rows = {
                 str(x.get("id") or ""): {**x, **design_link(x, fy_index)}
                 for x in ledger_rows(fy)
@@ -6160,13 +6204,13 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         sent the reply that closed it, read from this session's own inbox, where that reply sits."""
         if sent:
             return await _sent_read(sid, request)
-        got = await call("inbox", id=sid)
-        fleet = await call("list")
+        repos_omit(REPOS_OMIT_INBOX)
+        # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
+        got, fleet, roots = await asyncio.gather(call("inbox", id=sid), call("list"), h.repo_roots())
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         records = {o.get("id"): o for o in fleet}
         origin = page_origin(request)
-        repos_omit(REPOS_OMIT_INBOX)
-        text_repos(got["entries"], fleet, await h.repo_roots())  # §4.10 *The text's own repo* (TD-2428)
+        text_repos(got["entries"], fleet, roots)  # §4.10 *The text's own repo* (TD-2428)
         for e in got["entries"]:
             e["from_name"] = "person" if e["from"] == "person" else names.get(e["from"], e["from"])
             e["closed_words"] = mail.closed_words(e, sender=e["from_name"])  # the pages draw what they are sent
@@ -6177,13 +6221,15 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return got
 
     async def _sent_read(sid: str, request: Request) -> dict[str, Any]:
-        got, mine, fleet = await asyncio.gather(call("inbox", id=sid, sent=True), call("inbox", id=sid), call("list"))
+        repos_omit(REPOS_OMIT_INBOX)
+        got, mine, fleet, roots = await asyncio.gather(
+            call("inbox", id=sid, sent=True), call("inbox", id=sid), call("list"), h.repo_roots()
+        )
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         name = lambda who: "person" if who == "person" else names.get(who, who)  # noqa: E731
         repliers = {e["id"]: e["from"] for e in mine.get("entries") or ()}  # the replies sit in its own inbox
         origin = page_origin(request)
-        repos_omit(REPOS_OMIT_INBOX)
-        text_repos(got["entries"], fleet, await h.repo_roots())
+        text_repos(got["entries"], fleet, roots)
         for e in got["entries"]:
             e["to_names"] = [name(x) for x in e.get("to") or ()]
             by = repliers.get(e.get("closed_by") or "")
@@ -8308,23 +8354,25 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             e = next((r for r in (await h.board_all())[0] if r.get("id") == bid), None)
             await h.repo_roots()  # the forge table its references are read against (TD-2428)
         elif key.startswith("ledger:"):
-            kind, fleet = "ledger", []
-            with contextlib.suppress(HTTPException):
-                fleet = await call("list")
-            rows = (r for g in (await h.ledger_view(fleet)).get("groups") or () for r in g.get("rows") or ())
+            kind = "ledger"
+            rows = (r for g in (await h.ledger_view(None)).get("groups") or () for r in g.get("rows") or ())
             e = next((r for r in rows if r.get("row_id") == key), None)
             await h.repo_roots()
         elif key:
             # a mail item drawn whole on a card folds its *context* (`card:<id>`, §4.5 screen 12 *An item's shape*)
             kind, mid = ("card", key.removeprefix("card:")) if key.startswith("card:") else ("mail", key)
-            got = await call("inbox", id=PERSON)
+
+            async def records() -> list[dict[str, Any]]:
+                with contextlib.suppress(HTTPException):
+                    return await call("list")
+                return []
+
+            # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
+            got, fleet, roots = await asyncio.gather(call("inbox", id=PERSON), records(), h.repo_roots())
             # a row the person handed to a seat is the seat's entry, carried as `handed` (§4.10 *A look*)
             e = next((x for x in [*(got.get("entries") or ()), *(got.get("handed") or ())] if x.get("id") == mid), None)
-            fleet = []
             if e is not None:
-                with contextlib.suppress(HTTPException):
-                    fleet = await call("list")
-                text_repos([e], fleet, await h.repo_roots())
+                text_repos([e], fleet, roots)
             if e is not None and (e.get("passed_up") or e.get("routed")):
                 # its *context* names the asker and the passer by the names they are known by, as the card does
                 names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
@@ -8340,6 +8388,41 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             html = templates.get_template("fold_body.html").render(kind=kind, e=e, origin=page_origin(request))
         return HTMLResponse(html)
 
+    def read_only_entry(
+        e: dict[str, Any], th: Mapping[str, Any], names: Mapping, records: Mapping, now: datetime
+    ) -> dict:
+        """The head of an entry no row holds: *<sender> → <addressee>*, its pull request's link, and its close."""
+
+        def known(sid: Any) -> str:
+            return "you" if sid == "person" else str(names.get(sid) or sid)
+
+        e["from_name"] = known(e.get("from"))
+        e["to_name"] = ", ".join(known(x) for x in th.get("to") or ())
+        if isinstance(e.get("pr"), int):
+            sender = records.get(e.get("from")) or {}
+            e["pr_url"] = reviewmod.pr_url(sender.get("repo") or sender.get("dir"), e["pr"])
+        # `closed_by` is the answering reply's id, and no message id is written for the person: name its sender
+        reply = next((t for t in th.get("entries") or () if t.get("id") == e.get("closed_by")), None)
+        e["close_words"] = mail.closed_words(e, sent=True, replier=known(reply.get("from")) if reply else "")
+        if e["close_words"]:
+            e["close_age"] = _age(e.get("closed_at") or e.get("expired_at"), now)
+        return e
+
+    def read_only_line(th: Mapping[str, Any]) -> str:
+        """The first of §4.5 screen 6 *The message page*'s lines that fits an entry no row of the page holds."""
+        e = th["entry"]
+        if e.get("from") == "person":
+            return "from you — nothing to answer here"
+        if th.get("held_by") == "person":  # the outcome note, which `inbox_sections` puts in no section
+            return "addressed to you — listed under the question it reports on; nothing to answer here"
+        if th.get("held_by") == "archive":
+            at = instant(e.get("archived_at"))
+            since = f" since {at.astimezone().date().isoformat()}" if at else ""
+            return f"addressed to you — in the archive{since}; nothing to answer here"
+        if "person" in (th.get("to") or ()):
+            return "addressed to you — no longer in your inbox; nothing to answer here"
+        return "between sessions — not addressed to you, nothing to answer here"
+
     @app.get("/inbox/{mid}", response_class=HTMLResponse)
     async def inbox_entry_page(request: Request, mid: str):
         """design §4.5 screen 6 *The message page*, §4.5a **Inbox message page** (TD-129, built by
@@ -8347,8 +8430,10 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         list has it in, so its controls, RPCs and confirms are the list's, with *details* open —
         then its thread from the person-only `thread` read, oldest first, none of it a control.
         **Back** returns to the list the page was opened from (`back`, the list's query) at this
-        row. An entry the person inbox no longer holds reads *gone*; a refusal (another host's id,
-        §4.4a) reads in the host agent's words. Reading marks nothing (§4.10)."""
+        row. An entry no row of the page holds is drawn read-only from the copy `thread` found, with
+        the line that says why nothing is to answer (TD-2430); one the home holds nowhere reads
+        *gone*; a refusal (another host's id, §4.4a) reads in the host agent's words. Reading marks
+        nothing (§4.10)."""
         repos_omit(REPOS_OMIT_INBOX)
         back = str(request.query_params.get("back") or "")
         # Back returns to the list the row is drawn in (§4.5 screen 6 *Where a row is drawn*, TD-771): the
@@ -8378,6 +8463,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "thread": [],
             "pruned": False,
             "gone": "",
+            "readonly": "",  # the line under an entry no row holds, which has no answer part
         }
         unreachable = f"{host_name()}: host agent unreachable — no mail can be read until it is back"
 
@@ -8423,44 +8509,59 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     roots=await h.repo_roots(),
                 )
             )
+        th = None
         if ctx["entry"] is None:
-            ctx["gone"] = f"gone: {mid} is no longer in the person inbox — pruned by retention, or dismissed"
-            if "@" in mid:  # another host's entry (§4.4a): the host agent says why in its own words
-                try:
-                    await call("thread", msg=mid)
-                except HTTPException as err:
-                    ctx["gone"] = str(err.detail)
-            return templates.TemplateResponse(request, "inbox_entry.html", ctx)
-        if ctx["entry"].get("handed_row"):
-            # a handed entry's one copy is its holder's, and `thread` reads the person inbox alone:
-            # its thread here is the person inbox's entries on its root — the seat's questions and
-            # the person's answers to them (§4.10 *An entry handed to a seat*)
+            # no row holds it: the copy `thread` finds, read-only (§4.5 screen 6 *An entry no row of the page holds*)
+            gone = f"gone — nothing holds {mid}: it was dismissed or pruned, or the id is mistyped"
+            try:
+                th = await call("thread", msg=mid)
+            except HTTPException as err:
+                if err.status_code == 503:
+                    ctx["gone"] = unreachable
+                else:  # an `@<host>` id (§4.4a) is refused in the host agent's own words
+                    words = str(err.detail)
+                    ctx["gone"] = gone if "nothing holds" in words else words
+                return templates.TemplateResponse(request, "inbox_entry.html", ctx)
+            if not th.get("entry"):  # an `@<host>` id the person inbox holds, or an older host agent's reply
+                ctx["gone"] = gone
+                return templates.TemplateResponse(request, "inbox_entry.html", ctx)
+        elif ctx["entry"].get("handed_row"):
+            # a handed entry's one copy is its holder's, and its thread here is the person inbox's
+            # entries on its root — the seat's questions and the person's answers to them (§4.10 *An
+            # entry handed to a seat*)
             th = {"entries": [e for e in got["entries"] if e.get("root") == mid], "pruned": False}
         else:
-            th = None
-        try:
-            th = th or await call("thread", msg=mid)
-        except HTTPException as err:
-            # an older host agent has no `thread`: the entry still reads whole, the thread says why
-            ctx["thread_error"] = str(err.detail)
-            th = {"entries": [], "pruned": False}
+            try:
+                th = await call("thread", msg=mid)
+            except HTTPException as err:
+                # an older host agent has no `thread`: the entry still reads whole, the thread says why
+                ctx["thread_error"] = str(err.detail)
+                th = {"entries": [], "pruned": False}
         # a thread reaches senders the person inbox never heard from (a techlead's reply to its asker)
         fleet = await call("list") if fleet is None else fleet
-        # the entry's repo is stamped already (the kept part, or `inbox_sections` above); its thread's here (TD-2428)
-        text_repos(th.get("entries") or (), fleet, await h.repo_roots())
+        # a row's entry's repo is stamped already (the kept part, or `inbox_sections` above); the thread's, and a
+        # read-only copy's, here (TD-2428)
+        read_only = ctx["entry"] is None
+        copies = [th["entry"]] if read_only else []
+        text_repos([*(th.get("entries") or ()), *copies], fleet, await h.repo_roots())
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
-        cwds = {o.get("id"): str(o.get("cwd") or "") for o in fleet}
-        ctx["thread"] = [
-            {
+        records = {o.get("id"): o for o in fleet}
+        now = datetime.now(UTC)
+
+        def drawn(t: Mapping[str, Any]) -> dict[str, Any]:
+            sender = records.get(t.get("from")) or {}
+            return {
                 **t,
                 "from_name": "person" if t.get("from") == "person" else names.get(t.get("from")) or t.get("from"),
                 "from_open": t.get("from") if t.get("from") in names else "",  # its paths' context (TD-1108)
-                "from_cwd": cwds.get(t.get("from")) or "",  # …and its asker's key (§4.6, TD-1988)
-                "age": _age(t.get("at"), datetime.now(UTC)),
+                "from_cwd": str(sender.get("cwd") or ""),  # …and its asker's key (§4.6, TD-1988)
+                "age": _age(t.get("at"), now),
             }
-            for t in th.get("entries") or ()
-            if t.get("id") != mid
-        ]
+
+        if read_only:
+            ctx["entry"] = read_only_entry(drawn(th["entry"]), th, names, records, now)
+            ctx["readonly"] = read_only_line(th)
+        ctx["thread"] = [drawn(t) for t in th.get("entries") or () if t.get("id") != mid]
         ctx["pruned"] = bool(th.get("pruned"))
         return templates.TemplateResponse(request, "inbox_entry.html", ctx)
 
@@ -8925,6 +9026,14 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 raise HTTPException(400, "killed_dismiss names the incident's key")
             got = await call("killed_dismiss", key=key)
             return JSONResponse({"ok": True, **got})
+        if action in ("notice_offer", "notice_dismiss"):
+            # design §4.5a **Queue card, Inbox row: a notice** (TD-3599): the person's own, on the record alone
+            root, key = str(body.get("root") or "").strip(), str(body.get("key") or "").strip()
+            if not root or not key:
+                raise HTTPException(400, f"{action} names the notice's repo and key")
+            more = {"reason": str(body.get("reason") or "")} if action == "notice_dismiss" else {}
+            got = await call(action, root=root, key=key, **more, **_press_args(body))
+            return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "pr_hand":
             # design §4.5a **Inbox row: another login's PR** (§4.4, TD-3151): **Hand over**, the person's own, gives the
             # PR to the sessions at the head the row was drawn from; a refusal comes back in the agent's words

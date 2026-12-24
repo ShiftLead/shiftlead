@@ -252,9 +252,9 @@ is agent code and needs no grant; a session doing the same work does.
      says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *designed, not built*, TD-3636); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
      2 h* as an ending (§4.5 row 5 (b)) and the Inbox lists it under *Needs you* (§4.5a **Inbox
-     row: restart**). The host agent writes no board line, with two exceptions, the plain line that tells the person an
-     audit's run ended as `other` (§4.9c *Audits start on a clock*, TD-1954) and the one that brings a job to the person (§4.9d *How each one runs*, TD-1976) (§4.4's write-back acts at a person's
-     press and never on a session's behalf); the Inbox row is the person's channel, and a manager
+     row: restart**). The host agent writes no board line of its own (§4.4's write-back acts at a person's
+     press and never on a session's behalf); an audit's run that ends as `other` and a job that comes to the person
+     are each a notice read from its record (§4.4b, TD-3599). The Inbox row is the person's channel, and a manager
      reads the field.
   2. **Wanted restart.** A supervised member carrying `restart_wanted` (§4.9a) that is `idle`, or
      `exited` by a natural exit (`pane` true) — a kill or a Close, a person's or the stop time's,
@@ -1122,7 +1122,7 @@ is agent code and needs no grant; a session doing the same work does.
        the whole start waiting for a tick the links are up; one with a member to replay live whose adapter its host does
        not have (§4.3, TD-3443) as `adapter` with the `adapter` and the `host`, waiting in the same way, and one with a
        member to replay live on a tool that needs the person's OK (§4.3 *Unattended work needs a usage reading and a
-       limit*; TD-3522, *designed, not built*, TD-3612) as `ok` with the same two; one with a record to replay live on this home while
+       limit*; TD-3522) as `ok` with the same two; one with a record to replay live on this home while
        the tmux server is not the unit's (§4.1, TD-2514) is held as `tmux`, asked before `work_started` is
        written, so the start it could not make counts toward no `WORK_STARTS_DAY` and is made on the tick
        the unit's server answers. The row is drawn from `held`.
@@ -1914,9 +1914,9 @@ is agent code and needs no grant; a session doing the same work does.
          So a move starts the wait again by the record's own row, and an offer, which writes neither a row nor
          `entered_at`, by the claim the home takes for the new holder: one offered a pull request that sat for hours
          has its whole wait to begin. The person's answer starts it again whatever it writes on the record: *Try the
-         merge again* sets `merging` with no row, and a job whose board line the person closed only stops waiting,
-         and each has a whole wait from the tick that reads it waiting on the person no longer. No release is kept
-         and no holder marker, which is what TD-1470's rounds kept finding edges in: a session outside a flow that
+         merge again* sets `merging` with no row, and **Offer it again** on a job's notice (§4.4b) clears its wait with
+         none, and each has a whole wait from the tick that reads it waiting on the person no longer. No release is
+         kept and no holder marker, which is what TD-1470's rounds kept finding edges in: a session outside a flow that
          lets go starts no clock, and a pull request untouched for longer than its wait reads stuck the tick its
          last holder lets go, on purpose, since nothing has moved on it for that long. An idle holder's figure is
          that open time, as an order's is its `stuck_open` `at`; an idle session it only waits behind gives its own
@@ -3333,6 +3333,15 @@ is agent code and needs no grant; a session doing the same work does.
     *failed* for anything else, a `-x` run's interrupted exit included (TD-3751). An audit's measure, a third holder,
     takes its slot inside the host agent, which is not the suite, so it passes a line of its own that it never begins
     and leaves none.
+  - **Another machine's slots** (agent-cadence's TD-401). Where the machine's `cadence.toml` names `[[suite-workers]]`,
+    a `precheck.py` run that takes a slot, of a repo in the worker's `repos` and never of a fork's head, takes a free
+    slot of one, a file `worker-<host>-<k>` in the same directory, before one of the host's
+    own, and runs the repo's command there over ssh; the verdict is recorded from here. N does not count such a run.
+    One that ends with no verdict (the worker cannot be reached, or met its memory cap) starts again here in its old
+    place in the line; one ended at `CADENCE_SUITE_MAX` does not. A run passes over a worker that an earlier waiter
+    still asks for. This holds for the home's prechecks as for a session's; a pytest run by hand never goes to
+    one. The Settings page and `ao doctor` name the host's own holders alone; `suite_worker.py status` names a
+    worker's.
   - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
     smaller of *half the memory limit over 3 GB* (`SUITE_GB`) and *the cores over 4*, rounded down, never below one.
     The limits are the sessions' unit's (`/sys/fs/cgroup/system.slice/shiftlead-tmux.service/`: `memory.max`, and
@@ -3382,8 +3391,8 @@ is agent code and needs no grant; a session doing the same work does.
       tree's `take()` has that argument (a pin older than TD-328 takes it unmarked, as before).
     A run by hand in the person's own shell sets nothing and is a person's.
   - **The home's runs.** `PRECHECK_BOUND` on a main precheck and a sync precheck (`promote.precheck_on_main` and
-    `promote.precheck_pr_bound`) counts from the `since` of the slot whose pid or session id is the one in the run's
-    file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo
+    `promote.precheck_pr_bound`) counts from the `since` of the slot, the host's or a worker's, whose pid or
+    session id is the one in the run's file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo
     whose pin has no slots). A run is *waiting* only while a live `wait-<pid>` file names its pid or session id, and
     is ended after 60 minutes of it: the kill is *waited 60 minutes for a suite slot*, counts as no failure, and drops
     the run's file, so the run is started again, since a main run that ended and recorded nothing is never run again
@@ -3860,8 +3869,8 @@ teams:
   down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
   TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
   have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
-  TD-3522, *designed, not built*, TD-3612): nothing is written until it is. The held reset
-  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter` or, with TD-3612, `ok`; an older record's `true` reads as
+  TD-3522): nothing is written until it is. The held reset
+  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter` or `ok` (with `adapter`, the tool waited for); an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
   reset counts as fired. One with no launch
@@ -3959,7 +3968,7 @@ teams:
   (a running session never moves back up, §4.9e *A session moves down the list*). The sorter is neither moved nor
   paused: it is closed, and filled afresh on the next usable login (§4.9f; *designed, not built*, TD-3636).
 
-  **A tool with no usage reading** (TD-3522, *designed, not built*, TD-3612) gives the gate no number for a
+  **A tool with no usage reading** (TD-3522) gives the gate no number for a
   subscription, so the gate never pauses a session on one; a metered login is still paused at its amount, where it has
   one. That is why no session runs unattended on such a tool until the person allows it (§4.3 *Unattended work needs a
   usage reading and a limit*); once allowed, a session on a subscription runs

@@ -85,7 +85,8 @@ async def test_the_tools_read_fills_each_accounts_gauges_afresh_and_never_writes
     agent._usage_acct["claude-code:paul"]["windows"] = [{"label": "week", "pct": 30}]
     assert (await agent.rpc_tools())["tools"][0]["accounts"][0]["gauges"]["windows"][0]["pct"] == 30.0  # afresh
     agent._tools_kept = {"switched": False, "tools": [{"accounts": []}]}
-    assert await agent.rpc_tools() == agent._tools_kept  # not switched: nothing to fill
+    got = await agent.rpc_tools()  # not switched: nothing to fill but `unattended`, filled at every read (§4.2b)
+    assert got == {"switched": False, "tools": [{"accounts": [], "unattended": None}]}
 
 
 async def test_a_login_signed_in_whose_account_is_at_a_cap_is_limited_till_its_reset_and_a_metered_one_never(agent):

@@ -64,18 +64,6 @@ def a_run(store: StageStore, made: list[str], **over: Any) -> dict[str, Any]:
     return stage_job_tick.run(store, reach(made), **{**args, **over})
 
 
-def test_the_open_lines_are_read_by_their_eight_hex_digits_and_an_unread_board_is_none():
-    boards = {"boards": [{"items": [{"key": "board:1a2b3c4d"}, {"key": "TD-9"}, "junk"]}]}
-    assert stage_job_tick.lines_open(boards) == {"1a2b3c4d"}
-    assert stage_job_tick.lines_open({"error": "x"}) is None and stage_job_tick.lines_open(None) is None
-
-
-def test_the_homes_line_names_the_seat_the_work_order_and_the_reason():
-    record = stage_job.new_job("unheld-pull-requests", 4, "t", "x")
-    text = stage_job_tick.line_text(record, "two job sessions in a row were lost")
-    assert "pull requests nobody holds" in text and "pr:4" in text and "were lost" in text and "\n" not in text
-
-
 def test_each_seat_offers_its_oldest_object(store):
     started: list[str] = []
     got = a_run(store, started)
@@ -118,22 +106,9 @@ def test_unread_records_run_neither_seat(store, monkeypatch):
     assert a_run(store, []) == dict.fromkeys(stage_job.SEATS)
 
 
-def test_the_reach_writes_and_closes_the_homes_line(monkeypatch, tmp_path):
-    calls: list[tuple] = []
-    monkeypatch.setattr(
-        stage_job_tick.board, "add", lambda root, text, due: calls.append(("add", due)) or {"key": "board:0000beef"}
-    )
-    monkeypatch.setattr(
-        stage_job_tick.board, "write_back", lambda root, line, text, action, **kw: calls.append((action, kw["key"]))
-    )
-    r = stage_job_tick.reach_for(
-        lambda *a, **k: None, lambda: None, tmp_path, "r", local="h", hosts={}, docs={}, today=lambda: "2026-11-25"
-    )
-    record = stage_job.new_job("board-answers", "1a2b3c4d", "t", "x")
-    assert r.line(record, "why") == "0000beef"
-    r.close_line("0000beef")
-    assert calls == [("add", "2026-11-25"), ("done", "board:0000beef")]
-    assert r.start(record, None) is None  # no org read: nothing starts
+def test_the_reach_starts_nothing_with_no_org_read(tmp_path):
+    r = stage_job_tick.reach_for(lambda *a, **k: None, lambda: None, tmp_path, "r", local="h", hosts={}, docs={})
+    assert r.start(stage_job.new_job("board-answers", "1a2b3c4d", "t", "x"), None) is None
 
 
 def test_the_reach_starts_a_review_stages_session_where_the_record_stands_at_one(monkeypatch, tmp_path):
@@ -355,7 +330,7 @@ def test_a_line_with_nothing_in_its_way_has_not_been_started():
 @pytest.mark.parametrize(
     ("over", "expected"),
     [
-        ({"waits": "person", "person_line": "aaaa0001"}, {"why": "person"}),
+        ({"waits": "person"}, {"why": "person"}),
         ({"waits": "merging"}, {"why": "merging"}),
         ({"holder": "ao-x@node"}, {"why": "held", "holder": "ao-x@node"}),
         ({"closed_at": "2026-11-25T00:00:00Z"}, {"why": "next"}),

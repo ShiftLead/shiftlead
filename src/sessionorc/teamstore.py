@@ -423,6 +423,7 @@ def login_rows(
     out: dict[str, dict[str, Any]] = {}
     for card in read.get("tools") or ():
         by_key = {str(a.get("key")): a for a in card.get("accounts") or ()}
+        needs_ok = _needs_ok(card, read.get("host"))
         for lg in card.get("logins") or ():
             account = lg.get("account")
             held = by_key.get(str(account)) or {}
@@ -434,6 +435,7 @@ def login_rows(
                 "pin": lg.get("pin"),
                 "version": lg.get("version"),
                 "host": read.get("host"),
+                "needs_ok": needs_ok,
                 "asks": asks(str(card.get("adapter")), (lg.get("settings") or {}).get("unattended_args")),
                 "models": list((held.get("models") or {}).get("families") or ()),
                 "models_unread": bool(account)
@@ -448,6 +450,16 @@ def login_rows(
                 ),
             }
     return out
+
+
+def _needs_ok(card: Mapping[str, Any], host: Any) -> list[str]:
+    """What the tool of a `tools` card lacks on `host`, the read's own, and the person has not allowed (§4.3 *Unattended
+    work needs a usage reading and a limit*): a node's login is judged by what the node's own adapter lacks."""
+    said = card.get("unattended")
+    if not isinstance(said, Mapping):
+        return []
+    lacks = [k for k, at in (said.get("lacks") or {}).items() if host in (at or ())]
+    return adapters.unallowed(str(card.get("adapter")), lacks, {"unattended_ok": {card.get("adapter"): said.get("ok")}})
 
 
 def asks(tool: str, args: Any) -> bool:
@@ -466,6 +478,8 @@ def asks(tool: str, args: Any) -> bool:
 
 def offers(row: Mapping[str, Any], model: str) -> bool:
     """Whether a login offers a model family: its account's `models`, narrowed by its `pin` (§4.9d)."""
+    if row.get("needs_ok"):
+        return False  # its tool needs the person's OK (§4.3): it offers no model to a pick
     families = row.get("models") or ()
     pin = row.get("pin")
     return model in families and (not pin or pin == model)
@@ -495,6 +509,9 @@ def reasons(order: Iterable[str], rows: Mapping[str, Mapping[str, Any]]) -> dict
     for lk in order:
         row = rows.get(lk) or {}
         account = row.get("account")
+        if row.get("needs_ok"):
+            out[lk] = "needs your OK on Tools"  # it bars no login that shares its account (§4.9d)
+            continue
         why = unusable(row)
         if why is None and account in barred:
             why = "shares an account with an unusable login above it"
@@ -737,7 +754,8 @@ def next_login(
     listed = list(order)
     if current not in listed:
         return None
-    why = reasons(listed, rows)
+    # an OK withdrawn neither moves nor stops a session already running (§4.3): the current login is read without it
+    why = reasons(listed, {**rows, current: {**rows.get(current, {}), "needs_ok": []}})
     if why.get(current) is None:
         return None
     for lk in listed[listed.index(current) + 1 :]:

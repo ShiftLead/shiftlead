@@ -16,7 +16,7 @@ runs (`<tool>.run.json`), and a measure first ends a run an earlier host agent l
 
 A tool that cannot answer (its command fails or outlasts its timeout, its report does not parse or lists no lines,
 none of its names resolves, a file two tools match, a changed file no tool takes while `unlisted` is `ask`) ends the
-run `other` before any session starts, with the home's one board line (`stage_audit_end.other_line`). Every write
+run `other` before any session starts, with its notice on its record (`stage_audit_end.end_other`, §4.4b). Every write
 first reads the record again and writes only where it is still this measure (`stage_audit.same_measure`): one begun
 again meanwhile is the newer measure's.
 """
@@ -66,7 +66,7 @@ class MeasureReach:
     tool with the held slot's `env()` in its environment, so a suite it starts is nested and takes no second slot
     (agent-cadence's `CADENCE_SUITE_SLOT`), raising `coverage.Unanswered` where its command fails or outlasts its
     timeout; `other(run, reason)` ends the run `other`
-    with the home's board line (where the record is still `run`'s measure)."""
+    with the person's notice (where the record is still `run`'s measure)."""
 
     take_slot: Callable[[str], Any]
     files_at: Callable[[str], list[str]]
