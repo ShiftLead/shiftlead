@@ -2,22 +2,29 @@
  "id": "TD-3608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3608",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3608",
  "pr": 6767,
- "entered_at": "2026-12-24T04:45:06Z",
+ "entered_at": "2026-12-24T04:48:53Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "32f76ee0fc6ac4cdf472d9d9433aa1412dc6d363",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:45:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 32f76ee0f. One finding must be fixed; four are minor. 1. build-changing: on a GitLab repo the landing's table is wrong (\u00a74.10 \"The home ends it, on its tick\"; TD-3813). A GitLab origin's reading is its open merge requests alone: `recent` is not read (\u00a74.4 Repo facts; `reports._gitlab_reading` returns rows with state \"open\" only). So a merged and a closed-unmerged MR are both \"in neither list\" and read `gone`: `closed` can never happen and the asker is never told. That contradicts the same paragraph, the \u00a74.4 bullet (\"its asker hears from the home if the PR is closed unmerged\") and the synopsis (\"If the pull request is closed without merging, the asker is told\"). The `left` hand-over also reaches nobody there: the GitLab reading marks no `filing` PR, so there is no filing order. Say what a forge whose reading has no `recent` does (read the MR's state, or hold the state and say the note and hand-over are GitHub's alone), add its test to TD-3813, and make the synopsis match. 2. minor: \u00a74.7 says a home that predates `--entry` \"refuses the call for having no words\". `_entry_request` checks the type first, so with no `type` sent it refuses with \"an entry is debt or feature, not ''\". TD-3814 should key on `entries` in `ignored`. 3. minor: \u00a74.7 `ao wait --for` on an older home: `ignored` arrives only with the reply, and that home runs an ordinary wait, which for an attended session with no members returns only at the timeout, a day by default. Exit 5 naming the older host comes a day late. 4. minor: `--filed` on an older home is dropped: the reply closes the request with no landing and the seat is not told it holds nothing. The design gives this case for `--entry` and `--for` but not for `--filed`. 5. minor: \u00a74.10 says an `exited` or `closed` seat with an open landing is filled. Not so for an extra seat: the cause pass never fills one and the mover moves unread mail alone (\u00a76 rule 3 \"An extra seat\"). Its entry waits for the filing order, and nobody refills it.",
+   "by": "ao-shiftlead-first-read-td-3608",
+   "to": "design",
+   "head": "32f76ee0fc6ac4cdf472d9d9433aa1412dc6d363",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:46:12Z",
+    "ended": "2026-12-24T04:48:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 790147,
+      "cache_write": 128295,
+      "input": 18,
+      "output": 10414,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6964
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:48:53Z"
   }
  ],
  "intent": null,
