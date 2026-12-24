@@ -1,0 +1,47 @@
+# What a type checker finds in this code, and what it costs (2026-12-24)
+
+**Status:** a measurement, for TD-3470, over main at a2e2c744a.
+
+**The answer.** basedpyright 1.40.2 at its basic level reports 3,870 errors in `src`. One shared base for the host agent's
+partial classes takes that to 1,012, and none of the base's kind is left. One small helper then takes the reports of a value
+that may be `None` from 509 to 234.
+
+**How it was run.** A clone, with `pdm sync -G ui -G dev` in it, vendored code left out, Python 3.12 and Linux named in the
+config, four threads. Each step below was made by a script in the clone and is no part of this repo.
+
+| step | errors | of a value that may be `None` |
+|---|---|---|
+| as it stands | 3,870 | 496 |
+| with the shared base | 1,012 | 509 |
+| and with every `type: ignore` taken out | 978 | 523 |
+| with the shared base and the helper, the ignores left in | 707 | 234 |
+
+- **The shared base.** 2,974 of the errors were on 437 names that one partial class reads and another, or `HostAgent`, holds: 256
+  methods and 181 values. With those names in one base, none of the 2,974 was left, and errors the checker could not see before
+  appeared in small numbers. Taking the ignores out showed 15 names more.
+- **A method can be named there without its signature.** `_walk = TickMixin._walk`, under `TYPE_CHECKING`, gives a caller in
+  another class the method's real arguments and result, and a wrong argument is an error there. It was tried on a
+  plain, a static and an async method and on a property.
+- **The ignores.** `src` has 134 `type: ignore` comments, none read by any tool so far. With the shared base 87 excuse nothing.
+- **The helper.** 130 places read a value twice: `x.get("k") if isinstance(x.get("k"), dict) else {}`. The checker cannot know
+  that the second read gives what the first did, so the result may be `None` to it, and each later use is an error.
+- **What is left of `None`** is 59 in `agent_mail.py`, 21 in `ui/app.py`, 20 in `agent_tick.py`, 76 in the rest of `sessionorc`
+  and 58 in the rest of `shiftlead`. 58 of the mail's are in `_msg`, nearly all because one name, `entry`, is used for two things.
+
+**A sample of 22 `None` reports and 16 others** was read with only the few lines above each. None was plainly a fault: most are the double
+read, one name used twice, or a value set under one condition and used under another that means the same.
+
+**`tests`** would add 5,890 more reports in 826 files, 2,419 of them a test's stand-in passed as the real thing and 2,518 a
+value that may be `None`.
+
+**The time**, on a machine of 24 cores with a load of about 50: 67 to 87 s for `src`, about 175 s of processor time.
+agent-cadence's trial had 32 s at a load of 23. `tests` alone took 113 s with six threads. A full precheck here takes
+13.3 minutes at the median and 20.1 at the 90th percentile (`suite_slot.py usage`, 115 runs). mypy 2.5.0 took 39 s of processor time and
+reported 4,351.
+
+**What the tool's exit says**, run with `--baselinemode=lock` and no `--outputjson`: 0 when the errors are the recorded ones, moved
+lines included; 1 on a new one; 3 when a recorded one is gone, or the config holds a name it does not know. In `auto` it
+takes the gone ones out of the record and never adds one. A file that was renamed or split loses its record, since the
+record is by file.
+
+**The install** is 275 MB, 202 of them its own copy of Node.

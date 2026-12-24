@@ -3595,6 +3595,51 @@ is agent code and needs no grant; a session doing the same work does.
   Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are
   divided** (they are two of the four files of `src` that change most, and would go on growing); **a list of today's figures in a file of its own** (every slice and every move would
   conflict in it, where a mark is beside its function).
+  **This repo's types are checked before every code merge** (TD-3470; *designed, not built*, TD-3891 to TD-3898). It is a rule of shiftlead's own code.
+  Nearly every function in `src` says its types; a checker holds the code to them, and fails on an error that is new
+  ([the figures](../decisions/2026-12-24-what-a-type-checker-finds.md)).
+  - **The tool is basedpyright at its basic level**, agent-cadence's choice (agent-cadence#TD-317), at one exact version in the `dev` group.
+    `pyrightconfig.json` at the root holds its settings: `src` less the vendored code, `basic`, Python 3.12, Linux, `reportIgnoreCommentWithoutRule` and
+    `reportUnnecessaryTypeIgnoreComment` as errors, and the record's path, `docs/lint-types.json`. The file and the record are where
+    agent-cadence's own script will look for them, so moving to that script changes a command and neither file (TD-3898).
+  - **What the host agent's partial classes share is declared once**, in `HostShared` (`sessionorc/agent_shared.py`), which every one of them takes as its base (TD-3891). It holds
+    each name that one of them reads and another, or `HostAgent`, holds:
+    - *a value* is an annotation alone (`_archived: dict[str, list[dict[str, Any]]]`). `HostAgent.__init__`, or the class that makes it, still sets it, with no second annotation. A name that only its own class reads
+      stays out.
+    - *a method* is named by where it is, `_walk = TickMixin._walk`, under `TYPE_CHECKING`, so its signature is written once, in its own class, and a call with a wrong argument is an
+      error in every other.
+    - Nothing in it exists when the program runs, so nothing that runs changes. `tests/test_host_shared.py` holds that, and that a `HostAgent` the suite makes has every value named
+      there: the checker believes the annotation, and would not say that nothing sets it.
+  - **Today's errors are recorded and a new one fails** (TD-3892). `pdm run types` is the check (`--baselinemode=lock`): it fails on an error that is not in the record, and on a recorded one that
+    is gone, so what is cured stays cured. `pdm run types-shrink` takes the gone ones out and can add none. The record keeps an error by its file, rule and columns, not its line, so code that moves within a file
+    keeps its record, and an edited line may have to be cured.
+  - **The record grows only where code moved to another file**, as a slice of a divided file does (§4.4 *How a slice lands*). That pull request runs
+    `pdm run basedpyright --writebaseline`, and its body gives the count for each rule before and after: none is higher. No test sees a record grown to pass a new error, so
+    `docs/briefs/reviewer.md` lists it as a finding, until agent-cadence's script checks it (TD-3898).
+  - **A conflict in the record** is resolved by taking main's copy and running `pdm run types-shrink`, never by hand. Two pull requests that each pass can together leave
+    a new or a gone error on main, which the precheck on main finds, as it finds a test's.
+  - **Where it runs**: in `docs/cadence.toml`'s `precheck`, after `pdm run lint` and before the suite, and in `ci.yml` in the same place. A documents-only pull request's narrower command
+    leaves it out, since no document changes what it reads. It is not in `pdm run lint`, which is quick and is run at every commit.
+  - **What it costs** is 30 to 90 s of a precheck whose median is 13 minutes, so no cache and no partial run is made. If its median passes two minutes it runs beside the suite in
+    the same command. Checking only the changed files is not an answer at any cost: a changed signature's errors are in the files that call it.
+  - **An ignore names its rule and says why**: `# pyright: ignore[<rule>]  # <reason>`, for a limit of the checker alone. The 134 old `type: ignore` comments go when the check is
+    turned on; what they hid is recorded like the rest.
+  - **The values that may be `None` are all read** (TD-3893 to TD-3897), and each ends as one of these, never as an ignore, a `cast` or an `Any`:
+    - *it can be `None` there*: a fault. A test that fails without the cure comes first, then the cure.
+    - *it was read twice*: `x.get("k") if isinstance(x.get("k"), dict) else {}` is 130 of the places and the cause of over half the reports. Three helpers in `sessionorc/narrow.py`, `as_dict`, `as_mapping` and
+      `as_list`, take the value once and give it back, or an empty one (TD-3893). They change nothing that runs.
+    - *one name is used for two things*, or the type says `| None` where none is ever given: the name or the type is put right.
+    - *it is set under one condition and used under another that means the same*: the use tests the value itself, or the two are joined.
+    - *something elsewhere makes sure of it*: an `assert` whose message says what does. It is the last choice, since it stops the program where it is wrong.
+  - **The two largest files are read after they are divided**: what comes out of `ui/app.py` after TD-3688 (TD-3896), of `agent_tick.py` after TD-3697 (TD-3897).
+  - **The other recorded errors**, about 400, have no slices of their own. Those met in edited lines are cured there, and agent-cadence's clean-up takes the rest in pieces once its script
+    runs here.
+  - **`tests` is not checked.** It would add 5,890 reports, mostly a stand-in passed for the real thing and a value a test knows is there, and more than double the time. A test that is wrong about a type
+    fails when it runs, and a test runs every time; a line of `src` may wait months.
+
+  Rejected: **mypy** (quicker, and no record of old errors); **pyright itself** (no such record either); **a `__getattr__` in the shared base that answers any name** (it would silence the errors and let a misspelt
+  name through); **`self: HostAgent` on each method** (an error of its own on each of some 1,100 methods); **signatures copied into the base** (a second copy of 256, free to drift);
+  **waiting for agent-cadence's script** (it is held, behind two other builds, and the tool's own record does the work until then).
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
