@@ -18,7 +18,7 @@ from test_ui_page_bytes import WAITING, _app
 pytestmark = pytest.mark.integration
 
 SCRIPT = r"""
-import json, sys
+import json, sys, time
 from playwright.sync_api import sync_playwright
 
 url, out = sys.argv[1], {}
@@ -45,6 +45,11 @@ with sync_playwright() as p:
     ctx.route("**/api/**", api)
     pg = ctx.new_page()
     pg.clock.install()
+    # stopped, so a hold runs down only by run_for, never while a loaded machine is slow (TD-3849)
+    pg.clock.pause_at(time.time() + 60)
+    was = pg.evaluate("Date.now()")
+    pg.wait_for_timeout(50)
+    out["still"] = pg.evaluate("Date.now()") == was
     item = ".qcard.tkt .mailrow[data-msg]:has([data-act='answer'])"
 
     def load():
@@ -241,6 +246,7 @@ def got(served, browser_python):  # noqa: F811
 
 
 def test_a_held_answer_is_taken_back_sent_once_and_kept_where_it_fails(got):
+    assert got["still"] is True
     assert got["held"].startswith("Sending in 5s: ") and "Undo" in got["held"]
     assert got["focus"] is True and got["hidden"] == "true" and got["buttons"] is False
     assert got["last"] == got["redrawn"] == "1s"
@@ -266,7 +272,7 @@ def test_a_held_answer_is_taken_back_sent_once_and_kept_where_it_fails(got):
 # *Done when*. A control the seeded home draws none of (Go now, Done, Not right…) is put on a drawn row, as the
 # server draws it: what is under test is what the page does with the press.
 MORE = r"""
-import json, sys
+import json, sys, time
 from playwright.sync_api import sync_playwright
 
 url, out = sys.argv[1], {}
@@ -302,6 +308,11 @@ with sync_playwright() as p:
     ctx.route("**/card/**", api)
     pg = ctx.new_page()
     pg.clock.install()
+    # stopped, so a hold runs down only by run_for, never while a loaded machine is slow (TD-3849)
+    pg.clock.pause_at(time.time() + 60)
+    was = pg.evaluate("Date.now()")
+    pg.wait_for_timeout(50)
+    out["still"] = pg.evaluate("Date.now()") == was
     item = ".qcard.tkt .mailrow[data-msg]:has([data-act='answer'])"
 
     def load(wait=None, path="/queue"):
@@ -459,11 +470,11 @@ with sync_playwright() as p:
     # the card holds still under a held answer: a reading's new words wait, and are drawn once it is taken back
     card = lambda mid: f".qcard:has(.mailrow[data-msg='{mid}'])"
     for name, path in (("queue", "/queue"), ("card", None)):
-        load(wait=60)  # the clock also runs by itself: a hold of 5 s can end before Undo on a loaded machine (TD-3838)
+        load()
         clear()
         if path is None:
             href = "/card/" + pg.locator(card(out["held_on"])).first.get_attribute("data-card").replace("#", "%23")
-            load(wait=60, path=href)
+            load(path=href)
         mid, row = press()
         out["held_on"] = mid
         title = pg.locator(card(mid) + " .qhead .qtitle").first
@@ -504,6 +515,7 @@ def more(served, browser_python):  # noqa: F811
 
 def test_a_failed_answer_has_a_way_out_and_a_held_one_holds_its_card(more):
     got = more
+    assert got["still"] is True
     assert got["down"] == [[1, 1, False]] * 2 and "Shiftlead did not respond" in got["down_why"]
     assert "The home said no" in got["wrote_why"]
     assert got["wrote"] == [[0, 1, False]] * 2
@@ -725,6 +737,7 @@ def test_undo_takes_back_the_control_that_was_pressed(served, browser_python):  
     p = subprocess.run([browser_python, "-c", UNDO, served], capture_output=True, text=True, timeout=240)
     assert p.returncode == 0, p.stderr
     got = json.loads(p.stdout)
+    assert got["still"] is True
     assert "Stop it" in got["second"] and got["second_back"] == [0, 0]
     assert got["own"] == "wait a day" and got["own_held"] == [0, 0]
     assert got["plain"] == "not this week" and got["plain_sent"] == ["not this week", False]
