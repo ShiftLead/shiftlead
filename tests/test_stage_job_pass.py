@@ -60,13 +60,7 @@ class World:
             self.started.append(record["id"])
             return f"s-{len(self.started)}"
 
-        def line(record, reason):
-            self.lines.append((record["id"], reason))
-            return "aaaa0001"
-
-        return stage_job_make.JobReach(
-            start, lambda h, ref: self.claims.append((h, ref)), line, self.closed.append, self.ended.append
-        )
+        return stage_job_make.JobReach(start, lambda h, ref: self.claims.append((h, ref)), self.ended.append)
 
 
 def session(sid: str, *, state: str = "working", ref: str = "board:1a2b3c4d") -> Session:
@@ -110,14 +104,6 @@ def test_a_board_answers_own_pull_request_is_read_from_the_rows_and_a_missing_ro
     f = facts(live={"board-1a2b3c4d"}, rows=({"number": 7, "state": "closed"},))
     assert stage_job_pass.reading_on(record, "board-1a2b3c4d", f, seat_busy=False).own_pr == "closed"
     assert stage_job_pass.reading_on(record, "board-1a2b3c4d", facts(live={"board-1a2b3c4d"}), seat_busy=False) is None
-
-
-def test_the_homes_line_is_read_open_or_closed_and_unread_is_no_reading():
-    record = {**stage_job.new_job("board-answers", "1a2b3c4d", "t", "x"), "waits": "person", "person_line": "aaaa0001"}
-    key = "board-1a2b3c4d"
-    assert stage_job_pass.reading_on(record, key, facts(lines_open={"aaaa0001"}), seat_busy=False).person_line == "open"
-    assert stage_job_pass.reading_on(record, key, facts(lines_open=set()), seat_busy=False).person_line == "closed"
-    assert stage_job_pass.reading_on(record, key, facts(), seat_busy=False) is None
 
 
 def test_a_holder_on_a_node_not_read_is_no_reading_and_a_gone_one_reads_ended():
@@ -251,7 +237,7 @@ def test_a_jobs_second_loss_names_its_open_pull_request(store, state, named):
     rows = [{"number": 77, "state": state}]
     f = facts(live={"board-1a2b3c4d"}, rows=rows, sessions={"s-9": session("s-9", state="exited")})
     stage_job_pass.seat_pass(store, "board-answers", {}, f, w.reach())
-    ((_key, reason),) = w.lines
+    reason = store.job("board-1a2b3c4d")["person_reason"]
     assert reason == stage_job_make.LOST_TWICE + (". Its pull request #77 is open" if named else "")
 
 
@@ -304,7 +290,7 @@ def test_a_second_loss_to_the_person_starts_nothing_so_the_next_object_is_offere
     w = World()
     f = facts(live={"board-1a2b3c4d", "board-0000aaaa"}, sessions={"s-9": session("s-9", state="exited")})
     steps = stage_job_pass.seat_pass(store, "board-answers", {"board-0000aaaa": "2026-11-24"}, f, w.reach())
-    assert steps[0].act.case == "to-person" and w.lines == [("board-1a2b3c4d", stage_job_make.LOST_TWICE)]
+    assert steps[0].act.case == "to-person"
     assert w.started == ["board-0000aaaa"]
 
 
@@ -345,16 +331,15 @@ def test_a_lost_review_session_is_offered_again_then_the_second_loss_goes_to_the
     assert (r["holder"], r["offers"], r["stage"]) == ("s-1", 2, "review")
     f = facts(live={"board-1a2b3c4d"}, sessions={"s-1": session("s-1", state="exited")})
     steps = stage_job_pass.seat_pass(store, "board-answers", {}, f, w.reach())
-    assert steps[0].act.case == "to-person" and w.lines == [("board-1a2b3c4d", stage_job_make.LOST_TWICE)]
+    assert steps[0].act.case == "to-person"
     assert store.job("board-1a2b3c4d")["waits"] == "person" and w.started == ["board-1a2b3c4d"]
 
 
-def test_a_review_stage_cleared_of_the_person_is_offered_that_stages_session(store):
-    put(store, stage="review", waits="person", person_line="aaaa0001", offers=2)
+def test_a_review_stage_offered_again_by_the_person_is_offered_that_stages_session(store):
+    put(store, stage="review", waits="person", person_reason="why", offers=2)
+    store.put_job(stage_job.cleared(store.job("board-1a2b3c4d")), "offered again")
     w = World()
-    f = facts(live={"board-1a2b3c4d"}, lines_open=set())
-    steps = stage_job_pass.seat_pass(store, "board-answers", {}, f, w.reach())
-    assert steps[0].act.case == "person-cleared" and w.started == []
+    f = facts(live={"board-1a2b3c4d"})
     steps = stage_job_pass.seat_pass(store, "board-answers", {}, f, w.reach())
     assert steps[0].act.case == "review" and w.started == ["board-1a2b3c4d"]
     assert store.job("board-1a2b3c4d")["stage"] == "review"

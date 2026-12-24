@@ -76,13 +76,11 @@ def test_offer(record: dict[str, Any] | None, reading: JobReading, want: tuple[s
     ("record", "reading", "want"),
     [
         (held(), JobReading(live=False), "object-gone"),
-        (job(waits="person", person_line="cf5d2dfc"), JobReading(live=False), "object-gone"),
+        (job(waits="person"), JobReading(live=False), "object-gone"),
         (held(pr=12), JobReading(own_pr="closed"), "pr-closed"),
         (job(seat="unheld-pull-requests", obj=12, holder="x"), JobReading(own_pr="closed"), None),
         (job(waits="person", pr=12), JobReading(own_pr="closed"), None),
-        (job(waits="person", person_line="cf5d2dfc"), JobReading(person_line="closed"), "person-cleared"),
-        (job(waits="person", person_line="cf5d2dfc"), JobReading(person_line="open", **GO), None),
-        (job(waits="person", person_line="cf5d2dfc"), JobReading(**GO), None),
+        (job(waits="person"), JobReading(**GO), None),
         (job(), JobReading(team_started=False, first_started="ao-two", **GO), "team-moved"),
         (job(), JobReading(team_started=False, **GO), None),
         (held(), JobReading(team_started=False, first_started="ao-two"), None),
@@ -186,10 +184,20 @@ def test_writes() -> None:
     assert one["holder"] == "board-answers-1" and one["offers"] == 1
     assert offered(one, "board-answers-2", JobAct("offer-again", "lost"))["offers"] == 2
     assert offered(one, "board-answers-2", JobAct("offer-again", "stopped", counted=False))["offers"] == 1
-    waiting = to_person({**one, "offers": 2, "counts": {"review:changes-wanted": 1}}, "cf5d2dfc")
-    assert waiting["holder"] is None and waiting["waits"] == "person" and waiting["person_line"] == "cf5d2dfc"
+    waiting = to_person({**one, "offers": 2, "counts": {"review:changes-wanted": 1}}, "why")
+    assert (
+        waiting["holder"] is None
+        and waiting["waits"] == "person"
+        and (waiting["person_reason"], waiting["stops"]) == ("why", 1)
+    )
     fresh = cleared(waiting)
-    assert fresh["waits"] is None and fresh["person_line"] is None and fresh["offers"] == 0 and fresh["counts"] == {}
+    assert (
+        fresh["waits"] is None
+        and "person_reason" not in fresh
+        and fresh["stops"] == 1
+        and fresh["offers"] == 0
+        and fresh["counts"] == {}
+    )
     gone = moved({**one, "branch": "b", "pr": 7, "stage": "review", "counts": {"x": 1}}, "ao-two")
     assert gone["team"] == "ao-two" and gone["branch"] == "b" and gone["pr"] == 7
     assert gone["stage"] is None and gone["counts"] == {} and gone["offers"] == 0

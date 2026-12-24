@@ -57,7 +57,8 @@ def test_the_repo_page_unfolds_the_list_its_hash_names():
     # only a ledger row of this page (it carries its list), unfolded before it is scrolled to
     assert "box.contains(row)" in show and "row.dataset.list" in show
     assert show.index("unfold(row.dataset.list)") < show.index("row.scrollIntoView(")
-    assert show.index("fold.open = true") < show.index("row.scrollIntoView(")  # the board's no-lane fold (TD-903)
+    # the board's no-lane fold (TD-903), opened as a press opens it, so a re-read keeps it (TD-3488)
+    assert show.index('$("summary", fold).click();  // For you') < show.index("row.scrollIntoView(")
     # on the first draw, and when a link on the page itself changes the hash
     assert body.index("showHash();") < body.index("setInterval(reread")
     assert 'window.addEventListener("hashchange", showHash)' in body

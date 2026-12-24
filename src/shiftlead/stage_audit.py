@@ -48,7 +48,7 @@ AuditActName = Literal[
 ]
 QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again (§6 *Suites at once*'s bound)
 STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
-PERSON_KEYS = ("person_line", "person_reason", "repeats")  # the one open board line across repeats (TD-3040)
+PERSON_KEYS = ("person_reason", "person_since", "repeats", "dismissed")  # an `other`'s notice (§4.4b, TD-3040)
 LEASE_PREFIX = "audit:"
 FIX_PREFIX = "audit-fix/"  # a run's fix branch (§4.9c *An audit may fix the docs itself*, TD-3039)
 
@@ -289,18 +289,13 @@ def same_measure(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bo
     return bool(a) and bool(b) and all(a.get(k) == b.get(k) for k in keys)  # type: ignore[union-attr]
 
 
-def person_fields(
-    run: Mapping[str, Any], reason: str, line_open: bool | None
-) -> tuple[Literal["write", "repeat", "replace"], dict[str, Any]]:
-    """How an `other` of `reason` treats the record's open board line (§4.9c *A repeat adds no line*, TD-3040):
-    `repeat` where the line is open (or unread) and its reason is the same, counting itself in `repeats`; `replace`
-    where an open line's reason differs, which is closed and one written with its own reason, `repeats` at 0; `write`
-    where there is none open. The fields are the record's once the line is written (`person_line` the caller's)."""
-    line = run.get("person_line")
-    if line and line_open is not False and run.get("person_reason") == reason:
-        return "repeat", {"repeats": int(run.get("repeats") or 0) + 1}
-    fields = {"person_reason": reason, "repeats": 0}
-    return ("replace" if line and line_open is not False else "write"), fields
+def person_fields(run: Mapping[str, Any], reason: str, at: str) -> dict[str, Any]:
+    """What an `other` of `reason` keeps on the record for its notice (§4.4b, TD-3040, TD-3599): a repeat of the same
+    reason counts itself in `repeats` and keeps `person_since` and a Dismiss; another reason starts over, shown."""
+    if run.get("person_reason") == reason:
+        kept = {k: run[k] for k in PERSON_KEYS if k in run}
+        return {**kept, "repeats": int(run.get("repeats") or 0) + 1}
+    return {"person_reason": reason, "person_since": at, "repeats": 0}
 
 
 def started(
@@ -316,7 +311,7 @@ def started(
         out["handed"] = list(prior["handed"])
     if prior and prior.get(FILING_MERGE):  # a filing the gate still holds is the gate's until it ends (TD-3038)
         out.update({k: prior[k] for k in ("filing", "filing_head", FILING_MERGE) if k in prior})
-    if prior and prior.get("person_line"):  # one board line across repeats of one reason (TD-3040)
+    if prior and prior.get("person_reason"):  # its notice stands until a run ends another way (§4.4b)
         out.update({k: prior[k] for k in PERSON_KEYS if k in prior})
     return out
 
@@ -455,7 +450,6 @@ def finished(
     now: datetime,
     *,
     by: str = "",
-    line: str | None = None,
     filing: int | None = None,
     filing_head: str | None = None,
     person: Mapping[str, Any] | None = None,
@@ -463,20 +457,19 @@ def finished(
     fix_pr: int | None = None,
 ) -> dict[str, Any]:
     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
-    `by` is the session that ended it (a repeat of its call is answered from it), `line` the home's board line an
-    `other` wrote. A `findings-filed` under `batch:` keeps its `filing` pull request and the head the end read,
-    `filing_head`, marks it for the merge gate (`filing_merge`, *Findings that share a cause share an entry*,
-    TD-3038) and hands it on with the run's `read_from` (TD-3037). `person` is an `other`'s board-line fields
-    (`person_fields`, with `person_line`), `waived` the waivers an end under `coverage:` gave (TD-3040). A fix pull
-    request it handed on (`fix_pr`) is kept, and added to `handed` with the run's own `read_from`, which a close
-    unmerged gives back (TD-3039)."""
+    `by` is the session that ended it (a repeat of its call is answered from it). A `findings-filed` under `batch:`
+    keeps its `filing` pull request and the head the end read, `filing_head`, marks it for the merge gate
+    (`filing_merge`, *Findings that share a cause share an entry*, TD-3038) and hands it on with the run's `read_from`
+    (TD-3037). `person` is an `other`'s notice fields (`person_fields`), which a run that reads its range drops,
+    `waived` the waivers an end under `coverage:` gave (TD-3040). A fix pull request it handed on (`fix_pr`) is kept,
+    and added to `handed` with the run's own `read_from`, which a close unmerged gives back (TD-3039)."""
     ended: dict[str, Any] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
     if by:
         ended["by"] = by
-    if line:
-        ended["line"] = line
     out = {**run, "holder": None, "ended": ended}
-    if person:  # an `other`'s board line across repeats (TD-3040): `person_line`, `person_reason`, `repeats`
+    if person or outcome in READ:  # its notice goes at the next run that reads its range (§4.4b)
+        out = {k: v for k, v in out.items() if k not in PERSON_KEYS}
+    if person:
         out.update(person)
     if waived:  # the waivers the end accepted (*Coverage*, TD-3040)
         out["waived"] = list(waived)

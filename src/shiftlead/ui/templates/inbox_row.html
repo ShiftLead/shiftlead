@@ -1802,6 +1802,34 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {%- endmacro %}
 
+{# ── design §4.5a **Queue card, Inbox row: a notice** (§4.4b, TD-3599) ──
+   One row per job or audit that stopped and waits on the person (`inbox.notice_rows`), derived from its record and
+   stored in no repo: its repo and object, why, and **Offer it again** (a job's) and **Dismiss**. No Snooze. #}
+{% macro notice_row(e, section) -%}
+<div class="row gap wrap mhead">
+  <span class="ref" title="the repo">{{ e.repo }}</span>
+  <span class="badge kindmark k-stuck">{% call cap() %}stopped{% endcall %}</span>
+  <span class="grow"></span>
+  {%- if e.at %} <span class="st age" data-since="{{ e.at }}" title="since it stopped">{{ e.age or '' }}</span>{% endif %}
+</div>
+{{ subj(e) }}
+<div class="body">{{ e.text }}</div>
+{%- set link %}{% if e.url %}<a class="btn sm ghost" href="{{ e.url }}" target="_blank" rel="noopener">Open</a>{% endif %}{% endset %}
+{%- set press %}
+{%- if e.job %}<button class="btn sm{{ '' if card_whole(mode, e) else ' primary' }}" data-act="notice_offer" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}"{{ help_attr('notice-offer') }}>Offer it again</button>{% endif %}
+<button class="btn sm ghost" data-act="notice_dismiss" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}" data-reason="{{ e.reason }}"{{ help_attr('notice-dismiss') }}>Dismiss</button>
+{%- endset %}
+{%- if card_whole(mode, e) %}
+{#- on a card its controls are its answer bar, which a card's sheet does not hide as it does `.mfoot` -#}
+{{ bar(press, link) }}
+{%- else %}
+<div class="row gap wrap mfoot">
+  <span class="grow"></span>
+  {{- link }}{{ press }}
+</div>
+{%- endif %}
+{%- endmacro %}
+
 {# ── design §4.5a **Queue card / Inbox: stuck row** (§6 rule 13 *Stuck work*, TD-1470, built by TD-1497) ──
    Work open past its wait with no live session able to act on it: *stuck <age>: <the work> — <reason>*, the
    reason the actor's in `unanswered.words`' fixed words or rule 13's own (`inbox.stuck_rows`). A Do item on the
@@ -2175,6 +2203,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- elif e.row == 'room_wait' %}{{ room_wait_row(e, section) }}
 {%- elif e.row == 'stuck' %}{{ stuck_row(e, section) }}
 {%- elif e.row == 'killed' %}{{ killed_row(e, section) }}
+{%- elif e.row == 'notice' %}{{ notice_row(e, section) }}
 {%- elif e.row in ('alarm', 'alarm_host') %}{{ alarm(e, section) }}{% else %}{{ state(e, section) }}{% endif %}
 <div class="st rowerr" role="alert" hidden></div>
 </div>

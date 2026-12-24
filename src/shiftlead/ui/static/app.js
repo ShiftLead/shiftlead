@@ -1972,7 +1972,7 @@
     board_done: "checking off…", board_snooze: "snoozing…", board_decide: "deciding…", board_hand: "handing…", board_reply: "sending…",
     board_notright: "deciding…", board_add: "writing…", ledger: "deciding…", ledger_reply: "deciding…", ledger_start: "starting…", snooze: "snoozing…", attention_snooze: "snoozing…",
     dismiss: "dismissing…", identity_ack: "dismissing…", clear_work: "dismissing…",
-    clear_mark: "dismissing…", killed_dismiss: "dismissing…", pr_hand: "handing over…", unmail: "deleting…", allow: "sending…", deny: "sending…",
+    clear_mark: "dismissing…", killed_dismiss: "dismissing…", notice_offer: "offering…", notice_dismiss: "dismissing…", pr_hand: "handing over…", unmail: "deleting…", allow: "sending…", deny: "sending…",
     reply: "sending…", answer: "sending…", gowithit: "sending…", notclear: "sending back…", "not-clear": "sending back…", hand_look: "sending…", identity_log: "logging…",
     suspend: "suspending…", promote: "promoting…", ci_rerun: "re-running…", work_start: "starting…", restart: "restarting…",
     resume: "resuming…", "reopen-push": "resuming…", "resume-form": "resuming…", pause: "pausing…",
@@ -1984,14 +1984,14 @@
   const PRESS_NOT = {
     board_done: "checked off", board_snooze: "snoozed", snooze: "snoozed", attention_snooze: "snoozed",
     dismiss: "dismissed", identity_ack: "dismissed", clear_work: "dismissed",
-    clear_mark: "dismissed", killed_dismiss: "dismissed", pr_hand: "handed over", unmail: "deleted", allow: "allowed", deny: "denied",
+    clear_mark: "dismissed", killed_dismiss: "dismissed", notice_offer: "offered again", notice_dismiss: "dismissed", pr_hand: "handed over", unmail: "deleted", allow: "allowed", deny: "denied",
     gowithit: "sent", notclear: "sent back", identity_log: "logged", restart: "restarted", resume: "resumed", "reopen-push": "resumed",
     "switch-profile": "switched",
   };
   // the presses that take their row away: it leaves as the request leaves (rule 3); a state or board
   // row leaves on any answer but Suspend and a decide, as it did on the answer before
   const PRESS_LEAVES = ["board_done", "board_snooze", "snooze", "attention_snooze", "dismiss", "identity_ack",
-    "clear_work", "clear_mark", "killed_dismiss", "pr_hand", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
+    "clear_work", "clear_mark", "killed_dismiss", "notice_offer", "notice_dismiss", "pr_hand", "unmail", "allow", "deny", "gowithit", "notclear", "identity_log", "restart", "resume",
     "reopen-push"];
   AO.pressKey = (action, boardAct) => (action === "board" ? `board_${boardAct || ""}` : action);
   AO.pressVerb = (key) => PRESS_VERBS[key] || key;
@@ -3496,6 +3496,9 @@
       if (action === "clear_mark") body = { sid: b.dataset.sid, kind: b.dataset.kind, pr: b.dataset.pr ? Number(b.dataset.pr) : null };
       // §4.5a **Inbox row: sessions killed** (TD-2820): **Dismiss** is `killed_dismiss` with the incident's key alone
       if (action === "killed_dismiss") body = { key: b.dataset.key };
+      // §4.5a **Inbox row: a notice** (TD-3599): the repo and the notice's key; **Dismiss** the reason it read
+      if (action === "notice_offer") body = { root: b.dataset.root, key: b.dataset.key };
+      if (action === "notice_dismiss") body = { root: b.dataset.root, key: b.dataset.key, reason: b.dataset.reason };
       // §4.5a **Inbox row: another login's PR** (TD-3151): **Hand over** is `pr_hand` with the PR and the head drawn
       if (action === "pr_hand") body = { repo: b.dataset.repo, n: Number(b.dataset.n), head: b.dataset.head };
       // a team that runs on (§6 rule 8 *A member that finished while its team runs on*, TD-466): **Start**
@@ -4130,7 +4133,7 @@
   AO.pressedFold = (id) => foldsOpen.has(id) || foldsShut.has(id);
   AO.shutFold = (id) => foldsShut.has(id);
   document.addEventListener?.("click", (ev) => {
-    const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary");
+    const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary, details.bfold > summary");
     const d = s && s.parentElement;
     if (!d || !d.dataset.fold) return;
     const id = d.dataset.fold;
@@ -4153,7 +4156,7 @@
   };
   AO.reopenFolds = function (root) {
     // a Queue card's Read and its ✓ n done folds too (TD-911, TD-1315): a re-read never opens or shuts one
-    (root ? $$("details.fold, details.cardline, details.qread, details.qfold", root) : []).forEach((d) => {
+    (root ? $$("details.fold, details.cardline, details.qread, details.qfold, details.bfold", root) : []).forEach((d) => {
       if (foldsShut.has(d.dataset.fold)) d.open = false;
       else if (foldsOpen.has(d.dataset.fold)) { d.open = true; AO.fillFold(d); }
     });
@@ -6866,14 +6869,14 @@
   // `j` / `k` on the page: the next and previous entry of the list as it was filtered
   AO.entryStep = function (step) {
     const page = $(".msgpage"), o = sess.get(ENTRY_ORDER);
-    if (!page || !o || !Array.isArray(o.ids)) return;
+    if (!page || "readonly" in page.dataset || !o || !Array.isArray(o.ids)) return;  // in no list
     const i = o.ids.indexOf(page.dataset.msg), next = i < 0 ? null : o.ids[i + step];
     if (next) location.href = AO.entryUrl(next, o.back || "");
   };
   AO.inboxEntry = function () {
     const page = $(".msgpage"); if (!page) return;
     const o = sess.get(ENTRY_ORDER), i = o && Array.isArray(o.ids) ? o.ids.indexOf(page.dataset.msg) : -1;
-    if (i >= 0) $("#msgpos").textContent = `${i + 1} of ${o.ids.length} · j / k`;
+    if (i >= 0 && !("readonly" in page.dataset)) $("#msgpos").textContent = `${i + 1} of ${o.ids.length} · j / k`;
     // the row's team badge: back to the list with that team picked
     document.addEventListener("click", (e) => {
       const b = e.target.closest(".msgentry .badge.team"); if (!b) return;
@@ -10777,6 +10780,9 @@
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     function showHash() {
       const id = AO.hashId(location.hash), row = id && document.getElementById(id);
+      // the kind bar's `#debt-<kind>` (§4.5 screen 11 *The facet's segments land here*, TD-3488)
+      const kind = /^debt-([a-z-]+)$/.exec(id);
+      if (kind) return landKind(id, kind[1]);
       // a board line's row (`#board:<key>`, §4.5 screen 11 *Waiting on you*, TD-3362): one not sent reads the panel
       // whole once, then lands on its row, the fold opened where it sits there; one drawn nowhere, on its work
       // order's row in the board's column (`order-board:<key>`) where it is one, else on the heading
@@ -10798,9 +10804,33 @@
       if (card && card.classList.contains("folded")) toggleFold(card);
       else if (!card && !row.dataset.list && !row.closest("#board")) return;
       else if (!card && row.dataset.list && row.classList.contains("folded")) unfold(row.dataset.list);
-      const fold = row.closest("details.bfold"); if (fold) fold.open = true;  // For you's *no lane takes these*
+      const fold = row.closest("details.bfold"); if (fold && !fold.open) $("summary", fold).click();  // For you's *no lane takes these*
       row.scrollIntoView({ block: "center" });
     }
+    // `#debt-<kind>`: the board names the column or the fold that holds that kind, and its first row there
+    // (`data-lands`); a row not sent is read once, its column or *blocked* fold whole, and kept by each read
+    // (`opened`). A kind with no entry lands on the section.
+    function landKind(hash, kind) {
+      let to = null;
+      try { to = JSON.parse($("#debtlands", lists).dataset.lands)[kind]; } catch (e) { /* no ledger drawn */ }
+      if (!to) { const debt = $("#debt", lists); if (debt) debt.scrollIntoView({ block: "start" }); return; }
+      const row = document.getElementById(to.row);
+      const key = hash + " " + to.row;  // once per row: the first of a kind changes under a standing page
+      if (!row && !sought.has(key)) { sought.add(key); opened.add(to.row); want = hash; return reread(); }
+      const at = document.getElementById(to.at);
+      if (!at) return;
+      // the fold is opened as the person's own press opens it, which the re-reads keep (`AO.reopenFolds`)
+      if (at.tagName === "DETAILS" && !at.open) $("summary", at).click();
+      at.scrollIntoView({ block: "start" });
+      const card = row && row.closest(".qcard.folded");
+      if (card) toggleFold(card);
+      if (row) row.scrollIntoView({ block: "nearest" });
+    }
+    // a segment pressed again on this page changes no hash, and lands all the same
+    box.addEventListener("click", (e) => {
+      const a = e.target.closest('a[href*="#debt-"]');
+      if (a && a.pathname === location.pathname && a.hash === location.hash) showHash();
+    });
     // the cards' own presses, as on the Org (TD-740); a card's team badge opens the Org filtered to that team
     wireGroups(groups);
     groups.addEventListener("click", (e) => {
