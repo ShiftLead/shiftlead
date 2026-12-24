@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3766",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3766",
+ "pr": 6844,
  "entered_at": "2026-12-24T18:57:05Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Only a real phone can show whether a held answer leaves as the screen locks, so TD-3766 waits on decision (paul): the try was sent to Paul and put on the board.",
+   "by": "ao-shiftlead-build-td-3766",
+   "to": "merge",
+   "head": "2ed44c7f4f5249413302e21d9f34cae77abffde8",
+   "run": {
+    "session": "ao-shiftlead-build-td-3766",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T18:57:03Z",
+    "ended": "2026-12-24T19:31:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 4759105,
+      "cache_write": 228702,
+      "input": 108,
+      "output": 31002,
+      "turns": 47,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.701
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 3,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T19:31:39Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3766": {}
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
+ "check_waits": 6844,
+ "merging": {
+  "head": "2ed44c7f4f5249413302e21d9f34cae77abffde8",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
