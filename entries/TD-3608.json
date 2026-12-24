@@ -2,18 +2,19 @@
  "id": "TD-3608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3608",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3608",
  "pr": 6767,
- "entered_at": "2026-12-24T06:24:37Z",
+ "entered_at": "2026-12-24T06:29:29Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T06:24:37Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at c3d71a2b (head unchanged since the first read; precheck green, mergeable). The code names and figures the design cites hold (FILING_AFTER a day, ASK_BOUND a day, TEXT_CAP 4 KB, MAIL_RETENTION 12 h so the 14-day keep is needed, reserve's COUNT_MAX 10, pr_state_row on both forges, GitLab's reading open-only, _seat_reading by repo name, ignored params returned on a refusal, unknown method at once, modes.BLOCKING). 6 findings, all minor. (1) \u00a74.9b *The rule for the seat is the tick's* still says idle with asks_waiting 0 is closed after the linger and only asks_waiting > 0 fills; the sentence added just above, \u00a74.10 and \u00a76 rule 3 say an open landing does both too: name it there. (2) \u00a74.10's closed row: a seat that closes its filing PR and opens another before its second --filed reply has the home tell the asker 'ask again', inviting a duplicate; say in \u00a74.10 and TD-3813's brief bullet that the second reply goes first. (3) Synopsis: where the home cannot see the PR the seat is held a day only, and after that nobody may tell the asker of a close; and it leaves out that a part only the person can settle comes back 'not filed', to be asked for alone. (4) Synopsis, What it assumes, leaves out that the seat answers within minutes: one case of 6 minutes is what keeping the bound of one open question and five to a request rest on. (5) TD-3813's Fix says the retention is read 'where prunable decides': no such name in src; the function is _keep in agent_inbox.py (line 2415). (6) \u00a74.5a *work waiting* row: a full stop is missing before the added sentence ('cannot be read An entry a held seat').",
+   "by": "ao-shiftlead-second-read-td-3608",
+   "to": "fact-check",
+   "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T06:25:46Z",
+    "ended": "2026-12-24T06:29:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 891417,
+      "cache_write": 109516,
+      "input": 20,
+      "output": 10911,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3671
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T06:29:29Z"
   }
  ],
  "intent": null,
