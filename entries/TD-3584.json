@@ -2,18 +2,19 @@
  "id": "TD-3584",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3584",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3584",
  "pr": 6753,
- "entered_at": "2026-12-24T03:57:23Z",
+ "entered_at": "2026-12-24T04:01:09Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T03:57:23Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 37e172f5c. The design holds against the code: the mark's test matches shells_live, gate_holds and _refresh_shells; the stalled holder, the ticket block, the Under way line, the Repo heading and the title are as the text says they are today; the screenshot shows what its line claims; the 260 runs recompute to 9.5, 25 and 36 minutes. 4 findings, all minor, beside the first read's three, which still stand at this head. (1) docs/synopses/TD-3584.md's heading is not the entry's title, which docs/synopses/README.md asks for: it ends 'and nothing beside it says so', the entry's 'and nothing beside that word says the command is still running'. (2) The synopsis says the hover names when the command started. The design says when it was first seen, and a shell's since is the host's first sight of it on an idle tick (models.py:1335), later than its start for a command begun inside a turn. (3) The synopsis's What it assumes leaves out that one day's runs are typical: the two hours rest on the suite log's first day alone (09:49 to 20:56 on 2026-12-23, three repos, which the history calls every repo on the machine). If queues grow, sessions waiting on the suite would pass the limit and the limit would need another look. (4) TD-3809 step 1 says to share ending.shells_of's sort and never copy it into sessionorc, but old_shells lives in sessionorc, which cannot import shiftlead: say that the sort moves to sessionorc and ending.shells_of reads it from there.",
+   "by": "ao-shiftlead-second-read-td-3584",
+   "to": "fact-check",
+   "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:58:15Z",
+    "ended": "2026-12-24T04:01:09Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1616752,
+      "cache_write": 117658,
+      "input": 32,
+      "output": 11474,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6651
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:01:09Z"
   }
  ],
  "intent": null,
