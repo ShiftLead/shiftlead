@@ -359,7 +359,10 @@ def test_add_on_a_node_sets_the_billing_after_the_add(monkeypatch):
     [
         ({"billing": "subscription", "amount": "20", "window": "month"}, "choose metered billing"),
         ({"billing": "metered", "amount": "20", "window": "month"}, "needs prices"),
-        ({"billing": "metered", "amount": "30%", "window": "month"}, "dollars"),
+        ({"billing": "metered", "amount": "30%", "window": "month"}, "an amount is"),
+        ({"billing": "metered", "prices": PRICES, "amount": "0", "window": "month"}, "more than nothing"),
+        ({"billing": "metered", "prices": PRICES, "amount": "$abc", "window": "month"}, "an amount is"),
+        ({"billing": "metered", "prices": PRICES, "amount": "20", "window": "month", "host": "n1"}, "keep back"),
         ({"billing": "metered", "prices": PRICES, "amount": "20", "window": "year"}, "day, week, month"),
     ],
 )
@@ -384,12 +387,28 @@ def test_a_metered_account_links_its_vendors_credit_page_where_the_adapter_names
     assert text.count("remaining credit ↗") == 1 and 'href="https://vendor.example/billing"' in text
 
 
+def test_the_shells_line_is_read_again_by_its_own_route(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    card = {"adapter": "claude-code", "label": "Claude Code", "logins": [{"name": "work", "state": "signed_in"}]}
+
+    async def call(m, **p):
+        return {"tools": [card]} if m == "tools" else {}
+
+    monkeypatch.setattr(app_mod, "agent_call", call)
+    with TestClient(app_mod.create_app()) as c:
+        assert c.get("/api/tools/shell/ao--tools-claude-code-work").json()["done"] is True
+        assert c.get("/api/tools/shell/ao-repo-x").json() == {}
+
+
 def test_a_login_shells_line_says_what_to_press_then_that_it_worked():
     def line(sid="ao--tools-claude-code-work", **lg):
         card = {"adapter": "claude-code", "label": "Claude Code", "logins": [{"name": "work", **lg}]}
         return app_mod.tools_shell_line({"tools": [card]}, sid)
 
-    before = line(state="not_signed_in")
+    bare = line(state="not_signed_in")  # no billing: the tool itself is typed, and prints no link
+    assert "/login" in bare["said"] and "link" not in bare["said"]
+    before = line(state="not_signed_in", settings={"billing": "metered"})
     assert "Press Enter" in before["said"] and not before["signed"] and not before["done"]
     assert line(state="sign_in_again")["signed"] is False
     after = line(state="signed_in")

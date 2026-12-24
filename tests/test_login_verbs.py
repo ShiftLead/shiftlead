@@ -286,6 +286,29 @@ def test_the_cli_calls_each_verb(monkeypatch, capsys):
     assert "login_forget done" in capsys.readouterr().out
 
 
+def test_add_takes_a_billing_with_the_add_and_on_a_node_after_it(monkeypatch, capsys):
+    """TD-3822: a refusal on a node says the login stands."""
+    from sessionorc.client import AgentError
+    from shiftlead import cli
+
+    asked = []
+
+    def call(method, **k):
+        asked.append((method, k.get("billing") or k.get("value")))
+        if method == "login_set":
+            raise AgentError("its tool reports no spend")
+        return {"change": "added", "login": "grok:g"}
+
+    monkeypatch.setattr(cli, "call_sync", call)
+    argv = ["login", "add", "grok", "--name", "g", "--billing", "metered"]
+    a = cli.build_parser().parse_args(argv)
+    assert a.fn(a) == 0 and asked == [("login_add", "metered")]
+    asked.clear()
+    a = cli.build_parser().parse_args([*argv, "--host", "n1"])
+    assert a.fn(a) == 1 and asked == [("login_add", None), ("login_set", "metered")]
+    assert "grok:g was added, but its billing was not set" in capsys.readouterr().err
+
+
 @pytest.mark.integration
 async def test_the_verbs_are_the_persons_and_refused_before_the_switch(agent, tmp_path):
     from conftest import park_ticks
@@ -433,6 +456,16 @@ async def test_add_with_a_billing_sets_it_first_and_types_the_sign_in_it_takes(a
         assert entry["billing"] == "metered" and entry["prices"] == prices
         assert got["account"] == logins.account_of("claude-code:api2", entry)
         assert agent.sessions[sid].sends[0].text == "claude auth login --console"
+
+        async def pressed(state):  # Sign in or Open a shell here, on the read as it stands
+            await c.call("close", id=sid)
+            card = {"adapter": "claude-code", "logins": [{"name": "api2", "state": state}]}
+            agent._tools_kept = {"tools": [card]}
+            await c.call("login_shell", login="api2")
+            return agent.sessions[sid].sends[-1].text
+
+        assert await pressed("sign_in_again") == "claude auth login --console"
+        assert await pressed("signed_in") == "claude"
 
 
 @pytest.mark.integration

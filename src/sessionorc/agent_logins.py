@@ -74,7 +74,7 @@ class LoginsMixin:
         tool, name = logins.split(lk)
         read = self._tools_kept if self._tools_kept is not None else await self._tools_reread()
         return any(
-            lg.get("name") == name and lg.get("state") in ("signed_in", "limited", "name_account")
+            lg.get("name") == name and lg.get("state") in logins.SIGNED_IN
             for card in read.get("tools") or []
             if card.get("adapter") == tool
             for lg in card.get("logins") or []

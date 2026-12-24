@@ -111,9 +111,9 @@
       {#- a metered login's own fields, shown when billing says metered (TD-3822) -#}
       <div class="toolfields toolmetered" hidden>
         <label>prices <select class="input" name="prices"><option value="">not set: tokens are counted</option>{% for f in c.fills %}<option value="{{ f.prices }}">{{ f.model }}</option>{% endfor %}</select></label>
-        <label>pause at <input class="input mono" size="10" name="amount" placeholder="$20" autocomplete="off"></label>
-        <label>each <select class="input" name="window"><option>month</option><option>week</option><option>day</option></select></label>
-        <div class="note wide">Unattended sessions pause once its account has spent that much. The prices are one model's, used for every model the login runs, so choose the dearest it will run.</div>
+        {% if not node %}<label>pause at <input class="input mono" size="10" name="amount" placeholder="$20" autocomplete="off"></label>
+        <label>each <select class="input" name="window"><option>month</option><option>week</option><option>day</option></select></label>{% endif %}
+        <div class="note wide">{% if node %}Once it is signed in, set the amount to pause at with <b>keep back</b>.{% else %}Unattended sessions pause once its account has spent that much.{% endif %} The prices are one model's, used for every model the login runs, so choose the dearest it will run.</div>
       </div>
       <div class="row gap"><button class="btn sm primary" type="submit">Add login</button><button class="btn sm ghost" type="button" data-cancel>Cancel</button></div>
     </form>

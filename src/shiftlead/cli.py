@@ -988,7 +988,10 @@ def cmd_login(args: argparse.Namespace) -> int:
             at = {**at, "billing": args.billing}
         r = call_sync("login_add", tool=args.tool, path=args.path, name=args.name, account=args.account, **at)
         if args.billing and host:
-            call_sync("login_set", login=r["login"], key="billing", value=args.billing, **at)
+            try:
+                call_sync("login_set", login=r["login"], key="billing", value=args.billing, **at)
+            except AgentError as e:  # the login stands: say so, as the page does
+                return fail(args, f"{r['login']} was added, but its billing was not set: {e}", 1)
         s = r.get("shell")
         if s and getattr(args, "attach", False):
             return _attach(args, s["id"], s)

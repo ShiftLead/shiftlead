@@ -31,8 +31,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from fastapi.staticfiles import StaticFiles
 from markupsafe import Markup
 
+from sessionorc import adapters, briefs, gitinfo, hosts, logins, mail, naming, paths, roomwait, teamstore, workorders
 from sessionorc import board as board_mod
-from sessionorc import briefs, gitinfo, hosts, logins, mail, naming, paths, roomwait, teamstore, workorders
 from sessionorc import client as client_mod
 from sessionorc import director_work as director_mod
 from sessionorc import ledger as ledger_mod
@@ -1406,6 +1406,14 @@ def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None
     return got
 
 
+def _signs_in_inside(tool: str, billing: str | None) -> bool:
+    """Whether the tool's sign-in command for a login billed so is the tool itself, signed in from inside it."""
+    try:
+        return len(adapters.get(tool).signin_command(billing)) == 1
+    except Exception:  # noqa: BLE001 — an adapter this page cannot ask: the general words
+        return False
+
+
 def tools_shell_line(got: Mapping[str, Any], sid: str) -> dict[str, Any] | None:
     """What a login's tools shell says over its terminal (design §4.5a *Focus: a login's tools shell*, TD-3822), from
     the `tools` read: `{login, tool, signed, done, said}` — `signed` once the login reads signed in, `done` where
@@ -1419,8 +1427,13 @@ def tools_shell_line(got: Mapping[str, Any], sid: str) -> dict[str, Any] | None:
                 continue
             name, tool = str(lg.get("label") or lg.get("name")), str(c.get("label") or c.get("adapter"))
             state = lg.get("state")
-            signed = state in ("signed_in", "limited", "name_account")
-            if not signed:
+            signed = state in logins.SIGNED_IN
+            if not signed and _signs_in_inside(str(c.get("adapter")), (lg.get("settings") or {}).get("billing")):
+                said = (
+                    f"Press Enter in the terminal to start {tool} and sign in there: type /login if it does not ask. "
+                    "Then quit it. This line changes once you are signed in."
+                )
+            elif not signed:
                 said = (
                     "Press Enter in the terminal to run the command, then follow what it prints: open its link, and "
                     "paste the code back here if the page gives you one. This line changes once you are signed in."
@@ -7245,7 +7258,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         act — a `path` that is the tool's home is used, an empty or missing one made one, and with none the adapter
         suggests the folder from the name; a login whose folder was made has its tools shell opened for Sign in
         (`shell` in the reply), whose Focus the page then opens. On a node (`host`, TD-2768) no shell opens, and the
-        billing and prices are `login_set` after the add, since an older node's `login_add` takes neither. What is
+        billing and prices are `login_set` after the add, since an older node's `login_add` takes neither, and an
+        amount is refused first: the home sets a reserve only on an account it has seen. What is
         refused after the login was added is a 400 naming the login as added — or, where its tools shell opened,
         `billing_error` in the reply, so the page still goes to its Focus."""
         body = await body_of(request)
@@ -7256,10 +7270,14 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         writes = settings_writes({k: text[k] for k in ("billing", "prices") if text[k]}, None)
         amount = text["amount"]
         if amount:
-            if re.fullmatch(r"\d+(\.\d+)?", amount):
+            if re.fullmatch(r"[\d,]+(\.\d+)?", amount):
                 amount = f"${amount}"
-            if not (amount.startswith("$") or amount.endswith("tok")):
-                raise HTTPException(400, f"an amount is dollars ($20) or tokens (20M tok), not {amount!r}")
+            if at:  # the home has not seen the account of a login a node is only now adding, so it holds no reserve
+                raise HTTPException(400, "on a node, set the amount with keep back once the login is signed in")
+            try:
+                settings_mod.parse_amount(amount)
+            except ValueError as e:
+                raise HTTPException(400, str(e)) from None
             if amount.startswith("$") and not text["prices"]:
                 raise HTTPException(400, "an amount in dollars needs prices: with none, only tokens are counted")
             if text["window"] not in spend_mod.LABELS:
