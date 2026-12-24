@@ -2,22 +2,29 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3270",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T12:25:39Z",
+ "entered_at": "2026-12-24T12:29:06Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "548f3bb1de147a5e5255148075588b337c011fe5",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -66,6 +73,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T12:25:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 548f3bb1. Three things must change, all in \u00a74.4a *A sandbox node*: each lets code or files cross the line the design says it draws. 1. build-changing: the person's .env can reach the agents through the image. The design never mounts the checkout because it holds ignored secrets, but \"the image is the node's own image\": the home runs `devcontainer build` with the repo's `build.context` re-anchored into that same checkout (containers.py `_reanchor`, `generate_base`). A `COPY . .`, or a `COPY .env` that an agent writes and gets merged, bakes it into the sandbox's image. TD-3771's filtered copy drops worktrees, not ignored files. Say what the context is (for example a clean export of the commit), and cover it in TD-3878's Done when. 2. build-changing: \"The home runs none of the repo's code\" leaves out the promote. A repo with `.shiftlead.yml` `promote:` has its `run` and `smoke` started by the home from main's head (and `check` in the checkout), under `auto` with no press (\u00a76 *Promote*). That is merged sandbox code run with the person's rights. The text calls \"a promote\" the person's own run, which `auto` is not; the synopsis says only that the tests move. TD-3880's Done when (\"no run of such a repo's code starts on the home\") cannot be built against it. Decide it: refuse such a repo, hold its `auto` off and say a press runs that code, or state the exposure, in the synopsis too. 3. build-changing: the home's own pull runs repo code. `git merge --ff-only` in the person's checkout fires `post-merge`; the cadence shim in .git/hooks, in a repo that does not pin agent-cadence, execs `<checkout>/scripts/git-hooks/post-merge`, the file the merge just wrote (a tracked core.hooksPath does the same). gitinfo.GIT sets no hooksPath, and `git worktree add` for a promote fires `post-checkout`. TD-3880 only asks the builder to look. The design should say the home's git in such a repo runs with hooks off, or what else it does. Minor: 4. \"its end is read from the forge's status, as any run's is\": the home also reads the run's exit from its own precheck.json (promote.precheck_on_main: *ended and recorded nothing*, never run again). The `precheck` link method needs to say how a node run that records no status is seen to have ended. 5. `network:` has no stated value when absent, unlike memory, cpus and disk. 6. \u00a74.4a says a failure of \"those three\" (kit credentials, kept volume, link held for hours) sends the design back; TD-3875 gates on steps 1, 2, 5 and 6 (sign-in in a non-default folder too), and step 6 runs one hour. 7. docs/briefs/techlead-context.md is not updated, though this adds a node kind and moves where a repo's prechecks run.",
+   "by": "ao-shiftlead-first-read-td-3270",
+   "to": "design",
+   "head": "548f3bb1de147a5e5255148075588b337c011fe5",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T12:26:09Z",
+    "ended": "2026-12-24T12:29:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1919561,
+      "cache_write": 143081,
+      "input": 34,
+      "output": 18603,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9504
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T12:29:06Z"
   }
  ],
  "intent": null,
