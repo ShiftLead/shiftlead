@@ -2,17 +2,18 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3470",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-24T22:34:20Z",
+ "entered_at": "2026-12-24T22:47:38Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "87e655baec466f55220a570de323c414593b1a69",
+   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T22:34:20Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read 475fc059c. Two minor findings. (1) Design \u00a76 'The other recorded errors, about 400' and the synopsis '400 or so': the decision record's own table gives 455 to 473 (978-523, 707-234), so about 450 or more. (2) The planned check passes a new warning (basedpyright 1.40.2 exits 0 on warnings alone), while agent-cadence's \u00a77 counts a warning as an error: one added between TD-3892 and TD-3898 is unrecorded and fails at the takeover; 'failOnWarnings' in the config, or a sentence saying so, would close it. Tried with 1.40.2: the copy-compare check holds on all of src; new, cured, renamed and deleted-file cases behave as said.",
+   "by": "ao-shiftlead-first-read-td-3470",
+   "to": "second-read",
+   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T22:35:20Z",
+    "ended": "2026-12-24T22:47:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1481064,
+      "cache_write": 102649,
+      "input": 32,
+      "output": 19941,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7582
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 98,
+      "output": 47824,
+      "cache_read": 4915596,
+      "cache_write": 306810,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1972
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T22:47:38Z"
   }
  ],
  "intent": null,
