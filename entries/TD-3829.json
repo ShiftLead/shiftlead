@@ -2,17 +2,17 @@
  "id": "TD-3829",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3829",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3829",
  "pr": 6803,
- "entered_at": "2026-12-24T11:31:58Z",
+ "entered_at": "2026-12-24T11:34:57Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7a66287bebd60783c8cce1b871644319864b5397",
+   "head": "b5fc65f129abf118afe7c38e67cde5fda48496dc",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T11:31:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b5fc65f129abf118afe7c38e67cde5fda48496dc. 4 findings, 2 build-changing. All are in docs/design/4.4b-what-needs-the-person.md, \"How a repo moves\". 1. build-changing: a plain rebase gets past \"gates, what has come since\". The row compares the default branch with the base, and the base is \"where it left the default branch\" (\"Which rules judge a pull request\"). After any rebase the two are equal, whether or not migrate-body and take-board were run again. \"What is left\" still catches an added item and \"what was there\" an added gate. Nothing catches a change or a removal that git applies cleanly: a reply added on main to an item the move closed follows the file into the archive, never reaches the entry, and every row passes; an item closed or answered on main can stay asked on its entry. So the synopsis (\"nothing you were asked or said is lost\") and the history line (\"a reply given in that window would be lost...\") claim what the row does not hold. The check of the merged pull request does not see it either (only a board holding more than notes). Fix: compare from a point a rebase does not move (for example the commit the move was made from, recorded by take-board), or say the row holds only until a rebase and what holds the redo after it; carry that into TD-3868's text for TD-395/TD-418. 2. build-changing: following \"A move that has fallen behind\" can silently drop another item's content. It puts back \"the default branch's copy of the item and of its entry\". Take entry Y with no gate and two step items A and B. By the table, A goes onto Y as its Step, and B, finding a gate there, gets an entry of its own that names Y. B gets a reply on main. The session restores B and Y and removes B's new entry. Restoring Y erases A's step, gate and replies, but A did not change, stays closed, and take-board takes only \"what is left\". No row fails: Y had no gate at the base and the board holds notes. The same happens to any entry that received one item's content while another item naming it changed. Fix: also put back every item the move carried onto a restored entry, or do not restore an entry wholesale. 3. minor: the same paragraph covers only \"an item or a gate that changed or went\", while the row also fails on a changed or removed preamble line. take-board refuses where the ledger's line differs from the board's, so say what the session does with the ledger's copy (a People: name added or removed on main). 4. minor: the person row compares only People: and Delegates: (check_cadence.py board_grants_changed), but take-board also moves Answered by:, which says who may answer. A move that changes owner to any passes every row, though the synopsis says the lists of who may answer for you must come over unchanged. Hold Answered by: (and Not answers:) in the move's person row, or leave it to the review and say so.",
+   "by": "ao-shiftlead-first-read-td-3829",
+   "to": "design",
+   "head": "b5fc65f129abf118afe7c38e67cde5fda48496dc",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3829",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T11:32:09Z",
+    "ended": "2026-12-24T11:34:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 580886,
+      "cache_write": 84535,
+      "input": 16,
+      "output": 10008,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4963
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 13538,
+      "cache_read": 889762,
+      "cache_write": 116314,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6897
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T11:34:57Z"
   }
  ],
  "intent": null,
