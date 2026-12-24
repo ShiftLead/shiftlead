@@ -2,17 +2,18 @@
  "id": "TD-3760",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3760",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3760",
  "pr": 6763,
- "entered_at": "2026-12-24T10:32:03Z",
+ "entered_at": "2026-12-24T10:39:27Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "cd19a96ab100399918eefa9c213785dd653558ec",
+   "head": "6ff353cd82442be3df5380bf401b3261088c902f",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:32:03Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 6ff353cd8. The three findings of the third review are answered, the precheck is green, the four new test files pass here (54 tests), and all four shots match their lines. Two findings, both minor. 1. minor: a failed read's line can outlive its words on Back. In `app.js`, `popstate` calls `findLater` (which clears `findFailed`) only where no answer is held for the words it returns to. Seen in a browser: find \"long way round\" answered, press Needs you, type \"xylophone\" with the read returning 502, then Back: the box holds \"long way round\" with its 49 matches, no read is made, and \"The cards' pages could not be read again. Press Enter to try again.\" is drawn, which is untrue. The design keeps the line only until the words change. Clear `findFailed` in `popstate` whenever the find's words change. 2. minor: on a line over 90 characters, the Matches line can quote text without the id that was found. `cardfind._snippet` looks for the padded, lower-cased id as a substring. So TD-7 (padded to td-007) in a line that writes \"TD-7\" is not found and the line's start is quoted, and TD-341 in a line that names TD-3413 first is quoted around TD-3413. The card is rightly found; only the quote is off. Find the id's place with the reader of ids that matched it.",
+   "by": "ao-shiftlead-review-td-3760",
+   "to": "protected-read",
+   "head": "6ff353cd82442be3df5380bf401b3261088c902f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3760",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:32:41Z",
+    "ended": "2026-12-24T10:39:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 759695,
+      "cache_write": 127406,
+      "input": 16,
+      "output": 8104,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3333
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 58,
+      "output": 33149,
+      "cache_read": 3154977,
+      "cache_write": 455543,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9386
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:39:27Z"
   }
  ],
  "intent": null,
