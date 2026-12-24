@@ -40,6 +40,7 @@ from sessionorc import ledgerboard as lb
 from sessionorc import reading as reading_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
+from sessionorc import spend as spend_mod
 from sessionorc.agent_common import PATHS_RUN_CHARS, PATHS_RUNS_MAX
 from sessionorc.client import AgentError, AgentUnavailable, LocalClient
 from sessionorc.containers import attach_argv_in, container_nodes
@@ -57,7 +58,6 @@ from sessionorc.models import (
     stop_note,
 )
 from sessionorc.queue import TD_REF, card_entries, lift_ask_target, qid, repo_roots
-from sessionorc import spend as spend_mod
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
 from shiftlead import cardtext, feedback, flow3, layers, repoconfig, saved_prompts, teamrun, teams
@@ -1408,8 +1408,9 @@ def tools_part(got: dict[str, Any], home: str, weights: Mapping[str, Any] | None
 
 def tools_shell_line(got: Mapping[str, Any], sid: str) -> dict[str, Any] | None:
     """What a login's tools shell says over its terminal (design §4.5a *Focus: a login's tools shell*, TD-3822), from
-    the `tools` read: `{login, tool, signed, done, said}` — `signed` once the login reads signed in, `done` where nothing is
-    left to do on Tools. None for a session that is no login's tools shell, or whose login the read does not draw."""
+    the `tools` read: `{login, tool, signed, done, said}` — `signed` once the login reads signed in, `done` where
+    nothing is left to do on Tools. None for a session that is no login's tools shell, or whose login the read does
+    not draw."""
     if not naming.is_tools(sid):
         return None
     for c in got.get("tools") or []:
@@ -7264,9 +7265,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if text["window"] not in spend_mod.LABELS:
                 raise HTTPException(400, f"an amount is for a {', '.join(spend_mod.LABELS)}")
         params = {k: str(body.get(k) or "").strip() or None for k in ("name", "path", "account")}
-        got = await call(
-            "login_add", tool=str(body.get("tool") or ""), **params, **({} if at else dict(writes)), **at
-        )
+        got = await call("login_add", tool=str(body.get("tool") or ""), **params, **({} if at else dict(writes)), **at)
         if not isinstance(got, dict) or not got.get("login"):
             return got
         what = "billing was"

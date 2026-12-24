@@ -408,6 +408,34 @@ async def test_add_uses_a_home_makes_an_empty_folder_one_and_opens_its_shell(age
 
 
 @pytest.mark.integration
+async def test_add_with_a_billing_sets_it_first_and_types_the_sign_in_it_takes(agent, tmp_path):
+    """TD-3822: billing and prices land in the add's own write, so the shell signs in the way they say, and a refused
+    one adds no login and makes no folder; Sign in again types the same, and a signed-in login's shell does not."""
+    from conftest import park_ticks
+
+    from sessionorc import naming, paths
+    from sessionorc.client import AgentError, LocalClient
+
+    await park_ticks(agent)
+    logins.save(_data(), "fixture", paths.home())
+    made, sid = tmp_path / "new", naming.tools_id("claude-code", "api2")
+    async with LocalClient() as c:
+        with pytest.raises(AgentError):
+            await c.call(
+                "login_add", tool="claude-code", path=str(made), name="api2", billing="metered", prices={"x": 1}
+            )
+        assert not made.exists() and "claude-code:api2" not in logins.load(paths.home())["logins"]
+        prices = {"input": 4, "output": 20}
+        got = await c.call(
+            "login_add", tool="claude-code", path=str(made), name="api2", billing="metered", prices=prices
+        )
+        entry = logins.load(paths.home())["logins"]["claude-code:api2"]
+        assert entry["billing"] == "metered" and entry["prices"] == prices
+        assert got["account"] == logins.account_of("claude-code:api2", entry)
+        assert agent.sessions[sid].sends[0].text == "claude auth login --console"
+
+
+@pytest.mark.integration
 async def test_a_key_only_default_home_s_found_row_is_one_add_takes(agent, tmp_path, monkeypatch):
     """A default `~/.claude` signed in by an `ANTHROPIC_API_KEY` in its `settings.json` alone, its sign-in record
     `~/.claude.json` outside the folder, draws a found row, and **Add** on it takes the folder (design §4.2b

@@ -311,48 +311,95 @@ def test_a_settings_read_refused_draws_no_fill_in(monkeypatch):
     assert "<datalist" not in r.text and 'name="prices"' in r.text
 
 
-def test_add_with_a_billing_sets_it_and_a_refusal_keeps_the_login(monkeypatch):
+def _add(monkeypatch, body, refuse=(), shell=False):
     from fastapi import HTTPException
     from fastapi.testclient import TestClient
 
     calls = []
 
     async def call(m, **p):
-        calls.append((m, p))
-        if m == "login_set" and p["value"] == "metered":
-            raise HTTPException(400, "a metered login needs a folder of its own")
-        return {"change": "added", "login": "gemini:work"} if m == "login_add" else {"change": "set"}
+        if m.startswith(("login_", "set_settings")):
+            calls.append((m, p))
+        if m in refuse:
+            raise HTTPException(400, "no such thing")
+        got = {"change": "added", "login": "gemini:work", "account": "gemini:work"}
+        return {**got, "shell": {"id": "ao--tools-gemini-work"}} if shell else got
 
     monkeypatch.setattr(app_mod, "agent_call", call)
     with TestClient(app_mod.create_app()) as c:
-        r = c.post("/api/tools/add", json={"tool": "gemini", "name": "work", "billing": "subscription"})
-        assert r.json() == {"change": "added", "login": "gemini:work"}
-        r = c.post("/api/tools/add", json={"tool": "gemini", "name": "work", "billing": "metered"})
-        assert r.status_code == 400 and r.json()["detail"] == (  # drawn in place, the login named as added
-            "gemini:work was added, but its billing was not set: a metered login needs a folder of its own"
-        )
-        c.post("/api/tools/add", json={"tool": "gemini", "name": "work", "billing": ""})  # not set: no write
-    mine = [(m, p) for m, p in calls if m.startswith("login_")]
-    assert [m for m, _ in mine] == ["login_add", "login_set", "login_add", "login_set", "login_add"]
-    assert mine[1] == ("login_set", {"login": "gemini:work", "key": "billing", "value": "subscription"})
+        r = c.post("/api/tools/add", json={"tool": "gemini", "name": "work", **body})
+    return r, calls
 
 
-def test_add_whose_shell_opened_carries_a_refused_billing_so_the_page_still_goes_to_its_focus(monkeypatch):
-    from fastapi import HTTPException
-    from fastapi.testclient import TestClient
+PRICES = '{"input": 4, "output": 20}'
 
-    async def call(m, **p):
-        if m == "login_set":
-            raise HTTPException(400, "a metered login needs a folder of its own")
-        return {"change": "added", "login": "gemini:work", "shell": {"id": "ao--tools-gemini-work"}}
 
-    monkeypatch.setattr(app_mod, "agent_call", call)
-    with TestClient(app_mod.create_app()) as c:
-        r = c.post("/api/tools/add", json={"tool": "gemini", "name": "work", "billing": "metered"})
+def test_add_sends_the_billing_and_prices_with_the_add_and_the_amount_as_the_accounts_reserve(monkeypatch):
+    """TD-3822: the shell's sign-in follows the billing, so it goes with the add; the amount is a reserve after it."""
+    r, calls = _add(monkeypatch, {"billing": "metered", "prices": PRICES, "amount": "20", "window": "month"})
+    assert r.status_code == 200 and [m for m, _ in calls] == ["login_add", "set_settings"]
+    assert calls[0][1]["billing"] == "metered" and calls[0][1]["prices"] == {"input": 4, "output": 20}
+    assert calls[1][1] == {"account": "gemini:work", "reserves": {"month": "$20"}}
+    r, calls = _add(monkeypatch, {"billing": ""})  # not set: no billing is sent
+    assert [m for m, _ in calls] == ["login_add"] and "billing" not in calls[0][1]
+
+
+def test_add_on_a_node_sets_the_billing_after_the_add(monkeypatch):
+    r, calls = _add(monkeypatch, {"billing": "metered", "host": "n1"})
+    assert [m for m, _ in calls] == ["login_add", "login_set"] and "billing" not in calls[0][1]
+    sent = {k: v for k, v in calls[1][1].items() if k != "_timeout"}
+    assert sent == {"login": "gemini:work", "key": "billing", "value": "metered", "host": "n1"}
+    r, _ = _add(monkeypatch, {"billing": "metered", "host": "n1"}, refuse=("login_set",))
+    assert r.status_code == 400
+    assert r.json()["detail"] == "gemini:work was added, but its billing was not set: no such thing"
+
+
+@pytest.mark.parametrize(
+    "body,words",
+    [
+        ({"billing": "subscription", "amount": "20", "window": "month"}, "choose metered billing"),
+        ({"billing": "metered", "amount": "20", "window": "month"}, "needs prices"),
+        ({"billing": "metered", "amount": "30%", "window": "month"}, "dollars"),
+        ({"billing": "metered", "prices": PRICES, "amount": "20", "window": "year"}, "day, week, month"),
+    ],
+)
+def test_add_refuses_what_a_metered_login_cannot_keep_before_it_adds_anything(monkeypatch, body, words):
+    r, calls = _add(monkeypatch, body)
+    assert r.status_code == 400 and words in r.json()["detail"] and not calls
+
+
+def test_an_amount_refused_after_the_shell_opened_is_carried_so_the_page_still_goes_to_its_focus(monkeypatch):
+    body = {"billing": "metered", "prices": PRICES, "amount": "$20", "window": "month"}
+    r, _ = _add(monkeypatch, body, refuse=("set_settings",), shell=True)
     assert r.status_code == 200 and r.json()["shell"] == {"id": "ao--tools-gemini-work"}
-    assert r.json()["billing_error"] == (
-        "gemini:work was added, but its billing was not set: a metered login needs a folder of its own"
-    )
+    assert r.json()["billing_error"] == "gemini:work was added, but its amount was not set: no such thing"
+
+
+def test_a_metered_account_links_its_vendors_credit_page_where_the_adapter_names_one(monkeypatch):
+    got = read()
+    acct = next(a for c in got["tools"] if c["adapter"] == "gemini" for a in c["accounts"])
+    assert acct["billing"] == "metered" and "remaining credit" not in page(monkeypatch, got)
+    acct["credit_url"] = "https://vendor.example/billing"
+    text = page(monkeypatch, got)
+    assert text.count("remaining credit ↗") == 1 and 'href="https://vendor.example/billing"' in text
+
+
+def test_a_login_shells_line_says_what_to_press_then_that_it_worked():
+    def line(sid="ao--tools-claude-code-work", **lg):
+        card = {"adapter": "claude-code", "label": "Claude Code", "logins": [{"name": "work", **lg}]}
+        return app_mod.tools_shell_line({"tools": [card]}, sid)
+
+    before = line(state="not_signed_in")
+    assert "Press Enter" in before["said"] and not before["signed"] and not before["done"]
+    assert line(state="sign_in_again")["signed"] is False
+    after = line(state="signed_in")
+    assert after["signed"] and after["done"] and "nothing more to do" in after["said"]
+    named = line(state="name_account")
+    assert named["signed"] and not named["done"] and "name the account" in named["said"]
+    assert line(state="signed_in", mismatch=True)["done"] is False
+    # an install shell, another login's and a session that is no tools shell have none
+    for sid in ("ao--tools-install-claude-code", "ao--tools-claude-code-other", "ao-repo-x"):
+        assert line(sid, state="signed_in") is None
 
 
 def test_a_login_row_carries_its_ended_records_for_forgets_confirm(monkeypatch):
