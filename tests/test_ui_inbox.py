@@ -3569,11 +3569,12 @@ def _rpc(method, caller=None, **kw):
     return asyncio.run(go())
 
 
-def _two_senders(client, tmp_path):
-    """Two sessions, each with a directory of its own: one agent session per directory."""
+def _two_senders(client, tmp_path, one="one", two="two"):
+    """Two sessions, each with a directory of its own: one agent session per directory. The host agent is the
+    module's, so each test that asks names its own."""
     for d in ("a", "b"):
         (tmp_path / d).mkdir()
-    return sender_session(client, tmp_path / "a", "one"), sender_session(client, tmp_path / "b", "two")
+    return sender_session(client, tmp_path / "a", one), sender_session(client, tmp_path / "b", two)
 
 
 def _read_only(client, mid):
@@ -3606,7 +3607,7 @@ def test_a_message_between_sessions_opens_read_only_with_its_thread(client, tmp_
 
 @pytest.mark.integration
 def test_each_of_the_other_read_only_lines(client, tmp_path):
-    a = sender_session(client, tmp_path, "one")
+    a = sender_session(client, tmp_path, "lines")
     # the person's own message to a session
     mine = _mail_to(a, "start with #9")
     line, main = _read_only(client, mine)
@@ -3650,7 +3651,7 @@ def test_an_archived_entry_opens_by_its_id_however_old_its_months_file(client):
 
 @pytest.mark.integration
 def test_an_own_end_reads_only_what_the_person_inbox_holds(client, tmp_path):
-    a, b = _two_senders(client, tmp_path)
+    a, b = _two_senders(client, tmp_path, "own", "other")
     theirs = _mail_to(b, "for two only")
     with pytest.raises(Exception, match=f"the person inbox holds no entry {theirs}"):
         _rpc("thread", a, msg=theirs)
