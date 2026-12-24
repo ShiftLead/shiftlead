@@ -3599,9 +3599,10 @@ is agent code and needs no grant; a session doing the same work does.
   Nearly every function in `src` says its types; a checker holds the code to them, and fails on an error that is new
   ([the figures](../decisions/2026-12-24-what-a-type-checker-finds.md)).
   - **The tool is basedpyright at its basic level**, agent-cadence's choice (agent-cadence#TD-317), at one exact version in the `dev` group.
-    `pyrightconfig.json` at the root holds its settings: `src` less the vendored code, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, `reportIgnoreCommentWithoutRule` and
-    `reportUnnecessaryTypeIgnoreComment` as errors, and the record's path, `docs/lint-types.json`. The file and the record are where
-    agent-cadence's own script will look for them, so moving to that script changes a command and neither file (TD-3898).
+    `pyrightconfig.json` at the root holds its settings: `include` is `src`, `exclude` is the vendored code and `tests`, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, and
+    `reportIgnoreCommentWithoutRule` and `reportUnnecessaryTypeIgnoreComment` as errors. `tests` is excluded by name because agent-cadence's own script hands the checker each file by name, and `include` does not keep a
+    file so named out, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
+    own. Both files are then as agent-cadence's script reads them, so moving to it changes a command and neither file (TD-3898).
   - **What the host agent's partial classes share is declared once**, in `HostShared` (`sessionorc/agent_shared.py`), which every one of them takes as its base (TD-3891). It holds
     each name that one of them reads and another, or `HostAgent`, holds:
     - *a value* is an annotation alone (`_archived: dict[str, list[dict[str, Any]]]`). `HostAgent.__init__`, or the class that makes it, still sets it, with no second annotation. A name that only its own class reads
@@ -3611,19 +3612,22 @@ is agent code and needs no grant; a session doing the same work does.
     - Nothing in it exists when the program runs, so nothing that runs changes. `tests/test_host_shared.py` holds that, and that a `HostAgent` the suite makes has every value named
       there: the checker believes the annotation, and would not say that nothing sets it.
     - It is written after the first shape's code is out (TD-2056), and the tick's slices neither wait for it nor hold it up: whichever comes second brings the base into line (§4.4 *How a slice lands*).
-  - **Today's errors are recorded and a new one fails** (TD-3892). `pdm run types` is the check (`--baselinemode=lock`): it fails on an error that is not in the record, and on a recorded one that
-    is gone. `pdm run types-shrink` takes the gone ones out and can add none; while a new error stands it changes nothing. The record keeps an error by its file, rule and columns, not its line, so code that moves within a file
+  - **Today's errors are recorded and a new one fails** (TD-3892). `pdm run types` is the check: it fails on an error that is not in the record, and on a recorded one that
+    is gone. `pdm run types-shrink` takes the gone ones out and can add none; while a new error stands it changes nothing. Both are `scripts/check_types.py`, which copies the record to a temporary file, runs
+    `basedpyright --baselinefile <the copy> --baselinemode=auto --threads 4`, and fails, naming which, on anything on stderr (a setting the checker does not know is said there, and it then goes on without it), on an
+    exit that is not 0 (a new error), or on a copy that is no longer the record byte for byte (a gone one: the checker took it out). The check writes nothing in the tree; the shrink puts the copy in the record's place.
+    The checker's own check of a gone error, `--baselinemode=lock`, is not used: with `--threads` it prints that the record changed and exits 0. The record keeps an error by its file, rule and columns, not its line, so code that moves within a file
     keeps its record, and an edited line may have to be cured. For the same reason one error cured and another made, of the same rule at the same columns of the same file, passes as the old one. That is accepted:
     it is rare, and the count does not grow.
   - **The record grows only where code moved to another file**, as a slice of a divided file does (§4.4 *How a slice lands*). That pull request runs
-    `pdm run basedpyright --writebaseline`, and its body gives the count for each rule before and after: none is higher. No test sees a record grown to pass a new error, so
+    `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule before and after: none is higher. No test sees a record grown to pass a new error, so
     `docs/briefs/reviewer.md` lists it as a finding, until agent-cadence's script checks it (TD-3898).
   - **A conflict in the record** is resolved by taking main's copy and running `pdm run types-shrink`, never by hand. Where the pull request moved code to another file, main's copy has none of the
-    new file's errors and the shrink cannot add them, so it runs `--writebaseline` again instead, and gives the count for each rule again, against main's copy. Two pull requests that each pass can together leave
+    new file's errors and the shrink cannot add them, so it runs `pdm run types-record` again instead, and gives the count for each rule again, against main's copy. Two pull requests that each pass can together leave
     a new or a gone error on main, which the precheck on main finds, as it finds a test's.
   - **Where it runs**: in `docs/cadence.toml`'s `precheck`, after `pdm run lint` and before the suite, and in `ci.yml` in the same place. A documents-only pull request's narrower command
     leaves it out, since no document changes what it reads. It is not in `pdm run lint`, which is quick and is run at every commit.
-  - **What it costs** is 30 to 90 s of a precheck whose median is 13 minutes, so no cache and no partial run is made. If its median passes two minutes it runs beside the suite in
+  - **What it costs** is 30 to 90 s with four threads, about twice that with one, of a precheck whose median is 13 minutes, so it runs with four and no cache and no partial run is made. If its median passes two minutes it runs beside the suite in
     the same command. Checking only the changed files is not an answer at any cost: a changed signature's errors are in the files that call it.
   - **An ignore names its rule and says why**: `# pyright: ignore[<rule>]  # <reason>`, for a limit of the checker alone. It excuses that rule on its line and no other.
     A `type: ignore` excuses nothing: with the checker's default it would pass any error on its line whatever rule it names, and a whole file from the first line, so the config turns

@@ -204,7 +204,8 @@ agent-cadence's scripts and docs are not in this repo: `docs/cadence.toml` pins 
 The live system is **promoted, not
 edited** (CLAUDE.md): nothing a worker does touches `~/.shiftlead`, the live venv, systemd, or a
 session it does not control. Tests run on private tmux sockets and a temporary home
-(`pdm run test`, `pdm run lint`).
+(`pdm run test`, `pdm run lint`). The types `src` states are checked in the precheck too, by `pdm run types`, against a record of
+the old errors (design §6 *This repo's types are checked before every code merge*, TD-3470; designed, not built, TD-3892).
 
 ## 7. Decided — read it there, do not re-open it
 

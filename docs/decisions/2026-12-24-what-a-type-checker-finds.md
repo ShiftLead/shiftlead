@@ -35,16 +35,26 @@ read, one name used twice, or a value set under one condition and used under ano
 value that may be `None`.
 
 **The time**, on a machine of 24 cores with a load of about 50: 67 to 87 s for `src`, about 175 s of processor time.
-agent-cadence's trial had 32 s at a load of 23. `tests` alone took 113 s with six threads. A full precheck here takes
+Side by side later, at a load of about 40, over the code as it stands: 69 s with four threads and 140 s with
+one, the same errors from both. agent-cadence's trial had 32 s with four at a load of 23, and 105 s with one. `tests` alone took 113 s with six threads. A full precheck here takes
 13.3 minutes at the median and 20.1 at the 90th percentile (`suite_slot.py usage`, 115 runs). mypy 2.5.0 took 39 s of processor time and
 reported 4,351.
 
-**What the tool's exit says**, run with `--baselinemode=lock` and no `--outputjson`: 0 when the errors are the recorded ones, moved
+**What the tool's exit says**, run with `--baselinemode=lock`, no `--outputjson` and no `--threads`: 0 when the errors are the recorded ones, moved
 lines included; 1 on a new one; 3 when a recorded one is gone, or the config holds a name it does not know. In `auto` it
 takes the gone ones out of the record and never adds one, and writes nothing while a new error stands. `--writebaseline` records
 what stands, and exits 1 the time it does. An error cured and another of the same rule at the same columns of the same file
 passes as the recorded one. A file that was renamed or split loses its record, since the
 record is by file.
+
+**With `--threads 4` the exit says less**: with a recorded error gone, `lock` prints *baselined errors changed* and exits 0.
+A new error still exits 1. So a gone error is found by comparing the record, tried with four threads, with `CI` set and unset: `auto` run on a
+copy left the copy byte for byte the same when nothing changed or lines moved, and changed it each time an error was cured.
+Over the whole of `src`, 4,130 errors recorded, the unchanged tree left it the same and one cured error changed it.
+A setting the tool does not know is said on stderr, and `auto` with threads exits 0. `--baselinefile` does nothing where the config has a `baselineFile`: the
+run then writes the config's, so the copy is not used.
+
+**What is read.** A file given by name is checked though `include` leaves it out; one that `exclude` names is not.
 
 **What a comment can silence**, tried on a wrong argument in a small file. By default a `# type: ignore[...]` passes it whatever the
 brackets name, and one on the first line passes the whole file; with `enableTypeIgnoreComments` false neither does. A
