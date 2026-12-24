@@ -3333,6 +3333,13 @@ is agent code and needs no grant; a session doing the same work does.
     *failed* for anything else, a `-x` run's interrupted exit included (TD-3751). An audit's measure, a third holder,
     takes its slot inside the host agent, which is not the suite, so it passes a line of its own that it never begins
     and leaves none.
+  - **Another machine's slots** (agent-cadence's TD-401). Where the machine's `cadence.toml` names `[[suite-workers]]`,
+    `precheck.py` takes a free slot of one, a file `worker-<host>-<k>` in the same directory, before one of the host's
+    own, and runs the repo's command there over ssh; the verdict is recorded from here. N does not count such a run.
+    One that ends with no verdict (the worker cannot be reached, or met its memory cap) starts again here in its old
+    place in the line. This holds for the home's prechecks as for a session's; a pytest run by hand never goes to
+    one. The Settings page and `ao doctor` name the host's own holders alone; `suite_worker.py status` names a
+    worker's.
   - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
     smaller of *half the memory limit over 3 GB* (`SUITE_GB`) and *the cores over 4*, rounded down, never below one.
     The limits are the sessions' unit's (`/sys/fs/cgroup/system.slice/shiftlead-tmux.service/`: `memory.max`, and
@@ -3382,8 +3389,8 @@ is agent code and needs no grant; a session doing the same work does.
       tree's `take()` has that argument (a pin older than TD-328 takes it unmarked, as before).
     A run by hand in the person's own shell sets nothing and is a person's.
   - **The home's runs.** `PRECHECK_BOUND` on a main precheck and a sync precheck (`promote.precheck_on_main` and
-    `promote.precheck_pr_bound`) counts from the `since` of the slot whose pid or session id is the one in the run's
-    file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo
+    `promote.precheck_pr_bound`) counts from the `since` of the slot, the host's or a worker's, whose pid or
+    session id is the one in the run's file, and from the run's own `at`, as now, for a run that holds none and waits for none (a light precheck, a repo
     whose pin has no slots). A run is *waiting* only while a live `wait-<pid>` file names its pid or session id, and
     is ended after 60 minutes of it: the kill is *waited 60 minutes for a suite slot*, counts as no failure, and drops
     the run's file, so the run is started again, since a main run that ended and recorded nothing is never run again
