@@ -114,9 +114,41 @@ def place(e: Mapping[str, Any], cols: list[dict[str, Any]]) -> tuple[str, str]:
     return "", str(e.get("flag") or kind or "no lane takes it")
 
 
+def _counted(e: Mapping[str, Any]) -> str:
+    """The kind the bar counts an entry under (`ledger.counts`): *no lane* for a marked one, else what
+    `ledger.classify` stamped on its row (`ledger_kept`), else its page kind."""
+    return "no-lane" if e.get("no_lane") else str(e.get("counts") or e.get("for_page") or "")
+
+
 def _waits_on_you(e: Mapping[str, Any]) -> bool:
-    """For you's rule (§4.4 *The card's status*): `decision (paul)` — an `Owner: paul` alone holds nothing (TD-1375)."""
-    return e.get("for_page") == "for-you"
+    """For you's rule (§4.4 *Whether a session can take an entry is one answer*, TD-3488): every entry counted
+    *for you* — one carrying `decision (paul)`, and one the person owns that nothing holds."""
+    return e.get("for_page") == "for-you" or _counted(e) == "for-you"
+
+
+def _yours(r: Mapping[str, Any]) -> dict[str, Any]:
+    """An entry the person owns that asks nothing (§4.5 screen 11 *For you*): the column's plain row with the
+    kind word *yours*, the controls of any open row in its ⋯ (`yours`) — **Done…** among them, since this page
+    draws no *yours to do* **Done** of its own (`needs`)."""
+    e = {k: v for k, v in r["ext"].items() if k != "flag"}
+    page = r.get("page") or e.get("for_page")
+    return {**r, "yours": True, "needs": "", "page": page, "ext": {**e, "kind_label": "yours"}}
+
+
+def _lands(cols: list[dict[str, Any]], fold: list[tuple[dict[str, Any], str]]) -> dict[str, dict[str, str]]:
+    """Where each `#debt-<kind>` link lands (§4.5 screen 11 *The facet's segments land here*): `{kind: {at,
+    row}}`, `at` the element's id and `row` the entry's, the first of that kind in the page's order — a column,
+    or the fold (*evaluation*, *other*, *no lane*). Within a column the *blocked* fold's rows come before the
+    queued ones, so *blocked* opens the fold where the column has one. A kind with no row is not named."""
+    out: dict[str, dict[str, str]] = {}
+    for c in cols:
+        queued = [r for g in c["groups"].values() for r in g["rows"]]
+        for r in [*c["claimed"], *c["blocked"], *queued]:
+            out.setdefault(_counted(r["ext"]), {"at": f"col-{c['key']}", "row": r["id"]})
+    for r, _ in fold:
+        if not r.get("work_order"):
+            out.setdefault(_counted(r["ext"]), {"at": "bfold", "row": r["id"]})
+    return out
 
 
 def _people(roles: list[tuple[str, str]], members: Collection[Mapping[str, Any]]) -> list[dict[str, Any]]:
@@ -145,6 +177,8 @@ def _kind_word(e: Mapping[str, Any]) -> str:
     k = str(e.get("for_page") or "")
     if k == "for-you":
         return "decide" if str(e.get("kind") or "") == "decision" else "yours"
+    if _counted(e) == "for-you":
+        return "yours"
     if k == "live-check":
         return "live check"
     if k == "design":
@@ -162,7 +196,7 @@ def board(
     doing: Mapping[str, str] | None = None,
     orders: Collection[Mapping[str, Any]] = (),
 ) -> dict[str, Any]:
-    """The board's ledger columns (§4.5 screen 11): `{foryou, stages, fold, review_people, upnext, numbered}`.
+    """The board's ledger columns (§4.5 screen 11): `{foryou, stages, fold, review_people, upnext, numbered, lands}`.
 
     `cards` is `repo.debt_cards`' (the repo's Queue cards, whole, in the reading's order) or None where the home
     serves no Queue reading — a node, a home before its first tick — and the rows are then the ledger's, in
@@ -243,6 +277,9 @@ def board(
     for card, r in seq:
         e = r["ext"]
         col = foryou if _waits_on_you(e) else None
+        if col is not None and e.get("for_page") != "for-you":
+            r = _yours(r)
+            e = r["ext"]
         words = ""
         if col is None:
             key, words = place(e, cols)
@@ -301,7 +338,9 @@ def board(
             "kinds": kinds,
         }
 
+    lands = _lands([foryou, *(by_key[c["key"]] for c in cols)], fold)
     return {
+        "lands": lands,
         "foryou": finish(foryou),
         "stages": [finish(by_key[c["key"]]) for c in cols],
         "fixed": bool(cols and cols[0].get("fixed")),

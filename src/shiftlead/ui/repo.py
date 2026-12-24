@@ -128,8 +128,9 @@ def entry_hand(servicing: list[dict[str, str]], records: Mapping[str, dict[str, 
 # the page's seven kinds and *no lane*, each a list with its `#debt-<key>` anchor (§4.5 screen 11, §4.4, TD-418): an
 # entry the home marks `no_lane` leaves its kind's list for that one (TD-1573, built by TD-1687)
 LEDGER_LISTS = ledger.KIND_LABELS
-# an *other* or *evaluation* row's flag is why nothing takes it (`ledger.classify`, §4.4 *Repo facts*): an *other*
-# row fits no lane, and an *evaluation* row is in none since the anchor seat retired (§4.9b *No anchor seat*, TD-757)
+# an *other* or *evaluation* row's flag is why nothing takes it (`ledger.classify`, §4.4 *Repo facts*): an entry
+# listed or counted so — an *evaluation* row is in no lane since the anchor seat retired (§4.9b *No anchor seat*,
+# TD-757), and an `Owner: anchor` build is listed *pickable* and counted *other* (TD-3488)
 FLAGGED = ("other", "evaluation")
 LEDGER_FOLD = 4  # a list folds past this many rows, with *+n more*
 PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
@@ -458,7 +459,11 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
                     "wait_line": teamrun.wait_line(e),
                     # ids and decisions alone: the waits mark says the gate (§4.5a *Repo page: waits mark*, TD-1395)
                     "blocked_by": [b for b in e.get("blocked_by") or [] if not ledger.is_gate(str(b))],
-                    **({"flag": ledger.classify(e)["why"]} if key in FLAGGED else {}),
+                    # what `ledger.classify` counts it and why, read before the gates are dropped below: what
+                    # the board's For you, fold and `#debt-<kind>` links place by (§4.5 screen 11, TD-3488)
+                    "counts": got["counts"],
+                    "why": got["why"],
+                    **({"flag": got["why"]} if key in FLAGGED or got["counts"] in FLAGGED else {}),
                     # a marked row's flag is its own why, never a kind's word (TD-1573): the fold draws it
                     **(
                         {"flag": str(e["no_lane"].get("why") or "no lane takes it")}
@@ -466,7 +471,7 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
                         else {}
                     ),
                 }
-                for e in entries
+                for e, got in ((e, ledger.classify(e)) for e in entries)
                 if (ledger.NO_LANE_KIND if isinstance(e.get("no_lane"), dict) else e.get("for_page")) == key
             ),
             key=lambda e: (PRIORITY_RANK.get(e.get("priority") or "", 9), e["id"]),

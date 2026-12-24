@@ -10579,6 +10579,9 @@
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     function showHash() {
       const id = AO.hashId(location.hash), row = id && document.getElementById(id);
+      // the kind bar's `#debt-<kind>` (§4.5 screen 11 *The facet's segments land here*, TD-3488)
+      const kind = /^debt-([a-z-]+)$/.exec(id);
+      if (kind) return landKind(id, kind[1]);
       // a board line's row (`#board:<key>`, §4.5 screen 11 *Waiting on you*, TD-3362): one not sent reads the panel
       // whole once, then lands on its row, the fold opened where it sits there; one drawn nowhere, on its work
       // order's row in the board's column (`order-board:<key>`) where it is one, else on the heading
@@ -10603,6 +10606,29 @@
       const fold = row.closest("details.bfold"); if (fold) fold.open = true;  // For you's *no lane takes these*
       row.scrollIntoView({ block: "center" });
     }
+    // `#debt-<kind>`: the board names the column or the fold that holds that kind, and its first row there
+    // (`data-lands`); a row not sent is read once, its column or *blocked* fold whole, and kept by each read
+    // (`opened`). A kind with no entry lands on the section.
+    function landKind(hash, kind) {
+      let to = null;
+      try { to = JSON.parse($("#debtlands", lists).dataset.lands)[kind]; } catch (e) { /* no ledger drawn */ }
+      if (!to) { const debt = $("#debt", lists); if (debt) debt.scrollIntoView({ block: "start" }); return; }
+      const row = document.getElementById(to.row);
+      if (!row && !sought.has(hash)) { sought.add(hash); opened.add(to.row); want = hash; return reread(); }
+      const at = document.getElementById(to.at);
+      if (!at) return;
+      // the fold is opened as the person's own press opens it, which the re-reads keep (`AO.reopenFolds`)
+      if (at.tagName === "DETAILS" && !at.open) $("summary", at).click();
+      at.scrollIntoView({ block: "start" });
+      const card = row && row.closest(".qcard.folded");
+      if (card) toggleFold(card);
+      if (row) row.scrollIntoView({ block: "nearest" });
+    }
+    // a segment pressed again on this page changes no hash, and lands all the same
+    box.addEventListener("click", (e) => {
+      const a = e.target.closest('a[href*="#debt-"]');
+      if (a && a.pathname === location.pathname && a.hash === location.hash) showHash();
+    });
     // the cards' own presses, as on the Org (TD-740); a card's team badge opens the Org filtered to that team
     wireGroups(groups);
     groups.addEventListener("click", (e) => {
