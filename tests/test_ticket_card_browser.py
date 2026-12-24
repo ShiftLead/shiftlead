@@ -17,8 +17,21 @@ from test_ui_page_bytes import WAITING, _app
 pytestmark = pytest.mark.integration
 
 SCRIPT = r"""
-import json, sys
+import json, sys, time
 from playwright.sync_api import sync_playwright
+
+# each partial read the page has taken the body of, and whether it bore the other heading: the page patches in the
+# same task that takes it, so a read listed here is drawn by the time a script can look
+READS = '''(() => {
+  const text = Response.prototype.text;
+  window.aoReads = [];
+  Response.prototype.text = function () {
+    return text.call(this).then((t) => {
+      if (this.url.includes('part=1')) window.aoReads.push(t.includes('ANOTHER HEADING'));
+      return t;
+    });
+  };
+})()'''
 
 url, out = sys.argv[1], {}
 with sync_playwright() as p:
@@ -27,10 +40,28 @@ with sync_playwright() as p:
     ctx.route_web_socket("**/events*", lambda ws: None)
     pg = ctx.new_page()
     pg.clock.install()
+    pg.add_init_script(READS)
     moved = {"on": False}
-    sent = []
+    sent, asked = [], []
+
+    def await_for(what, done, step):
+        # waits for `done`, never for a length of time; the bound is only for a page that will not get there
+        end = time.monotonic() + 60
+        while not done():
+            assert time.monotonic() < end, (f"no {what} in 60s; reads asked: {asked}; reads the page took, "
+                                            f"True where the heading was moved: {pg.evaluate('window.aoReads')}; "
+                                            f"posts: {sent}")
+            step()
+
+    def await_read(what, taken):
+        # the page's own poll sends a read, on its clock: moved on until one is taken
+        def step():
+            pg.clock.run_for(31000)
+            pg.wait_for_timeout(250)
+        await_for(what, lambda: pg.evaluate(taken), step)
 
     def reads(route):
+        asked.append(route.request.url.split("/queue", 1)[1])
         # no validator sent, so every read is answered whole, never 304 (TD-3481)
         got = route.fetch(headers={k: v for k, v in route.request.headers.items() if k != "if-none-match"})
         body = got.text()
@@ -41,7 +72,6 @@ with sync_playwright() as p:
             k = body.index('data-cardhref', body.index('<span class="qtitle">', i))
             k = body.index(">", k) + 1
             body = body[:k] + "ANOTHER HEADING " + body[k:]
-            out["moved_reads"] = out.get("moved_reads", 0) + 1
         route.fulfill(response=got, body=body)
 
     def answer(route):
@@ -58,12 +88,15 @@ with sync_playwright() as p:
     pg.wait_for_selector(".qsay")
     out["dialogs"] = pg.locator("dialog[open]").count()
     pg.fill(".qsay textarea", "take the short way")
-    pg.clock.run_for(31000)
-    pg.wait_for_timeout(1500)
+    held = pg.evaluate("window.aoReads.length")
+    await_read("re-read with the box open", f"window.aoReads.length > {held}")
     out["kept"] = pg.input_value(".qsay textarea")
     pg.route("**/api/**", lambda r: answer(r) if r.request.method == "POST" else r.continue_())
     pg.click(".qsay button[type=submit]")
-    pg.wait_for_timeout(1000)
+    pg.wait_for_selector(".qhold")
+    out["held"] = [x for x in sent if "reply_to" in x]  # held for the undo wait (TD-3496)
+    pg.clock.run_for(6000)
+    await_for("reply posted", lambda: any("reply_to" in x for x in sent), lambda: pg.wait_for_timeout(100))
     out["sent"] = sent
     pg.unroute("**/api/**")
 
@@ -90,8 +123,7 @@ with sync_playwright() as p:
     pg.mouse.move(*[v + 5 for v in list(pg.locator(".qcard.tkt .qblock").first.bounding_box().values())[:2]])
     moved["on"] = True
     pg.mouse.move(0, 0)
-    pg.clock.run_for(31000)
-    pg.wait_for_timeout(1500)
+    await_read("read with the moved heading", "window.aoReads.includes(true)")
     out["after"] = pg.locator(title).first.inner_text()
     b.close()
 print(json.dumps(out))
@@ -127,7 +159,8 @@ def got(served, browser_python):
 
 def test_the_words_box_the_address_and_the_heading(got):
     assert got["dialogs"] == 0 and got["kept"] == "take the short way"
+    assert got["held"] == []
     replies = [json.loads(x) for x in got["sent"] if "reply_to" in x]  # beside the page's press timing
-    assert replies == [{"reply_to": got["msg"], "text": "take the short way"}]
+    assert [(r["reply_to"], r["text"]) for r in replies] == [(got["msg"], "take the short way")] and replies[0]["op"]
     assert got["landed"] is True
-    assert got["moved_reads"] >= 1 and got["after"] == got["before"]
+    assert got["after"] == got["before"]

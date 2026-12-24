@@ -1177,7 +1177,7 @@ def test_a_board_items_answers_are_buttons_in_the_order_written_and_go_with_it_i
     assert foot.index(">Reply<") < foot.index(">Go with it<") < foot.index(">Snooze<") < foot.index(">Done<")
     gwi = foot[: foot.index(">Go with it<")].rsplit("<button", 1)[1]
     assert 'data-board-act="decide"' in gwi and 'data-answer="hold"' in gwi
-    assert "Go with it? &ldquo;hold&rdquo; is written on samscrape" in gwi
+    assert "data-confirm" not in gwi and 'data-tip="board-go-with-it"' in gwi  # TD-3440: one press, its help title
     assert html.count('data-board-act="decide"') == 5  # with Not clear (TD-1853)
 
 
@@ -1272,15 +1272,12 @@ def test_not_right_opens_the_composer_begun_decides_then_hands_an_entry_on():
     block = js[at : js.index('if (action === "board_add") {', at)]
     assert 'const begun = at.begun || "Not right: ";' in block and "text: begun" in block
     assert '$("#mailtext").value = o.text || "";' in js
-    decide, hand = block.index('action: "decide"'), block.index("AO.handOn(at.repo, at.head, answer)")
-    assert decide < hand and "if (!at.pair)" in block and "form: Number(at.form || 1)" in block
+    decide, said = block.index('action: "decide"'), block.index("AO.handSaid(res)")
+    assert decide < said and "if (!at.pair)" in block and "form: Number(at.form || 1)" in block
     assert "const answer = res.decided || said;" in block
-    helper = js[js.index("AO.handOn = async function") : js.index("AO.compose = function")]
-    assert 'type: "debt"' in helper and "words: `${head} — ${answer}`" in helper
-    assert "no entry was handed on" in helper and 'board_notright: "Not right…"' in js
-    assert "say(`decided: ${answer} — landed on the board on origin · ${handed}`, ok);" in block
-    assert "/^not right" not in js  # the form's head is the agent's to put back, never matched here
-    assert 'text: ["Go with it", "Go with it: Works"]' in js
+    # the entry is handed on by the decide's own press (TD-3496): it carries `hand`, and the answer says what came of it
+    assert "...(at.pair ? { hand: { repo: at.repo, head: at.head } } : {})" in block
+    assert "no entry was handed on" in js and 'board_notright: "Not right…"' in js
 
 
 @pytest.mark.unit
@@ -2184,3 +2181,52 @@ def test_the_inbox_row_draws_the_same_in_full_fold_and_the_find_box_keeps_its_wo
 
     body = templates.get_template("fold_body.html").render(kind="board", e=rows[0])
     assert 'data-fold="full:board:' in body and "<summary>in full</summary>" in body
+
+
+@pytest.mark.unit
+def test_a_decide_carries_its_hand_off_and_a_cut_short_press_says_it_may_have_written(tmp_path, monkeypatch):
+    """TD-3496 (§4.5 screen 12 *After an answer*): the route gives a live look's `hand` the repo's teams before the
+    decide, or the reason it could not, and a refusal the home marks `sent` says so in a header, with or without an
+    operation — a 503 alone also means the host agent is down."""
+    repo = tmp_path / "r"
+    (repo / "docs").mkdir(parents=True)
+    host(tmp_path, monkeypatch, [repo])
+    from shiftlead.ui import app as uiapp
+
+    calls: list[dict] = []
+    refuse: list[dict] = []
+
+    class Fake:
+        def __init__(self, *a, **k):
+            self.ignored: list[str] = []
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def call(self, method, **kw):
+            if method == "board_edit":
+                calls.append(kw)
+                if refuse:
+                    raise uiapp.AgentError("look before you press again", data=refuse[0])
+                return {}
+            return {"list": [], "repos": {"repos": {}}, "inbox": {"entries": [], "trail": []}}.get(method, {})
+
+    monkeypatch.setattr(uiapp, "LocalClient", Fake)
+    body = {"action": "decide", "board": str(repo / "docs/user_attention.md"), "line": 4, "text": "x",
+            "answer": "Not right: amber", "answers": ["Works", "Not right: <what>"], "form": 1,
+            "hand": {"head": "The keys", "repo": "r"}}  # fmt: skip
+    with TestClient(uiapp.create_app()) as c:
+        r = c.post("/api/person/board", json=body)
+        assert r.status_code == 200
+        hand = calls[0]["hand"]
+        assert hand["head"] == "The keys" and hand["type"] == "debt" and "team" in hand and "to" in hand, hand
+        assert c.post("/api/person/board", json={**body, "hand": {"head": "h", "repo": "nowhere"}}).status_code == 200
+        assert "nowhere" in calls[1]["hand"]["error"]
+        refuse.append({"sent": True, "repeat": True})
+        r = c.post("/api/person/board", json=body)
+        assert r.headers.get("X-AO-Sent") == "1" and r.status_code == 400
+        refuse[0] = {}
+        assert "X-AO-Sent" not in c.post("/api/person/board", json=body).headers

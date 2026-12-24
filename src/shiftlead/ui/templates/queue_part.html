@@ -31,7 +31,7 @@
   {% if q.promote %}<div class="qpromotes">{% for p in q.promote %}<div class="qpromote tkt row gap wrap" data-qid="{{ p.qid }}" data-repo="{{ p.repo }}" data-sha="{{ p.green.sha }}"><div class="qblock b-done"><span class="qbword">{{ p.ready or '' }}</span><small>ready to go live</small></div><span class="qptext">{{ said(p.parts) }}</span><span class="grow"></span><span class="qpact">{{ promote_green(p.repo, p.green) }}</span></div>{% endfor %}</div>{% endif %}
   {#- a kept card (TD-1468): a completed card an open item that needs the person is attached to, drawn as a card at
       the head of the group whatever the window, outside its count, until the item closes #}
-  {% if q.kept %}<div class="qcards qkepts">{% for c in q.kept %}{{ tk.ticket(c) }}{% endfor %}</div>{% endif %}
+  {% if q.kept %}<div class="qcards qkepts">{% for d in kept_drawn(q.kept) %}{% if d.steps %}{{ tk.steps(d.steps) }}{% else %}{{ tk.ticket(d.card) }}{% endif %}{% endfor %}</div>{% endif %}
   {#- on a stubbed page the window's newest thirty lines the picks pass, a stub each past them (`data-dpast`, newest
       first) and one line for the rest (*Only the window's newest thirty lines are sent*, TD-3331) #}
   <div class="rlist qdone"{% if q.completed.past is not none and q.completed.past is defined %} data-dpast='{{ q.completed.past | tojson }}'{% endif %}>
@@ -80,9 +80,9 @@
   <div class="row gap rsh"><span class="h2 qghead" role="button" tabindex="0" aria-expanded="true" title="fold or open the group">Up next {{ share(q.shown_in.up_next if q.shown_in else q.n.up_next, q.n.up_next) }}</span> <span class="qsub qgfoldword">folded</span> <span class="qsub">worked from the top: drag a card by its grip, or use its arrows, to change the order</span></div>
   <div class="qwhy meta" id="qwhy" hidden></div>
   {#- past the thirtieth card a stub each, `data-past`, and one line for the rest (§4.5 screen 12 *Up next*: *Only what
-      is shown*, TD-3246): its press reads them by `part=1&open=up_next`; `data-upnext` is still the whole order #}
+      is shown*, TD-3246): its press reads them by `part=1&open=up_next`; `data-upnext` is still the whole order, as drawn, and `data-uprank` the same cards in key order #}
   {% if q.up_next or q.past %}
-  <div class="qcards{% if not q.one_repo %} multi{% endif %}" id="qcards" data-upnext='{{ q.upnext | tojson }}'{% if q.past is not none %} data-past='{{ q.past | tojson }}'{% endif %}>
+  <div class="qcards{% if not q.one_repo %} multi{% endif %}" id="qcards" data-upnext='{{ q.upnext | tojson }}' data-uprank='{{ q.uprank | tojson }}'{% if q.past is not none %} data-past='{{ q.past | tojson }}'{% endif %}>
   {% for c in q.up_next %}{{ tk.ticket(c) }}{% endfor %}
   </div>
   {% if q.past %}<button class="rrow meta mono more qmore{% if not q.more %} qoff{% endif %}" type="button" id="qmore" title="read the rest of Up next">+{{ q.more }} more up next</button>{% endif %}

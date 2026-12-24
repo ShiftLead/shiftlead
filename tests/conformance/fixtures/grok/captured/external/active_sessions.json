@@ -1,0 +1,16 @@
+[
+  {
+    "session_id": "01a2a345-2b1c-7ca1-aad2-7f8423b9a477",
+    "pid": 62934,
+    "pid_start": 6831784,
+    "cwd": "/tmp/shiftlead-1000/b3640767/gk/work",
+    "opened_at": "2026-12-23T14:19:09.032720781Z"
+  },
+  {
+    "session_id": "01a2a345-9895-7ee1-b5e5-11fcb9a56041",
+    "pid": 62934,
+    "pid_start": 6831784,
+    "cwd": "/tmp/shiftlead-1000/b3640767/gk/work",
+    "opened_at": "2026-12-23T14:19:37.035737615Z"
+  }
+]

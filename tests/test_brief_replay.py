@@ -578,7 +578,7 @@ def test_a_record_from_before_merge_replays_its_stored_prompt(tmp_path):
     `{pr}` after it."""
     from shiftlead import repoconfig
 
-    assert "{merge}" in brief.LAYOUT_SLOTS and len(brief.LAYOUT_SLOTS) == 9
+    assert "{merge}" in brief.LAYOUT_SLOTS and len(brief.LAYOUT_SLOTS) == 10
     base = tmp_path / "grinder.md"
     base.write_text("base: {repo} | gate {gate} | {merge}\n")
     sup = tmp_path / "sup.md"

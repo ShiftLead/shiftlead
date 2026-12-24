@@ -53,6 +53,33 @@ class LoginsMixin:
             return []
         return sorted((data or {}).get("logins") or {})
 
+    @staticmethod
+    def _setting_rules(lk: str, e: dict[str, Any], families: Any = None) -> dict[str, Any]:
+        """What `logins.setting_value` checks a setting of login `lk` by: its tool's default home, whether the tool
+        reports spend, and its account's model families."""
+        tool = logins.split(lk)[0]
+        try:
+            ad = adapters.get(tool)
+        except KeyError:
+            raise logins.LoginError(f"{lk}'s tool {tool} has no adapter here") from None
+        folder = Path(str(e.get("folder") or "")).expanduser()
+        try:
+            default = adapters.same_home(folder, ad.default_home(os.environ))
+        except Exception:  # noqa: BLE001 — an adapter with no default home: the folder is its own
+            default = False
+        return {"default_home": default, "spends": adapters.meters_spend(ad), "families": families}
+
+    async def _login_signed_in(self, lk: str) -> bool:
+        """Whether the read draws the login signed in: its shell then types the tool alone, not a sign-in."""
+        tool, name = logins.split(lk)
+        read = self._tools_kept if self._tools_kept is not None else await self._tools_reread()
+        return any(
+            lg.get("name") == name and lg.get("state") in logins.SIGNED_IN
+            for card in read.get("tools") or []
+            if card.get("adapter") == tool
+            for lg in card.get("logins") or []
+        )
+
     def _login_kept(self, lk: str) -> dict[str, Any] | None:
         """The login's account as the kept read drew it, or None."""
         tool, name = logins.split(lk)
@@ -202,19 +229,9 @@ class LoginsMixin:
 
         def edit(d: dict[str, Any]) -> str:
             lk, e = logins.resolve(d, str(login or ""))
-            tool = logins.split(lk)[0]
-            try:
-                ad = adapters.get(tool)
-            except KeyError:
-                raise logins.LoginError(f"{lk}'s tool {tool} has no adapter here") from None
-            folder = Path(str(e.get("folder") or "")).expanduser()
-            try:
-                default = adapters.same_home(folder, ad.default_home(os.environ))
-            except Exception:  # noqa: BLE001 — an adapter with no default home: the folder is its own
-                default = False
             acct = kept.get(lk)
             families = ((acct or {}).get("models") or {}).get("families") if acct else None
-            rules = {"default_home": default, "spends": callable(getattr(ad, "spend", None)), "families": families}
+            rules = self._setting_rules(lk, e, families)
             return logins.set_setting(d, lk, str(key or ""), value, version, **rules)
 
         return await self._login_write(edit)
@@ -367,6 +384,8 @@ class LoginsMixin:
         path: str | None = None,
         name: str | None = None,
         account: str | None = None,
+        billing: str | None = None,
+        prices: dict[str, Any] | None = None,
         shell: bool = True,
         host: str | None = None,
         caller: Any = None,
@@ -377,7 +396,9 @@ class LoginsMixin:
         (`make_home`); any other is refused. With no `path` the folder is the adapter's `new_home(name)`, made. A
         forgotten login's folder takes back its name and account. A login whose folder was made has its tools shell
         opened for **Sign in**: its `shell` in the reply. With `shell` false, as the home sends it to a node, none is
-        opened, and `sign_in` in the reply is the verb that opens it there (§4.2b *A node's logins*, TD-2768)."""
+        opened, and `sign_in` in the reply is the verb that opens it there (§4.2b *A node's logins*, TD-2768).
+        `billing` and `prices` are set in the same write, so the shell's sign-in is the one that billing takes; a
+        refused one adds nothing (TD-3822). The reply's `account` is the key the login's reserve goes under."""
         agent_common.person_only(caller, "add a login", SECTION, self._graph())
         tool = str(tool or "").strip()
         try:
@@ -425,6 +446,7 @@ class LoginsMixin:
             reserve_keys = set()
         tools = adapters.names()
         made: list[str] = []
+        keyed: list[str] = []
 
         def edit(d: dict[str, Any]) -> str:
             lk, words = logins.add(
@@ -438,6 +460,10 @@ class LoginsMixin:
                 same=adapters.same_home,
                 suggested=suggested,
             )
+            for k, v in (("billing", billing), ("prices", prices)):
+                if v:
+                    logins.set_setting(d, lk, k, v, None, **self._setting_rules(lk, d["logins"][lk]))
+            keyed.append(logins.account_of(lk, d["logins"][lk]))
             if not home:  # the last step before the entry stands: a refusal above makes no folder
                 try:
                     if "make_home" in has:
@@ -451,19 +477,20 @@ class LoginsMixin:
 
         got = await self._login_write(edit)
         lk = made[0]
-        got["login"] = lk
+        got["login"], got["account"] = lk, keyed[-1]
         if not home and not shell:
             got["sign_in"] = f"ao login shell {logins.split(lk)[1]}"
         elif not home:
             try:
-                got["shell"] = await self._login_shell(tool, logins.split(lk)[1], folder)
+                got["shell"] = await self._login_shell(tool, logins.split(lk)[1], folder, billing or None)
             except RpcError as e:  # the login stands; Sign in opens its shell again
                 got["shell_error"] = str(e)
         return got
 
     async def rpc_login_shell(self, login: str = "", caller: Any = None) -> dict[str, Any]:
         """`ao login shell <login>`, **Sign in**, **Sign in again** and **Open a shell here** (§4.2b *The tools
-        shell*): the login's tools shell, its sign-in command typed with no Enter; a second press reopens it."""
+        shell*): the login's tools shell, its sign-in command typed with no Enter — a login already signed in has the
+        one its billing is not told, the tool itself for Claude Code — and a second press reopens it."""
         agent_common.person_only(caller, "open a login's tools shell", SECTION, self._graph())
         try:
             data = await asyncio.to_thread(logins.load)
@@ -473,4 +500,5 @@ class LoginsMixin:
         except logins.LoginError as err:
             raise RpcError(str(err)) from None
         tool, name = logins.split(lk)
-        return await self._login_shell(tool, name, Path(str(e.get("folder") or "")).expanduser())
+        billing = None if await self._login_signed_in(lk) else e.get("billing")
+        return await self._login_shell(tool, name, Path(str(e.get("folder") or "")).expanduser(), billing)

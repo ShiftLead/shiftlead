@@ -88,6 +88,8 @@ from sessionorc.agent_common import (
     LANE_NEWS_NAMED,
     LAUNCH_KEYS,
     LEASE_TTL,
+    LIMIT_DIALOG_LINES,
+    LIMIT_DIALOG_TRIES,
     MODEL_EVERY,
     OPEN_TOOL_CEILING,
     ORPHAN_AFTER,
@@ -643,6 +645,8 @@ class TickMixin:
         # after the cut-over the stop time clears the mark (TD-2065)
         await self._step("clearing the started marks at a stop time", self._team_stop_marks, now)
         await self._step("carrying a renamed lead to its nodes", self._carry_controllers)
+        # before the wrap-up and the gate's lines, which the dialog refuses (§4.3, TD-3626)
+        await self._step("closing the usage-limit dialogs", self._close_limit_dialogs)
         await self._step("stopping the sessions past their stop time", self._enforce_stop_times, now)
         # before the gate and rule 1: a move first (§4.9e, TD-2069)
         await self._step("moving a session to its next login", self._login_moves, now)
@@ -832,7 +836,7 @@ class TickMixin:
                     r = graph.get(sid)
                     if self._first_shape_off and stuck_mod.first_shape_record(r, self._first_shape_cut):
                         continue  # a member or seat of the first shape is no actor after the cut-over (§4.9e)
-                    stamp = self._unanswered_of(graph, sid, e, now)
+                    stamp = self._unanswered_of(graph, sid, e, now, own_state=True)
                     clock = stuck_mod.ask_idle_clock(r, e.id)
                     actors.append(
                         stuck_mod.judge(
@@ -848,8 +852,7 @@ class TickMixin:
                     )
                 if (got := stuck_mod.reading(actors, now, mail.STUCK_ASK_AFTER)) is not None:
                     new[f"ask:{e.id}"] = got
-                    if (w := stuck_mod.waiting_until(actors, now, mail.STUCK_ASK_AFTER)) is not None:
-                        until[f"ask:{e.id}"] = stuck_mod.iso(w)
+                    stuck_mod.note_waiting(until, f"ask:{e.id}", actors, now, mail.STUCK_ASK_AFTER)
         except Exception as e:  # noqa: BLE001 — a reading: the last one stands, the next tick reads again
             log.exception("reading the stuck work failed")
             steps.step_caught(e)
@@ -1026,13 +1029,13 @@ class TickMixin:
                 if facts is None:  # no reading of what its work waits on yet: not reported, its clock kept
                     open_new.update({key: stored["open"]} if "open" in stored else {})
                     continue
-                opened, got, w = self._stuck_pr(graph, name, row, wait, facts, stored.get("open"), now)
+                opened, got, (waiting, ends) = self._stuck_pr(graph, name, row, wait, facts, stored.get("open"), now)
                 if opened is not None:
                     open_new[key] = opened
                 if got is not None:
                     stuck_new[key] = got
-                    if w is not None:
-                        until[key] = stuck_mod.iso(w)
+                    if waiting:
+                        until[key] = stuck_mod.iso(ends) if ends else ""
         return stuck_new, open_new
 
     def _pr_facts(
@@ -1063,9 +1066,9 @@ class TickMixin:
         facts: dict[str, Any],
         prev: dict[str, Any] | None,
         now: datetime,
-    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, datetime | None]:
+    ) -> tuple[dict[str, Any] | None, dict[str, Any] | None, tuple[bool, datetime | None]]:
         """One open pull request read (§6 rule 13): its `stuck_open` entry, its `stuck` entry while it is stuck, and
-        the instant its reason ends at where it is drawn at *waiting*. `wait` is what the stage pass read of its work
+        `waiting_until`'s reading where it is drawn at *waiting*. `wait` is what the stage pass read of its work
         (`stage_job_tick.pr_waits`). Left to the person, behind a start held for room, or held by a session with its own
         question open about it, it is not read; behind running sessions (`queued`) it is read against them; each keeps
         `asked` set in its `stuck_open` entry, whose `at` the first tick of none moves."""
@@ -1089,7 +1092,7 @@ class TickMixin:
         asked = left or room or queued
         opened = stuck_mod.opened(prev, repo, None, now, asked=asked) if asked or prev else None
         if left or room or with_person:
-            return opened, None, None
+            return opened, None, (False, None)
         instants: list[Any] = [row.get("updated"), (opened or {}).get("at"), *(wait.get("at") or () if carried else ())]
         if holder is not None and wait.get("ref"):
             instants.append(stuck_mod.claim_at(holder, stuck_mod.own_entry(wait["ref"])))
@@ -1098,7 +1101,9 @@ class TickMixin:
         at = stuck_mod.pr_open_at(*instants) or now
 
         def one(sid: str, idle_clock: datetime | None) -> stuck_mod.Actor:
-            stamp = self._unanswered_at(graph, sid, now, question_at=stuck_mod.iso(at), kind="ask", skip=None)
+            stamp = self._unanswered_at(
+                graph, sid, now, question_at=stuck_mod.iso(at), kind="ask", skip=None, own_state=True
+            )
             r = graph.get(sid)
             return stuck_mod.judge(
                 r, sid, stamp, unfillable=self.unfillable, open_at=at, idle_clock=idle_clock, now=now, records=graph
@@ -1122,13 +1127,13 @@ class TickMixin:
         after = mail.STUCK_ORDER_AFTER if carried else mail.STUCK_PR_AFTER
         got = stuck_mod.reading(actors, now, after)
         if got is None:
-            return opened, None, None
+            return opened, None, (False, None)
         got |= {"repo": repo, "pr": n}
         if carried and wait.get("entry"):
             got |= {"entry": str(wait["entry"]), "stage": str(wait.get("stage") or "")}
         if queued:
             got["queued"] = True
-        return opened, got, stuck_mod.waiting_until(actors, now, after)
+        return opened, got, stuck_mod.waiting_until(actors, now, after)  # `(waiting, instant)`
 
     def _stuck_orders(
         self,
@@ -1181,8 +1186,8 @@ class TickMixin:
                 if got is not None:
                     reading_, actors = got
                     stuck_new[key] = {**reading_, "repo": name}
-                    if until is not None and (w := stuck_mod.waiting_until(actors, now, mail.STUCK_ORDER_AFTER)):
-                        until[key] = stuck_mod.iso(w)
+                    if until is not None:
+                        stuck_mod.note_waiting(until, key, actors, now, mail.STUCK_ORDER_AFTER)
         return stuck_new, open_new
 
     def _stuck_order(
@@ -1204,7 +1209,9 @@ class TickMixin:
         key = order["id"]
 
         def one(sid: str) -> stuck_mod.Actor:
-            stamp = self._unanswered_at(graph, sid, now, question_at=stuck_mod.iso(at), kind="ask", skip=None)
+            stamp = self._unanswered_at(
+                graph, sid, now, question_at=stuck_mod.iso(at), kind="ask", skip=None, own_state=True
+            )
             return stuck_mod.judge(
                 graph.get(sid),
                 sid,
@@ -1507,6 +1514,82 @@ class TickMixin:
                 log.info("%s stopped after its wrap-up (%s)", s.id, "settled" if settled else "grace ran out")
                 await self.rpc_kill(s.id, killer={"by": "tick", "why": "stop time"})
 
+    async def _close_limit_dialogs(self) -> None:
+        """Close the tool's usage-limit dialog on an unattended session (design §4.3 *The limit's dialog*, §9
+        invariant 6, TD-3626), whatever its state but `needs-you`: one key a tick, `LIMIT_DIALOG_TRIES` in all, then
+        it is left to the person. The record's state does not move, `limited` being the hook's word. A person's
+        session is never pressed."""
+        for s in list(self.sessions.values()):
+            adapter = adapters.find(s.adapter)
+            if getattr(adapter, "limit_dialog", None) is None or not self._limit_dialog_reach(s):
+                continue
+            typing = self._typing[s.id]
+            if typing.locked():
+                continue  # a typist holds the pane: the next tick looks again
+            async with typing:
+                await self._close_limit_dialog(s, adapter)
+
+    def _limit_dialog_reach(self, s: Session) -> bool:
+        """Whether the tick may press the key that closes a usage-limit dialog on this record."""
+        if not s.unattended or s.state in ("exited", "closed", "scheduled", "needs-you"):
+            return False
+        return s.id not in self._unread and not self._on_a_dialog(s)
+
+    async def _close_limit_dialog(self, s: Session, adapter: Any) -> None:
+        """One tick's look at one pane, under its typing lock: a reading with the pane out of copy mode, then the
+        key only where that reading still shows the dialog."""
+        sid = s.id
+        held = self._limit_dialogs.get(sid)
+        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
+        if not tail:
+            return  # a pane that cannot be read is no try
+        if adapter.limit_dialog(tail) is None:
+            await self._limit_dialog_gone(s)
+            return
+        if held and held["tries"] >= LIMIT_DIALOG_TRIES:
+            await self._limit_dialog_left(s, adapter, held)
+            return
+        await asyncio.to_thread(self.tmux.leave_copy_mode, sid)
+        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
+        key = adapter.limit_dialog(tail) if tail else None
+        if key is None or self.sessions.get(sid) is not s or not self._limit_dialog_reach(s):
+            return  # it moved while the screen was read: the next tick looks again
+        held = self._limit_dialogs.setdefault(sid, {"tries": 0, "text": None})
+        held["tries"] += 1
+        await asyncio.to_thread(self.tmux.send_key, sid, key)
+        log.info("%s: closing its usage-limit dialog (try %d of %d)", sid, held["tries"], LIMIT_DIALOG_TRIES)
+        reader = getattr(adapter, "composer", None)
+        if reader is None:
+            return
+
+        async def back() -> bool:
+            rows = await asyncio.to_thread(self.tmux.capture_tail, sid, COMPOSER_LINES, raw=True)
+            return reader(rows) is not None
+
+        if await self._poll(back, agent_common.SUBMIT_SECONDS):
+            await self._limit_dialog_gone(s)
+
+    async def _limit_dialog_left(self, s: Session, adapter: Any, held: dict[str, Any]) -> None:
+        """The tries spent and the dialog still up: one line logged, and a `limited` record says so."""
+        if not held.get("left"):
+            held["left"] = True
+            log.warning("%s: its usage-limit dialog did not close in %d tries", s.id, LIMIT_DIALOG_TRIES)
+        words = f"{getattr(adapter, 'label', s.adapter)}'s usage-limit dialog is up: answer it in the terminal"
+        if s.state == "limited" and s.pending and s.pending.kind == "limit" and s.pending.text != words:
+            held["text"] = s.pending.text
+            s.pending = dataclasses.replace(s.pending, text=words)
+            self._save(s)
+            await self._push_changes()
+
+    async def _limit_dialog_gone(self, s: Session) -> None:
+        """The dialog is off the screen: the count starts again, and the tool's own words come back to a record
+        that was told to answer it."""
+        held = self._limit_dialogs.pop(s.id, None)
+        if held and held["text"] and s.state == "limited" and s.pending and s.pending.kind == "limit":
+            s.pending = dataclasses.replace(s.pending, text=held["text"])
+            self._save(s)
+            await self._push_changes()
+
     async def _enforce_usage_gate(self, now: datetime) -> None:
         """Pause the unattended sessions of a profile whose usage crossed a line, and resume them
         when every window is back under (design §6 *Usage gate*, TD-100).
@@ -1554,13 +1637,26 @@ class TickMixin:
                     "resets": over["resets"],  # so a card can say *resets* when `next` is the reset
                     "sent_at": (s.gated or {}).get("sent_at"),
                     **({"team_extra": {"team": s.team, "n": extra}} if extra else {}),
-                    **({"projected": over["projected"]} if over.get("projected") else {}),
+                    "switched": logins.switched(),
                 }
+                if account := self._account_key(s.profile):
+                    mark["account"] = account  # whose reserve was read: every text names it (§4.2)
+                if projected := over.get("projected"):
+                    mark["projected"] = projected
+                    # the instant the window was last read, which each text counts *last read* from
+                    mark["read_at"] = (
+                        (now - timedelta(seconds=float(projected.get("age") or 0)))
+                        .astimezone(UTC)
+                        .replace(microsecond=0)
+                        .isoformat()
+                        .replace("+00:00", "Z")
+                    )
                 was = s.gated or {}
                 if (
                     was.get("projected")
                     and mark.get("projected")
-                    and (was.get("label"), was.get("line")) == (mark["label"], mark["line"])
+                    and (was.get("label"), was.get("line"), was.get("account"))
+                    == (mark["label"], mark["line"], mark.get("account"))
                     and abs(float(was.get("pct") or 0) - float(mark["pct"] or 0)) < 1
                 ):
                     mark = was  # a projection grows by the second: rewrite the mark only as it moves a point
@@ -6592,7 +6688,8 @@ class TickMixin:
         """Whether the tick derives the Queue's reading (§4.4 *One owner*, TD-2589): where the home holds none, ten
         seconds after the last reading that succeeded (`_queue_ok`, which one that raised clears, so it is tried at
         the next tick), and sooner where a repo's reading is not the one last derived from, the person inbox was
-        saved since, or the graph's claims changed. A press derives it in its own call, whatever this says
+        saved since, the graph's claims changed, or a full disk
+        spell began or ended. A press derives it in its own call, whatever this says
         (`_applying_push`)."""
         if self._queue is None or self._queue_ok is None or now - self._queue_ok >= QUEUE_EVERY:
             return True
@@ -6607,6 +6704,8 @@ class TickMixin:
         if self._queue_counts is not None and any(
             self._queue_counts["n"].get(r) != self._repos.n.get(r) for r in self._repos
         ):
+            return True
+        if queue_mod.spells_key(self._disk_full()) != self._queue_spells:
             return True
         return queue_mod.claims_key(self._graph().values()) != self._queue_claims
 
@@ -6624,6 +6723,8 @@ class TickMixin:
         held = False
         try:
             claims = queue_mod.claims_key(self._graph().values())
+            disk_full = self._disk_full()
+            spells = queue_mod.spells_key(disk_full)
             # each holder's own questions are read by the reading itself, from its `outbox` and the person inbox by
             # its address (§4.4 *When a holder is stuck*, TD-3421)
             graph = list(self._graph().values())
@@ -6648,7 +6749,7 @@ class TickMixin:
                 with reading_mod.one_reading():
                     got = queue_mod.reading(
                         applied, graph, now, doing=doing, questions=list(self.person_inbox),
-                        archived=self._archived, host=self.host, handed=handed,
+                        archived=self._archived, host=self.host, handed=handed, disk_full=disk_full,
                     )  # fmt: skip
                 self._queue_read = got
         except Exception as e:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
@@ -6661,6 +6762,7 @@ class TickMixin:
         self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = (
             (None, {}, None, frozenset()) if held else (now, from_, rev, claims)
         )
+        self._queue_spells = frozenset() if held else spells
         # the counts it names (TD-3217): none for a reading held back, which holds no re-read back
         said = self._queue_counts
         self._queue_counts = None if held else {"n": from_n, "rev": rev}
@@ -9669,6 +9771,11 @@ class TickMixin:
             return
         at = event.get("at") if queued else None  # a queue written before the stamp is applied as it was
         stale = isinstance(at, int | float) and at < self._live_hook_at.get(sid, 0.0)
+        if event.get("backstop") and "limited" in (s.state, (s.kept or {}).get("state")):
+            # a tool's idle backstop says nothing about its limit, so its state is skipped as a stale report's is:
+            # no `idle`, no mark cleared, no prompt ended (§4.3 *The plan's limit*, TD-3625); here, not in the
+            # `hook` RPC, since a queued event comes this way alone
+            stale = True
         aid = event.get("adapter_id")
         if aid and s.adapter_id and aid != s.adapter_id and is_ended(event):
             # The end of a run this record no longer holds (TD-186): a restart closed the old run and
@@ -9747,7 +9854,10 @@ class TickMixin:
             # only a reading taken after it lifts it (`_hook_lift_due`), since an older one cannot know the cap;
             # the mark is the record's, so a host-agent restart keeps it (TD-1750); to the microsecond, since a
             # reading fetched in the same second may be from before it
-            s.limited_hook_at = datetime.now(UTC).isoformat().replace("+00:00", "Z")
+            # a tool whose billing trails its refusal asks for the mark that much later (`usage_lag`, §4.3, TD-3627)
+            lag = event.get("usage_lag")
+            lag = lag if isinstance(lag, int | float) and not isinstance(lag, bool) and 0 < lag <= 3600 else 0
+            s.limited_hook_at = (datetime.now(UTC) + timedelta(seconds=lag)).isoformat().replace("+00:00", "Z")
         elif thread is None and state and state != "needs-you":
             # any other main-thread state ends the hook's `limited` (a next prompt, an exit), so its mark goes
             # with it (TD-1752); a permission prompt does not: the `limited` is kept beneath it (TD-950)
@@ -10108,6 +10218,7 @@ class TickMixin:
             self._mail_hints,
             self._asks_hints,
             self._bells,  # a ring's stretch: a reused id starts at none
+            self._limit_dialogs,
         ):
             side.pop(sid, None)
         self._lead_typed.discard(sid)  # a reused id never starts with the old run's line in the composer (TD-347)

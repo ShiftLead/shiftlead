@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conformance._harness import RecordedProc
 
-from shiftlead.adapters.claude_code import SHELL_CMD_LEN, SHELL_WALK_NODES
+from sessionorc.adapters import SHELL_CMD_LEN, SHELL_WALK_NODES
 from shiftlead.adapters.gemini import GeminiAdapter
 
 pytestmark = pytest.mark.unit

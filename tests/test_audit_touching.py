@@ -480,3 +480,11 @@ def test_the_flows_page_draws_an_audits_batch_fixes_and_coverage_on_one_read_onl
     assert a["batch"] == {"by": "cause", "max": 5} and a["fixes"] == {"paths": ["docs/design/**"], "to": "Review"}
     assert a["coverage"]["tools"][0]["name"] == "py"
     assert not {"batch", "fixes", "coverage"} & set(n) and h["fixes"] == {"paths": ["a/**", "b.md"], "to": "Review"}
+
+
+def test_a_handed_pr_closed_unmerged_is_still_read_once_the_audit_is_turned_off(store):
+    store.put_audit("t", "docs", _ended("b5", [{"pr": 8, "read_from": "b2"}]))
+    w = ap.World(merged=0)
+    stage_audit_pass.audit_pass(store, ap.facts("never"), _reach({8: "CLOSED"}, w))
+    run = store.audit("t", "docs")
+    assert run["read_from"] == "b2" and "handed" not in run and w.started == []

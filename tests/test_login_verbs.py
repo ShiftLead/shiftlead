@@ -286,6 +286,29 @@ def test_the_cli_calls_each_verb(monkeypatch, capsys):
     assert "login_forget done" in capsys.readouterr().out
 
 
+def test_add_takes_a_billing_with_the_add_and_on_a_node_after_it(monkeypatch, capsys):
+    """TD-3822: a refusal on a node says the login stands."""
+    from sessionorc.client import AgentError
+    from shiftlead import cli
+
+    asked = []
+
+    def call(method, **k):
+        asked.append((method, k.get("billing") or k.get("value")))
+        if method == "login_set":
+            raise AgentError("its tool reports no spend")
+        return {"change": "added", "login": "grok:g"}
+
+    monkeypatch.setattr(cli, "call_sync", call)
+    argv = ["login", "add", "grok", "--name", "g", "--billing", "metered"]
+    a = cli.build_parser().parse_args(argv)
+    assert a.fn(a) == 0 and asked == [("login_add", "metered")]
+    asked.clear()
+    a = cli.build_parser().parse_args([*argv, "--host", "n1"])
+    assert a.fn(a) == 1 and asked == [("login_add", None), ("login_set", "metered")]
+    assert "grok:g was added, but its billing was not set" in capsys.readouterr().err
+
+
 @pytest.mark.integration
 async def test_the_verbs_are_the_persons_and_refused_before_the_switch(agent, tmp_path):
     from conftest import park_ticks
@@ -361,6 +384,20 @@ async def _reread(agent, kept):
 
 
 @pytest.mark.integration
+async def test_login_set_refuses_a_metered_grok_login(agent, tmp_path):
+    from sessionorc import paths
+    from sessionorc.client import AgentError, LocalClient
+
+    d = logins.empty()
+    d["logins"]["grok:g"] = {"folder": str(tmp_path / "g")}
+    logins.save(d, "fixture", paths.home())
+    async with LocalClient() as c:
+        with pytest.raises(AgentError, match="grok:g cannot be metered: its tool reports no spend"):
+            await c.call("login_set", login="g", key="billing", value="metered")
+    assert "billing" not in logins.load(paths.home())["logins"]["grok:g"]
+
+
+@pytest.mark.integration
 async def test_add_uses_a_home_makes_an_empty_folder_one_and_opens_its_shell(agent, tmp_path):
     from conftest import park_ticks
 
@@ -391,6 +428,44 @@ async def test_add_uses_a_home_makes_an_empty_folder_one_and_opens_its_shell(age
         on_disk = yaml.safe_load(logins.path(paths.home()).read_text())["logins"]
         assert on_disk["claude-code:fresh"] == {"folder": str(made), "account": "claude-code:paul-k"}
         assert on_disk["claude-code:signed"] == {"folder": str(home)}
+
+
+@pytest.mark.integration
+async def test_add_with_a_billing_sets_it_first_and_types_the_sign_in_it_takes(agent, tmp_path):
+    """TD-3822: billing and prices land in the add's own write, so the shell signs in the way they say, and a refused
+    one adds no login and makes no folder; Sign in again types the same, and a signed-in login's shell does not."""
+    from conftest import park_ticks
+
+    from sessionorc import naming, paths
+    from sessionorc.client import AgentError, LocalClient
+
+    await park_ticks(agent)
+    logins.save(_data(), "fixture", paths.home())
+    made, sid = tmp_path / "new", naming.tools_id("claude-code", "api2")
+    async with LocalClient() as c:
+        with pytest.raises(AgentError):
+            await c.call(
+                "login_add", tool="claude-code", path=str(made), name="api2", billing="metered", prices={"x": 1}
+            )
+        assert not made.exists() and "claude-code:api2" not in logins.load(paths.home())["logins"]
+        prices = {"input": 4, "output": 20}
+        got = await c.call(
+            "login_add", tool="claude-code", path=str(made), name="api2", billing="metered", prices=prices
+        )
+        entry = logins.load(paths.home())["logins"]["claude-code:api2"]
+        assert entry["billing"] == "metered" and entry["prices"] == prices
+        assert got["account"] == logins.account_of("claude-code:api2", entry)
+        assert agent.sessions[sid].sends[0].text == "claude auth login --console"
+
+        async def pressed(state):  # Sign in or Open a shell here, on the read as it stands
+            await c.call("close", id=sid)
+            card = {"adapter": "claude-code", "logins": [{"name": "api2", "state": state}]}
+            agent._tools_kept = {"tools": [card]}
+            await c.call("login_shell", login="api2")
+            return agent.sessions[sid].sends[-1].text
+
+        assert await pressed("sign_in_again") == "claude auth login --console"
+        assert await pressed("signed_in") == "claude"
 
 
 @pytest.mark.integration

@@ -1,7 +1,7 @@
 """TD-3246, design §4.5 screen 12 *Up next*: *Only what is shown* (TD-3223): on the seeded home of
 `test_ui_page_bytes` (224 Up next cards), the Queue draws the first thirty and a stub for each of the rest, and the
 page reads the rest once, by `part=1&open=up_next`, on its *+n more up next* line and on what needs it: a message
-page's **‹ Back** to an item on a card past the thirty, a move past the last drawn card, a Back load of an entry
+page's **‹ Back** to an item on a card past the thirty, an arrow past a stub, a Back load of an entry
 that had read it. A message page's `j` / `k` walk the whole list as filtered, a remembered pick costs one bounded
 read, and a failed read keeps the page stubbed, its counts whole. Run in a browser, served on a port of its own;
 what needs two team chips (TD-3276) runs on a home of its own, the seeded home and a second repo."""
@@ -91,12 +91,12 @@ with sync_playwright() as p:
             f"() => {{ const r = document.querySelector('{ring}'); "
             "return !!r && r.getBoundingClientRect().height > 0; }")
 
-    # ↓ on the last drawn card reads the rest first, then moves (the switch's pick, remembered above, forgotten)
+    # ↓ whose mate is a stub reads the rest first, then moves (the switch's pick, remembered above, forgotten)
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
     pg.click("#qcards > .qcard[data-card]:nth-child(30) .qhead .qright summary")  # the moves are in the card's ⋯
-    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qmove[data-move='down']")
+    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qdots .qmove[data-move='down']")
     pg.wait_for_function(WHOLE, timeout=20000)
     out["move"] = pg.evaluate(STATE)
 
@@ -336,8 +336,9 @@ def test_a_back_load_with_qrest_and_a_stored_place_lands_on_the_place_whole(road
 
 # TD-3276 (review of #6101): what reads Up next's rest where its picks span two team chips. A home of these tests'
 # own: the seeded home and a second repo, `contractmatch` (a chip of its own, no team serving it), whose four open
-# entries all rank past Up next's first thirty and are in no other group, so on a load with no pick its every card is
-# a stub. (`test_ui_page_bytes`' seed stays as its size test measures it.)
+# entries all rank past Up next's first thirty in key order and are in no other group; the repos taking turns (TD-3669),
+# each is among the first thirty drawn, as every repo's 1 to 4 are.
+# (`test_ui_page_bytes`' seed stays as its size test measures it.)
 SECOND = "contractmatch"
 
 
@@ -430,8 +431,8 @@ with sync_playwright() as p:
                       "shown": pg.eval_on_selector(on, "(c) => !c.closest('.qoff')"),
                       "ring": pg.eval_on_selector(on, "(c) => c.matches('.qring') || !!c.querySelector('.qring')")}
 
-    # on a stubbed page with no pick, the second repo's chip pressed: none of its cards is drawn, but its stubs pass
-    # the chip, so the note no open card fits stays hidden while the rest is out and after it has failed
+    # on a stubbed page with no pick, the second repo's chip pressed: its four cards are drawn in the first turns, and
+    # the note no open card fits stays hidden while the rest is out and after it has failed
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
@@ -477,16 +478,16 @@ def test_a_chip_hiding_a_loads_drawn_target_reads_the_rest_then_drops_and_rings(
     assert {**d, "whole": 1} == {"rest": 1, "whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
 
 
-def test_stubs_the_chip_passes_keep_the_no_card_note_hidden_while_the_rest_is_out_and_after_it_fails(chips):
+def test_a_chips_cards_are_drawn_in_the_first_turns_while_the_rest_is_out_and_after_it_fails(chips):
     before = chips["before"]
     assert before["stubbed"] and before["line"] == "+198 more up next" and before["none"] is False, before
     held = chips["out"]
     assert held["held"] >= 1 and held["search"] == f"?team={SECOND}", held
-    assert held["stubbed"] and held["shown"] == 0 and held["none"] is False, held  # no card drawn, four stubs pass
-    assert held["line"] == "reading…", held
+    assert held["stubbed"] and held["shown"] == 4 and held["none"] is False, held  # the second repo's 1 to 4
+    assert held["line"] == "", held  # no stub passes the chip, so its line is not shown
     failed = chips["failed"]
-    assert failed["stubbed"] and failed["shown"] == 0 and failed["none"] is False, failed
-    assert failed["line"] == "could not read — press again", failed
+    assert failed["stubbed"] and failed["shown"] == 4 and failed["none"] is False, failed
+    assert failed["line"] == "", failed
 
 
 # TD-3330 (design TD-3324): Waiting is cut as Up next is, on the seeded home with the live Queue's groups and 45
@@ -774,3 +775,99 @@ def test_the_switch_draws_no_line_and_its_pick_reads_the_page_whole(lines):
     assert sw["lines"] == 0 and sw["stubs"] == DAY and sw["line"] == "" and not sw["none"], sw
     pk = lines["pick"]
     assert pk["reads"] >= 1 and pk["lines"] == DAY and pk["shown"] == 0 and pk["line"] == "", pk
+
+
+# TD-2428, §4.10 *A reference is drawn as a link*: a plain press on an entry link on the Queue, for an entry a ticket
+# card holds as data (it draws no row for it), for one a stub names, and for another repo's same number held by no card.
+# A home of this test's own: the seeded home, one entry of which is part of another, so that one card holds both.
+def _parts(root: str) -> tuple[dict, list, dict]:
+    repos, fleet, doing = _home(root)
+    (reading,) = repos.values()
+    member = next(e for e in reading["ledger"]["entries"] if e["id"] == "TD-1002")
+    member["part_of"] = "TD-1001"
+    return repos, fleet, doing
+
+
+@pytest.fixture
+def served_parts(tmp_path, monkeypatch):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = _app(tmp_path, monkeypatch, home=_parts)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    t.join(10)
+
+
+REFS = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
+         " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
+# a link as the renderer draws one, pressed inside the page's box, where the Queue's handler listens
+PRESS = '''(qid) => { const a = document.createElement("a"); a.className = "reflink"; a.target = "_blank";
+  a.href = "/queue#" + encodeURIComponent(qid); a.textContent = qid;
+  document.querySelector("#queuepage").appendChild(a); a.click(); a.remove(); }'''
+RINGED = "() => [...document.querySelectorAll('.qring')].map((e) => (e.closest('.qcard[data-card]') || e).dataset.card)"
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    # HOLD
+    pg = ctx.new_page()
+
+    def load():
+        pg.goto("about:blank")
+        pg.goto(url + "/queue", wait_until="load")
+        pg.wait_for_selector("#qmore")
+        pg.evaluate("window.qSame = 1")
+
+    def landed(card):
+        pg.wait_for_function(f"(c) => ({RINGED})().includes(c)", arg=card, timeout=20000)
+        return {"same_document": pg.evaluate("window.qSame === 1"), "tabs": len(ctx.pages),
+                "hash": pg.evaluate("decodeURIComponent(location.hash.slice(1))")}
+
+    load()
+    held = pg.evaluate('''() => { for (const c of document.querySelectorAll('#qcards > .qcard.tkt[data-entries]')) {
+        const e = JSON.parse(c.dataset.entries).find((x) => !document.getElementById(x.q.split("#").pop()));
+        if (e) return { q: e.q, card: c.dataset.card }; } return null; }''')
+    out["held"] = held
+    pg.evaluate(PRESS, held["q"])
+    out["data"] = landed(held["card"])
+
+    load()
+    stub = pg.evaluate("JSON.parse(document.querySelector('#qcards').dataset.past)[50]")
+    named = next(x for x in [*stub.get("ids", []), stub["id"]] if "#" in x)
+    out["stubbed_before"] = pg.evaluate("(c) => !document.querySelector(`.qcard[data-card='${c}']`)", stub["id"])
+    pg.evaluate(PRESS, named)
+    pg.wait_for_function(WHOLE, timeout=20000)
+    out["named"] = named
+    out["stub"] = landed(stub["id"])
+
+    load()
+    other = "elsewhere#" + held["card"].split("#").pop()  # a row is drawn under this bare id
+    pg.evaluate(PRESS, other)
+    pg.wait_for_selector("#qhashmiss", timeout=20000)
+    out["other"] = {"ringed": pg.evaluate(RINGED), "same_document": pg.evaluate("window.qSame === 1")}
+    b.close()
+print(json.dumps(out))
+""".replace("    # HOLD\n", HOLD)
+
+
+def test_a_reference_press_opens_the_entry_a_ticket_card_holds_or_a_stub_names(served_parts, browser_python):
+    p = subprocess.run([browser_python, "-c", REFS, served_parts], capture_output=True, text=True, timeout=300)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["data"] == {"same_document": True, "tabs": 1, "hash": got["held"]["q"]}, got
+    assert got["stubbed_before"] and got["stub"] == {"same_document": True, "tabs": 1, "hash": got["named"]}, got
+    # another repo's same number: no card of this repo's is taken for it, and the page says it is on none
+    assert got["other"]["same_document"] and got["held"]["card"] not in got["other"]["ringed"], got

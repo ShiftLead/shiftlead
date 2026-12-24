@@ -5,8 +5,6 @@ thread takes the `pr` (and the empty stamp's `repo`) of the ask it closes; the F
 --sent` word it *settled — #164 merged* or *settled — TD-221 archived (#164)*, *(no PR)*."""
 
 import argparse
-import shutil
-import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -131,29 +129,6 @@ def test_the_words_the_fyi_the_sent_fold_and_the_cli_read():
     assert mail.settled_words(got) == "settled — TD-221 archived (#164)"
     assert mail.settled_words(_q(about="TD-221", closed_reason="settled")) == "settled — TD-221 archived (no PR)"
     assert mail.settled_words(_q(closed_reason="replied")) is None
-
-
-def test_the_sent_fold_and_the_focus_inbox_word_it_as_the_fyi_does():
-    js = (Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
-    assert 'r === "merged" || r === "settled" ? AO.settledWords(e)' in js, "the Sent fold (§4.5a)"
-    assert 'e.closed_reason === "merged" || e.closed_reason === "settled" ? esc(AO.settledWords(e))' in js
-    node = shutil.which("node")
-    if node is None:
-        return
-    start = js.index("AO.settledWords = function")
-    body = js[start : js.index("\n  };\n", start) + 5]
-    script = (
-        "const AO = {};\n" + body + "\n"
-        'console.log(AO.settledWords({kind: "ask", pr: 164, closed_reason: "merged"}));\n'
-        'console.log(AO.settledWords({kind: "ask", about: "TD-221", closed_reason: "settled", settled_by: 164}));\n'
-        'console.log(AO.settledWords({kind: "ask", about: "TD-221", closed_reason: "settled"}));\n'
-    )
-    out = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=30, check=True).stdout
-    assert out.splitlines() == [
-        "settled — #164 merged",
-        "settled — TD-221 archived (#164)",
-        "settled — TD-221 archived (no PR)",
-    ]
 
 
 def test_ao_inbox_sent_prints_the_words(monkeypatch, capsys):

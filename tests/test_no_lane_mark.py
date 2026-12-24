@@ -9,7 +9,6 @@ import pytest
 
 from sessionorc import hosts, ledger, queue
 from sessionorc.models import Session
-from shiftlead import teamrun
 
 DESIGNER = ["design-first", "owner:designer"]
 GRINDER = ["free-pick", "owner:grinder"]
@@ -143,22 +142,21 @@ def test_no_lanes_marks_nothing_but_still_rebuilds_and_an_error_reading_is_left(
 
 
 @pytest.mark.unit
-def test_lane_kinds_subtracts_a_settling_marked_entry_once():
+def test_a_settling_marked_entry_is_counted_once():
     tagged = _e("TD-1", page="pickable", kind="build", owner="grinder", team="db", settling={"until": "x"})
     plain = _e("TD-2", page="pickable", kind="build", owner="grinder", settling={"until": "x"})
     led = ledger.mark_no_lane(_led(tagged, plain), [(GRINDER, "lb")])
-    assert led["by_kind"]["pickable"] == 1 and led["by_kind"]["no-lane"] == 1
-    assert teamrun.lane_kinds({"ledger": led})["pickable"] == 0  # the plain settling one alone, subtracted once
+    # each once: the marked one under *no lane*, the plain settling one under *blocked* (TD-3487)
+    assert (led["by_kind"]["pickable"], led["by_kind"]["no-lane"], led["by_kind"]["blocked"]) == (0, 1, 1)
 
 
 @pytest.mark.unit
-def test_lane_kinds_leaves_a_marked_settling_entry_out_of_the_withheld_count():
+def test_a_marked_settling_entry_leaves_the_pickable_count_alone():
     # one pickable entry beside a settling one the mark moved to no-lane: it stays counted (TD-1736)
     tagged = _e("TD-1", page="pickable", kind="build", owner="grinder", team="db", settling={"until": "x"})
     plain = _e("TD-2", page="pickable", kind="build", owner="grinder")
     led = ledger.mark_no_lane(_led(tagged, plain), [(GRINDER, "lb")])
     assert led["by_kind"]["pickable"] == 1 and led["by_kind"]["no-lane"] == 1
-    assert teamrun.lane_kinds({"ledger": led})["pickable"] == 1
 
 
 # ── the Queue ────────────────────────────────────────────────────────────────────────────────────

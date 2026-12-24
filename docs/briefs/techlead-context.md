@@ -26,7 +26,9 @@ in §4.5a's table does not exist**. What a word means is `docs/glossary.md`. Wha
 half-built is the ledger, `docs/ledger/` (each `TD-NNN.md`'s
 **Log** says what is built and what is not — *designed* is not *built* — and its **Kind** and
 `**Blocked by:**` what state it is in; its **Status** is `Open`). What waits on the
-person is `docs/user_attention.md`. Both are written only through the helpers, `ledger.py` and
+person is `docs/user_attention.md`; *designed, not built* (TD-3507), in a repo that has moved to `Ledgerboard: 4` it is on
+the ledger entry it is about, as a `decision` or `step` gate, the board keeps notes alone, and the merge check reads the
+gate's own lines and no board item (design §4.4b). Both are written only through the helpers, `ledger.py` and
 `board_edit.py` (design §4.4 *A session writes the ledger and the board only through the helpers*).
 
 ## 2. The parts
@@ -55,6 +57,12 @@ person is `docs/user_attention.md`. Both are written only through the helpers, `
   is §4.9c's *Lost* or *Silent*, offered again once by the home — at a second loss an entry or a job
   goes to the person, and an audit waits for its next clock and the person is told — never restarted
   as a crash.
+- **Adding entries** (§4.9f; designed, not built, TD-3500): one form on every page takes the person's words for any repo or
+  none; a sixth built-in seat, the **sorter**, filled by the tick like the three above and started with no tools, splits
+  them and proposes a place for each; the person approves each on the Queue before it reaches a techlead. A techlead may
+  then be handed words for several entries at once, and sends back a part that is another project's (`ao entry back`).
+  What is no project's goes to the person's own **Personal** repo, the one repo whose ledger the home commits and pushes
+  itself, with no pull request, no precheck and no team; how work lands in every other repo is unchanged (section 6 of this page).
 - **Home and nodes** (§4.4a): one host is the **home** and owns the org's graph, intent and mail
   (§9 invariant 15); other hosts — a laptop, a devcontainer — are **nodes** that own what they
   observe (state, tail, alarms) and forward the rest over a link. Which RPC is served where is
@@ -174,10 +182,14 @@ Every PR gets an **independent review** by the repo's `review-model` (code: roun
 or a **fact-check** by its `fact-check-model` (docs: `get fact-check-model`), recorded
 as a PR comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <model> · <code|docs> ·
 <n> findings` and which is never edited; merge only when `agent-cadence run check_cadence.py --pr
-N` exits 0. **Which PRs a review stage reads before they merge is the team's flow's to say** (design §4.9c): a
+N` exits 0. GitHub will refuse a merge too where the head carries no passing `cadence/precheck` status, on this repo,
+agent-cadence and ledgerboard, whoever merges (design §4.9c *What the forge itself refuses on main*, TD-3750; designed,
+not built, TD-3827 turns it on); it asks for nothing else, so the merge check is still run. **Which PRs a review stage reads before they merge is the team's flow's to say** (design §4.9c): a
 review stage reads every PR that comes to it, held or not, except one with `only-when: protected-files`,
 which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*); in a
-flow with no review stage, the builder's own independent review is the only read. The protected files are listed in `.shiftlead.yml`'s top-level `held:`
+flow with no review stage, the builder's own independent review is the only read. One kind is to merge with no read
+at all, on its precheck and the merge check: the gate sweep's lifts, which the home lands itself (design §4.4 *The
+sweep's lifts land together*, TD-3509; designed, not built, TD-3632). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the
 person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
 flow*). None of this reading is your seat's;

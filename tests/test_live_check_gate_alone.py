@@ -49,7 +49,7 @@ def test_a_standing_live_gate_holds_whatever_the_reading_says(live_prs):
 def test_a_lifted_gate_is_pickable_and_free_pick_even_where_the_reading_says_no():
     e = _read(_check(1), set())["TD-001"]  # every gate lifted; the build rolled back below #5
     assert e["live"] == "no" and e["pickable"] == "yes" and "waiting" not in e
-    assert ledger.kind_of(e) == "live-check" and e["for_page"] == "live-check"
+    assert ledger.classify(e)["page"] == "live-check" and e["for_page"] == "live-check"
     assert ledger.lane_matches(["free-pick"], e) and ledger.lane_matches(["free-pick", "owner:grinder"], e)
     assert not ledger.lane_matches(["free-pick", "owner:anchor"], e), "the owner word narrows it as a build"
     assert not ledger.lane_matches(["design-first"], e)

@@ -46,10 +46,11 @@ def test_an_evaluation_is_its_page_kind_flagged_as_no_lanes_and_a_decision_not_t
     ev = {"id": "TD-2", "pickable": "yes", "owner": "anchor", "kind": "evaluation", "blocked_by": []}
     dec = {"id": "TD-3", "pickable": "yes", "owner": "anchor", "kind": "decision", "blocked_by": []}
     held = {"id": "TD-4", "pickable": "no", "owner": "grinder", "kind": "", "blocked_by": ["decision (anchor)"]}
-    assert [ledger_mod.kind_of(e) for e in (ev, dec, held)] == ["evaluation", "other", "other"]
+    assert [ledger_mod.classify(e)["page"] for e in (ev, dec, held)] == ["evaluation", "other", "other"]
     assert not any(ledger_mod.lane_matches(["free-pick"], e) for e in (ev, dec, held))
-    flagged = ledger_mod.flags([{**e, "for_page": ledger_mod.kind_of(e)} for e in (ev, dec)])
-    assert flagged == [f"TD-3: {ledger_mod.NO_KIND}", f"TD-2: {ledger_mod.NO_LANE}"]
+    flagged = ledger_mod.flags([{**e, "owner": ""} for e in (ev, dec)])  # the owner's own row comes first
+    why = "Kind: decision is no work a session takes — name whose decision it is in Blocked by"
+    assert flagged == [f"TD-3: {why}", f"TD-2: {ledger_mod.NO_LANE}"]
     assert ledger_mod.NO_LANE.startswith("no lane takes an evaluation")
 
 

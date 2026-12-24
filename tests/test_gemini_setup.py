@@ -107,6 +107,20 @@ async def test_a_stale_layer_without_the_wake_says_so_in_its_note(home, start):
     assert "wakes no Gemini session" in said
 
 
+def test_a_stale_layer_without_the_briefs_name_says_briefs_stay_typed(home):
+    """TD-3752 (design §4.3 *The second adapter*): a layer installed before `context.fileName` is stale,
+    and its note says a Gemini member's brief stays typed; the key carries the reading."""
+    doc = json.loads(gemini.write_layer().read_text())
+    del doc["context"]
+    gemini.MACHINE_LAYER.write_text(json.dumps(doc))
+    note = GeminiAdapter(binary="gemini").setup_note()
+    assert note["key"].endswith(":stale:no-brief")
+    assert note["text"].startswith(
+        "The Gemini layer is stale: the installed layer is not this install's. Until it is reinstalled, a "
+        "Gemini member's brief stays typed. Run this once on this machine:"
+    )
+
+
 def test_a_launch_says_in_its_env_whether_its_layer_wakes(home):
     """TD-1007: a layer written from `layer_settings()` puts `SHIFTLEAD_GEMINI_WAKES=1` in the launch's
     env; a stale copy without the two settings does not, and `layer_wakes` reads each layer so."""

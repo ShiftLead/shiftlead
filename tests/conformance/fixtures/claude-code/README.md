@@ -49,3 +49,8 @@ read from it at capture.
   bookkeeping lines the tool wrote before the fourth's first turn alone, which carry no top-level timestamp
   (one nests in a `file-history-snapshot`) and so are left out. The tail of one ends with a `cost-state` line
   whose `startTime` is epoch milliseconds, not an instant.
+
+- `captured/usage.json` (TD-3770, the `usage` read): the body the usage endpoint answered to one read with the
+  request `ClaudeCodeAdapter.usage` makes (kmaster, 2026-12-24), as sent. It names no token, id or address. A
+  window the account does not have is `null` (`five_hour` here), and the per-model weekly window is listed
+  under `limits` alone.

@@ -188,7 +188,7 @@ def test_the_rollup_draws_the_no_lane_segment_with_its_plain_title():
         "n": 1,
     }
     html = ui.templates.get_template("rollup.html").render(
-        ro={"rows": [{"kind": "team", "key": "t", "segs": segs, "team": "grind"}]}, kind_bars=ui.KIND_BARS
+        ro={"rows": [{"kind": "team", "key": "t", "segs": segs, "team": "grind"}]}, kind_bars=ledger.KIND_LABELS
     )
     assert '<span class="bseg k-no-lane' in html and 'title="1 no lane"' in html
 

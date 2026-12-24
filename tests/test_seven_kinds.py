@@ -64,10 +64,10 @@ check: pr-merged r#7
 **Kind:** build
 **Blocked by:** TD-010
 
-## TD-017: the anchor's call
+## TD-017: an evaluation
 
 **Priority:** Medium
-**Owner:** anchor
+**Owner:** grinder
 **Kind:** evaluation
 
 ## TD-018: on nobody we know
@@ -88,7 +88,8 @@ KIND_OF = {
     "TD-017": "evaluation",
     "TD-018": "other",
 }
-FLAG = "TD-018: fits no page kind — check its Owner, Kind and Blocked by"
+WHY = "waits on decision (techlead), which nobody here answers"
+FLAGS = ["TD-015: waits on decision (anchor), which nobody here answers", f"TD-018: {WHY}"]
 # no lane takes an evaluation since the anchor seat is retired (§4.9b *No anchor seat*, TD-757)
 EVAL_FLAG = f"TD-017: {ledger.NO_LANE}"
 
@@ -107,7 +108,7 @@ def _reading(root: str) -> dict:
             "path": "docs/technical_debt.md",
             "entries": got,
             "by_priority": {"high": 0, "medium": len(got), "low": 0},
-            "by_kind": {k: sum(1 for e in got if e["for_page"] == k) for k in ledger.KINDS},
+            "by_kind": ledger.counts(got),
         },
         "prs": {"open": []},
     }
@@ -116,7 +117,7 @@ def _reading(root: str) -> dict:
 def test_one_entry_of_each_kind_and_the_residue_flagged():
     got = _entries()
     assert {e["id"]: e["for_page"] for e in got} == KIND_OF
-    assert ledger.flags(got) == [FLAG, EVAL_FLAG]
+    assert ledger.flags(got) == [*FLAGS, EVAL_FLAG]
 
 
 def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend():
@@ -128,7 +129,7 @@ def test_the_kind_bar_draws_the_seven_kinds_in_order_with_a_legend():
     keys = ["pickable", "design", "for-you", "live-check", "blocked", "evaluation", "other"]
     assert [k for k in keys if f'class="bseg k-{k}"' in bar] == keys
     assert bar.index("k-pickable") < bar.index("k-design") < bar.index("k-live-check") < bar.index("k-other")
-    assert 'href="/repo/samscrape#debt-live-check"' in bar and 'title="3 live check"' in bar
+    assert 'href="/repo/samscrape#debt-live-check"' in bar and 'title="1 live check"' in bar
     legend = html[html.index('<div class="legend">') :]
     legend = legend[: legend.index("</div>")]
     assert [x.split("</i>")[1].split("<")[0] for x in legend.split("<i ")[1:]] == [
@@ -179,19 +180,16 @@ def test_the_repo_page_board_places_each_kind_and_flags_the_other(tmp_path, monk
     opened = client(monkeypatch, tmp_path, fake({root: _reading(root)}, [])).get("/repo/samscrape?open=TD-016").text
     assert 'id="TD-016"' in opened  # an anchor's id sends its blocked fold
     row = html[html.index('id="TD-018"') :]
-    assert (
-        '<span class="meta flag">· fits no page kind — check its Owner, Kind and Blocked by</span>'
-        in row[: row.index("</div>")]
-    )
+    assert f'<span class="meta flag">· {WHY}</span>' in row[: row.index("</div>")]
     row = html[html.index('id="TD-017"') :]
-    assert "fits no page kind" not in row[: row.index("</div>")]
+    assert WHY not in row[: row.index("</div>")]
     assert f'<span class="meta flag">· {ledger.NO_LANE}</span>' in row[: row.index("</div>")]
 
 
 def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monkeypatch, capsys):
     """§4.7: pickable rows are *pickable* plus a live check nothing blocks; design rows *design*; the
-    live-check line a live check whose only blockers are its `event (live…)` gates (TD-1452); a live
-    check blocked by a decision alone is counted and listed nowhere; the *other* flag under the line."""
+    blocked rows what only waits, a live check behind its `event (live…)` gate among them (TD-3487); a live
+    check blocked by a decision alone is listed nowhere; the *other* flags under the line."""
     from shiftlead import cli
 
     repo = tmp_path / "r"
@@ -207,12 +205,12 @@ def test_ao_repo_reads_the_seven_counts_and_lists_by_the_mapping(tmp_path, monke
     assert cli.main(["repo"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].endswith(
-        "9 open entries: 1 pickable, 1 design, 1 for you, 3 live check, 0 no lane, 1 blocked, 1 evaluation,"
-        " 1 other · read ? ago"
+        "9 open entries: 1 pickable, 1 design, 1 for you, 1 live check, 0 no lane, 2 blocked, 1 evaluation,"
+        " 2 other · read ? ago"
     )
-    assert lines[1:3] == [f"  {FLAG}", f"  {EVAL_FLAG}"]
-    rows = [ln.split()[:2] for ln in lines[3:]]
-    assert rows == [["pickable", "TD-010"], ["pickable", "TD-013"], ["design", "TD-011"], ["live-check", "TD-014"]]
+    assert lines[1:4] == [*(f"  {x}" for x in FLAGS), f"  {EVAL_FLAG}"]
+    rows = [ln.split()[:2] for ln in lines[4:]]
+    assert rows == [["pickable", "TD-010"], ["pickable", "TD-013"], ["design", "TD-011"], ["blocked", "TD-014"]]
     assert cli.main(["--json", "repo"]) == 0
     assert json.loads(capsys.readouterr().out)[0]["ledger"]["by_kind"]["design"] == 1
 

@@ -71,8 +71,7 @@ def test_the_words_of_a_wait():
 
 def test_a_waiting_entry_is_not_counted_pickable():
     entries = _three()
-    r = {"ledger": {"entries": entries, "by_kind": {"pickable": 4}}}
-    assert teamrun.lane_kinds(r)["pickable"] == 1
+    assert ledger.counts(entries)["pickable"] == 1
 
 
 def _lanes(entries, out_of_work=True):

@@ -110,6 +110,8 @@ INIT = r"""
     const cs = () => [...d.querySelectorAll("#qcards > .qcard[data-card]")], q = d.querySelector("#qcards"), c = cs();
     const a = c[from], b = c[to], order = JSON.parse(q.dataset.upnext).filter((x) => x !== a.dataset.card);
     order.splice(order.indexOf(b.dataset.card), 0, a.dataset.card); q.dataset.upnext = JSON.stringify(order);
+    const rank = JSON.parse(q.dataset.uprank).filter((x) => x !== a.dataset.card);  // its key moved, so its place counts
+    rank.splice(rank.indexOf(b.dataset.card), 0, a.dataset.card); q.dataset.uprank = JSON.stringify(rank);
     b.before(a); cs().forEach((x, i) => x.querySelectorAll(".qhead > .qplace, .qblock .qplace").forEach((p) => { p.textContent = p.textContent.replace(/\d+/, String(i + 1)); }));
   };
   T.plain = () => [...document.querySelectorAll("#qcards > .qcard[data-card]")].find((c) => !c.querySelector(".qsec-decide, .qsec-do, .qwpill")).dataset.card;
@@ -179,6 +181,60 @@ def held(pg):
     off(pg)
     return {**was, "after": pg.evaluate("async (id) => { await T.settle(); return T.card(id).querySelector('.qtitle').textContent; }", card)}
 
+# an Up next stub under a new id, its old one now a member of it: the two lists and the numbers, on the two roads that
+# rewrite a stub's id (§4.5 screen 12 *The page holds both orders*). `_renamed` edits a reading so; `_after` reads the
+# rest, moves a card below the renamed one and reads back both lists and every drawn card's number
+RENAMED = '''(d, [old, neu]) => {
+  const q = d.querySelector("#qcards");
+  ["upnext", "uprank"].forEach((k) => { q.dataset[k] = JSON.stringify(JSON.parse(q.dataset[k]).map((x) => (x === old ? neu : x))); });
+  if (q.dataset.past) q.dataset.past = JSON.stringify(JSON.parse(q.dataset.past).map((s) => (s.id === old ? { ...s, id: neu, ids: [neu, old] } : s)));
+  const c = T.card(old, d); if (c) { c.dataset.card = neu; c.dataset.ids = neu + " " + old; }
+}'''
+LISTS = '''() => { const q = document.querySelector("#qcards"); return [JSON.parse(q.dataset.upnext), JSON.parse(q.dataset.uprank)]; }'''
+NUMBERS = '''() => [...document.querySelectorAll("#qcards > .qcard[data-card]")].map((c) => { const b = c.querySelector(":scope > .qblock");
+  return [c.dataset.card, b.classList.contains("b-next") ? Number(b.querySelector(".qbword").textContent)
+    : Number((b.textContent.match(/No\\. (\\d+)/) || [])[1])]; })'''
+
+def _rest_of(pg, names):
+    pg.evaluate(f'''async (names) => {{ const html = await (await T.real("/queue?part=1&win=day&open=up_next")).text();
+      const d = new DOMParser().parseFromString(html, "text/html"); ({RENAMED})(d, names); T.rest = d.body.innerHTML; }}''', names)
+
+def _after(pg, names, was):
+    old, neu = names
+    pg.click("#qmore")
+    pg.wait_for_function("() => !document.querySelector('#qcards').hasAttribute('data-past')")
+    read = pg.evaluate(LISTS)
+    pg.route("**/api/rank/move", lambda r: r.fulfill(status=200, content_type="application/json", body="{}"))
+    want = [neu if x == old else x for x in was]
+    k = want.index(neu) + 3  # a card below the renamed one goes up one: every number is counted again
+    pg.evaluate("(id) => T.card(id).querySelector('.qdots .qmove[data-move=up]').click()", want[k])
+    pg.wait_for_timeout(300)
+    want[k - 1], want[k] = want[k], want[k - 1]
+    moved, nums = pg.evaluate(LISTS), pg.evaluate(NUMBERS)
+    return {"read": read == [[neu if x == old else x for x in was]] * 2, "moved": moved == [want, want],
+            "drawn": len(nums) == len(was), "numbers": [n for n in nums if n[1] != want.index(n[0]) + 1][:3]}
+
+def _stubbed(pg):
+    load(pg)
+    was = pg.evaluate(LISTS)
+    old = pg.evaluate("() => JSON.parse(document.querySelector('#qcards').dataset.past)[3].id")
+    assert was[0] == was[1] and old in was[0]  # one repo: the drawn order is the key order
+    return [old, "samscrape#TD-99999"], was[0]
+
+@case
+def stub_retopped(pg):
+    names, was = _stubbed(pg)
+    _rest_of(pg, names)
+    pg.evaluate(f"async (names) => {{ T.put((d) => ({RENAMED})(d, names)); await T.read(); }}", names)
+    stub = pg.evaluate(LISTS) == [[names[1] if x == names[0] else x for x in was]] * 2
+    return {"reread": stub, **_after(pg, names, was)}
+
+@case
+def rest_renames_a_stub(pg):
+    names, was = _stubbed(pg)
+    _rest_of(pg, names)
+    return _after(pg, names, was)
+
 @case
 def stub_status(pg):
     load(pg)
@@ -197,6 +253,55 @@ def first_decide(pg):
     return pg.evaluate('''async (from) => { const id = T.plain(); T.put((d) => T.firstDecide(d, id, from, "m-new"));
       const el = T.card(id); await T.read(); const a = T.look(T.card(id)); T.gone(); await T.read();
       return { same: T.card(id) === el, look: a, again: T.gone(), still: T.look(T.card(id)).pill }; }''', ONE)
+
+# a card's page's *About the question* panels, and where what lies under them starts
+PANELS = '''() => ({ panels: document.querySelectorAll('.qaboutp').length,
+  below: Math.round(document.querySelector('.qaboutp:last-of-type').getBoundingClientRect().bottom + scrollY) })'''
+
+# a question answered elsewhere: its item and its panel gone from the reading
+@case
+def about_gone(pg):
+    load(pg, card_path(THREE))
+    pg.locator(".qaboutp").first.scroll_into_view_if_needed(); pg.locator(".qaboutp").first.hover()
+    was = pg.evaluate(PANELS)
+    gone = pg.evaluate('''async () => { const id = document.querySelector('.qaboutp').dataset.about;
+      T.put((d) => { const c = d.querySelector('.qcard'); c.querySelector(`.qaboutp[data-about="${CSS.escape(id)}"]`).remove();
+        T.row(c, id).closest('.qask').remove(); });
+      await T.read(); return T.row(document.querySelector('.qcard'), id).classList.contains('qgone'); }''')
+    off(pg)
+    pg.evaluate("T.settle()")
+    return {"item": gone, "stands": pg.evaluate(PANELS) == was, "panels": was["panels"]}
+
+# a panel under the pointer keeps its words until the pointer leaves it
+@case
+def about_held(pg):
+    load(pg, card_path(THREE))
+    pg.locator(".qaboutp").first.scroll_into_view_if_needed(); pg.locator(".qaboutp .qpbox").first.hover()
+    says = "() => document.querySelector('.qaboutp .qpbox').textContent.includes('new words')"
+    pg.evaluate('''async () => { T.put((d) => { d.querySelector('.qaboutp .qpbox').textContent = 'new words'; });
+      await T.read(); }''')
+    held = pg.evaluate(says)
+    off(pg)
+    pg.evaluate("T.settle()")
+    return {"held": held, "after": pg.evaluate(says)}
+
+# *Something else…* open over a card that leaves the Queue: its words kept, its send disabled, and back again
+@case
+def box_left(pg):
+    load(pg, card_path(THREE))
+    pg.evaluate("() => { AO.compose({ row: document.querySelector('.qcard .mailrow').dataset.msg, id: 'person' }); }")
+    pg.fill(".qsay textarea", "keep these words")
+    look = '''() => ({ off: document.querySelector('.qsay button.primary').disabled,
+      said: (document.querySelector('.qsay .cardleftw') || {}).textContent || '',
+      words: document.querySelector('.qsay textarea').value })'''
+    pg.evaluate('''async () => { T.put((d) => { d.querySelector('#cardfound').dataset.found = '';
+      d.querySelector('.qgroup').remove(); }); await T.read(); }''')
+    left = pg.evaluate(look)
+    pg.press(".qsay textarea", "Control+Enter")
+    pg.evaluate("T.settle()")
+    after_keys = pg.evaluate(look)
+    pg.evaluate("async () => { T.put(null); await T.read(); }")
+    return {"left": left, "keys": after_keys == left, "back": pg.evaluate(look)}
 
 def decide_twice(pg, card):
     return pg.evaluate('''async (id) => { const m = T.msgs(T.card(id)), n = m.length; T.decide(T.card(id), m[0]); const out = [T.look(T.card(id))];
@@ -442,13 +547,11 @@ def _look(pill: str, hd: str, on: bool = True) -> dict:
     return {"pill": pill, "hd": hd, "status": "needs you" if on else "", "wants": on, "needs": on}
 
 
-D1, D2 = _look("Decide 1", "One decision for you"), _look("Decide 2", "2 decisions for you")
-YOU = _look("You", "")  # the Queue's ticket card: its block, and no section heading
+YOU = _look("You", "")  # the ticket card, on the Queue and its own page: its block, and no section heading
 CHANGED = {"one": True, "again": []}
 PATCHED = {"same": True, "waits": True, "on": False, "other": True, "moved": True, "wholes": 0}
 LET_GO = {**PATCHED, "waits": False, "on": True}
 WHOLE = {"same": False, "waits": False, "on": True, "other": True, "moved": False, "wholes": 1}
-NEVER = {"was": "Decide 2", "within": ["Decide 1", False], "past": ["Decide 2", True, True], "back": True}
 TKT_NEVER = {"was": "You", "within": ["You", False], "past": ["You", True, True], "back": True}
 
 EXPECTED = {
@@ -472,14 +575,23 @@ EXPECTED = {
         "box": True,
         "words": "keep these words",
     },
+    "about_gone": {"item": True, "stands": True, "panels": 3},
+    "about_held": {"held": False, "after": True},
+    "box_left": {
+        "left": {"off": True, "said": "the card has left the Queue", "words": "keep these words"},
+        "keys": True,
+        "back": {"off": False, "said": "", "words": "keep these words"},
+    },
     "second_question": {"some": True, "kept": True, "asks": 1},
     "renumbered": {"named": True, "lift": True},
     "renumber_all": {"numbered": True, "gone": []},
     "stub_status": {"stub": "stalled", "changed": True, "back": True},
+    "stub_retopped": {"reread": True, "read": True, "moved": True, "drawn": True, "numbers": []},
+    "rest_renames_a_stub": {"read": True, "moved": True, "drawn": True, "numbers": []},
     # the pill and the look are the reading's; the item and its block are drawn by Refresh
     "first_decide": {"same": True, "look": YOU, "again": [], "still": "You"},
     "decide_queue": {"n": 2, "looks": [YOU, YOU, YOU], "drawn": True},
-    "decide_card": {"n": 3, "looks": [D2, D2, D2], "drawn": True},
+    "decide_card": {"n": 3, "looks": [YOU, YOU, YOU], "drawn": True},
     # the new ask waits for Refresh, and the block says You while the reading has one
     "press_then_new_ask": {
         "two": [YOU, YOU],
@@ -490,7 +602,7 @@ EXPECTED = {
         "own_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
         "rest_first": {"rest": 1, "sent": 2, "wholes": 1, "top": 300},
     },
-    "done_never_lands": {"queue": TKT_NEVER, "card": NEVER},
+    "done_never_lands": {"queue": TKT_NEVER, "card": TKT_NEVER},
     "decide_never_lands": {"same": True, "answers": True, "again": []},
     "pressed_then_stub": {"stands": True, "pill": ""},
     "held_refusal": {"drawn": True, "ended": True, "again": True, "gone": []},

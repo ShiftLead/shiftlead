@@ -17,7 +17,7 @@
 # first of review-model.
 # fact-check-model = "sonnet"   # unset: the first of review-model
 
-# The cap on a design plan's review rounds (§4.8 *Design review rounds*): in-repo plans, and wide
+# The cap on a design plan's review rounds (§4.8.6): in-repo plans, and wide
 # ones (another repo, the cadence payload, a vendored or published format, anything irreversible).
 # design-rounds = 4
 # design-rounds-wide = 6
@@ -61,7 +61,9 @@ precheck = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -
 # same cadence/precheck status, its description naming the command. `pdm run test-docs` is the tests that read the
 # checkout's docs/ (pyproject.toml lists them, ~35 s against the suite's ~140 s); the host-log validation, the ledger
 # check and lint run as in `precheck`. Left out, so a PR touching them takes the whole suite: docs/cadence.toml (the
-# pin, which moves every agent-cadence script the suite runs), docs/cadence-local.conf, and anything outside docs/.
+# pin, which moves every agent-cadence script the suite runs), docs/cadence-local.conf, and anything outside docs/ but
+# README.md and AGENTS.md, whose readers are in test-docs too. The director's default merge paths are these globs less
+# what steers behaviour, AGENTS.md among it (design §4.9b *Acting by delegation*).
 # docs/reviews/ and docs/history/ are in: no test reads a review record (TD-1513), and test-docs holds the history's
 # shape. docs/synopses/ is in (TD-2667): a design PR writes its synopsis, and test-docs holds test_synopses.py. A glob over a file a test outside test-docs reads would let a PR that breaks that test merge on this
 # check; main's own precheck (design §6 *The precheck on main*) still runs the whole suite before a promote.
@@ -71,7 +73,7 @@ precheck = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -
 precheck-paths-suite = "on"
 
 [precheck-paths]
-"docs/ledger/* docs/user_attention.md docs/user_attention/* docs/design/* docs/design.md docs/design-history.md docs/history/* docs/reviews/* docs/briefs/* docs/claude-memory/* docs/decisions/* docs/glossary.md docs/mockups/* docs/synopses/*" = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -mmin +1440 -exec chmod -R u+rwx {} + -exec rm -rf {} + 2>/dev/null; T=$(mktemp -d /var/tmp/pc.XXXXXX) && trap 'rm -rf \"$T\"' EXIT && pdm use \"$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)\" && TMPDIR=\"$T\" pdm sync -G ui -G dev && pdm run python src/sessionorc/agent_cadence.py -C . run hostlog.py validate --repo-config docs/ledger/log-sources.toml --ledger docs/ledger && pdm run python src/sessionorc/agent_cadence.py -C . run ledger.py --check && pdm run lint && TMPDIR=$T TERM=xterm-256color pdm run test-docs --basetemp=$T/p"
+"docs/ledger/* docs/user_attention.md docs/user_attention/* docs/design/* docs/design.md docs/design-history.md docs/history/* docs/reviews/* docs/briefs/* docs/claude-memory/* docs/decisions/* docs/glossary.md docs/mockups/* docs/synopses/* docs/software-factory.md README.md AGENTS.md" = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -mmin +1440 -exec chmod -R u+rwx {} + -exec rm -rf {} + 2>/dev/null; T=$(mktemp -d /var/tmp/pc.XXXXXX) && trap 'rm -rf \"$T\"' EXIT && pdm use \"$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)\" && TMPDIR=\"$T\" pdm sync -G ui -G dev && pdm run python src/sessionorc/agent_cadence.py -C . run hostlog.py validate --repo-config docs/ledger/log-sources.toml --ledger docs/ledger && pdm run python src/sessionorc/agent_cadence.py -C . run ledger.py --check && pdm run lint && TMPDIR=$T TERM=xterm-256color pdm run test-docs --basetemp=$T/p"
 
 # --- opt-outs (cadence.md Adoption checklist step 9): what this repo does not adopt, each
 # naming the ADR that decided it. Read by sync.sh and sync.sh --verify; --verify reports each
@@ -92,4 +94,4 @@ precheck-paths-suite = "on"
 # full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `sync.sh --pin`.
 [agent-cadence]
 source = "https://github.com/ShiftLead/agent-cadence"
-ref = "57a661a0f86db7d6c41caa11d0f0d418f14b2813"
+ref = "4fbb6ad55232f501960a01e9b96198d5f5dad44d"

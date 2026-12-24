@@ -14,6 +14,10 @@ target is absolute `http` or `https` and not the UI's own origin, opened in a ne
 `noopener`, and followed by its host in small print, so link text can never pass for one of the
 page's controls. Any other link is its characters.
 
+**A reference is drawn as a link too** (§4.10 *A reference is drawn as a link*, TD-2428): `TD-n`, `#n`
+and `!n`, read in the plain runs alone, `a.reflink`, its target made here from the form and the forge
+table (`set_forges`), never from a URL the text carried. Only where the caller passes the text's repo.
+
 `fold` is the Inbox's split of a text into what the row draws and what goes under *details*;
 `fold_head` is a board line's (TD-279), cut after its bold head and the sentence after it.
 """
@@ -21,12 +25,16 @@ page's controls. Any other link is its characters.
 from __future__ import annotations
 
 import functools
+import itertools
 import re
+from collections.abc import Iterable
 from html import escape
-from urllib.parse import urlsplit
+from typing import NamedTuple
+from urllib.parse import quote, urlsplit
 
-from sessionorc import ledgerboard
-from sessionorc.mail import _FENCE, SENTENCE, paragraph_break  # noqa: F401 — re-exported (§4.10, TD-1846)
+from sessionorc import entryid, ledgerboard
+from sessionorc.ledger import pick_repo
+from sessionorc.mail import _FENCE, CODE_SPAN, SENTENCE, paragraph_break  # noqa: F401 — re-exported (§4.10, TD-1846)
 
 # §4.5a *Inbox row: details*: the backstop for text nobody shaped — no blank line and longer than this.
 FOLD_CHARS = 300
@@ -37,8 +45,8 @@ FIRST_PARA_WORDS = 60
 _UL = re.compile(r"^[ \t]*-[ \t]+(.*)$")
 _OL = re.compile(r"^[ \t]*(\d{1,9})[.)][ \t]+(.*)$")
 _INLINE = re.compile(
-    r"(?P<code>`+)(?P<ctext>.+?)(?P=code)"  # a code span: its contents are characters
-    r"|(?<!!)\[(?P<ltext>[^\[\]\n]+)\]\((?P<url>[^()\s]+)\)"  # a link, never an image
+    CODE_SPAN  # a code span: its contents are characters
+    + r"|(?<!!)\[(?P<ltext>[^\[\]\n]+)\]\((?P<url>[^()\s]+)\)"  # a link, never an image
     r"|\*\*(?P<strong>(?=\S).+?(?<=\S))\*\*"
     r"|(?<![*\w])\*(?P<em>(?=[^\s*]).*?(?<=[^\s*]))\*(?![*\w])"
 )
@@ -67,13 +75,199 @@ def _link(text: str, url: str, origin: str | None) -> str | None:
     )
 
 
-def inline(text: str, origin: str | None = None, links: bool = True) -> str:
+# -- references (§4.10 *A reference is drawn as a link*, TD-2428) ----------------------------------------------
+
+_REPO = r"[A-Za-z0-9][\w.-]*(?:/[\w.-]+)*"  # a name, or an origin path (a GitLab group's `group/sub/name`)
+# an entry (`TD-n`, `<repo>#TD-n`) or a number (`#n`, `!n`, `<repo>#n`), the leftmost match taken whole
+_FORM = (
+    rf"(?:(?:(?P<erepo>{_REPO})#)?{entryid.linked_id()}|(?P<nrepo>{_REPO})?(?P<mark>[#!])(?P<num>\d+))"
+    r"(?![\w-]|\.\w)"
+)
+# before it, no word character and none of `- . # ! /`. A `/` is admitted only where a reference ends just before it,
+# which `_matches` reads by `_CHAINED` from there (a lookbehind of a reference is of no fixed width). Refusing it here
+# also keeps a long path's time linear: no start stands inside a run of the name's characters (TD-2428)
+REFERENCE = re.compile(r"(?<![\w.#!/-])" + _FORM, re.ASCII)
+_CHAINED = re.compile(_FORM, re.ASCII)  # tried only at the character after such a `/`
+_URL = re.compile(r"https?://\S+")  # a bare URL: no reference inside it, its trailing stop or bracket left out
+_URL_TRAIL = ".,;:!?)]"
+
+
+class Forge(NamedTuple):
+    name: str
+    origin_path: str | None  # lowercased; None for an unreadable remote
+    forge: str  # `reports.forge_of`'s first word
+    web: str  # the repo's web page, "" for none
+
+
+class Shape(NamedTuple):
+    """How one kind of code host addresses what a number names: the mark that names a pull request there, the address
+    of one and of an issue, and the hover's words for each. Another host is a row added (TD-3785)."""
+
+    pull_mark: str
+    pull: str
+    issue: str
+    pull_words: str
+    issue_words: str
+
+
+SHAPES = {
+    # GitHub numbers issues and pull requests as one series and sends `/pull/<n>` on to the issue
+    "github": Shape("#", "{web}/pull/{n}", "{web}/issues/{n}", "pull request or issue", "pull request or issue"),
+    "gitlab": Shape("!", "{web}/-/merge_requests/{n}", "{web}/-/issues/{n}", "merge request", "issue"),
+}
+
+_forges: tuple[Forge, ...] = ()
+
+
+def set_forges(rows: Iterable[tuple[str, str | None, str, str]]) -> None:
+    """The forge table, `(name, origin_path, forge, web)` for each registered repo; the caches of what was read
+    against it are cleared only when the rows differ."""
+    global _forges
+    new = tuple(Forge(*r) for r in rows)
+    if new == _forges:
+        return
+    _forges = new
+    render.cache_clear()
+    references.cache_clear()
+
+
+def _resolve(repo: str) -> Forge | None:
+    """The one repo `repo` names in the forge table, a bare name by name and an origin path by `pick_repo`'s rule;
+    None for none, or two."""
+    rows = dict(enumerate(_forges))
+    hit = pick_repo(repo, {i: f.origin_path or "" for i, f in rows.items()}, {i: f.name for i, f in rows.items()})
+    return None if hit is None else rows[hit]
+
+
+class _Ref(NamedTuple):
+    start: int
+    end: int
+    ref: str  # written qualified: `shiftlead#TD-2073`, `shiftlead#5003`, `shiftlead!12`
+    href: str
+    title: str
+
+
+def _matches(run: str) -> list[re.Match[str]]:
+    """The pattern's matches in one plain run, the edges code holds applied: none inside a bare URL, and one after
+    a `/` only where the run's previous match ends at it."""
+    if "#" not in run and "!" not in run and "-" not in run:
+        return []
+    urls = [(u.start(), u.start() + len(u.group(0).rstrip(_URL_TRAIL))) for u in _URL.finditer(run)]
+    out: list[re.Match[str]] = []
+    for first in REFERENCE.finditer(run):
+        m: re.Match[str] | None = first
+        if any(a <= first.start() < b for a, b in urls):
+            continue
+        while m:
+            out.append(m)
+            m = _CHAINED.match(run, m.end() + 1) if run.startswith("/", m.end()) else None
+    return out
+
+
+def _reference(m: re.Match[str], repo: str) -> _Ref | None:
+    """What a match links to in a text of `repo` ("" for none), or None where it is characters."""
+    if m.group("n") is not None:
+        tid = entryid.spell(m.group("n"))
+        name = repo
+        if m.group("erepo"):
+            if (f := _resolve(m.group("erepo"))) is None:
+                return None
+            name = f.name
+        ref = f"{name}#{tid}" if name else tid
+        href = f"/queue#{quote(name, safe='')}%23{tid}" if name else f"/queue#{tid}"
+        shown = ref if name != repo else tid
+        return _Ref(m.start(), m.end(), ref, href, f"{shown} on the Queue")
+    named = m.group("nrepo") or repo
+    f = _resolve(named) if named else None
+    shape = SHAPES.get(f.forge) if f else None
+    if f is None or shape is None or not f.web:
+        return None
+    mark, n = m.group("mark"), m.group("num")
+    if mark == shape.pull_mark:
+        address, words = shape.pull, shape.pull_words
+    elif mark == "#":
+        address, words = shape.issue, shape.issue_words
+    else:
+        return None
+    title = f"{f.name} {mark}{n} on {urlsplit(f.web).hostname} — {words}"
+    return _Ref(m.start(), m.end(), f"{f.name}{mark}{n}", address.format(web=f.web, n=n), title)
+
+
+def _read_run(run: str, repo: str) -> list[_Ref]:
+    """The references of one plain run, the per-run reader `inline` and `references` both call."""
+    return [r for m in _matches(run) if (r := _reference(m, repo)) is not None]
+
+
+def _run(run: str, repo: str | None, links: bool) -> str:
+    """A plain run escaped, its references drawn as links where `repo` is a string and `links` is on."""
+    if repo is None or not links:
+        return escape(run)
+    out, pos = [], 0
+    for r in _read_run(run, repo):
+        # a new tab everywhere: the Queue's own script takes a plain press on a `/queue#…` one into the page
+        out.append(
+            f'{escape(run[pos : r.start])}<a class="reflink" href="{escape(r.href)}" title="{escape(r.title)}"'
+            f' target="_blank" rel="noopener noreferrer">{escape(run[r.start : r.end])}</a>'
+        )
+        pos = r.end
+    out.append(escape(run[pos:]))
+    return "".join(out)
+
+
+def _runs(content: str, at: int) -> Iterable[tuple[int, str]]:
+    """The plain runs of one line's content, as `inline` walks it, each with its offset."""
+    pos = 0
+    for m in _INLINE.finditer(content):
+        yield at + pos, content[pos : m.start()]
+        pos = m.end()
+        for g in ("strong", "em"):
+            if m.group(g) is not None:
+                yield from _runs(m.group(g), at + m.start(g))
+    yield at + pos, content[pos:]
+
+
+def _plain_runs(text: str) -> Iterable[tuple[int, str]]:
+    """Every plain run of a text (line ends `\n`) as `render` draws it, with its offset: fences skipped, a list
+    item's mark left out, each line stripped."""
+    at, fenced = 0, False
+    for line in text.split("\n"):
+        here, at = at, at + len(line) + 1
+        if _FENCE.match(line):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        item = _UL.match(line) or _OL.match(line)
+        start = item.start(item.lastindex or 0) if item else 0
+        content = line[start:].lstrip()
+        yield from _runs(content.rstrip(), here + len(line) - len(content))
+
+
+@functools.lru_cache(maxsize=4096)
+def references(text: str, repo: str) -> tuple[tuple[str, str, int, int], ...]:
+    """Every reference `render` draws as a link in `text`, a text of `repo` ("" for none), as `(form, ref, start,
+    end)`: the characters typed, the ref written qualified, and where it stands in the text (line ends `\n`)."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    return tuple(
+        (run[r.start : r.end], r.ref, at + r.start, at + r.end)
+        for at, run in _plain_runs(text)
+        for r in _read_run(run, repo)
+    )
+
+
+def _forms(text: str) -> list[str]:
+    """What the pattern reads in `text`, resolved or not: what `fold`'s cut may not change."""
+    return [m.group(0) for _, run in _plain_runs(text) for m in _matches(run)]
+
+
+def inline(text: str, origin: str | None = None, links: bool = True, repo: str | None = None) -> str:
     """One run of text, inline constructs rendered and every other character escaped. Without
-    `links` a link is its characters too: text in which nothing may be pressable (TD-071)."""
+    `links` a link is its characters too: text in which nothing may be pressable (TD-071). `repo` is the
+    text's own, for its references; None reads none."""
     out: list[str] = []
     pos = 0
     for m in _INLINE.finditer(text):
-        out.append(escape(text[pos : m.start()]))
+        out.append(_run(text[pos : m.start()], repo, links))
         pos = m.end()
         if m.group("code"):
             out.append(f"<code>{escape(m.group('ctext'))}</code>")
@@ -81,15 +275,15 @@ def inline(text: str, origin: str | None = None, links: bool = True) -> str:
             got = _link(m.group("ltext"), m.group("url"), origin) if links else None
             out.append(got if got is not None else escape(m.group(0)))
         elif m.group("strong") is not None:
-            out.append(f"<strong>{inline(m.group('strong'), origin, links)}</strong>")
+            out.append(f"<strong>{inline(m.group('strong'), origin, links, repo)}</strong>")
         else:
-            out.append(f"<em>{inline(m.group('em'), origin, links)}</em>")
-    out.append(escape(text[pos:]))
+            out.append(f"<em>{inline(m.group('em'), origin, links, repo)}</em>")
+    out.append(_run(text[pos:], repo, links))
     return "".join(out)
 
 
-def _lines(lines: list[str], origin: str | None, links: bool = True) -> str:
-    return "<br>".join(inline(x.strip(), origin, links) for x in lines)
+def _lines(lines: list[str], origin: str | None, links: bool = True, repo: str | None = None) -> str:
+    return "<br>".join(inline(x.strip(), origin, links, repo) for x in lines)
 
 
 def _indent(line: str) -> int:
@@ -97,7 +291,9 @@ def _indent(line: str) -> int:
     return len(wide) - len(wide.lstrip())
 
 
-def _list(items: list[tuple[int, str, list[str]]], start: int, origin: str | None, links: bool) -> tuple[str, int]:
+def _list(
+    items: list[tuple[int, str, list[str]]], start: int, origin: str | None, links: bool, repo: str | None
+) -> tuple[str, int]:
     """One list from `items[start]` — `(indent, kind, lines)` each — and the index after it: its
     items at that item's indent and kind; an item indented deeper opens a list inside the item above
     it (§4.5a *Inbox board row: detail block*, TD-312), one shallower or of the other kind at this
@@ -110,15 +306,15 @@ def _list(items: list[tuple[int, str, list[str]]], start: int, origin: str | Non
         if ind < depth or (ind == depth and kind != tag):
             break
         if ind > depth and parts:
-            sub, i = _list(items, i, origin, links)
+            sub, i = _list(items, i, origin, links, repo)
             parts[-1] += sub
             continue
-        parts.append(_lines(body, origin, links))
+        parts.append(_lines(body, origin, links, repo))
         i += 1
     return f"<{tag}>" + "".join(f"<li>{x}</li>" for x in parts) + f"</{tag}>", i
 
 
-def _block(lines: list[str], origin: str | None, links: bool = True) -> list[str]:
+def _block(lines: list[str], origin: str | None, links: bool = True, repo: str | None = None) -> list[str]:
     """One block between blank lines: runs of list items and runs of paragraph lines, in order. A
     list nests by indent: an item indented deeper than the one above it is a list inside that item."""
     out: list[str] = []
@@ -129,11 +325,11 @@ def _block(lines: list[str], origin: str | None, links: bool = True) -> list[str
         nonlocal items, para
         i = 0
         while i < len(items):
-            html, i = _list(items, i, origin, links)
+            html, i = _list(items, i, origin, links, repo)
             out.append(html)
         items = []
         if para:
-            out.append(f"<p>{_lines(para, origin, links)}</p>")
+            out.append(f"<p>{_lines(para, origin, links, repo)}</p>")
             para = []
 
     for line in lines:
@@ -153,11 +349,12 @@ def _block(lines: list[str], origin: str | None, links: bool = True) -> list[str
 
 
 @functools.lru_cache(maxsize=4096)
-def render(text: str, origin: str | None = None, links: bool = True) -> str:
+def render(text: str, origin: str | None = None, links: bool = True, repo: str | None = None) -> str:
     """The whole text as HTML from the closed subset (§4.10). `origin` is the UI's own
     `scheme://host:port`, so a link back to the page itself is drawn as characters; without `links`
-    every link is. Kept per argument triple: a function of its arguments alone, so a text drawn on
-    every Inbox request — a mail entry's never changes — is rendered once (TD-747)."""
+    every link is. `repo` is the text's own repo name, "" for text with none, and None reads no reference.
+    Kept per argument tuple (and cleared by `set_forges`), so a text drawn on every Inbox request — a mail
+    entry's never changes — is rendered once (TD-747)."""
     out: list[str] = []
     block: list[str] = []
     fence: list[str] | None = None
@@ -169,16 +366,16 @@ def render(text: str, origin: str | None = None, links: bool = True) -> str:
             else:
                 fence.append(line)
         elif _FENCE.match(line):
-            out.extend(_block(block, origin, links))
+            out.extend(_block(block, origin, links, repo))
             block, fence = [], []
         elif not line.strip():
-            out.extend(_block(block, origin, links))
+            out.extend(_block(block, origin, links, repo))
             block = []
         else:
             block.append(line)
     if fence is not None:  # an unclosed fence runs to the end, as a reader expects
         out.append(f"<pre><code>{escape(chr(10).join(fence))}</code></pre>")
-    out.extend(_block(block, origin, links))
+    out.extend(_block(block, origin, links, repo))
     return "".join(out)
 
 
@@ -193,9 +390,23 @@ def fold(text: str) -> tuple[str, str]:
     t = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if len(t) <= FOLD_CHARS:
         return t, ""
-    ends = [m.end() for m in _SENTENCE_END.finditer(t, 0, FOLD_CHARS)]
-    cut = ends[-1] if ends else FOLD_CHARS
+    # searched over the whole text: bounded by `endpos`, `$` would take a `!` at the limit for a stop (`tools!34`)
+    ends = [m.end() for m in itertools.takewhile(lambda m: m.end() <= FOLD_CHARS, _SENTENCE_END.finditer(t))]
+    cut = ends[-1] if ends else _clear_of_references(t, FOLD_CHARS)
     return t[:cut].rstrip(), t[cut:].strip()
+
+
+def _clear_of_references(text: str, cut: int) -> int:
+    """`cut` moved so that each half reads the references the whole does (§4.10): to a reference's start where it
+    falls inside one, else to the word's start where the split would make or unmake one (`TD-12a`, a path)."""
+    for at, run in _plain_runs(text):
+        for m in _matches(run):
+            if at + m.start() < cut < at + m.end():
+                return at + m.start() or cut
+    if _forms(text[:cut].rstrip()) + _forms(text[cut:].strip()) != _forms(text):
+        word = max(text.rfind(" ", 0, cut), text.rfind("\n", 0, cut)) + 1
+        return word or cut
+    return cut
 
 
 def one_sentence(text: str) -> bool:

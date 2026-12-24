@@ -42,7 +42,7 @@ def test_a_popped_out_focus_is_the_session_and_nothing_else(tmp_path, monkeypatc
     assert "AO.focus(" in tab and ", false);" in tab
     win = _focus(monkeypatch, tmp_path, True)
     assert 'class="topbar"' not in win and "← Sessions" not in win and 'data-act="popout"' not in win
-    assert '<body data-host="h" class="popped">' in win and ", true);" in win
+    assert '<body data-host="h" class="popped"' in win and ", true);" in win
     for kept in (
         'id="composer"',
         'data-act="wrapup"',

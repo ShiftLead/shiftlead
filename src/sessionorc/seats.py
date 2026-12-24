@@ -52,7 +52,7 @@ ROOT_GONE = ""  # a cursor's `root` when the `cwd`'s worktree could not be read:
 # model prefix (`weight_for`). A family's bare key is its current model's price and covers every model
 # no row names, a newer one too; each other row is an older model at a price of its own.
 WEIGHTS: dict[str, Any] = {
-    "as_of": "2026-12-21",
+    "as_of": "2026-12-23",
     "claude-fable": {"input": 8, "output": 40, "cache_read": 0.2, "cache_write": 16},
     "claude-opus": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 8},
     "claude-sonnet": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write": 4},
@@ -71,6 +71,19 @@ WEIGHTS: dict[str, Any] = {
     "claude-sonnet-4-5": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
     "claude-sonnet-4": {"input": 3, "output": 15, "cache_read": 0.3, "cache_write": 6},
     "claude-haiku-4-5": {"input": 1, "output": 5, "cache_read": 0.1, "cache_write": 2},
+    # Google's, read 2026-12-23: a model id carries its version before its family, so no row covers a family
+    "gemini-3.1-pro": {"input": 2, "output": 12, "cache_read": 0.2},
+    "gemini-3-pro": {"input": 2, "output": 12, "cache_read": 0.2},
+    "gemini-3.8-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
+    "gemini-3.7-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
+    "gemini-3.6-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
+    "gemini-3.5-flash": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
+    "gemini-3-flash": {"input": 0.5, "output": 3, "cache_read": 0.05},
+    "gemini-3.5-flash-lite": {"input": 0.3, "output": 2.5, "cache_read": 0.03},
+    "gemini-3.1-flash-lite": {"input": 0.25, "output": 1.5, "cache_read": 0.025},
+    "gemini-2.5-pro": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
+    "gemini-2.5-flash": {"input": 0.3, "output": 2.5, "cache_read": 0.03},
+    "gemini-2.5-flash-lite": {"input": 0.1, "output": 0.4, "cache_read": 0.01},
 }
 
 
@@ -139,12 +152,12 @@ def weight_for(model: str, weights: dict[str, Any]) -> dict[str, float] | None:
 def figure_of(
     turn: dict[str, Any], tokens: dict[str, int], prices: dict[str, float] | None, weights: dict[str, Any]
 ) -> tuple[float | None, bool]:
-    """A turn's worth and whether it is a bill: its own `cost`, else the metered profile's prices,
-    both bills; else its tokens at the weights — a kind with no weight at `input`, as `prices:` does
-    (§4.2a) — API-equivalent; else `(None, False)`: unweighed."""
+    """A turn's worth and whether it is a bill: its own `cost`, else the metered profile's prices, both bills on a
+    metered profile (`prices` not None) and a subscription's own `cost` none; else its tokens at the weights — a kind
+    with no weight at `input`, as `prices:` does (§4.2a) — API-equivalent; else `(None, False)`: unweighed."""
     billed = spend_mod.cost_of(tokens, turn.get("cost"), prices or None)
     if billed is not None:
-        return billed, True
+        return billed, prices is not None
     w = weight_for(str(turn.get("model") or ""), weights)
     if not w:
         return None, False
@@ -327,7 +340,8 @@ def _charge(
         m["unweighed"] = int(m.get("unweighed") or 0) + 1
         fig = 0.0
     m["figure"] = round(float(m.get("figure") or 0.0) + fig, 6)
-    context = tokens["input"] + tokens["cache_read"] + tokens["cache_write"]
+    # a turn that sums several calls says its own context size; any other's is its input (§4.3 *Spend per turn*)
+    context = turn["context"] if "context" in turn else tokens["input"] + tokens["cache_read"] + tokens["cache_write"]
     for mark in PAST:
         if context > mark:
             key = f"past_{mark // 1000}k"

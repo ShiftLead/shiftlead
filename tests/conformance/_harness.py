@@ -9,17 +9,31 @@ field names of the tool's own records that must never leave the adapter.
 from __future__ import annotations
 
 import dataclasses
+import io
 import json
 import os
+import re
 import shlex
+import shutil
 import stat
 import sys
+import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, get_args
 
 from sessionorc import adapters
-from sessionorc.adapters import ENTRY_KINDS, OPTIONAL_METHODS, Conversation, Link, Prompt, Transcript, TranscriptEntry
+from sessionorc.adapters import (
+    ENTRY_KINDS,
+    OFFER_NAMES,
+    OPTIONAL_METHODS,
+    Conversation,
+    Gap,
+    Link,
+    Prompt,
+    Transcript,
+    TranscriptEntry,
+)
 from sessionorc.identity import Proc
 from sessionorc.instants import instant
 from sessionorc.models import State
@@ -163,7 +177,9 @@ def pane_row(row: str) -> str:
 def check_spend(got: object, tool_fields: frozenset[str]) -> None:
     assert isinstance(got, dict) and {"turns", "cursors", "reason"} <= set(got), f"spend returned {got!r}"
     for turn in got["turns"]:
-        assert set(turn) == TURN_FIELDS, f"a turn's fields are {sorted(turn)}, not the neutral ones"
+        assert set(turn) - {"context"} == TURN_FIELDS, f"a turn's fields are {sorted(turn)}, not the neutral ones"
+        context = turn.get("context", 0)  # only a turn that sums several calls says its own (§4.3 *Spend per turn*)
+        assert isinstance(context, int) and context >= 0, f"context is {context!r}"
         for kind in TOKEN_KINDS:
             n = turn[kind]
             assert isinstance(n, int) and not isinstance(n, bool) and n >= 0, f"{kind} is {n!r}"
@@ -184,7 +200,10 @@ def hook_reading(params: dict[str, Any] | None) -> dict[str, Any]:
 
 def check_hook_reading(got: dict[str, Any]) -> None:
     check_state(got["state"])
-    assert got.get("pending") in (None, "permission", "question"), f"pending kind {got.get('pending')!r}"
+    if got["state"] == "limited":
+        assert got.get("pending") == "limit", f"a limited reading's pending kind {got.get('pending')!r}"
+    else:
+        assert got.get("pending") in (None, "permission", "question"), f"pending kind {got.get('pending')!r}"
 
 
 def check_background(got: object) -> None:
@@ -220,6 +239,119 @@ class RecordedProc:
 
     def cgroup(self, pid: int) -> str | None:
         return None
+
+
+# -- what an adapter leaves out (design §4.3 *What an adapter leaves out says why*, TD-3522) --------------
+
+LEDGER = Path(__file__).parents[2] / "docs" / "ledger"
+# the offers a bool says: each works only where set True
+BOOL_OFFERS = frozenset({"marks_errors", "permission_channel", "start_context", "start_context_system"})
+# the one the core reads as on where unset (`adapters.permission_channel`): a gap for it needs it set False
+ON_WHERE_UNSET = frozenset({"permission_channel"})
+ANSWERS = "declare it, or name it in `gaps` with `entry` (an open entry), `never` (why) or `without` (the decision)"
+
+
+def usage_problem(ad: object, shipped: dict, fixtures: Path, harness: Any, tmp: Path, mp: Any) -> str | None:
+    """Why `usage` does not work, or None: a captured reply of the tool's own quota source, given to `usage_for`
+    by the harness, answers `reason: ok` with a window that has a label and a percentage."""
+    read = getattr(ad, "usage_for", None)
+    if read is None:
+        return "it has no usage_for"
+    replies = shipped.get("usage") or []
+    if not replies:
+        return "its manifest names no captured `usage` reply"
+    for i, rel in enumerate(replies):
+        with mp.context() as m:
+            d = tmp / f"usage{i}"
+            d.mkdir(parents=True, exist_ok=True)
+            got = read(harness.usage(d, m, fixtures / rel))
+        windows = got.get("windows") if isinstance(got, dict) and got.get("reason") == "ok" else None
+        for w in windows or ():
+            pct = w.get("pct")
+            if w.get("label") and isinstance(pct, int | float) and not isinstance(pct, bool):
+                return None
+    return f"usage_for reads no window from a captured reply: it answered {got!r}"
+
+
+def reads_limited(ad: object, spec: dict, fixtures: Path, harness: Any) -> bool:
+    """Whether the captured `{pane: file}` or `{hooks: file, line: n}` reads `limited`."""
+    if "pane" in spec:
+        tail = (fixtures / spec["pane"]).read_text(encoding="utf-8").splitlines()
+        explain = getattr(ad, "explain", None)
+        match = explain(tail) if explain else None
+        return (match is not None and match.state == "limited") or ad.classify(None, tail) == "limited"
+    lines = (fixtures / spec["hooks"]).read_text(encoding="utf-8").splitlines()
+    params = harness.hook_params(json.loads(lines[spec.get("line", 0)]), at_composer=False)
+    return hook_reading(params)["state"] == "limited"
+
+
+def limit_problem(ad: object, shipped: dict, fixtures: Path, harness: Any) -> str | None:
+    """Why the hook and screen rules do not tell a limit, or None: a captured `capped` reads `limited` and a
+    captured `busy`, the tool's answer to an overloaded server, does not."""
+    limit = shipped.get("limit") or {}
+    missing = [k for k in ("capped", "busy") if k not in limit]
+    if missing:
+        return f"its manifest's `limit` names no captured {' and '.join(missing)}"
+    if not reads_limited(ad, limit["capped"], fixtures, harness):
+        return "its captured `capped` does not read `limited`"
+    if reads_limited(ad, limit["busy"], fixtures, harness):
+        return "its captured `busy` reads `limited` too, so it tells neither"
+    return None
+
+
+def gap_shape_problem(gap: object, ledger: Path) -> str | None:
+    """Why a gap's answer is not one, or None: exactly one of `entry` (open), `never` and `without` (open or
+    archived)."""
+    if not isinstance(gap, Gap):
+        return f"is {gap!r}, not a Gap"
+    given = [k for k in ("entry", "never", "without") if getattr(gap, k).strip()]
+    if len(given) != 1:
+        return f"gives {len(given)} of entry, never and without ({', '.join(given) or 'none'}), not exactly one"
+    if given == ["never"]:
+        return None
+    ref = getattr(gap, given[0])
+    if not re.fullmatch(r"TD-\d+", ref):
+        return f"{given[0]} names {ref!r}, which is no ledger entry"
+    if (ledger / f"{ref}.md").is_file():
+        return None
+    if not (ledger / "archive" / f"{ref}.md").is_file():
+        return f"{given[0]} names {ref}, which does not exist"
+    if given == ["entry"]:
+        return f"entry names {ref}, which is archived: declare the offer or give the gap its next answer"
+    return None
+
+
+def gap_problems(
+    ad: object, *, shipped: dict, fixtures: Path, harness: Any, tmp: Path, mp: Any, ledger: Path = LEDGER
+) -> list[str]:
+    """Every way `ad` leaves something out without saying why, each line naming the adapter and the offer."""
+    gaps = getattr(ad, "gaps", {}) or {}
+    name = getattr(ad, "name", "?")
+    out = [f"{name}: gaps names {k!r}, which is no offer" for k in sorted(set(gaps) - set(OFFER_NAMES))]
+    usage = usage_problem(ad, shipped, fixtures, harness, tmp, mp)
+    declared = adapters.implements(ad)
+    for offer in OFFER_NAMES:
+        if offer == "usage":
+            why = usage
+        elif offer == "limited":
+            why = None if usage is None else limit_problem(ad, shipped, fixtures, harness)
+        elif offer in OPTIONAL_METHODS:
+            why = None if offer in declared else "it is not declared in implements"
+        elif offer in BOOL_OFFERS:
+            why = None if getattr(ad, offer, False) is True else "it is not set true"
+        else:
+            why = None if getattr(ad, offer, None) is not None else "the adapter has none"
+        if offer not in gaps:
+            if why is not None:
+                out.append(f"{name}: {offer} neither works nor is in gaps ({why}): {ANSWERS}")
+            continue
+        if why is None:
+            out.append(f"{name}: {offer} works and is in gaps too: take its gap out")
+        elif offer in ON_WHERE_UNSET and getattr(ad, offer, True) is not False:
+            out.append(f"{name}: {offer} is in gaps, and unset the core reads it as on: set it False")
+        if bad := gap_shape_problem(gaps[offer], ledger):
+            out.append(f"{name}: the gap for {offer} {bad}")
+    return out
 
 
 # -- the seat's life (design §4.3 *A seat's life end to end, in CI, with no model*, TD-1647) ------------
@@ -293,6 +425,15 @@ class ClaudeCodeHarness:
             f"default: t\nprofiles:\n  t: {{account: t, config_dir: {tmp_path / 'cc'}}}\n", encoding="utf-8"
         )
         return "t"
+
+    def usage(self, tmp_path: Path, monkeypatch: Any, reply: Path) -> str:
+        """A signed-in scratch profile whose usage endpoint answers the captured `reply`; its name."""
+        name = self.profile(tmp_path, monkeypatch)
+        (tmp_path / "cc").mkdir(exist_ok=True)
+        self.sign_in(tmp_path / "cc")
+        body = reply.read_bytes()
+        monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body))
+        return name
 
     skip_flags = ("--dangerously-skip-permissions",)
 
@@ -543,7 +684,18 @@ class GrokHarness:
         monkeypatch.setattr(grok, "MANAGED_SETTINGS", tmp / "etc" / "claude-code" / "managed-settings.json")
 
     def sign_in(self, home: Path) -> None:
-        (home / "auth.json").write_text("{}", encoding="utf-8")
+        self.sign_in_as(home, "fixture-user", "Fixture")
+
+    def usage(self, tmp_path: Path, monkeypatch: Any, reply: Path) -> str:
+        """A signed-in scratch profile whose tool answers the captured billing `reply`; its name."""
+        from shiftlead.adapters.grok import usage
+
+        name = self.profile(tmp_path, monkeypatch)
+        (tmp_path / "gk").mkdir(exist_ok=True)
+        self.sign_in(tmp_path / "gk")
+        replies = {m["id"]: m for m in map(json.loads, reply.read_text(encoding="utf-8").splitlines())}
+        monkeypatch.setattr(usage, "ask", lambda *a, **k: (replies, None))
+        return name
 
     def mark_home(self, home: Path) -> None:
         (home / "auth.json").write_text("{}", encoding="utf-8")
@@ -593,6 +745,31 @@ class GrokHarness:
         summary = src.with_name(src.name.removesuffix(".jsonl") + ".summary.json")
         if summary.is_file():
             (out / "summary.json").write_bytes(summary.read_bytes().replace(captured, session_id.encode()))
+        shutil.copy(fixture("grok", "captured/models_cache.json"), tmp_path / "gk" / "models_cache.json")
+        return cwd
+
+    def place_conversations(self, tmp_path: Path, entry: dict, name: str) -> Path:
+        """Put the manifest's logs, unchanged, each in its session's directory with a `summary.json` naming the cwd
+        — one of another directory and one of a subagent beside each, which the read leaves out; the cwd."""
+        cwd = tmp_path / "convs"
+        root = tmp_path / "gk" / "sessions"
+        for i, rel in enumerate(entry["files"]):
+            src = fixture(name, rel)
+            data = src.read_bytes()
+            sid = json.loads(data.split(b"\n", 1)[0])["params"]["sessionId"]
+            doc = json.loads(src.with_name(src.name.removesuffix(".jsonl") + ".summary.json").read_bytes())
+            for where, new, kind in (
+                (cwd, sid, None),
+                (tmp_path / "elsewhere", f"other-{i}", None),
+                (cwd, f"child-{i}", "subagent"),
+            ):
+                out = root / f"slug-{where.name}" / new
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "updates.jsonl").write_bytes(data)
+                mine = {**doc, "info": {**doc["info"], "id": new, "cwd": str(where)}}
+                if kind:
+                    mine["session_kind"] = kind
+                (out / "summary.json").write_text(json.dumps(mine), encoding="utf-8")
         return cwd
 
 

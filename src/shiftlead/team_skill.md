@@ -70,9 +70,9 @@ never its prose (design §6 rule 6), so the ledger's entries carry them first:
 - **`**Kind:**`** — `build`, or none, is taken as ready to build (a switched team's build stage, a
   first-shape `free-pick` lane; a `live-check` once its `event (live…)` gate lifts, its build live);
   `design-first` needs a design first (a flow's design stage, a first-shape designer).
-- **`**Owner:**`** — on a switched home `paul` (the person's owner word, `PERSON_OWNER` in
-  `sessionorc/ledger.py`, as agent-cadence's seeded ledger's `Fields:` line declares it), `person` and
-  `anchor` keep an entry from every team, and no other Owner word is read. Before the switch-over
+- **`**Owner:**`** — on a switched home `paul` and `person` (the person's two owner words,
+  `ledger.is_person_owner` in `sessionorc/ledger.py`) and `anchor` keep an entry from every team, and no other
+  Owner word is read. Before the switch-over
   it is the word a lane's `owner:` matches (*What a lane takes*, step B3). **To keep an entry from
   every session, on either home**, block it: `**Blocked by:** decision (paul)`.
 - **`**Team:**`** — only in a repo with two or more teams, whose ledger declares them on its
@@ -144,6 +144,7 @@ a `container:` block. A node whose link is down runs nothing.
   home does not hold. So make the team and give it its logins first, then run `ao host up <name>`
   (again, on a node already up: it adds what is missing and removes nothing), then sign each new
   `claude-code` login in: `docker exec -u <the image's user> -it <container> env
+  ANTHROPIC_CONFIG_DIR=/shiftlead/profiles/<login's name>/anthropic
   CLAUDE_CONFIG_DIR=/shiftlead/profiles/<login's name> claude`, the container's id from `ao host status
   <name>`. Before the switch-over the node runs the home's profiles instead (step B1).
 
@@ -326,7 +327,7 @@ session lands on that **node** (§4.4a). Skip to step B2 if it runs here.
 Set the node up by step 0d — its `hosts.yml` entry, `ao host up`, its `env` file and token, and what it
 does to the repo's devcontainer hold on either home — with **one `claude` login per profile** the team's
 roles name, inside the node:
-`docker exec -u <the image's user> -it <container> env CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`.
+`docker exec -u <the image's user> -it <container> env ANTHROPIC_CONFIG_DIR=/shiftlead/profiles/<profile>/anthropic CLAUDE_CONFIG_DIR=/shiftlead/profiles/<profile> claude`.
 A node whose link is down is not a team you can start — `ao team start` refuses before it creates anything.
 
 ## B2. Say where the repo is
@@ -558,7 +559,11 @@ repo's layout: where a brief needs one it holds a slot — `{gate}`, `{merge}`, 
 (`{gate}`, `{merge}` (cadence step 5's line), `{board}`, `{ledger}`, `{ledger_check}`, `{cadence_rules}`) with agent-cadence's paths and the
 repo's `.shiftlead.yml` `board` and `ledger`, the repo's own (`{test}`, `{lint}`, `{design_dir}`) from its
 `commands` or its checkout, else the seam's own sentence (*no test command: run what the repo's README
-says*), never empty (design §5 *The seams*). **A repo whose standing rules, scratch tools or reviewers differ says so in its own
+says*), never empty (design §5 *The seams*). The cadence's rules have two slots: `{cadence_rules}` is a phrase that
+fits inside a sentence (where to read the rulebook's §1–§4), and `{cadence_guide}` a block holding agent-cadence's one-page
+guide for the role's `guide:` (`builder`, `reviewer`, `designer`, `auditor` or `session`), or the words that say where
+to read it. A supplement needs neither, since the template around it holds the block already; a role directory's template
+that wants the guide puts `{cadence_guide}` on a line of its own under a heading of its own. **A repo whose standing rules, scratch tools or reviewers differ says so in its own
 brief**, and only that. Wherever it is given — a member's or manager's
 `brief:` in the team definition (which takes the slot in place of the role's), a repo's
 `roles.<name>.brief`, or `ao new --role <r> --brief <path>` — it is filled under *This repo's

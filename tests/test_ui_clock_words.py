@@ -70,7 +70,7 @@ def _stuck() -> dict:
         "actor": {"id": "g7", "host": "h", "name": "techlead-1", "more": 0},
         "work": work,
     }
-    return {"ask:m-1": one, "ask:m-2": {**one, "waiting_until": left(hours=3)}}
+    return {"ask:m-1": one, "ask:m-2": {**one, "waiting": True, "waiting_until": left(hours=3)}}
 
 
 def said_rows(now: datetime) -> list[dict]:

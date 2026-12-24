@@ -1,0 +1,25 @@
+{
+  "info": {
+    "id": "01a2a345-9895-7ee1-b5e5-11fcb9a56041",
+    "cwd": "/tmp/shiftlead-1000/b3640767/gk/work"
+  },
+  "agent_id": "ag1.771f462b3a8b40c5a251c8ce638b1f90",
+  "attempt_id": "at1.38b4fd7a541e42889331cf3f7acc0c8b",
+  "session_summary": "hello",
+  "created_at": "2026-12-23T14:19:36.990740095Z",
+  "updated_at": "2026-12-23T14:19:45.058843125Z",
+  "num_messages": 3,
+  "num_chat_messages": 5,
+  "current_model_id": "stub",
+  "next_trace_turn": 1,
+  "chat_format_version": 1,
+  "git_root_dir": "/tmp/shiftlead-1000/b3640767/gk/work/",
+  "request_id": "e6741f37-7cc9-4629-925d-1bb522fbd8d2",
+  "grok_home": "/tmp/shiftlead-1000/b3640767/gk/gh",
+  "last_active_at": "2026-12-23T14:19:45.058338468Z",
+  "generated_title": "hello",
+  "agent_name": "grok-build-plan",
+  "sandbox_profile": "off",
+  "last_turn_summary": "ok",
+  "last_turn_summary_prompt_id": "e6741f37-7cc9-4629-925d-1bb522fbd8d2"
+}

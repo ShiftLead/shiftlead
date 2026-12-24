@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import functools
 import hashlib
+import html
 import json
 import pickle
 import re
@@ -52,7 +53,7 @@ from sessionorc.agent_common import (
 )
 from sessionorc.client import call_sync
 from sessionorc.instants import instant
-from sessionorc.models import DEAD, PERSON, is_ended, is_live, normalize_ref, open_prompts
+from sessionorc.models import DEAD, PERSON, entry_open, is_ended, is_live, normalize_ref, open_prompts
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
@@ -68,18 +69,23 @@ from .common import (
     _left,
     aged,
     clauses,
+    drawn_leads,
     editor_file_link,
     ends_in,
     host_name,
+    not_answered,
+    passed_question,
+    routed_around,
     said_text,
+    short_date,
     stood,
     templates,
+    text_repos,
 )
 from .queue import (
     DIRECTOR_PICK,
     HOLDER,
     HOLDER_ROWS,
-    asker_repos,
     beside_td,
     design_link,
     digest_acts,
@@ -100,17 +106,6 @@ PERSON_ASK_KINDS = ("ask",)  # what reads as a question to the person; `steer` h
 # §4.9b (TD-075 step 2): **Answered for you** follows it, uncounted too — what a teammate answered
 # for the person from the record, each with **Overrule**.
 INBOX_SECTIONS = ("needs", "steering", "waiting", "answered", "later", "fyi", "snoozed")
-
-
-def _entry_open(e: dict[str, Any]) -> bool:
-    """Design §4.10 *One way of being closed*, mirrored for the dicts the RPC hands the page: an
-    entry is open exactly when it is an `ask` or a `steer` with no `closed_reason` —
-    and, for entries written before 2026-09-19, one with no `closed_by` and no `expired_at`."""
-    if e.get("kind") not in (*PERSON_ASK_KINDS, "steer"):
-        return False
-    if e.get("closed_reason"):
-        return False
-    return not (e.get("closed_by") or e.get("expired_at"))
 
 
 def _find_text(*parts: Any) -> str:
@@ -1045,6 +1040,7 @@ def red_pr_rows(
                     "age": _age(since, at),
                     "text": text,
                     "parts": parts,
+                    "named": _pr_named(e, n),
                     "find": " ".join(x for x in (repo, f"#{n}", "red PR", str(e.get("title") or ""), text) if x),
                     **({"sweep": e["sweep"]} if e.get("sweep") else {}),  # the mark's value, never True (TD-2225)
                 }
@@ -1095,6 +1091,7 @@ def fork_pr_rows(
                     "at": since,
                     "age": _age(since, at),
                     "text": text,
+                    "named": [f"#{n}", str(p.get("author") or "")],
                     "line": str(p["precheck_line"]),
                     "line_title": f"type it in a terminal on {home or 'the home'}, where {where} is",
                     "find": " ".join(x for x in (repo, f"#{n}", "fork's PR", str(p.get("title") or ""), text) if x),
@@ -1177,6 +1174,7 @@ def login_pr_rows(
                     "age": _age(since, at),
                     "text": text,
                     "parts": parts,
+                    "named": _login_named(p, n),
                     "whose": whose,
                     "state": said_text(state),
                     "state_parts": state,
@@ -1664,7 +1662,7 @@ def stuck_rows(
     one row per `ask:<id>` entry of the home's `stuck` reading (`host`'s, with each ask's `work`, `stuck.ask_works`),
     *stuck <age>: <the work> — <reason>*, the age from its `since`, the work *<sender>'s ask to <addressees>*,
     the reason `_stuck_reason`'s, `+n` where `more` actors are not acting either. Keyed by its stuck key (`id`,
-    `sid`). One whose reading carries `waiting_until` is drawn at *waiting* (`inbox_sections`: under *Waiting on
+    `sid`). One whose reading carries `waiting` is drawn at *waiting* (`inbox_sections`: under *Waiting on
     them*, in no number); the rest are needs, counted. Where it is drawn is `item_home`'s `stuck` branch, from
     its work's `about`, `refs` and `repo`. **Open** (`open`) is the actor's Focus, none for a `gone` actor or one
     whose record is not among `records` (the page's; with none given, not checked).
@@ -1733,6 +1731,7 @@ def stuck_rows(
         if more > 0:
             why += f" (+{more})"
         age = _age(since, at)
+        waiting = bool(v.get("waiting"))
         until = str(v.get("waiting_until") or "")
         refs = [str(r) for r in work.get("refs") or () if isinstance(r, str)]
         out.append(
@@ -1753,6 +1752,7 @@ def stuck_rows(
                 },
                 "work_words": what,
                 "reason_words": why,
+                "named": _stuck_named(v, work, reason, name),
                 "reason_base": base,
                 "head": said_text(_stuck_head(since, age, what)),
                 "subject": kind_subject("stuck", what),
@@ -1760,6 +1760,7 @@ def stuck_rows(
                 "at": since,
                 "age": age,
                 **_stuck_said({"at": since, "age": age, "reason_words": why}, what),
+                **({"waiting": True} if waiting else {}),
                 **({"waiting_until": until, "until_words": _left(until, at)} if until else {}),
                 "find": " ".join(x for x in (name, "stuck", what, why) if x),
                 **({"board_repo": repo} if board else {}),
@@ -1833,6 +1834,7 @@ def stuck_onto_boards(
             "stuck": {
                 "id": r["id"],
                 **_stuck_said(r, what),
+                **({"named": r["named"]} if r.get("named") else {}),
                 "work_words": what,
                 "head": said_text(_stuck_head(r.get("at"), r.get("age"), what)),
                 "age": r.get("age") or "",
@@ -1842,6 +1844,7 @@ def stuck_onto_boards(
                 "reason_base": r.get("reason_base") or "",
                 "at": r.get("at") or "",
                 "reason_words": r.get("reason_words") or "",
+                **({"waiting": True} if r.get("waiting") else {}),
                 **({"waiting_until": r["waiting_until"]} if r.get("waiting_until") else {}),
             },
         }
@@ -1881,10 +1884,12 @@ def stuck_onto_handed(
                     "reason_base",
                     "at",
                     "age",
+                    "named",
                 )
                 if k in r
             }
             | {"reason_words": r.get("reason_words") or ""}
+            | ({"waiting": True} if r.get("waiting") else {})
             | ({"waiting_until": r["waiting_until"]} if r.get("waiting_until") else {}),
         }
     return kept, out_handed
@@ -1916,7 +1921,7 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
       (`waiting_on` its words), in no number. On two surfaces each row is drawn, the stuck words ending *— its holder
       row is on <TD-n>* or *— its holder row is in the Inbox* (`holder_where`, which `stuck_cut` keeps).
 
-    A row at *waiting* (its `waiting_until`) is left as it is: it is in no number already. The holder row's
+    A row at *waiting* (its `waiting`) is left as it is: it is in no number already. The holder row's
     `stuck_lines` are its lines, oldest first, the rest of one reason cut to *— <actor>, as on <first work>*.
     Rewrites `out` in place; its rows are the caller's copies."""
     holders: dict[str, dict[str, Any]] = {}  # a session's stopped holder's row, its pending one first
@@ -1949,7 +1954,7 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
                     lines.setdefault(aid, []).append(it)
                 continue  # never a row of its own, at *waiting* too
             h = holders.get(aid) if aid else None
-            if it.get("waiting_until") or h is None:
+            if it.get("waiting") or h is None:
                 kept.append(r)
                 continue
             same = h.get("home") == r.get("home") and (h.get("home") != "queue" or h.get("on_card") == r.get("on_card"))
@@ -1988,7 +1993,8 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
                 said = _stuck_cut(it, first[base])
             else:
                 first[base] = it
-            drawn.append({"id": str(it.get("id") or ""), **said})
+            named = {"named": it["named"]} if it.get("named") else {}
+            drawn.append({"id": str(it.get("id") or ""), **said, **named})
         # a session's pending row is its holder's row where it has one, so every line meets one row
         (pending.get(aid) or holders[aid])["stuck_lines"] = drawn
 
@@ -2026,6 +2032,55 @@ def stuck_cut(rows: list[dict[str, Any]]) -> None:
             it["text"] = said_text(it["parts"])
         if it is r:
             r["find"] = " ".join(x for x in (str(r.get("name") or ""), "stuck", r["text"]) if x)
+
+
+def _stuck_named(v: Mapping[str, Any], work: Mapping[str, Any], reason: Mapping[str, Any], name: str) -> list[str]:
+    """What a stuck row's sentence names (§4.5 screen 12's second table): the sessions, the entry and its refs, the
+    pull request, and a reason given — never its own wording."""
+    named = [name, str(work.get("from_name") or ""), *(str(x) for x in work.get("to_names") or ())]
+    named += [str(work.get("about") or ""), *(str(x) for x in work.get("refs") or ()), str(v.get("entry") or "")]
+    if v.get("pr"):
+        named.append(f"#{v['pr']}")
+    if reason.get("state") == "unfillable":
+        named.append(str(reason.get("why") or ""))
+    elif reason.get("state") == "team":
+        named.append(str(reason.get("team") or ""))
+    return [x for x in dict.fromkeys(named) if x and x != PERSON]
+
+
+# the fixed words an order's reason is made of where no check or verdict gave one (`workorders.sync_reason`,
+# `handed_reason`)
+_FIXED_REASONS = ("conflicting", "draft", "CI never ran", "a check failed", "review and merge it",
+                  "green: review and merge it")  # fmt: skip
+
+
+def _reason_named(reason: Any) -> str:
+    return ", ".join(x for x in str(reason or "").split(", ") if x not in _FIXED_REASONS)
+
+
+def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
+    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, the entry and gate a
+    lift waits on, the ids a sweep's words hold, the author."""
+    named = [f"#{n}", str(e.get("author") or "")]
+    if e.get("sync") or e.get("handed"):
+        named.append(_reason_named(e.get("reason")))
+    elif e.get("lift"):
+        named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
+    elif e.get("sweep"):
+        named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1])))
+    else:
+        named += [str(x) for x in e.get("failing") or ()]
+    return [x for x in named if x]
+
+
+def _login_named(p: Mapping[str, Any], n: int) -> list[str]:
+    """What another login's PR row names: the number, the login, a sync's verdict or the failing checks."""
+    named = [f"#{n}", str(p.get("author") or "")]
+    if p.get("sync"):
+        named.append(str(p.get("sync_why") or _reason_named(workorders_mod.sync_reason(dict(p)))))
+    elif not p.get("conflicting") and p.get("checks") == "red":
+        named += [str(x) for x in p.get("failing") or ()]
+    return [x for x in named if x]
 
 
 def ci_not_run_kinds(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -2584,7 +2639,7 @@ def look_review(e: dict[str, Any], seat: str, seat_name: str, handed: Mapping[st
     otherwise the button is drawn when the sender's team has a techlead seat, `seat` being the id it
     takes as the page reads it from `org.yml` (the RPC, `sessionorc`'s own code, reads none) and `seat_name` its name.
     Any other entry is left as it is."""
-    if not e.get("shots") or e.get("kind") != "ask" or not _entry_open(e):
+    if not e.get("shots") or e.get("kind") != "ask" or not entry_open(e):
         return
     hid = str(e.get("snoozed_for") or "")
     if hid:
@@ -2743,6 +2798,30 @@ def board_waiting_on(
                         words += f" · {t} stopped — Start it"
             return words
     return f"waiting on the next session to read {r.get('repo') or 'its repo'}'s board"
+
+
+def _waiting_names(words: str) -> str:
+    """What `board_waiting_on`'s words (or a press's, `queue.applying_words`) name: the sessions, teams and refs,
+    never their own wording (§4.5 screen 12 *The find reads the card's page too*)."""
+    if words.startswith("waiting on the next session "):
+        return ""
+    if m := re.match(r"waiting on (.+?)(?: — holds (.+))?$", words):
+        return " ".join(x for x in m.groups() if x)
+    if words.startswith("pickable by "):
+        teams, *rest = words[len("pickable by ") :].split(" · ")
+        named = [teams]
+        for part in rest:
+            if m := re.match(r"for (.+)$|(.+?) (?:wound down|stopped) — ", part):
+                named.append(m.group(1) or m.group(2))
+        return " ".join(named)
+    m = re.match(r".+ — by (.+)$", words)
+    return m.group(1) if m else ""
+
+
+def _early_names(line: str) -> str:
+    """What an early line waits on (`queue.early_line`): an id or a date, not *once*, *closes* or *its event lands*."""
+    named = re.sub(r" (closes|and \d+ more close)$", "", line.removeprefix("once "))
+    return "" if named == "its event lands" else named
 
 
 def _board_order(r: Mapping[str, Any]) -> str:
@@ -3229,7 +3308,7 @@ def needs_person(e: Mapping[str, Any], section: str) -> bool:
     row = e.get("row")
     if row == "board":
         return not e.get("answered") and str(e.get("kind") or "").lower() not in ("watch", "fyi")
-    return not row and _entry_open(dict(e))
+    return not row and entry_open(dict(e))
 
 
 def board_waits(r: Mapping[str, Any]) -> bool:
@@ -3563,6 +3642,10 @@ def inbox_sections(
     `Context:` entry through it, and is homed and draws its *holds* line by them (`ui.queue.covered`, TD-1380);
     without it a line covers what its text names alone."""
     at = now or datetime.now(UTC)
+    # each mail entry's repo, which its bare refs link by (§4.10 *The text's own repo*, TD-2428): whatever `cards` holds
+    entries, handed = list(entries), list(handed)
+    # one derivation with `ledger_for_you`'s, inside a build: the same items in the same order (TD-3410)
+    text_repos([*entries, *handed], fleet, roots)
     out: dict[str, list[dict[str, Any]]] = {k: [] for k in INBOX_SECTIONS}
     # a stuck decided line is drawn on its own row (§6 rule 13 *What the person sees*, TD-1497 slice 2)
     states, boards = stuck_onto_boards(list(states), boards)
@@ -3595,7 +3678,7 @@ def inbox_sections(
             # a stopped team's row the person stopped, and a team with no record's (§6 rule 8, TD-781):
             # *Later*'s, never counted
             out["later"].append(r)
-        elif r.get("row") == "stuck" and r.get("waiting_until"):
+        elif r.get("row") == "stuck" and r.get("waiting"):
             # stuck work whose every reason names its end within the wait (§6 rule 13, TD-1497): *waiting*, uncounted
             out["waiting"].append(r)
         else:
@@ -3613,18 +3696,18 @@ def inbox_sections(
         snoozed = instant(e.get("snoozed_until"))
         outcome = _outcome_of(e)
         question = e.get("kind") in (*PERSON_ASK_KINDS, "steer")
-        if (snoozed and snoozed > at and (_entry_open(e) or not question)) or (e.get("snoozed_for") and _entry_open(e)):
+        if (snoozed and snoozed > at and (entry_open(e) or not question)) or (e.get("snoozed_for") and entry_open(e)):
             # a look with a reviewer (`snoozed_for`, §4.5a **Send to reviewer**) is set aside until
             # that debt closes, which clears the field: listed with the snoozed, in no count. A
             # question closed while snoozed is not: a press that answers or closes it ends the
             # snooze with it, and it is listed by its close (§4.10 *Snooze*, TD-373)
             out["snoozed"].append(e)
-        elif _entry_open(e) and (e.get("kind") in PERSON_ASK_KINDS or e.get("paused_at") or _orphan_held(e)):
+        elif entry_open(e) and (e.get("kind") in PERSON_ASK_KINDS or e.get("paused_at") or _orphan_held(e)):
             out["needs"].append(e)
         elif director_needs(e) and not e.get("closed_reason"):
             # the director's digest, and an act record under `review: each`: *Needs you*, counted (§4.9b, TD-1936)
             out["needs"].append(e)
-        elif _entry_open(e) and e.get("kind") == "steer":
+        elif entry_open(e) and e.get("kind") == "steer":
             out["steering"].append(e)
         elif outcome and outcome.get("state") == "blocked":
             # counted: work stopped on something only a person can move — until the person replies on it, when it is
@@ -3643,7 +3726,7 @@ def inbox_sections(
     for e in handed:
         st = e.get("stuck") if isinstance(e.get("stuck"), Mapping) else None
         # blocked, or stuck and a need (§6 rule 13, TD-1497 slice 4): its row moves to *Needs you*, counted
-        need = _outcome_of(e).get("state") == "blocked" or (st is not None and not st.get("waiting_until"))
+        need = _outcome_of(e).get("state") == "blocked" or (st is not None and not st.get("waiting"))
         out["needs" if need else "waiting"].append(e)
     out["fyi"].extend(_trail_rows(trail or (), at))
     # the teams a *team start* row names (§6 rule 8): a decided line pickable by one says so (TD-384)
@@ -3661,7 +3744,7 @@ def inbox_sections(
             # as the mark says, a stuck line held until the press's re-read (§6 rule 13, TD-1497)
             r = {k: v for k, v in r.items() if k != "stuck"}
             out["waiting"].append({**r, "waiting_on": queue_mod.applying_words(r["applying"])})
-        elif st is not None and not st.get("waiting_until"):
+        elif st is not None and not st.get("waiting"):
             # stuck and a need (§6 rule 13 *What the person sees*, TD-1497): the decided line's row moves from
             # *Waiting on them* to *Needs you* (on a card, its Do group), counted, the stuck words a line under it
             out["needs"].append({**r, "standing": board_standing(r, fleet, at)})
@@ -3679,7 +3762,7 @@ def inbox_sections(
     # the Org rollup's *m overdue* (§4.5 screen 1, TD-178): a `Due:` is a civil date, read in this host's calendar
     today = at.astimezone().date().isoformat()
     # a question's bare `TD-n` is its asker's repo's (§4.5 screen 6 *A bare ref elsewhere*, TD-1509)
-    askers = asker_repos(entries, fleet, roots) if cards else {}
+    askers = {str(e["id"]): e["text_repo"] for e in entries if e.get("id") and e.get("text_repo")} if cards else {}
     for k, rows in out.items():
         # a snoozed row stays the Inbox's: the Queue has no Snooze (§4.5 screen 12)
         out[k] = [
@@ -3846,6 +3929,15 @@ def rail_kind(e: Mapping[str, Any]) -> str:
 
 
 def row_find(e: Mapping[str, Any], section: str = "") -> str:
+    """The row's find text (`_row_find`) and, beside it, every searched part of its words (`row_places`): a team, a
+    kind, a state row's own `find` among them, and the words its rows draw (§4.5 screen 12 *Filters*, TD-3760)."""
+    found = _row_find(e, section)
+    # only what it lacks: a part already in it finds nothing more, and the page carries these bytes
+    extra = [s.lower() for _, _, s in row_places(e, section)]
+    return " ".join([found, *dict.fromkeys(x for x in extra if x and x not in found)]).strip()
+
+
+def _row_find(e: Mapping[str, Any], section: str = "") -> str:
     """The row's whole visible text, lowercased once, which the find matches every word against
     (§4.5 screen 6 *Find*): a mail row's sender, team, kind, `about`, PR, text and subject; the rows
     the home builds carry their own (`find` on a state, alarm or board row) and their subject; a
@@ -3873,6 +3965,284 @@ def row_find(e: Mapping[str, Any], section: str = "") -> str:
         "your permissions: rules" if answered.get("answerer") == mail_mod.RULES else "",
     )
     return _with_subject(found, e)
+
+
+# -- a row's words by place (design §4.5 screen 12 *Filters*: *The find reads the card's page too*; TD-3498, built
+# by TD-3760) ----------------------------------------------------------------------------------------
+# The places of an item's words, as the Queue's card and its page draw them; `ui/cardfind.py` reads them card by card.
+QUESTION, ASKED, OTHERS, CONTEXT, FULL = "question", "asked", "others", "context", "full"
+
+_TAG = re.compile(r"<[^>]+>")
+
+
+@functools.lru_cache(maxsize=4096)
+def drawn_text(text: str) -> str:
+    """`text` as the closed markdown subset draws it, its tags off and its space folded; a long line kept once."""
+    return " ".join(html.unescape(_TAG.sub(" ", rendermod.render(text))).split())
+
+
+def _s(v: Any) -> str:
+    return str(v) if v not in (None, "") else ""
+
+
+def _words_of(v: Any) -> str:
+    return str(v.get("text") or "") if isinstance(v, Mapping) else _s(v)
+
+
+def _parts_words(e: Mapping[str, Any]) -> str:
+    """A row's sentence without its instants: an age is not searched."""
+    return "".join(p if isinstance(p, str) else str(p.get("lead") or "") for p in e.get("parts") or ())
+
+
+# a state row's words where the record gave none: ShiftLead's own, searched for nothing
+_NO_STALLED = "no output for a while, and no note"
+_NO_LIMITED = "the profile is at its cap"
+
+
+def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str]]:
+    """A row's words as `(place, line, searched)`, `line` the whole line as it is drawn (what the *Matches* line
+    quotes) and `searched` the part of it the find reads: what a person, a session, the ledger, a board or the forge
+    wrote, whole, and of a line ShiftLead words itself only what it names (§4.5 screen 12's two tables). Made from the
+    row's fields, never from drawn markup, so no fixed wording is in a searched part; an item's foot is in none.
+    `e` is the row the Inbox builds (`want` the card's where it has one); `step`, a grouped step's line, which draws
+    no consequence and no second sentence: both are *the other answers' results*'."""
+    out: list[tuple[str, str, str]] = []
+
+    def add(place: str, line: Any, searched: Any = None) -> None:
+        line = _s(line)
+        searched = line if searched is None else _s(searched)
+        if searched.strip():
+            out.append((place, line or searched, searched))
+
+    def md_add(place: str, text: Any) -> None:
+        t = drawn_text(_s(text))
+        add(place, t)
+
+    def named(place: str, fmt: str, *names: Any) -> None:
+        if any(_s(n) for n in names):
+            add(place, fmt, " ".join(_s(n) for n in names))
+
+    def doing(v: Any) -> None:
+        if isinstance(v, Mapping) and v.get("text"):
+            add(QUESTION, f"doing: {v['text']}", v["text"])
+
+    def stuck(e: Mapping[str, Any]) -> None:
+        for one in [e.get("stuck"), *(e.get("stuck_lines") or ())]:
+            if isinstance(one, Mapping):
+                add(QUESTION, one.get("text"), " ".join(map(str, one.get("named") or ())))
+
+    def early(e: Mapping[str, Any]) -> None:
+        if line := _s(e.get("early_line")):
+            add(QUESTION, f"your answer acts {line}", _early_names(line))
+
+    def answers(raw: Any, cs: Any, rec: Any, chosen: bool) -> None:
+        raw = [a for a in (raw if isinstance(raw, list) else []) if isinstance(a, str) and a.strip()]
+        cs = cs if isinstance(cs, list) and len(cs) == len(raw) else [""] * len(raw)
+        own = set() if step else drawn_leads([rec] if isinstance(rec, int) else [], e.get("want"), len(raw))
+        for i, (a, c) in enumerate(zip(raw, cs, strict=True)):
+            add(QUESTION, a)
+            if chosen and isinstance(c, str) and c.strip():
+                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c)
+
+    def press(e: Mapping[str, Any]) -> None:
+        o = e.get("outcome") or {}
+        add(QUESTION, f"You answered “{e['answer_given']}”" if e.get("answer_given") else "", e.get("answer_given"))
+        if o.get("text"):
+            add(QUESTION, f"outcome: {o['text']}", o["text"])
+        if isinstance(was := e.get("was_blocked"), Mapping) and was.get("text"):
+            add(QUESTION, f"was blocked: {was['text']}", was["text"])
+        # an owed question's press line names whoever owes the outcome (`inbox_row.html` `owed_press`, the handed one)
+        blocked = o.get("state") == "blocked"
+        if section != "waiting" and (e.get("owes") or blocked) and not e.get("row"):
+            who = e.get("holder_name") if e.get("handed_row") else e.get("from_name") or e.get("from")
+            named(QUESTION, f"{who} could not do it: {o.get('text') or 'blocked'}" if blocked else f"{who}", who)
+
+    kind, date_words = e.get("row"), short_date(e.get("due"), True) if e.get("due") else ""
+    if kind == "ledger":
+        named(ASKED, f"held by {e.get('held')}", "" if e.get("with_you") else e.get("held"))
+        named(ASKED, f"with you in {e.get('with_you')}", e.get("with_you"))
+        if e.get("home") == "queue" and e.get("why") != "yours" and not e.get("with_you"):
+            named(ASKED, f"held until {e.get('until')}", e.get("until"))
+        named(ASKED, f"added {e.get('added')}", e.get("added"))
+        ans = e.get("answered") if isinstance(e.get("answered"), Mapping) else None
+        if ans:
+            named(ASKED, f"waits until {ans.get('until')}", ans.get("until"))
+            named(ASKED, f"waiting on {ans.get('name')}", ans.get("name"))
+        if e.get("ask"):
+            md_add(QUESTION, e["ask"])
+        else:
+            add(QUESTION, f"{e.get('id') or ''} {drawn_text(_s(e.get('title')))}")
+        add(ASKED, e.get("title"))
+        md_add(CONTEXT, e.get("detail"))
+        for q in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {q} closes", q)
+        early(e)
+        add(QUESTION, f"your answer: {e.get('applying_words')}", "")
+        if isinstance(app := e.get("applying"), Mapping):
+            named(QUESTION, f"you answered “{app.get('answer')}” — landing on {e.get('name')}", app.get("answer"))
+        if ans:
+            outcome = ans.get("outcome") or {}
+            words = " ".join(_s(x) for x in (ans.get("words"), ans.get("name"), _words_of(outcome), ans.get("until")))
+            add(QUESTION, words, " ".join(_s(x) for x in (ans.get("name"), _words_of(outcome), ans.get("until"))))
+            add(QUESTION, ans.get("words"), "")
+            named(QUESTION, f"carried to {', '.join(map(str, (ans.get('board') or {}).get('to') or ()))}",
+                  *((ans.get("board") or {}).get("to") or ()))  # fmt: skip
+        if not (ans or e.get("applying") or e.get("then_yours")):
+            answers(e.get("answers"), e.get("consequences"), None, True)
+    elif kind == "board":
+        add(ASKED, f"Due: {date_words}", date_words)
+        card = e.get("card") if isinstance(e.get("card"), Mapping) else None
+        if card:
+            md_add(QUESTION, card.get("sentence"))
+            md_add(OTHERS if step else QUESTION, card.get("leads"))
+            md_add(CONTEXT, card.get("context"))
+        elif e.get("lead") is not None:
+            md_add(QUESTION, e.get("lead"))
+            md_add(CONTEXT, e.get("rest"))
+        else:
+            add(QUESTION, e.get("body") or e.get("text"))
+        if e.get("key"):
+            add(CONTEXT, e.get("key"))
+        if e.get("detail"):
+            split = board_in_full(e["detail"])
+            md_add(CONTEXT, split["rest"])
+            md_add(FULL, split["full"])
+        for x in e.get("holds") or ():
+            named(QUESTION, f"holds {x.get('show')}", x.get("show"))
+        if isinstance(rel := e.get("releases"), Mapping):
+            for x in rel.get("ids") or ():
+                named(QUESTION, f"{rel.get('label')} releases {x.get('show')}", rel.get("label"), x.get("show"))
+        for r in e.get("replies") or ():
+            add(QUESTION, f"{r.get('by')}, {r.get('date')}: {drawn_text(_s(r.get('text')))}",
+                f"{r.get('by')} {r.get('date')} {drawn_text(_s(r.get('text')))}")  # fmt: skip
+        if isinstance(dec := e.get("decided"), Mapping):
+            add(QUESTION, f"decided: {dec.get('text')} · {dec.get('date')}",
+                " ".join(_s(dec.get(k)) for k in ("text", "date", "for")))  # fmt: skip
+        if line := _s(e.get("stale_line")):
+            add(QUESTION, line, m.group(1) if (m := re.match(r"\w+ (\w{3} \d+) —", line)) else "")
+        if section == "waiting" or e.get("waiting_on"):
+            add(QUESTION, e.get("waiting_on"), _waiting_names(_s(e.get("waiting_on"))))
+        stuck(e)
+        early(e)
+        for q in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {q} closes", q)
+        for r in e.get("director_recommends") or ():
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+        if not (e.get("decided") or section == "waiting"):
+            answers(e.get("answers"), e.get("consequences"), None, True)
+    elif kind in ("red_pr", "fork_pr", "login_pr"):
+        said = " ".join(e.get("named") or ())
+        if kind == "red_pr":
+            add(QUESTION, _parts_words(e) or e.get("text"), said)
+        elif kind == "fork_pr":
+            add(QUESTION, e.get("text"), said)
+        else:
+            state = said_text(e.get("state_parts") or []) or _s(e.get("state"))
+            add(QUESTION, f"#{e.get('pr')} {e.get('whose')} — {state}", said)
+        add(QUESTION, e.get("title"))
+    elif kind == "stuck":
+        add(ASKED, e.get("name"))
+        add(QUESTION, _parts_words(e) or e.get("text"), " ".join(e.get("named") or ()))
+    elif kind == "trail":
+        add(ASKED, e.get("name"))
+    elif kind:  # a session's state row and the home's other rows, whose own sentences are ShiftLead's
+        add(ASKED, e.get("name"))
+        add(ASKED, e.get("title"))
+        # the card draws the row's subject, *<kind> · <what>*: the kind is ShiftLead's word
+        add(QUESTION, e.get("subject"), _s(e.get("subject")).partition(" · ")[2])
+        text = _s(e.get("text"))
+        if kind in ("permission", "stalled", "limited"):
+            add(QUESTION, text, "" if text in (_NO_STALLED, _NO_LIMITED) else text)
+        elif kind == "question":
+            add(QUESTION, text, re.sub(r"^[a-z_]+: ", "", text))
+        elif kind == "restart" and (m := re.match(r"restart wanted · (.*?) — (.*)$", text)):
+            why = "" if m.group(2) == "no reason given" else m.group(2)
+            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1)))]))
+        if isinstance(held := e.get("held"), Mapping):
+            add(QUESTION, held.get("name"))
+        doing(e.get("doing"))
+        if m := re.match(r"its questions go to (.+) while it cannot answer$", _s(e.get("routed_to"))):
+            add(QUESTION, m.group(0), "" if m.group(1) == "you" else m.group(1))
+        stuck(e)
+    else:  # mail: an ask, a steer, a note, a handed entry, an answered or owed question
+        named(ASKED, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
+        named(ASKED, f"held by {e.get('holder_name')}", e.get("holder_name"))
+        pr = e.get("pr")
+        if isinstance(pr, int) and not isinstance(pr, bool):
+            add(ASKED, f"#{pr}")
+        named(ASKED, f"re {e.get('about')}", e.get("about"))
+        named(ASKED, f"reply to {e.get('reply_to')}", e.get("reply_to"))
+        if e.get("design_pr"):
+            add(ASKED, f"design #{e['design_pr']}", f"#{e['design_pr']}")
+        text, answered = _s(e.get("text")), e.get("answered") if isinstance(e.get("answered"), Mapping) else None
+        q = passed_question(e)
+        one = bool(q) or (not (e.get("routed") and not e.get("passed_up")) and rendermod.one_sentence(text))
+        # a one-sentence question is its own headline; a note's explicit subject is drawn beside its text
+        add(QUESTION, "" if one and (not e.get("subject") or e.get("kind") in ("ask", "steer")) else row_subject(e))
+        if q:
+            lead, rest = rendermod.paragraph_break(q) or (q, "")
+            md_add(QUESTION, lead)
+            md_add(CONTEXT, rest)
+        elif one:
+            lead, rest = rendermod.paragraph_break(text) or (text, "")
+            md_add(QUESTION, lead)
+            md_add(CONTEXT, rest)
+        else:
+            md_add(CONTEXT, text)
+        recommends = []
+        rec = e.get("recommend")
+        if isinstance(rec, Mapping) and rec.get("text"):
+            passes = [p["recommend"] for p in e.get("passes") or () if isinstance(p, Mapping) and p.get("recommend")]
+            names = e.get("passer_names") if isinstance(e.get("passer_names"), Mapping) else {}
+            for one in passes if len(passes) > 1 else [rec]:
+                who = names.get(_s(one.get("by"))) or e.get("passer_name") or one.get("by")
+                recommends.append((f"{who} recommends: {one.get('text')}", f"{who} {one.get('text')}"))
+        for line, searched in recommends:
+            add(CONTEXT if q else QUESTION, line, searched)
+        if q or (e.get("routed") and not e.get("passed_up")):
+            named(CONTEXT, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
+            if q:
+                md_add(CONTEXT, text)
+        if e.get("default"):
+            add(CONTEXT if q else QUESTION, f"unless you say otherwise: {e['default']}", e["default"])
+        if na := not_answered(e):
+            add(QUESTION, f"not answered by {na['name']}: {na['words']}", na["name"])
+        if around := routed_around(e):
+            add(QUESTION, around, re.sub(r"^routed around ", "", around))
+        add(QUESTION, e.get("holder_waits"), re.sub(r"^waits:? ", "", _s(e.get("holder_waits"))))
+        if isinstance(look := e.get("looked_by"), Mapping) and look.get("text"):
+            who = look.get("name") or look.get("seat") or ""
+            add(QUESTION, f"{who} read it: {look['text']}", f"{who} {look['text']}")
+        for r in e.get("director_recommends") or ():
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+        early(e)
+        for t in e.get("then_yours") or ():
+            add(QUESTION, f"Asked once {t} closes", t)
+        if section == "waiting":  # the one place the asker's line is drawn (`inbox_row.html` `waiting`)
+            doing(e.get("asker_doing"))
+        doing(e.get("holder_doing"))
+        press(e)
+        stuck(e)
+        if answered:
+            named(ASKED, f"{e.get('asker_name') or answered.get('asker')} asked",
+                  e.get("asker_name") or answered.get("asker"))  # fmt: skip
+            md_add(QUESTION, answered.get("question"))
+            add(QUESTION, f"source: {answered.get('source')}", answered.get("source"))
+        shots = e.get("look_shots") or ()
+        for shot in shots:
+            add(QUESTION, shot.get("name") if isinstance(shot, Mapping) else shot)
+        if e.get("shows") == "recommend":
+            add(QUESTION, f"The director recommends: {text}", text)
+        if e.get("want") != "answered":
+            # an owed question's answers are drawn again as plain replies, with nothing beside them
+            owed = e.get("owes") or e.get("outcome")
+            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True)
+    return out
+
+
+def row_searched(e: Mapping[str, Any], section: str = "") -> str:
+    """Every searched part of a row, lowercased."""
+    return " ".join(s for _, _, s in row_places(e, section)).lower()
 
 
 def _with_subject(found: str, e: Mapping[str, Any]) -> str:
@@ -4156,7 +4526,9 @@ def ledger_for_you(
         if isinstance(r, dict)
     }
     # a question's bare `TD-n` is its asker's repo's, as the Queue's reading links it (TD-1509)
-    askers = queue_mod.asker_repos(questions, fleet, queue_mod.repo_roots(every if every is not None else repos))
+    askers = queue_mod.asker_repos(
+        [*questions, *handed], fleet, queue_mod.repo_roots(every if every is not None else repos)
+    )
     boards, claims, alive = _hold_inputs(readings, fleet, now)
     # what reads every repo's ledger and boards, once a build where none of them moved (TD-3245)
     held = kept if every is None else None  # the Repo page's one repo keeps nothing
@@ -4265,7 +4637,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             (s for s in mine if not s.get("unattended") and (s in holders or beside_td(s.get("name"), e["id"]))),
             key=lambda s: str(s.get("id")),
         )
-        owner = str(e.get("owner") or "").lower() == ledger_mod.PERSON_OWNER
+        owner = ledger_mod.is_person_owner(e.get("owner"))
         # the labels and, beside each, what it leads to (§4.10 *The answers' split*, TD-913): a card draws both
         got = e.get("consequences") if isinstance(e.get("consequences"), list) else []
         pairs = [(str(a), str(got[i]) if i < len(got) else "") for i, a in enumerate(e.get("answers") or ())]
@@ -4666,6 +5038,8 @@ def _held_answered(
             "name": names.get(asker, asker),
             "kind": "board",
             "words": words,
+            "given": "" if who else said,
+            "road": "ledger" if line.get("entry_answer") else "board",  # which sentence it reads (TD-3496)
             "age": _board_age(got.get("closed_at"), now),
             "outcome": None,
             "until": str(got.get("until") or ""),
@@ -4687,6 +5061,10 @@ def _held_answered(
         "name": names.get(str(got.get("asker") or ""), str(got.get("asker") or "")),
         "kind": str(got.get("kind") or ""),
         "words": f"you answered \u201c{given}\u201d" if given else str(q.get("answer_how") or "you answered"),
+        "given": given,
+        # what else the person's press drew, for the reading to quote: typed words, or **Go with it**
+        "typed": "" if given else str(q.get("answer_words") or ""),
+        "go_with_it": q.get("closed_reason") == "go_with_it",
         "at": str(got.get("closed_at") or ""),
         "age": _age(got.get("closed_at"), now),
         # its `state` and, on a replied `blocked` one, the question row's own `replied_age` (`_blocked_words`): the

@@ -71,6 +71,7 @@
   "status_lines": [
     {"file": "captured/statusline.jsonl", "windows": [0, 2, 2, 2, 2, 2, 2, 0]}
   ],
+  "usage": ["captured/usage.json"],
   "titles": [
     {"file": "captured/titles.json", "names": ["conformance-walk"]}
   ],

@@ -102,6 +102,21 @@ CLOSED_REASONS = (
     "done",
 )
 
+
+def entry_closed(e: Any) -> bool:
+    """Whether something has closed a mail entry, `e` the record or its dict (design §4.10 *One way of being
+    closed*): a `closed_reason`, or, on an entry written before 2026-09-19, a `closed_by` or an `expired_at`."""
+    get = e.get if isinstance(e, Mapping) else lambda k: getattr(e, k, None)
+    return bool(get("closed_reason") or get("closed_by") or get("expired_at"))
+
+
+def entry_open(e: Any) -> bool:
+    """Whether a mail entry is an **open question** (§4.10 *One place decides open*, TD-3436): an `ask` or a
+    `steer` that nothing has closed. `e` is the record or its dict; every surface asks this."""
+    kind = e.get("kind") if isinstance(e, Mapping) else e.kind
+    return kind in ASK_KINDS and not entry_closed(e)
+
+
 # the closes whose `system` note is an answer waiting in a seat's mailbox (§4.9b, TD-1051; `not_clear` TD-1853)
 NOTE_ENDS = ("lapsed", "go_with_it", "declined", "not_clear")
 
@@ -539,6 +554,10 @@ class MailEntry:
     # at their defaults, because `from_dict` keeps only the fields the class declares.
     answers: list[str] = field(default_factory=list)
     answer: int | None = None
+    # The person's own words, on a question their typed reply closed (§4.5 screen 12 *After an answer*, TD-3496):
+    # the reply itself goes to the asker's inbox, and the reading's press line quotes these. None on a picked
+    # answer, which `answer` names, and on a session's reply.
+    answer_words: str | None = None
     # A pull request the entry is about (design §4.9b *The reader*, TD-093): the PR number an
     # author's `ask` puts in front of its reader, an integer so a row can link it and a header can
     # count it — the text stays the author's summary. Only an `ask` carries one.
@@ -739,11 +758,7 @@ class MailEntry:
         the person inbox's depths and the FYI list all read. Entries written before 2026-09-19
         carry no `closed_reason` and read as closed when `closed_by` or `expired_at` is set, which
         is the rule until then."""
-        if self.kind not in ASK_KINDS:
-            return False
-        if self.closed_reason:
-            return False
-        return not (self.closed_by or self.expired_at)
+        return entry_open(self)
 
     @property
     def passed_to(self) -> str | None:

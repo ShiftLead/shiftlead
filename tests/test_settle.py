@@ -189,7 +189,6 @@ def test_an_unserved_repos_gated_build_waits_and_is_not_counted_pickable(tmp_pat
     """TD-1403: the tick skips the settle clock in an unserved repo (TD-1011), but a wait needs no clock, so
     its reading still marks a gated build `waiting`, and `lane_kinds` — the org card's count — leaves it out
     of *pickable*, as `ao repo` does."""
-    from shiftlead import teamrun
 
     root = tmp_path / "r"
     (root / "docs").mkdir(parents=True)
@@ -204,7 +203,8 @@ def test_an_unserved_repos_gated_build_waits_and_is_not_counted_pickable(tmp_pat
     by = _by_id(got["ledger"]["entries"])
     assert by["TD-002"]["for_page"] == "pickable" and by["TD-002"]["waiting"]["on"] == "event"
     assert "waiting" not in by["TD-001"]
-    assert got["ledger"]["by_kind"]["pickable"] == 2 and teamrun.lane_kinds(got)["pickable"] == 1
+    # the gated build is counted blocked, and no number subtracts it again (TD-3487)
+    assert (got["ledger"]["by_kind"]["pickable"], got["ledger"]["by_kind"]["blocked"]) == (1, 1)
 
 
 def test_a_clock_that_cannot_be_written_marks_no_settling_says_so_and_still_marks_waits(tmp_path, caplog):

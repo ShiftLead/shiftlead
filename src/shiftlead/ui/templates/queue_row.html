@@ -8,15 +8,15 @@
 {% macro needs_word(r) %}{% if r.needs == 'owner' %}yours to do{% elif r.needs == 'decision' %}your decision{% endif %}{% endmacro %}
 
 {#- a word that stands for a session opens its Focus, as the holder pill does (§4.5 screen 12 *A holder's word opens
-    the holder*, §4.5a *Queue card: holder's word*, TD-1724): *with you in <name>*, *held by <name>*, *stalled* and a
-    restart word (`restart_word`, drawn `s-restart` whatever its first word, TD-1856), wherever the row has a holder;
+    the holder*, §4.5a *Queue card: holder's word*, TD-1724): *with you in <name>*, *held by <name>*, *stalled*, *waiting for
+    disk space* (TD-3462) and a restart word (`restart_word`, drawn `s-restart` whatever its first word, TD-1856), wherever the row has a holder;
     *answered — waiting on <asker>*, the need words and a holderless *stalled* stay plain -#}
-{% macro state(r, words=False) %}{% set sw = state_words(r.state) if words else r.state %}{% set opens = r.holder and not r.archived and (r.with_you or (r.state or '').startswith(('with you in', 'held by')) or r.state == 'stalled' or r.restart_word) %}
+{% macro state(r, words=False) %}{% set lim = r.holder.limit if r.state == 'limited' and r.holder and r.holder.limit else none %}{% set sw = lim.word if lim else (state_words(r.state) if words else r.state) %}{% set opens = r.holder and not r.archived and (r.with_you or (r.state or '').startswith(('with you in', 'held by')) or r.state in ('stalled', 'limited', DISK_WORD) or r.restart_word) %}
 {%- if r.with_you or r.answered %}{% if r.with_you and opens %}<a class="qstate s-with" href="/focus/{{ r.holder.id }}" title="open {{ r.holder.name }}">{{ sw }}</a>{% else %}<span class="qstate s-with">{{ sw }}</span>{% endif %}
 {%- elif r.then_yours or r.early or r.held_by %}<span class="qstate s-waiting">{{ sw }}</span>{# *waiting, then yours* and *asked early*: teal, their need no test reads (TD-1926, TD-2184) #}
 {%- elif r.needs %}<span class="qstate needs">{{ needs_word(r) }}</span>
-{%- elif r.state %}{% set cls = "qstate s-" ~ ('restart' if r.restart_word else r.state.split(' ')[0] | replace('#', 'pr')) ~ (" done" if r.archived else "") %}
-{%- if opens %}<a class="{{ cls }}" href="/focus/{{ r.holder.id }}" title="{{ stalled_title(r.holder) if r.state == 'stalled' else 'open ' ~ r.holder.name }}">{{ sw }}</a>{% else %}<span class="{{ cls }}"{{ op_by(r.applying) }}>{{ sw }}</span>{% endif %}{% endif %}{% endmacro %}
+{%- elif r.state %}{% set cls = "qstate s-" ~ ('restart' if r.restart_word else 'disk' if r.state == DISK_WORD else r.state.split(' ')[0] | replace('#', 'pr')) ~ (" done" if r.archived else "") %}
+{%- if opens %}<a class="{{ cls }}" href="/focus/{{ r.holder.id }}" title="{{ stalled_title(r.holder) if r.state == 'stalled' else disk_title(r.holder) if r.state == DISK_WORD else (lim.title ~ ' · ' if lim else '') ~ 'open ' ~ r.holder.name }}">{{ sw }}</a>{% else %}<span class="{{ cls }}"{{ op_by(r.applying) }}>{{ sw }}</span>{% endif %}{% endif %}{% endmacro %}
 
 {# the row's controls, defined once (design §4.5 screen 12 *any open row*, §4.5a *Queue card: what needs the
    person*; TD-900, built by TD-905): drawn on a Queue card's open rows and imported by the Inbox's ledger row, so
@@ -26,7 +26,7 @@
    holders, then writes the decided line. `root` is the checkout the press names the repo by (a Queue row's repo is its name). #}
 {% macro controls(r, root='', in_menu=False) %}{% if r and not r.archived and r.id %}{% set b = 'role="menuitem"' | safe if in_menu else 'class="btn sm ghost"' | safe %}
   {%- set repo = root or r.repo %}{% set board = (r.repo or 'the repo') ~ "'s board" %}
-  {%- set done %}{% if r.needs != 'owner' and not r.builds_open %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-done') }}>Done…</button>{% endif %}{% endset %}
+  {%- set done %}{% if r.needs != 'owner' and not r.builds_open %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-said="It is closed." data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-done') }}>Done…</button>{% endif %}{% endset %}
   {%- set design %}{% if r.page in ('pickable', 'live-check') or (r.page == 'blocked' and r.blocked_open) %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="design" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-back-to-design') }}>Back to design…</button>{% endif %}{% endset %}
   {#- inline the Inbox's order; in the ⋯ the design's (§4.5 screen 12 *Three verbs: ⋯*) #}
   {%- if in_menu %}{{ design }}{{ done }}{% else %}<span class="qctl">{{ done }}{{ design }}</span>{% endif %}
@@ -75,7 +75,8 @@
     design with a question **Go now**'s, its press sending the held builds the page drew (`common.go_now`) #}
 {% macro go_attrs(ref, builds) %}{% set g = go_now(ref, builds) %} data-builds="{{ g.builds | join(',') }}" title="{{ g.title }}" data-confirm="{{ g.confirm }}"{% endmacro %}
 
-{% macro holder(h) %}{% if h %}<a class="qpill mono" href="/focus/{{ h.id }}" title="holds it: {{ h.name }}">{{ h.name }}</a>{% endif %}{% endmacro %}
+{#- the pill beside a *limited* word: its dot violet, its title the limit (§4.5a *Queue card: holder's word*) -#}
+{% macro holder(h, limited=False) %}{% if h %}<a class="qpill mono{% if limited %} s-limited{% endif %}" href="/focus/{{ h.id }}" title="holds it: {{ h.name }}{% if limited %} · limited by {{ 'the tool\'s own limit' if h.state == 'limited' else 'your line' }}{% endif %}">{{ h.name }}</a>{% endif %}{% endmacro %}
 
 {# what the Repo page's row adds (§4.5 screen 11 item 2): drawn after the title, *settles in 7m* with no press #}
 {% macro extras(e, repo) %}{% if e %}
@@ -121,9 +122,11 @@
    uncounted, never colouring the card; inside, each Inbox section it gathers its own line, *answered for you*
    and *fyi* each with **Dismiss all** over the ids on screen in that line of that card; a line at 0 is not drawn;
    a re-read keeps it as the person's press left it (`data-fold`, `AO.reopenFolds`, TD-1315) #}
-{% macro read(c, words=False, own='') %}{% set rd = (c.wants or {}).get('read') or {} %}{% if rd %}
-  <details class="qread" data-fold="{{ c.id }}:read"><summary class="qsech">{% if words %}<span data-n="{{ c.wants.n.read }}">{{ count_words('read', c.wants.n.read) }}</span>{% else %}Read ({{ c.wants.n.read }}){% endif %}</summary>
-  {%- for sec, label in {'answered': 'answered for you', 'waiting': 'waiting on them', 'fyi': 'fyi'}.items() %}{% set ms = rd.get(sec) %}{% if ms %}
+{#- `title` in the heading's place and `skip` items left out: a card's page's *4 notes*, open, which the items it
+    draws on the card are not (§4.5 screen 12 *The ticket card's page*, TD-3495) -#}
+{% macro read(c, words=False, own='', title='', skip=()) %}{% set rd = (c.wants or {}).get('read') or {} %}{% if rd %}
+  <details class="qread" data-fold="{{ c.id }}:read"{% if title %} open{% endif %}><summary class="qsech">{% if title %}<span>{{ title }}</span>{% elif words %}<span data-n="{{ c.wants.n.read }}">{{ count_words('read', c.wants.n.read) }}</span>{% else %}Read ({{ c.wants.n.read }}){% endif %}</summary>
+  {%- for sec, label in {'answered': 'answered for you', 'waiting': 'waiting on them', 'fyi': 'fyi'}.items() %}{% set ms = [] %}{% for m in rd.get(sec) or [] if m not in skip %}{% set _ = ms.append(m) %}{% endfor %}{% if ms %}
     <div class="qsec qsec-{{ sec }}" data-sec="{{ sec }}">
       <div class="qsech">{% if words %}<span data-n="{{ ms | length }}">{{ count_words(sec, ms | length) }}</span>{% else %}<span>{{ label }} ({{ ms | length }})</span>{% endif %}{% if sec in ('answered', 'fyi') %}<button type="button" class="btn sm ghost qdismissall" title="dismiss the ones on screen in this line of this card — never one that arrived after the page was drawn">Dismiss all</button>{% endif %}</div>
       {{ items(ms, words, own) }}
@@ -162,11 +165,13 @@
 {%- endif %}
 {%- endmacro %}
 
-{% macro row(r, repo='', words=False, own='') %}
+{#- `pword`: a card's page's row says its priority in words and *Needs you* for a need (§4.5 screen 12 *The ticket
+    card's page*, TD-3495) -#}
+{% macro row(r, repo='', words=False, own='', pword=False) %}
   <div class="qrow{% if r.archived %} archived{% endif %}{% if r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by) %} needsyou{% endif %}{% if r.state == 'stalled' %} stalled{% endif %}" style="--qd: {{ r.depth or 1 }}"{% if r.anchor %} id="{{ r.anchor }}"{% endif %} data-qid="{{ r.qid }}">
     {%- for b in r.rails or [] %}{% if b %}<span class="qrail b-{{ b }}" style="--ql: {{ loop.index }}" aria-hidden="true"></span>{% endif %}{% endfor %}
-    <span class="qid mono">{{ r.show }}</span>{{ pbadge(r.priority) }}<span class="qtitle">{{ md(r.title, inline=True) if words else r.title }}{{ synopsis(r.synopsis, ' ') }}</span>
-    <span class="qright">{{ extras(r.ext, repo) }}{{ meter(r.meter) }}{{ state(r, words) }}{{ afters(r, words, own) }}{% if not (r.state or '').startswith(('held by', 'with you in')) and not r.with_you %}{{ holder(r.holder) }}{% endif %}{% if not r.ext %}{{ menu(r) }}{% endif %}</span>
+    <span class="qid mono">{{ r.show }}</span>{% if pword %}<span class="qpword p-{{ (r.priority or 'none') | lower }}">{{ (r.priority or 'no priority') | capitalize }}</span>{% else %}{{ pbadge(r.priority) }}{% endif %}<span class="qtitle">{{ md(r.title, inline=True) if words else r.title }}{{ synopsis(r.synopsis, ' ') }}</span>
+    <span class="qright">{{ extras(r.ext, repo) }}{{ meter(r.meter) }}{% if pword and r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by or r.archived) %}<span class="qstate needs">Needs you</span>{% else %}{{ state(r, words) }}{% endif %}{{ afters(r, words, own) }}{% if not (r.state or '').startswith(('held by', 'with you in')) and not r.with_you %}{{ holder(r.holder, r.state == 'limited') }}{% endif %}{% if not r.ext %}{{ menu(r) }}{% endif %}</span>
     {{ builds(r.ext) }}
     {{ mentioned(r, words) }}
   </div>

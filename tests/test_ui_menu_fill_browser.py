@@ -42,7 +42,8 @@ OPEN = '''(sel) => {
   const s = document.querySelector(sel), d = s.parentElement, m = d.querySelector(".menu");
   const r = m.getBoundingClientRect();
   const all = [...m.querySelectorAll('[role="menuitem"]')], items = all.filter((x) => !x.matches(".qmove"));
-  return { moves: all.length - items.length, open: d.open, want: s.dataset.menu, words: items.map((x) => x.textContent),
+  return { moves: all.length - items.length, first: all.findIndex((x) => !x.disabled),
+    open: d.open, want: s.dataset.menu, words: items.map((x) => x.textContent),
     refs: items.map((x) => x.dataset.ref || x.getAttribute("href")), quotes: items.map((x) => x.dataset.quote || ""),
     names: items.map((x) => x.dataset.name || ""),
     acts: items.map((x) => (x.dataset.act || "") + ":" + (x.dataset.road || "")),
@@ -110,6 +111,9 @@ with sync_playwright() as p:
     pg.on("console", lambda m: out["console"].append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: out["console"].append(str(e)))
     pg.route_web_socket("**/events*", lambda ws: None)
+    # this file reads the menu, not the undo wait (TD-3496): each press is sent at once, none left from the last page
+    pg.add_init_script("addEventListener('DOMContentLoaded', () => {"
+                       " document.body.dataset.undo = '0'; localStorage.clear(); })")
     posts = []
 
     def ledger(route):
@@ -326,7 +330,7 @@ def test_every_road_opens_a_filled_menu_placed_at_its_filled_size(got, mark, roa
     assert o["acts"] == [f"ledger:{w}" for w in ("design", "done")[3 - len(want) :]] + [":"]
     # placed from its filled size, within the window; focus on the first name, or the last by ArrowUp
     assert o["fitted"] and o["inside"] and o["h"] >= 30 * len(want)
-    assert o["focus"] == (o["moves"] + len(want) - 1 if road == "ArrowUp" else 0)
+    assert o["focus"] == (o["moves"] + len(want) - 1 if road == "ArrowUp" else o["first"])
 
 
 @pytest.mark.parametrize("mark", ["probehead", "proberow"])

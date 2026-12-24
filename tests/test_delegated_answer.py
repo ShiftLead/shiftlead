@@ -10,8 +10,8 @@ from pathlib import Path
 import pytest
 from _v3board import ref_of, write_board  # noqa: E402 — tests/ is on the path
 
+from sessionorc import ledgerboard, workorders
 from sessionorc import queue as queue_mod
-from sessionorc import workorders
 from shiftlead.ui import inbox
 
 OPEN = (
@@ -208,3 +208,18 @@ def test_the_repo_pages_decided_line_names_the_delegate(tmp_path, monkeypatch):
     )
     own = debt(plain)
     assert "decided keep · 2026-10-03 ·" in own and "for you" not in own and "director" not in own
+
+
+@pytest.mark.unit
+def test_the_line_written_for_an_entrys_answer_is_told_from_one_answered_on_the_board(tmp_path):
+    """The reading's press line follows the road an answer took (§4.5 screen 12 *After an answer*, TD-3496): the item
+    `decided_file` writes for a ledger entry's answer is marked, open or closed; a line asked on the board is not."""
+    root = _repo(tmp_path)
+    text = ledgerboard.decided_file("Ship TD-95?", "TD-95", ["Go", "Not yet"], None, "Not yet", "2026-11-12")
+    (root / "docs" / "user_attention" / "2026-11-12-95959595.md").write_text(text, encoding="utf-8")
+    reading = workorders.read_boards(root, fetch=False)
+    lines = {ln["said"]: ln.get("entry_answer", False) for ln in queue_mod._board_lines({"repo": reading["boards"]})}
+    assert lines == {"Merge": False, "Go": False, "Keep": False, "Not yet": True}
+    member = {"repo": "repo", "id": "TD-95", "blocked_by": ["decision (paul)"], "written": "2026-11-12T00:00:00+00:00"}
+    got = queue_mod.board_hold(member, {"repo": reading["boards"]}, {}, NOW, claims={}, entries={}, live={})
+    assert inbox._held_answered(got, [], {}, NOW)["road"] == "ledger"
