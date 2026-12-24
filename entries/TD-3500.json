@@ -2,65 +2,21 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-24T04:00:07Z",
+ "entered_at": "2026-12-24T06:40:49Z",
  "counts": {
-  "design:work-pushed": 8,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 8
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Correct it, read again": {
-   "blocked": true
-  },
-  "Go to second read": "second-read",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "f788b086c9b6-5e434706ba60e065",
-  "ask": "Should the design for adding entries be corrected and read again, or go to its second read as it stands?",
-  "context": "Read at head 5cdb85dab. One build-changing finding and two minor. The fix for the first is two sentences and one probe line; I found nothing else that has to change before this is built. 1. BUILD-CHANGING (a false statement). \u00a74.9f \"What one fill is given has a bound\" says \"The opening prompt is one argument of the tool's command\", and that what is sent back later \"goes in by paste and not as an argument, so this bound is not its\". The opening prompt is not an argument. \u00a74.1 \"No prose in the argv\" says the brief is typed, not passed, and the Claude Code adapter returns it as LaunchSpec.first_prompt (src/shiftlead/adapters/claude_code/__init__.py:760-761, \"typed at the composer ... never passed\"), which the home pastes through tmux's stdin (tmux.py paste). A builder who follows the sentence would put the person's private notes and every repo's titles on the process command line, which every session on the host can read with ps. The 110,000-byte cap itself holds, for another reason: create still refuses a prompt over ARG_LIMIT (agent.py:2437), on a comment that predates the typed brief. Say that, and say the prompt is typed. With it: TD-3636's Done when only checks that \"create takes\" a full-size prompt. Nothing tries that a paste of about 110 KB actually submits in the composer, which is the road it takes. Add it to the probe. 2. minor. \"Its fills count toward FILL_CEILING\" (25 an hour; the sorter has no controllers, so it is a group of its own). One Add is one fill when added one at a time, so 25 notes in an hour reach it. \u00a74.9f gives no why for a note held by the ceiling (it would read \"still being sorted\" for up to an hour), does not say whether that refusal counts as a failed try under \"the launch was refused or failed\", and \u00a76 rule 3 puts an Inbox row on the tripping seat, against \"never notifies\". Say which, and give it a why or exempt the sorter. 3. minor. The states mockup (docs/mockups/reviews/2026-12-23-td3500-states.png) draws the website card, a team's entry, with no type word under its title; \u00a74.9f \"The card\" puts Feature or Bug there.",
-  "answers": {
-   "Correct it, read again \u2014 A designer session corrects the wrong sentences, adds a trial of a full-size paste, settles the two small points, and this stage reads it once more.": {
-    "blocked": true
-   },
-   "Go to second read \u2014 A second reader takes it as written, with a fresh pair of eyes. The wrong sentences and the small points stay open for that read or the builders.": "second-read",
-   "Not yet \u2014 Nobody works on it and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Adding entries from any page in your own words: an agent with no tools sorts them, you approve each one, and private items go to a Personal repo. This is the design, with no code.",
-   "rounds": [
-    "First read, 24 December: Other sessions could still see the sorting agent's conversation through its card, and one field was missing. Both answered.",
-    "First read, 24 December: A long note could be refused on its way to a team, among three smaller points. All answered.",
-    "First read, 24 December: Nothing limited how much the sorting agent was given at its start, plus two smaller points. All answered.",
-    "First read, 24 December: The design wrongly says the sorting agent gets your words on its command line; they are pasted in. Two small points."
-   ],
-   "open": "The wrong sentences, and nothing tries pasting a full-size start. Small: what a note shows when the agent's hourly start limit is reached, and one mockup card lacks its kind.",
-   "links": [
-    "[Pull request #6601](https://github.com/ShiftLead/shiftlead/pull/6601)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/5cdb85dabfa2bd459eee2e7e551b5bc4d8a8475f/docs/synopses/TD-3500.md)"
-   ],
-   "full": "Read at head 5cdb85dab. One build-changing finding and two minor. The fix for the first is two sentences and one probe line; I found nothing else that has to change before this is built. 1. BUILD-CHANGING (a false statement). \u00a74.9f \"What one fill is given has a bound\" says \"The opening prompt is one argument of the tool's command\", and that what is sent back later \"goes in by paste and not as an argument, so this bound is not its\". The opening prompt is not an argument. \u00a74.1 \"No prose in the argv\" says the brief is typed, not passed, and the Claude Code adapter returns it as LaunchSpec.first_prompt (src/shiftlead/adapters/claude_code/__init__.py:760-761, \"typed at the composer ... never passed\"), which the home pastes through tmux's stdin (tmux.py paste). A builder who follows the sentence would put the person's private notes and every repo's titles on the process command line, which every session on the host can read with ps. The 110,000-byte cap itself holds, for another reason: create still refuses a prompt over ARG_LIMIT (agent.py:2437), on a comment that predates the typed brief. Say that, and say the prompt is typed. With it: TD-3636's Done when only checks that \"create takes\" a full-size prompt. Nothing tries that a paste of about 110 KB actually submits in the composer, which is the road it takes. Add it to the probe. 2. minor. \"Its fills count toward FILL_CEILING\" (25 an hour; the sorter has no controllers, so it is a group of its own). One Add is one fill when added one at a time, so 25 notes in an hour reach it. \u00a74.9f gives no why for a note held by the ceiling (it would read \"still being sorted\" for up to an hour), does not say whether that refusal counts as a failed try under \"the launch was refused or failed\", and \u00a76 rule 3 puts an Inbox row on the tripping seat, against \"never notifies\". Say which, and give it a why or exempt the sorter. 3. minor. The states mockup (docs/mockups/reviews/2026-12-23-td3500-states.png) draws the website card, a team's entry, with no type word under its title; \u00a74.9f \"The card\" puts Feature or Bug there.",
-   "recommend": "Correct it, read again",
-   "because": "The fix is small, and a builder who followed the wrong sentence could put your private notes where every session on the machine can see them.",
-   "by": "ao-shiftlead-first-read-td-3500"
-  },
-  "at": "2026-12-24T04:04:05Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Correct it, read again \u2014 A designer session corrects the wrong sentences, adds a trial of a full-size paste, settles the two small points, and this stage reads it once more.",
  "verdicts": {
   "first-read": {
    "head": "5cdb85dabfa2bd459eee2e7e551b5bc4d8a8475f",
@@ -877,6 +833,15 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:04:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Correct it, read again \u2014 A designer session corrects the wrong sentences, adds a trial of a full-size paste, settles the two small points, and this stage reads it once more.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-24T06:40:49Z"
   }
  ],
  "intent": null,
