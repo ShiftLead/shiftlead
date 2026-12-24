@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3608",
+ "holder": null,
  "branch": "design-td-3608",
  "pr": 6767,
  "entered_at": "2026-12-24T06:29:29Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T06:29:29Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at c3d71a2b. The code claims checked hold. 7 minor findings. (1) 4.9b 'The rule for the seat is the tick's' still closes an idle seat on asks_waiting 0 alone; an open landing keeps it too. (2) 4.10 closed row: a seat that closes its filing PR and opens another before its second --filed reply gets the asker told 'ask again'; say the second reply goes first. (3) Synopsis leaves out that an unseen PR holds the seat a day only, and that a part only the person can settle comes back 'not filed', to be asked for alone. (4) Synopsis 'What it assumes' leaves out that the seat answers within minutes, which the one-open-question bound rests on. (5) TD-3813 says retention is read where 'prunable' decides: no such name in src; it is _keep in agent_inbox.py. (6) 4.5a 'work waiting' row lacks a full stop before the added sentence. (7) 4.10 ao wait --for: 'closed' is read on the whole thread root, so a closed question with a later open follow-up on its thread does not return at once, against 'one already closed returns at once'.",
+   "by": "ao-shiftlead-fact-check-td-3608",
+   "to": "merge",
+   "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T06:30:00Z",
+    "ended": "2026-12-24T06:32:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1154886,
+      "cache_write": 125791,
+      "input": 24,
+      "output": 8289,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7016
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T06:32:14Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3608": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
