@@ -9,20 +9,24 @@
  "holder": null,
  "branch": "lift/TD-1004/contractmatch-rebuild",
  "pr": 6758,
- "entered_at": "2026-12-24T03:53:03Z",
+ "entered_at": "2026-12-24T03:53:51Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "b79e66396ca5465e3cacddaefcf54832bcc3a27b",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b79e66396ca5465e3cacddaefcf54832bcc3a27b",
+   "passed": true
   }
  },
  "history": [
@@ -43,7 +47,21 @@
    "to": "protected-read",
    "head": "b79e66396ca5465e3cacddaefcf54832bcc3a27b",
    "at": "2026-12-24T03:53:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "b79e66396ca5465e3cacddaefcf54832bcc3a27b",
+   "at": "2026-12-24T03:53:51Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "b79e66396ca5465e3cacddaefcf54832bcc3a27b",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
