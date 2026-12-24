@@ -288,7 +288,7 @@ settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over s
                                       # this repo's own flows and roles are directories in .shiftlead/, not keys (§4.9c)
 flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (TD-3160):
   design-wise:                        # a built-in flow; a team running it runs it with these, read at origin's default branch
-    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `touching:`, `fixes:` and `coverage:` (and `size:`, designed, TD-3675), each replacing the flow's whole
+    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `every:`, `touching:`, `fixes:` and `coverage:` (and `size:`, designed, TD-3675), each replacing the flow's whole
 teams:                                # §4.9: the repo's own teams, aggregated into the org; org.yml wins a name
   grind: {flows: [build], manager: {role: manager, name: manager}, members: [{role: grinder, count: 2, name: grinder}]}
 ready_when: [tree_clean, branch_pushed, pr_merged, no_subagents, ledger_touched]   # read by nothing yet
@@ -316,7 +316,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   **`flows:`** is checked with the flow it sets, not as this file loads: a wrong one is a problem of that flow, whose team
   keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
   TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
-  audit's `every:`, `never` among its values, joins the keys a repo may set (*designed, not built*, TD-3644).
+  audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644).
 
   **`about:`** (*designed, not built*, TD-3634) is a string; any other value is refused by name. Unset, the README's first
   paragraph stands in (§4.9f *The accounts*). A live copy older than TD-3634 does not know the key and refuses the whole

@@ -47,6 +47,9 @@ def test_a_member_in_no_list_or_in_two_fails():
 
 @pytest.mark.parametrize("name", agent_adapters())
 def test_every_offer_works_or_says_why_not(name, tmp_path, monkeypatch):
+    # an offer may be read from what is installed (Gemini's start_context_system, from the machine layer, TD-3752),
+    # so each is read under the harness's scratch layer, never this machine's
+    HARNESSES[name].stub_setup(tmp_path, monkeypatch)
     got = gap_problems(
         adapters.get(name),
         shipped=manifest(name),

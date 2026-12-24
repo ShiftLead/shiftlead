@@ -172,7 +172,9 @@ class Adapter(Protocol):
     #                                                      (design §4.3, TD-283); `create` hands it only to such
     #                                                      an adapter, and refuses it in words for any other
     #   start_context_system: bool                        True when the start context is the tool's system
-    #                                                      prompt (Claude Code's); False where unset. Such an
+    #                                                      prompt (Claude Code's, and Gemini CLI's under an
+    #                                                      installed layer that lists the brief's name, so read
+    #                                                      at each asking); False where unset. Such an
     #                                                      adapter's `launch` also takes `keep_context=True`:
     #                                                      the conversation's context file as it stands, no
     #                                                      text. The home moves a member's brief there at a
