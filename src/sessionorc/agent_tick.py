@@ -6792,6 +6792,8 @@ class TickMixin:
             return None
         v = self._applied(root, v)  # a press landing, laid over (§4.4 *A press is drawn as it lands*, TD-1508)
         v = {**v, "n": self._repos.n.get(root)}  # the reading's count (§4.4 *It is never behind a press*, TD-3217)
+        if notices := (self.__dict__.get("_notices") or {}).get(root):
+            v["notices"] = [dict(x) for x in notices]  # derived, never stored (§4.4b)
         marks = {
             team: rec["balance"]
             for team, rec in (self._host_rec.get("teams") or {}).items()

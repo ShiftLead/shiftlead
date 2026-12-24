@@ -758,6 +758,9 @@ class RepoPass:
     # what each open pull request's work waits on, by its number as text, for rule 13 (`stage_job_tick.pr_waits`,
     # TD-3152), read once every sweep is done; None where the records or the pull requests were not read
     pr_waits: Mapping[str, Any] | None = None
+    # what the job and audit records that wait on the person draw (`stage_notices.notices`, §4.4b, TD-3599); None
+    # where they were not read
+    notices: list[dict[str, Any]] | None = None
     # the forget pass's reading (§4.4 *What the stage passes tell it*, TD-3025): `{team: TeamPass}` for each team whose
     # pass read its records whole (`read: true`), from which its `holders` and `closing` are read; none for another
     holds: Mapping[str, TeamPass] = field(default_factory=dict)

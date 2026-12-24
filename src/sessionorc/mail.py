@@ -255,6 +255,8 @@ PERSON_ONLY = frozenset(
         "inbox_dismiss",
         "attention_snooze",
         "killed_dismiss",
+        "notice_offer",
+        "notice_dismiss",
         "pr_hand",
         "inbox_pause",
         "inbox_resume",

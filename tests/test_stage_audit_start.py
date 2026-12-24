@@ -110,6 +110,9 @@ def test_told_under_coverage_names_the_figures_the_result_and_waive():
     assert "--waive <file>" in text and "at most 3 lines" in text and "refused with `--waive`" in text
     assert "coverage goal" in text
     assert "--waive" not in stage_audit_start.told({**audit, "coverage": None}, team="core", base="b" * 40)
+    # `other` writes no board line (§4.4b): the session is told what the person sees
+    assert "the person is shown a notice naming the audit, with your reason" in text
+    assert "on the board naming" not in text
 
 
 def fixing(batch: bool = False) -> dict:

@@ -953,6 +953,50 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
     return out
 
 
+def notice_rows(repos: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
+    """design §4.5a **Queue card, Inbox row: a notice** (§4.4b *A notice of the machinery's own is read from the record
+    that holds it*, TD-3599): one row per notice of each repo reading's `notices`, under *Needs you*, counted, and on
+    its object's card where it names a pull request or an entry (`queue.item_home`): *<seat> stopped on <object> ·
+    <reason>*, *· n times* past one. **Offer it again** on a job's, **Dismiss** on each; no Snooze."""
+    at = now or datetime.now(UTC)
+    out: list[dict[str, Any]] = []
+    for root, r in sorted((repos or {}).items()):
+        if not isinstance(r, dict):
+            continue
+        repo = str(r.get("name") or Path(str(root)).name)
+        for n in r.get("notices") or []:
+            if not isinstance(n, Mapping) or not n.get("key"):
+                continue
+            job, obj, count = bool(n.get("job")), str(n.get("object") or ""), int(n.get("count") or 1)
+            head = f"The seat for {n.get('seat')} stopped on {obj}" if job else f"The audit {obj} stopped"
+            text = " · ".join(x for x in (head, str(n.get("reason") or ""), f"{count} times" if count > 1 else "") if x)
+            since, key = str(n.get("since") or ""), str(n["key"])
+            sid = f"notice:{repo}:{key}"
+            out.append(
+                {
+                    "row": "notice",
+                    "sid": sid,
+                    "id": sid,
+                    "key": key,
+                    "root": str(root),
+                    "name": repo,
+                    "repo": repo,
+                    "job": job,
+                    "pr": n.get("pr"),
+                    "entry": n.get("entry"),
+                    "url": str(n.get("url") or ""),
+                    "reason": str(n.get("reason") or ""),
+                    "subject": kind_subject("Seat stopped" if job else "Audit stopped", f"{repo} · {obj}"),
+                    "team": "",
+                    "at": since,
+                    "age": _age(since, at),
+                    "text": text,
+                    "find": f"{repo} {obj} {text}",
+                }
+            )
+    return out
+
+
 def red_pr_rows(
     repos: Mapping[str, Any] | None,
     records: Collection[Mapping[str, Any]],
@@ -3837,6 +3881,8 @@ def held_row(e: Mapping[str, Any], keys: Collection[tuple[str, ...]]) -> bool:
         if k[0] == "perm" and row == "permission" and sid == k[1] and str(e.get("call") or "") == k[2]:
             return True
         if k[0] == "id" and rid == k[1]:
+            return True
+        if k[0] == "notice" and row == "notice" and (e.get("root"), e.get("key")) == (k[1], k[2]):
             return True
     return False
 

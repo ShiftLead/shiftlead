@@ -1,8 +1,8 @@
 """One built-in seat's pass over its jobs (design §4.9d *How each one runs*, TD-2053).
 
 `reading_on` makes a job's `JobReading` from what the pass read once (`JobFacts`): whether its object still asks, the
-state of a board answer's own pull request, the home's line it waits on, its team, its holder, and whether the seat
-already runs a job session. `seat_pass` takes one act on each of the seat's jobs, by `stage_job.choose`, and writes it
+state of a board answer's own pull request, its team, its holder, and whether the seat already
+runs a job session. `seat_pass` takes one act on each of the seat's jobs, by `stage_job.choose`, and writes it
 by `stage_job_make.make`: the records already open first, then the objects with none, in `stage_job.order`'s order.
 **Each seat runs one job session at a time in a repo**, so once an offer this pass started one, no other job of the
 seat is offered until the next. A job with no reading this pass (its pull request's row missing, its holder's node not
@@ -41,7 +41,7 @@ class JobFacts:
     `live` holds the key of each object that still asks for its job: a decided board line still open and decided, a
     pull request still open (`live_keys`). `rows` are the repo's pull requests, open and recently merged or closed, and
     must hold each open board answer's own (`stage_fetch.rows_of`, its `wanted`), else that job has no reading.
-    `lines_open` the ids of the board's open items, for the home's line a job waits on (None: not read). `sessions` the
+    `sessions` the
     sessions by address, of the nodes in `read_nodes`, and `open_asks` those with an open ask of their own. `started`
     the repo's started teams and `docs` each one's flow; `may_start` whether the first of them may start a session.
     `root` is the repo, whose pull request files an `only-when` review stage is judged on, and `protected` its
@@ -50,7 +50,6 @@ class JobFacts:
     now: datetime
     live: Collection[str]
     rows: tuple[Mapping[str, Any], ...] = ()
-    lines_open: Collection[str] | None = None
     sessions: Mapping[str, Session] = field(default_factory=dict)
     read_nodes: Collection[str] = ()
     open_asks: Collection[str] = ()
@@ -118,7 +117,7 @@ def _stage_known(record: Mapping[str, Any], doc: Mapping[str, Any]) -> bool:
 
 def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_busy: bool) -> JobReading | None:
     """The `JobReading` of the job `key` (`record` None: an object with no record yet). None: no reading this pass —
-    its own pull request's row, the home's line it waits on, its holder's node or its team's flow was not read."""
+    its own pull request's row, its holder's node or its team's flow was not read."""
     common = {"live": key in f.live, "first_started": f.first_started, "may_start": f.may_start, "seat_busy": seat_busy}
     if record is None or record.get("closed_at"):
         return JobReading(**common)
@@ -129,11 +128,6 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
         own_pr = row.get("state") if row else None
         if own_pr not in ("open", "merged", "closed"):
             return None
-    person_line = None
-    if record.get("waits") == "person" and record.get("person_line"):
-        if f.lines_open is None:
-            return None
-        person_line = "open" if str(record["person_line"]) in f.lines_open else "closed"
     doc = f.docs.get(team)
     if doc is None and record.get("stage") is not None:
         return None
@@ -151,7 +145,6 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
         nothing_to_read=nothing,
         head=head,
         own_pr=own_pr,
-        person_line=person_line,
         team_started=team in f.started,
         at_job_stage=record.get("stage") in (None, job_stage(doc or {})),
         stage_known=_stage_known(record, doc or {}),

@@ -252,9 +252,9 @@ is agent code and needs no grant; a session doing the same work does.
      says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *designed, not built*, TD-3636); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
      2 h* as an ending (§4.5 row 5 (b)) and the Inbox lists it under *Needs you* (§4.5a **Inbox
-     row: restart**). The host agent writes no board line, with two exceptions, the plain line that tells the person an
-     audit's run ended as `other` (§4.9c *Audits start on a clock*, TD-1954) and the one that brings a job to the person (§4.9d *How each one runs*, TD-1976) (§4.4's write-back acts at a person's
-     press and never on a session's behalf); the Inbox row is the person's channel, and a manager
+     row: restart**). The host agent writes no board line of its own (§4.4's write-back acts at a person's
+     press and never on a session's behalf); an audit's run that ends as `other` and a job that comes to the person
+     are each a notice read from its record (§4.4b, TD-3599). The Inbox row is the person's channel, and a manager
      reads the field.
   2. **Wanted restart.** A supervised member carrying `restart_wanted` (§4.9a) that is `idle`, or
      `exited` by a natural exit (`pane` true) — a kill or a Close, a person's or the stop time's,
@@ -1914,9 +1914,9 @@ is agent code and needs no grant; a session doing the same work does.
          So a move starts the wait again by the record's own row, and an offer, which writes neither a row nor
          `entered_at`, by the claim the home takes for the new holder: one offered a pull request that sat for hours
          has its whole wait to begin. The person's answer starts it again whatever it writes on the record: *Try the
-         merge again* sets `merging` with no row, and a job whose board line the person closed only stops waiting,
-         and each has a whole wait from the tick that reads it waiting on the person no longer. No release is kept
-         and no holder marker, which is what TD-1470's rounds kept finding edges in: a session outside a flow that
+         merge again* sets `merging` with no row, and **Offer it again** on a job's notice (§4.4b) clears its wait with
+         none, and each has a whole wait from the tick that reads it waiting on the person no longer. No release is
+         kept and no holder marker, which is what TD-1470's rounds kept finding edges in: a session outside a flow that
          lets go starts no clock, and a pull request untouched for longer than its wait reads stuck the tick its
          last holder lets go, on purpose, since nothing has moved on it for that long. An idle holder's figure is
          that open time, as an order's is its `stuck_open` `at`; an idle session it only waits behind gives its own

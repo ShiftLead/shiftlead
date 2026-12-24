@@ -24,6 +24,8 @@ from test_ledger_lift_reply import _stopped
 from sessionorc import agent_ops, board
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import ARG_LIMIT
+from shiftlead import stage_job, stage_tick
+from shiftlead.stagerecord import StageStore
 
 pytestmark = pytest.mark.integration
 
@@ -104,11 +106,32 @@ async def _close(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
     return {"id": (await me.call("create", **_shell(tmp_path, "w")))["id"]}
 
 
+async def _notice(agent, tmp_path, monkeypatch, forge, me) -> str:
+    """A repo whose one job waits on the person, its notice in the home's memory as a stage pass leaves it."""
+    repo = test_board.make_repo(tmp_path, forge)
+    record = stage_job.new_job("unheld-pull-requests", 7, "t", "2026-11-24")
+    StageStore(str(repo)).put_job(stage_job.to_person(record, "why"), "to the person")
+    agent._keep_notices(str(repo), [{"key": "pr-7"}])
+    return str(repo)
+
+
+async def _notice_offer(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return {"root": await _notice(agent, tmp_path, monkeypatch, forge, me), "key": "pr-7"}
+
+
+async def _notice_dismiss(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return {"root": await _notice(agent, tmp_path, monkeypatch, forge, me), "key": "pr-7", "reason": "why"}
+
+
 # what each session press waits in, held beside the board's writes: a start's tmux pane, a close's kill
 HOLDS = {"create": "_start", "close": "tmux.kill_session"}
+# a notice's press waits in its write of the record, which `sessionorc` reaches through the entry point
+NOTICES = ("notice_offer", "notice_dismiss")
 
 
 def _held(agent, kind: str) -> tuple[tuple[Any, str], ...]:
+    if kind in NOTICES:
+        return ((stage_tick, "notice_press"),)
     if kind not in HOLDS:
         return ()
     obj, _, name = HOLDS[kind].rpartition(".")
@@ -124,6 +147,8 @@ CASES: dict[str, Case] = {
     "ledger_lift_reply": _ledger_lift_reply,
     "msg": _msg,
     "inbox_go_with_it": _inbox_go_with_it,
+    "notice_offer": _notice_offer,
+    "notice_dismiss": _notice_dismiss,
 }
 
 

@@ -477,6 +477,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     memory_low_rows,
     needs_person,  # noqa: F401
     not_clear_on,  # noqa: F401
+    notice_rows,
     origin_case,  # noqa: F401
     origin_firsts,  # noqa: F401
     origin_note,  # noqa: F401
@@ -2009,6 +2010,8 @@ PERSON_ACTIONS = (
     "ledger",
     "dismiss",
     "killed_dismiss",
+    "notice_offer",
+    "notice_dismiss",
     "pr_hand",
     "attention_snooze",
     "promote",
@@ -2114,6 +2117,12 @@ def _reply(_p: Mapping[str, Any], b: Mapping[str, Any], kept: Any) -> list[tuple
     return []
 
 
+def _notice(_p: Mapping[str, Any], b: Mapping[str, Any], _kept: Any) -> list[tuple[str, ...]]:
+    """A notice's row, by its repo and its record: its `id` holds the reading's repo name, the press none."""
+    root, key = str(b.get("root") or ""), str(b.get("key") or "")
+    return [("notice", root, key)] if root and key else []
+
+
 # What a press takes away, per action (§4.5 *What a press took away is held out*, TD-3262): `HOLDS[key](path params,
 # body, the kept reading)` is the rows it holds out of every read until a build begun after it keeps a reading. Set
 # only when the press is answered with a success.
@@ -2131,6 +2140,8 @@ HOLDS: dict[str, Callable[[Mapping[str, Any], Mapping[str, Any], Any], list[tupl
     "person/identity_log": _alarm,
     "person/clear_mark": _clear_mark,
     "person/killed_dismiss": lambda _p, b, _k: [("id", str(b.get("key") or "").strip())] if b.get("key") else [],
+    "person/notice_offer": _notice,
+    "person/notice_dismiss": _notice,
     "person/work_start": _team(lambda _p, b: b.get("team")),
     "person/clear_work": _team(lambda _p, b: b.get("team")),
     "/api/teams/{name}/start": _team(lambda p, _b: p.get("name")),
@@ -2735,6 +2746,8 @@ class Readings:
             + lanes_rows(teams, await self.team_lanes(teams, fleet), records=fleet)
             # §4.5a *Inbox row: red PR* (TD-613): a repo no team services, from the repo readings
             + red_pr_rows(repos, fleet, cut_over=await timing.off(teamstore.first_shape_off))
+            # §4.5a *Inbox row: a notice* (TD-3599): what a job or an audit's record holds for the person
+            + notice_rows(repos)
             # §4.5a *Inbox row: fork's PR* (TD-1292): ready to precheck, in any repo; the line's host the home's
             + fork_pr_rows(repos, fleet, str(home.get("home") or hosts.home_name()))
             # §4.5a *Inbox row: another login's PR* (TD-3151): not handed over, in any repo
@@ -3617,6 +3630,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # …and a red PR of a repo no team services, and after the cut-over a fork's sync (§4.5a, TD-613, TD-2165)
         cut_over = False if agent_down else await asyncio.to_thread(teamstore.first_shape_off)
         promos += red_pr_rows(repos, sessions, cut_over=cut_over)
+        # …and a job or audit that stopped and waits on the person (§4.5a *Inbox row: a notice*, TD-3599)
+        promos += notice_rows(repos)
         # …and a fork's PR ready to precheck, in any repo (§4.5a *Inbox row: fork's PR*, TD-1292)
         promos += fork_pr_rows(repos, sessions, str((info or {}).get("home") or hosts.home_name()))
         # …and another login's PR not handed over, in any repo (§4.5a *Inbox row: another login's PR*, TD-3151)
@@ -8978,6 +8993,14 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 raise HTTPException(400, "killed_dismiss names the incident's key")
             got = await call("killed_dismiss", key=key)
             return JSONResponse({"ok": True, **got})
+        if action in ("notice_offer", "notice_dismiss"):
+            # design §4.5a **Queue card, Inbox row: a notice** (TD-3599): the person's own, on the record alone
+            root, key = str(body.get("root") or "").strip(), str(body.get("key") or "").strip()
+            if not root or not key:
+                raise HTTPException(400, f"{action} names the notice's repo and key")
+            more = {"reason": str(body.get("reason") or "")} if action == "notice_dismiss" else {}
+            got = await call(action, root=root, key=key, **more, **_press_args(body))
+            return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
         if action == "pr_hand":
             # design §4.5a **Inbox row: another login's PR** (§4.4, TD-3151): **Hand over**, the person's own, gives the
             # PR to the sessions at the head the row was drawn from; a refusal comes back in the agent's words
