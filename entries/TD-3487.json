@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3487",
+ "holder": null,
  "branch": "build-td-3487",
  "pr": 6796,
  "entered_at": "2026-12-24T10:06:14Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "d93f81acf6f31eca6c7a0813f86ede2ca7b5f568",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d93f81acf6f31eca6c7a0813f86ede2ca7b5f568",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:06:14Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d93f81acf. What the launcher takes is unchanged: I ran pickable_on from the merge base and from this head over 17,289 combinations of owner, kind, gate, team and mark, and no answer differs. classify follows the design's table in its order, but for the taken row left to TD-3530; the bar, ao repo, in_lanes and a Start's count read it, and the home rebuilds by_kind after its marks. test_classify.py passes here (18), and the precheck is green on this head. Both screenshots add up to their heading (5+1+3+2+1 = 12). Five findings, all minor; 1 to 3 stand from the last read. 1. minor: in an unserved repo ao repo's text leaves out the unserved count, so its printed numbers fall short: with three entries, two of them unserved, it printed \"3 open entries: 0 pickable, 0 design, 1 for you, 0 live check, 0 blocked, 0 evaluation, 0 other\". by_kind, and so --json, holds unserved: 2 and adds up, and design 4.7 does not list that count for the line, so it is not blocking; printing \"n unserved\" would finish it. 2. minor: src/shiftlead/cli.py:2653, a comment still says a red PR is \"counted pickable as a decided line is\"; neither is now. 3. minor: docs/design/4.4-host-agent.md:405 wants a comma after \"`why` from the table below\". 4. minor: docs/design/4.4-host-agent.md:2437 and docs/design/4.9c-flows.md:1456 still name \"ao repo's live-check line\"; those entries are now its blocked rows. 5. minor: tests/test_settle.py:190, a docstring still names lane_kinds, which this pull request removes.",
+   "by": "ao-shiftlead-protected-read-td-3487",
+   "to": "merge",
+   "head": "d93f81acf6f31eca6c7a0813f86ede2ca7b5f568",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3487",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:07:01Z",
+    "ended": "2026-12-24T10:09:12Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 554126,
+      "cache_write": 129623,
+      "input": 14,
+      "output": 7799,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3038
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:09:12Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3487": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d93f81acf6f31eca6c7a0813f86ede2ca7b5f568",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
