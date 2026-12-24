@@ -2,17 +2,17 @@
  "id": "TD-2428",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2428",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2428",
  "pr": 6745,
- "entered_at": "2026-12-24T04:39:50Z",
+ "entered_at": "2026-12-24T04:43:26Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "80d495850800b0549bbaa864e294f681f75602cc",
+   "head": "038ad4ed36e5ec5683881f32edf6b8a3e0e893bc",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:39:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 038ad4ed3. The renderer, the stamp, the callers, the fold and the Queue press do what \u00a74.10 says in what I ran and read; the six changed or new test files I ran pass (110 tests, with test_entryid_one_place). Two things to fix, three minor. 1. build-changing: two registered checkouts that share a name give a wrong link. `forge_rows` (src/shiftlead/ui/app.py:2201) keeps the first row per name (`out.setdefault(name, \u2026)`), so `_resolve` never sees two. Run with /s/a/tools (a/tools) and /s/b/tools (b/tools), both named `tools`: the table is one row, `tools#5` links to github.com/a/tools/pull/5, a bare `#5` in b/tools' own text links there too, and `b/tools#5`, a registered repo, stays characters. \u00a74.10 says a `<repo>` that finds two is characters, and \u00a74.4 has `owner/name#TD-n` for exactly this case. The test's `twin` rows are typed by hand into `set_forges` and cannot come out of `forge_rows`, so it passes without the behaviour. Fix: one row per checkout (the same name and origin once), the design's \"one per repo the UI's `repo_roots` names\" changed to match, and the test built through `forge_rows`. 2. build-changing: \u00a74.10 states the opposite of the code on `/`. The last commit made `REFERENCE` refuse a `/` before a match (render.py, `(?<![\\w.#!/-])`, with `_CHAINED` tried after a reference that ends at one), so a long path reads in linear time. The design still says \"a rule of the reader's code, not of the pattern \u2026 the pattern admits a `/` before, and `references` keeps such a match only where the run's previous match ends at that `/`\". Someone following it would bring the quadratic read back. Say what the code does, and why. 3. minor: \u00a74.10 *The text's own repo*, its mark now removed, says the message page's read-only copy (`thread`'s `entry`) is stamped in `inbox_entry_page`. The page has no such copy and only `th[\"entries\"]` is stamped; it is TD-2430's. Mark that part designed, naming TD-2430. 4. minor: the Queue press is tested only by looking for strings in app.js, and the ticket-card case of `onCardQualified` uses a stand-in `onCard`. The Fix's step 9 asks for a press on an entry a ticket card holds as data and one a stub names; tests/test_ui_queue_rest_browser.py already has the browser to do it in. 5. minor: `person_view` is removed, and the open entries TD-3681 (its Fix lists it as a method to move) and TD-3393 still name it, as does \u00a74.5 (4.5-ui.md:6261).",
+   "by": "ao-shiftlead-review-td-2428",
+   "to": "build",
+   "head": "038ad4ed36e5ec5683881f32edf6b8a3e0e893bc",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2428",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:39:57Z",
+    "ended": "2026-12-24T04:43:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 555350,
+      "cache_write": 114640,
+      "input": 14,
+      "output": 7703,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1823
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 14621,
+      "cache_read": 1041195,
+      "cache_write": 148827,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6914
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:43:26Z"
   }
  ],
  "intent": null,
