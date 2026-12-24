@@ -2,17 +2,18 @@
  "id": "TD-3608",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3608",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3608",
  "pr": 6767,
- "entered_at": "2026-12-24T06:21:14Z",
+ "entered_at": "2026-12-24T06:24:37Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f7bb839e297109b2a117220d6f6df51080e3c62f",
+   "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T06:21:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at c3d71a2b. 3 findings, all minor. (1) \u00a74.9b *The rule for the seat is the tick's* still says an idle seat with asks_waiting 0 is closed after the linger and only asks_waiting > 0 fills it; the sentence added above it and \u00a74.10 say a landing does both too: name the landing there. (2) \u00a74.10's closed row and TD-3813's brief bullet: a seat (or job) that replaces its filing PR and closes the old one before the second --filed reply can have the home tell the asker 'ask again', inviting a duplicate entry; say the second reply goes first. (3) Synopsis: for a repo the home cannot see, the seat is held a day only and after that nobody may tell the asker of a close; and it omits that a part only the person can settle comes back 'not filed', to be asked for alone.",
+   "by": "ao-shiftlead-first-read-td-3608",
+   "to": "second-read",
+   "head": "c3d71a2b8c9a7a7127a51efe1de75d73867a27b8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3608",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T06:21:38Z",
+    "ended": "2026-12-24T06:24:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1431867,
+      "cache_write": 142716,
+      "input": 26,
+      "output": 21646,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9305
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 70,
+      "output": 36510,
+      "cache_read": 4310774,
+      "cache_write": 301763,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0034
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T06:24:37Z"
   }
  ],
  "intent": null,
