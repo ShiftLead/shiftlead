@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_ui_page_bytes import WAITING, _app
 
-from shiftlead.ui import cardfind, inbox
+from shiftlead.ui import cardfind, inbox, ticket
 from shiftlead.ui.queue import _find_word
 
 
@@ -235,6 +235,38 @@ def test_the_blocks_own_words_find_what_the_table_says(card, found, lost):
         assert word in text, (word, text)
     for word in lost:
         assert not re.search(rf"\b{word}\b", text), (word, text)
+
+
+def _counted_card():
+    """A Waiting card that draws every count, the priority word, *would be …* and *Held up by …*."""
+    ask = {"row": "question", "name": "kit", "text": "zebra", "kind": "ask"}
+    note = {"row": {"kind": "note", "text": "okapi", "id": "m-9"}}
+    part = {"qid": "r#TD-2", "show": "TD-2", "repo": "r", "state": "in review #5"}
+    parent = {"qid": "r#TD-3", "show": "TD-3", "repo": "r", "state": "in review #6", "meter": {"d": 2, "n": 5}}
+    return {"id": "r#TD-1", "group": "waiting", "status": "needs you", "of": 45, "done": 35,
+            "top": {"qid": "r#TD-1", "repo": "r", "priority": "high"}, "rows": [part, parent],
+            "wait": {"column": "Dec 22", "phrase": "waits until Dec 22"},
+            "would_be": [{"repo": "shiftlead", "n": 4}],
+            "wants": {"decide": [{"row": ask, "want": "decide"}], "read": {"note": [note] * 4},
+                      "n": {"read": 4}}}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["35", "45", "35/45", "done", "notes", "2/5", "parts", "would", "shiftlead", "held", "answer", "reviews", "date",
+     "high", "priority", "review"],
+)  # fmt: skip
+def test_a_count_a_priority_and_why_a_card_waits_keep_no_card(word):
+    """§4.5 screen 12 *Not searched*: the card draws each of these, and none of them finds it."""
+    card = _counted_card()
+    drawn = ticket.view(card, page=True)
+    assert (drawn["of"], drawn["done"], drawn["notes"], drawn["priority"]) == (45, 35, 4, "High")
+    assert drawn["why"] == "Held up by your answer, 2 reviews and a date, Dec 22"
+    assert drawn["under"]["parts"] == [("2 in review", False)]
+    assert ticket.block({**card, "status": "", "wants": {}, "rows": []})["title"] == "would be 4 in shiftlead"
+    places = cardfind.card_places(card)
+    assert cardfind.where(["zebra"], "td-1", places) == {}, "the card is read at all"
+    assert cardfind.where([word], "td-1", places) is None
 
 
 def test_row_find_keeps_what_it_held_and_gains_the_words_a_ledger_row_draws():

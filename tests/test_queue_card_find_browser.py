@@ -96,6 +96,17 @@ with sync_playwright() as p:
         pg.evaluate("document.querySelector('#qrefresh').click()")
         pg.wait_for_timeout(1500)
         got["refresh_asks"] = len(asks) - n
+        # a whole draw's read that fails leaves the older answer standing, and its line says so
+        pg.route("**/api/queue/find*", lambda r: r.fulfill(status=502, body="no"))
+        pg.evaluate("document.querySelector('#qrefresh').click()")
+        pg.wait_for_selector("#qfindfail:not([hidden])")
+        got["stale"] = [pg.locator("#qfindfail").inner_text(),
+                        pg.locator(".qgroup .qcard:not(.qoff) .qmatch:not([hidden])").count()]
+        pg.unroute("**/api/queue/find*")
+        n = len(asks)
+        pg.press("#qfindbox", "Enter")
+        pg.wait_for_function("!document.querySelector('#qfindfail:not([hidden])')")
+        got["stale_again"] = len(asks) - n
         # Back to a load with a find and no place: the offset stands once the answer is drawn
         target = named[-1]
         pg.locator(f".qcard[data-card='{target}']").first.scroll_into_view_if_needed()
@@ -149,4 +160,6 @@ def test_the_find_reads_a_cards_page(served, browser_python):
         assert got["failed"] == "Only ids and titles were searched. Press Enter to try again."
         assert got["again"] == [1, 0], got
         assert got["named_not_drawn"] == [] and got["refresh_asks"] >= 1, got
+        assert got["stale"][0] == "The cards’ pages could not be read again. Press Enter to try again.", got
+        assert got["stale"][1] > 0 and got["stale_again"] == 1, got
         assert got["offset"][0] > 0 and abs(got["offset"][0] - got["offset"][1]) <= 4, got

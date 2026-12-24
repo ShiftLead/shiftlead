@@ -9364,8 +9364,12 @@
       let fail = $("#qfindfail", box);
       if (!fail && findFailed && filters) {
         fail = document.createElement("div"); fail.className = "qnote"; fail.id = "qfindfail";
-        fail.textContent = "Only ids and titles were searched. Press Enter to try again.";
         filters.appendChild(fail);
+      }
+      // after a whole draw the older answer for these words still stands, so the pages were searched once
+      if (fail && findFailed) {
+        fail.textContent = answered() ? "The cards’ pages could not be read again. Press Enter to try again."
+          : "Only ids and titles were searched. Press Enter to try again.";
       }
       if (fail) fail.hidden = !findFailed;
       const none = $("#qnone", lists);
