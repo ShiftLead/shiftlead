@@ -5011,6 +5011,12 @@ class TickMixin:
             why = f"{to} is not below {s.login} on the list it was launched with"
         if why:
             raise link.LinkError(f"{rid}@{host}: no move to {to}: {why} (design §4.9e)")
+        tool = logins.split(to)[0]
+        if await self._start_refused(s, tool):
+            # before the close, as at the home (§4.3 *A restart asks before it closes*): the session runs on
+            missing = self._ok_missing(s, tool)
+            why = adapters.unattended_refusal(tool, missing) or f"{host} has no {tool} adapter"
+            return {"moved": False, "why": why}
         log.info("%s@%s: its login %s is no longer usable there: moving it to %s", rid, host, s.login, to)
         try:
             await self._route_act(

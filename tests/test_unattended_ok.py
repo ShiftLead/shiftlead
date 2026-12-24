@@ -4,13 +4,18 @@ unattended only with the person's OK, `unattended_ok`."""
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 
 import pytest
 from _stubs import AgentShellStub
 from test_cli_teams import world  # noqa: F401  (the fixture)
+from test_login_move import HANDOFF, _node_record, _stage_session, launched, rows  # noqa: F401  (the fixtures)
+from test_tmux_server_outside_unit import _idle_member, _pane
 
 from sessionorc import adapters, settings, teamstore
+from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
 from shiftlead import cure, unattended
 
@@ -142,22 +147,22 @@ def _read(lacks_at: str, ok: dict) -> dict:
 
 
 def test_the_pick_passes_over_a_login_that_needs_the_ok() -> None:
-    rows = teamstore.login_rows(_read("kmaster", {}), {})
+    found = teamstore.login_rows(_read("kmaster", {}), {})
     order = ["gemini:g", "claude-code:m"]
-    assert teamstore.pick(order, "pro", rows)["login"] == "claude-code:m"
-    assert teamstore.pick(["gemini:g"], "pro", rows)["state"] == "none"
-    assert teamstore.cannot_run("t", "f", ["pro"], ["gemini:g"], rows)
-    assert teamstore.reasons(order, rows)["gemini:g"] == "needs your OK on Tools"
+    assert teamstore.pick(order, "pro", found)["login"] == "claude-code:m"
+    assert teamstore.pick(["gemini:g"], "pro", found)["state"] == "none"
+    assert teamstore.cannot_run("t", "f", ["pro"], ["gemini:g"], found)
+    assert teamstore.reasons(order, found)["gemini:g"] == "needs your OK on Tools"
     # a running session on it is neither moved nor stopped by a withdrawal
-    assert teamstore.next_login(order, "gemini:g", "pro", rows) is None
+    assert teamstore.next_login(order, "gemini:g", "pro", found) is None
     # with the OK, and where only another host lacks it, the login is picked
     for read in (_read("kmaster", {"usage": "2026-12-22"}), _read("laptop", {})):
         assert teamstore.pick(order, "pro", teamstore.login_rows(read, {}))["login"] == "gemini:g"
 
 
 def test_the_cure_names_the_ok() -> None:
-    rows = teamstore.login_rows(_read("kmaster", {}), {})
-    got = cure.read(["gemini:g"], "pro", teamstore.HostLogins("kmaster", rows, {"host": "kmaster"}), node=False)
+    found = teamstore.login_rows(_read("kmaster", {}), {})
+    got = cure.read(["gemini:g"], "pro", teamstore.HostLogins("kmaster", found, {"host": "kmaster"}), node=False)
     assert [x["kind"] for x in got["logins"]] == ["allow"]
     assert "which needs your OK to run unattended: ao tools allow gemini" in cure.words(got)
 
@@ -185,8 +190,6 @@ def test_the_cli_lines() -> None:
 
 
 async def test_no_restart_is_made_until_the_ok(agent, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from test_tmux_server_outside_unit import _idle_member, _pane
-
     s = await _idle_member(agent, tmp_path, "t")
     s.unattended = True
     _stub(monkeypatch, gaps=LACKS_BOTH)
@@ -196,7 +199,7 @@ async def test_no_restart_is_made_until_the_ok(agent, tmp_path, monkeypatch: pyt
     with pytest.raises(AgentError, match="cannot run unattended here"):
         async with LocalClient() as c:
             await c.call("restart", id=s.id)  # the person's Restart
-    await agent._wanted_restart(s, now)  # the changed-brief, lost-brief and lapsed-cache restarts share its test
+    await agent._wanted_restart(s, now)
     await agent._replay(s, "crash", keep_mail=True)
     assert await agent._start_refused(s) and await agent._start_refused(s, "agentshell")
     assert not await agent._start_refused(s, "")  # a list: the pick tests it
@@ -259,8 +262,6 @@ async def test_a_schedule_and_rule_8_wait_whole_as_ok(agent, tmp_path, monkeypat
 async def test_a_fill_a_scheduled_start_and_a_move_make_nothing(
     agent, tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from test_tmux_server_outside_unit import _idle_member, _pane
-
     s = await _idle_member(agent, tmp_path, "m")
     s.unattended, s.login = True, "agentshell:a"
     _stub(monkeypatch, gaps=LACKS_BOTH)
@@ -318,3 +319,155 @@ def test_a_persons_start_of_a_concluded_team_is_refused_before_it_closes_anythin
     assert not [m for m, _ in state["calls"] if m in ("close", "create", "relaunch")]
     asked = [p for m, p in state["calls"] if m == "name_check"]
     assert any(p.get("unattended") and p.get("adapter") for p in asked)  # a seat written held is not asked
+
+
+@pytest.mark.parametrize("rule", ["changed-brief", "lost-brief", "lapsed-cache"])
+async def test_each_of_the_ticks_brief_and_cache_restarts_asks_before_it_closes(
+    agent, tmp_path, monkeypatch: pytest.MonkeyPatch, rule: str
+) -> None:
+    from sessionorc import agent_common
+
+    s = await _idle_member(agent, tmp_path, "c")
+    now = datetime.now(UTC)
+    s.confidence, s.since = "hook", (now - timedelta(hours=9)).isoformat()
+    s.context = {"tokens": agent_common.CACHE_FLOOR + 1}
+    if rule == "changed-brief":
+        s.brief_changed = True
+    elif rule == "lost-brief":
+        s.first_prompt_error = agent_common.FIRST_PROMPT_NO_HOOK
+    run = {"changed-brief": agent._brief_restart, "lost-brief": agent._lost_brief}.get(rule, agent._cache_restart)
+    closed, replayed = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(agent, "_close", closed)
+    monkeypatch.setattr(agent, "_replay", replayed)
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+    await run(s, now)
+    assert not closed.called and not replayed.called and not s.restarts and not s.restart_ceiling
+    assert s.state == "idle" and await _pane(agent, s.id)
+    _ok("usage", "limited")  # the same record, the OK given: the restart is the one that was due
+    await run(s, now)
+    assert closed.called and replayed.called
+    await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
+async def test_a_persons_restart_of_a_session_launched_on_a_list_asks_before_it_closes(
+    agent,
+    tmp_path,
+    monkeypatch: pytest.MonkeyPatch,
+    launched,  # noqa: F811
+    rows,  # noqa: F811
+) -> None:
+    """Its launch record keeps the login beside the list, so the create picks nothing and the pick tests nothing."""
+    sid = await _stage_session(agent, tmp_path)
+    s = agent.sessions[sid]
+    s.state = "idle"
+    s.git = {"branch": "w", "dirty": 0, "unpushed": 0, "upstream": "origin/w"}
+    assert s.login and s.login_list
+    monkeypatch.setattr(adapters.find("hookstub"), "gaps", LACKS_BOTH, raising=False)
+    assert agent._team_needs_ok([s]) is s  # and a team's start waits for it too
+    with pytest.raises(AgentError, match="cannot run unattended here"):
+        async with LocalClient() as c:
+            await c.call("restart", id=sid)
+    assert agent.sessions[sid] is s and s.state == "idle" and await _pane(agent, sid) and not s.restarts
+    await asyncio.to_thread(agent.tmux.kill_session, sid)
+
+
+async def test_a_nodes_login_move_asks_before_it_closes(agent, monkeypatch: pytest.MonkeyPatch) -> None:
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    s = _node_record(agent, tool_lacks=["usage"])
+    routed = AsyncMock()
+    monkeypatch.setattr(agent, "_route_act", routed)
+    got = await agent._take_login_move("laptop", {"id": s.id, "to": "hookstub:second", "handoff": HANDOFF})
+    assert got["moved"] is False and "cannot run unattended here" in got["why"]
+    routed.assert_not_called()
+    assert s.state == "limited" and not s.restarts and not s.closed_for
+
+
+async def test_a_node_with_no_report_of_a_tool_is_judged_by_the_homes_adapter(
+    agent, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    s = _node_record(agent)
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+    assert agent._ok_missing(s, "agentshell") == ["usage", "limited"]
+    agent._node_tools["laptop"] = {
+        "read": {"tools": [{"adapter": "agentshell", "unattended": {"lacks": {"usage": [], "limited": []}}}]}
+    }
+    assert agent._ok_missing(s, "agentshell") == []
+
+
+async def test_a_node_refuses_without_the_ok_and_takes_the_next_create_after_it(
+    agent, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A node reads the OK in its replica of the home's `settings.yml`."""
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+    monkeypatch.setattr(agent, "mode", "node")
+    monkeypatch.setattr(agent, "_switched_before_home", lambda: False)
+    d = tmp_path / "n"
+    d.mkdir()
+    async with LocalClient() as c:
+        for extra in ({}, {"resume": "abc"}, {"start_at": "2099-01-01T00:00:00Z"}):
+            with pytest.raises(AgentError, match="cannot run unattended here"):
+                await c.call("create", name="u", dir=str(d), adapter="agentshell", unattended=True, **extra)
+        mine = await c.call("create", name="i", dir=str(d), adapter="agentshell")
+        # a node's `set_mode` is the home's, sent on to it over the link: the node's own method is what answers there
+        with pytest.raises(RpcError, match="cannot run unattended here"):
+            await agent.rpc_set_mode(id=mine["id"], unattended=True)
+        _ok("usage", "limited")
+        assert (await agent.rpc_set_mode(id=mine["id"], unattended=True))["unattended"]
+        d2 = tmp_path / "n2"
+        d2.mkdir()
+        later = await c.call(
+            "create",
+            name="u",
+            dir=str(d2),
+            adapter="agentshell",
+            unattended=True,
+            start_at="2099-01-01T00:00:00Z",
+        )
+    s = agent.sessions[later["id"]]
+    replayed = AsyncMock()
+    monkeypatch.setattr(agent, "_replay", replayed)
+    now = datetime.now(UTC)
+    s.start_at = now.isoformat()
+    _ok()  # withdrawn after it was scheduled: its start is not made
+    await agent._scheduled_start(s, now)
+    assert not replayed.called and s.state == "scheduled"
+    _ok("usage", "limited")
+    await agent._scheduled_start(s, now)
+    assert replayed.called
+    await asyncio.to_thread(agent.tmux.kill_session, mine["id"])
+
+
+async def test_ao_tools_allow_and_disallow(agent, capsys, monkeypatch: pytest.MonkeyPatch) -> None:
+    from shiftlead import cli
+
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+
+    async def ao(*argv: str) -> tuple[int, str]:
+        code = await asyncio.to_thread(cli.main, ["tools", *argv])
+        got = capsys.readouterr()
+        return code, got.out + got.err
+
+    for verb, said in (("allow", "no host here has an adapter for 'gemni'"), ("disallow", "nothing was withdrawn")):
+        code, out = await ao(verb, "gemni")
+        assert code == 1 and said in out
+        code, out = await ao(verb, "gemni", "--json")
+        assert code == 1 and "error" in json.loads(out)
+    assert settings.unattended_ok(settings.load()) == {}
+    code, out = await ao("allow", "claude-code")
+    assert code == 1 and "lacks nothing" in out
+    code, out = await ao("allow", "agentshell")
+    assert code == 0 and "may now run unattended" in out and "Missing: usage and limited" in out
+    assert set(settings.unattended_ok(settings.load())["agentshell"]) == {"usage", "limited"}
+    code, out = await ao("disallow", "agentshell")
+    assert code == 0 and "no longer runs unattended" in out
+    assert settings.unattended_ok(settings.load()) == {}
+    code, out = await ao("disallow", "agentshell")
+    assert code == 1 and "nothing was withdrawn" in out

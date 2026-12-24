@@ -344,14 +344,25 @@ class SettingsMixin:
             if adapters.has_agent(name):
                 put(name, self.host, adapters.tool_lacks(name))
         if self.mode == "home":
-            for node, held in sorted(self._node_tools.items()):
-                read = held.get("read") or {}
-                for card in [*(read.get("tools") or []), *(read.get("not_ready") or [])]:
-                    said = card.get("unattended")
-                    lacks = said.get("lacks") if isinstance(said, dict) else None
-                    if isinstance(lacks, dict):
-                        put(str(card.get("adapter")), node, [k for k in adapters.UNATTENDED_NEEDS if lacks.get(k)])
+            for node in sorted(self._node_tools):
+                for tool, lacks in self._node_report_lacks(node).items():
+                    put(tool, node, lacks)
         return out
+
+    def _node_report_lacks(self, node: str) -> dict[str, list[str]]:
+        """What the node's last `tools` report says each tool lacks on it; a card with no `unattended` says nothing."""
+        read = (self._node_tools.get(node) or {}).get("read") or {}
+        out: dict[str, list[str]] = {}
+        for card in [*(read.get("tools") or []), *(read.get("not_ready") or [])]:
+            said = card.get("unattended")
+            lacks = said.get("lacks") if isinstance(said, dict) else None
+            if isinstance(lacks, dict):
+                out[str(card.get("adapter"))] = [k for k in adapters.UNATTENDED_NEEDS if lacks.get(k)]
+        return out
+
+    def _node_lacks(self, node: str, tool: str) -> list[str] | None:
+        """What the node's report says `tool` lacks on it, None where its report does not say."""
+        return self._node_report_lacks(node).get(tool)
 
     def _fill_unattended(self, read: dict[str, Any]) -> dict[str, Any]:
         """Each card of a `tools` read with `unattended: {lacks, ok}`, filled at each read and never kept (§4.2b); null
@@ -373,17 +384,18 @@ class SettingsMixin:
                 ]
         return out
 
-    def _unattended_change(self, doc: dict[str, Any], change: Any) -> None:
+    def _unattended_change(self, doc: dict[str, Any], change: Any) -> bool:
         """`set_settings`' `unattended_ok: {tool, lacks}` into `doc` (§4.3, §5): refused where the lacks sent are not
         the tool's now or no host has an adapter for the tool; an empty `lacks` withdraws; one already allowed keeps
-        its day."""
+        its day. True where a withdrawal took an OK away."""
         tool = change.get("tool") if isinstance(change, dict) else None
         lacks = change.get("lacks") if isinstance(change, dict) else None
         if not isinstance(tool, str) or not tool or not isinstance(lacks, list) or set(change) != {"tool", "lacks"}:
             raise RpcError("set_settings: unattended_ok is {tool, lacks} (design §5 settings.yml)")
         held = settings_mod.unattended_ok(doc)
+        withdrawn = False
         if not lacks:
-            held.pop(tool, None)
+            withdrawn = held.pop(tool, None) is not None
         else:
             now = self._lacks_by_tool().get(tool)
             if now is None:
@@ -402,6 +414,7 @@ class SettingsMixin:
             doc["unattended_ok"] = held
         else:
             doc.pop("unattended_ok", None)
+        return withdrawn
 
     def _gate_accounts(
         self, whole: dict[str, Any], raw: dict[str, Any], watched: set[str], now: datetime
@@ -890,7 +903,8 @@ class SettingsMixin:
           unattended record goes by how it ended*, TD-3025), a whole number from 5 to 1440; a value out of bounds is
           refused.
         - `unattended_ok`: `{tool, lacks}`, the person's OK for unattended work on a tool (§4.3, TD-3522): `lacks` all
-          the tool lacks now, `usage` and `limited`, on any host; an empty list withdraws.
+          the tool lacks now, `usage` and `limited`, on any host; an empty list withdraws, and the answer's `withdrawn`
+          says whether there was an OK to take away.
 
         `reach` is refused, naming `ao connect`: `set_reach` is the one RPC that writes it (§4.7, TD-648)."""
         agent_common.person_only(caller, "change the settings", "§5 settings.yml", self._graph())
@@ -1022,7 +1036,7 @@ class SettingsMixin:
                 raise RpcError(str(e)) from None
             out["unattended_keep"] = doc["unattended_keep"]
         if unattended_ok is not None:
-            self._unattended_change(doc, unattended_ok)
+            out["withdrawn"] = self._unattended_change(doc, unattended_ok)
             out["unattended_ok"] = settings_mod.unattended_ok(doc)
         for key in ("teams", "repos", "person", "usage", "notify", "settle", "spend", "sweep", "director", "scale"):
             if key in doc and not doc[key]:

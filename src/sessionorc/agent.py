@@ -3739,8 +3739,9 @@ class HostAgent(
         elif name == s.adapter:
             lacks = s.tool_lacks
         else:
-            got = self._lacks_by_tool().get(name) or {}
-            lacks = [k for k, hosts_ in got.items() if s.host in hosts_] if got else adapters.tool_lacks(name)
+            lacks = self._node_lacks(s.host, name)
+            if lacks is None:
+                lacks = adapters.tool_lacks(name)
         return adapters.unallowed(name, lacks, settings_mod.load()) if lacks else []
 
     def _unattended_refused(self, tool: str) -> str:
@@ -3750,12 +3751,13 @@ class HostAgent(
 
     def _team_needs_ok(self, replays: list[Session]) -> Session | None:
         """A team start's third test (§4.3): the first record it would start live on a tool that needs the person's
-        OK, else None. One whose replay picks its login from a list is tested by the pick, which passes over it."""
+        OK, else None. One whose replay picks its login from a list is tested by the pick, which passes over it: a
+        list with no login, since a record with a login is replayed on it."""
         return next(
             (
                 r
                 for r in replays
-                if r.unattended and not r.seat and not r.login_list and r.host is not None and self._ok_missing(r)
+                if r.unattended and not r.seat and not (r.login_list and not r.login) and self._ok_missing(r)
             ),
             None,
         )
@@ -4269,7 +4271,10 @@ class HostAgent(
             return self._view(s)
         read = await self._refill_prompt(s, params, entry)  # before the close: a read that raises touches nothing
         tool = str(params.get("adapter") or s.adapter)
-        if params.get("unattended") and not params.get("login_list") and (missing := self._ok_missing(s, tool)):
+        # a list with no login is picked by the create, and the pick passes over such a tool; a launch record with a
+        # login keeps it beside its list, and no pick runs
+        picked_later = params.get("login_list") and not params.get("login")
+        if params.get("unattended") and not picked_later and (missing := self._ok_missing(s, tool)):
             # before the close, as below: a refusal never ends a session that was running (§4.3)
             raise RpcError(adapters.unattended_refusal(tool, missing))
         if s.host == self.host and (why := await asyncio.to_thread(self._server_refusal)):

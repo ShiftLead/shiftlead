@@ -307,6 +307,17 @@ def test_ao_team_show_and_ao_org_print_the_cure_with_its_verb(monkeypatch, capsy
     assert cli._cannot_run() == {"cm": line}
 
 
+def test_a_list_waiting_on_your_ok_is_cannot_run_in_ao_team_show_and_on_the_page(monkeypatch, capsys):
+    """§4.3 *Unattended work needs a usage reading and a limit*: the login offers nothing until the OK."""
+    show = {**_view(_on({"t:grind": _row(needs_ok=["usage"])}, False), "home"), "version": "v"}
+    assert show["cannot_run"] and [x["kind"] for x in show["cure"]["logins"]] == ["allow"]
+    words, _, html = _cures(_page(monkeypatch, "/teams/cm", show))[0]
+    assert words == "— grind is on t, which needs your OK to run unattended: Allow it on Tools"
+    assert 'href="/tools"' in html
+    cli._team_show_prose(show)
+    assert "t:grind is on t, which needs your OK to run unattended: ao tools allow t" in capsys.readouterr().out
+
+
 def test_every_adapters_families_are_its_own():
     import importlib
 

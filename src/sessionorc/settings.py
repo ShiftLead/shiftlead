@@ -328,8 +328,6 @@ def usage(doc: dict[str, Any]) -> dict[str, Any]:
         return {}
 
 
-# -- spend (§5 `spend.weights`, §4.4 *Spend per seat*, TD-830) ---------------------------------------
-
 # -- unattended_ok: what the person allows a tool to run unattended without (§4.3, §5, TD-3522) -------------
 
 
@@ -365,6 +363,8 @@ def unattended_keep(doc: dict[str, Any]) -> int:
     except ValueError:
         return UNATTENDED_KEEP_DEFAULT
 
+
+# -- spend (§5 `spend.weights`, §4.4 *Spend per seat*, TD-830) ---------------------------------------
 
 SPEND_KEYS = ("weights",)
 WEIGHT_KINDS = ("input", "output", "cache_read", "cache_write")

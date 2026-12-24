@@ -1169,10 +1169,14 @@ def _cmd_tools_ok(args: argparse.Namespace) -> int:
     lacks: list[str] = []
     if allow:
         said = (call_sync("settings").get("unattended") or {}).get(tool) or {}
+        if not said:
+            return fail(args, f"no host here has an adapter for {tool!r}, so there is nothing to allow", 1)
         lacks = unattended.missing(said)
-        if said and not lacks:
+        if not lacks:
             return fail(args, f"{adapters.tool_label(tool)} lacks nothing for unattended work: nothing to allow", 1)
     r = call_sync("set_settings", unattended_ok={"tool": tool, "lacks": lacks})
+    if not allow and not r.get("withdrawn"):
+        return fail(args, f"nothing was allowed for {tool!r}, so nothing was withdrawn", 1)
 
     def prose() -> None:
         if allow:
