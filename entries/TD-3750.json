@@ -2,18 +2,19 @@
  "id": "TD-3750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3750",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
- "entered_at": "2026-12-24T07:31:17Z",
+ "entered_at": "2026-12-24T07:36:26Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:31:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at d9ae68a3. Ready: the design matches the code and the forge. Checked for myself: the three live rulesets (shiftlead's bypass list empty, agent-cadence's lets the admin role past, ledgerboard has none; all three repos set precheck); board._land is the only road the home merges by with no precheck (sampled lift/, record/, sweep/, job, answer and audit pull requests all carry a passed status; board/ and queue/ carry none); precheck.py reuses only a description beginning 'passed '; the pinned check_cadence _judge_runs judges only the required names and the precheck; at_done reads every check when the required set is empty; TD-3827's jq filter fits the ruleset's shape. Recount today of the newest 900/400/700 merges: every one not the home's had passed before its merge except agent-cadence #159 (345 of the home's now, as more have landed since the 23rd). Six minor findings, none blocking. 1. minor: agent-cadence #159 passed 6 min 18 s after its merge (17:08:43Z, 17:15:01Z), not seven minutes (4.9c, synopsis, PR body). 2. minor: 4.9c 'none was made from 2026-10-30 to 2026-12-23' and the history's 'from 2026-10-30': agent-cadence main took a direct commit, d7716704, on 2026-10-30 at 18:19Z, some six hours before its ruleset was made; what holds is 'since the ruleset was made'. 3. minor: synopsis, 'nothing merges in these repos' when the tests cannot pass: the home's presses and Queue moves still would, their status being written with no tests. 4. minor: docs/design/4.4-host-agent.md lines 2848-2849 (CI that never started) still say the row judges only the required checks and cadence/precheck, without rule 10's new case of a base that requires the precheck alone. 5. minor: 4.4 'a status that could not be written stops nothing' sets no bound on the call: board._gh gives each step all the clock has left, so a hung status call spends the press's forty seconds and the press fails; TD-3825's Done-when tests only a timeout with time left. 6. minor: synopsis What it assumes leaves out one the design makes unchecked: that GitLab's Pipelines must succeed is met by the precheck's commit status (4.9c states it as fact; TD-3826 asks agent-cadence to check it on a real project first).",
+   "by": "ao-shiftlead-second-read-td-3750",
+   "to": "fact-check",
+   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:31:50Z",
+    "ended": "2026-12-24T07:36:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1125563,
+      "cache_write": 95454,
+      "input": 26,
+      "output": 12541,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2542
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:36:26Z"
   }
  ],
  "intent": null,
