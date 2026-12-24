@@ -2,17 +2,17 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3470",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-24T15:30:00Z",
+ "entered_at": "2026-12-24T15:37:52Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c6fb701d4d276ee2de63ae33bfa9cbe4c674d96f",
+   "head": "87e655baec466f55220a570de323c414593b1a69",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T15:30:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6814 at 87e655bae. 1. build-changing: `@typing.no_type_check` silences every type error in a function's body, and nothing in the design stops it. Tried on basedpyright 1.40.2 with enableTypeIgnoreComments false: a wrong argument and a wrong assignment under the decorator give 0 errors; with the decorator removed, 2. Design \u00a76 (the ignore bullet) names only comments, and TD-3892's test_type_comments.py looks only for comments, so a new error in a decorated function passes the check, against TD-3470's Done when. No use of it is in src today. Cure: have the test refuse no_type_check in src too, and say so in \u00a76, TD-3892 (Fix 1 and Done when) and the decision record. 2. minor: a file-wide setting comment with no space, `#pyright: reportArgumentType=false`, is obeyed as well (tried). \u00a76 and TD-3892 say the test looks for `# pyright:` comments; say it matches any spacing. Checked and held: the check script's method on the whole of src (unchanged tree leaves the copy byte for byte, three runs with 4 threads), a deleted file's entries are taken out, a renamed file fails and --writebaseline moves its entry, and the 130 / 13 counts of the double read.",
+   "by": "ao-shiftlead-first-read-td-3470",
+   "to": "design",
+   "head": "87e655baec466f55220a570de323c414593b1a69",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T15:30:19Z",
+    "ended": "2026-12-24T15:37:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2322219,
+      "cache_write": 119380,
+      "input": 42,
+      "output": 14458,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8544
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 50,
+      "output": 30733,
+      "cache_read": 2171789,
+      "cache_write": 182807,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2558
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T15:37:52Z"
   }
  ],
  "intent": null,
