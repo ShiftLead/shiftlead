@@ -9185,7 +9185,7 @@
       $("[data-cancel]", f).addEventListener("click", () => { f.reset(); shown(false); });
       f.addEventListener("submit", (ev) => {
         ev.preventDefault();
-        const v = (n) => $(`[name="${n}"]`, f).value.trim();
+        const v = (n) => { const i = $(`[name="${n}"]`, f); return i ? i.value.trim() : ""; };  // a node's form draws no amount (TD-3822)
         const spends = v("billing") === "metered";  // a metered login's fields are sent only while they are drawn
         sent("/api/tools/add", { tool: f.dataset.tool, name: v("name"), path: v("path"), account: v("account"), billing: v("billing"),
           ...(spends ? { prices: v("prices"), amount: v("amount"), window: v("window") } : {}) }, $('[type="submit"]', f));

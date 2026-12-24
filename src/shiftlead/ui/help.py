@@ -1207,7 +1207,7 @@ HELP: tuple[Help, ...] = (
             "Adds a login of this tool: a name, and a folder that is empty to make a new one beside the tool's own, "
             "or an existing folder to use. A new folder's tools shell opens for Sign in, but on a node you sign in "
             "inside it; the account is named when it signs in, or now. A metered login also takes prices and an amount "
-            "to pause at."
+            "to pause at; on a node, set the amount with keep back after sign-in."
         ),
     ),
     Help(
