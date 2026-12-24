@@ -485,6 +485,8 @@ HELD = [
     ("person/identity_log", {}, {"id": "s"}, {"row": "alarm", "sid": "s", "id": "s:alarm"}),
     ("person/clear_mark", {}, {"sid": "s", "kind": "cadence", "pr": 7}, _CADENCE_ROW),
     ("person/killed_dismiss", {}, {"key": "k1"}, {"row": "killed", "sid": "k1", "id": "k1"}),
+    ("person/notice_offer", {}, {"root": "/r", "key": "pr-7"}, {"row": "notice", "root": "/r", "key": "pr-7"}),
+    ("person/notice_dismiss", {}, {"root": "/r", "key": "pr-7"}, {"row": "notice", "root": "/r", "key": "pr-7"}),
     ("person/work_start", {}, {"team": "grind"}, {"row": "work", "sid": "", "id": "work:grind"}),
     ("person/clear_work", {}, {"team": "grind"}, {"row": "lanes", "sid": "", "id": "lanes:grind"}),
     ("/api/teams/{name}/start", {"name": "grind"}, {}, {"row": "lanes", "sid": "", "id": "lanes:grind"}),
@@ -505,7 +507,7 @@ def test_every_hold_action_holds_the_row_it_names():
     for key, params, body, row in HELD:
         keys = ui.HOLDS[key](params, body, _kept_with([row]))
         assert keys and ui.held_row(row, keys), key
-        other = {**row, "id": "other", "sid": "other", "call": "c2"}
+        other = {**row, "id": "other", "sid": "other", "call": "c2", "key": "other"}
         assert not ui.held_row(other, keys), key
 
 

@@ -677,6 +677,21 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "notice-offer",
+        "Offer it again",
+        "Queue card, Inbox row: a notice",
+        (
+            "Clears the job's wait and its counts, so a fresh session is offered it. Nothing is written in your repo's "
+            "files."
+        ),
+    ),
+    Help(
+        "notice-dismiss",
+        "Dismiss",
+        "Queue card, Inbox row: a notice",
+        "Takes this notice away until it stops for another reason. Nothing is written in your repo's files.",
+    ),
+    Help(
         "stuck-open",
         "Open",
         "Queue card / Inbox: stuck row",
@@ -1370,6 +1385,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "room-wait-snooze",
             "left-behind-snooze",
             "killed-dismiss",
+            "notice-offer",
+            "notice-dismiss",
             "stuck-open",
             "board-answers",
             "board-go-with-it",

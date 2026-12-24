@@ -1371,7 +1371,7 @@ async def test_one_a_standing_ci_spell_lists_is_not_read_held_or_not(home):
 
 
 async def test_an_answer_that_writes_nothing_on_the_record_gives_a_whole_wait(home):
-    """*Try the merge again* sets `merging` with no row, and a job whose board line closed only stops waiting."""
+    """*Try the merge again* sets `merging` with no row, and **Offer it again** only clears a job's wait."""
     for then in (on("merging"), {"by": "job", "why": "next", "seat": "unheld-pull-requests", "at": []}):
         home._host_rec = {"teams": {}}
         put(home)

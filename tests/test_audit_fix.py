@@ -190,16 +190,8 @@ def end(
     batch=None,
     filing=None,
     filed=None,
-    lines=None,
 ):
-    """`batch` is the audit's `batch:` cap as the home reads it (TD-3038), `filed` what its filing check answers,
-    `lines` the home's board lines written."""
-
-    def line(text):
-        if lines is not None:
-            lines.append(text)
-        return "1a2b3c4d"
-
+    """`batch` is the audit's `batch:` cap as the home reads it (TD-3038), `filed` what its filing check answers."""
     return stage_audit_end.end_audit(
         store,
         REF,
@@ -208,7 +200,6 @@ def end(
         reason,
         team="core",
         given=lambda: list(ids),
-        line=line,
         now=lambda: NOW,
         fix_pr=fix,
         doc=wise() if doc is None else doc,
@@ -337,17 +328,17 @@ def test_a_run_ending_other_with_a_fix_pull_request_open_closes_it_naming_the_en
     assert store.record["ended"]["outcome"] == "other" and "fix_pr" not in store.record
 
 
-def test_a_close_that_fails_refuses_the_end_before_the_board_line_so_the_retry_writes_one():
+def test_a_close_that_fails_refuses_the_end_with_nothing_written_and_the_retry_ends_it():
     class Failing(Forge):
         def close_pull_request(self, number, comment, branch):
             raise Refused("the forge did not answer (boom): try again")
 
-    store, lines = Store(run()), []
+    store = Store(run())
     with pytest.raises(Refused, match="#77 could not be closed"):
-        end(store, "other", "stuck", forge=Failing(on_branch={BRANCH: fix_pr()}), lines=lines)
-    assert lines == [] and store.writes == []
-    end(store, "other", "stuck", forge=Forge(), lines=lines)  # the retry: the pull request is closed by now
-    assert len(lines) == 1 and store.record["ended"]["outcome"] == "other"
+        end(store, "other", "stuck", forge=Failing(on_branch={BRANCH: fix_pr()}))
+    assert store.writes == []
+    end(store, "other", "stuck", forge=Forge())  # the retry: the pull request is closed by now
+    assert store.record["ended"]["outcome"] == "other" and store.record["person_reason"] == "stuck"
 
 
 def test_a_second_run_at_the_same_base_is_told_a_branch_of_its_own_and_ends_beside_the_first_ones_open_pull_request():
@@ -492,7 +483,7 @@ class Lines:
         return "9f9f9f9f"
 
 
-def job_end(store, outcome, reason="", *, caller=JOB, forge=None, ids=(), lines=None, counts=None):
+def job_end(store, outcome, reason="", *, caller=JOB, forge=None, ids=(), counts=None):
     return stage_job_end.end_job(
         store,
         "pr:77",
@@ -501,7 +492,6 @@ def job_end(store, outcome, reason="", *, caller=JOB, forge=None, ids=(), lines=
         reason,
         wise(),
         forge or JobForge(fix_pr()),
-        lines or Lines(),
         review_counts=counts,
         given=lambda: list(ids),
         ledger_dir="docs/ledger",
@@ -523,11 +513,10 @@ def test_changes_wanted_at_the_to_stage_goes_to_the_stage_that_takes_other_entri
 
 
 def test_changes_wanted_past_its_limit_at_the_to_stage_goes_to_the_person():
-    lines = Lines()
     store = JobStore(fix_record(counts={"fact-check:changes-wanted": 3}))
-    got = job_end(store, "changes-wanted", "still wrong", counts=(1, 1), lines=lines)
+    got = job_end(store, "changes-wanted", "still wrong", counts=(1, 1))
     assert got["went"] == "person" and store.record["waits"] == "person"
-    assert "reached its limit of 3" in lines.written[0][1]
+    assert "reached its limit of 3" in store.record["person_reason"]
 
 
 def test_the_reworks_work_pushed_returns_the_job_to_the_to_stage():
@@ -622,10 +611,9 @@ def test_a_refused_merge_sends_the_fix_job_to_the_stage_that_takes_other_entries
 
 def test_a_refused_merge_past_its_limit_goes_to_the_person():
     store = JobStore(merging(counts={"fact-check:refused": 3}))
-    lines = Lines()
     gate = lambda pr, head: {"verdict": "fail", "failed": ["ci"]}  # noqa: E731
-    assert stage_job_merge.run(store, "pr-77", HEAD, wise(), gate, None, lines).made
-    assert store.record["waits"] == "person" and "reached its limit" in lines.written[0][1]
+    assert stage_job_merge.run(store, "pr-77", HEAD, wise(), gate, None).made
+    assert store.record["waits"] == "person" and "reached its limit" in store.record["person_reason"]
 
 
 # -- the seat's pass takes it ----------------------------------------------------------------------------------------

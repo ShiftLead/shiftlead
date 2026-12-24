@@ -1,6 +1,6 @@
 """`ao stage end` from an audit's session (design §4.9c *Audits start on a clock* and its outcome table, §4.7,
 TD-2053): `findings-filed` names entries whose ids the home gave the run's holder since the run started,
-`nothing-found` and `other` give a reason, `other` adds the home's plain board line, and the run record is written as
+`nothing-found` and `other` give a reason, `other` keeps why for the person's notice, and the run record is written as
 finished, its start and base standing."""
 
 from __future__ import annotations
@@ -11,8 +11,8 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from shiftlead import stage_audit_end, stage_end
-from shiftlead.stage_audit_end import end_audit, filed_in_run, is_ref, line_text, named, split_ref
+from shiftlead import stage_audit, stage_audit_end, stage_end
+from shiftlead.stage_audit_end import end_audit, filed_in_run, is_ref, named, split_ref
 from shiftlead.stage_end import Refused
 
 pytestmark = pytest.mark.unit
@@ -47,16 +47,8 @@ def given(*ids, by=ME, at="2026-11-25T10:30:00Z"):
     return [{"id": i, "by": by, "at": at} for i in ids]
 
 
-def _end(store, outcome, reason="", *, caller=ME, team="core", ids=(), lines=None):
-    lines = [] if lines is None else lines
-
-    def line(text):
-        lines.append(text)
-        return "1a2b3c4d"
-
-    return end_audit(
-        store, REF, caller, outcome, reason, team=team, given=lambda: list(ids), line=line, now=lambda: NOW
-    )
+def _end(store, outcome, reason="", *, caller=ME, team="core", ids=()):
+    return end_audit(store, REF, caller, outcome, reason, team=team, given=lambda: list(ids), now=lambda: NOW)
 
 
 def test_an_audit_reference_is_its_lease():
@@ -116,35 +108,19 @@ def test_nothing_found_and_other_need_a_reason(outcome):
     assert store.writes == []
 
 
-def test_nothing_found_finishes_the_run_and_writes_no_line():
-    store, lines = Store(run()), []
-    got = _end(store, "nothing-found", "read docs/design 4.9c", lines=lines)
-    assert got["went"] == "done" and lines == []
-    assert store.record["ended"]["outcome"] == "nothing-found" and "line" not in store.record["ended"]
+def test_nothing_found_finishes_the_run_with_no_notice():
+    store = Store(run(person_reason="stuck", person_since=START, repeats=1, dismissed="stuck"))
+    got = _end(store, "nothing-found", "read docs/design 4.9c")
+    assert got["went"] == "done" and store.record["ended"]["outcome"] == "nothing-found"
+    assert not set(store.record) & set(stage_audit.PERSON_KEYS), "the notice goes at the next good run"
 
 
-def test_other_writes_the_homes_plain_line_first_and_keeps_its_id():
-    store, lines = Store(run()), []
-    got = _end(store, "other", "the  docs tree\nwould not build", lines=lines)
-    assert got["went"] == "person"
-    assert lines == [
-        "The audit docs of team core stopped in its run started 2026-11-25 10:00:00 UTC: the docs tree would not "
-        "build. Its next run comes on its clock."
-    ]
-    assert store.record["ended"]["line"] == "1a2b3c4d" and store.record["holder"] is None
-
-
-def test_a_line_not_written_writes_nothing():
+def test_other_keeps_why_on_the_record_for_its_notice():
     store = Store(run())
-
-    def fails(_text):
-        raise OSError("board locked")
-
-    with pytest.raises(Refused, match="board line could not be written"):
-        end_audit(store, REF, ME, "other", "why", team="core", given=list, line=fails)
-    with pytest.raises(Refused, match="board line could not be written"):
-        end_audit(store, REF, ME, "other", "why", team="core", given=list, line=lambda _t: None)
-    assert store.writes == []
+    got = _end(store, "other", "the  docs tree\nwould not build")
+    assert got["went"] == "person" and store.record["holder"] is None
+    assert store.record["person_reason"] == "the docs tree would not build"
+    assert store.record["person_since"] and store.record["repeats"] == 0
 
 
 def test_a_stage_outcome_is_refused():
@@ -195,13 +171,6 @@ def test_named_reads_each_entry_once_in_order():
     assert named("TD-3, TD-1 and TD-3 again; not XTD-9 or TD-0") == ["TD-3", "TD-1"]
 
 
-def test_the_line_names_a_run_with_no_start_plainly():
-    assert (
-        line_text("core", "docs", {}, "why")
-        == "The audit docs of team core stopped in its run: why. Its next run comes on its clock."
-    )
-
-
 def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_path):
     seen = {}
 
@@ -215,8 +184,8 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
         def flow(self, team):
             return "format: 3\nname: t\nstages: []\n"
 
-    def fake_end_audit(store, ref, caller, outcome, reason, *, team, given, line, leased=False, **more):
-        seen.update(ref=ref, caller=caller, outcome=outcome, team=team, given=callable(given), line=callable(line))
+    def fake_end_audit(store, ref, caller, outcome, reason, *, team, given, leased=False, **more):
+        seen.update(ref=ref, caller=caller, outcome=outcome, team=team, given=callable(given))
         seen["more"] = (more["filing"], more["cap"]("core", "docs"), callable(more["check_filing"]))
         seen.update(fix_pr=more["fix_pr"], doc=more["doc"], facts=type(more["facts"]).__name__)
         return {"entry": ref, "outcome": outcome, "went": "done", "repeat": False}
@@ -240,7 +209,6 @@ def test_the_call_routes_an_audit_reference_to_the_audit_end(monkeypatch, tmp_pa
         "outcome": "nothing-found",
         "team": "core",
         "given": True,
-        "line": True,
         "fix_pr": None,
         "doc": {"format": 3, "name": "t", "stages": []},
         "facts": "ForgeFacts",
@@ -277,11 +245,11 @@ def test_a_node_holders_ids_are_matched_by_its_bare_id():
     assert filed_in_run(given("TD-5", by="ao-repo-other@box"), node, START) == set()
 
 
-def test_a_repeated_other_writes_no_second_line():
-    store, lines = Store(run()), []
-    _end(store, "other", "stuck", lines=lines)
-    got = _end(store, "other", "stuck", lines=lines)
-    assert got["repeat"] and got["went"] == "person" and len(lines) == 1 and len(store.writes) == 1
+def test_a_repeated_other_counts_nothing_twice():
+    store = Store(run())
+    _end(store, "other", "stuck")
+    got = _end(store, "other", "stuck")
+    assert got["repeat"] and got["went"] == "person" and store.record["repeats"] == 0 and len(store.writes) == 1
 
 
 def test_closed_unmerged_is_refused_from_an_audits_session():
@@ -303,7 +271,6 @@ def _leased(store, leased=True, outcome="nothing-found"):
         "looked",
         team="core",
         given=lambda: [],
-        line=lambda _t: "1",
         now=lambda: NOW,
         leased=leased,
     )

@@ -43,10 +43,11 @@
 - [Board changes: close and add](board-changes-close-and-add.md) — never restore an item's file
 - [Review rounds count once the design holds](review-rounds-count-once-the-design-holds.md) — not while Paul still reshapes it
 - [Review what is written after the last round](review-what-is-written-after-the-last-round.md) — it gets a round of its own
+- [A merged design can carry unapplied findings](a-merged-design-can-carry-unapplied-findings.md) — SHIP allows minors: carry them into the builds
 - [Release a review copy when its review ends](remove-a-review-copy-when-its-review-ends.md) — `mv` to `copies/.gone-<name>`, never `rm -rf`
 - [Gate the commit on ruff](gate-the-commit-on-ruff.md) — `&&`, never `;` or `| head`
 - [Cross-repo blocks merge in order](cross-repo-blocks-merge-in-order.md) — the other repo's PR merges first
 - [When a new Claude model ships](when-a-new-claude-model-ships.md) — check `seats.WEIGHTS` and `CONTEXT_WINDOWS`
 - [An attended session is never rung](an-attended-session-is-never-rung.md) — after an ask, watch for its reply in the background
-- [Priority does not place a card](priority-does-not-place-a-card.md) — check `ao rank --list`, place it with `ao rank`
+- [Priority does not place a card](priority-does-not-place-a-card.md) — check `ao rank --list`, place it with `ao rank`, then check it moved
 - [A localhost sign-in callback is carried by hand](localhost-sign-in-callback-by-hand.md) — the browser is on another machine: `read -r U; curl -s "$U"` on kmaster

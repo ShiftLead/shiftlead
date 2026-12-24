@@ -5,7 +5,7 @@ read: its work orders (the board's open decided lines), its pull request orders,
 It makes each seat's trigger (`stage_job.board_objects`, `pr_objects`), one `JobFacts`, and takes
 `stage_job_pass.seat_pass` for each seat. `reach_for` is how a job's act reaches the world: its session launched by
 `stage_job_start.launch` on the seat's model (`builtinstore`, the set the repo uses) and created through the host
-agent, its claim on the job's work order, and the home's plain board line (`board.add`) and its close.
+agent, and its claim on the job's work order.
 
 Once both seats have passed, each job that waits `merging` has its merge made (`stage_job_merge.run`), with the
 repo's one gate and land the teams' pass keeps.
@@ -18,11 +18,11 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Collection, Iterable, Mapping
-from datetime import date, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import board, builtinstore, workorders
+from sessionorc import builtinstore, workorders
 from sessionorc import settings as settings_mod
 from shiftlead import (
     flow3,
@@ -46,41 +46,6 @@ from shiftlead.stagerecord import StageStore, StateError
 log = logging.getLogger(__name__)
 
 
-def lines_open(boards: Mapping[str, Any] | None) -> frozenset[str] | None:
-    """The eight hex digits of each open item on the repo's board (`workorders.read_boards`), the form a job keeps its
-    `person_line` in. None: the board could not be read."""
-    if not isinstance(boards, Mapping) or "error" in boards:
-        return None
-    out = set()
-    for b in boards.get("boards") or []:
-        for item in (b.get("items") or []) if isinstance(b, Mapping) else []:
-            key = str(item.get("key") or "") if isinstance(item, Mapping) else ""
-            if key.startswith(workorders.PREFIX):
-                out.add(key[len(workorders.PREFIX) :])
-    return frozenset(out)
-
-
-def line_text(record: Mapping[str, Any], reason: str) -> str:
-    """The home's plain board line for a job sent to the person: the seat, the line or pull request, and the reason."""
-    seat = stage_job_start.SEAT_WORDS.get(str(record.get("seat")), str(record.get("seat")))
-    lane = stage_job_start.lane_of(record)
-    return f"The built-in seat for {seat} stopped on {lane}: {reason}. Close this line to have it offered again."
-
-
-def home_line(
-    root: Path, today: Callable[[], str] = lambda: date.today().isoformat()
-) -> Callable[[Mapping[str, Any], str], str | None]:
-    """The writer of the home's plain board line for a job sent to the person (`board.add`): it returns the line's
-    eight hex digits, the form a job keeps its `person_line` in, or None."""
-
-    def line(record: Mapping[str, Any], reason: str) -> str | None:
-        got = board.add(root, line_text(record, reason), today())
-        key = str(got.get("key") or "")
-        return key[len(workorders.PREFIX) :] if key.startswith(workorders.PREFIX) else None
-
-    return line
-
-
 def reach_for(
     call: Callable[..., Any],
     org: Callable[[], orgmod.Org | None],
@@ -92,7 +57,6 @@ def reach_for(
     docs: Mapping[str, Mapping[str, Any]],
     flows_at: Mapping[str, tuple[str, Path | None]] | None = None,
     settings: Callable[[], Mapping[str, Any] | None] = settings_mod.read,
-    today: Callable[[], str] = lambda: date.today().isoformat(),
     looks: Mapping[str, Callable[[], str | None]] | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
 ) -> JobReach:
@@ -129,14 +93,9 @@ def reach_for(
         made = stage_start.start(call, read, teamdef, got, room_out=room_out, freed=freed)
         return stage_start.holder_of(got, made) if made else None
 
-    def close_line(line_id: str) -> None:
-        board.write_back(root, None, "", "done", key=f"{workorders.PREFIX}{line_id}", why="its job's object is gone")
-
     return JobReach(
         start=start,
         claim=lambda holder, ref: stage_start.claim(call, holder, ref),
-        line=home_line(root, today),
-        close_line=close_line,
         end=lambda holder: stage_start.end(call, holder, "its job record no longer names it", ask=True),
         look=_look_of(looks) if looks is not None else None,
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
@@ -515,7 +474,6 @@ def run(
         now=now,
         live=stage_job_pass.live_keys(orders, rows),
         rows=rows,
-        lines_open=lines_open(boards),
         sessions=seen.sessions,
         read_nodes=seen.read_nodes,
         open_asks=seen.open_asks,
@@ -610,9 +568,7 @@ def merges(
             continue
         try:
             pr = record.get("pr")
-            made = stage_job_merge.run(
-                store, key, heads.get(pr), doc, gate, land, reach.line, shut=pr in shut, reread=reread
-            )
+            made = stage_job_merge.run(store, key, heads.get(pr), doc, gate, land, shut=pr in shut, reread=reread)
         except Exception:  # noqa: BLE001 — one job's merge failing is that job's
             log.exception("the merge of job %s failed", key)
             continue
