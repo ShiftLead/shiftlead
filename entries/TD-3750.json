@@ -2,19 +2,20 @@
  "id": "TD-3750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3750",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
- "entered_at": "2026-12-24T07:36:26Z",
+ "entered_at": "2026-12-24T07:40:41Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -253,6 +259,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:36:26Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at d9ae68a3. The design's mechanics match the code, the three live rulesets and the pinned merge check; one figure is wrong, and it is in the question put to Paul. The fix is a few sentences. 1. build-changing (a false statement; no build changes): 4.9c \"1,660 of the 1,661 a session or the person merged had passed first ... The other 339 were the home's own, with no status\". Four ledgerboard merges inside the newest 700 are not the home's and carry no cadence/precheck status at all: #52, #54, #55, #56 (2026-10-31 and 11-01). Each had only Actions' test (3.10/3.13). #52, #55 and #56 predate ledgerboard's precheck (#53, merged 11-01 04:10:59Z); #54 merged 16 s after it, from a head without it. With agent-cadence #159 that is five non-home merges with no passing precheck before the merge, not one. Say so (or say the four had passed Actions and predate the gate) in 4.9c, history 4.9c, TD-3750's Context, the board item (\"once in the last 1,661\"), the synopsis and the PR body. 2. minor: agent-cadence #159 passed 6 min 18 s after its merge (17:08:43Z, 17:15:01Z), not seven minutes. 3. minor: 4.9c \"none was made from 2026-10-30\" and the history's \"from 2026-10-30\": d7716704 (2026-10-30 18:19Z, no pull request) is a direct commit that day; \"since the ruleset was made\" holds. 4. minor: synopsis \"nothing merges in these repos\" when the tests cannot pass: the home's presses and Queue moves still would. 5. minor: 4.4 \"CI that never started\" (the rule 10 sentence) still says the row judges only the required checks and cadence/precheck, without the new precheck-alone case. 6. minor: 4.9c \"each has a road by pull request\": the pinned stranded-work procedure still says to push a sweep's stamp straight to main; agent-cadence's entry that changes that (TD-3826's second) gates nothing, so the bypass can go before the procedure says otherwise.",
+   "by": "ao-shiftlead-fact-check-td-3750",
+   "to": "design",
+   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:36:56Z",
+    "ended": "2026-12-24T07:40:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 811449,
+      "cache_write": 116371,
+      "input": 20,
+      "output": 10515,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6518
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:40:41Z"
   }
  ],
  "intent": null,
