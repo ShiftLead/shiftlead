@@ -13,6 +13,7 @@ from typing import Any
 from sessionorc import entryid
 from sessionorc.queue import refs as _refs
 from shiftlead.ui import cardpage, ticket
+from shiftlead.ui.common import state_words
 from shiftlead.ui.inbox import _FIND_EDGE, ASKED, CONTEXT, FULL, OTHERS, QUESTION, drawn_text, row_places
 from shiftlead.ui.queue import _find_word, _finds, acted_on
 
@@ -43,12 +44,19 @@ def _synopsis_words(root: str, sha: str, path: str, pr: str) -> tuple[str, ...]:
 
 
 def _strip_word(state: str) -> str:
-    """The part of a row's state word the find reads: the holder or the number it names (§4.5 screen 12's table)."""
-    for head in ("held by ", "with you in "):
+    """The part of a row's drawn state word the find reads: who or what it names, a date, an id, a number (§4.5 screen
+    12's table); "" for a word that names nothing. Its own wording is never in it."""
+    for head in ("held by ", "with you in ", "handed to ", "answered — waiting on "):
         if state.startswith(head):
             return state[len(head) :]
-    nums = re.findall(r"#\d+|![0-9]+", state)
-    return " ".join(nums)
+    if state.startswith("waits "):
+        if m := re.match(r"waits on (.+)'s question$", state):
+            return m.group(1)
+        return _wait_names(state)
+    for pattern in (r" — by (.+)$", r"^restart wanted · repeats (.+)$"):
+        if m := re.search(pattern, state):
+            return m.group(1)
+    return " ".join(re.findall(r"#\d+|![0-9]+", state))
 
 
 def _own_words(c: Mapping[str, Any]) -> list[tuple[str, str]]:
@@ -142,7 +150,7 @@ def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
     entries: list[Place] = []
     rows = ticket.page_rows(c)
     for r in [*rows["open"], *rows["done"]]:
-        show, state = str(r.get("show") or r.get("qid") or ""), str(r.get("state") or "")
+        show, state = str(r.get("show") or r.get("qid") or ""), state_words(r.get("state"))  # as drawn
         erepo = str(r.get("repo") or repo)
         place = ENTRY + show
         if searched := _strip_word(state):

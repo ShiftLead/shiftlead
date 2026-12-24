@@ -78,7 +78,8 @@ STOPPED = {"id": "wsid1x", "name": "wsn1x", "state": "needs-you", "kind": "agent
            "pending": {"kind": "question", "text": "wsq1x pick one"}, "since": _iso(NOW),
            "doing": {"text": "wsd1x tidying", "at": _iso(NOW)}, "unattended": True}  # fmt: skip
 CARDS = [*range(1, 15)]
-FIELDS = [ITEMS, HANDED, SYNOPSIS, BOARD, LEDGER, RED, STOPPED, STUCK, "whd1x wrh1x wri1x wrd1x wdn1x"]
+STATE_NAMES = "wst2x wst3x wst4x wst5x"  # sessions that rows' state words name
+FIELDS = [ITEMS, HANDED, SYNOPSIS, BOARD, LEDGER, RED, STOPPED, STUCK, "whd1x wrh1x wri1x wrd1x wdn1x", STATE_NAMES]
 WORDS = sorted(set(re.findall(r"\bw[a-z]+\d+x\b", json.dumps(FIELDS))))
 
 TITLE_WORDS = {"wlt1x"}
@@ -98,6 +99,7 @@ EXPECT = {
     "wn7x": "in the other answers' results",
     "wsynhead1x": "in the design in plain words",
     "wsynbody1x": "in the design in plain words",
+    **{f"wst{n}x": f"TD-{40116 + n}" for n in (2, 3, 4, 5)},  # a session a row's state word names
 }
 
 SCRIPT = r"""
@@ -162,6 +164,13 @@ def served(tmp_path, monkeypatch):
         _row("TD-40113", 1, depth=1, state="held by wrh1x", after=["TD-40913"]),
         _row("TD-40114", 2, depth=1, state="in review #8333", holder={"id": "x", "name": "wri1x", "state": "working"}),
         _row("TD-40115", 3, depth=1, state="done #8444", pr=8444, archived=True, closed=_iso(NOW), resolved="wrd1x"),
+        # each state word that names something (`sessionorc.queue`'s rows)
+        _row("TD-40116", 4, depth=1, state="waits until 2031-01-19"),
+        _row("TD-40117", 5, depth=1, state="waits on TD-40555's question"),
+        _row("TD-40118", 6, depth=1, state="handed to wst2x"),
+        _row("TD-40119", 7, depth=1, state="answered — waiting on wst3x"),
+        _row("TD-40120", 8, depth=1, state="deciding — by wst4x"),
+        _row("TD-40121", 9, depth=1, state="restart wanted · repeats wst5x"),
     ]
     stopped = {**STOPPED, "repo": root, "dir": root}
     # a sender that is doing something, and whoever passed a question up

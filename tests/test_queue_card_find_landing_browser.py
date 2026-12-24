@@ -171,7 +171,11 @@ with sync_playwright() as p:
 
         landing("wheel", "/queue?find=" + quote(Q), wheel, hold=True)
         landing("key", "/queue?find=" + quote(Q), key, hold=True)
-        landing("failed", "/queue?find=" + quote(Q), fail=True)
+        def said(pg):
+            pg.wait_for_timeout(1500)
+            out["failed_said"] = pg.locator("#qfindfail:not([hidden])").count()
+
+        landing("failed", "/queue?find=" + quote(Q), said, fail=True)
         landing("unnamed", "/queue?find=zzzz")
         landing("chip", "/queue?team=nobody&find=" + quote(Q), hold=True)
         landing("short", "/queue?find=ab")
@@ -282,6 +286,7 @@ def test_landing(served, browser_python):
     q = "long way round"
     assert got["wheel"][:2] == [0, q] and got["key"][:2] == [0, q], got
     assert got["failed"][:2] == [1, ""] and got["unnamed"][:2] == [1, ""], got
+    assert got["failed_said"] == 0, "the failed read's line goes with the words it was about"
     assert got["chip"][:2] == [1, ""], "a chip hides it: the picks drop at once"
     assert got["short"] == [1, "", 0], got
     assert got["place"][2] == q and abs(got["place"][0] - got["place"][1]) <= 40, got

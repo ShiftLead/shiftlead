@@ -9588,6 +9588,7 @@
       if (land && findOut() && findAlone(el)) { afterFind = () => { if (!hidden(el.isConnected ? el : document.body, keep, land)) land(); }; return true; }
       const drop = () => {
         picks = AO.qPicks(""); if (findbox) findbox.value = "";
+        findFailed = false;  // the words are gone, and the failed read's line with them
         history.replaceState(restMark(history.state), "", `/queue${keep}${location.hash}`);
         apply();
       };

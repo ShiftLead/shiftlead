@@ -186,6 +186,36 @@ def test_a_rows_holder_is_searched_only_where_its_state_word_names_it():
 
 
 @pytest.mark.parametrize(
+    ("state", "found", "lost"),
+    [
+        ("waits until 2031-01-19", ("jan 19 2031",), ("waits", "until", "2031-01-19")),
+        ("waits on TD-40555's question", ("td-40555",), ("waits", "question")),
+        ("handed to walrus", ("walrus",), ("handed",)),
+        ("answered — waiting on quokka", ("quokka",), ("answered", "waiting")),
+        ("deciding — by narwhal", ("narwhal",), ("deciding",)),
+        ("lifting the hold — by narwhal", ("narwhal",), ("lifting", "hold")),
+        ("restart wanted · repeats TD-9", ("td-9",), ("restart", "repeats")),
+        ("in review #5", ("#5",), ("review",)),
+        ("#8 failing · being fixed", ("#8",), ("failing", "fixed")),
+        ("waits on an event", (), ("waits", "event")),
+        ("waiting, then yours", (), ("waiting", "yours")),
+        ("answered — applying", (), ("answered", "applying")),
+    ],
+)
+def test_a_rows_state_is_searched_for_what_it_names_and_not_for_its_own_wording(state, found, lost):
+    """Each state word `sessionorc.queue` makes, read as the row draws it."""
+    row = {"qid": "r#TD-2", "show": "TD-2", "repo": "r", "state": state}
+    places = cardfind.card_places({"id": "r#TD-1", "top": {"qid": "r#TD-1", "repo": "r"}, "rows": [row]})
+    for word in found:
+        got = cardfind.where(word.split(), "x", places)
+        assert got is not None, word
+        # no label where the card draws it itself, on its *Under way* line
+        assert got.get("label") in (None, "TD-2"), (word, got)
+    for word in lost:
+        assert cardfind.where([word], "x", places) is None, word
+
+
+@pytest.mark.parametrize(
     ("card", "found", "lost"),
     [
         ({"group": "up_next", "places": [{"n": 7, "repo": "shiftlead"}]}, (), ("next", "shiftlead")),
