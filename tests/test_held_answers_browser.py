@@ -15,7 +15,8 @@ import uvicorn
 from test_ticket_card_browser import served  # noqa: F401
 from test_ui_page_bytes import WAITING, _app
 
-pytestmark = pytest.mark.integration
+# the longest script loads some thirty pages: 118 s at a load of 40, and its own bound is 240 s
+pytestmark = [pytest.mark.integration, pytest.mark.timeout(300)]
 
 SCRIPT = r"""
 import json, sys, time
