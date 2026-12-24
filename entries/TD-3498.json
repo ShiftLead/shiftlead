@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3498",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
  "entered_at": "2026-12-24T01:35:48Z",
@@ -15,7 +15,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -727,6 +732,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:35:48Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at a9c9eff76 (design only, no code). The code claims spot-checked hold: the block, Under way and row wordings, the recommended-consequence rule, the hidden item foot and row holder pill, the functions the builds name, and the find box's present placeholder and label. 1 finding, minor: the branch conflicts with main in docs/ledger/TD-2429.md and docs/synopses/TD-2418.md. On the rebase, TD-2429 keeps this PR's amended Fix steps and both sides' Log lines, and Blocked by reads TD-2428, TD-3760 (main now says TD-3498), written through the helper; TD-2418's synopsis takes main's rewrite, which already says the search waits on this design.",
+   "by": "ao-shiftlead-fact-check-td-3498",
+   "to": "merge",
+   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:36:10Z",
+    "ended": "2026-12-24T01:39:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1208727,
+      "cache_write": 120462,
+      "input": 26,
+      "output": 10101,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7038
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:39:07Z"
   }
  ],
  "intent": null,
@@ -775,6 +821,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
