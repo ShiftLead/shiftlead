@@ -2,22 +2,29 @@
  "id": "TD-2428",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2428",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-2428",
  "pr": 6745,
- "entered_at": "2026-12-24T03:56:58Z",
+ "entered_at": "2026-12-24T04:05:17Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "80d495850800b0549bbaa864e294f681f75602cc",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T03:56:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 80d495850. The feature works: over 88,985 random texts, what is drawn equals what `references` reads. 531 tests in the files nearest the change pass, and both shots match their claims. Two things to fix first. 1. build-changing: `fold` can still cut inside a reference. `render.fold` calls `_clear_of_references` only when no sentence end is found (`cut = ends[-1] if ends else _clear_of_references(...)`). `_SENTENCE_END.finditer(t, 0, FOLD_CHARS)` lets `$` match at position 300, so a `!` that is the 300th character counts as a sentence end. On a GitLab repo, a text with ` !34 ` there folds to `\u2026 !` and `34 is the merge request\u2026`: the whole reads `tools!34`, the halves read nothing. `tools!3` does the same. This breaks \u00a74.10's \"`fold` never cuts inside a reference\" and \"each half reads the references the whole does\". Fix: do not count a stop at the limit unless white space or the text's real end follows it, and/or pass the sentence cut through `_clear_of_references` too. Add that case to `test_fold_never_changes_what_is_read`; its three texts all take the no-sentence branch. 2. build-changing: \u00a74.10 *The text's own repo* loses its \"designed, not built\" mark but still describes the state before this build, so it is now false (docs/design/4.10-messages.md:1282-1291): \"`api_inbox` reads `repo_roots`, which it does not today\"; `fleet` and `roots`, \"which it passes none of today\"; \"`list` (today only for a passed-up or rerouted entry)\"; `repos_omit(REPOS_OMIT_INBOX)` \"which none does today\". The code in this PR does each of these. Write the passage in the present tense. Minor: 3. No test covers the wiring from the home's reading to a drawn forge link. Only tests/test_reference_links.py uses `set_forges`, and it fills the table by hand, so removing the `set_forges` call from `Readings.repo_roots` would leave every `#n` plain with no test naming it. Nor is there a test that a failed read keeps the table, or of the stamp in `api_inbox`, `_sent_read` and the message page's thread. One route test with a `remote` in its `repos` reading would cover most of it. 4. `REFERENCE` takes quadratic time on a long unbroken path: `\"a/\" * 5000 + \"-\"` took 1.7 s to render and 5.1 s to fold, on the UI's own thread. A `/`-preceded start that no reference ends at could be refused before the repo part is scanned. 5. app.js: `onCardQualified` was put between `onCard` and `onCard`'s own comment, so that comment now describes the wrong function. 6. The UI check says \"three widths\" without naming them or the 360, 721 and 1101 px windows, and covers the message page and /queue only, though the Inbox's and the Repo page's rows change too. (The 20 px inline links are allowed: \u00a74.5 *Targets*, a link inside a sentence keeps its line.)",
+   "by": "ao-shiftlead-review-td-2428",
+   "to": "build",
+   "head": "80d495850800b0549bbaa864e294f681f75602cc",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2428",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:57:55Z",
+    "ended": "2026-12-24T04:05:17Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 715319,
+      "cache_write": 140872,
+      "input": 16,
+      "output": 12305,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5162
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:05:17Z"
   }
  ],
  "intent": null,
