@@ -267,3 +267,9 @@ A dated log. Each entry: the question, the decision, and where the reasoning liv
       keeps two folders. Open until someone asks: a `prompts_dir` setting pointing at a folder the person
       syncs themselves (a git clone) is the smallest answer; a repo's own folder, shown under the
       person's, is the other shape asked about and not taken.
+- [ ] **A diff in the person's own editor** (raised 2026-12-17, TD-3382; Paul: *we should consider letting the user set
+      a default diff command similar to the default file open (vscode) command*). Not taken: the page sends links and
+      runs no command (§5), and VS Code documents no link that opens two files side by side, so the one place that
+      shows two texts draws its own comparison (§4.5 *No setting for a diff tool*). Open until an editor documents
+      such a link: then a `person.diff_in` template beside `open_in`, taking the two files' paths, is the shape, and
+      the new text has to be a file that link can reach.
