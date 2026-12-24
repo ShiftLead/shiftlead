@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 from test_queue import TODAY, _cards, _entry, _repo
 from test_queue import _rec as _qrec
+from test_queue_start import TAIL
 from test_ui_inbox_ledger import MANAGER, _form, _start_world
 from test_ui_queue import client, fake
 
@@ -70,12 +71,6 @@ def _ask(mid: str = "m-41", about: str = "samscrape#TD-031", **kw: Any) -> dict:
 
 def _press(c, **body: Any):
     return c.post("/api/ledger/start", json={"repo": "samscrape", "card": KEPT_ID, **body})
-
-
-TAIL = (
-    "Read the entry, check the code and the design for what is already built or decided, and tell me in a few lines "
-    "what it asks of me and what you would do first."
-)
 
 
 # -- the reading -------------------------------------------------------------------------------------------------

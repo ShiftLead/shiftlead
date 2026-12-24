@@ -62,14 +62,14 @@ IDS = "Its entries are: waits on me — samscrape#TD-012, samscrape#TD-009; the 
 
 def test_the_closing_sentence_drops_i_drive_this_one_and_no_card_leaves_one_paragraph():
     text = repoconfig.work_text("TD-9", "s", "L", "yours", "Queue", ["s#TD-9"], [])
-    assert text.endswith(f"the rest — none. {TAIL}") and "\n" not in text
+    assert text.endswith(f"the rest — none. {TAIL}") and text.count("\n") == 2  # the naming line's break
     assert "{card}" not in text and "I drive this one" not in text
 
 
 def test_the_card_sits_between_the_id_lists_and_the_closing_sentence_and_no_line_of_it_is_a_slot():
     block = ["data:", "", "a line naming {mine}, {rest}, {opening} and {card}", "", "— end —"]
     text = repoconfig.work_text("TD-9", "s", "L", "yours", "Queue", ["s#TD-9"], [], card=block)
-    ids, card, tail = text.split("\n\n", 2)[0], text.split("\n\n")[1:-1], text.split("\n\n")[-1]
+    ids, card, tail = text.split("\n\n", 2)[0], text.split("\n\n")[1:-2], "\n\n".join(text.split("\n\n")[-2:])
     assert ids.endswith("the rest — none.") and tail == TAIL
     assert card == ["data:", "a line naming {mine}, {rest}, {opening} and {card}", "— end —"]
 
@@ -159,7 +159,7 @@ def test_an_inbox_row_press_reads_the_card_that_holds_its_entry(tmp_path, monkey
 def test_an_inbox_entry_on_no_card_carries_none_and_reads_none(tmp_path, monkeypatch):
     asked = _reads(monkeypatch, _got())
     prompt = _press(tmp_path, monkeypatch, {"id": "TD-9"})
-    assert asked == [] and "\n" not in prompt and prompt.endswith(f"the rest — none. {TAIL}")
+    assert asked == [] and prompt.count("\n") == 2 and prompt.endswith(f"the rest — none. {TAIL}")
 
 
 @pytest.mark.parametrize(

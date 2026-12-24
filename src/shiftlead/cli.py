@@ -5651,6 +5651,16 @@ def shape_warning(text: str, question: bool = False) -> str | None:
     )
 
 
+def _warn_message_ids(*texts: str | None) -> None:
+    """Says each message id in what the person will read, one line per id (design §4.10 *Where the rule is held*,
+    TD-2427): no text they read opens a page by one. A warning, printed once the send has gone, never a refusal.
+    Each text is read on its own, so an unclosed fence in one hides nothing in the next."""
+    from sessionorc.mail import message_ids
+
+    for found in dict.fromkeys(i for t in texts for i in message_ids(t or "")):
+        print(f"the person cannot open {found}: say what the message was", file=sys.stderr)
+
+
 def _addressee(name: str) -> str:
     """An `ao msg` addressee resolved as `resolve` does, its *no session named* refusal pointing at
     the team and repo address (design §4.10 *A team or a repo as the address*, TD-1000)."""
@@ -5766,6 +5776,8 @@ def cmd_msg(args: argparse.Namespace) -> int:
         warn = shape_warning(text, question=params["kind"] in ("ask", "steer") and not args.source)
         if warn:
             print(warn, file=sys.stderr)
+    if "person" in (got.get("delivered") or ()) or args.source:  # a reply with no addressee lands there too
+        _warn_message_ids(text, args.subject, *(args.answer or ()), args.default)
     for warn in got.get("warnings") or []:  # the home's own, said and never refused (§4.10)
         print(warn, file=sys.stderr)
 
@@ -6025,6 +6037,8 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
     )
     for warn in got.get("warnings") or []:  # rule 4 of §4.10 *Text a person reads is checked at its writer*
         print(warn, file=sys.stderr)
+    if (got.get("id") or "person") == "person":  # it went to the person
+        _warn_message_ids(args.question, args.recommend, *(args.answer or ()))
 
     def prose() -> None:
         if got.get("repeat"):  # design §4.10 *A move outside a send saves the side the mail lands on first* (TD-2688)

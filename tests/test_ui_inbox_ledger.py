@@ -498,6 +498,8 @@ def test_start_session_starts_the_persons_session_in_td_n_with_work_md_sent(tmp_
     assert kw["project"] == "sam"  # the repo's project, as New session's badge (§4.9, TD-1043)
     assert kw["lane"] == [ref] and kw["controllers"] == ["ao-samscrape-manager-sam"]
     assert "start_context" not in kw and kw["ledger"] == "docs/technical_debt.md"
+    from test_queue_start import TAIL  # which imports this module, so it is read here
+
     # an entry on no card: *waits on me* is the entry, *the rest* none (TD-912)
     qid = f"samscrape#TD-{int(ref[3:]):03d}"
     assert kw["prompt"] == repoconfig.work_text(
@@ -505,9 +507,7 @@ def test_start_session_starts_the_persons_session_in_td_n_with_work_md_sent(tmp_
     )
     assert kw["prompt"] == (
         f"I opened this session from the Inbox to work {ref} of samscrape's ledger (docs/technical_debt.md) myself: "
-        f"it waits on me ({why}). Its entries are: waits on me — {qid}; the rest — none. Read the entry, check the "
-        "code and the design for what is already built or decided, and tell me in a few lines what it asks of me "
-        "and what you would do first."
+        f"it waits on me ({why}). Its entries are: waits on me — {qid}; the rest — none. {TAIL}"
     )
 
 
