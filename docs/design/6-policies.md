@@ -1724,8 +1724,8 @@ is agent code and needs no grant; a session doing the same work does.
              holder has an open `ask` or `steer` of its own (in its `outbox`) about the record's entry or the
              pull request, by the same match as a question to the person (*Left to the person*, below), the pull
              request is not read: the question is the work, an `ask` read as one above and a `steer` lapsing to
-             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry in
-             another repo is not such a question, here or for a session ahead (*It waits for a place*, below): it
+             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry, in
+             another repo or its own, is not such a question, here or for a session ahead (*It waits for a place*, below): it
              holds nothing of its sender's (§4.9c *Which questions hold a holder*; TD-3456, *designed, not built*,
              TD-3755). One the holder adopted (§4.10) is in the person inbox, so the pull request is left to the
              person already;
