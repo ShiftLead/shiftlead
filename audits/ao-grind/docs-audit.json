@@ -7,10 +7,12 @@
   "reason": "TD-3834, TD-3835, TD-3836, TD-3837"
  },
  "filing": 6783,
- "filing_head": "64222dbef6c34e868792dee30cf840e11e1ba050",
- "filing_merge": {
-  "since": "2026-12-24T05:49:04Z"
+ "filing_gate": {
+  "at": "2026-12-24T06:49:23Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "64222dbef6c34e868792dee30cf840e11e1ba050",
  "fix_pr": 6782,
  "handed": [
   {
