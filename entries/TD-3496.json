@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3496",
+ "holder": null,
  "branch": "build-td-3496",
  "pr": 6685,
  "entered_at": "2026-12-24T04:29:01Z",
@@ -15,7 +15,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "167da1138aee229dc4e5f9b3fd303a6720aca844",
+   "head": "370f8098ca6d688550fe5cc7bef6ea2262c231d0",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -559,6 +559,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:29:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 370f8098. The home carries a press out once per id, before and after a restart; the hand-off and the Not clear count are the home's, in the press; hold, Undo, Not sent and the reading's line do what design 4.5 *After an answer* says. The PR's 21 changed test files pass here (425), lint is clean, the precheck is green on this head, it merges cleanly with main, and the three screenshots match their lines. Two findings, both minor. 1. minor: a home that cannot be asked is read as one that does not know the id. `AO.answerAsk` (src/shiftlead/ui/static/app.js:3159-3171) treats a failed `GET /api/ops` (opsAsk gives null on a 503) like an answer without the id, so ten seconds from the send it draws \"Not sent: ... It did not reach shiftlead\", stores that why, and asks no more, on later loads too. Run here in Chromium: ops answering 503 for 12 s and then `done` for that id; the line stayed, with no further ask, after a reload as well. Design 4.4 (this PR's text) says the page asks again while the link is down. It does not hold the merge: it needs a reload with the home or link away ten seconds from the send, Try again is safe under the same id, and the code drops the line once a reading shows the item answered. Fix: apply the ten seconds only where the home answered, and add the 503 case to test_held_answers_browser.py. 2. minor, still open from the last review: docs/design/4.5a-controls.md:43 says the hand-off is \"the page's second call, or once TD-3496 is built the home's in the same press\"; this PR builds it.",
+   "by": "ao-shiftlead-protected-read-td-3496",
+   "to": "merge",
+   "head": "370f8098ca6d688550fe5cc7bef6ea2262c231d0",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3496",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:29:47Z",
+    "ended": "2026-12-24T04:37:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 821756,
+      "cache_write": 162948,
+      "input": 16,
+      "output": 8873,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6455
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 34,
+      "output": 16587,
+      "cache_read": 2945728,
+      "cache_write": 225037,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7213
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:37:02Z"
   }
  ],
  "intent": null,
@@ -605,5 +658,10 @@
   }
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "370f8098ca6d688550fe5cc7bef6ea2262c231d0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
