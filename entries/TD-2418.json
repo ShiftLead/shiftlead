@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2418",
+ "holder": null,
  "branch": "td-2418-builds",
  "pr": 6716,
  "entered_at": "2026-12-24T01:23:49Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -553,6 +558,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:23:49Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 1d24e9c7e178; it merges cleanly with main. 1 minor finding, still open: docs/synopses/TD-2418.md drops two limits the earlier synopsis listed under What it rules out and the design keeps: on the Queue a number written only as code or inside a link a session wrote is not found (TD-2429 Done when), and 'other work' lines stay hidden during a find (4.5a, Queue filters row). Fix: put both back; the page has room. Nothing build-changing: the code claims checked (entryid, onCard and qIdsHave, data-qid, the kept Inbox rows, the message page's own derivation, the archive's month files) match the code at the head.",
+   "by": "ao-shiftlead-fact-check-td-2418",
+   "to": "merge",
+   "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2418",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:24:33Z",
+    "ended": "2026-12-24T01:25:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 624528,
+      "cache_write": 114962,
+      "input": 16,
+      "output": 4683,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5692
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:25:53Z"
   }
  ],
  "intent": null,
@@ -622,6 +668,10 @@
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
  "gate_after_merge": false,
- "merging": null,
+ "merging": {
+  "head": "1d24e9c7e178cb4f7bf9ea9a785fcc057067fd6d",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "check_waits": null
 }
