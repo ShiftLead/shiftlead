@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3609",
+ "holder": null,
  "branch": "design-td-3609",
  "pr": 6768,
  "entered_at": "2026-12-24T08:53:11Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "73ded677aaaf2fdd951fdc9747e73c75e6569fb9",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "73ded677aaaf2fdd951fdc9747e73c75e6569fb9",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:53:11Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 73ded677a: the design's code claims hold (the gate's project edge and the node case in mail.py and cli.py, transcript --ended's runs list, the names in agent_inbox.py and agent_mail.py), every case in the entry's Done when is settled, and both builds are filed. 3 findings, all minor, the same three as the last read, confirmed at this unchanged head. (1) design 4.7, A repo with no question seat, and TD-3819 item 4: where only another host has a seat of the repo's name, the unnamed form's refusal names the branch alone, though --repo <name> lands there. (2) design 4.4, An entry can land held: the techlead's held filing is marked for TD-3819 alone, but TD-3814 builds it first for a part of a several-entry request, so the mark is wrong once TD-3814 lands, and TD-3814 only removes marks naming itself in 4.7 and 4.10. (3) docs/synopses/TD-3609.md heading says 'in any repo, its own among them' where the entry title says 'in any repo but its own'; the synopses README asks for the entry's title.",
+   "by": "ao-shiftlead-fact-check-td-3609",
+   "to": "merge",
+   "head": "73ded677aaaf2fdd951fdc9747e73c75e6569fb9",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3609",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:54:05Z",
+    "ended": "2026-12-24T08:56:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1128701,
+      "cache_write": 127753,
+      "input": 24,
+      "output": 8222,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7062
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:56:15Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-3609": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "73ded677aaaf2fdd951fdc9747e73c75e6569fb9",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
