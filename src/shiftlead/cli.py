@@ -984,7 +984,14 @@ def cmd_login(args: argparse.Namespace) -> int:
     if act == "add":
         if host and args.attach:
             return fail(args, "ao login add --host opens no tools shell to attach to: sign in inside the node", 2)
+        if args.billing and not host:  # with the add: its shell types the sign-in that billing takes (TD-3822)
+            at = {**at, "billing": args.billing}
         r = call_sync("login_add", tool=args.tool, path=args.path, name=args.name, account=args.account, **at)
+        if args.billing and host:
+            try:
+                call_sync("login_set", login=r["login"], key="billing", value=args.billing, **at)
+            except AgentError as e:  # the login stands: say so, as the page does
+                return fail(args, f"{r['login']} was added, but its billing was not set: {e}", 1)
         s = r.get("shell")
         if s and getattr(args, "attach", False):
             return _attach(args, s["id"], s)
@@ -7670,6 +7677,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--path", help="its folder: the tool's home, or one that does not exist or is empty")
     q.add_argument("--name", help="its name; with no --path, its folder is suggested from it (~/.claude-<name>)")
     q.add_argument("--account", help="the account it is under: <tool>:<name>, or a name")
+    q.add_argument("--billing", choices=logins.BILLINGS, help="how it is billed, which its sign-in follows")
     q.add_argument("--attach", action="store_true", help="then attach this terminal to its tools shell, if opened")
     q = add_login("shell", help="open the login's tools shell, its sign-in command typed and not run")
     q.add_argument("login", help=login_help)

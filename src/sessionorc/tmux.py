@@ -422,6 +422,12 @@ class Tmux:
         """One tmux key name (`Enter`, `C-m`, `Escape`)."""
         self.run("send-keys", "-t", f"={name}:", key)
 
+    def prompt_drawn(self, name: str) -> bool:
+        """Whether the pane's cursor has left the first column, as a shell's prompt leaves it: where the cursor is,
+        never what the pane shows, so it is asked of a tools shell too (design §4.2b, TD-3822)."""
+        cp = self.run("display-message", "-p", "-t", f"={name}:", "#{cursor_x}", check=False)
+        return cp.returncode == 0 and cp.stdout.strip().isdigit() and int(cp.stdout) > 0
+
     def send_literal(self, name: str, text: str) -> None:
         self.run("send-keys", "-t", f"={name}:", "-l", text)
 

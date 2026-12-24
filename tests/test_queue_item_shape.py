@@ -109,7 +109,7 @@ def test_the_fold_route_answers_a_cards_context(tmp_path, monkeypatch):
     monkeypatch.setattr(ui, "LocalClient", _fold_fake(rs, mail, []))
     c = TestClient(ui.create_app())
     got = c.get("/api/fold", params={"key": "card:m-7"})
-    assert got.status_code == 200 and "TD-9 asked" in got.text and "Which account" not in got.text
+    assert got.status_code == 200 and "TD-9</a> asked" in got.text and "Which account" not in got.text
     # the open fold, drawn whole, holds what the route answers
     page = templates.get_template("queue_mail.html").render(
         e={**mail, "want": "decide"}, section="needs", fold_open=True

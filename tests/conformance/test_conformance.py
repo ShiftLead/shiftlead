@@ -498,8 +498,9 @@ def test_install_and_signin_commands_are_the_persons_to_run(name):
     line = ad.install_command()
     assert isinstance(line, str) and line.strip() and "\n" not in line
     ad = _declares(name, "signin_command")
-    argv = ad.signin_command()
-    assert argv and all(isinstance(a, str) for a in argv) and argv[0] == ad.binary
+    for billing in (None, "subscription", "metered"):  # the login's, where the tool signs in differently (TD-3822)
+        argv = ad.signin_command(billing)
+        assert argv and all(isinstance(a, str) for a in argv) and argv[0] == ad.binary
 
 
 def _signed_in(name: str, root: Path, folder: str, key: str, display: str = "Ada") -> Path:

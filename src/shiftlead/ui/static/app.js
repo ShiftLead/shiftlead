@@ -9185,9 +9185,15 @@
       $("[data-cancel]", f).addEventListener("click", () => { f.reset(); shown(false); });
       f.addEventListener("submit", (ev) => {
         ev.preventDefault();
-        const v = (n) => $(`[name="${n}"]`, f).value.trim();
-        sent("/api/tools/add", { tool: f.dataset.tool, name: v("name"), path: v("path"), account: v("account"), billing: v("billing") }, $('[type="submit"]', f));
+        const v = (n) => { const i = $(`[name="${n}"]`, f); return i ? i.value.trim() : ""; };  // a node's form draws no amount (TD-3822)
+        const spends = v("billing") === "metered";  // a metered login's fields are sent only while they are drawn
+        sent("/api/tools/add", { tool: f.dataset.tool, name: v("name"), path: v("path"), account: v("account"), billing: v("billing"),
+          ...(spends ? { prices: v("prices"), amount: v("amount"), window: v("window") } : {}) }, $('[type="submit"]', f));
       });
+      const bill = $('[name="billing"]', f), extra = $(".toolmetered", f);
+      const metered = () => { if (extra) extra.hidden = bill.value !== "metered"; };
+      bill.addEventListener("change", metered);
+      f.addEventListener("reset", () => setTimeout(metered));  // a reset clears the fields after its event
     });
     // Add on a found row opens its card's form with the folder filled and identity's billing chosen, which the
     // person can change before Add: offered, never applied (§4.2b *A login's Settings*)
@@ -9197,6 +9203,7 @@
       f.reset();
       $('[name="path"]', f).value = b.dataset.path;
       $('[name="billing"]', f).value = b.dataset.billing || "";
+      $('[name="billing"]', f).dispatchEvent(new Event("change"));
       f.hidden = false;
       const add = $(".tooladd", b.closest("section") || page); if (add) add.setAttribute("aria-expanded", "true");
       $('[name="name"]', f).focus();
@@ -9470,6 +9477,15 @@
         || $$(".qcard.tkt, .qcard.qstep", box).find((c) => AO.qIdsHave((AO.qEntries(c) || []).map((e) => e.q).join(" "), id));
       return el && box.contains(el) ? el : null;
     }
+    // `onCard` for an address or a reference's press: a qualified id (`<repo>#TD-n`) takes the element its bare tail
+    // found only where that element's `data-qid`, always written qualified, is the id (§4.10 *A reference is drawn as
+    // a link*, TD-2428); a ticket card's data, a stub and a completed line are matched whole already
+    function onCardQualified(id) {
+      const el = onCard(id);
+      if (!el || !id.includes("#") || id.startsWith("loose:")) return el;
+      const tail = id.replace(/^.*#/, "");
+      return el.id === tail && el.dataset.qid !== id ? null : el;
+    }
     // a target a pick hides (`qoff`) is shown by the page without the picks, at the same address — dropped
     // in the browser (TD-829), so it is shown at once and the remembered picks stand
     // On a stubbed Up next the drop is a pick: it reads the rest first, then drops the picks and calls `land` (true
@@ -9550,8 +9566,8 @@
         if (!hidden(c, "", () => { const x = $(sel, lists); if (x) reveal(x, true); })) reveal(c, true);
         return;
       }
-      const el = onCard(id);
-      if (el) { if (!hidden(el, "", () => { const x = onCard(id); if (x) reveal(x, true); })) reveal(el, true); return; }
+      const el = onCardQualified(id);
+      if (el) { if (!hidden(el, "", () => { const x = onCardQualified(id); if (x) reveal(x, true); })) reveal(el, true); return; }
       // a card, an open member or a mail item a stub names: Up next's rest first, then the address again (TD-3246); a
       // failed read drops it, the line saying why
       if (stubbed() && stubNames(id, true)) {
@@ -9597,6 +9613,15 @@
       if (w) { store.set("qwin", w.dataset.win); return apply(); }
       const gh = e.target.closest(".qghead");
       if (gh) return toggleGroup(gh.closest(".qgroup"));
+      // a reference to an entry, pressed on the Queue: its card opened in the page, no reload (§4.10, TD-2428); a press
+      // with a modifier or the middle button is the browser's, as the filter links' is
+      const ref = e.target.closest('a.reflink[href^="/queue#"]');
+      if (ref && !(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
+        e.preventDefault();
+        history.pushState(restMark(history.state), "", `/queue${location.search}#${ref.getAttribute("href").slice("/queue#".length)}`);
+        showHash();
+        return;
+      }
       // an item about another row says *on TD-n*: the link scrolls to that row and rings it (§4.5 screen 12)
       const on = e.target.closest("a.qon[data-on]");
       if (on) { const el = onCard(on.dataset.on); if (el) { e.preventDefault(); reveal(el, true); } return; }
@@ -12256,6 +12281,29 @@
     focusGone = true;
     document.title = `${name} · forgotten`;
     AO.focusIcon({ state_class: "exited" });
+  };
+  // a login's tools shell (design §4.5a *Focus: a login's tools shell*, TD-3822): the line over the terminal is asked
+  // for again while the page is looked at, until nothing is left to do; its button closes the shell and goes to Tools
+  AO.TOOLS_SHELL_MS = 3000;
+  AO.toolsShell = function (id, line) {
+    const box = $("#ftoolsshell"), said = $("#ftoolssaid"), b = $("#ftoolsclose"); if (!box) return;
+    const draw = (l) => { said.textContent = l.said; box.classList.toggle("done", !!l.done); b.classList.toggle("primary", !!l.signed); };
+    let timer = null;
+    const stop = () => { clearInterval(timer); timer = null; };
+    const ask = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await fetch(`/api/tools/shell/${encodeURIComponent(id)}`); if (!r.ok) return;
+        const l = await r.json(); if (!l.said) return;
+        draw(l); if (l.done) stop();
+      } catch (e) { /* the home is away: the line stands and is asked for again */ }
+    };
+    if (!line.done) timer = setInterval(ask, AO.TOOLS_SHELL_MS);
+    b.addEventListener("click", async () => {
+      b.disabled = true; stop();
+      try { await act(id, "close", {}, {}); location.href = "/tools"; }
+      catch (e) { said.textContent = e.message; b.disabled = false; }
+    });
   };
   AO.focus = function (s, popped) {
     const phone = AO.phoneFocus(s, popped);
