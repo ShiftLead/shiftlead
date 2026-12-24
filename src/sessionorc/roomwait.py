@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sessionorc.instants import instant
+from sessionorc.notify import size_text
 
 ROOM_STALE = timedelta(minutes=30)  # a ref no pass holds again or renews lapses this long after its time
 ROOM_WAIT = timedelta(minutes=15)  # a wait this old is an Inbox row, *Waiting for room*
@@ -183,12 +184,20 @@ def refs_text(wait: Mapping[str, Any], shown: int | None = None) -> str:
     return f"{text} +{over} more" if over else text
 
 
+def _disk_free(room: Mapping[str, Any]) -> str:
+    """A full disk's free space: *1.4 GB free* where bytes are short, else *3% free*; empty where it was not read."""
+    if isinstance(short := room.get("free_bytes"), int):
+        return f"{size_text(short)} free"
+    share = room.get("share_free")
+    return f"{int(share * 100)}% free" if isinstance(share, int | float) else ""
+
+
 def why_text(room: Mapping[str, Any] | None) -> str:
-    """*full, <live> live of <cap>*, *memory, <n>% free* or *disk full, <n>% free*."""
+    """*full, <live> live of <cap>*, *memory, <n>% free*, *disk full, <n>% free* or *disk full, <n> GB free*."""
     room = room or {}
     if room.get("why") == "disk":
-        share = room.get("share_free")
-        return f"disk full, {int(share * 100)}% free" if isinstance(share, int | float) else "disk full"
+        free = _disk_free(room)
+        return f"disk full, {free}" if free else "disk full"
     if room.get("why") == "memory":
         share = room.get("share_free")
         return f"memory, {int(share * 100)}% free" if isinstance(share, int | float) else "memory"
@@ -230,9 +239,8 @@ def room_words(room: Mapping[str, Any] | None) -> str:
         free = f": {int(share * 100)}% free" if isinstance(share, int | float) else ""
         return f"{host} is short of memory{free}"
     if room.get("why") == "disk":
-        share = room.get("share_free")
-        free = f": {int(share * 100)}% free" if isinstance(share, int | float) else ""
-        return f"{host}'s temporary disk is full{free}"
+        free = _disk_free(room)
+        return f"{host}'s temporary disk is full" + (f": {free}" if free else "")
     return ""
 
 

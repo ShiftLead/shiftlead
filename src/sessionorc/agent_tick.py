@@ -7466,15 +7466,16 @@ class TickMixin:
             return self._scratch_root()
         return seat if scratch_mod.has_reading(seat) else None
 
-    def _pressure_read(self) -> tuple[str | None, float | None]:
+    def _pressure_read(self) -> tuple[str | None, diskbook.Pool | None]:
         pool = self._pressure_pool()
-        return pool, diskbook.share_free(pool) if pool else None
+        return pool, diskbook.pool_reading(pool) if pool else None
 
     async def _pressure_pass(self, at: datetime) -> None:
         """One reading of the pool's share free, off the loop, and a reclaim where it is low (§4.6 *The pressure
         pass*, TD-2081); the records' snapshot is built here, on the loop. A detached task: a failure is logged."""
         try:
-            pool, share = await asyncio.to_thread(self._pressure_read)
+            pool, reading = await asyncio.to_thread(self._pressure_read)
+            share = None if reading is None else reading.share
             ran = False
             if pool is not None and share is not None and self._pressure_backoff.due(share, time.time()):
                 named = _scratch_named(list(self.sessions.values()), self.host, at)
@@ -7487,8 +7488,9 @@ class TickMixin:
         """One full reading of the pool the pressure pass reclaims from, and the spells after it (§4.6 *A full pool
         stops every command*, TD-3460). A write that fails leaves them in memory, tried again at the next reading."""
         try:
-            _pool, share = await asyncio.to_thread(self._pressure_read)
-            new = scratch_mod.step_full(self._full_spells, share, now_iso())
+            _pool, reading = await asyncio.to_thread(self._pressure_read)
+            share, disk = (None, False) if reading is None else (reading.share, reading.disk)
+            new = scratch_mod.step_full(self._full_spells, share, now_iso(), disk)
             if new != self._full_spells:
                 self._full_spells, self._full_unwritten = new, True
             if self._full_unwritten:
@@ -7515,7 +7517,7 @@ class TickMixin:
         """One reading of each pool's *low* state, kept in `disk.json` so a restart neither ends nor repeats it; the
         walk naming the holders runs only as a pool turns low. In a thread."""
         pools, keep = self._low_pools()
-        readings = [(name, path, reclaims, diskbook.share_free(path)) for name, path, reclaims in pools]
+        readings = [(name, path, reclaims, diskbook.pool_reading(path)) for name, path, reclaims in pools]
         just = next((name for name, _path, reclaims in pools if reclaims), None) if reclaimed else None
         old = diskbook.low_state(paths.home())
         new = scratch_mod.step_low(old, readings, keep, just, scratch_mod.holders, now_iso())
@@ -7531,11 +7533,13 @@ class TickMixin:
         for name, one in diskbook.low_state(paths.home()).items():
             if name not in keep or not one.get("low"):
                 continue
-            live = diskbook.share_free(paths_of[name]) if name in paths_of else None
+            live = diskbook.pool_reading(paths_of[name]) if name in paths_of else None
+            short = one.get("free_bytes") if live is None else live.free_bytes
             out[name] = {
                 "since": one.get("since"),
-                "share_free": one.get("share_free") if live is None else live,
+                "share_free": one.get("share_free") if live is None else live.share,
                 "holders": one.get("holders") or [],
+                **({"free_bytes": short} if short is not None else {}),
             }
         return out
 

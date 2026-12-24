@@ -4699,11 +4699,15 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
 
 
 def _full_words(spells: Any) -> str:
-    """*— full since 22:29: no command starts* for the open full spell of a `disk` reading's `full`, else empty."""
+    """*— full since 22:29: no command starts* for the open full spell of a `disk` reading's `full`, or *no new session
+    starts* for one on a disk, where commands still start (§4.6 *A pool on a disk is read in bytes too*); else empty."""
     got = spells if isinstance(spells, list) else []
     spell = scratch_mod.open_spell([x for x in got if isinstance(x, dict)])
     since = instant(spell.get("since")) if spell else None
-    return f" — full since {since.astimezone():%H:%M}: no command starts" if since else ""
+    if not since:
+        return ""
+    what = "no new session" if spell.get("disk") else "no command"
+    return f" — full since {since.astimezone():%H:%M}: {what} starts"
 
 
 def cmd_disk(args: argparse.Namespace) -> int:

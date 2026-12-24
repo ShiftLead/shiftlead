@@ -110,7 +110,7 @@ def level(agent, tmp_path, monkeypatch):
     level = {"share": 0.5}
     monkeypatch.setattr(type(agent), "_scratch_root", staticmethod(lambda: str(root)))
     monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: ""))
-    monkeypatch.setattr(diskbook, "share_free", lambda _p, *_a: level["share"])
+    monkeypatch.setattr(diskbook, "pool_reading", lambda _p, *_a: diskbook.Pool(level["share"]))
     return level
 
 

@@ -97,17 +97,24 @@ def ci_line(owner: str, n: int) -> str:
 
 def disk_low_text(spell: dict[str, Any]) -> str:
     """A low pool's words, the Inbox row's and the message's (§4.5a *Inbox row: temporary space low*): *<host>
-    temporary space low (<pool>): <n>% free. Largest: <three holders>*, a count cut short reading *at least*."""
-    share = spell.get("share_free")
+    temporary space low (<pool>): <n>% free. Largest: <three holders>*, or *<n> GB free* and holders by size where a
+    disk is short of bytes (§4.6 *A pool on a disk is read in bytes too*); a count cut short reads *at least*."""
+    share, short = spell.get("share_free"), spell.get("free_bytes")
     free = f": {int(share * 100)}% free" if isinstance(share, int | float) else ""
+    if isinstance(short, int):
+        free = f": {size_text(short)} free"
     names = []
     got = spell.get("holders")
     for h in got if isinstance(got, list) else []:  # a record a hand or another build left odd costs the name alone
-        if not isinstance(h, dict) or not isinstance(h.get("inodes"), int):
+        if not isinstance(h, dict):
             continue
-        n = h["inodes"]
-        count = f"{'at least ' if h.get('cut') else ''}{n:,} {'file' if n == 1 else 'files'}"
-        names.append(f"{h.get('name')} ({count})")
+        if isinstance(n := h.get("bytes"), int):  # by what was measured as the pool turned low
+            count = size_text(n)
+        elif isinstance(n := h.get("inodes"), int):
+            count = f"{n:,} {'file' if n == 1 else 'files'}"
+        else:
+            continue
+        names.append(f"{h.get('name')} ({'at least ' if h.get('cut') else ''}{count})")
     largest = f". Largest: {', '.join(names)}" if names else ""
     return f"{spell.get('host')} temporary space low ({spell.get('pool')}){free}{largest}"
 

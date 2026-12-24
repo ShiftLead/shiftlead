@@ -720,7 +720,7 @@ def nudge_line(kind: NudgeKind, ref: str, minutes: int, stage: str | None = None
     if disk:
         named = f"`{ref}`, stage `{stage}`" if kind == "stage" else f"`{ref}`"
         return (
-            "[shiftlead] this machine's temporary disk was full and has space again, so commands start. Carry on from "
+            "[shiftlead] this machine's temporary disk was full or nearly full and has space again. Carry on from "
             f"where you stopped with {named}, and run `ao stage end` when its work is done."
         )
     what = {
