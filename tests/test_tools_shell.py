@@ -120,6 +120,36 @@ async def test_a_login_shell_passes_the_same_checks_on_a_fixture(agent, tmp_path
     assert await agent.rpc_hook(sid, kind="permission", text="Bash(ls)") is None and not rec.pendings
 
 
+async def test_a_login_shells_command_waits_for_the_prompt_so_it_is_drawn_once(agent, tmp_path, monkeypatch):
+    """TD-3822: typed before the shell drew its prompt, the terminal echoes the command and the shell draws it again."""
+    await park_ticks(agent)
+    home = tmp_path / "h"
+    home.mkdir()
+    order = []
+    drawn, send = agent.tmux.prompt_drawn, agent.tmux.send_literal
+    monkeypatch.setattr(agent.tmux, "prompt_drawn", lambda n: order.append(got := drawn(n)) or got)
+    monkeypatch.setattr(agent.tmux, "send_literal", lambda n, t: order.append(t) or send(n, t))
+    s = await agent._login_shell("claude-code", "w", home, "metered")
+    assert order[-2:] == [True, "claude auth login --console"]
+    assert agent.sessions[s["id"]].sends[0].text == "claude auth login --console"
+
+    def text():
+        return "\n".join(_person_tail(agent, s["id"]))
+
+    assert await wait_for(lambda: "claude auth login" in text())
+    assert text().count("claude auth login") == 1
+
+
+async def test_a_shell_that_draws_no_prompt_still_gets_its_command(agent, tmp_path, monkeypatch):
+    from sessionorc import agent as agent_mod
+
+    await park_ticks(agent)
+    monkeypatch.setattr(agent_mod, "TOOLS_PROMPT_SECONDS", 0.1)
+    monkeypatch.setattr(agent.tmux, "prompt_drawn", lambda n: False)
+    s = await agent._login_shell("claude-code", "w", tmp_path, "subscription")
+    assert agent.sessions[s["id"]].sends[0].text == "claude auth login --claudeai"
+
+
 async def test_login_shell_after_the_switch_over_opens_the_logins_own_folder(agent, tmp_path):
     """`ao login shell` on a switched host (§4.2b *The tools shell*): the login named by its bare name opens its tools
     shell on its own folder, a second press answers the same shell, and a name no login has is refused."""

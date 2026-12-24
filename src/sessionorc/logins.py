@@ -459,6 +459,11 @@ def state(identity: Mapping[str, Any] | None, creds: bool | None) -> str:
 LABEL_MAX = 40
 NOTE_MAX = 300
 BILLINGS = ("subscription", "metered")
+SIGNED_IN = (
+    "signed_in",
+    "limited",
+    "name_account",
+)  # the states of a login that is signed in, whatever else it waits on
 PRICE_KINDS = ("input", "output", "cache_read", "cache_write")
 
 

@@ -459,11 +459,11 @@ with sync_playwright() as p:
     # the card holds still under a held answer: a reading's new words wait, and are drawn once it is taken back
     card = lambda mid: f".qcard:has(.mailrow[data-msg='{mid}'])"
     for name, path in (("queue", "/queue"), ("card", None)):
-        load()
+        load(wait=60)  # the clock also runs by itself: a hold of 5 s can end before Undo on a loaded machine (TD-3838)
         clear()
         if path is None:
             href = "/card/" + pg.locator(card(out["held_on"])).first.get_attribute("data-card").replace("#", "%23")
-            load(path=href)
+            load(wait=60, path=href)
         mid, row = press()
         out["held_on"] = mid
         title = pg.locator(card(mid) + " .qhead .qtitle").first
