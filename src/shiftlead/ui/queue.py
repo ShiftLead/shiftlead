@@ -57,6 +57,7 @@ from shiftlead import stage_work
 from shiftlead.cardtext import CARD_NOT_MAIL, PR_KINDS
 from shiftlead.ending import limit_words
 from shiftlead.org import DIRECTOR_TRIGGER
+from shiftlead.ui import findrule
 
 from .common import _age, card_path, clauses, close_state, editor_file_link, promote_reading, said_text, stalled_title
 
@@ -1585,18 +1586,14 @@ def _line_find(rows: list[Mapping[str, Any]]) -> str:
 
 
 def _finds(w: str, text: str) -> bool:
-    """A find word in a card's or line's find text: an id whole — `TD-7` never finds TD-70 or TD-77 — and a
-    title's words as written, anywhere."""
-    if entryid.FIND_RE.fullmatch(w):
-        return any(t == w or t.endswith("#" + w) for t in text.split())
+    """A find word in a card's or line's find text: an id word a whole token of it (`findrule.in_tokens`) — `TD-7`
+    never finds TD-70 — and a title's words as written, anywhere."""
+    if findrule.is_id_word(w):
+        return findrule.in_tokens(w, text)
     return w in text
 
 
-def _find_word(w: str) -> str:
-    """A find word as `_find_text` writes it: lower-cased, an id with its number as the ledger writes it."""
-    w = entryid.upper(w)
-    refs = _refs(w) if TD_REF.fullmatch(w) else []
-    return (refs[0] if refs else w).lower()
+_find_word = findrule.find_word  # a find word as `_find_text` writes it
 
 
 BESIDE_RE = entryid.BESIDE_RE

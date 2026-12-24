@@ -302,3 +302,37 @@ def test_marks_wait_in_folds_and_sections_the_find_left_shut(two_sections, brows
     assert got["first"] == [[shut, shut, open_, open_], "· up to date", []]
     # one past it is shown by the find, and stays shut once the person shuts it
     assert got["rest"] == [[open_, open_, shut, shut], "· up to date", []]
+
+
+QUALIFIED_SCRIPT = (
+    SCRIPT.split("with sync_playwright() as p:")[0]
+    + r"""
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = page(b)
+    open_line(pg, words["pr"])
+    out["places"]["pr"] = dict(pg.evaluate(STATE), errors=pg.errors)
+    # a card draws an entry's id, so no line leads here: the address alone. And `#844` is not found in `#8444`
+    card = pg.url.split("?")[0]
+    for name, find in (("entry", words["entry"]), ("short", "#844")):
+        pg.goto(card + "?find=" + quote(find) + "&in=entry%3ATD-40115", wait_until="load")
+        pg.wait_for_timeout(500)
+        out["places"][name] = dict(pg.evaluate(STATE), errors=pg.errors)
+    pg.context.close()
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
+def test_a_qualified_id_word_opens_the_match_the_page_draws_bare(full_notes, served, browser_python):  # noqa: F811
+    words = {"pr": "samscrape#8444", "entry": "samscrape#td-40115"}
+    args = [browser_python, "-c", QUALIFIED_SCRIPT, served, json.dumps(words), ""]
+    p = subprocess.run(args, capture_output=True, text=True, timeout=400)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    for name, bare in (("pr", "#8444"), ("entry", "td-40115")):
+        one = got["places"][name]
+        assert bare in one["texts"] and one["open"] and one["inview"], (name, one)
+        assert one["errors"] == [], (name, one)
+    assert got["places"]["short"]["texts"] == [], got["places"]["short"]
