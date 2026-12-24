@@ -2385,7 +2385,8 @@ is agent code and needs no grant; a session doing the same work does.
   (§4.8a *A process under the person's shell is the shell*), so for it, as for the pair, the rule is the
   guide's and not a refusal. It runs **at the home** (§4.4a), for each checkout in the home's registry (`hosts.yml`
   `repos_registry`) whose `.shiftlead.yml` carries `promote:` (§5); a repo whose checkout is on a
-  node only has no promote: its `run` is the person's, by hand (*Who runs the pair by hand*). On the reports' cadence (five minutes, one read per repo, each detached
+  node only has no promote: its `run` is the person's, by hand (*Who runs the pair by hand*), and so for a repo whose
+  agents run in a sandbox node (§4.4a *A sandbox node*; *designed, not built*, TD-3886). On the reports' cadence (five minutes, one read per repo, each detached
   from the tick as the `gh` reads are) the home takes **three readings** and keeps them on `host`
   under `promotes`: **live**, `check`'s commit, a failed read keeping the last good one with its
   reason; **main**, `origin/main` of the checkout after the home's own `git fetch origin main`;
@@ -3645,7 +3646,9 @@ is agent code and needs no grant; a session doing the same work does.
   move the host agent makes in a person's checkout, and only ever a fast-forward. What the views show does not
   wait on it: the board and the ledger are read against origin (§4.4 *The ledger is read against origin, as
   the board is*, TD-1471), so the pull moves the person's tree and what the precheck on main waits on, and no
-  reading.
+  reading. For a repo whose agents run in a sandbox node (§4.4a *A sandbox node*; *designed, not built*), this pull runs
+  with git's hooks off and refuses a commit that would have the home run the repo's code (TD-3886); the node pulls its
+  own checkout by this same policy, and the precheck of *Sync* step 4 runs there and not on the home (TD-3880).
 - **Sync: a mechanical sync PR is merged at the home** (TD-681; steps 1 and 2 built as `sessionorc.sync.check`
   by TD-685 slice 1, and replaced by the bump's check, TD-1015; the pass, the evidence, the gate, the merge and the setting by slice 2, as
   `sessionorc.sync`'s pass functions and `agent_sync`; the Repos card's switch by slice 3; step 4's precheck by TD-1039; Paul,

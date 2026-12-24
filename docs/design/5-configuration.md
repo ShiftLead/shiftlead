@@ -10,7 +10,9 @@
   no per-host `transport:` or `ssh` target entries: the hub-and-spoke ssh transport they were for
   was replaced by the home and node split (§4.4a, §7 phase 2), where a node dials the home with its
   `link:` and the home lists it under `nodes:` with its flags (`volatile` among them, which sorts
-  that host's *unreachable* card with *idle*, §4.5). The UI process may run on a
+  that host's *unreachable* card with *idle*, §4.5; `container:` for one the home makes, whose `runtime: sbx` and the
+  keys beside it are §4.4a *A sandbox node*'s, as is what such an entry takes from its repo: the promote, unattended
+  sessions on the home, and being served with a pin or a deploy script the home may not run, *designed, not built*, TD-3270). The UI process may run on a
   laptop; only the session hosts need to stay awake. The parser is `sessionorc.hosts`, shared by the UI and the host agent (there are
   no env-var overrides). A field the *agent* acts on (`runs_keep_days` and the disk sweep's) is read on the session host
   from its own file's `local` entry, so every session host carries its own copy. `local.name`, `home:` and `local.identity`
@@ -355,7 +357,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   back what was live before, never after a rollback (§6 *The smoke*): this repo's loads the pages
   and reads `ao`, and samscrape's would hit the deployed service. A block without one concludes on
   `check` alone. `auto` lives in `settings.yml` (`repos.<repo>.promote.auto`, the Settings page's switch) and is `false` when absent: the row offers a press. A repo with no
-  block has no promote, no row and no `ao promote`. It is read **by the host agent**
+  block has no promote, no row and no `ao promote`; nor has one whose agents run in a sandbox node (§4.4a *A sandbox
+  node*; *designed, not built*, TD-3886). It is read **by the host agent**
   (`sessionorc.promote`, the key alone, from main's head of each checkout in the home's registry —
   `git show origin/main:.shiftlead.yml`, never the checkout's file, TD-2314 — `smoke:` from the
   run's tree when a run starts, §6 *The smoke* — the agent
@@ -421,7 +424,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   pass starts no session of it, audits included, and runs no gate of its records at merge; its built-in seats
   are filled only to answer a session of it that is finishing, never its sweeper and no tagging; and its note
   ends *starts no work until it is cured*, §4.9d). A plain session in its directory starts
-  as in any directory (New session takes a path). No reader degrades silently and no slot has a
+  as in any directory (New session takes a path). A repo whose agents run in a sandbox node has two lacks more, a pin whose
+  source is not the one its entry names and a deploy script the merge check would run on the home (§4.4a *A sandbox node*, which
+  has their words; *designed, not built*, TD-3886). No reader degrades silently and no slot has a
   sentence for agent-cadence's absence. An external tracker is mapped *into* the ledger by an importer,
   never read in its place. The rest are keys of this file, each with a default:
   - **`board:`** — the person's board, relative to the repo. Unset, it has two defaults, agent-cadence's seeds:
