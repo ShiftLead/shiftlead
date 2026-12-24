@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3599",
+ "holder": null,
  "branch": "build-td-3599",
  "pr": 6794,
  "entered_at": "2026-12-24T18:36:59Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "e40af72f834c5ad3552ade526400593a990d11ea",
+   "head": "c764727ab84bf58108f69f465f5f145b4d1b30f6",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -457,6 +457,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T18:36:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c764727ab. The four findings of the last protected read are fixed, no design or code text still speaks of the home's own line as written, both presses are the person's alone and go to the home, the three screenshots match their lines, and the precheck is green. I read the code and ran no tests. 1. minor: docs/design/4.4b-what-needs-the-person.md gives a notice as {key, seat, object, reason, since, count}; stage_notices.notices also carries job, pr, entry and url, which the card and its controls are drawn from. Name them there. 2. minor: a press that lands while a stage pass is running can be undone on the page for one pass. stage_tick.run reads the notices, then reads the pull requests' waits before it returns; agent_stage._notice_press drops the notice from memory meanwhile, and _stage_repo then keeps the pass's older list, so the pressed row comes back until the next pass (about a minute), where a second Offer it again is refused as no longer waiting. The record is right throughout. Leave out of a pass's list a notice pressed since that pass began.",
+   "by": "ao-shiftlead-protected-read-td-3599",
+   "to": "merge",
+   "head": "c764727ab84bf58108f69f465f5f145b4d1b30f6",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3599",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T18:37:33Z",
+    "ended": "2026-12-24T18:38:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 215455,
+      "cache_write": 108701,
+      "input": 8,
+      "output": 2367,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.96
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 11639,
+      "cache_read": 1595663,
+      "cache_write": 191221,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0818
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T18:38:50Z"
   }
  ],
  "intent": null,
@@ -503,5 +556,10 @@
   }
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c764727ab84bf58108f69f465f5f145b4d1b30f6",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
