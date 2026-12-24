@@ -2,18 +2,19 @@
  "id": "TD-3776",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3776",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3776",
  "pr": 6801,
- "entered_at": "2026-12-24T11:33:03Z",
+ "entered_at": "2026-12-24T11:38:20Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T11:33:03Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at d5fe4e335, the design, its three builds and the synopsis, against the code at that head. Ready to merge; two findings of my own, both minor. The entry's three Done-when lines are each held by a build: the stale reading by TD-3861, the adopted answer's session by TD-3863, the withdrawal and the gate that stands by TD-3862. The claims about today's code hold: _answer sends a kept question answered after the merge to _unapplied (_knew_merge reads after_merge), answer_on takes the last lift and reads none with a gate standing, _clear_question asks only that the mark be in the text, _wait_for_parts leaves asked, and _move empties branch and pr. The synopsis is 39 lines, in shape, and says nothing the design does not. The primer names none of this. 1. minor: the read by number covers act 2 and the gate set again, not an intent's landing. _reconcile gives land-intent before it looks at the pull request, so a session's end that goes to the person within five minutes of a hand merge still lands its question (a pull request and a precheck of main), and TD-3862 then takes it down with a second pull request. The synopsis's \"now and then a question goes from your board\" covers what the person sees; the design could read the pull request before a landing too, or say that it does not. 2. minor: TD-3861 and TD-3862 both change stage_make._answer and stage_pass's step, and neither entry names the other, as TD-3863 names TD-3768 (\"whichever lands second fits the other\"). Built side by side, the second meets the first's change to _answer (kept goes through the map; the home's question takes the first lift) with nothing saying how they fit. I checked the first read's three findings against the code and agree each is minor: team-moved and check-merged are chosen ahead of act 2 in _reconcile, so \"the next reads the answer\" holds for the parts wait alone; the note has no second try after a restart; and _note_unapplied's words say the merge came after the question.",
+   "by": "ao-shiftlead-second-read-td-3776",
+   "to": "fact-check",
+   "head": "d5fe4e33519804c8b3c8a65f6bf7a01174328da1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3776",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T11:33:13Z",
+    "ended": "2026-12-24T11:38:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1311192,
+      "cache_write": 110658,
+      "input": 28,
+      "output": 20908,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8693
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T11:38:20Z"
   }
  ],
  "intent": null,
