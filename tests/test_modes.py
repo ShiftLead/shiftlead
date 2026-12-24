@@ -308,7 +308,7 @@ def test_what_the_home_serves_to_a_node_is_exactly_what_a_node_forwards():
     method added to a set `offline_refusal` reads, or a new `wait`, fails here until it is listed, and so is refused
     over the link until then; a listed method that is no RPC, or that a node never forwards, fails too."""
     methods = {n.removeprefix("rpc_") for n in dir(HostAgent) if n.startswith("rpc_")}
-    forwarded = set(modes.BLOCKING)
+    forwarded = set(modes.BLOCKING | modes.ASKED_HOME)
     for name in methods:
         for caller, params in ((None, {"id": "o"}), ("ao-s", {"id": "ao-s"}), ("ao-s", {"id": "o"}), ("ao-s", {})):
             if modes.offline_refusal(name, caller, params, host="laptop", home="kmaster", records={}):

@@ -864,7 +864,7 @@ class MailMixin:
         p = ledger_mod.PERSON_OWNER
         if not ledger_mod.decided_by(e, p):
             raise RpcError(f"{tid} carries no decision ({p}): there is no hold of the person's to lift {LIFT_SECTION}")
-        if str(e.get("owner") or "").lower() == p:
+        if ledger_mod.is_person_owner(e.get("owner")):
             raise RpcError(f"{tid} is yours to do: its Done answers it")
         if t["asked"]:
             raise RpcError(f"{tid}'s hold is asked on {t['asked']}: answer it there")
@@ -2439,7 +2439,10 @@ class MailMixin:
         if closes and replied is not None:
             # a pressed answer is kept on the question too, which is where the person's Inbox reads
             # what was answered (§4.5a *Waiting on them*); a typed reply leaves it None (TD-296 #14)
-            self._mark(replied.id, closed_by=mid, closed_at=at, closed_reason="replied", answer=picked)
+            typed = text if sender == PERSON and picked is None else None
+            self._mark(
+                replied.id, closed_by=mid, closed_at=at, closed_reason="replied", answer=picked, answer_words=typed
+            )
         if direct is not None:
             self._mark(direct.id, used_by=mid)  # each answer approves one send (§4.9b *already used*, TD-1938)
         if taken is not None:

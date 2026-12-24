@@ -25,7 +25,7 @@
     <span class="st age" data-since="{{ t.at or '' }}">{{ t.age or '' }}</span>
   </div>
   {{ r.subj(t) }}
-  {%- set s = shaped(t.text, origin) %}
+  {%- set s = shaped(t.text, origin, t.text_repo) %}
   <div class="body md">{{ s.lead }}</div>
   {%- if s.rest %}<details class="fold" data-fold="{{ t.id }}" open><summary>details</summary><div class="body md">{{ s.rest }}</div></details>{% endif %}
   {%- if t.recommend and t.recommend.text %}<div class="st dflt">{{ t.recommend.by }} recommends: {{ t.recommend.text }}</div>{% endif %}

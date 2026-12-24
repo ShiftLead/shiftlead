@@ -415,8 +415,8 @@ def login_rows(
     read: Mapping[str, Any], accounts: Mapping[str, Any], extra: int = 0, now: datetime | None = None
 ) -> dict[str, dict[str, Any]]:
     """`pick`'s rows from the host's `tools` read and the `gate` reply's `accounts`, by login key: each login's
-    `state`, `account`, `pin`, `version` (its entry's) and `host` (the read's), which Clear pin
-    sends, `asks` (its `unattended_args` leave its prompts on), its account's model `models`,
+    `state`, `account`, `mismatch` (§4.2b *Matching across a restart*), `pin`, `version` (its entry's) and `host` (the
+    read's), which Clear pin sends, `asks` (its `unattended_args` leave its prompts on), its account's model `models`,
     `models_unread` where the account's model table was not read (no families, marked unconfirmed), and `at_reserve`
     with the team's `extra` added."""
     when = now or datetime.now(UTC)
@@ -430,6 +430,7 @@ def login_rows(
                 "label": lg.get("label"),
                 "state": lg.get("state"),
                 "account": account,
+                "mismatch": bool(lg.get("mismatch")),
                 "pin": lg.get("pin"),
                 "version": lg.get("version"),
                 "host": read.get("host"),
@@ -479,6 +480,8 @@ def unusable(row: Mapping[str, Any]) -> str | None:
         return "not signed in"
     if not row.get("account"):
         return "its account is not named"
+    if row.get("mismatch"):
+        return "its account's logins read different accounts"
     if row.get("at_reserve"):
         return "at its reserve"
     return None

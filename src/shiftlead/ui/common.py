@@ -26,6 +26,7 @@ from fastapi import HTTPException, Request
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
+from sessionorc import board as board_mod
 from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
@@ -300,7 +301,23 @@ def go_now(ref: Any, builds: Any = ()) -> dict[str, Any]:
 templates.env.globals["go_now"] = go_now
 
 
-def shaped(text: Any, origin: Any = None) -> dict[str, Markup]:
+def text_repos(entries: Collection[Any], fleet: Collection[Any], roots: Mapping[str, str] | None) -> None:
+    """Each mail entry's `text_repo` (§4.10 *The text's own repo*, TD-2428): the repo its bare refs are read by,
+    `queue.asker_repos`' (`mail_repo`'s order), "" for one it leaves out, never None. The one place the UI stamps it."""
+    entries = list(entries)
+    got = queue_mod.asker_repos(entries, fleet, roots)
+    for e in entries:
+        if isinstance(e, dict):
+            e["text_repo"] = got.get(str(e.get("id") or ""), "")
+
+
+def _repo_of(repo: Any) -> str | None:
+    """A text's repo as a caller passed it: a string reads references; anything else (None, a template's undefined
+    field) reads none."""
+    return repo if isinstance(repo, str) else None
+
+
+def shaped(text: Any, origin: Any = None, repo: Any = None) -> dict[str, Markup]:
     """A mail row's text as the row draws it (design §4.5a **Inbox row: details**, §4.10 *How a
     message to a person is written*; TD-138): `lead`, the first paragraph, and `rest`, what goes
     under *details* — empty when there is nothing to fold — each rendered from the closed markdown
@@ -311,8 +328,11 @@ def shaped(text: Any, origin: Any = None) -> dict[str, Markup]:
     template directly shape a row the same way; the Focus Inbox panel gets the same two halves on
     each entry of its fetch (`api_inbox`)."""
     lead, rest = rendermod.fold(str(text or ""))
-    o = str(origin) if origin else None
-    return {"lead": Markup(rendermod.render(lead, o)), "rest": Markup(rendermod.render(rest, o) if rest else "")}
+    o, r = str(origin) if origin else None, _repo_of(repo)
+    return {
+        "lead": Markup(rendermod.render(lead, o, repo=r)),
+        "rest": Markup(rendermod.render(rest, o, repo=r) if rest else ""),
+    }
 
 
 templates.env.globals["shaped"] = shaped
@@ -348,17 +368,21 @@ def _recommends_html(e: Mapping[str, Any]) -> str:
     return html
 
 
-def _from_asker_html(e: Mapping[str, Any], text: str, origin: str | None, default: Any = None) -> str:
+def _from_asker_html(
+    e: Mapping[str, Any], text: str, origin: str | None, default: Any = None, repo: str | None = None
+) -> str:
     """The asker's whole text under a *from `<asker>`* label (§4.5 screen 12 *An item's shape*, TD-1845): a seat's
     words, folded, never the item's sentence; a passed-up `steer`'s inherited default drawn after it as text."""
     who = Markup.escape(str(e.get("from_name") or e.get("from") or "the asker"))
-    html = f'<div class="st fromasker">from {who}</div>' + (rendermod.render(text, origin) if text.strip() else "")
+    html = f'<div class="st fromasker">from {who}</div>' + (
+        rendermod.render(text, origin, repo=repo) if text.strip() else ""
+    )
     if default:
         html += f'<div class="st dflt">its default, unless you say otherwise: {Markup.escape(str(default))}</div>'
     return html
 
 
-def card_shape(e: Any, origin: Any = None, card: bool = True) -> dict[str, Any]:
+def card_shape(e: Any, origin: Any = None, card: bool = True, repo: Any = None) -> dict[str, Any]:
     """A mail item drawn whole on a Queue card (design §4.5 screen 12 *An item's shape*, §4.10 *An item leads
     with one sentence*; TD-911, TD-1847): `one`, whether it leads with one sentence; if so `sentence` that
     sentence and `context` what is folded under it. Where each part comes from is fixed per kind: an `ask` or
@@ -375,20 +399,20 @@ def card_shape(e: Any, origin: Any = None, card: bool = True) -> dict[str, Any]:
         t = str(e.get("text") or "")
     else:
         t, e = str(e or ""), {}
-    o = str(origin) if origin else None
+    o, repo = str(origin) if origin else None, _repo_of(repo)
 
     def r(part: str) -> str:
-        return rendermod.render(part, o) if part.strip() else ""
+        return rendermod.render(part, o, repo=repo) if part.strip() else ""
 
     if q := passed_question(e):
         lead, qrest = rendermod.paragraph_break(q) or (q, "")
         default = e.get("default") if card and e.get("kind") == "steer" else None
-        ctx = r(qrest) + _recommends_html(e) + _from_asker_html(e, t, o, default)
+        ctx = r(qrest) + _recommends_html(e) + _from_asker_html(e, t, o, default, repo)
         return {"one": True, "sentence": Markup(r(lead)), "context": Markup(ctx)}
     if e.get("routed") and not e.get("passed_up"):
-        return {"one": False, "sentence": Markup(""), "context": Markup(_from_asker_html(e, t, o))}
+        return {"one": False, "sentence": Markup(""), "context": Markup(_from_asker_html(e, t, o, repo=repo))}
     if not rendermod.one_sentence(t):
-        return {"one": False, "sentence": Markup(""), "context": Markup(rendermod.render(t, o))}
+        return {"one": False, "sentence": Markup(""), "context": Markup(rendermod.render(t, o, repo=repo))}
     lead, rest = rendermod.paragraph_break(t) or (t, "")
     return {"one": True, "sentence": Markup(r(lead)), "context": Markup(r(rest))}
 
@@ -432,12 +456,13 @@ def card_path(cid: Any) -> str:
 templates.env.globals["card_path"] = card_path
 
 
-def md(text: Any, origin: Any = None, *, inline: bool = False, links: bool = True) -> Markup:
+def md(text: Any, origin: Any = None, *, inline: bool = False, links: bool = True, repo: Any = None) -> Markup:
     """Text from the closed markdown subset as `shaped` renders it, unsplit — a board row's halves
     and its replies (§4.5a *Inbox board row: text*, TD-279), already cut where they are drawn.
     `links=False` draws every link as its characters: the Session card's **told at start** row (TD-283, TD-993)."""
     t, o = str(text or ""), (str(origin) if origin else None)
-    return Markup(rendermod.inline(t, o, links) if inline else rendermod.render(t, o, links))
+    r = _repo_of(repo)
+    return Markup(rendermod.inline(t, o, links, repo=r) if inline else rendermod.render(t, o, links, repo=r))
 
 
 templates.env.globals["md"] = md
@@ -1622,6 +1647,52 @@ def paths_ctx(e: dict[str, Any]) -> str:
 templates.env.globals["editor_link"] = editor_link
 templates.env.globals["paths_ctx"] = paths_ctx  # every row's `data-paths-ctx` (§4.6, TD-1108)
 templates.env.globals["editor_file_link"] = editor_file_link  # every file button (§4.6, §4.5a; TD-689)
+templates.env.globals["answer_undo"] = uiconf.answer_undo
+
+
+def answer_said(how: str = "", e: Any = None, answer: Any = "", index: int | None = None, lift: bool = False) -> str:
+    """What becomes of an answer once it is sent (§4.5 screen 12 *After an answer*, **Sent**; TD-3496): the sentence
+    each answer's button carries (`data-said`), so the page at the send and the reading after it say the same."""
+    if how == "done":
+        return "It is closed."
+    if str(answer or "").strip() == "Archive the entry":
+        return "The home archives it."
+    e = e or {}
+    if how == "ledger" and not lift and e.get("why") != "yours" and not (e.get("gate_pair") and index == 0):
+        return "It stays waiting."
+    return "A session picks this up next."
+
+
+def read_answer(ans: Mapping[str, Any], e: Mapping[str, Any]) -> tuple[str, str]:
+    """The reading's press line for an answer given (§4.5 screen 12 *After an answer*, TD-3496): `(words, said)`,
+    chosen by the answer and the road it took, so it reads as the send did. A board answer took the ledger's road
+    where the line is the one written for the entry's answer (`ans.road`), else the board's; any other, mail's. The
+    words are the control's, as the send drew them, not the fixed text a press stored: **Not clear**, **Done: …**,
+    **Back to design: …**. A mail question's typed words are quoted as typed, and **Go with it** by its name."""
+    if ans.get("typed"):
+        return str(ans["typed"]), answer_said()
+    if ans.get("go_with_it"):
+        return "Go with it", answer_said()
+    given = str(ans.get("given") or "")
+    road = str(ans.get("road") or "board") if ans.get("kind") == "board" else ""
+    offered = [str(a) for a in e.get("answers") or ()]
+    # an offered answer is drawn capitalised, as its button was; words typed for an entry are as typed
+    typed = road == "ledger" and given not in offered and given != "done"
+    words = given if typed else cap_first(given)
+    if given in (board_mod.NOT_CLEAR, board_mod.LEDGER_NOT_CLEAR) and given not in offered:
+        words = "Not clear"
+    elif road == "ledger" and given not in offered:
+        if given == "done":  # **Done**
+            return words, answer_said("done")
+        if given.startswith("done — "):  # **Done…**
+            return f"Done: {given.removeprefix('done — ')}", answer_said("done")
+        if given.startswith("back to design — "):  # **Back to design…**
+            return f"Back to design: {given.removeprefix('back to design — ')}", answer_said()
+    return words, answer_said(road, e, given, offered.index(given) if given in offered else None)
+
+
+templates.env.globals["answer_said"] = answer_said
+templates.env.globals["read_answer"] = read_answer
 templates.env.globals["person_terminal"] = uiconf.terminal  # every page hands it to its terminals (goal 12)
 
 
