@@ -2,21 +2,21 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3507",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-24T00:28:14Z",
+ "entered_at": "2026-12-24T01:54:56Z",
  "counts": {
-  "design:work-pushed": 8
+  "design:work-pushed": 9
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix both and re-read \u2014 A session makes both fixes in the design, and it is read again before anything is built.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "b0813bedd35065270994ae70066fae4dd7c38a01",
@@ -842,6 +842,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-24T00:28:14Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3507",
+   "to": "first-read",
+   "head": "8f7d85f8822d4c37e0c09bc03f5fa252c71b0fd2",
+   "run": {
+    "session": "ao-shiftlead-design-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:30:50Z",
+    "ended": "2026-12-24T01:54:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2334389,
+      "cache_write": 154382,
+      "input": 36,
+      "output": 21653,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1352
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 328,
+      "output": 203405,
+      "cache_read": 23542446,
+      "cache_write": 1405603,
+      "turns": 151,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 20.0227
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:54:56Z"
   }
  ],
  "intent": null,
