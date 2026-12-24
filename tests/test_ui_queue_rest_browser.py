@@ -775,3 +775,99 @@ def test_the_switch_draws_no_line_and_its_pick_reads_the_page_whole(lines):
     assert sw["lines"] == 0 and sw["stubs"] == DAY and sw["line"] == "" and not sw["none"], sw
     pk = lines["pick"]
     assert pk["reads"] >= 1 and pk["lines"] == DAY and pk["shown"] == 0 and pk["line"] == "", pk
+
+
+# TD-2428, §4.10 *A reference is drawn as a link*: a plain press on an entry link on the Queue, for an entry a ticket
+# card holds as data (it draws no row for it), for one a stub names, and for another repo's same number held by no card.
+# A home of this test's own: the seeded home, one entry of which is part of another, so that one card holds both.
+def _parts(root: str) -> tuple[dict, list, dict]:
+    repos, fleet, doing = _home(root)
+    (reading,) = repos.values()
+    member = next(e for e in reading["ledger"]["entries"] if e["id"] == "TD-1002")
+    member["part_of"] = "TD-1001"
+    return repos, fleet, doing
+
+
+@pytest.fixture
+def served_parts(tmp_path, monkeypatch):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = _app(tmp_path, monkeypatch, home=_parts)
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    for _ in range(200):
+        if server.started:
+            break
+        time.sleep(0.05)
+    assert server.started
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    t.join(10)
+
+
+REFS = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+url = sys.argv[1]
+WHOLE = ("() => { const q = document.querySelector('#qcards'), w = document.querySelector('#qwaiting');"
+         " return !!q && !q.hasAttribute('data-past') && !!w && !w.hasAttribute('data-wpast'); }")
+# a link as the renderer draws one, pressed inside the page's box, where the Queue's handler listens
+PRESS = '''(qid) => { const a = document.createElement("a"); a.className = "reflink"; a.target = "_blank";
+  a.href = "/queue#" + encodeURIComponent(qid); a.textContent = qid;
+  document.querySelector("#queuepage").appendChild(a); a.click(); a.remove(); }'''
+RINGED = "() => [...document.querySelectorAll('.qring')].map((e) => (e.closest('.qcard[data-card]') || e).dataset.card)"
+out = {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    # HOLD
+    pg = ctx.new_page()
+
+    def load():
+        pg.goto("about:blank")
+        pg.goto(url + "/queue", wait_until="load")
+        pg.wait_for_selector("#qmore")
+        pg.evaluate("window.qSame = 1")
+
+    def landed(card):
+        pg.wait_for_function(f"(c) => ({RINGED})().includes(c)", arg=card, timeout=20000)
+        return {"same_document": pg.evaluate("window.qSame === 1"), "tabs": len(ctx.pages),
+                "hash": pg.evaluate("decodeURIComponent(location.hash.slice(1))")}
+
+    load()
+    held = pg.evaluate('''() => { for (const c of document.querySelectorAll('#qcards > .qcard.tkt[data-entries]')) {
+        const e = JSON.parse(c.dataset.entries).find((x) => !document.getElementById(x.q.split("#").pop()));
+        if (e) return { q: e.q, card: c.dataset.card }; } return null; }''')
+    out["held"] = held
+    pg.evaluate(PRESS, held["q"])
+    out["data"] = landed(held["card"])
+
+    load()
+    stub = pg.evaluate("JSON.parse(document.querySelector('#qcards').dataset.past)[50]")
+    named = next(x for x in [*stub.get("ids", []), stub["id"]] if "#" in x)
+    out["stubbed_before"] = pg.evaluate("(c) => !document.querySelector(`.qcard[data-card='${c}']`)", stub["id"])
+    pg.evaluate(PRESS, named)
+    pg.wait_for_function(WHOLE, timeout=20000)
+    out["named"] = named
+    out["stub"] = landed(stub["id"])
+
+    load()
+    other = "elsewhere#" + held["card"].split("#").pop()  # a row is drawn under this bare id
+    pg.evaluate(PRESS, other)
+    pg.wait_for_selector("#qhashmiss", timeout=20000)
+    out["other"] = {"ringed": pg.evaluate(RINGED), "same_document": pg.evaluate("window.qSame === 1")}
+    b.close()
+print(json.dumps(out))
+""".replace("    # HOLD\n", HOLD)
+
+
+def test_a_reference_press_opens_the_entry_a_ticket_card_holds_or_a_stub_names(served_parts, browser_python):
+    p = subprocess.run([browser_python, "-c", REFS, served_parts], capture_output=True, text=True, timeout=300)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["data"] == {"same_document": True, "tabs": 1, "hash": got["held"]["q"]}, got
+    assert got["stubbed_before"] and got["stub"] == {"same_document": True, "tabs": 1, "hash": got["named"]}, got
+    # another repo's same number: no card of this repo's is taken for it, and the page says it is on none
+    assert got["other"]["same_document"] and got["held"]["card"] not in got["other"]["ringed"], got
