@@ -80,7 +80,10 @@ async def test_a_record_is_matched_by_its_login_key_and_a_host_not_switched_adds
     switched.sessions = {"p": by_profile}
     assert _warned(await switched.rpc_tools())["claude-paul"] == ["moved_while_running"]
     switched._tools_kept = {**_kept(), "switched": False}
-    assert await switched.rpc_tools() == switched._tools_kept
+    got = await switched.rpc_tools()  # `unattended` alone is filled on a host not switched (§4.2b)
+    got["tools"] = [{k: v for k, v in c.items() if k != "unattended"} for c in got["tools"]]
+    got["not_ready"] = [{k: v for k, v in c.items() if k != "unattended"} for c in got.get("not_ready") or []]
+    assert got == {**switched._tools_kept, "not_ready": switched._tools_kept.get("not_ready") or []}
 
 
 @pytest.mark.integration
