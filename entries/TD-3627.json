@@ -2,22 +2,29 @@
  "id": "TD-3627",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3627",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3627",
  "pr": 6760,
- "entered_at": "2026-12-24T04:04:11Z",
+ "entered_at": "2026-12-24T04:10:01Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a7540c41238ac33a5ea8b9fb02949ffb88943fc1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T04:04:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at a7540c412. The reading, the five-minute mark, the emptied sign-in, the gate and the gauge do what the entry asks. tests/test_grok_usage.py, tests/test_grok_adapter.py and tests/conformance pass (203 passed, 14 skipped), ruff is clean, and removing the lag, the group kill or the signed-out check each fails a test. 1. build-changing: docs/software-factory.md:35 still says the usage reserve is \"Claude Code only so far: ShiftLead cannot yet read Gemini CLI's or Grok Build's usage\". This pull request makes that false for Grok Build. Reword it to say Claude Code and Grok Build are read, and Gemini CLI is not. 2. minor: src/shiftlead/adapters/grok/usage.py, ask()'s finally: the process group is killed only while the tool's own process still runs. A stand-in tool that started a child and exited, the child holding stdout, gave \"no reply in 2 seconds\" at a 2-second bound and left the child running. Design \u00a74.3 says the process group is killed at the bound. Kill the group there whether or not its leader has gone. Not seen with the real tool. 3. minor: tests/test_grok_usage.py, test_no_profile_and_a_metered_one_are_never_asked asserts only the unknown profile. With usage_for's metered return replaced by pass, all 36 tests in the file still pass. Assert the metered case, or drop it from the name.",
+   "by": "ao-shiftlead-review-td-3627",
+   "to": "build",
+   "head": "a7540c41238ac33a5ea8b9fb02949ffb88943fc1",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3627",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:06:24Z",
+    "ended": "2026-12-24T04:10:01Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 325925,
+      "cache_write": 109356,
+      "input": 10,
+      "output": 6161,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0633
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:10:01Z"
   }
  ],
  "intent": null,
