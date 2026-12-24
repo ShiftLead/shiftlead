@@ -9,9 +9,11 @@ metadata:
 from Low to High, which alone put it 8th in this repo's queue; Paul had warned that a priority change "may not move
 it up the queue as far as we should like", and `ao rank` then placed it.
 
-**Why:** the Queue is ordered by the person's own placement first, then priority, then debt before a feature, then id
-(design §4.4 *The Queue*), so every card the person has placed, and every older one of the same priority, stays ahead.
+**Why:** a card the person has placed keeps the spot they gave it, whatever its priority is changed to; the rest sort by
+priority, then debt before a feature, then id (design §4.4 *The Queue*). So a new High entry can land below other High
+cards, and a priority change does not move a placed card at all.
 
 **How to apply:** once the priority change has merged, read the entry's place in `ao rank --list`. If it is lower than
 the person meant, `ao rank TD-n --above TD-m`, then list again and tell them the place. The order is the person's:
-move a card only where they asked for it.
+move a card only where they asked for it. `ao rank` moves an *Up next* card within its own repo,
+and an unattended session is refused it (design §4.7).
