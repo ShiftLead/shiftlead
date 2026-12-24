@@ -11,10 +11,9 @@ import pytest
 from conftest import park_ticks
 from test_ui_repo_page import client, fake, reading
 
+from sessionorc import ledger, settle
 from sessionorc import settings as settings_mod
-from sessionorc import settle
 from sessionorc.agent_common import RpcError
-from shiftlead import teamrun
 from shiftlead.ui import settings_page as setmod
 from shiftlead.ui.repo import ledger_lists
 
@@ -66,8 +65,9 @@ def test_a_marked_row_carries_its_words_and_no_press(tmp_path):
 @pytest.mark.unit
 def test_a_withheld_entry_is_not_counted_pickable_and_its_page_kind_stays(tmp_path):
     r = _marked(str(tmp_path))
-    assert teamrun.lane_kinds(r)["pickable"] == 6 - 1 and teamrun.lane_kinds(r)["for-you"] == 1  # settling only
-    assert teamrun.lane_kinds(reading(str(tmp_path)))["pickable"] == 6
+    got = ledger.counts(r["ledger"]["entries"])
+    assert got["pickable"] == 6 - 1 and got["for-you"] == 1 and got["blocked"] == 1  # settling only
+    assert ledger.counts(reading(str(tmp_path))["ledger"]["entries"])["pickable"] == 6
 
 
 @pytest.mark.unit

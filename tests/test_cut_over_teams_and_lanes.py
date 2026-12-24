@@ -159,7 +159,7 @@ async def test_a_repo_with_no_team_marks_nothing(agent, tmp_path, cut):
 def test_the_legend_and_the_rollup_name_no_lane_only_before_the_cut_over(off):
     keys = [k for k, _ in org_ui.templates.env.globals["kind_bars"]]
     assert ("no-lane" in keys) is not off
-    assert [k for k, _ in org_ui.KIND_BARS if k != "no-lane"] == [k for k in keys if k != "no-lane"]
+    assert [k for k, _ in ledger.KIND_LABELS if k != "no-lane"] == [k for k in keys if k != "no-lane"]
     html = org_ui.templates.env.from_string("{% for k, l in kind_bars %}{{ l }};{% endfor %}").render()
     assert ("no lane;" in html) is not off
 

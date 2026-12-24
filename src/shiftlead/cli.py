@@ -2661,29 +2661,16 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         decided += f", {len(handed)} handed PR{'' if len(handed) == 1 else 's'} to take" if handed else ""
         decided += f", {n} red PR{'' if n == 1 else 's'} nobody holds" if n else ""
         decided += f", {len(filings)} filing PR{'' if len(filings) == 1 else 's'} nobody holds" if filings else ""
-        orders = [*orders, *reds]
-        # an entry the settle clock withholds is counted not pickable, its page kind unchanged (§4.7, TD-710),
-        # and so is one whose wait stands (§4.4 *An entry says what it waits for*, TD-716), and one that needs
-        # a team (§4.4 *An entry names its team*, TD-730) — where it is not marked `no_lane`, which the home's mark
-        # moved out of *pickable* already (§4.4 *An entry no lane takes is marked*, TD-1573)
-        withheld = sum(
-            1
-            for e in led["entries"]
-            if e.get("for_page") == "pickable"
-            and not e.get("no_lane")
-            and (_settle_mark(e) or teamrun.wait_words(e) or e.get("needs_team"))
-        )
-        # the page's seven kinds as the kind bar names them (§4.4 *Repo facts*, §4.7, TD-418)
-        led_part = (
-            f"{len(led['entries'])} open entries{decided}: "
-            f"{k.get('pickable', 0) - withheld + len(orders)} pickable{picks},"
-            f" {k.get('design', 0)} design{designs}, {k.get('for-you', 0)} for you,"
-            f" {k.get('live-check', 0)} live check{checks},"
-            # after the cut-over nothing is marked, and the line names the seven kinds alone (§4.7, §4.9e, TD-2604)
-            + ("" if off else f" {k.get('no-lane', 0)} no lane,")
-            + f" {k.get('blocked', 0)} blocked,"
-            f" {k.get('evaluation', 0)} evaluation, {k.get('other', 0)} other"
-        )
+        # the page's seven kinds as the kind bar names them (§4.4 *Repo facts*, §4.7, TD-418), `by_kind` as it
+        # stands: an entry each, and no work order among them (§4.4 *Whether a session can take an entry is one answer*)
+        shares = {"pickable": picks, "design": designs, "live-check": checks}
+        # after the cut-over nothing is marked, and the line names the seven kinds alone (§4.7, §4.9e, TD-2604)
+        said = [
+            f"{k.get(key, 0)} {word}{shares.get(key, '')}"
+            for key, word in ledger_mod.KIND_LABELS
+            if not (off and key == ledger_mod.NO_LANE_KIND)
+        ]
+        led_part = f"{len(led['entries'])} open entries{decided}: {', '.join(said)}"
         if led.get("error"):
             led_part += f" (could not look: {led['error']})"
     # an unserved repo says so before its counts (§4.7 `ao repo`, §5 *The seams*, TD-1011)
@@ -2751,48 +2738,52 @@ PICK_ORDER = {"high": 0, "medium": 1, "low": 2}
 UNSERVED_KINDS = ("pickable", "design", "live-check")  # what an unserved repo's lanes do not hold
 
 
+def _classified(r: dict[str, Any]) -> None:
+    """Each entry of a repo reading with its `counts`, `held` and `why` (§4.7 `ao repo --json`, `ledger.classify`)."""
+    for e in (r.get("ledger") or {}).get("entries") or []:
+        if isinstance(e, dict):
+            got = ledger_mod.classify(e)
+            e["counts"], e["held"], e["why"] = got["counts"], got["held"], got["why"]
+
+
 def _unserved_lanes(r: dict[str, Any]) -> None:
     """An unserved repo's lanes read empty (§5 *The seams*, TD-1011): no entry of `r`'s reading is
-    pickable, design or a live check — each is `for_page: unserved`, `pickable: no`, and the counts say
-    so — so a member reading its lane here finds nothing in it, and the first line's *unserved: <the
-    lack>* is its lane note. The PRs, the board and the doing log are read as in any repo. The gate sweep's lift
-    and sweep orders there are the person's, carried as `person_orders`, each `for_page: unserved` (TD-1854)."""
+    pickable, design or a live check by its `for_page` — each is `for_page: unserved`, `pickable: no` — so a member
+    reading its lane here finds nothing in it, and the first line's *unserved: <the lack>* is its lane note. The
+    counts move by `counts`: what a session could take leaves its count for `unserved`, and every other keeps its
+    own, so they add up to the open entries (§4.7, TD-3487). The PRs, the board and the doing log are read as in
+    any repo. The gate sweep's lift and sweep orders there are the person's, carried as `person_orders`, each
+    `for_page: unserved` (TD-1854)."""
     led = r.get("ledger") or {}
     kinds = led.get("by_kind")
     for e in led.get("entries") or []:
-        if isinstance(e, dict) and (page := e.get("for_page")) in UNSERVED_KINDS:
-            e["for_page"], e["pickable"] = "unserved", "no"
+        if not isinstance(e, dict):
+            continue
+        counted = e.get("counts")  # read before the stamp below, which would read back as *unread*
+        if counted in UNSERVED_KINDS:
+            e["counts"] = "unserved"
             if isinstance(kinds, dict):
-                kinds[page] = max(0, int(kinds.get(page) or 0) - 1)
+                kinds[counted] = max(0, int(kinds.get(counted) or 0) - 1)
                 kinds["unserved"] = int(kinds.get("unserved") or 0) + 1
+        if e.get("for_page") in UNSERVED_KINDS:
+            e["for_page"], e["pickable"] = "unserved", "no"
     # but for the gate sweep's lift and sweep orders, the person's there, never pickable (§4.7, TD-1854)
     r["person_orders"] = [{**e, "for_page": "unserved", "pickable": "no"} for e in teamrun.person_pr_orders(r)]
 
 
-LIVE_GATE = re.compile(rf"event \((?:{entryid.LIVE_GATE})\)")  # the gates §4.9b reserves to a live check
-
-
-def _live_gate(b: str) -> bool:
-    """Whether a `Blocked by:` item is one of a live check's own gates, `event (live)`, `event (live-<digits>)`
-    or `event (live-td<digits>)` (§4.9b *A gate's name is never reused*, TD-1452)."""
-    return LIVE_GATE.fullmatch(b) is not None
-
-
 def _repo_list(e: dict[str, Any]) -> str:
-    """Which of `ao repo`'s lists an entry is on (design §4.7's mapping, TD-418): the *pickable* rows
-    are the kind *pickable* and a live check nothing blocks — its `event (live…)` gates lifted, whatever
-    its `live` reading says (§4.9b, TD-1452) — the grinder's pick list; the *design* rows the kind
-    *design*; the *live-check* line a live check whose only blockers are its `event (live…)` gates;
-    anything else, a live check blocked by a decision among it, is on no list ('')."""
-    page = str(e.get("for_page") or "")
+    """Which of `ao repo`'s lists an entry is on (design §4.7, `ledger.classify`, TD-3487): the *pickable* rows are
+    what counts *pickable* or *live check* — the grinder's pick list, a live check there once its gates have lifted
+    — the *design* rows what counts *design*, and the *blocked* rows what nothing but its settling window, its wait
+    or a missing team holds; anything else — an entry the person owns among it — is on no list ('')."""
     if e.get("no_lane"):  # on its own *no lane:* line, never a list (§4.7, TD-1573)
         return ""
-    if page == "live-check":
-        blocks = [str(b) for b in e.get("blocked_by") or []]
-        if e.get("pickable") == "yes" and not blocks:
-            return "pickable"
-        return "live-check" if blocks and all(_live_gate(b) for b in blocks) and not e.get("parts_open") else ""
-    return page if page in ("pickable", "design") else ""
+    counted = str(e.get("counts") or ledger_mod.classify(e)["counts"])
+    if counted in ("pickable", "live-check"):
+        return "pickable"
+    if counted == "design":
+        return "design"
+    return "blocked" if ledger_mod.only_timed(e) else ""
 
 
 def _lifts(r: dict[str, Any]) -> dict[str, list[int]]:
@@ -2977,6 +2968,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
     for r in picked:
         # whether the home serves it, as `--json` carries it (§4.7 `ao repo`, §5 *The seams*, TD-1011)
         r["serve"] = (r.get("seams") or {}).get("serve")
+        _classified(r)
         if seams_mod.unserved(r):
             _unserved_lanes(r)
     if not args.all:
@@ -3117,7 +3109,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
                     said = f"{word} since {e.get('sweep_since') or '?'}: {what}"
                 print(f"  the person's · {e['id']}  {e.get('title') or ''} · {said}")
             lifts = _lifts(r)
-            for kind in ("pickable", "design", "live-check"):
+            for kind in ("pickable", "design", "blocked"):
                 ids = [e for e in (r.get("ledger") or {}).get("entries") or [] if _repo_list(e) == kind]
                 # the pick order is the rank (design §4.4 *The Queue*, §4.8 *Choosing in a free-pick lane*,
                 # TD-769): the reading's `order`, ledgerboard's — cards by key, the person's line else the

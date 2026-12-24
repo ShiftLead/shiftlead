@@ -457,12 +457,20 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
             },
             "ledger": {
                 "entries": [
-                    {"id": "TD-010", "title": "a build", "for_page": "pickable", "priority": "low", "owner": "grinder"},
-                    {"id": "TD-011", "title": "no priority", "for_page": "pickable", "priority": ""},
+                    {
+                        "id": "TD-010",
+                        "title": "a build",
+                        "for_page": "pickable",
+                        "pickable": "yes",
+                        "priority": "low",
+                        "owner": "grinder",
+                    },
+                    {"id": "TD-011", "title": "no priority", "for_page": "pickable", "pickable": "yes", "priority": ""},
                     {
                         "id": "TD-015",
                         "title": "a high feature",
                         "for_page": "pickable",
+                        "pickable": "yes",
                         "priority": "high",
                         "type": "feature",
                     },
@@ -470,11 +478,24 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
                         "id": "TD-012",
                         "title": "a first high",
                         "for_page": "pickable",
+                        "pickable": "yes",
                         "priority": "high",
                         "type": "debt",
                     },
-                    {"id": "TD-013", "title": "a medium", "for_page": "pickable", "priority": "medium"},
-                    {"id": "TD-014", "title": "a second high", "for_page": "pickable", "priority": "high"},
+                    {
+                        "id": "TD-013",
+                        "title": "a medium",
+                        "for_page": "pickable",
+                        "pickable": "yes",
+                        "priority": "medium",
+                    },
+                    {
+                        "id": "TD-014",
+                        "title": "a second high",
+                        "for_page": "pickable",
+                        "pickable": "yes",
+                        "priority": "high",
+                    },
                 ],
                 "by_kind": {"pickable": 1, "design": 0, "for-you": 0, "other": 0},
             },
@@ -551,7 +572,7 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     reading[str(repo)]["work_orders"] = {"orders": [order]}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "6 open entries, 1 decided board line: 2 pickable, 0 design" in out
+    assert "6 open entries, 1 decided board line: 1 pickable, 0 design" in out
     assert "pickable     board:0123abcd  High    board        Keep the backup? · decided keep 2026-10-07" in out
     assert out.index("board:0123abcd") < out.index("pickable     TD-012")
     # a design's answer, routed on the stored order (§6 rule 6 *save a design's answer*, TD-1705): its design's
@@ -576,7 +597,7 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     reading[str(repo)]["pr_orders"] = {"orders": [red], "told": {}}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "6 open entries, 1 decided board line, 1 red PR nobody holds: 3 pickable (t 2 · " in out
+    assert "6 open entries, 1 decided board line, 1 red PR nobody holds: 1 pickable (t " in out
     row = "pickable     pr:1573  High    grinders     Sync dev-cadence · red since 2026-10-12T09:00:00Z: test (3.12)"
     assert row in out and out.index("board:0123abcd") < out.index("pr:1573") < out.index("pickable     TD-012")
     # g2's lane is free-pick: the order is in its lane (§4.9b *No anchor seat*)
@@ -588,7 +609,7 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     reading[str(repo)]["pr_orders"] = {"orders": [sync, red], "told": {}}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "1 decided board line, 1 sync PR to land, 1 red PR nobody holds: 4 pickable" in out
+    assert "1 decided board line, 1 sync PR to land, 1 red PR nobody holds: 1 pickable" in out
     row = "pickable     pr:1728  High    grinders     sync dev-cadence 517a2b5 · sync since 2026-10-14T09:00:00Z: green"
     assert row in out and out.index("pr:1728") < out.index("board:0123abcd") < out.index("pickable     pr:1573")
     assert out.count("pr:1728  High") == 1
@@ -600,7 +621,7 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     reading[str(repo)]["pr_orders"] = {"orders": [sync, red, lift], "told": {}}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "1 sync PR to land, 1 lift PR to take, 1 red PR nobody holds: 5 pickable" in out
+    assert "1 sync PR to land, 1 lift PR to take, 1 red PR nobody holds: 1 pickable" in out
     row = "pickable     pr:1900  Medium  grinders     lift TD-1450 event (live) · lift since 2026-10-15T09:00:00Z"
     assert f"{row}: lifts TD-1450 event (live)" in out and "pr:1900  High" not in out
     # the gate sweep's board PR is a sweep order, counted apart from the red ones (§4.4, §4.7, TD-1854)
@@ -610,7 +631,7 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     reading[str(repo)]["pr_orders"] = {"orders": [sync, red, lift, sweep], "told": {}}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "1 sync PR to land, 1 lift PR to take, 1 sweep PR to take, 1 red PR nobody holds: 6 pickable" in out
+    assert "1 sync PR to land, 1 lift PR to take, 1 sweep PR to take, 1 red PR nobody holds: 1 pickable" in out
     row = "pickable     pr:1951  Medium  grinders     Gate sweep 2026-11-15 · sweep since 2026-11-15T09:00:00Z"
     assert f"{row}: the gate sweep's board items" in out
     # the sweep's record PR, a sweep order in words of its own, counted apart (§4.4, TD-2225)
@@ -620,7 +641,7 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     reading[str(repo)]["pr_orders"] = {"orders": [sync, red, lift, sweep, record], "told": {}}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    counts = "1 lift PR to take, 1 sweep PR to take, 1 record PR to take, 1 red PR nobody holds: 7 pickable"
+    counts = "1 lift PR to take, 1 sweep PR to take, 1 record PR to take, 1 red PR nobody holds: 1 pickable"
     assert counts in out
     row = (
         "pr:1960  Medium  grinders     reviews: record pass 2026-11-16 — 2 records · record since 2026-11-16T09:00:00Z"
@@ -632,7 +653,7 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     reading[str(repo)]["pr_orders"] = {"orders": [sync, red, handed], "told": {}}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "1 sync PR to land, 1 handed PR to take, 1 red PR nobody holds: 5 pickable" in out
+    assert "1 sync PR to land, 1 handed PR to take, 1 red PR nobody holds: 1 pickable" in out
     row = "pr:1970  High    grinders     a fix · handed since 2026-12-12T09:00:00Z: review and merge it"
     assert row in out
 
@@ -640,10 +661,10 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
 def test_ao_repo_marks_a_live_check_and_lists_the_ones_that_wait(repo, monkeypatch, capsys):
     """TD-323 slice 2, TD-1452 (design §4.9b, §4.7): a live check nothing blocks is among the pickable
     lines, marked *live check* with its build's PR, in the pick order, whatever its reading (*not live #n*
-    as words after a rollback); one whose only blockers are its `event (live…)` gates is a `live-check`
-    line with its waiting mark, *not live #n* while the reading says so and *lift #n open* for each open
+    as words after a rollback); one that only waits is a `blocked` line
+    (TD-3487) with its waiting mark, *not live #n* while the reading says so and *lift #n open* for each open
     lift PR (a draft's or a fork's left out); one the person judges (*for you*) is on neither, nor one
-    blocked by a decision alone, which is counted under *live check* and listed nowhere (TD-418)."""
+    blocked by a decision alone, which is listed nowhere (TD-418)."""
     from shiftlead import cli
 
     wait = {"on": "event", "until": "", "name": "live", "why": "The build is live."}
@@ -682,11 +703,12 @@ def test_ao_repo_marks_a_live_check_and_lists_the_ones_that_wait(repo, monkeypat
     assert "pickable     TD-020  High    grinder      live check #1051: check TD-020" in out
     assert out.index("pickable     TD-020") < out.index("pickable     TD-010")
     said = "grinder waits: The build is live.  live check, not live"
-    assert f"live-check   TD-022  High    {said} #7 #8, lift #41 #43 open: check TD-022" in out
-    assert f"live-check   TD-021  Low     {said} (no PR on its Kind: line): check TD-021" in out
-    assert out.index("live-check   TD-022") < out.index("live-check   TD-021") and "TD-023" not in out
+    assert f"blocked      TD-022  High    {said} #7 #8, lift #41 #43 open: check TD-022" in out
+    assert f"blocked      TD-021  Low     {said} (no PR on its Kind: line): check TD-021" in out
+    assert out.index("blocked      TD-022") < out.index("blocked      TD-021") and "TD-023" not in out
     assert "pickable     TD-025  Low     grinder      live check, not live #12: check TD-025" in out
-    assert "TD-024" not in out and "TD-026" not in out, "a decision, or a gate besides its live ones: no list"
+    assert "pickable     TD-024" not in out and "blocked      TD-024" not in out, "a decision: no list"
+    assert "blocked      TD-026" in out, "a date beside its live gate is a wait too (TD-3487)"
     assert "a build" in out and "live check #" not in out.split("TD-010")[1].split("\n")[0]
 
 
@@ -705,9 +727,28 @@ def test_ao_repo_says_an_unserved_repo_first_and_carries_serve(repo, monkeypatch
             "ledger": {
                 "entries": [
                     {"id": "TD-1", "title": "a build", "for_page": "pickable", "pickable": "yes"},
-                    {"id": "TD-2", "title": "a design", "for_page": "design", "pickable": "yes"},
-                    {"id": "TD-3", "title": "a check", "for_page": "live-check", "pickable": "yes", "live": "yes"},
-                    {"id": "TD-4", "title": "for paul", "for_page": "for-you", "pickable": "no"},
+                    {
+                        "id": "TD-2",
+                        "title": "a design",
+                        "for_page": "design",
+                        "pickable": "yes",
+                        "kind": "design-first",
+                    },
+                    {
+                        "id": "TD-3",
+                        "title": "a check",
+                        "for_page": "live-check",
+                        "pickable": "yes",
+                        "live": "yes",
+                        "kind": "live-check",
+                    },
+                    {
+                        "id": "TD-4",
+                        "title": "for paul",
+                        "for_page": "for-you",
+                        "pickable": "no",
+                        "blocked_by": ["decision (paul)"],
+                    },
                 ],
                 "by_kind": {"pickable": 1, "design": 1, "live-check": 1, "for-you": 1},
             },
@@ -777,18 +818,22 @@ def test_ao_repo_says_a_settling_entry_after_its_owner_and_counts_it_not_pickabl
     withholds nothing (TD-1297)."""
     from datetime import UTC, datetime, timedelta
 
+    from sessionorc import ledger
     from shiftlead import cli
 
     now = datetime.now(UTC)
     entries = [
-        {"id": "TD-001", "title": "a build", "for_page": "pickable", "priority": "medium", "owner": "grinder"},
-        {"id": "TD-002", "title": "new", "for_page": "pickable", "priority": "medium", "owner": "grinder",
+        {"id": "TD-001", "title": "a build", "for_page": "pickable", "pickable": "yes",
+         "priority": "medium", "owner": "grinder"},
+        {"id": "TD-002", "title": "new", "for_page": "pickable", "pickable": "yes",
+         "priority": "medium", "owner": "grinder",
          "settling": {"until": (now + timedelta(minutes=7, seconds=30)).isoformat()}},
-        {"id": "TD-003", "title": "held", "for_page": "pickable", "priority": "medium", "owner": "grinder",
+        {"id": "TD-003", "title": "held", "for_page": "pickable", "pickable": "yes",
+         "priority": "medium", "owner": "grinder",
          "held": {"at": (now - timedelta(hours=2, minutes=5)).isoformat()}},
     ]  # fmt: skip
     reading = {str(repo): {"name": "r", "root": str(repo), "prs": {"open": []},
-                           "ledger": {"entries": entries, "by_kind": {"pickable": 3}}}}  # fmt: skip
+                           "ledger": {"entries": entries, "by_kind": ledger.counts(entries)}}}  # fmt: skip
     monkeypatch.setattr(
         cli,
         "call_sync",
@@ -799,7 +844,7 @@ def test_ao_repo_says_a_settling_entry_after_its_owner_and_counts_it_not_pickabl
     out = capsys.readouterr().out
     assert "3 open entries: 2 pickable," in out
     assert "pickable     TD-001  Medium  grinder      a build" in out
-    assert "pickable     TD-002  Medium  grinder settles in 7m  new" in out
+    assert "blocked      TD-002  Medium  grinder settles in 7m  new" in out
     assert "pickable     TD-003  Medium  grinder      held" in out and "held 2h" not in out
 
 
@@ -1034,7 +1079,7 @@ def test_in_lanes_splits_the_repos_count_by_the_teams_lanes():
     entries, records = _oct6()
     got = ledger.in_lanes(entries, records)
     assert got["pickable"] == [] and got["design"] == ["TD-300"] and got["live_check"] == []
-    assert [(r["owner"], r["n"]) for r in got["rest"]] == [("anchor", 20), ("agent-cadence", 4)]
+    assert [(r["owner"], r["n"]) for r in got["rest"]] == [("agent-cadence", 4)]
     # TD-301 waits on its build: *blocked*, in no lane's count, and *design* keeps no rest (TD-418)
     assert "design_first_rest" not in got and got["out_of_work"] == []
     grinders = {"title": "g", "for_page": "pickable", "owner": "grinder", "kind": "build", "pickable": "yes"}
@@ -1108,14 +1153,13 @@ def test_a_red_prs_order_is_every_free_pick_lanes_as_a_board_line_is(repo):
     r = {"ledger": {"entries": []}, "work_orders": {"orders": [board]}, "pr_orders": {"orders": [red], "told": {}}}
     entries = teamrun.lane_entries(r)
     assert [e["id"] for e in entries] == ["board:00aa11bb", "pr:7"]
-    assert teamrun.lane_kinds({**r, "ledger": {"by_kind": {"pickable": 2}}})["pickable"] == 4  # both orders counted
     g = {"id": "g1", "name": "grinder", "team": "t", "repo": str(repo), "lane": ["free-pick"], "state": "idle"}
-    assert teamrun.repo_lanes(entries, repo, [g])["t"]["pickable"] == ["board:00aa11bb", "pr:7"]
+    assert teamrun.repo_lanes(entries, repo, [g])["t"]["orders"] == ["board:00aa11bb", "pr:7"]
     anchor = {"id": "a1", "name": "anchor", "team": "u", "repo": str(repo), "lane": ["anchor"], "state": "closed"}
     got = teamrun.repo_lanes(entries, repo, [g, anchor])
-    assert got["t"]["pickable"] == ["board:00aa11bb", "pr:7"] and got["u"]["pickable"] == []
+    assert got["t"]["orders"] == ["board:00aa11bb", "pr:7"] and got["u"]["orders"] == []
     narrowed = {**g, "lane": ["free-pick", "owner:grinder"]}  # no owner word narrows an order out
-    assert teamrun.repo_lanes(entries, repo, [narrowed])["t"]["pickable"] == ["board:00aa11bb", "pr:7"]
+    assert teamrun.repo_lanes(entries, repo, [narrowed])["t"]["orders"] == ["board:00aa11bb", "pr:7"]
     # a sync PR's order comes before every entry and every other order (TD-684)
     sync = {**red, "id": "pr:8", "sync": True}
     td = {"id": "TD-001", "title": "e", "for_page": "pickable", "pickable": "yes", "priority": "High"}
@@ -1138,7 +1182,9 @@ def test_ao_repo_splits_its_first_line_by_the_teams_lanes_and_names_who_is_out_o
     entries.append(
         {"id": "TD-355", "title": "g", "for_page": "pickable", "owner": "grinder", "kind": "build", "pickable": "yes"}
     )
-    by = {"pickable": 25, "design": 1, "for-you": 1, "other": 0}
+    from sessionorc import ledger
+
+    by = ledger.counts(entries)  # the anchor's twenty count *other*
     reading = {str(repo): {"name": "r", "root": str(repo), "prs": {"open": []},
                            "ledger": {"entries": entries, "by_kind": by}}}  # fmt: skip
     fleet = [{**r, "repo": str(repo)} for r in records]
@@ -1153,7 +1199,7 @@ def test_ao_repo_splits_its_first_line_by_the_teams_lanes_and_names_who_is_out_o
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
     first = out.splitlines()[0]
-    assert "28 open entries: 25 pickable (ao-grind 1 · anchor 20, agent-cadence 4), 1 design (ao-grind 1)," in first
+    assert "28 open entries: 5 pickable (ao-grind 1 · agent-cadence 4), 1 design (ao-grind 1)," in first
     assert "  grinder-ao-1 is out of work with 1 in its lane: TD-355" in out
     assert "  grinder-ao-2 is out of work with 1 in its lane: TD-355" in out
     fleet[0]["progress"] = [{"ref": "TD-355", "status": "claimed"}]
@@ -1549,15 +1595,14 @@ def test_lift_of_and_sweep_of_read_each_head_the_gate_sweep_writes():
     assert not reports.gate_head("lift/TD-1/decision-paul") and not reports.gate_head("sweep/foo")
 
 
-def test_a_live_check_with_an_open_part_or_an_unreserved_live_name_is_on_no_list():
-    """`_repo_list`'s live-check line (#3320, TD-1596): a live check whose only blockers are its reserved
-    `event (live…)` gates is on it, unless an open entry is `Part of:` it; and `event (live-foo)` is no name
-    §4.9b reserves, so a check it gates is on no list."""
+def test_a_live_check_with_an_open_part_is_on_no_list_and_a_waiting_one_is_blocked():
+    """`_repo_list`'s *blocked* rows (TD-3487): a live check nothing but its gates holds is on them, whatever the
+    gate is called, unless an open entry is `Part of:` it."""
     from shiftlead import cli as cli_mod
 
     def e(blocked, parts=()):
-        return {"for_page": "live-check", "pickable": "no", "blocked_by": blocked, "parts_open": list(parts)}
+        return {"kind": "live-check", "pickable": "no", "blocked_by": blocked, "parts_open": list(parts)}
 
-    assert cli_mod._repo_list(e(["event (live)", "event (live-2)", "event (live-td7)"])) == "live-check"
+    assert cli_mod._repo_list(e(["event (live)", "event (live-2)", "event (live-td7)"])) == "blocked"
     assert cli_mod._repo_list(e(["event (live)"], parts=["TD-031"])) == ""
-    assert cli_mod._repo_list(e(["event (live-foo)"])) == ""
+    assert cli_mod._repo_list(e(["event (live-foo)"])) == "blocked"

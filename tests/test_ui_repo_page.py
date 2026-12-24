@@ -287,7 +287,9 @@ def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds
 
     root = str(tmp_path / "samscrape")
     r = {**reading(root), "work_orders": {"orders": [ORDER]}}
-    lists = {x["key"]: x for x in ledger_lists(r, [], {"grind": {"pickable": ["board:1a2b3c4d", "TD-301"]}})}
+    lists = {
+        x["key"]: x for x in ledger_lists(r, [], {"grind": {"orders": ["board:1a2b3c4d"], "pickable": ["TD-301"]}})
+    }
     first = lists["pickable"]["rows"][0]
     assert (first["id"], first["pickable_by"], first["held"]) == ("board:1a2b3c4d", ["grind"], "")
     assert [e["id"] for e in lists["pickable"]["rows"][1:3]] == ["TD-301", "TD-310"]
@@ -298,7 +300,7 @@ def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds
     (order,) = ledger_lists(unread, [], {})[0]["rows"]
     assert order["id"] == "board:1a2b3c4d" and order["pickable_by"] is None
     facet = repo_facet(r, NOW)["ledger"]
-    assert {b["key"]: b["n"] for b in facet["kind"]}["pickable"] == 7
+    assert {b["key"]: b["n"] for b in facet["kind"]}["pickable"] == 6  # a work order is in no kind (TD-3487)
     assert sum(b["n"] for b in facet["priority"]) == 7  # the ledger's own seven, the order not among them
 
     fleet = [rec("g1", root, lane=["free-pick"])]
@@ -307,8 +309,8 @@ def test_a_decided_board_line_is_first_in_pickable_with_its_answer_and_who_holds
     debt = html[html.index('id="debt"') :]
     assert debt.index("board:1a2b3c4d") < debt.index("TD-301")
     assert "decided keep · 2026-10-03" in debt and "pickable by grind" in debt
-    # the lanes line: seven pickable, the order in grind's free-pick lane, the ledger's six by owner
-    assert "7 pickable · 1 in grind&#39;s lanes · grinder 6" in re.findall(r"\d+ pickable · [^<\"]*", html)
+    # the lanes line: six pickable and no work order among them (TD-3487): the ledger's six by owner
+    assert "6 pickable · 0 in grind&#39;s lanes · grinder 6" in re.findall(r"\d+ pickable · [^<\"]*", html)
 
 
 def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_path, monkeypatch):
@@ -320,7 +322,7 @@ def test_a_designs_answer_is_drawn_for_its_designer_from_the_stored_order(tmp_pa
     root = str(tmp_path / "samscrape")
     routed = {**ORDER, "lane": "design-first", "design": "TD-301", "owner": "designer", "for": "ao-d1"}
     r = {**reading(root), "work_orders": {"orders": [routed]}}
-    first = ledger_lists(r, [], {"grind": {"pickable": ["board:1a2b3c4d"]}}, NOW, {"ao-d1": "designer-1"})[0]["rows"][0]
+    first = ledger_lists(r, [], {"grind": {"orders": ["board:1a2b3c4d"]}}, NOW, {"ao-d1": "designer-1"})[0]["rows"][0]
     assert (first["id"], first["pickable_by"], first["for_name"]) == ("board:1a2b3c4d", ["grind"], "designer-1")
     assert ledger_lists(r, [], None, NOW)[0]["rows"][0]["for_name"] == "ao-d1"  # no name known: the address
     assert "for_name" not in ledger_lists({**r, "work_orders": {"orders": [ORDER]}}, [], None, NOW)[0]["rows"][0]
