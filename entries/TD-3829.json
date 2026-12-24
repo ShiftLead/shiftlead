@@ -2,17 +2,17 @@
  "id": "TD-3829",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3829",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3829",
  "pr": 6803,
- "entered_at": "2026-12-24T12:41:34Z",
+ "entered_at": "2026-12-24T12:45:48Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b5fc65f129abf118afe7c38e67cde5fda48496dc",
+   "head": "7268701c38b6685e921adb7291404b5f7b4e236c",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T12:41:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7268701c38b6685e921adb7291404b5f7b4e236c. All in docs/design/4.4b-what-needs-the-person.md unless named. 1. build-changing: a sweep stamp on the default branch leaves a move that cannot be made again. take-board takes Swept: and Swept-deep: off the board's README.md, puts them on the ledger's, and refuses where the ledger has one that says something else. A stamp pushed to main after the move was branched (cadence 3.10 and 4.3: it may go straight to main) conflicts with the move's deletion. The section says to take the default branch's copy, so the board has the new stamp while the ledger keeps the old one. --put-back does not touch it: stamps are neither among the things compared nor among the four preamble lines. The next take-board then refuses, naming both, and the section gives no road on. TD-3868's text to agent-cadence and ledgerboard has the same gap. Say what take-board or --put-back does with a stamp that differs (the newer one wins, or put-back puts stamps back), and add the fixture. 2. build-changing: the \"what is left\" row can refuse a correct move. It fails where an item closed as moved names an entry that stands at the head as at the base. Under the \"asks the entry's own question\" row only what the item alone has goes onto the entry. An item with the entry's Ask and the same answers, and no recommendation, caveats, Due, Scope, Parts, reply or decision (nor context the entry lacks), writes nothing. Neither the section nor ledgerboard's TD-416 says take-board logs a line on each entry it names. TD-3868 asks TD-418 for the refusal, so the session would have a red row with no stated cure. Say take-board writes a Log line on every entry it closes an item onto, or except that case in the row. 3. minor: \"What lands between the check and the merge, a matter of seconds\" does not hold for the moves the section gives to the person to merge (a repo with no board, or preamble lines that differ), where the gap can be hours. Nothing says who runs the check on the merged pull request, so \"is found afterwards\" rests on nobody. Name who runs it (the move's session, after the merge). 4. minor: docs/briefs/techlead-context.md (about line 190) says one kind of PR is to merge with no read at all, the gate sweep's lifts. The section now says the numbering PR passes with no review, whoever opened it, and the primer is not updated.",
+   "by": "ao-shiftlead-first-read-td-3829",
+   "to": "design",
+   "head": "7268701c38b6685e921adb7291404b5f7b4e236c",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3829",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T12:42:37Z",
+    "ended": "2026-12-24T12:45:48Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 898342,
+      "cache_write": 110128,
+      "input": 20,
+      "output": 15097,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6814
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 26534,
+      "cache_read": 1692967,
+      "cache_write": 204074,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.251
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T12:45:48Z"
   }
  ],
  "intent": null,
