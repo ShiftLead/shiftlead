@@ -2,17 +2,18 @@
  "id": "TD-3644",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3644",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3644",
  "pr": 6711,
- "entered_at": "2026-12-24T01:23:11Z",
+ "entered_at": "2026-12-24T01:35:03Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a963bc6a64faa8045e8801d9d869be288f77e298",
+   "head": "62791f7377870fb7f08e384c0931b1d3c6805795",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:23:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 62791f7377. The four findings of the first review are fixed: \u00a74.9c names never in both lists and excepts the lost run, the opening paragraph and the check's words agree, and the unit pick is driven by a test. The six touched test files pass at this head (290), and cadence/precheck is green. 1. minor: docs/design/4.9c-flows.md, the acts' list (about line 1681, *An audit's run is offered again the same way, and at its second loss the audit waits for its next clock*) still states the re-offer with no exception for an audit at never; the definition in *Audits start on a clock* has it, so no builder is misled.",
+   "by": "ao-shiftlead-review-td-3644",
+   "to": "protected-read",
+   "head": "62791f7377870fb7f08e384c0931b1d3c6805795",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3644",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:23:37Z",
+    "ended": "2026-12-24T01:35:03Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 454362,
+      "cache_write": 107079,
+      "input": 12,
+      "output": 4779,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0431
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 8718,
+      "cache_read": 935463,
+      "cache_write": 148494,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5495
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:35:03Z"
   }
  ],
  "intent": null,
