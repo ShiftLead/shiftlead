@@ -777,7 +777,8 @@ class ClaudeCodeAdapter:
         if not resume:
             env[AT_COMPOSER_ENV] = "1"  # every launch lands at the composer: `startup` reads idle (TD-283, TD-339)
         if prof.config_dir:
-            env |= _folder_env(prof.config_dir)
+            env["CLAUDE_CONFIG_DIR"] = str(prof.config_dir)
+            env |= self.home_env(prof.config_dir)  # nothing on the default home, which a profile may still name
         # a metered profile's prompt cache lives an hour (§4.2a, TD-458): the host agent's own key is the
         # person's word and passes for either billing, as the tmux server may carry another environment
         if ttl := os.environ.get(CACHE_TTL_ENV):
@@ -1108,21 +1109,42 @@ class ClaudeCodeAdapter:
 
     def _console_elsewhere(self, folder: Path) -> bool:
         """Whether `folder` records a Console sign-in whose credential it does not hold (TD-3821): prepaid billing, no
-        key in the record and nothing in `.credentials.json`. A launch there has nothing to sign in with. Never the
-        default home, whose credential is rightly in Anthropic's own folder."""
-        if same_home(folder, self.default_home(os.environ)):
+        key a launch there would run on (`_other_key`) and no sign-in in `.credentials.json`. Never the default home,
+        whose credential is rightly in Anthropic's own folder."""
+        if same_home(folder, self.default_home(os.environ)) or self._other_key(folder):
             return False
         try:
-            doc = json.loads(_record(folder).read_text(encoding="utf-8"))
-            prepaid = doc["oauthAccount"]["billingType"] == "prepaid" and not doc.get("primaryApiKey")
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            account = json.loads(_record(folder).read_text(encoding="utf-8"))["oauthAccount"]
+            if account["billingType"] != "prepaid":
+                return False
+        except (OSError, ValueError, KeyError, TypeError):
             return False
         try:
-            return prepaid and not json.loads((folder / ".credentials.json").read_text(encoding="utf-8"))
+            held = json.loads((folder / ".credentials.json").read_text(encoding="utf-8"))
         except FileNotFoundError:
-            return prepaid
+            return True
         except (OSError, ValueError):
             return False
+        return isinstance(held, dict) and not any(v for k, v in held.items() if k != "mcpOAuth")
+
+    def _other_key(self, folder: Path) -> bool:
+        """Whether a launch on `folder` has a key beside a sign-in of its own: `ANTHROPIC_API_KEY` in the host agent's
+        environment, the key a Console sign-in made (`primaryApiKey`), or an `env` key or `apiKeyHelper` in the
+        folder's settings."""
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            return True
+
+        def read(path: Path) -> dict:
+            try:
+                doc = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                return {}
+            return doc if isinstance(doc, dict) else {}
+
+        settings = read(folder / "settings.json")
+        env = settings.get("env")
+        own = isinstance(env, dict) and env.get("ANTHROPIC_API_KEY")
+        return bool(own or settings.get("apiKeyHelper") or read(_record(folder)).get("primaryApiKey"))
 
     def _folder_key(self, profile: Profile | Path) -> bool:
         """Whether the folder's own `settings.json` sets a non-empty `ANTHROPIC_API_KEY` in its `env` — the folder
@@ -1279,22 +1301,10 @@ class ClaudeCodeAdapter:
         return out
 
     def _key_set(self, profile: Profile) -> bool:
-        """Whether a metered profile has something to run on (§4.2a): `ANTHROPIC_API_KEY` in the host agent's
-        environment, a Console sign-in its config dir holds (TD-3821), or an `env` key or `apiKeyHelper` in its
-        config dir's settings."""
-        if os.environ.get("ANTHROPIC_API_KEY") or _console_profile(config_dir(profile)):
-            return True
-        try:
-            if json.loads(global_config_file(profile).read_text(encoding="utf-8")).get("primaryApiKey"):
-                return True  # the sign-in that makes an API key
-        except (OSError, ValueError, AttributeError):
-            pass
-        try:
-            doc = json.loads((config_dir(profile) / "settings.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            return False
-        env = doc.get("env") if isinstance(doc, dict) else None
-        return bool((isinstance(env, dict) and env.get("ANTHROPIC_API_KEY")) or doc.get("apiKeyHelper"))
+        """Whether a metered profile has something to run on (§4.2a): a Console sign-in its config dir holds (TD-3821),
+        or a key (`_other_key`)."""
+        d = config_dir(profile)
+        return bool(_console_profile(d)) or self._other_key(d)
 
     def account_for(self, profile: str) -> str | None:
         """The account a profile runs under (§4.2a, TD-122): the core polls usage once per

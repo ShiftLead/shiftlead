@@ -47,6 +47,10 @@ def test_a_launch_sets_what_the_tools_shell_sets(tmp_path, monkeypatch):
     monkeypatch.setattr(profiles, "get", lambda name: profiles.Profile(name="default"))
     spec = ad.launch(profile="", resume=None, prompt=None, unattended=False, cwd=tmp_path)
     assert "ANTHROPIC_CONFIG_DIR" not in spec.env
+    named = profiles.Profile(name="d", config_dir=Path("~/.claude").expanduser())  # the default home, by its path
+    monkeypatch.setattr(profiles, "get", lambda name: named)
+    spec = ad.launch(profile="d", resume=None, prompt=None, unattended=False, cwd=tmp_path)
+    assert "CLAUDE_CONFIG_DIR" in spec.env and "ANTHROPIC_CONFIG_DIR" not in spec.env
 
 
 def test_one_person_in_two_organizations_is_two_accounts(tmp_path):
@@ -60,6 +64,8 @@ def test_one_person_in_two_organizations_is_two_accounts(tmp_path):
 
 def test_a_console_sign_in_reads_from_its_own_folder(tmp_path):
     ad = ClaudeCodeAdapter()
+    (tmp_path / "new").mkdir()
+    assert ad.credentials_ok(tmp_path / "new") is None  # no sign-in recorded: nothing is missing
     d = _signed(tmp_path / "c", "o-2", "prepaid")
     assert ad.credentials_ok(d) is False  # recorded here, kept elsewhere: a launch has nothing to sign in with
     (d / ".credentials.json").write_text("{}", encoding="utf-8")
@@ -76,12 +82,25 @@ def test_a_console_sign_in_that_made_a_key_is_not_called_missing(tmp_path):
     d = _signed(tmp_path / "f", "o-2", "prepaid")
     (d / ".credentials.json").write_text(json.dumps({"someKey": "sk"}), encoding="utf-8")
     assert ad.credentials_ok(d) is None
+    (d / ".credentials.json").write_text(json.dumps({"mcpOAuth": {"x": {}}}), encoding="utf-8")
+    assert ad.credentials_ok(d) is False  # another service's sign-in is not the login's
     # the default home's Console sign-in is rightly kept in Anthropic's own folder
     home = Path("~/.claude").expanduser()
     home.mkdir(parents=True)
     account = {"accountUuid": "u", "billingType": "prepaid"}
     Path("~/.claude.json").expanduser().write_text(json.dumps({"oauthAccount": account}), encoding="utf-8")
     assert ad.credentials_ok(home) is None
+
+
+def test_a_key_a_launch_would_run_on_is_not_a_missing_sign_in(tmp_path, monkeypatch):
+    ad = ClaudeCodeAdapter()
+    d = _signed(tmp_path / "h", "o-2", "prepaid")
+    assert ad.credentials_ok(d) is False
+    (d / "settings.json").write_text(json.dumps({"apiKeyHelper": "echo k"}), encoding="utf-8")
+    assert ad.credentials_ok(d) is None
+    (d / "settings.json").unlink()
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "from-the-host")
+    assert ad.credentials_ok(d) is None
 
 
 def test_doctor_reads_a_console_sign_in_as_something_to_run_on(tmp_path):
