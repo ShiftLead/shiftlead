@@ -2,17 +2,17 @@
  "id": "TD-3500",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3500",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3500",
  "pr": 6601,
- "entered_at": "2026-12-24T03:04:04Z",
+ "entered_at": "2026-12-24T03:08:08Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "74b2cd482f8fd60a6b340f1adf6c833f11da4980",
+   "head": "2e2530a4b607264be6b13d9c89aa2212ceeed3ed",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -675,6 +675,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T03:04:04Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read PR #6601 at 2e2530a4. Three findings, one build-changing. 1. build-changing: nothing bounds the sorter's opening prompt, and `create` refuses one of 120,000 bytes or more (src/sessionorc/agent.py:2437, ARG_LIMIT in tmux.py:30). \u00a74.9f *The sorting* gives a fill's items \"in its opening prompt\" with every repo's account. Words are capped at 48 KB a fill (more once each @ is written as the three-byte \uff20), but the accounts are capped only per repo (300 titles, each with its id) and not across repos. shiftlead's 300 titles are about 29 KB, so four repos at the cap are about 118 KB before any words; the titles of the ledgers on this machine are about 56 KB today. Past the limit the launch is refused, so no item is ever \"with a session\": no rule of *A fill that ends with no answer* applies, the note stays `new` with no why of its own, and the seat stays due. One builder would cut titles, another would hit the refusal. To fix: give the whole prompt a bound and say what is cut (or put the accounts where the sorter gets them without the one prompt, noting it has no tools), and say what a refused fill does; add the case to TD-3636's Done when. 2. minor: a part sent back by a techlead on a node loses its pictures. There the hand-off carries each file's name, not a path (*A mark becomes a path again*), and `ao entry back` takes along only \"the files whose paths stand in those words\" (*What does not belong comes back*). The same names-only text cannot give the entry the picture's \"path on the home\" that *Pictures outlive their note* says it holds. 3. minor: *The home files the entry itself* writes every `<!--` as `&lt;!--` and says the entry's page shows the words as typed. Inside a code span or a fenced block, which pasted HTML often is, markdown does not decode the entity, so the page shows `&lt;!--` there.",
+   "by": "ao-shiftlead-first-read-td-3500",
+   "to": "design",
+   "head": "2e2530a4b607264be6b13d9c89aa2212ceeed3ed",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3500",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:05:04Z",
+    "ended": "2026-12-24T03:08:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2407353,
+      "cache_write": 144469,
+      "input": 38,
+      "output": 15570,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9744
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 192,
+      "output": 99839,
+      "cache_read": 11250127,
+      "cache_write": 904376,
+      "turns": 95,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.7413
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T03:08:08Z"
   }
  ],
  "intent": null,
