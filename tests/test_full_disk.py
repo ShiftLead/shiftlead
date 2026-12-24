@@ -325,3 +325,32 @@ async def test_no_tmp_pool_where_tmp_shares_a_pools_file_system(agent, level, tm
     await _read(agent, level, 0.02)
     assert [p for p, _path, _r in agent._low_pools()[0]] == ["shared"]
     assert list(_record()["watched"]) == ["shared"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("mounted", [True, False])
+async def test_shared_is_recorded_beside_seats_and_without_a_seat_reading(agent, tmp_path, monkeypatch, mounted):
+    await park_ticks(agent)
+    seat, root = tmp_path / "seat", tmp_path / "root"
+    seat.mkdir()
+    root.mkdir()
+    monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: str(seat)))
+    monkeypatch.setattr(type(agent), "_scratch_root", staticmethod(lambda: str(root)))
+    monkeypatch.setattr(scratch, "same_fs", lambda _a, _b: False)
+    monkeypatch.setattr(scratch, "has_reading", lambda _p: mounted)
+    monkeypatch.setattr(diskbook, "share_free", lambda p, *_a: 0.01 if str(p) == str(root) else 0.5)
+    await agent._full_pass()
+    assert [(s["pool"], s["path"]) for s in _record()["spells"]] == [("shared", str(root))]
+    assert sorted(_record()["watched"]) == (["seats", "shared"] if mounted else ["shared"])
+    assert agent._full_spells == [], "`full` follows the reclaimed pool alone"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("still_watched", [True, False])
+def test_a_spell_open_as_the_reclaimed_pools_name_changes_is_not_logged_again(still_watched):
+    log = _log([0.01], pool="shared")
+    readings = [("seats", "/s", 0.5, _z(T0))]
+    if still_watched:
+        readings.append(("shared", "/p", 0.01, None))
+    log = scratch.step_log(log, readings, _z(T0 + timedelta(minutes=1)))
+    assert [(s["pool"], s["since"], "until" in s) for s in log["spells"]] == [("shared", _z(T0), not still_watched)]

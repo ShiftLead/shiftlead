@@ -1691,7 +1691,8 @@ def step_log(
 ) -> dict[str, Any]:
     """The lasting record after one full reading (§4.6 *A lasting record of full spells*, TD-3854): `{since, watched:
     {pool: since}, spells: [{pool, path, since, until, lowest}]}`, `until` absent while open. `readings` is every pool
-    watched now, `(pool, path, share, opened)`, `opened` the start of the spell `full` holds open for it, else None. A
+    watched now, `(pool, path, share, opened)`, `opened` the start of the spell `full` holds open for it, else None,
+    not taken where the log has that spell open under another pool's name (the reclaimed pool's has changed). A
     spell begins and ends on `step_full`'s lines; one ended `FULL_LOG_KEEP` ago is dropped, one still open on a pool no
     longer watched ends now, and a pool with no reading changes nothing."""
     got = log if isinstance(log, dict) else {}
@@ -1712,6 +1713,8 @@ def step_log(
         watched.setdefault(pool, now)
         spell = next((s for s in spells if s.get("pool") == pool and "until" not in s), None)
         if spell is None:
+            if any(s.get("since") == opened and "until" not in s for s in got.get("spells") or []):
+                opened = None  # `full`'s spell, already logged as another pool's
             if opened is None and share >= PRESSURE_FULL:
                 continue
             spell = {"pool": pool, "path": path, "since": opened or now, "lowest": round(share, 4)}

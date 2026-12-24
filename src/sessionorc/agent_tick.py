@@ -7484,12 +7484,14 @@ class TickMixin:
             log.exception("the pressure pass failed")
 
     def _full_read(self) -> list[tuple[str, str, float | None]]:
-        """One full reading's `(pool, path, share free)`: first the pool the pressure pass reclaims from, then `tmp`
-        where it is watched (§4.6 *A lasting record of full spells*, TD-3854). In a thread."""
+        """One full reading's `(pool, path, share free)`: first the pool the pressure pass reclaims from, then every
+        other pool told about, `shared` beside or without `seats` and `tmp` (§4.6 *A lasting record of full spells*,
+        TD-3854). In a thread."""
         pool, share = self._pressure_read()
-        readings = [("seats" if self._seat_root() else "shared", pool or "", share)]
+        main = "seats" if self._seat_root() else "shared"
+        readings = [(main, pool or "", share)]
         for name, path, _reclaims in self._low_pools()[0]:
-            if name == "tmp":
+            if name != main:
                 readings.append((name, path, diskbook.share_free(path)))
         return readings
 
