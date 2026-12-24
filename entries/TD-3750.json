@@ -2,17 +2,18 @@
  "id": "TD-3750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3750",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
- "entered_at": "2026-12-24T07:24:43Z",
+ "entered_at": "2026-12-24T07:31:17Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "25b5e7eebcf7745123a648e79037111d2e6ec846",
+   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:24:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at d9ae68a3. The work is ready: the design matches the code it cites (board._land, at_done, the pinned merge check's ci row, the three live rulesets), and the home's other merge paths all run the merge check, which asks for the precheck. Four minor findings, none blocking: 1. minor: agent-cadence #159 merged 17:08:43Z and passed 17:15:01Z, 6 min 18 s, not \"seven minutes\" (design 4.9c, synopsis, PR body). 2. minor: docs/synopses/TD-3750.md, \"If the tests cannot pass ... nothing merges in these repos\": your own presses and Queue moves would still merge, since the home writes their status with no tests. 3. minor: docs/design/4.4-host-agent.md (CI that never started, about line 2848) still says that where a base requires checks the row judges only those and cadence/precheck, without the new 6 rule 10 exception for a base that requires the precheck alone. 4. minor: 4.4 \"a status that could not be written stops nothing\" gives the call no bound of its own. A hung gh api under the press's 40 s clock takes all that is left and the press fails; TD-3825 tests only a timeout with time left.",
+   "by": "ao-shiftlead-first-read-td-3750",
+   "to": "second-read",
+   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:25:45Z",
+    "ended": "2026-12-24T07:31:17Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1952411,
+      "cache_write": 142903,
+      "input": 34,
+      "output": 20368,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9706
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 12926,
+      "cache_read": 1329138,
+      "cache_write": 114495,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7202
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T07:31:17Z"
   }
  ],
  "intent": null,
