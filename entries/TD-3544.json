@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3544",
+ "holder": null,
  "branch": "design-td-3544",
  "pr": 6705,
  "entered_at": "2026-12-24T02:37:06Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "053c0452db719b1141686a568f21990b19aea181",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "053c0452db719b1141686a568f21990b19aea181",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:37:06Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked 053c0452 against the code, \u00a74.4a, \u00a74.5b, \u00a74.6 and the live journals: the history's claims hold (UI pid 2344 serving at 13:11:14 with no GET / from 13:08 to 13:13; four failed contractmatch builds, each 'Command failed'), ten checks today, decide/_supervised and diskbook as described. No build-changing finding. Seven minor. New: \u00a74.7's ao connect paragraph (*The ports*) still lists a port's answers as refused, the UI's mark or another process; it omits the not-answered state that \u00a74.5b now stops ao connect on. Still standing from the earlier reads, checked: two dated facts in \u00a74.7, one of them (0.8 to 1 s, 7 ms) not in the history; the behind line does not say whether it gives 'next try at'; \u00a74.5b calls an unanswered port a slow UI while \u00a74.7 never guesses the holder is the UI; a behind node's first re-provisioning in hand still offers ao host rebuild; no full-disk form for an agent or bare start just succeeded; \u00a74.7 keeps the 'never linked' example and ao host status keeps the word.",
+   "by": "ao-shiftlead-fact-check-td-3544",
+   "to": "merge",
+   "head": "053c0452db719b1141686a568f21990b19aea181",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3544",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:38:24Z",
+    "ended": "2026-12-24T02:39:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 573975,
+      "cache_write": 95974,
+      "input": 16,
+      "output": 5876,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5001
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:39:45Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3544": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "053c0452db719b1141686a568f21990b19aea181",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
