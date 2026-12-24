@@ -2,18 +2,19 @@
  "id": "TD-3542",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3542",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3542",
  "pr": 6697,
- "entered_at": "2026-12-24T01:02:58Z",
+ "entered_at": "2026-12-24T01:07:24Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:02:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at aa6cbccaa against src/sessionorc/agent_link.py, containers.py, agent_remote.py, store.py, diskbook.py and the host agent's log of 2026-12-22: 3 minor findings, none blocks. Checked and true: the waits of 6, 12 and 23 s and the 12:32:14 / 12:32:20 times in docs/history/TD-3542.md; observe reads a silent docker as no container; the supervisor's up is host_up whole and installs; the wheel is copied before pip and hosts.yml written after it; an empty build is read as behind (_note_build); the host record is written by rename; 30 GB gives 45; the synopsis holds the shape; no other list in the design names the sibling rows. 1. minor: section 4.4a takes it that a try which fails for want of space shows under 1 GiB free (or a hundredth of the inodes) at one of the 5-second readings, on the one incident's 22 seconds at 0 B. A tool that fails on one large write with more than that free, or a dip between two readings, is an ordinary failure: no stop and no message. Neither Accepted nor the synopsis' What it assumes says so; it is the assumption that section leaves out. 2. minor: the stop is kept by node, but the disk is the home's. A second container node's build is not held by the first node's spell, so it fills the same disk once more and is told on a row of its own. Neither Accepted nor the synopsis says it, and the person would weigh it. 3. minor: where the need is larger than the disk, section 4.4a says it is never met and ao host up is the only way, but the row in section 4.5a still reads 'It is tried again once <need> is free on <place>', which then never happens; the row has no words for that case. The first read's three minor findings stand at this head and are not counted again; I agree its third (which place and unit to keep where both ran out) is minor, since either reading costs at most one more failed try.",
+   "by": "ao-shiftlead-second-read-td-3542",
+   "to": "fact-check",
+   "head": "aa6cbccaaef506593c44b2addfc92e79dad51aa2",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3542",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:03:09Z",
+    "ended": "2026-12-24T01:07:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1137328,
+      "cache_write": 109774,
+      "input": 26,
+      "output": 17095,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6679
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:07:24Z"
   }
  ],
  "intent": null,
