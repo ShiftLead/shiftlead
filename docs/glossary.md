@@ -378,6 +378,7 @@ not mix:
   board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
   sheds its own*, TD-2593; built by TD-2639).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.
+- **kept work** — the commits and changed files a finished session left on no remote, saved by the disk sweep as one file under the home before the session's scratch goes (design §4.6 *An ended run's git work is saved, not kept in place*; *designed, not built*, TD-3856).
 - **full spell** — the time a host's temporary disk is too full for any command to start: from under 5% free until
   10% or more (design §4.6 *A full pool stops every command*, TD-3383, TD-3460). *Not:* a *low*
   pool, which the person is told of earlier, while commands still run.
