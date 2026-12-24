@@ -2,17 +2,17 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3270",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T21:47:53Z",
+ "entered_at": "2026-12-24T21:52:34Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ba77785bc1f7dbf1a2c37c9718c3c9cb3891ecce",
+   "head": "b2eacc37efff0b31ac977c240c43d5ee821f83cb",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -694,6 +694,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T21:47:53Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6812 at b2eacc37e. Three findings, one of them blocking. 1. BUILD-CHANGING. A Docker container node on the same checkout still runs merged repo code on the home. \u00a74.4a \"The home runs none of the repo's code\" says that while a sandbox entry names a checkout, the home starts nothing that a commit can write but the sandbox's image build. A `container:` node over that checkout is not among its roads, and nothing refuses or changes one; contractmatch has one today, on the ~/contractmatch of the cm-box example. Its supervisor, with no container there, builds the image from the checkout's current `.devcontainer` with no person's press (containers.py `up` -> `build_base`, `write_node`), and the node's generated definition keeps `initializeCommand` (DROPPED is mounts, customizations, containerEnv), which `devcontainer up` runs on the home itself, outside any container. \u00a74.4a's own new text says `initializeCommand` reaches the home. That node's sessions also run the merged code in the shared checkout, and from there the road TD-3944 leaves open (a shell on the home) is open to it. The synopsis's \"ShiftLead runs nothing else of that repo's there by itself\" is false in this case. No build (TD-3878, TD-3886, TD-3943) covers it. Say what a container node on such a checkout does (for example `ao host up` of the sandbox refuses beside one, and its supervisor starts and builds nothing, as with a second clone), in \u00a74.4a, the synopsis and TD-3886's Fix and Done when. 2. Minor. A sandbox record that no create reply names (a link drop during a start, or a lost home store) is taken with `unattended` at its default, false. A running agent with prompts off then reads as interactive, so no usage-gate pause, run-until or wrap-up reaches it. \u00a74.4a says only that it \"shows as a session with no team\"; say this too, or take such a record as unattended. 3. Minor. A `secrets:` line's `command` runs on the home. Nothing refuses one with a relative path or a path in the checkout, as the git-settings check does, so `command: ./scripts/token.sh` would run merged code there.",
+   "by": "ao-shiftlead-first-read-td-3270",
+   "to": "design",
+   "head": "b2eacc37efff0b31ac977c240c43d5ee821f83cb",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T21:49:02Z",
+    "ended": "2026-12-24T21:52:34Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1553772,
+      "cache_write": 134515,
+      "input": 28,
+      "output": 14065,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8341
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 214,
+      "output": 115930,
+      "cache_read": 13104163,
+      "cache_write": 755156,
+      "turns": 107,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.4908
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:52:34Z"
   }
  ],
  "intent": null,
