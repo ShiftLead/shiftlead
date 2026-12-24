@@ -9,7 +9,7 @@
  "holder": null,
  "branch": "td3652-tests-audit",
  "pr": 6615,
- "entered_at": "2026-12-24T13:00:57Z",
+ "entered_at": "2026-12-24T13:01:52Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
@@ -17,13 +17,17 @@
  },
  "moves": 4,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "bf86525ea932d32239fe428b8022cf025692f38c",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "bf86525ea932d32239fe428b8022cf025692f38c",
+   "passed": true
   }
  },
  "history": [
@@ -62,7 +66,21 @@
    "to": "protected-read",
    "head": "bf86525ea932d32239fe428b8022cf025692f38c",
    "at": "2026-12-24T13:00:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "bf86525ea932d32239fe428b8022cf025692f38c",
+   "at": "2026-12-24T13:01:52Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "bf86525ea932d32239fe428b8022cf025692f38c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
