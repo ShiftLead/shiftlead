@@ -6,4 +6,4 @@ description: Started only by the person — harvest the process rules sessions s
 # Memory harvest — process rules from memories, to the person's layer
 
 Read [`docs/procedures/memory-harvest.md`](../../../docs/procedures/memory-harvest.md) — in a repo that pins agent-cadence, the file `agent-cadence path procedures/memory-harvest.md` prints — and follow it; the whole procedure lives there,
-where an agent in any tool can run it (TD-093); this file holds no rule of its own. Its first step finds the person's layer clone and stops if it is not fit for the run's commits.
+where an agent in any tool can run it (agent-cadence#TD-093); this file holds no rule of its own. Its first step finds the person's layer clone and stops if it is not fit for the run's commits.
