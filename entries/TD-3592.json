@@ -2,17 +2,18 @@
  "id": "TD-3592",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3592",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3592",
  "pr": 6756,
- "entered_at": "2026-12-24T04:08:32Z",
+ "entered_at": "2026-12-24T04:10:59Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4a653f3fae63f939d35979e9b1b939a327a8570f",
+   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:08:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at daf08e23. The four findings from the first read are fixed. 1 minor, not blocking: \u00a76 'ao at ... now and Start now wait too' and the \u00a74.5a starts note say that where the stop time is in the way of a new start time, the stop time is changed first. For a waiting start under a team stop time that is still ahead, clearing it or setting a later one with ao until does not last: the next tick gives the team's instant back (ahead, and after the past start_at), and ao at is refused again. The road there is ao team until; TD-3810 could say so in the refusal or in \u00a76. A scheduled record behaves this way today too.",
+   "by": "ao-shiftlead-first-read-td-3592",
+   "to": "second-read",
+   "head": "daf08e23feec3cde0a80958ae7d529742dd9ad17",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3592",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:09:14Z",
+    "ended": "2026-12-24T04:10:59Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 473539,
+      "cache_write": 75541,
+      "input": 14,
+      "output": 2708,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3767
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 14176,
+      "cache_read": 1094862,
+      "cache_write": 131185,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.776
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:10:59Z"
   }
  ],
  "intent": null,
