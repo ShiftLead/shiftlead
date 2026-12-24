@@ -5,19 +5,26 @@
  "object": "6615",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6615",
+ "stage": "build",
+ "holder": null,
  "branch": "td3652-tests-audit",
  "pr": 6615,
- "entered_at": "2026-12-24T11:22:14Z",
+ "entered_at": "2026-12-24T12:40:56Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f33b7e1884adcf1b450e4068015d19845cb5ad28",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "f33b7e1884adcf1b450e4068015d19845cb5ad28",
    "at": "2026-12-24T11:22:14Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f33b7e188. One finding, build-changing. 1. build-changing: docs/ledger/TD-3665.md, first finding (tests/test_entryid_one_place.py:34-78). It says design \u00a74.4 *One place knows the form* has the test fail on any other slice for an id in src/. That was the text at 53c55281b, but #6638 (90373ae1c, on main and in this head) corrected it: the test fails on 'any other string that knows the form, or an id's number cut out by [3:] into int() or an f-string', which is what the test does. So the statement is false at this head, and a builder following the entry's Fix and Done when would widen the test past the settled design. What is left, the docstring of src/sessionorc/entryid.py, is already in TD-3707. Drop this finding with ledger.py edit, and retitle the entry to the page paths its other three findings name (app.js:7424, 8591, 9069). The rest holds. Each finding's lines match its text at 53c55281b and its Cause pull request. The changes described as leaving the tests passing were applied together (help.py's seven keys, the CSS and app.js ones included) in a clone of this head and none was caught; the few failures seen were a CPU-timing test and test_queue_card_find_browser under load, which also failed without the changes. Of the unrun lines, only agent_tick.py's node return in _queue_before_repos was reached, once in a full run, and no test names or asserts it, so TD-3655's finding stands.",
+   "by": "ao-shiftlead-review-job-pr-6615",
+   "to": "build",
+   "head": "f33b7e1884adcf1b450e4068015d19845cb5ad28",
+   "at": "2026-12-24T12:40:56Z"
   }
  ],
  "closed_at": null
