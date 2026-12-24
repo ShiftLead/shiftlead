@@ -1834,7 +1834,7 @@ def stuck_onto_boards(
             "stuck": {
                 "id": r["id"],
                 **_stuck_said(r, what),
-                "named": r.get("named") or [],
+                **({"named": r["named"]} if r.get("named") else {}),
                 "work_words": what,
                 "head": said_text(_stuck_head(r.get("at"), r.get("age"), what)),
                 "age": r.get("age") or "",
@@ -1993,7 +1993,8 @@ def stuck_onto_holders(out: dict[str, list[dict[str, Any]]], waiting_on: Callabl
                 said = _stuck_cut(it, first[base])
             else:
                 first[base] = it
-            drawn.append({"id": str(it.get("id") or ""), **said, "named": it.get("named") or []})
+            named = {"named": it["named"]} if it.get("named") else {}
+            drawn.append({"id": str(it.get("id") or ""), **said, **named})
         # a session's pending row is its holder's row where it has one, so every line meets one row
         (pending.get(aid) or holders[aid])["stuck_lines"] = drawn
 
@@ -3990,7 +3991,6 @@ def _parts_words(e: Mapping[str, Any]) -> str:
 
 
 # a state row's words where the record gave none: ShiftLead's own, searched for nothing
-_NO_NEEDS = "it is waiting on a person, and nothing came with it saying what for"
 _NO_STALLED = "no output for a while, and no note"
 _NO_LIMITED = "the profile is at its cap"
 
