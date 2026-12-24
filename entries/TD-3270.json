@@ -2,17 +2,17 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3270",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T13:15:16Z",
+ "entered_at": "2026-12-24T13:20:20Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "548f3bb1de147a5e5255148075588b337c011fe5",
+   "head": "29b230d2a21e5d3fc7ebb3e6406d16486a413f69",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T13:15:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of PR #6812 at 29b230d2. One finding to fix, four minor. 1. build-changing. \u00a74.4a \"The home runs none of the repo's code\" closes worktree setup and start hooks only by refusing the repo's TEAMS a start on the home. Any other unattended session started there is not refused: `ao new -d <that checkout>` by the director or another team's session, a scheduled `ao new --at`, or a session already there when the entry is written. The home would then run `.shiftlead.yml` `worktree_setup:` itself (`ensure_worktree`, src/sessionorc/gitinfo.py, `sh -c`, called from rpc_create), and Claude Code would run the checkout's `.claude/settings.json` hooks, both with the person's rights and both written by a merged commit. That breaks \"the home starts nothing for that repo that a commit to it can write\", and TD-3886 item 5 would build only the team refusal. Fix: say what an unattended create (and a resume or restart) in such a checkout or its worktrees does on the home, most simply refused naming the node, say what a team or session already running there does, and put both in TD-3886's Fix and Done when. 2. minor. Two subscription logins of one service at once, on which \"a person who wants two accounts writes two nodes\" rests, has never been shown (ADR: \"Not tried\"), and Codex's login refresh has not either. The entry's Fix listed both as still to try. Neither is a step of TD-3874's walk, neither is among \u00a74.4a's \"Proved before it is built\", and the synopsis's \"What it assumes\" does not name the first. 3. minor. \u00a74.4a says TD-3270's builds are \"TD-3874 to TD-3880\". The range takes in TD-3876, which is TD-3382's, and leaves out TD-3886. 4. minor. \u00a74.5a is not updated for two controls the design changes: the Settings page's Repos promote `auto` switch (what a sandboxed repo's row draws) and a team's Start, now refused for a team placed on the home. 5. minor. The environment the seam promises does not reach two places as written. A `systemd-run --user` unit takes the user manager's environment (real HOME, DBUS_SESSION_BUS_ADDRESS, SSH_AUTH_SOCK), so the daemon's unit must be said to set it whole. And the secret command gets back HOME alone, so a gh or Doppler sign-in kept in the keyring or under XDG_CONFIG_HOME would not be found, against \"so Doppler or gh finds its sign-in\".",
+   "by": "ao-shiftlead-first-read-td-3270",
+   "to": "design",
+   "head": "29b230d2a21e5d3fc7ebb3e6406d16486a413f69",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T13:16:21Z",
+    "ended": "2026-12-24T13:20:20Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1659045,
+      "cache_write": 136897,
+      "input": 32,
+      "output": 16112,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8747
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 18999,
+      "cache_read": 2081777,
+      "cache_write": 145822,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9815
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T13:20:20Z"
   }
  ],
  "intent": null,
