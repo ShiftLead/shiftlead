@@ -41,7 +41,14 @@ reported 4,351.
 
 **What the tool's exit says**, run with `--baselinemode=lock` and no `--outputjson`: 0 when the errors are the recorded ones, moved
 lines included; 1 on a new one; 3 when a recorded one is gone, or the config holds a name it does not know. In `auto` it
-takes the gone ones out of the record and never adds one. A file that was renamed or split loses its record, since the
+takes the gone ones out of the record and never adds one, and writes nothing while a new error stands. `--writebaseline` records
+what stands, and exits 1 the time it does. An error cured and another of the same rule at the same columns of the same file
+passes as the recorded one. A file that was renamed or split loses its record, since the
 record is by file.
+
+**What a comment can silence**, tried on a wrong argument in a small file. By default a `# type: ignore[...]` passes it whatever the
+brackets name, and one on the first line passes the whole file; with `enableTypeIgnoreComments` false neither does. A
+`# pyright: ignore` with no rule, or with another rule than the error's, fails. `# pyright: reportArgumentType=false` passes that rule in
+the whole file, whatever the config says.
 
 **The install** is 275 MB, 202 of them its own copy of Node.
