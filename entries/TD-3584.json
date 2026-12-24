@@ -2,17 +2,18 @@
  "id": "TD-3584",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3584",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3584",
  "pr": 6753,
- "entered_at": "2026-12-24T03:54:40Z",
+ "entered_at": "2026-12-24T03:57:23Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "16750e7b6cb407b0733c3b45b13d23ea37056cea",
+   "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T03:54:40Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "All 3 findings are minor. (1) docs/synopses/TD-3584.md says the stalled card's 'still running' line sits under the time the session went idle. That time is quiet_since = rest_from (agent_common.idle_from), which for a shell past SHELL_WAIT is shells_at, about two hours after the session went idle. (2) design 4.5, card anatomy row 2, still calls its clock 'the one clock on a card', though the shell mark adds a second ticking age on the card; neither it nor the 'second state age' paragraph names the exception. (3) On a full card the mark shares the caption line, and neither the design nor TD-3809 says which gives way when the caption and the mark do not fit at 300 px (the compact card's rule is stated).",
+   "by": "ao-shiftlead-first-read-td-3584",
+   "to": "second-read",
+   "head": "37e172f5cd5cf2dcd4f4c70724d96ebca4eae334",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3584",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:54:55Z",
+    "ended": "2026-12-24T03:57:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1040226,
+      "cache_write": 132702,
+      "input": 22,
+      "output": 12625,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7611
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 14869,
+      "cache_read": 2051507,
+      "cache_write": 142110,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9224
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T03:57:23Z"
   }
  ],
  "intent": null,
