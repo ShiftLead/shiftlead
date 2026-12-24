@@ -199,6 +199,7 @@ def test_an_unserved_repos_numbers_add_up_to_its_open_entries():
         ("TD-004", {"Kind": "build"}),
         ("TD-005", {"Kind": "design-first"}),
         ("TD-006", {"Kind": "live-check"}),
+        ("TD-007", {"Owner": "anchor", "Kind": "build"}),
     ]
     got = settle.mark_waits(ledger.entries(_text(rows), today=NOW.date()), NOW)
     got[3]["needs_team"] = {"why": "untagged"}
@@ -207,10 +208,11 @@ def test_an_unserved_repos_numbers_add_up_to_its_open_entries():
     cli._unserved_lanes(r)
     by_kind = r["ledger"]["by_kind"]
     assert sum(by_kind.values()) == len(got)
-    assert (by_kind["unserved"], by_kind["for-you"], by_kind["blocked"]) == (3, 1, 2)
+    assert (by_kind["unserved"], by_kind["for-you"], by_kind["blocked"], by_kind["other"]) == (3, 1, 2, 1)
+    assert [f.split(" — ")[0] for f in ledger.flags(got)] == ["TD-007: Owner: anchor is retired"]
     assert not any(by_kind[k] for k in TAKEN)
-    assert [e["counts"] for e in got] == ["unserved", "for-you", "blocked", "blocked", "unserved", "unserved"]
-    assert [cli._repo_list(e) for e in got] == ["", "", "blocked", "blocked", "", ""]
+    assert [e["counts"] for e in got] == ["unserved", "for-you", "blocked", "blocked", "unserved", "unserved", "other"]
+    assert [cli._repo_list(e) for e in got] == ["", "", "blocked", "blocked", "", "", ""]
 
 
 def test_ao_repos_rows_follow_the_count():

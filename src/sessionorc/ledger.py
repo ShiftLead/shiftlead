@@ -470,8 +470,9 @@ def counts(entries: list[dict[str, Any]]) -> dict[str, int]:
 def flags(entries: list[dict[str, Any]]) -> list[str]:
     """This reader's flag on each entry counted *other* or *evaluation* (§4.4 *Repo facts*, TD-418, §4.9b *No
     anchor seat*, TD-757), its `why`, so an unknown `Kind:` is named with its word: the Repo page's *other* list and
-    `ao repo` say it, and the bar still draws the entry."""
-    got = [(e["id"], classify(e)) for e in entries]
+    `ao repo` say it, and the bar still draws the entry. The `counts` and `why` stamped on a reading's entry are read
+    where there are any, since an unserved repo's entries are stamped after them (§4.7)."""
+    got = [(e["id"], e if "counts" in e and "why" in e else classify(e)) for e in entries]
     return [f"{i}: {c['why']}" for kind in ("other", "evaluation") for i, c in got if c["counts"] == kind]
 
 

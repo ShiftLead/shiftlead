@@ -344,7 +344,7 @@ def repo_facet(
             "error": led.get("error") or "",
             "history_error": led.get("history_error") or "",
             "priority": _bars(led.get("by_priority") or {}, PRIORITY_BARS),
-            # a decided board line counts *pickable* (TD-384), never in the priorities above
+            # a work order, a decided board line among them, is in no kind's count (§4.4, TD-3487)
             "kind": _bars(led.get("by_kind") or {}, ledger.KIND_LABELS),
             # each segment's own hover where the lanes line gives none: *no lane*'s, the marks with their whys
             "kind_titles": {**held_titles(led), "no-lane": no_lane_title(led)},
