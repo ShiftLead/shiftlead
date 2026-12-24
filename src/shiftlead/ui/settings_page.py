@@ -1367,6 +1367,11 @@ def you(person: Mapping[str, Any] | None) -> dict[str, Any]:
     except ValueError:
         fl = {}
     term = person.get("terminal") if isinstance(person.get("terminal"), dict) else {}
+    # **undo an answer for** (§4.5a, TD-3496)
+    try:
+        undo = settings_mod.parse_answer_undo(person.get("answer_undo"))
+    except ValueError:
+        undo = settings_mod.ANSWER_UNDO_DEFAULT
     lo, hi = settings_mod.TERMINAL_SIZE
     attach = person.get("attach") if isinstance(person.get("attach"), dict) else {}
     # **board items shown** (§4.5a, TD-220 slice 4): the pick of four and its two numbers, 10 and 7 until typed
@@ -1392,6 +1397,8 @@ def you(person: Mapping[str, Any] | None) -> dict[str, Any]:
         "label": label,
         "url": url,
         "file": file,
+        "answer_undo": undo,
+        "answer_undo_bounds": settings_mod.ANSWER_UNDO,
         "folder_first": fl.get("folder_first", True),
         "wait": fl.get("wait", 1),
         "wait_bounds": settings_mod.FILE_LINK_WAIT,

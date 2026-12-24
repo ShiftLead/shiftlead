@@ -35,7 +35,7 @@
 </head>
 {#- design goal 12, §5 `person.terminal` (TD-148): the person's face and size, for every terminal this page opens -#}
 {%- set pt = person_terminal() %}
-<body data-host="{{ host }}"{% if pt.size %} data-term-size="{{ pt.size }}"{% endif %}{% if pt.face %} data-term-face="{{ pt.face }}"{% endif %}{% if popped %} class="popped"{% endif %}>
+<body data-host="{{ host }}"{% if pt.size %} data-term-size="{{ pt.size }}"{% endif %}{% if pt.face %} data-term-face="{{ pt.face }}"{% endif %}{% if popped %} class="popped"{% endif %} data-undo="{{ answer_undo() }}">
 {# design §4.5a **Pop out** (TD-046): a popped-out Focus is the session and nothing else — no top bar #}
 {% if not popped %}<div class="topbar">
   <a class="wordmark" href="/">Shift<b>Lead</b></a>

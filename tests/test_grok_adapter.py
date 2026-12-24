@@ -114,7 +114,7 @@ def test_the_home_the_credentials_and_the_machines_note(home, tmp_path):
     gk = profiles.get("gk")
     assert a.credentials_ok(gk) is None and a.credentials_ok(dataclasses.replace(gk, config_dir=None)) is None
     (home / "g").mkdir()
-    (home / "g" / "auth.json").write_text("{}")
+    (home / "g" / "auth.json").write_text('{"issuer::client": {"user_id": "u"}}')
     assert a.credentials_ok(gk) is True
     assert a.setup_note() == {"key": None}  # the binary is there
     note = GrokAdapter(binary=str(tmp_path / "nowhere" / "grok")).setup_note()
@@ -171,7 +171,7 @@ def test_doctor_reads_each_grok_profiles_home_its_sign_in_and_a_key_in_the_envir
     (got,) = doctor.profiles([{"adapter": "grok", **gk}])[:1]
     assert f"`{gk['login']}`" in got["text"]  # the cure in the adapter's own words
     (home / "g").mkdir()
-    (home / "g" / "auth.json").write_text("{}")
+    (home / "g" / "auth.json").write_text('{"issuer::client": {"user_id": "u"}}')
     monkeypatch.setenv("XAI_API_KEY", "k")
     (gk,) = [r for r in a.doctor_profiles() if r["profile"] == "gk"]
     assert gk["credentials"] is True and "XAI_API_KEY" in gk["note"] and "clears" in gk["note"]

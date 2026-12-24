@@ -26,6 +26,7 @@ from fastapi import HTTPException, Request
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
+from sessionorc import board as board_mod
 from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
@@ -1622,6 +1623,52 @@ def paths_ctx(e: dict[str, Any]) -> str:
 templates.env.globals["editor_link"] = editor_link
 templates.env.globals["paths_ctx"] = paths_ctx  # every row's `data-paths-ctx` (§4.6, TD-1108)
 templates.env.globals["editor_file_link"] = editor_file_link  # every file button (§4.6, §4.5a; TD-689)
+templates.env.globals["answer_undo"] = uiconf.answer_undo
+
+
+def answer_said(how: str = "", e: Any = None, answer: Any = "", index: int | None = None, lift: bool = False) -> str:
+    """What becomes of an answer once it is sent (§4.5 screen 12 *After an answer*, **Sent**; TD-3496): the sentence
+    each answer's button carries (`data-said`), so the page at the send and the reading after it say the same."""
+    if how == "done":
+        return "It is closed."
+    if str(answer or "").strip() == "Archive the entry":
+        return "The home archives it."
+    e = e or {}
+    if how == "ledger" and not lift and e.get("why") != "yours" and not (e.get("gate_pair") and index == 0):
+        return "It stays waiting."
+    return "A session picks this up next."
+
+
+def read_answer(ans: Mapping[str, Any], e: Mapping[str, Any]) -> tuple[str, str]:
+    """The reading's press line for an answer given (§4.5 screen 12 *After an answer*, TD-3496): `(words, said)`,
+    chosen by the answer and the road it took, so it reads as the send did. A board answer took the ledger's road
+    where the line is the one written for the entry's answer (`ans.road`), else the board's; any other, mail's. The
+    words are the control's, as the send drew them, not the fixed text a press stored: **Not clear**, **Done: …**,
+    **Back to design: …**. A mail question's typed words are quoted as typed, and **Go with it** by its name."""
+    if ans.get("typed"):
+        return str(ans["typed"]), answer_said()
+    if ans.get("go_with_it"):
+        return "Go with it", answer_said()
+    given = str(ans.get("given") or "")
+    road = str(ans.get("road") or "board") if ans.get("kind") == "board" else ""
+    offered = [str(a) for a in e.get("answers") or ()]
+    # an offered answer is drawn capitalised, as its button was; words typed for an entry are as typed
+    typed = road == "ledger" and given not in offered and given != "done"
+    words = given if typed else cap_first(given)
+    if given in (board_mod.NOT_CLEAR, board_mod.LEDGER_NOT_CLEAR) and given not in offered:
+        words = "Not clear"
+    elif road == "ledger" and given not in offered:
+        if given == "done":  # **Done**
+            return words, answer_said("done")
+        if given.startswith("done — "):  # **Done…**
+            return f"Done: {given.removeprefix('done — ')}", answer_said("done")
+        if given.startswith("back to design — "):  # **Back to design…**
+            return f"Back to design: {given.removeprefix('back to design — ')}", answer_said()
+    return words, answer_said(road, e, given, offered.index(given) if given in offered else None)
+
+
+templates.env.globals["answer_said"] = answer_said
+templates.env.globals["read_answer"] = read_answer
 templates.env.globals["person_terminal"] = uiconf.terminal  # every page hands it to its terminals (goal 12)
 
 

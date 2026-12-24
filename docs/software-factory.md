@@ -32,7 +32,7 @@ design](design.md) differ, the design is right.
 | Inspection | Independent review, by another session or (on the simplest flow) a fresh subagent, then the repo's merge gate (the checks a pull request must pass) | [§4.9c](design/4.9c-flows.md) |
 | Rework limit | A limit on how often work may be sent back before it comes to you | [§4.9c](design/4.9c-flows.md) |
 | Process audit | On the fullest built-in flow, docs and tests audits that start after a number of merges | [§4.9c](design/4.9c-flows.md) |
-| Capacity | Start and stop times, and a usage reserve that pauses unattended work before an account's limit (Claude Code only so far: ShiftLead cannot yet read Gemini CLI's or Grok Build's usage) | [§6](design/6-policies.md) |
+| Capacity | Start and stop times, and a usage reserve that pauses unattended work before an account's limit (Claude Code's and Grok Build's usage is read; ShiftLead cannot yet read Gemini CLI's) | [§6](design/6-policies.md) |
 | Shipping | ShiftLead merges a flow's work. Where a repo says how to deploy, you press **Promote** or turn on automatic promotion; where it also names a smoke test, a failure puts the old copy back | [§6](design/6-policies.md) |
 | Calling the supervisor | `needs-you`, the Inbox and the Queue | [§4.5](design/4.5-ui.md) |
 

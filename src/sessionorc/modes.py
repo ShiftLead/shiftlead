@@ -221,9 +221,14 @@ HOME_ONLY = frozenset(
         "stage_nudge",
     }
 )
+# What a node serves of its own and asks the home for the rest (§4.4 *A press is an operation*, TD-3496): `ops` by ids
+# the node does not hold, which are the presses it forwarded (`agent_remote._node_ops`). Served offline for the ids it
+# holds, so it is no part of `offline_refusal`
+ASKED_HOME = frozenset({"ops"})
 # What the home serves to a call a node forwards (§4.4a *A node forwards; the home answers*, TD-2581): an allow list,
 # so a method added later is refused over the link until it is listed here. It is exactly what `offline_refusal` refuses
-# to someone at a node, which the node forwards while its link is up, and every `wait` (`BLOCKING`), less `HOME_ONLY`;
+# to someone at a node, which the node forwards while its link is up, every `wait` (`BLOCKING`) and `ASKED_HOME`, less
+# `HOME_ONLY`;
 # `tests/test_modes.py` reads the list against the methods. What is not here a node serves itself (its reads, `seen`,
 # `hook`, a person's act on its own sessions) or never sends, so one forwarded anyway is refused at the home: it
 # would read the home's records, or act on them, through a door the design does not open.
@@ -264,6 +269,8 @@ FORWARDED = frozenset(
         "team_show",
         "builtins_show",
         "wait",
+        # a forwarded press asked after (`ASKED_HOME`)
+        "ops",
         # home-owned edits (`witness_press` is `HOME_ONLY`)
         "set_controllers",
         "set_grants",

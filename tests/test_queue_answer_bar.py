@@ -13,10 +13,11 @@ import pytest
 from conftest import plain_ages
 from test_queue_board_item import rows as board_world
 from test_queue_item_shape import card, inbox
-from test_ui_answered_hold import _ask, _pressed, _render, _repos, _rows
+from test_ui_answered_hold import NOW, _ask, _pressed, _render, _repos, _rows
 from test_ui_inbox import entry
 from test_ui_queue_cards import _fold_world
 
+from sessionorc import board as board_mod
 from shiftlead.ui.app import ledger_for_you
 
 START = {"repo": "r", "ref": "TD-1", "card": "r#TD-1", "item": "m-1"}
@@ -228,7 +229,7 @@ def test_an_answered_item_draws_lift_answer_and_start_session_then_open(tmp_path
     assert 'data-name="designer"' in ans
     assert 'data-msg="ledger:' in html.split("<button")[0], "the row's own key, where AO.pressErrs keeps a refusal"
     # the press line is its only status sentence: the heading names no state
-    assert press(html) == ("qp-idle: You answered “Yes” in designer's ask, 30m ago — the hold goes when its PR merges.")
+    assert press(html) == ("qp-idle: You answered: <strong>Yes</strong>. A session picks this up next.")
     assert "answered — waiting on" not in html and 'class="row gap wrap mfoot"' not in html
     bare_heading(html)
     # an `Owner: paul` entry: its Done answers it, so no Lift the hold (TD-1829)
@@ -279,7 +280,7 @@ def test_a_handed_item_and_an_applying_item(tmp_path):
     bare_heading(html)
     applying = _render(_pressed(tmp_path), mode="card", home="queue")
     assert slots(applying) == [RIGHT, "Open"], "Open alone"
-    assert press(applying) == "qp-idle: Answered — applying: you answered &ldquo;Yes&rdquo; — landing on r's board."
+    assert press(applying) == "qp-idle: You answered: <strong>Yes</strong>. Being written."
     bare_heading(applying)
 
 
@@ -353,3 +354,82 @@ def test_a_mail_row_names_its_operations_target(draw):
     e = entry("m-9", "ask", text="Which?", answers=["a", "b"])
     head = re.search(r'<div class="mailrow"[^>]*>', draw(e)).group(0)
     assert 'data-msg="m-9"' in head and 'data-target="mail:m-9"' in head
+
+
+# ── the press line at the send and at the reading (§4.5 screen 12 *After an answer*, TD-3496) ──
+
+
+def _said(html: str) -> dict[str, str]:
+    """Each control's words to the sentence it carries for the send (`data-said`; ANSWER_SAID's where none)."""
+    out = {}
+    for tag, label in re.findall(r"<button\b([^>]*)>(?:<span class=\"alabel\">)?([^<]*)", html):
+        m = re.search(r'data-said="([^"]*)"', tag)
+        out[label.strip()] = m.group(1) if m else "A session picks this up next."
+    return out
+
+
+def test_the_press_line_reads_as_the_send_did_by_the_road_the_answer_took(tmp_path, monkeypatch):
+    for sub in ("b", "l"):
+        (tmp_path / sub).mkdir()
+    _, line = board_world(tmp_path / "b", monkeypatch)
+    entry_row = _ledger(tmp_path / "l", monkeypatch)
+    (held,) = _rows(_repos(tmp_path, "r"), [_ask()])
+
+    def read(road, given, row):
+        answered = {**held["answered"], "kind": "board", "mid": "", "given": given, "road": road,
+                    "board": {"key": "k", "open": True, "to": []}}  # fmt: skip
+        shown = {**held, "answers": row["answers"], "why": row.get("why", "decision"), "answered": answered}
+        return press(_render(shown, mode="card", home="queue"))
+
+    board = _said(card(line, "decide"))
+    for given, label in (("alpha", "Alpha"), ("beta", "Beta")):
+        assert read("board", given, {**line, "why": "decision"}) == (
+            f"qp-idle: You answered: <strong>{label}</strong>. {board[label]}"
+        )
+    for why in ("decision", "yours"):
+        row = {**entry_row, "why": why}
+        ledger = _said(card(row, "decide"))
+        for given, label in (("now", "Now"), ("later", "Later")):
+            assert read("ledger", given, row) == f"qp-idle: You answered: <strong>{label}</strong>. {ledger[label]}"
+        # words typed in its **Answer…**
+        assert read("ledger", "wait a day", row).endswith(f"<strong>wait a day</strong>. {ledger['Answer…']}")
+    assert read("ledger", "now", {**entry_row, "why": "decision"}).endswith("It stays waiting.")
+    assert read("board", "now", {**entry_row, "why": "decision"}).endswith("A session picks this up next.")
+    # **Done** and **Done…** close it; **Back to design…** carries no sentence of its own, so the send said the default
+    assert read("ledger", "done", entry_row).endswith("<strong>Done</strong>. It is closed.")
+    assert read("ledger", "done — shipped", entry_row) == (
+        "qp-idle: You answered: <strong>Done: shipped</strong>. It is closed."
+    )
+    assert read("ledger", "back to design — too big", entry_row) == (
+        "qp-idle: You answered: <strong>Back to design: too big</strong>. A session picks this up next."
+    )
+    # **Not clear** stores a fixed sentence, and both readings name the control
+    for road, stored in (("board", board_mod.NOT_CLEAR), ("ledger", board_mod.LEDGER_NOT_CLEAR)):
+        assert read(road, stored, {**entry_row, "why": "yours"}) == (
+            "qp-idle: You answered: <strong>Not clear</strong>. A session picks this up next."
+        )
+    # an answer the home archives the entry on, by either road
+    for road in ("board", "ledger"):
+        row = {**entry_row, "answers": ["Archive the entry", "Keep it"]}
+        assert read(road, "Archive the entry", row).endswith("The home archives it.")
+
+
+@pytest.mark.parametrize(
+    "kw, words",
+    [
+        ({"answer_words": "take the short way"}, "take the short way"),  # typed, as typed
+        ({"closed_reason": "go_with_it"}, "Go with it"),
+    ],
+)
+def test_typed_words_and_go_with_it_read_at_the_reading_as_at_the_send(tmp_path, kw, words):
+    """TD-3496: a mail question answered by neither picked answer. The send's half, the same literal line, is
+    test_held_answers_browser's."""
+    from shiftlead.ui.inbox import _owing
+
+    question = _ask(**kw)
+    question.pop("answer_given"), question.pop("answer_how")
+    _owing(question, None, NOW)  # as the page's read stamps it
+    (held,) = _rows(_repos(tmp_path, "r"), [question])
+    assert press(_render(held, mode="card", home="queue")) == (
+        f"qp-idle: You answered: <strong>{words}</strong>. A session picks this up next."
+    )

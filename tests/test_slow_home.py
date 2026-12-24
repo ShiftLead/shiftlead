@@ -130,7 +130,9 @@ CASES: dict[str, Case] = {
 @pytest.mark.unit
 def test_every_operation_kind_has_a_case():
     """A kind the home runs as an operation (`PRESS_RPCS`) and no case here holds is a press nothing keeps quick."""
-    assert set(CASES) == set(agent_ops.PRESS_RPCS), (
+    # a **Not clear** is a press so that it is carried out once (§4.4 *A press sent twice*, TD-3496); it opens no
+    # operation, as a mail question's answer opens none, so it has no write to hold (`test_presses.py` holds it)
+    assert set(CASES) == set(agent_ops.PRESS_RPCS) - {"inbox_not_clear"}, (
         "each kind in agent_ops.PRESS_RPCS needs a case in CASES, held at the slow home (design §4.5 *How it is known*)"
     )
 
