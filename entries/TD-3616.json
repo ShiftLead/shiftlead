@@ -2,16 +2,17 @@
  "id": "TD-3616",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3616",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3616",
  "pr": 6644,
- "entered_at": "2026-12-24T08:53:21Z",
+ "entered_at": "2026-12-24T08:58:41Z",
  "counts": {
-  "build:work-pushed": 5
+  "build:work-pushed": 5,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5b0d9e58126c1de4f57d8e2ad3fc69017ea2944b",
+   "head": "3f371f21167e9cf7e94a8e3a14448195f085abf9",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -646,6 +647,81 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:53:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3f371f21167e9cf7e94a8e3a14448195f085abf9. The split is clean, all ten shipped prices match Google's pricing and deprecations pages as I read them today (2.5 Pro, 2.5 Flash and 3.5 Flash at the models they are routed to), the Settings card draws a row with no cache_write as shipped, the precheck is green, and the Gemini transcript, conformance, seats, spend-page and tools-tree tests pass here (266 passed, 14 skipped). One change wanted, a small one, and one minor. 1. (build-changing) `gemini-3-pro-preview` has no weight, so the Done when (\"every model the adapter's families name has a weight\") is not met, and design \u00a75's \"a key per model id its families stand for\" is false. `model_family(\"gemini-3-pro-preview\")` is `pro`, and `figure_of` on it gives `(None, False)`: unweighed. Gemini CLI 0.66.0 names it as PREVIEW_GEMINI_MODEL (chunk-HJ5KJXNZ.js), and `resolveModel` returns it for the `pro` alias and `auto-gemini-3` wherever `useGemini3_1` is false; `getGemini31LaunchedSync` is true outright only for the gemini-api-key, vertex-ai and gateway sign-ins, so a Google-login session with preview access and without Google's launch flag asks for it. A profile pinned to it meets the same gap under a key where the pin is recorded as given. Google still serves the name: its changelog of 2026-03-09 says it \"now points to gemini-3.1-pro-preview\". So it passes the test's own rule (named by 0.66.0, still served or routed) and was left out of FAMILY_MODELS, which is why the test is green. Fix: a row `gemini-3-pro` at 3.1 Pro's price (input 2, output 12, cache_read 0.2) in `seats.WEIGHTS` and \u00a75, the id in FAMILY_MODELS[\"pro\"], and 3 Pro -> 3.1 Pro added to \u00a75's and the history's lists of routed models (and to \u00a75's note that the rate past 200k reads low). 2. (minor) The comment over FAMILY_MODELS says its ids are \"those Gemini CLI 0.66.0 names and Google still serves or routes\", but the core bundle I searched (chunk-HJ5KJXNZ.js) and a search of the whole installed 0.66.0 bundle hold no `gemini-3.6-flash`. If the wider rule is meant (what Google serves or routes), `gemini-3.7-flash` belongs too: Google's deprecations page says it routes to 3.8 Flash, `model_family` says `flash`, and it has no weight; TD-3742's list of prices that move together would then gain it. Say which rule the list follows and make it hold.",
+   "by": "ao-shiftlead-review-td-3616",
+   "to": "build",
+   "head": "3f371f21167e9cf7e94a8e3a14448195f085abf9",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3616",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:54:12Z",
+    "ended": "2026-12-24T08:58:41Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 11492,
+      "cache_write": 58052,
+      "input": 6,
+      "output": 9559,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0165
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 306610,
+      "cache_write": 89288,
+      "input": 10,
+      "output": 3879,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8533
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 12,
+      "output": 11286,
+      "cache_read": 23009,
+      "cache_write": 87630,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0234
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 86,
+      "output": 41346,
+      "cache_read": 4177999,
+      "cache_write": 485731,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.5487
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:58:41Z"
   }
  ],
  "intent": null,
