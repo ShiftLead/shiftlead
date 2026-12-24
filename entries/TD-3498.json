@@ -2,18 +2,19 @@
  "id": "TD-3498",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3498",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
- "entered_at": "2026-12-24T01:32:00Z",
+ "entered_at": "2026-12-24T01:35:48Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "e908e72de67eb426eb6340847e52147ee2064e91",
+   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -673,6 +674,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:32:00Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at a9c9eff76 (design only, no code). The design, its two builds (TD-3760, TD-3761), the \u00a74.5a rows and the synopsis agree with each other and with the code: the card page hides the holder's pill on every row and an item's foot on the card and the page (app.css), the block, Under way and row wordings in the two tables are the ones ticket.py and queue_row.html draw, every function the builds name exists, and the find box's present placeholder and label are as quoted. The synopsis is in shape (40 non-blank lines, 120 columns, five sections) and says nothing the design does not. 1 finding, minor: the branch conflicts with main (#6716) in docs/ledger/TD-2429.md and docs/synopses/TD-2418.md, so it cannot merge until rebased. On the rebase TD-2429 takes main's copy with its new Log line and reads Blocked by TD-2428, TD-3760 through the helper, and TD-2418's synopsis takes main's rewrite, which already says the search waits on this design, so this PR's hunk there is dropped. Main's other changes to 4.5-ui.md and 4.5a-controls.md merge cleanly and touch nothing this design says.",
+   "by": "ao-shiftlead-second-read-td-3498",
+   "to": "fact-check",
+   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:32:45Z",
+    "ended": "2026-12-24T01:35:48Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1545803,
+      "cache_write": 117357,
+      "input": 32,
+      "output": 10215,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5957
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 52,
+      "output": 24693,
+      "cache_read": 2894683,
+      "cache_write": 133552,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7039
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:35:48Z"
   }
  ],
  "intent": null,
