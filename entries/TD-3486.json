@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3486",
+ "holder": null,
  "branch": "build-td-3486",
  "pr": 6769,
  "entered_at": "2026-12-24T05:24:02Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "6a62b97f199d545fbe2b8b95778e55d788172c66",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6a62b97f199d545fbe2b8b95778e55d788172c66",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T05:24:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "minor: design \u00a74.4 *A person's step reads as theirs* (docs/design/4.4-host-agent.md, the passage at line 4428) still lists the owner predicate as designed, not built, under TD-1951, though this pull request builds it. TD-3831 removes that passage, so no fix is needed here. Checked at 6a62b97f1: no Owner: compare with the person's words is left outside ledger.is_person_owner, on the branch or on a trial merge with main; with the predicate cut back to paul alone, 9 of the 14 cases in tests/test_person_owner.py fail; the new tests and the gate-pair, lift, Inbox-ledger, Queue, ledger, no-lane, stage-read, team-skill and design-doc tests pass on that merge; both screenshots match their lines; cadence/precheck is green on the head.",
+   "by": "ao-shiftlead-protected-read-td-3486",
+   "to": "merge",
+   "head": "6a62b97f199d545fbe2b8b95778e55d788172c66",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3486",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T05:24:15Z",
+    "ended": "2026-12-24T05:31:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 400237,
+      "cache_write": 85877,
+      "input": 12,
+      "output": 5115,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8694
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T05:31:50Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3486": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6a62b97f199d545fbe2b8b95778e55d788172c66",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
