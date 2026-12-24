@@ -2,20 +2,20 @@
  "id": "TD-3498",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3498",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
- "entered_at": "2026-12-24T02:11:00Z",
+ "entered_at": "2026-12-24T02:15:53Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 3,
   "second-read:changes-wanted": 1,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+   "head": "c007550af2549a60d040d72e79e71be3c87fe7e2",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -885,6 +885,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:11:00Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read c007550af. 2 findings, both minor. (1) minor: a grouped step's line draws only the id, the priority and the step (queue_ticket.html step_line; app.css .qstep hides the rest), so 'Merged in #n', a passed-over notice and Under way are not on the Queue there, yet the design (\u00a74.5 screen 12, The find reads the card's page too) lists them among the places a card draws itself and reads a grouped step's card 'as any card': a step found by its merge's #n would carry no Matches line. TD-3760 should treat those words as page-only on a grouped step, as the design already does for its consequences and a board line's second sentence. (2) minor: TD-3498's Log line for the second read says TD-2418's synopsis says the Queue's lists stay on the server; docs/synopses/TD-2418.md at this head says nothing of it (#6716 rewrote it, as the PR body says), so the line records a change this PR no longer makes. Checked and found true: the page hides a row's holder pill (.tktpage .qrow .qpill), an item's foot is hidden on card and page, the kind line and folds are page-only, the consequences follow ticket.item's leads rule, the first table matches ticket.block, under_way, rest_waits and notices, every function the builds name exists, the synopsis has the five sections in 40 non-blank lines with no code, and the precheck is green on this head.",
+   "by": "ao-shiftlead-second-read-td-3498",
+   "to": "fact-check",
+   "head": "c007550af2549a60d040d72e79e71be3c87fe7e2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:11:46Z",
+    "ended": "2026-12-24T02:15:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2414790,
+      "cache_write": 125569,
+      "input": 46,
+      "output": 17057,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1747
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 88,
+      "output": 36229,
+      "cache_read": 4714664,
+      "cache_write": 252803,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.4376
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:15:53Z"
   }
  ],
  "intent": null,
