@@ -5938,9 +5938,10 @@ def _subj(e: dict[str, Any]) -> str:
 
 
 def _thread(args: argparse.Namespace) -> int:
-    """`ao inbox --thread <id>` (design §4.7, TD-136): one entry of the person inbox and its whole
-    thread, oldest first — the person's own replies included, which the person inbox does not
-    keep. The person's read: a session is refused by the host agent, and nothing is marked."""
+    """`ao inbox --thread <id>` (design §4.7, TD-136): one entry and its whole thread, oldest first —
+    the person's own replies included, which the person inbox does not keep. The person's read: a
+    session is refused by the host agent but for an own end, which reads an entry the person inbox
+    holds; nothing is marked."""
     if args.unread or args.sent:
         return fail(args, "--thread reads one thread whole: leave out --unread and --sent", 2)
     got = call_sync("thread", msg=args.thread)
@@ -5948,6 +5949,8 @@ def _thread(args: argparse.Namespace) -> int:
     def prose() -> None:
         n = len(got["entries"])
         print(f"thread of {got['root']}: {n} entr{'y' if n == 1 else 'ies'}, oldest first")
+        if got.get("held_by") not in (None, "person"):
+            print(f"  {got['id']} is not in the person inbox: held_by {got['held_by']}")
         if got.get("pruned"):
             print("  earlier entries pruned")
         for e in got["entries"]:

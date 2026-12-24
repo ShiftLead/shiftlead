@@ -35,7 +35,7 @@
       <form class="qfind" method="get" action="/queue" role="search">
         {% if fp %}<input type="hidden" name="filter" value="{{ fp }}">{% endif %}
         {% if picks.team %}<input type="hidden" name="team" value="{{ picks.team | join(',') }}">{% endif %}
-        <input type="search" name="find" id="qfindbox" value="{{ picks.find }}" placeholder="find an id or a title" aria-label="find an id or words of a title">
+        <input type="search" name="find" id="qfindbox" value="{{ picks.find }}" placeholder="find in the cards" aria-label="find an id, or words on a card or its page">
       </form>
     </span>
   </div>

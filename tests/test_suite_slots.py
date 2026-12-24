@@ -64,9 +64,10 @@ def _at(minutes: float) -> str:
     return (NOW - timedelta(minutes=minutes)).isoformat()
 
 
-def test_a_run_holding_a_slot_is_bounded_from_the_slots_since_not_its_start(slots):
+@pytest.mark.parametrize("file", ["slot-0", "worker-builder1-0"])
+def test_a_run_holding_a_slot_is_bounded_from_the_slots_since_not_its_start(slots, file):
     f = {**slots["run"](), "at": _at(30)}
-    slots["record"]("slot-0", f, (NOW - timedelta(minutes=5)).timestamp())
+    slots["record"](file, f, (NOW - timedelta(minutes=5)).timestamp())
     kind, age = promote.bound_state(f, NOW)
     assert kind == "held" and 290 <= age <= 310
     promote._write(promote.repo_dir("r") / "precheck.json", f)

@@ -123,7 +123,7 @@ not mix:
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
   hyphens. — *proposed* 2026-10-04, reshaped 2026-11-21 (design §4.9c).
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
-  `check-waits` on a live check, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
+  `check-waits` on a live check, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
@@ -374,7 +374,7 @@ not mix:
   inbox sheds its own*, TD-2593; built by TD-2640).
 - **archive** (of the person inbox) — where an FYI nobody dismissed goes 7 days after it landed, and what a fold
   or the `system` cap moves out: monthly files, each kept 90 days past its month's end, read with
-  `ao inbox --old`, and one entry opened by its id on the message page (*designed, not built*, TD-2430). *Not:* the ledger's or the
+  `ao inbox --old`, and one entry opened by its id on the message page. *Not:* the ledger's or the
   board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
   sheds its own*, TD-2593; built by TD-2639).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.

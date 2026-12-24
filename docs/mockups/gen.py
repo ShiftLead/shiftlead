@@ -2173,7 +2173,7 @@ def queue_page():
                  'press to keep only these: it narrows the teams picked, it picks none; the completed lines are hidden while it is on">'
                  '☐ Needs you <b style="color: #7c3d00;">2</b></span>'
                + '<span style="border: 1px solid #d0d5dc; border-radius: 4px; padding: 3px 8px; min-width: 16em; '
-                 'font-size: 12px; color: #8a94a3; background: #fff;">find an id or a title</span></span></div>')
+                 'font-size: 12px; color: #8a94a3; background: #fff;">find in the cards</span></span></div>')
     filters = summary
     note = ('<div class="note" style="margin-top: 18px;">Design notes, not page text. The top bar\'s one number stays the Inbox\'s (it counts the '
             'questions drawn on cards, and opens the needs-you filter while any is here); the Queue tab carries none. A move\'s neighbours are '

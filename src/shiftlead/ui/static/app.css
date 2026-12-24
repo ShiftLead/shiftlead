@@ -2534,6 +2534,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qheldw { display: none; }
 .tkt.held .qheldw { display: inline; font-size: var(--t-small); color: var(--muted); }
 .tkt .qunder a, .tkt .qnote, .tkt .qmatch, .tkt .qpart { font-size: var(--t-small); color: var(--muted); }
+.qstep > .qmatch, .qdline > .qmatch { font-size: var(--t-small); color: var(--muted); padding: 0 10px 6px; overflow-wrap: anywhere; }
 .tkt .qunder a { text-decoration: none; }
 .tkt .qunder a:hover { text-decoration: underline; }
 .tkt .qunder .bad { color: var(--stalled-fg); }
