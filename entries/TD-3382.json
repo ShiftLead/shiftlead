@@ -2,17 +2,18 @@
  "id": "TD-3382",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3382",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3382",
  "pr": 6811,
- "entered_at": "2026-12-24T12:02:33Z",
+ "entered_at": "2026-12-24T12:05:29Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "531941d622a976fb97681abd25ce078b1601d540",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "531941d622a976fb97681abd25ce078b1601d540",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -114,6 +120,58 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T12:02:33Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 531941d62 (PR #6811's head). The design meets the entry's Done when: id and version, when the offer is drawn, what each press writes, how a new default is found, and why no diff setting; TD-3876 is filed Part of it. Checked against the repo: the package's Close out holds default: close-out and version: 1 and the example holds neither; the three mockup shots match the text; the synopsis keeps its shape and rule. Five minor findings, none blocking. (1) minor: I concur with the first read. The comparison cannot tell the person's edits from old default lines the new version rewrote, so an untouched copy is told 'N lines that are only in yours go'. \u00a74.5 'An edited copy' and the synopsis do not say so, and the synopsis's What it assumes leaves out that assumption (a line that differs is taken as the person's own). (2) minor: \u00a74.5 still heads a bullet 'The page edits no prompt' though Update replaces a body from the page. (3) minor: \u00a74.5 'What asks first' says a press asks first where it loses something the person cannot get back; Update drops the person's lines with no undo, and the design does not say that the comparison dialog is that ask, so a builder could add a confirm or not. (4) minor: \u00a74.5 'No setting for a diff tool' lists the links VS Code documents but leaves out two on that page, the Extensions-view link (vscode:extension/...) and the remote-resource link (vscode://vscode-remote/...), the one open_in itself uses. Neither opens a diff, so the conclusion stands (page read 2026-12-24). (5) minor: TD-3876's Done when names no test for the comparison's sentence (the count of lines that go, 'nothing of yours goes', 'your text is already the new one', the 2,000-line bound), the one figure the person acts on.",
+   "by": "ao-shiftlead-second-read-td-3382",
+   "to": "fact-check",
+   "head": "531941d622a976fb97681abd25ce078b1601d540",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3382",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T12:02:44Z",
+    "ended": "2026-12-24T12:05:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 694266,
+      "cache_write": 91557,
+      "input": 18,
+      "output": 10260,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0143
+      }
+     },
+     "claude-haiku-5-5": {
+      "cache_read": 6637,
+      "cache_write": 21259,
+      "input": 4,
+      "output": 2712,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0057
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T12:05:29Z"
   }
  ],
  "intent": null,
