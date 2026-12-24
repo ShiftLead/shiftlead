@@ -2,16 +2,17 @@
  "id": "TD-3270",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3270",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3270",
  "pr": 6812,
- "entered_at": "2026-12-24T20:58:31Z",
+ "entered_at": "2026-12-24T21:02:08Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9a1c98c6a10737c6b0c60a7c794b68ecff30dfa5",
+   "head": "ba77785bc1f7dbf1a2c37c9718c3c9cb3891ecce",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -569,6 +570,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T20:58:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6812 at ba77785b. The fourth read's two findings (a lead in the sandbox asking the home for a shell; git settings that run a command) are closed in the text and carried by TD-3943 and TD-3886. One road to the outside is still open. 1. build-changing. A sandbox can make itself the question seat of another repo or of a home team, so sessions that hold real secrets send it their questions and take its answers. \u00a74.4a says any process inside can report any record, \"a grant or a seat in it\", but bounds only what a sandbox session calls, plus `controllers` and the director's seat. The home adopts a node's new record whole (agent_remote._take_records), `_graph` includes it, and `agent_mail._question_seat` picks a seat for `--repo`/`--team` from every record there by the record's own `team`, `repo` and `seat`. A record reported with `seat: {trigger: asks, tags: true}`, `repo` .../shiftlead and a home team's name, shown live, beats that team's own techlead seat while it is on call (`_one_seat` ranks live over exited); under a new team name it makes `--repo` ambiguous. So `ao msg --repo`, `--team`, `ao td add --repo` and the person's Add entry can land in the sandbox, and its reply passes the mail rule as \"a reply to an entry a session elsewhere sent it\". That is what the mail bullet sets out to stop (\"words from the sandbox could lead it to use them\"), and the synopsis says \"Agents inside reach nothing of ShiftLead's outside\". TD-3943's Fix and Done when name no such case, so a builder would leave it. Wanted: \u00a74.4a says a sandbox node's record is never resolved as a seat, or counted as a team's, for any repo but the entry's or for a team not placed on that node, and TD-3943 tests it. 2. minor. A claim has the same hole for work rather than secrets: `agent._lease_holder` reads `progress` from every record in the graph, with no repo or host test, so a sandbox record claiming another repo's `TD-n` stops home sessions claiming it. \"It acts on its own node's records\" bounds the record's id and not the refs it names; say the refs are its own repo's, or that the home reads its leases for that repo alone.",
+   "by": "ao-shiftlead-first-read-td-3270",
+   "to": "design",
+   "head": "ba77785bc1f7dbf1a2c37c9718c3c9cb3891ecce",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3270",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T20:58:42Z",
+    "ended": "2026-12-24T21:02:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2368902,
+      "cache_write": 144119,
+      "input": 42,
+      "output": 15337,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9669
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 160,
+      "output": 95314,
+      "cache_read": 9709989,
+      "cache_write": 593770,
+      "turns": 80,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2995
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:02:08Z"
   }
  ],
  "intent": null,
