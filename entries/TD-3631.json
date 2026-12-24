@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3631",
+ "holder": null,
  "branch": "build-td-3631",
  "pr": 6714,
  "entered_at": "2026-12-24T00:36:34Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "02e6fd960923801b128c54a38f0b123aab011121",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "02e6fd960923801b128c54a38f0b123aab011121",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T00:36:34Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 02e6fd960. The prune flush is gone; done lines go with the next move or join of their own repo, under a subject naming the written ids alone; land_rank lands nothing for removals alone; the design, both tables and the history match the code. tests/test_rank.py passes at the head (25), test_board_tree_lock.py and test_ledger_writes.py too (9); the whole suite was not re-run here, cadence/precheck is green on this head. Seven deliberate breaks of the change (done lines left out, tidying PR allowed, prunes weighed as found, old ranks.json prunes weighed, done ids in the subject, error guard off, open card's archived member pruned) each fail at least one test. Merges cleanly with main. minor: tests/test_rank.py:3 (module docstring) still says 'joins and prunes found and flushed', though prunes are no longer flushed on their own.",
+   "by": "ao-shiftlead-protected-read-td-3631",
+   "to": "merge",
+   "head": "02e6fd960923801b128c54a38f0b123aab011121",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3631",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T00:37:35Z",
+    "ended": "2026-12-24T00:50:15Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 402783,
+      "cache_write": 83035,
+      "input": 12,
+      "output": 5789,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8607
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T00:50:15Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3631": {}
  },
  "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "02e6fd960923801b128c54a38f0b123aab011121",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
