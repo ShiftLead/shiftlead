@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3507",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
  "entered_at": "2026-12-24T03:14:35Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "322e286e6ecc0d98661442e6c3aaf930cfbbb9d0",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "322e286e6ecc0d98661442e6c3aaf930cfbbb9d0",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -1197,6 +1202,47 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T03:14:35Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 322e286e6: the code and design claims checked hold (3.x logs kept waiting for every non-lifting answer to a decision; BOARD_WAIT_DAYS is 3; delegate_problem's five rules; the host agent's full-inbox refusals and wrap-up prompt name the board; no id clash; merges cleanly with main; synopsis is 40 lines). 1 minor: \u00a74.4b moves the sweeps' Swept: stamps to the ledger README, but TD-3594, which hands ledgerboard and agent-cadence their parts, counts only four preamble lines and names no stamp or its stamp-only push, and \u00a74.9b The sweep and \u00a76 rule 3 (the swept: trigger) still read the board's stamp with no pointer to \u00a74.4b. The second read's five minor points are not re-counted.",
+   "by": "ao-shiftlead-fact-check-td-3507",
+   "to": "merge",
+   "head": "322e286e6ecc0d98661442e6c3aaf930cfbbb9d0",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T03:17:22Z",
+    "ended": "2026-12-24T03:20:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1725618,
+      "cache_write": 159841,
+      "input": 28,
+      "output": 11095,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9229
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T03:20:04Z"
   }
  ],
  "intent": null,
@@ -1233,6 +1279,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "322e286e6ecc0d98661442e6c3aaf930cfbbb9d0",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
