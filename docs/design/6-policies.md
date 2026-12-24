@@ -249,7 +249,7 @@ is agent code and needs no grant; a session doing the same work does.
      rule 11 — lands on a thread the new record holds; `why` is `crash`, `wanted` or `fill` (and
      `start`, `schedule`, rule 7's `brief` and rule 8's `work`, each named where it is written),
      and a replay that failed keeps its `why` and adds `error` (the text), so a failed entry still
-     says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context; a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
+     says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *designed, not built*, TD-3636); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
      2 h* as an ending (§4.5 row 5 (b)) and the Inbox lists it under *Needs you* (§4.5a **Inbox
      row: restart**). The host agent writes no board line, with two exceptions, the plain line that tells the person an
@@ -341,7 +341,7 @@ is agent code and needs no grant; a session doing the same work does.
      words**: *its restart row's Restart, or `ao restart <id>`* is what it writes beside a member it
      puts on the board, and the press is the person's. Restart, not *Resume with changes…*, is a
      supervised member's way back into its team's run (§4.9a *One member back, today*).
-  3. **Seats.** (After the cut-over this rule fills three built-in seats and the director alone, their records written by the home, no manager among them, and `TECHLEAD_FILL_CEILING` (25) bounding a tech lead's fills where `FILL_CEILING` (25 too, since TD-2256) bounds the others': §4.9d *How each one runs*, §4.9e *What decides which shape runs*.) `ao team start` writes each seat's trigger on its record as **`seat: {trigger}`**
+  3. **Seats.** (After the cut-over this rule fills three built-in seats and the director alone, their records written by the home, no manager among them, and `TECHLEAD_FILL_CEILING` (25) bounding a tech lead's fills where `FILL_CEILING` (25 too, since TD-2256) bounds the others'; the sorter, *designed, not built*, TD-3636, is refused past it with no mark and no Inbox row, §4.9f *Its fills have the ceiling*: §4.9d *How each one runs*, §4.9e *What decides which shape runs*.) `ao team start` writes each seat's trigger on its record as **`seat: {trigger}`**
      (home-owned, set at create like `review`, §4.9b) — each member of a pool as a seat of its own, its `seat`
      also carrying `pool` and `rank` (§4.9b *A seat as an ordered pool*, TD-1476), so this rule fills a member
      only when mail waits on it — and the tick computes **`seat_due: {at,
@@ -1500,7 +1500,10 @@ is agent code and needs no grant; a session doing the same work does.
      rule's *fail* — and a derived `done`; an entry still carrying `ci: pending` from before TD-658 is
      cleared by this rule's read at that head, as it was. The script's `ci` row reads an open PR as
      the declaration does: where its base branch requires checks, it judges those and `cadence/precheck`
-     alone, and a run nothing requires that failed is a note, not a *fail*. A merged PR, and an open one
+     alone, and a run nothing requires that failed is a note, not a *fail*. A base that requires
+     `cadence/precheck` and nothing else counts here as one that requires no check (§4.9c *What the forge
+     itself refuses on main*; *designed, not built*: agent-cadence's to change, TD-3826, and in this repo with
+     the pin, TD-3843; no base of the three repos requires it until then). A merged PR, and an open one
      whose base requires no check, is judged on every run on its head. With nothing required the
      declaration takes every run too and names no failure as not required, so only a merged PR can
      *fail* here on a failure its declaration named as not required: one declared while open against
@@ -1807,8 +1810,8 @@ is agent code and needs no grant; a session doing the same work does.
              holder has an open `ask` or `steer` of its own (in its `outbox`) about the record's entry or the
              pull request, by the same match as a question to the person (*Left to the person*, below), the pull
              request is not read: the question is the work, an `ask` read as one above and a `steer` lapsing to
-             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry in
-             another repo is not such a question, here or for a session ahead (*It waits for a place*, below): it
+             its default. One about the entry holds its lease too (§4.9c *Lost*, TD-2522). A request for an entry, in
+             another repo or its own, is not such a question, here or for a session ahead (*It waits for a place*, below): it
              holds nothing of its sender's (§4.9c *Which questions hold a holder*; TD-3456, *designed, not built*,
              TD-3755). One the holder adopted (§4.10) is in the person inbox, so the pull request is left to the
              person already;
@@ -3596,7 +3599,7 @@ is agent code and needs no grant; a session doing the same work does.
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
   cadence (five minutes, the full readings, detached from the tick as the `gh` reads are), over
-  **every checkout in the home's registry**, `promote:` block or not, served or not (§5 *The seams*: the pull is how an adoption or a sync lands in an unserved repo) — one `git fetch origin
+  **every checkout in the home's registry**, `promote:` block or not, served or not, the Personal repo's too (§4.9f) (§5 *The seams*: the pull is how an adoption or a sync lands in an unserved repo) — one `git fetch origin
   <default>` per repo per pass (the promote's own fetch where the repo has one, never a second),
   then `git merge --ff-only origin/<default>` when two things hold. **(1) Git allows**: the checkout
   is on its default branch (`origin/HEAD`'s); no merge, rebase, cherry-pick or index lock is under
@@ -3953,7 +3956,8 @@ teams:
   reads a session's login's account where it read its profile's, and **a session is held only when no
   later login in its team's list, or for a built-in seat its repo's built-in set's, is usable for its model**: one whose login reaches its line is moved to the
   next usable login below it in the list first, and pauses, as above, only where there is none, even while an earlier login is usable
-  (a running session never moves back up, §4.9e *A session moves down the list*).
+  (a running session never moves back up, §4.9e *A session moves down the list*). The sorter is neither moved nor
+  paused: it is closed, and filled afresh on the next usable login (§4.9f; *designed, not built*, TD-3636).
 
   **A tool with no usage reading** (TD-3522, *designed, not built*, TD-3612) gives the gate no number for a
   subscription, so the gate never pauses a session on one; a metered login is still paused at its amount, where it has
