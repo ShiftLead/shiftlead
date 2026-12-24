@@ -2,20 +2,20 @@
  "id": "TD-3750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3750",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
- "entered_at": "2026-12-24T07:40:41Z",
+ "entered_at": "2026-12-24T08:02:06Z",
  "counts": {
-  "design:work-pushed": 2,
+  "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -300,6 +300,55 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T07:40:41Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Fact-check's six findings answered at 149c2cd4; the count recounted, dated and its left-out merges named",
+   "by": "ao-shiftlead-design-td-3750",
+   "to": "first-read",
+   "head": "149c2cd475e43c06a8294d735efdb5b7c07b64a8",
+   "run": {
+    "session": "ao-shiftlead-design-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T07:45:20Z",
+    "ended": "2026-12-24T08:02:06Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1791968,
+      "cache_write": 110303,
+      "input": 38,
+      "output": 18391,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6088
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 98,
+      "output": 51245,
+      "cache_read": 7073760,
+      "cache_write": 357217,
+      "turns": 45,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2978
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:02:06Z"
   }
  ],
  "intent": null,
