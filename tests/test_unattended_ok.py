@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from _stubs import AgentShellStub
+from test_cli_teams import world  # noqa: F401  (the fixture)
 
 from sessionorc import adapters, settings, teamstore
 from sessionorc.client import AgentError, LocalClient
@@ -253,3 +254,67 @@ async def test_a_schedule_and_rule_8_wait_whole_as_ok(agent, tmp_path, monkeypat
     held = agent._host_rec["teams"]["h"]["work_waiting"]["held"]
     assert works.calls == [] and held["why"] == "ok" and held["adapter"] == "agentshell"
     assert "work_started" not in agent._host_rec["teams"]["h"]
+
+
+async def test_a_fill_a_scheduled_start_and_a_move_make_nothing(
+    agent, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from test_tmux_server_outside_unit import _idle_member, _pane
+
+    s = await _idle_member(agent, tmp_path, "m")
+    s.unattended, s.login = True, "agentshell:a"
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+    replayed: list[str] = []
+
+    async def replay(rec, why, **kw):
+        replayed.append(why)
+
+    monkeypatch.setattr(agent, "_replay", replay)
+    now = datetime.now(UTC)
+    await agent._move_login(s, "agentshell:b")  # the move: nothing closed, no mark
+    assert s.moving is None and await _pane(agent, s.id)
+    s.state, s.seat, s.seat_due = "closed", {"trigger": "asks"}, {"by": "test"}
+    await agent._fill(s, now, [s])
+    s.state, s.seat, s.start_at = "scheduled", None, now.isoformat().replace("+00:00", "Z")
+    await agent._scheduled_start(s, now)
+    assert replayed == [] and not s.restarts and s.state == "scheduled"
+    await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
+async def test_a_held_record_and_a_persons_own_session_are_never_refused(
+    agent, tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _stub(monkeypatch, gaps=LACKS_BOTH)
+    async with LocalClient() as c:
+        for name, extra in (("held", {"held": True, "unattended": True, "seat": {"trigger": "asks"}}), ("mine", {})):
+            d = tmp_path / name
+            d.mkdir()
+            s = await c.call("create", name=name, dir=str(d), adapter="agentshell", **extra)
+            assert agent.sessions[s["id"]].tool_lacks == ["usage", "limited"]
+
+
+def test_a_metered_login_is_asked_as_any_other() -> None:
+    for lacks_at, needs in (("kmaster", True), ("laptop", False)):
+        read = _read(lacks_at, {})
+        read["tools"][0]["logins"][0]["settings"] = {"billing": "metered"}
+        assert bool(teamstore.login_rows(read, {})["gemini:g"]["needs_ok"]) is needs
+
+
+def test_a_persons_start_of_a_concluded_team_is_refused_before_it_closes_anything(world):  # noqa: F811
+    from test_busy_seat_start import _seated, _team
+
+    from shiftlead import cli, teamrun
+    from shiftlead import teams as teams_mod
+
+    tmp_path, state = world
+    state["host"] = {"host": "local"}
+    _seated(tmp_path)
+    _team(state, members="idle", seat={"state": "exited"})
+    for s in state["sessions"]:
+        v = state["verdicts"].get(s["name"], {"name": s["name"], "verdict": "free"})
+        state["verdicts"][s["name"]] = {**v, "refused": adapters.unattended_refusal("agentshell", ["usage"])}
+    with pytest.raises(teams_mod.TeamError, match="nothing closed or created: Shell cannot run unattended"):
+        teamrun.start(cli.call_sync, cli._org_here(), "ao-grind", "kmaster")
+    assert not [m for m, _ in state["calls"] if m in ("close", "create", "relaunch")]
+    asked = [p for m, p in state["calls"] if m == "name_check"]
+    assert any(p.get("unattended") and p.get("adapter") for p in asked)  # a seat written held is not asked
