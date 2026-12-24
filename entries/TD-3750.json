@@ -2,20 +2,20 @@
  "id": "TD-3750",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3750",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3750",
  "pr": 6778,
- "entered_at": "2026-12-24T08:58:47Z",
+ "entered_at": "2026-12-24T09:03:58Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "d9ae68a3eac6c3a53dee9d527fc425bfe21f28ab",
+   "head": "93404acac022dd7e66e39ba8deca5fb3aa4f7b55",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -504,6 +504,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:58:47Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 93404aca. Ready: the design answers each part of the entry's Done when, and what I checked for myself holds. The three rulesets are as the mark says (shiftlead's has no bypass, agent-cadence's lets the admin role past, ledgerboard has none; no classic protection). Every merge the home makes is board._land or sync.merge, and sync.merge's callers all ask for the precheck, so the status in _land covers each change that lands without one; the gate sweep opens pull requests and merges none. The pinned check_cadence.py (_judge_runs at 4fbb6ad) does judge only the required names and the precheck, so the wait on agent-cadence's change is needed. precheck.py reuses only a description that begins \"passed \", and the promote gate reads main's own commit, so the home's status is never taken for a test run. agent-cadence #159 merged 17:08:43Z and passed 17:15:01Z; no commit reached agent-cadence's or ledgerboard's main without a pull request since 2026-10-31. Synopsis: 39 lines, shape and writing rule hold, it says nothing the design does not; I found no assumption left out and no filler bullet. 1. minor: docs/design/4.9c-flows.md, \"How often it would have mattered\", puts a dated count (2,000 pull requests by 03:00 UTC on 2026-12-24, with dates and numbers) in the design's present-tense text. docs/history/TD-3750.md already holds it; AGENTS.md keeps dated facts there, and the count goes stale in the design. 2. minor: docs/design/4.8-capabilities-roles.md now says the required set \"never\" names cadence/precheck with no \"designed, not built\" mark. reports.required_checks returns it today if a base requires it; the mark is only in \u00a74.4, which the sentence points to. Harmless while no base requires it, and TD-3827 waits for TD-3825.",
+   "by": "ao-shiftlead-second-read-td-3750",
+   "to": "fact-check",
+   "head": "93404acac022dd7e66e39ba8deca5fb3aa4f7b55",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3750",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:59:03Z",
+    "ended": "2026-12-24T09:03:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1350162,
+      "cache_write": 115877,
+      "input": 28,
+      "output": 23212,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0527
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 34,
+      "output": 16600,
+      "cache_read": 1592531,
+      "cache_write": 101218,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6023
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T09:03:58Z"
   }
  ],
  "intent": null,
