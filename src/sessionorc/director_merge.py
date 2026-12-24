@@ -19,20 +19,30 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, held, paths, reports, review_line, sync, workorders
+from sessionorc import cadence, entryid, held, paths, reports, review_line, sync, workorders
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant
 from sessionorc.models import is_live
 
 # what states or steers behaviour, taken out of a repo's docs globs under `merge_paths: docs` (§4.9b, §5): the design
-# and its index, the briefs and the decisions — the repo's `held:` globs beside them
-NOT_DOCS = ("docs/design.md", "docs/design/**", "docs/briefs/**", "docs/decisions/**")
+# and its index, the briefs, the decisions, the files every session reads as its instructions and the memory sessions
+# load as guidance — the repo's `held:` globs beside them
+NOT_DOCS = (
+    "docs/design.md",
+    "docs/design/**",
+    "docs/briefs/**",
+    "docs/decisions/**",
+    "**/AGENTS.md",
+    "**/CLAUDE.md",
+    "**/GEMINI.md",
+    "docs/claude-memory/**",
+)
 # a PR of this many files or more is never ready (§4.4 *The director's ready fields*: what one read lists)
 MANY_FILES = 100
 DIFF_CUT = 200_000  # `ao pr show`'s diff is cut here, `truncated: true` (§4.7)
 PASSED = ("SHIP", "FIXED")  # the review evidence a ready PR carries (§4.9b *Acting by delegation*)
 GH_TIMEOUT = 30.0
-_LEDGER_FILE = re.compile(r"(?:^|/)(?:archive/)?(TD-\d+)\.md$")
+_LEDGER_FILE = re.compile(r"(?:^|/)(?:archive/)?" + entryid.FILE_RE.pattern + "$")
 
 # the refusals `ao pr merge` names (§4.7), in the order they are read
 NOT_DIRECTOR = "not the director: ao pr merge is the director seat's alone (design §4.9b *Acting by delegation*)"

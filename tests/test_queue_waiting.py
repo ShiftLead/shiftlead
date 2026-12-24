@@ -146,11 +146,11 @@ def test_a_waiting_card_refuses_a_move_and_is_no_neighbour(tmp_path):
         _entry(3, "medium", Priority="Medium"),
     ]).values())  # fmt: skip
     with pytest.raises(rank.Refused, match="r#TD-002's card is Waiting, which does not move"):
-        rank.intent(cards, ["r#TD-002"], None, "r#TD-001", "person", NOW.isoformat())
+        rank.intent(cards, ["r#TD-002"], None, "r#TD-001", "person", NOW.isoformat(), scope="r")
     with pytest.raises(rank.Refused, match="r#TD-002's card is Waiting, not in Up next"):
-        rank.intent(cards, ["r#TD-003"], "r#TD-002", None, "person", NOW.isoformat())
+        rank.intent(cards, ["r#TD-003"], "r#TD-002", None, "person", NOW.isoformat(), scope="r")
     # moving past it in the whole Up next order: TD-001 and TD-003 are adjacent there
-    assert rank.intent(cards, ["r#TD-003"], None, "r#TD-001", "person", NOW.isoformat()) is not None
+    assert rank.intent(cards, ["r#TD-003"], None, "r#TD-001", "person", NOW.isoformat(), scope="r") is not None
 
 
 def test_an_old_clock_held_mark_is_no_status_and_no_need(tmp_path):
@@ -178,8 +178,11 @@ def test_a_long_wait_phrase_wraps_inside_the_card(tmp_path, monkeypatch):
     wait = {"column": "event", "phrase": phrase, "id": "s#TD-41"}
     q["cards"].insert(1, tq.card(tq.row("s", "TD-41", "push from a phone"), group="waiting", status="waiting",
                                  wait=wait, would_be=[{"repo": "s", "n": 2}], places=[]))  # fmt: skip
-    html = tq.client(monkeypatch, tmp_path, tq.fake(q)).get("/queue").text
-    assert re.search(r'<span class="qstatus s-waits"[^>]*>' + re.escape(phrase.replace("'", "&#39;")) + "</span>", html)
+    c = tq.client(monkeypatch, tmp_path, tq.fake(q))
+    # on the Queue the phrase is the block's small print, which wraps anywhere (§4.5 screen 12 *The block*)
+    assert "<small>" + phrase.replace("'", "&#39;") + "</small>" in c.get("/queue").text
+    # as it does on the card's page, which draws the same card (TD-3495)
+    assert "<small>" + phrase.replace("'", "&#39;") + "</small>" in c.get("/card/s%23TD-41").text
     css = (Path(__file__).parents[1] / "src/shiftlead/ui/static/app.css").read_text()
     rule = re.search(r"\.qstatus\.s-waits \{([^}]*)\}", css)
     assert rule and all(d in rule[1] for d in ("white-space: normal", "overflow-wrap: anywhere", "min-width: 0"))
@@ -202,8 +205,8 @@ def test_the_page_draws_waiting_between_in_progress_and_up_next_with_its_wait_co
     waits = html[html.index('id="qwaiting"') : html.index('id="qupnext"')]
     assert 'Waiting <span class="qshare" data-of="1">(1)</span>' in waits
     assert 'data-card="s#TD-40"' in waits and "g-waiting" in waits
-    assert '<span class="qn">Oct 30</span>' in waits and "would be 2 in s" in waits
-    assert '<span class="qstatus s-waits"' in waits and ">waits until Oct 30</span>" in waits
+    assert '<span class="qbword">Oct 30</span>' in waits and 'title="would be 2 in s"' in waits
+    assert "<small>waits until then</small>" in waits
     assert "qmove" not in waits and "draggable" not in waits, "no grip and no ⤒ ↑ ↓"
     assert 'data-card="s#TD-40"' not in html[html.index('id="qupnext"') :]
     leg = html[html.index('class="qsleg"') : html.index('id="queuelists"')]

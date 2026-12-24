@@ -1,7 +1,7 @@
 """TD-3246, design §4.5 screen 12 *Up next*: *Only what is shown* (TD-3223): on the seeded home of
 `test_ui_page_bytes` (224 Up next cards), the Queue draws the first thirty and a stub for each of the rest, and the
 page reads the rest once, by `part=1&open=up_next`, on its *+n more up next* line and on what needs it: a message
-page's **‹ Back** to an item on a card past the thirty, a move past the last drawn card, a Back load of an entry
+page's **‹ Back** to an item on a card past the thirty, an arrow past a stub, a Back load of an entry
 that had read it. A message page's `j` / `k` walk the whole list as filtered, a remembered pick costs one bounded
 read, and a failed read keeps the page stubbed, its counts whole. Run in a browser, served on a port of its own;
 what needs two team chips (TD-3276) runs on a home of its own, the seeded home and a second repo."""
@@ -79,22 +79,24 @@ with sync_playwright() as p:
 
     # the message page's ‹ Back to an item on a card past the thirty: the rest read, the row ringed — a Decide item
     # and a Read item
-    on = next(s for s in past if s["status"] == "needs you" and len(s["msgs"]) > 1)
+    on = next(s for s in past if s["status"] == "needs you" and s["msgs"] and s.get("notes"))
     out["back_to"] = {}
-    for mid in on["msgs"]:
+    for mid in [*on["msgs"], *on["notes"]]:
         pg.goto(url + "/queue?filter=needs-you#" + mid, wait_until="load")
         pg.wait_for_function(WHOLE, timeout=20000)
-        pg.wait_for_selector(f'.mailrow.qring[data-msg="{mid}"]', timeout=20000)
-        ring = f'.mailrow.qring[data-msg="{mid}"]'
+        # a note is drawn on no Queue card: the card holding it is ringed
+        ring = f'.mailrow.qring[data-msg="{mid}"]' if mid in on["msgs"] else f'.qcard.qring[data-notes~="{mid}"]'
+        pg.wait_for_selector(ring, timeout=20000)
         out["back_to"][mid] = pg.evaluate(
             f"() => {{ const r = document.querySelector('{ring}'); "
             "return !!r && r.getBoundingClientRect().height > 0; }")
 
-    # ↓ on the last drawn card reads the rest first, then moves (the switch's pick, remembered above, forgotten)
+    # ↓ whose mate is a stub reads the rest first, then moves (the switch's pick, remembered above, forgotten)
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
-    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qmove[data-move='down']")
+    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qhead .qright summary")  # the moves are in the card's ⋯
+    pg.click("#qcards > .qcard[data-card]:nth-child(30) .qdots .qmove[data-move='down']")
     pg.wait_for_function(WHOLE, timeout=20000)
     out["move"] = pg.evaluate(STATE)
 
@@ -334,8 +336,9 @@ def test_a_back_load_with_qrest_and_a_stored_place_lands_on_the_place_whole(road
 
 # TD-3276 (review of #6101): what reads Up next's rest where its picks span two team chips. A home of these tests'
 # own: the seeded home and a second repo, `contractmatch` (a chip of its own, no team serving it), whose four open
-# entries all rank past Up next's first thirty and are in no other group, so on a load with no pick its every card is
-# a stub. (`test_ui_page_bytes`' seed stays as its size test measures it.)
+# entries all rank past Up next's first thirty in key order and are in no other group; the repos taking turns (TD-3669),
+# each is among the first thirty drawn, as every repo's 1 to 4 are.
+# (`test_ui_page_bytes`' seed stays as its size test measures it.)
 SECOND = "contractmatch"
 
 
@@ -428,8 +431,8 @@ with sync_playwright() as p:
                       "shown": pg.eval_on_selector(on, "(c) => !c.closest('.qoff')"),
                       "ring": pg.eval_on_selector(on, "(c) => c.matches('.qring') || !!c.querySelector('.qring')")}
 
-    # on a stubbed page with no pick, the second repo's chip pressed: none of its cards is drawn, but its stubs pass
-    # the chip, so the note no open card fits stays hidden while the rest is out and after it has failed
+    # on a stubbed page with no pick, the second repo's chip pressed: its four cards are drawn in the first turns, and
+    # the note no open card fits stays hidden while the rest is out and after it has failed
     pg.evaluate("localStorage.removeItem('ao.qpicks')")
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qmore")
@@ -475,16 +478,16 @@ def test_a_chip_hiding_a_loads_drawn_target_reads_the_rest_then_drops_and_rings(
     assert {**d, "whole": 1} == {"rest": 1, "whole": 1, "cards": 228, "search": "", "shown": True, "ring": True}, d
 
 
-def test_stubs_the_chip_passes_keep_the_no_card_note_hidden_while_the_rest_is_out_and_after_it_fails(chips):
+def test_a_chips_cards_are_drawn_in_the_first_turns_while_the_rest_is_out_and_after_it_fails(chips):
     before = chips["before"]
     assert before["stubbed"] and before["line"] == "+198 more up next" and before["none"] is False, before
     held = chips["out"]
     assert held["held"] >= 1 and held["search"] == f"?team={SECOND}", held
-    assert held["stubbed"] and held["shown"] == 0 and held["none"] is False, held  # no card drawn, four stubs pass
-    assert held["line"] == "reading…", held
+    assert held["stubbed"] and held["shown"] == 4 and held["none"] is False, held  # the second repo's 1 to 4
+    assert held["line"] == "", held  # no stub passes the chip, so its line is not shown
     failed = chips["failed"]
-    assert failed["stubbed"] and failed["shown"] == 0 and failed["none"] is False, failed
-    assert failed["line"] == "could not read — press again", failed
+    assert failed["stubbed"] and failed["shown"] == 4 and failed["none"] is False, failed
+    assert failed["line"] == "", failed
 
 
 # TD-3330 (design TD-3324): Waiting is cut as Up next is, on the seeded home with the live Queue's groups and 45

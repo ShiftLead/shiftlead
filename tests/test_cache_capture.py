@@ -270,9 +270,9 @@ def test_show_prints_the_layout_and_the_first_requests_cache_figures(tmp_path, r
 def test_show_for_a_provider_with_no_row_prints_block_sizes_and_the_raw_usage(tmp_path):
     (tmp_path / "0001-request.json").write_text(json.dumps({"contents": ["abc"], "model": "g"}))
     (tmp_path / "0001-response.txt").write_text(json.dumps({"usage": {"promptTokenCount": 9}}))
-    text = cc.show([tmp_path / "0001-request.json"], provider="gemini")
+    text = cc.show([tmp_path / "0001-request.json"], provider="other")
     assert text.splitlines() == [
-        "provider 'gemini' has no row: block sizes and the raw usage only",
+        "provider 'other' has no row: block sizes and the raw usage only",
         f"{tmp_path / '0001-request.json'}:",
         "  contents: 7 chars",
         "  model: 3 chars",
@@ -291,6 +291,38 @@ def test_usage_of_merges_a_streams_message_delta_over_its_message_start():
     # a null in a later event never overwrites a figure an earlier one gave
     nulled = SSE_BODY + 'data: {"type":"message_delta","usage":{"cache_creation_input_tokens":null}}\n\n'
     assert cc.usage_of(nulled)["cache_creation_input_tokens"] == 27500
+
+
+GEMINI_REQUEST = {
+    "contents": [
+        {"role": "user", "parts": [{"text": "s" * 30}, {"text": "<hook_context>"}]},
+        {"role": "model", "parts": [{"functionCall": {"name": "read_file", "args": {}}}]},
+    ],
+    "systemInstruction": {"role": "user", "parts": [{"text": "p" * 70}]},
+    "tools": [{"functionDeclarations": [{"name": "read_file"}, {"name": "glob"}]}],
+}
+
+
+@pytest.mark.parametrize("cached", [None, 9000], ids=["nothing-read", "read"])
+@pytest.mark.parametrize("streamed", [True, False], ids=["sse", "json"])
+def test_show_reads_a_gemini_request_and_its_cached_tokens(tmp_path, cached, streamed):
+    """The Gemini API's row: the tools counted inside their group, the parts of each message, and the response's
+    `usageMetadata`, which names no cached count where nothing was read."""
+    usage = {"promptTokenCount": 21170, **({} if cached is None else {"cachedContentTokenCount": cached})}
+    body = json.dumps({"candidates": [], "usageMetadata": usage})
+    (tmp_path / "0001-request.json").write_text(json.dumps(GEMINI_REQUEST))
+    (tmp_path / "0001-response.txt").write_text(f"data: {body}\r\n\r\n" if streamed else body)
+    text = cc.show([tmp_path / "0001-request.json"], provider="gemini")
+    part = len(json.dumps(GEMINI_REQUEST["contents"][1]["parts"][0]))
+    assert text.splitlines() == [
+        f"{tmp_path / '0001-request.json'}:",
+        "  tools: 2",
+        "  system[0]: 70 chars",
+        "  messages[0] user [0] text: 30 chars",
+        "  messages[0] user [1] text: 14 chars",
+        f"  messages[1] model [0] functionCall: {part} chars",
+        f"first request's cache: read {cached or 0}, input (the read included) 21170",
+    ]
 
 
 ZSTD = shutil.which("zstd")

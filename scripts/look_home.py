@@ -279,6 +279,47 @@ def long_completed(n: int, today: str) -> dict[str, str]:
     }
 
 
+# `--long-card` (TD-3699): TD-003's event in several hundred characters, one word of them unbreakable, so its Queue
+# card's why line runs long; and a look about it with a screenshot wider than any window
+LONG_EVENT = (
+    "the fixture's event happens, which is written out at a length no card's line has room for, with the path "
+    + "docs/a/path/that/never/breaks/" * 6
+    + "file.md and then more words, "
+    + "so that the line must wrap inside its card. " * 4
+)
+LONG_SHOT = "docs/mockups/reviews/look-wide.png"
+SHORT_EVENT = "**Event (fixture-event):** the fixture's event happens\n"
+
+
+def long_event(ledger: str) -> str:
+    """The fixture ledger with TD-003's event as `LONG_EVENT`."""
+    assert ledger.count(SHORT_EVENT) == 1, "TD-003's event line is still the fixture's"
+    return ledger.replace(SHORT_EVENT, f"**Event (fixture-event):** {LONG_EVENT}\n")
+
+
+def wide_png(width: int = 1600, height: int = 500) -> bytes:
+    """A plain grey PNG, `width` by `height`."""
+    import struct
+    import zlib
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    head = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    rows = (b"\x00" + b"\x80" * width) * height
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", head) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def send_look(call_sync, repo: Path) -> None:
+    """A shell session of the fixture repo asks the person about TD-003 with `LONG_SHOT`, which the repo's
+    `origin/main` holds (`write_fixtures`)."""
+    sid = call_sync("create", name="look-asker", dir=str(repo), repo=str(repo), adapter="shell")["id"]
+    call_sync(
+        "msg", caller=sid, to=["person"], kind="ask", about="TD-003", text="Does the fixture page read right?",
+        answers=["Works", "Not right: <what>"], shots=[LONG_SHOT],
+    )  # fmt: skip
+
+
 def refuse_live(home: Path) -> str | None:
     """Why `home` may not be a scratch home, or None. The live home and anything under it are refused."""
     h, live = home.expanduser().resolve(), LIVE_HOME.resolve()
@@ -372,6 +413,7 @@ def write_fixtures(
     long_board: int = 0,
     not_clear: bool = False,
     stage_questions: bool = False,
+    long_card: bool = False,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
@@ -380,7 +422,8 @@ def write_fixtures(
     `long_done`: that many archived entries resolved today, in a `v2` ledger's archive (`long_completed`).
     `long_board`: that many more due board lines and three not yet due, covering no entry (`long_board`).
     `not_clear`: TD-004's question on the board, marked Not clear (`NOT_CLEAR_LINE`).
-    `stage_questions`: the board holds `STAGE_QUESTIONS` too."""
+    `stage_questions`: the board holds `STAGE_QUESTIONS` too. `long_card`: TD-003's event is `LONG_EVENT` and the
+    repo's `origin/main` holds `LONG_SHOT`."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -404,6 +447,10 @@ def write_fixtures(
     (repo / "docs" / "user_attention.md").write_text(stub, encoding="utf-8")
 
     ledger = claims_ledger(LEDGER) if claims else LEDGER
+    if long_card:
+        ledger = long_event(ledger)
+        (repo / LONG_SHOT).parent.mkdir(parents=True, exist_ok=True)
+        (repo / LONG_SHOT).write_bytes(wide_png())
     if long_queue or long_waiting:
         ledger = long_ledger(long_queue, ledger, long_waiting)
     if v2:
@@ -442,6 +489,8 @@ def write_fixtures(
         subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
         subprocess.run([*git, "add", "-A"], check=True)
         subprocess.run([*git, "commit", "-q", "-m", "fixture"], check=True)
+        if long_card and r == repo:  # no remote: the ref is what a look's screenshot is read from
+            subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
     (home / "repos.txt").write_text(f"{repo}\n{long}\n", encoding="utf-8")
     # the sessions' scratch under the home, beside its `claude/`: the default `/tmp` would hold the home's
     # `claude/projects`, a transcript store the host agent refuses a `scratch_root` to hold (§4.6, TD-1945)
@@ -792,6 +841,11 @@ def main(argv: list[str] | None = None) -> int:
         help="two stages' questions on the board whose Context nests In full: a session's, on TD-001's card, and the "
         "home's fallback, on TD-002's (TD-3415)",
     )
+    ap.add_argument(
+        "--long-card",
+        action="store_true",
+        help="TD-003's event is several hundred characters and a look about it carries a wide screenshot (TD-3699)",
+    )
     ap.add_argument("--agent", metavar="SOCKET", help=argparse.SUPPRESS)  # the child's own mode
     args = ap.parse_args(argv)
     if args.agent:
@@ -835,6 +889,7 @@ def main(argv: list[str] | None = None) -> int:
             long_board=args.long_board,
             not_clear=args.not_clear,
             stage_questions=args.stage_questions,
+            long_card=args.long_card,
         )
         if args.team_claims:
             write_claim_prs(home, repo)
@@ -870,6 +925,8 @@ def main(argv: list[str] | None = None) -> int:
             call_sync("create", name=name, dir=str(where), adapter="shell")
         if args.team_claims and not stopping:
             start_claims(call_sync, repo)
+        if args.long_card and not stopping:
+            send_look(call_sync, repo)
         ui = subprocess.Popen(
             [
                 sys.executable,

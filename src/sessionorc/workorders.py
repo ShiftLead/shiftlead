@@ -33,7 +33,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import gitinfo, ledger, ledgerboard, paths, reports, yamltext
+from sessionorc import entryid, gitinfo, ledger, ledgerboard, paths, reports, yamltext
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant, must
 from sessionorc.models import is_live
@@ -425,7 +425,7 @@ def board_items(board: ledgerboard.Board, today: date) -> list[dict[str, Any]]:
     ]
 
 
-_ID = rf"(?:{ledgerboard.REPO}#)?TD-\d+"
+_ID = rf"(?:{ledgerboard.REPO}#)?{entryid.ID}"
 # a `Closed:` reason's leading *carried to* or *see* ids (§4.4 *The boards*, TD-1368; *see* TD-1528), either case of
 # the first letter: joined only by `,`, `and` or `&`, ending at the first other word, dash, colon or sentence end —
 # *carried to TD-9 — see TD-4* is TD-9, *see TD-1525: the bought sixth round* is TD-1525
@@ -704,7 +704,7 @@ def entry(order: dict[str, Any]) -> dict[str, Any]:
 # the fields the join writes on a stored order (§6 rule 6 *save a design's answer*, TD-1705); `owner` is `entry()`'s own
 ROUTED = ("lane", "design", "owner", "for")
 ROUTE_WORDS = ("claimed", "done")  # a designer's own word on its design that makes it the order's `for`
-_BARE_TD_RE = re.compile(r"TD-\d+")  # this repo's own entry: another repo's design is never routed here
+_BARE_TD_RE = re.compile(entryid.ID)  # this repo's own entry: another repo's design is never routed here
 
 
 def design_of(order: dict[str, Any]) -> str | None:

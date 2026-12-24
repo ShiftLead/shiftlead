@@ -10,7 +10,7 @@ The distribution, the product package, the state directory, the units and the co
 Was `sessionherd` for the first day of design, and `agentorc` from 2026-09-04 to 2026-10-10, to sit beside [cmdorc](https://github.com/eyecantell/textual-cmdorc).*
 
 A self-hosted web dashboard that orchestrates interactive AI coding-agent sessions (Claude Code first;
-Gemini CLI and Grok Build through adapters of their own) — and plain shells — running in tmux across one or more
+Gemini CLI and Grok Build through adapters of their own; Codex coming soon) — and plain shells — running in tmux across one or more
 hosts. One view of every session and whether it is **working**, **needs you**, **idle**, or
 **exited**; read and drive any of them in an embedded terminal; start, resume, and close them;
 see git status per checkout; jump to VS Code; and supervise unattended workers with usage caps.
@@ -26,6 +26,9 @@ identity on one host are built, each with the parts still open under its ledger 
 Grew out of [samscrape](https://github.com/eyecantell/samscrape)'s `tdgrind` worker supervisor
 and the [agent-cadence](https://github.com/ShiftLead/agent-cadence) working-cadence system, which every repo it
 serves must run (*Requirements*).
+
+Is it a "software factory"? Mostly, with you still running it:
+[`docs/software-factory.md`](docs/software-factory.md) says how the parts line up and when to look elsewhere.
 
 ## Sessions outside tmux
 
@@ -98,7 +101,7 @@ python3 -m virtualenv ~/.local/share/shiftlead-venv          # (pipx works the s
 ~/.local/share/shiftlead-venv/bin/ao service install          # units now run the stable copy; restarts them
 # first time only: close sessions, `tmux kill-server`, then the sudo line it printed (above):
 sudo ~/.local/share/shiftlead-venv/bin/ao service install --system
-# after a merge you want live:
+# only where no Promote press runs (the host agent does not answer, or neither the Inbox row nor `ao promote` runs):
 ~/.local/share/shiftlead-venv/bin/pip install --upgrade '/path/to/shiftlead[ui]' && ~/.local/share/shiftlead-venv/bin/ao service install
 ```
 
@@ -276,6 +279,32 @@ node for a team that runs on one. It needs no host
 agent and no checkout of this repo, so it works inside a container node too. That is the source;
 this section is the pointer (TD-067). `ao --skill` is the other document and answers the other
 question: how to behave *inside* a session, once one is running.
+
+## Which designs wait for you
+
+**By default, none.** A team's design merges once its flow's reviews pass, and its builds can start straight away. You
+choose what waits, in any of three ways:
+
+| To hold | Do this | What waits |
+|---|---|---|
+| Every design | On the Flows page, press **Copy** on `design-wise`, and on its last stage before a design merges (*Fact-check*) set **Next** for *ship* to *you*. Then have the team use your copy | The design, before it merges |
+| One piece of work | Mark its ledger entry as waiting for your decision (`Blocked by: decision (<you>)`), or ask a session to | The entry: no team takes it until you answer |
+| Any design that touches certain files | List them in `docs/cadence.toml`, below | Each build of a design that changes a listed file, before it merges |
+
+```toml
+[far-reaching]
+paths = ["docs/briefs/**", "docs/glossary.md"]
+```
+
+**With no `[far-reaching]` table, that step is skipped.** With one, the design still merges on its reviews, and a build
+from it that changes a listed file comes to you to read and merge, unless your Go is already recorded. A designer also
+marks each design *routine* or *far-reaching* in its review record. The mark stops nothing, with the table or without:
+only the listed files do.
+
+**A Go counts once it is written down.** Where an entry waits on your decision, the card's button writes it for you. If
+you say "go" to a session instead, ask it to record your answer. For a `[far-reaching]` build, the Go is the design's
+review record (`docs/reviews/`) naming you on its `Go by:` line, as your board's `People:` line spells you; a build
+already open then has to be rebased.
 
 ## Review seats' transcripts for friction
 

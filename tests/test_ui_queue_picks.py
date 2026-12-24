@@ -129,32 +129,16 @@ def test_a_pick_in_the_browser_hides_what_the_servers_apply_picks_hides():
 
 
 class _Cards(HTMLParser):
-    """What `AO.qCardRows` reads off the drawn page: each card's header and rows, by `data-qid`, each with the
-    text of its `.qtitle`."""
+    """What `AO.qCardRows` reads off the drawn page: each card's entries, its `data-entries` (TD-3494)."""
 
     def __init__(self):
         super().__init__()
         self.cards: list[list[dict]] = []
-        self.title = 0  # the depth inside a `.qtitle` being read
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        cls = (a.get("class") or "").split()
-        if "qcard" in cls:
-            self.cards.append([])
-        elif ("qhead" in cls or "qrow" in cls) and "data-qid" in a:
-            self.cards[-1].append({"qid": a["data-qid"], "title": None})
-        elif "qtitle" in cls and self.cards and self.cards[-1] and self.cards[-1][-1]["title"] is None:
-            self.cards[-1][-1]["title"], self.title = "", 1
-        elif self.title:
-            self.title += 1
-
-    def handle_endtag(self, tag):
-        self.title = max(self.title - 1, 0)
-
-    def handle_data(self, data):
-        if self.title:
-            self.cards[-1][-1]["title"] += data
+        if "qcard" in (a.get("class") or "").split():
+            self.cards.append([{"qid": e["q"], "title": e["t"]} for e in json.loads(a.get("data-entries") or "[]")])
 
 
 def test_a_cards_find_text_built_in_the_browser_is_the_servers(tmp_path, monkeypatch):

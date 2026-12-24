@@ -14,6 +14,18 @@ import functools
 import json
 from dataclasses import dataclass
 
+# the fixed sentences beside a card page's buttons (design §4.5 screen 12 *The ticket card's page*, TD-3495), each
+# under the button's own label; an answer whose writer gave a consequence says that instead. Written here once, and
+# `tests/test_card_page_ticket.py` holds them to the design's passage
+BUTTON_SENTENCES: dict[str, str] = {
+    "Go": "Lifts the hold, so the work goes ahead.",
+    "Not yet": "Keeps it waiting.",
+    "Done": "Closes this item, once you have done it.",
+    "Something else…": "Type what you want instead. A session takes your words back to the stage that asked.",
+    "Start session": "Opens a session of your own on this, to talk it through or do it together.",
+    "Open session": "Takes you to the session you already have on this.",
+}
+
 
 @dataclass(frozen=True)
 class Help:
@@ -59,6 +71,35 @@ HELP: tuple[Help, ...] = (
             "Kills every session carrying this team's badge, at once, whatever it holds. Press it when "
             "waiting for a wind-down is worse than losing the turn in flight. Worktrees and unpushed work "
             "stay on disk under the cards, which read exited; Forget is a separate press."
+        ),
+    ),
+    Help(
+        "start-mark",
+        "Start",
+        "a switched team's card and page",
+        (
+            "Marks the team started, so the home may start its sessions as work comes: a stage for one of its "
+            "entries, one of its audits, its tech lead for a session's question, and, while any of the repo's teams "
+            "is started, the repo's own seats and jobs (the sweeper, board answers, pull requests nobody holds, and "
+            "prompts where the org has no director) and its tagging calls. Press it to let the team take work again — "
+            "after a wind-down or its stop time, or for a team never started. It starts, closes and messages no "
+            "session itself: the home starts each when its work is ready and the usage gate, and for a stage or an "
+            "audit the team's sessions-at-once limits, allow; a stop time already passed does not stop the team "
+            "again."
+        ),
+    ),
+    Help(
+        "wind-down-mark",
+        "Wind down",
+        "a switched team's card and page",
+        (
+            "Clears the team's started mark: the home starts no new session for the team's entries or audits, and "
+            "each running one finishes what it is doing, an entry then waiting where it is for the next Start. Until "
+            "the last of them has ended, the team's tech lead may still start to answer one, and the repo's prompts "
+            "seat to serve one. The repo's other seats, its jobs and its tagging calls run on while another of its "
+            "teams is started, and start nothing more once none is. Press it when the team should take no more work "
+            "once what is in hand is done; the team shows how many are still finishing until they end. It closes, "
+            "kills and messages no session, and the schedule's next start does not undo it: only Start does."
         ),
     ),
     Help(
@@ -806,7 +847,8 @@ HELP: tuple[Help, ...] = (
         (
             "Is the card's place among the Up next cards with an entry in its repo, from 1, so two repos' first "
             "cards both read 1; where the home reads more than one repo each number carries its repo's name, and "
-            "a card whose entries span repos carries one per repo. Read it as the order that repo's lanes pick in, "
+            "a card whose entries span repos carries one per repo. Up next is drawn by it, every repo's 1, then "
+            "every repo's 2, a card spanning repos at its smallest. Read it as the order that repo's lanes pick in, "
             "the lowest number first — on a card spanning repos you never moved, a lane's own order can differ. "
             "It is not a control: a card moves by its grip or ⤒ ↑ ↓, and a Waiting or In progress card has no "
             "number."
@@ -849,6 +891,24 @@ HELP: tuple[Help, ...] = (
         (
             "Starts one session for every item on this card that waits on you, one at a time: it reads each "
             "with you and waits for your answer before the next. Reads Open session while yours is running."
+        ),
+    ),
+    Help(
+        "steps-done",
+        "All done",
+        "Queue grouped steps",
+        (
+            "Checks off every line this card lists, the folded ones too and none a filter or find hides, one at a "
+            "time, after asking once with the number; the ones that will not close stay, with Try again."
+        ),
+    ),
+    Help(
+        "steps-start",
+        "Start session",
+        "Queue grouped steps",
+        (
+            "Starts one session for every line this card lists, to walk through them with you one at a time, "
+            "closing each as it is done. Where your own session is already on one of them, opens that instead."
         ),
     ),
     Help(
@@ -1201,11 +1261,26 @@ GROUPS: dict[str, tuple[str, ...]] = {
         "message",
         "who-for-what",
     ),
+    # a switched team's card (§4.9d *Start and Wind down*, TD-2717): its own Start and Wind down, and neither
+    # Stop now nor the *not concluded* line, since its card draws neither
+    "team-mark": (
+        "start-mark",
+        "wind-down-mark",
+        "definition",
+        "forget-all",
+        "fold",
+        "plus",
+        "forget",
+        "resume",
+        "close",
+        "message",
+        "who-for-what",
+    ),
     "focus": ("wrap-up", "kill", "close", "message"),
     "exited": ("resume", "resume-form", "new-here", "forget", "restart"),
 }
 # where each group's *every control → Help* lands on the Help page
-GROUP_SCREEN = {"team": "org", "focus": "focus", "exited": "focus"}
+GROUP_SCREEN = {"team": "org", "team-mark": "org", "focus": "focus", "exited": "focus"}
 
 # §4.5 screen 10: the Help page, by screen in the §4.5a table's order, each paragraph once
 SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
@@ -1216,6 +1291,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "start",
             "wind-down",
             "stop-now",
+            "start-mark",
+            "wind-down-mark",
             "fold",
             "definition",
             "not-concluded",
@@ -1296,6 +1373,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "card-start",
             "card-start-all",
             "card-item-start",
+            "steps-done",
+            "steps-start",
             "card-answers",
             "not-clear",
             "card-dots",

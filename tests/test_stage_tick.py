@@ -226,6 +226,22 @@ def test_each_teams_facts_read_its_own_started_mark(
 
 
 @pytest.mark.unit
+def test_the_hosts_full_disk_spells_reach_each_teams_facts(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§4.9c act 4 (TD-3461): the home's spells by host are handed to the facts an entry's holder is read with."""
+    given: list[Any] = []
+
+    def facts(*_a: Any, **kw: Any) -> None:
+        given.append(kw["disk_full"])
+        return None
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
+    a_pass(root, Kept(), disk_full={"h": [{"since": "x"}]})
+    assert given == [{"h": [{"since": "x"}]}]
+
+
+@pytest.mark.unit
 def test_each_teams_facts_carry_its_own_numbers(root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch) -> None:
     """A team's numbers reach its facts, so the pass counts each offer against them (§4.9d *Sessions at once*,
     TD-2065): one stage's number and the team limit, and a team that sets neither."""

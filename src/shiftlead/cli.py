@@ -26,6 +26,7 @@ import yaml
 from sessionorc import agent_ids as ids_mod
 from sessionorc import (
     balance,
+    entryid,
     hosts,
     installread,
     ledgerboard,
@@ -45,6 +46,8 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import mail as mailmod
 from sessionorc import notify as notify_mod
 from sessionorc import queue as queue_mod
+from sessionorc import rank as rank_mod
+from sessionorc import scratch as scratch_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
@@ -63,6 +66,7 @@ from sessionorc.models import (
     Session,
     context_over,
     context_reading,
+    entry_open,
     is_ended,
     is_live,
     now_iso,
@@ -1812,7 +1816,8 @@ def _team_show_prose(got: dict[str, Any]) -> None:
             print(f"  {key}: at most {n}, no such stage")
     for a in got.get("audits") or ():
         now = _shown_as(a["now"]["login"], labels.get(a["now"]["login"])) if a["now"]["login"] else a["now"]["why"]
-        print(f"audit {a['name']}  every {a['every']}  {a['model']} on {now}")
+        clock = "off" if a["every"] == flow3.NEVER else f"every {a['every']}"
+        print(f"audit {a['name']}  {clock}  {a['model']} on {now}")
     for lg in got.get("logins") or ():
         if lg["state"] in ("not_read", "absent"):  # a node's report that is not held, or does not hold it (TD-2769)
             print(f"login {_shown_as(lg['login'], lg.get('label'))}  {lg.get('why') or 'not reported yet'}")
@@ -2764,7 +2769,7 @@ def _unserved_lanes(r: dict[str, Any]) -> None:
     r["person_orders"] = [{**e, "for_page": "unserved", "pickable": "no"} for e in teamrun.person_pr_orders(r)]
 
 
-LIVE_GATE = re.compile(r"event \(live(?:-\d+|-td\d+)?\)")  # the gates §4.9b reserves to a live check
+LIVE_GATE = re.compile(rf"event \((?:{entryid.LIVE_GATE})\)")  # the gates §4.9b reserves to a live check
 
 
 def _live_gate(b: str) -> bool:
@@ -4571,6 +4576,9 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             if b.get("kept_more"):
                 out.append(f"    and {b['kept_more']} more kept")
         free = e.get("free") or {}
+        seat = e.get("seat_free") or {}  # §4.6 *Temporary space is a pool of its own*, TD-2082
+        full = _full_words(e.get("full"))  # §4.6 *A full pool stops every command*, TD-3460: on the pool's line
+        shared_full, seats_full = ("", full) if seat else (full, "")
         if "error" in free:
             out.append(f"  free under {free.get('path')}: unreadable — {free['error']}")
         elif free:
@@ -4581,13 +4589,12 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             )
             out.append(
                 f"  free under {free.get('path')}: {_bytes(free.get('bytes_free'))} of "
-                f"{_bytes(free.get('bytes_total'))}{inodes}"
+                f"{_bytes(free.get('bytes_total'))}{inodes}{shared_full}"
             )
         for w in e.get("warnings") or []:
             out.append(f"  ⚠ {free.get('path')}: {w}")
-        seat = e.get("seat_free") or {}  # §4.6 *Temporary space is a pool of its own*, TD-2082
         if seat.get("not_mounted"):
-            out.append(f"  free under {seat.get('path')} (seats): not mounted")
+            out.append(f"  free under {seat.get('path')} (seats): not mounted{seats_full}")
         elif "error" in seat:
             out.append(f"  free under {seat.get('path')} (seats): unreadable — {seat['error']}")
         elif seat:
@@ -4598,7 +4605,7 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             )
             out.append(
                 f"  free under {seat.get('path')} (seats): {_bytes(seat.get('bytes_free'))} of "
-                f"{_bytes(seat.get('bytes_total'))}{inodes}"
+                f"{_bytes(seat.get('bytes_total'))}{inodes}{seats_full}"
             )
         for w in e.get("seat_warnings") or []:
             out.append(f"  ⚠ {seat.get('path')}: {w}")
@@ -4651,6 +4658,14 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
                 f"{notify_mod.size_text(t.get('bytes'))} in {n} process{'es' if n != 1 else ''} ({why}{gone})"
             )
     return out
+
+
+def _full_words(spells: Any) -> str:
+    """*— full since 22:29: no command starts* for the open full spell of a `disk` reading's `full`, else empty."""
+    got = spells if isinstance(spells, list) else []
+    spell = scratch_mod.open_spell([x for x in got if isinstance(x, dict)])
+    since = instant(spell.get("since")) if spell else None
+    return f" — full since {since.astimezone():%H:%M}: no command starts" if since else ""
 
 
 def cmd_disk(args: argparse.Namespace) -> int:
@@ -5268,17 +5283,13 @@ def _repo_place(card: Mapping[str, Any], repo: str) -> dict[str, Any] | None:
     return {"n": n, "differs": not card.get("lined") and len(card.get("repos") or ()) > 1}
 
 
-def _ordinal(n: int) -> str:
-    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
-
-
 def cmd_rank(args: argparse.Namespace) -> int:
     """`ao rank <TD-n> (--above <TD-m> | --below <TD-m> | --top) [--repo <name>]` and `ao rank --list [--repo
-    <name>]` (design §4.7, §4.4 *A move lands*; TD-769): move the card holding `TD-n` just above or below the
-    card holding `TD-m`, or to the top of Up next — the home's `rank_move {ids, prev, next}`, landed by its
-    next flush — or print the cards in rank order. An id takes `<repo>#TD-n` for another repo's entry; the
-    repo defaults as `ao td add`'s does. The person's and an interactive session's: the home refuses an
-    unattended one."""
+    name>]` (design §4.7, §4.4 *A move names one card and a repo*): move the card holding `TD-n` just above
+    or below the card holding `TD-m`, or to the top, among one repo's cards — the home's `rank_move {ids,
+    prev | next, scope}`, landed by its next flush — or print the cards, Up next in turns, or in one repo's
+    order with `--repo`. An id takes `<repo>#TD-n` for another repo's entry; the repo defaults as `ao td
+    add`'s does. The person's and an interactive session's: the home refuses an unattended one."""
     cards: list[dict[str, Any]] = (call_sync("queue", omit=["completed", "other_work"]) or {}).get("cards") or []
     if args.list:
         want = pathlib.Path(_td_repo(args.repo)[0]).expanduser().name if args.repo else None
@@ -5286,6 +5297,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
         # In progress first, then Waiting, then Up next, each in the home's order (design §4.7, TD-918)
         groups = ("in_progress", "waiting", "up_next")
         shown.sort(key=lambda c: groups.index(c["group"]) if c.get("group") in groups else len(groups))
+        if not want:  # Up next in turns, as the Queue draws it (§4.5 screen 12 *The repos take turns*)
+            shown = [c for c in shown if c.get("group") != "up_next"] + rank_mod.turns(shown)
 
         def prose() -> None:
             for c in shown:
@@ -5295,9 +5308,15 @@ def cmd_rank(args: argparse.Namespace) -> int:
                 mine = _repo_place(c, want) if want else None
                 # an older home serves no `places`: the whole order's place
                 at = mine["n"] if mine else None if want and "places" in c else c.get("place")
+                if not want and c.get("places"):  # its number in its repo, one per repo on a card spanning them
+                    at = _numbers(c["places"]) if len(c["places"]) > 1 else c["places"][0]["n"]
                 num = f"{at:>3}" if at else "  ·"
                 pr = f"{top.get('priority') or '-':<6}"
                 status = (c.get("wait") or {}).get("phrase") or c.get("status") or ""  # a Waiting card's phrase
+                # a row's *waiting for disk space* gives the card's status nothing, so the line says it (§4.7, TD-3462)
+                word, rows = queue_mod.DISK_WORD, (top, *(c.get("rows") or ()))
+                if any(r.get("state") == word and not r.get("archived") for r in rows):
+                    status = word if status in ("", "ready") else f"{status} · {word}"
                 print(
                     f"{num}  {_short(c['id'], want):<18} {pr} {(top.get('title') or '')[:70]} · "
                     f"{n} entr{'y' if n == 1 else 'ies'} · {status}"
@@ -5322,10 +5341,13 @@ def cmd_rank(args: argparse.Namespace) -> int:
     if card.get("group") != "up_next":
         grp = "Waiting" if card.get("group") == "waiting" else "In progress"
         raise AgentError(f"{args.entry}'s card is {grp}, which does not move (design §4.4 *A move lands*)")
-    rest = [c for c in cards if c.get("group") == "up_next" and c is not card]
+    ups = [c for c in cards if c.get("group") == "up_next"]
     prev = nxt = None
+    scope = None
     if args.top:
-        nxt = rest[0]["id"] if rest else None
+        # before the first card sharing a repo with it: it is then the 1 of each of its repos
+        mc = next((c for c in ups if c is not card and set(c.get("repos") or ()) & set(card.get("repos") or ())), None)
+        nxt = mc["id"] if mc else None
     else:
         m = _qid(args.above or args.below, home)
         mc = next((c for c in cards if m in (c.get("order") or ())), None)
@@ -5334,12 +5356,22 @@ def cmd_rank(args: argparse.Namespace) -> int:
         if mc is None or mc.get("group") != "up_next":
             grp = {"waiting": "Waiting, ", "in_progress": "In progress, "}.get((mc or {}).get("group"), "")
             raise AgentError(f"{args.above or args.below}'s card is {grp}not in Up next: a card moves only among them")
-        i = rest.index(mc)
         if args.above:
-            prev, nxt = (rest[i - 1]["id"] if i > 0 else None), mc["id"]
+            nxt = mc["id"]
         else:
-            prev, nxt = mc["id"], (rest[i + 1]["id"] if i + 1 < len(rest) else None)
-    got = call_sync("rank_move", ids=[q], prev=prev, next=nxt)
+            prev = mc["id"]
+    shared = sorted(set(card.get("repos") or ()) & set((mc or card).get("repos") or ()))
+    if not shared:
+        raise AgentError(
+            f"{_short(q, home)} and {_short(m, home)} share no repo: a card moves among its own repo's cards"
+        )
+    for repo in shared:  # the first by name whose order the move changes; with none, the home says already there
+        mine = [c for c in ups if repo in (c.get("repos") or ())]
+        if mc is not None and mine.index(card) != mine.index(mc) + (-1 if nxt else 1):
+            scope = repo
+            break
+    scope = scope or shared[0]
+    got = call_sync("rank_move", ids=[q], prev=prev, next=nxt, scope=scope)
 
     def said() -> None:
         n = got.get("entries") or 1
@@ -5347,26 +5379,28 @@ def cmd_rank(args: argparse.Namespace) -> int:
         if not got.get("moved"):
             print(f"{who} is already there: nothing lands")
             return
-        where = (
-            f"between {_short(prev, home)} and {_short(nxt, home)}" if prev and nxt
-            else f"above {_short(nxt, home)}" if nxt else f"below {_short(prev, home)}" if prev else "alone"
-        )  # fmt: skip
-        place = f"now {_ordinal(got['place'])}, " if got.get("place") else ""
-        print(f"{who} {place}{where} — lands within a minute")
+        where = f"just above {_short(nxt, home)}" if nxt else f"just below {_short(prev, home)}"
+        now = f"is now {_numbers(got['places'])}, " if got.get("places") else "moves "
+        print(f"{who} {now}{where} — lands within a minute")
 
     return emit(args, got, said)
+
+
+def _numbers(places: list[dict[str, Any]]) -> str:
+    """A card's number in each of its repos, as `ao rank` prints it: *4 in shiftlead*."""
+    return ", ".join(f"{p['n']} in {p['repo']}" for p in places)
 
 
 def _qid(item: str, repo: str) -> str:
     """`TD-12` → `<repo>#TD-012`, `<repo>#TD-12` → itself with the id written as the ledger writes it."""
     raw = str(item).strip()
     r, _, tid = raw.rpartition("#")
-    m = re.fullmatch(r"(?i)TD-(\d+)", tid)
+    m = re.fullmatch(entryid.ID_N, tid, re.I)
     if not m:
         raise AgentError(f"{raw!r} is not an entry id: TD-NNN, or <repo>#TD-NNN")
     if not (r or repo):
         raise AgentError(f"{raw} names no repo, and this directory is not in a registered one: <repo>#{tid}, or --repo")
-    return f"{r or repo}#TD-{int(m.group(1)):03d}"
+    return f"{r or repo}#{entryid.spell(m.group(1))}"
 
 
 def _short(q: str | None, repo: str | None) -> str:
@@ -5813,17 +5847,6 @@ def _left(iso: str) -> str:
     return f"{secs // 86400}d"
 
 
-def _open_entry(e: dict[str, Any]) -> bool:
-    """Design §4.10 *One way of being closed*, for the dicts the RPC hands this command: open
-    exactly when it is an `ask` or a `steer` with no `closed_reason` — and, for entries
-    written before 2026-09-19, with no `closed_by` and no `expired_at`."""
-    if e.get("kind") not in ("ask", "steer"):
-        return False
-    if e.get("closed_reason"):
-        return False
-    return not (e.get("closed_by") or e.get("expired_at"))
-
-
 def _picked_text(e: dict[str, Any]) -> str:
     """The words of the answer an entry's `answer` index names (design §4.10 *Suggested answers*): a
     reply's own text, which the home checked is that answer word for word; on the question it
@@ -5837,20 +5860,16 @@ def _picked_text(e: dict[str, Any]) -> str:
     return text.split("\n", 1)[0] if isinstance(idx, int) else text
 
 
-def _inbox_status(e: dict[str, Any]) -> str:
+def _inbox_status(e: dict[str, Any], names: dict[str, str] | None = None) -> str:
     """What an entry's line says about where it stands (design §4.10 "One way of being closed"):
-    its `closed_reason` when it has one — `lapsed` for a `steer` whose bound passed, where nothing
-    failed — else how long is left on its bound, or that the person has paused its clock. An `ask`
+    a closed question's words (`mail.closed_words`, its asker named from `names`) with the time it
+    closed, else how long is left on its bound, or that the person has paused its clock. An `ask`
     to the person carries no bound at all, and says so."""
     parts = ["read" if e.get("read_at") else "unread"]
     if e.get("kind") in ("ask", "steer"):
-        when = e.get("closed_at") or e.get("expired_at") or ""
-        if e.get("closed_reason") == "replied" or e.get("closed_by"):
-            parts.append(f"closed by {e.get('closed_by') or 'a reply'}")
-        elif e.get("closed_reason"):
-            parts.append(f"{e['closed_reason']} {when}".strip())
-        elif e.get("expired_at"):
-            parts.append(f"expired {e['expired_at']}")
+        who = str(e.get("from") or "")
+        if words := mailmod.closed_words(e, sender=(names or {}).get(who, who)):
+            parts.append(f"{words} {e.get('closed_at') or e.get('expired_at') or ''}".strip())
         elif e.get("paused_at"):
             parts.append(f"open, paused by the person {_age(e['paused_at'])} ago")
         elif e.get("bound"):
@@ -5862,6 +5881,11 @@ def _inbox_status(e: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def _names() -> dict[str, str]:
+    """Each session's name by its id, as the pages name a sender and a recipient."""
+    return {str(s.get("id")): str(s.get("name") or s.get("id")) for s in call_sync("list")}
+
+
 def _sent(args: argparse.Namespace) -> int:
     """`ao inbox --sent` (design §4.9b, TD-075 step 4): this session's own outbox, oldest first —
     what it asked and answered, so a techlead answers this batch the way it answered the last."""
@@ -5870,13 +5894,20 @@ def _sent(args: argparse.Namespace) -> int:
     got = call_sync("inbox", sent=True)
 
     def prose() -> None:
+        # who answered is the reply's sender, and the reply sits in this session's own inbox: `hold` reads it
+        # stamping nothing (§4.10), as the **Sent** card's read does
+        answered: dict[str, str] = {}
+        if any(e.get("closed_by") for e in got["entries"]):
+            names = _names()
+            for r in call_sync("inbox", hold=True).get("entries") or ():
+                answered[r["id"]] = names.get(r["from"], r["from"])
         print(f"{got['id']}: {len(got['entries'])} sent")
         for e in got["entries"]:
             reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
             about = f" about {e['about']}" if e.get("about") else ""
-            state = f" · {e['closed_reason']}" if e.get("closed_reason") else ""
-            if words := mailmod.settled_words(e):  # the work settled it (§4.10, TD-1469): the FYI's words
-                state = f" · {words}"
+            words = mailmod.closed_words(e, sent=True, replier=answered.get(e.get("closed_by") or "", ""))
+            state = words or e.get("closed_reason")
+            state = f" · {state}" if state else ""
             to = ", ".join(e.get("to") or [])
             print(f"\n→ {to} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}{about}{state}")
             for line in str(e["text"]).splitlines() or [""]:
@@ -6134,6 +6165,9 @@ def cmd_inbox(args: argparse.Namespace) -> int:
         print(f"{whose}: {len(got['entries'])} shown, {got['unread']} unread")
         if got["id"] != "person" and (model := _own_model()):  # a seat's reply line, no command of its own (TD-1889)
             print(f"{MODEL_LINE}{model}")
+        # a withdrawn or Not clear question's words name its asker (§4.10, TD-3436), so only they ask for the names
+        closes = {e.get("closed_reason") for e in got["entries"]}
+        names = _names() if closes & {"withdrawn", "not_clear"} else {}
         for e in got["entries"]:
             about = f" about {e['about']}" if e.get("about") else ""
             reply = f" re {e['reply_to']}" if e.get("reply_to") else ""
@@ -6141,7 +6175,7 @@ def cmd_inbox(args: argparse.Namespace) -> int:
             about += f" · for {e['direct_for']}" if e.get("direct_for") else ""
             head = f"[{e['from_role']}] {e['from']} · {e['id']} · {e['kind']}{reply}{_subj(e)} · {e['at']}"
             head += f"{_folds(e)}{about}"
-            print(f"\n{head} · {_inbox_status(e)}")
+            print(f"\n{head} · {_inbox_status(e, names)}")
             if e["kind"] == "ask" and e.get("entry") is not None:  # what a seat's brief branches on (§4.7, TD-1576)
                 print(f"  {CARRIES_ENTRY}")
             if st := standing.get(e["id"]):
@@ -6173,7 +6207,7 @@ def cmd_inbox(args: argparse.Namespace) -> int:
             # design §4.10 *Suggested answers* (TD-070): an open question's answers, **numbered
             # from 1**, which is the number `ao msg --reply-to <id> --pick <n>` takes. The one that
             # is a `steer`'s default word for word is marked, since doing nothing takes it anyway.
-            if _open_entry(e):
+            if entry_open(e):
                 # the reading's labels, each with what it leads to, the recommended one marked (§4.10, TD-913)
                 leads = e.get("consequences") or []
                 for i, a in enumerate(e.get("answers") or [], 1):

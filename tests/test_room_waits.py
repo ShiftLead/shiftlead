@@ -285,6 +285,7 @@ class _Agent(StageMixin):
         self._repos = {"/c/shiftlead": {"ledger": {"entries": []}, "prs": {"open": [], "recent": []}}}
         self._intent_sent: dict[str, dict] = {}
         self._host_rec: dict[str, Any] = {"teams": {"core": {"started": {"since": "x", "by": "person"}}}}
+        self._full_spells: list[dict[str, str]] = []
         self.remote: dict[str, dict] = {}
         self.host_store = _Store()
 

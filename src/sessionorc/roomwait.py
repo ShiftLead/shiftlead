@@ -184,8 +184,11 @@ def refs_text(wait: Mapping[str, Any], shown: int | None = None) -> str:
 
 
 def why_text(room: Mapping[str, Any] | None) -> str:
-    """*full, <live> live of <cap>* or *memory, <n>% free*."""
+    """*full, <live> live of <cap>*, *memory, <n>% free* or *disk full, <n>% free*."""
     room = room or {}
+    if room.get("why") == "disk":
+        share = room.get("share_free")
+        return f"disk full, {int(share * 100)}% free" if isinstance(share, int | float) else "disk full"
     if room.get("why") == "memory":
         share = room.get("share_free")
         return f"memory, {int(share * 100)}% free" if isinstance(share, int | float) else "memory"
@@ -226,6 +229,10 @@ def room_words(room: Mapping[str, Any] | None) -> str:
         share = room.get("share_free")
         free = f": {int(share * 100)}% free" if isinstance(share, int | float) else ""
         return f"{host} is short of memory{free}"
+    if room.get("why") == "disk":
+        share = room.get("share_free")
+        free = f": {int(share * 100)}% free" if isinstance(share, int | float) else ""
+        return f"{host}'s temporary disk is full{free}"
     return ""
 
 
@@ -236,5 +243,7 @@ def room_line(room: Mapping[str, Any] | None) -> str:
     cap = room.get("cap")
     live = f"{room.get('live')} of {cap} live" if cap else f"{room.get('live')} live, no cap"
     share = room.get("share_free")
+    if room.get("why") == "disk":  # the share free is the pool's, not memory's
+        return f"room: {live}, {why_text(room)}"
     mem = f"{int(share * 100)}% memory free" if isinstance(share, int | float) else "no memory reading"
     return f"room: {live}, {mem}"

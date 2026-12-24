@@ -270,12 +270,19 @@ def test_the_counts_a_build_was_made_from():
     got, whole = rows.made_from(repos, 3, {"n": {"a": 5, "b": 8}, "rev": 3, "rank": 4})
     assert got == {"n": {"a": 5, "b": 8}, "rev": 3, "rank": 4} and not whole
     assert rows.made_from(repos, 3, {"n": {"a": 5, "b": 9}, "rev": 3, "rank": 4})[1]
-    assert not rows.made_from(repos, 3, {"n": {"a": 5, "b": 9}, "rev": 2, "rank": 4})[1]  # the inbox moved since
+    got, whole = rows.made_from(repos, 3, {"n": {"a": 5, "b": 9}, "rev": 2, "rank": 4})
+    assert not whole and got["rev"] == 2  # the inbox moved since: the rows claim no `rev` their queue is behind
     assert rows.later({"n": {"a": 1}, "rev": 4, "rank": None}, {"n": {"a": 3, "b": 2}, "rev": 2, "rank": 6}) == {
         "n": {"a": 3, "b": 2},
         "rev": 4,
         "rank": 6,
     }
+
+
+def test_the_counts_a_build_was_made_from_carry_the_queue_readings_q():
+    repos = {"a": {"n": 5}}
+    assert rows.made_from(repos, 3, {"n": {"a": 5}, "rev": 3, "rank": 4, "q": 11})[0]["q"] == 11
+    assert "q" not in rows.made_from(repos, 3, None)[0]  # a held reading names no counts
 
 
 def test_a_failed_build_keeps_the_rows_last_built_and_ends_the_wait():
@@ -674,6 +681,9 @@ class _Feed:
         self.subscribed.set()
         while True:
             ev = await self.events.get()
+            if ev is None:
+                self.events.task_done()
+                raise ConnectionError("the subscription is lost")
             yield ev
             self.events.task_done()
 
@@ -1632,7 +1642,8 @@ def test_a_builds_line_says_its_wait_its_own_work_its_end_and_the_repos_that_mov
     lines, keeper = asyncio.run(run())
     assert [x["moved"] for x in lines] == [2, 0, 1, 2]  # every repo at the first build
     for x in lines:
-        assert set(x) == {"at", "control", "build_ms", "read_ms", "work_ms", "keep_ms", "moved"} | {
+        assert sum(x["reads"].values()) == pytest.approx(x["read_ms"], abs=0.5) and "list" in x["reads"]
+        assert set(x) == {"at", "control", "build_ms", "read_ms", "reads", "work_ms", "keep_ms", "moved"} | {
             *("cpu_ms", "gc_ms", "parts")  # what the build ran itself, and where its time went (TD-3463)
         }
         assert x["cpu_ms"] > 0 and 0 <= x["gc_ms"] <= x["cpu_ms"] + 1
@@ -1656,3 +1667,236 @@ def test_a_page_answers_the_builds_time_and_its_own_work(tmp_path, monkeypatch):
         c.get("/settings")
         r = c.get("/inbox")
         assert 0 < float(r.headers["x-rows-work"]) <= float(r.headers["x-rows-build"])
+
+
+# ---- an event the kept rows already hold asks for no build (TD-3581) ----
+
+
+def _q(q: int, n: int = 1, root: str = "r", rank: int | None = 1, rev: int = 1) -> dict:
+    return {"n": {root: n}, "rev": rev, "rank": rank, "q": q}
+
+
+def _queue_ev(q: int, **kw) -> dict:
+    return {"event": "queue", "counts": _q(q, **kw)}
+
+
+def _repos_ev(n: int, root: str = "r") -> dict:
+    return {"event": "repos", "root": root, "repo": {"n": n}}
+
+
+class _Gated:
+    """A build answering the counts `home` held as it began, held at `gate` while it is closed."""
+
+    def __init__(self) -> None:
+        self.home = _q(1)
+        self.gate = asyncio.Event()
+        self.gate.set()
+        self.begun = 0
+        self.fail = False
+
+    async def __call__(self):
+        self.begun += 1
+        counts = {**self.home, "n": dict(self.home["n"])}
+        await self.gate.wait()
+        if self.fail:
+            self.fail = False
+            raise RuntimeError("no")
+        return {"board": ([], ""), "counts": counts, "whole": True}
+
+
+async def _idle(keeper, build) -> None:
+    await _until(lambda: not keeper.busy and keeper._next_due() is None and keeper.builds >= 1)
+
+
+async def _started(build) -> tuple[rows.RowsKeeper, _Feed, list]:
+    lines: list[dict] = []
+    feed = _Feed([_S1])
+    keeper = rows.RowsKeeper(build, client=feed, keep=lines.append)
+    keeper.start()
+    await asyncio.wait_for(feed.subscribed.wait(), 1)
+    await _idle(keeper, build)
+    return keeper, feed, lines
+
+
+def test_an_event_the_kept_reading_meets_asks_no_build():
+    async def run():
+        build = _Gated()
+        keeper, feed, _ = await _started(build)
+        begun = build.begun
+        await _send(feed, _queue_ev(1), _repos_ev(1))
+        assert keeper._next_due() is None and not keeper._events
+        await asyncio.sleep(0.1)
+        assert build.begun == begun
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(("during", "more"), [(2, 0), (3, 1)])
+def test_an_event_heard_during_a_build_leaves_one_waiting_only_where_the_build_does_not_meet_it(during, more):
+    async def run():
+        build = _Gated()
+        keeper, feed, lines = await _started(build)
+        begun = build.begun
+        build.gate.clear()
+        build.home = _q(2)
+        await _send(feed, _queue_ev(2))
+        await _until(lambda: build.begun == begun + 1)
+        await _send(feed, _queue_ev(during))  # not met by the kept reading, still q 1
+        build.home = _q(during)
+        build.gate.set()
+        await _until(lambda: build.begun == begun + 1 + more)
+        await _idle(keeper, build)
+        await asyncio.sleep(0.1)
+        assert build.begun == begun + 1 + more and not keeper._events
+        assert all(x["told_ms"] > 0 for x in lines[1:])
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize("event", [{"event": "repos", "root": "r", "repo": None}, {"event": "queue", "counts": None},
+                                   {"event": "queue", "counts": {"n": {"r": 1}, "rev": 1, "rank": 1}}])  # fmt: skip
+def test_an_event_naming_no_counts_asks_and_is_not_timed(event):
+    async def run():
+        build = _Gated()
+        keeper, feed, lines = await _started(build)
+        begun = build.begun
+        await _send(feed, event)
+        await _until(lambda: build.begun == begun + 1)
+        await _idle(keeper, build)
+        assert not keeper._events and "told_ms" not in lines[-1]
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize(
+    ("kept", "event"),
+    [
+        (_q(1), _queue_ev(2)),  # `q` alone
+        ({"n": {"r": 1}, "rev": 1, "rank": None}, _queue_ev(2)),  # the first counted one after a held reading
+        (_q(1), _repos_ev(1, "new")),  # a root the kept counts lack
+        (_q(1), _queue_ev(1, root="new")),
+    ],
+)
+def test_an_event_for_a_count_the_kept_reading_does_not_name_or_has_not_reached_asks_a_build(kept, event):
+    async def run():
+        build = _Gated()
+        build.home = kept
+        keeper, _, _ = await _started(build)
+        assert not rows.meets(keeper.counts, rows.named_by(event))
+        keeper._heard(event)
+        assert keeper._event_due is not None
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_an_event_no_reading_meets_asks_one_build_and_is_dropped_untimed_a_minute_later(monkeypatch):
+    monkeypatch.setattr(rows, "EVENT_KEEP", 0.3)
+
+    async def run():
+        build = _Gated()
+        keeper, feed, lines = await _started(build)
+        begun = build.begun
+        await _send(feed, _queue_ev(99))
+        await _until(lambda: build.begun == begun + 1)
+        await _idle(keeper, build)
+        await asyncio.sleep(0.1)
+        assert build.begun == begun + 1 and keeper._events  # kept for its timing alone
+        await asyncio.sleep(0.3)
+        build.home = _q(99)
+        keeper.stir()  # a build that would meet it
+        await _until(lambda: build.begun == begun + 2)
+        await _idle(keeper, build)
+        assert not keeper._events and all("told_ms" not in x for x in lines)
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+_OTHER_ASKS = ("press", "stir", "get", "session", "gone", "inbox", "op", "resubscribe", "retry", "minute")
+
+
+@pytest.mark.parametrize("other", _OTHER_ASKS)
+def test_every_ask_but_an_events_runs_its_build_when_the_build_under_way_meets_every_event(monkeypatch, other):
+    monkeypatch.setattr(rows, "GATHER", 0.05)
+    monkeypatch.setattr(rows, "RETRY", 0.05)
+
+    async def run():
+        build = _Gated()
+        if other == "minute":
+            monkeypatch.setattr(rows, "TICK", 0.5)
+        keeper, feed, _ = await _started(build)
+        await _idle(keeper, build)
+        build.gate.clear()
+        build.home = _q(2)
+        begun = build.begun
+        await _send(feed, _queue_ev(2))
+        await _until(lambda: build.begun == begun + 1)
+        await _send(feed, _queue_ev(2))  # this build meets it: alone it leaves no build waiting
+        held = None
+        if other == "press":
+            keeper.press()
+        elif other == "stir":
+            keeper.stir()
+        elif other == "get":
+            held = asyncio.ensure_future(keeper.get(at={"n": {"r": 5}}, wait=0.2))
+        elif other == "session":
+            await _send(feed, {"event": "session", "session": {**_S1, "state": "working"}})
+        elif other == "gone":
+            await _send(feed, {"event": "gone", "id": "s1"})
+        elif other == "inbox":
+            await _send(feed, {"event": "inbox"})
+        elif other == "op":
+            await _send(feed, {"event": "op", "op": {"state": "done"}})
+        elif other == "resubscribe":
+            feed.subscribed.clear()
+            feed.events.put_nowait(None)  # not an event: the subscription is lost, and made again
+            await asyncio.wait_for(feed.subscribed.wait(), 1)
+        elif other == "retry":
+            build.fail = True
+        elif other == "minute":
+            await asyncio.sleep(0.55)
+        await asyncio.sleep(0.02)
+        build.gate.set()
+        await _until(lambda: build.begun >= begun + 2)
+        if held is not None:
+            await held
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_a_build_of_another_q_or_rank_moves_rev_though_its_rows_are_the_same():
+    async def run():
+        build = _Gated()
+        keeper = rows.RowsKeeper(build, client=_never)
+        assert await keeper.build_once()
+        revs = []
+        for counts in (_q(1), _q(2), _q(2, rank=7), {"n": {"r": 1}, "rev": 1, "rank": None}, _q(2, rank=7)):
+            build.home = counts
+            assert await keeper.build_once()
+            revs.append(keeper.rev)
+        assert revs == [1, 2, 3, 4, 5]
+
+    asyncio.run(run())
+
+
+def test_told_ms_is_the_longest_wait_of_the_events_a_build_met_and_absent_where_it_met_none():
+    async def run():
+        build, lines = _Gated(), []
+        keeper = rows.RowsKeeper(build, client=_never, keep=lines.append)
+        assert await keeper.build_once()
+        keeper._heard(_queue_ev(2))
+        await asyncio.sleep(0.2)
+        keeper._heard(_repos_ev(2))
+        await asyncio.sleep(0.05)
+        build.home = _q(2, n=2)
+        assert await keeper.build_once()
+        assert await keeper.build_once()
+        first, met, after = lines
+        assert "told_ms" not in first and "told_ms" not in after and 250 <= met["told_ms"] < 2000
+
+    asyncio.run(run())

@@ -10,13 +10,13 @@ from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
+from sessionorc import entryid, paths
 from sessionorc import ledger as ledger_mod
-from sessionorc import paths
 from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
 
 NO_LANE_NOTE_AFTER = timedelta(minutes=30)  # a mark stands this long before its taker is told
-_TID = re.compile(r"TD-\d+", re.I)
+_TID = re.compile(entryid.ID, re.I)
 
 
 def norm(tid: Any) -> str | None:

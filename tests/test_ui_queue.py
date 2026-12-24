@@ -206,10 +206,10 @@ def test_the_page_draws_three_groups_and_up_next_alone_moves(tmp_path, monkeypat
     assert html.index('id="qcompleted"') < html.index('id="qinprogress"') < html.index('id="qupnext"')
     inprog = html[html.index('id="qinprogress"') : html.index('id="qupnext"')]
     upnext = html[html.index('id="qupnext"') :]
-    assert 'data-card="s#TD-10"' in inprog and "1/2 done" in inprog and "qmove" not in inprog
+    assert 'data-card="s#TD-10"' in inprog and "1 of 2 done" in inprog and "qmove" not in inprog
     assert "other work" in inprog and "board:keep-it" in inprog and "grinder-2" in inprog
     assert re.search(r'id="qcards" data-upnext=\'\["s#TD-20", "s#TD-30"\]\'', upnext)
-    assert upnext.count('data-move="top"') == 2 and '<span class="qplace">1</span>' in upnext
+    assert upnext.count('data-move="top"') == 2 and '<span class="qbword qplace">1</span>' in upnext
     leg = html[html.index('class="qsleg"') : html.index('id="queuelists"')]
     assert re.findall(r"<b>(\d+)</b>([a-z ]+)</span>", leg) == [
         ("1", "in progress"),
@@ -548,8 +548,9 @@ def test_the_page_draws_the_question_on_its_card_and_the_inbox_does_not(tmp_path
     html = c.get("/queue").text
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
     assert 'class="qmail inboxrows"' in card20 and "which one?" in card20  # on its row
-    assert ">mentioned in 1 item<" in html[html.index('data-card="s#TD-30"') :]
-    assert "Decide 2</span>" in card20 and ">2 decisions for you<" in card20  # the pill, and the want (m1, m9)
+    # *mentioned in n items* is the card's page's (§4.5 screen 12 *⋯*, TD-3494): the Queue counts nothing for it
+    assert "mentioned in" not in html and ">mentioned in 1 item<" in c.get("/card/s%23TD-30").text
+    assert '<span class="qbword">You</span>' in card20 and "decisions for you" not in card20  # the block says it
     css = c.get("/static/app.css").text
     assert ".qmail details.more:not(.qdots) { display: none; }" in css  # no Snooze on the Queue; its ⋯ drawn
     inbox = c.get("/inbox").text
@@ -690,7 +691,7 @@ def test_a_board_line_not_yet_due_is_under_its_cards_needs_you_and_leaves_later(
     got = attach({}, lambda e, sec: f"<{e['id']}:{sec}>", moved)
     assert got["cards"]["s#TD-20"] == {
         "needs": [{"section": "needs", "id": "b1", "item": "", "html": "<b1:coming>", "kind": "decide", "want": "decide",
-                   "red": False, "fork": False, "running": False, "on_row": "s#TD-21"}]
+                   "red": False, "board_kind": "", "fork": False, "running": False, "on_row": "s#TD-21"}]
     }  # fmt: skip
     v = queue_view(queue(), NOW, got)
     c20 = next(c for c in v["up_next"] if c["id"] == "s#TD-20")
@@ -948,7 +949,7 @@ def test_the_page_draws_the_filter_row_and_hides_what_a_pick_hides(tmp_path, mon
         assert 'aria-checked="false"' in got.text and " qoff" not in got.text[got.text.index('id="queuelists"') :], old
     upnext = html[html.index('id="qupnext"') :]
     # what a pick hides is hidden, never dropped: the whole Up next order is still on the page
-    assert re.search(r'class="qcard edge-ended g-up_next st-ready hasrows qoff" data-card="s#TD-20"', upnext)
+    assert re.search(r'class="qcard tkt b-[a-z]+ edge-ended g-up_next st-ready qoff" data-card="s#TD-20"', upnext)
     assert 'data-card="s#TD-30"' in upnext and "s#TD-20" in upnext[upnext.index("data-upnext") :]
     part = c.get("/queue?part=1&find=TD-3").text
     assert 'id="qfindmiss" data-for="TD-3"' in part and 'href="/repo/s#TD-003"' in part
@@ -970,9 +971,9 @@ def test_a_passed_over_flag_is_drawn_on_its_card(tmp_path, monkeypatch):
     ]
     html = client(monkeypatch, tmp_path, fake(q)).get("/queue").text
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
-    assert "passed over by grinder-1: TD-10 first" in card20
+    assert "Passed over by grinder-1: TD-10 first" in card20
     # the reading flags no card for a waiting row (`sessionorc.queue._passed_over`): none is drawn without one
-    assert "passed over" not in html[html.index('data-card="s#TD-30"') :]
+    assert "Passed over" not in html[html.index('data-card="s#TD-30"') :]
 
 
 def test_the_message_page_returns_to_the_queue_for_an_item_drawn_there(tmp_path, monkeypatch):
@@ -1080,10 +1081,10 @@ def test_two_repos_number_each_card_per_repo_with_its_chip(tmp_path, monkeypatch
     html = client(monkeypatch, tmp_path, fake(q)).get("/queue").text
     upnext = html[html.index('id="qupnext"') :]
     assert 'class="qcards multi" id="qcards"' in upnext
-    assert '<span class="qpn"><span class="qn">1</span><span class="qprepo"' in upnext
-    assert upnext.count('<span class="qn">1</span>') == 2 and ">db</span>" in upnext and ">s</span>" in upnext
+    assert upnext.count('<span class="qbword qplace">1</span>') == 2
+    assert ">next in db</small>" in upnext and ">next in s</small>" in upnext
     one = client(monkeypatch, tmp_path, fake(queue())).get("/queue").text
-    assert 'class="qcards" id="qcards"' in one and "qprepo" not in one
+    assert 'class="qcards" id="qcards"' in one
 
 
 def test_each_tab_has_its_number_and_the_rollup_reads_the_inboxs_beside_an_overdue_count_over_both():

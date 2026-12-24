@@ -31,7 +31,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import cadence, gitinfo, mail, paths, yamltext
+from sessionorc import cadence, entryid, gitinfo, mail, paths, yamltext
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant, must
 from sessionorc.models import is_ended, owner_word
@@ -209,7 +209,7 @@ def detail_of(body: str) -> list[str]:
 
 def _norm(tid: str) -> str:
     """An id by its number, as the script compares them: `TD-42` and `TD-042` are one entry."""
-    return f"TD-{int(tid[3:]):03d}"
+    return entryid.norm(tid)
 
 
 def blocked_ids(raw: str | None) -> list[str]:
@@ -235,7 +235,7 @@ def xrepo_ids(raw: str | None) -> list[str]:
 
 def ids_in(text: str | None) -> set[str]:
     """The ids with a `## TD-NNN:` heading in a ledger or an archive, comments dropped."""
-    return {f"TD-{n:03d}" for n in lb.heading_nums(text)}
+    return {entryid.spell(n) for n in lb.heading_nums(text)}
 
 
 def parts_of_open(archive: str | None, open_: list[dict[str, Any]]) -> dict[str, list[str]]:
@@ -680,7 +680,7 @@ def entries(
         if not r["pickable"]:
             held.add(r["id"])
         ranked.setdefault(r["id"], {"key": r["key"], "card_key": r["card_key"], "order": n, "part_of": r["part_of"]})
-    lined = {int(tid[3:]) for tid in lb.rank(rank_text or "")[0]}
+    lined = {entryid.number(tid) for tid in lb.rank(rank_text or "")[0]}
     out: list[dict[str, Any]] = []
     for m, read in zip(heads, lb.entries(t), strict=True):
         nxt = lb.SECTION_RE.search(t, m.end())
@@ -701,7 +701,7 @@ def entries(
             "parts_open": list(parts[m.group(1)]),
             "pickable": "no" if m.group(1) in held else "yes",
             **ranked[m.group(1)],
-            "lined": int(m.group(1)[3:]) in lined,
+            "lined": entryid.number(m.group(1)) in lined,
             "sig": hashlib.sha256(t[m.start() : nxt.start() if nxt else len(t)].encode()).hexdigest()[:16],
         }
         if gates := gates_of(read["blocked_raw"], t[m.start() : nxt.start() if nxt else len(t)]):
@@ -1319,7 +1319,7 @@ def _dir_events(out: str, directory: str, titles: dict[str, str]) -> tuple[list[
         if status == "A" and path == f"{directory}/{lb.LEDGER_README}" and events[-1][0]:
             split.add(events[-1][0])
         if d == directory and (m := lb.ENTRY_FILE_RE.match(name)):
-            tid = f"TD-{m.group(1)}"  # spelled as its heading spells it, as the file is named
+            tid = entryid.written(m.group(1))  # spelled as its heading spells it, as the file is named
             if status == "A":
                 events[-1][3][tid] = titles.get(tid, "")
             else:
@@ -1547,7 +1547,6 @@ def repo_key(root: Path | str) -> str:
 
 # an archived entry's `**Resolved:**` line, wherever its body writes it — most write it last, under the
 # header block, where ledgerboard's `fields` do not reach
-ENTRY_HEAD = re.compile(r"^## (TD-\d+):", re.M)
 RESOLVED_LINE = re.compile(r"^\*\*Resolved:\*\*[ \t]*(.+)$", re.M)
 
 
@@ -1561,7 +1560,7 @@ def archived_entries(archive: str | None) -> list[dict[str, Any]]:
     ents = lb.entries(text)
     resolved: dict[str, str] = {}
     design: dict[str, list[int]] = {}  # each entry's `Design PR:` numbers (TD-1531)
-    heads = list(ENTRY_HEAD.finditer(text))
+    heads = list(entryid.HEADING_ID_RE.finditer(text))
     for i, h in enumerate(heads):
         body = text[h.end() : heads[i + 1].start() if i + 1 < len(heads) else len(text)]
         if m := RESOLVED_LINE.search(body):

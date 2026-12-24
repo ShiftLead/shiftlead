@@ -1,5 +1,7 @@
 """A design's synopsis (design §4.9c *The designer writes the synopsis*, §4.5 screen 6 *A design links its synopsis*,
-TD-1537): every `docs/synopses/TD-<n>.md` keeps the shape and the plain-words rule `docs/synopses/README.md` states."""
+TD-1537): every `docs/synopses/TD-<n>.md` keeps the shape and the plain-words rule `docs/synopses/README.md` states.
+A file named in `synopses_without_assumptions.txt` was written before *What it assumes* (TD-3491) and may leave
+it out."""
 
 from __future__ import annotations
 
@@ -12,7 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SYNOPSES = ROOT / "docs" / "synopses"
 LEDGER = ROOT / "docs" / "ledger"
 
-SECTIONS = ["What it does", "The key choices, and why", "What it rules out", "What you will see"]
+ASSUMES = "What it assumes"
+SECTIONS = ["What it does", "The key choices, and why", "What it rules out", ASSUMES, "What you will see"]
+# the cut is by file name, not by id: an old entry's first synopsis is a new one, and needs the section
+BEFORE_ASSUMES = frozenset((ROOT / "tests" / "synopses_without_assumptions.txt").read_text().split())
 MAX_LINES = 40
 MAX_COLUMNS = 120
 
@@ -35,8 +40,13 @@ def problems(name: str, text: str, ledger_ids: set[str]) -> list[str]:
     if not lines or not lines[0].startswith(f"# {tid}: "):
         out.append(f"{name}: the first line is `# {tid}: <the entry's title>`")
     heads = [ln[3:].strip() for ln in lines if ln.startswith("## ")]
-    if heads != SECTIONS:
+    without = [s for s in SECTIONS if s != ASSUMES]
+    if heads != SECTIONS and not (name in BEFORE_ASSUMES and heads == without):
         out.append(f"{name}: its sections are {heads}, not {SECTIONS} in that order")
+    if ASSUMES in heads:
+        after = lines[next(i for i, ln in enumerate(lines) if ln.startswith("## ") and ln[3:].strip() == ASSUMES) + 1 :]
+        if not after or after[0].startswith("## "):
+            out.append(f"{name}: *{ASSUMES}* is empty; with no assumption it says so in one line")
     if len(lines) > MAX_LINES:
         out.append(f"{name}: {len(lines)} non-blank lines, over {MAX_LINES}")
     for i, ln in enumerate(text.splitlines(), 1):
@@ -64,8 +74,8 @@ def _synopses() -> list[Path]:
 
 def test_the_readme_states_the_shape_and_the_rule():
     readme = (SYNOPSES / "README.md").read_text()
-    for section in SECTIONS:
-        assert f"## {section}" in readme or f"*{section}*" in readme, section
+    for section in SECTIONS:  # the list line: the README's own "## What it assumes" heading is not the list
+        assert f"- `## {section}`" in readme, section
     assert str(MAX_LINES) in readme and str(MAX_COLUMNS) in readme
 
 
@@ -92,6 +102,10 @@ Each member is a separate record.
 
 Pools only on question seats.
 
+## What it assumes
+
+- A member is never shared by two seats: if one is, its record is split.
+
 ## What you will see
 
 Later members carry a backup indicator, at 3:20 as at any time.
@@ -116,6 +130,8 @@ def test_a_good_synopsis_passes_and_the_title_is_not_compared():
             ),
             "sections",
         ),
+        (lambda t: re.sub(r"## What it assumes\n\n.*\n\n", "", t), "sections"),
+        (lambda t: re.sub(r"(## What it assumes\n\n).*\n\n", r"\1", t), "is empty"),
         (lambda t: t + "\n".join(f"line {i}" for i in range(40)), "non-blank lines"),
         (lambda t: t + "\n" + "x" * 121 + "\n", "columns"),
         (lambda t: t + "\nIt answers F12.\n", "finding id"),
@@ -128,6 +144,14 @@ def test_a_good_synopsis_passes_and_the_title_is_not_compared():
 def test_a_synopsis_breaking_a_rule_fails(change, says):
     found = problems("TD-7.md", change(GOOD), {"TD-7"})
     assert any(says in p for p in found), found
+
+
+def test_one_written_before_the_assumptions_may_leave_them_out(monkeypatch):
+    old = re.sub(r"## What it assumes\n\n.*\n\n", "", GOOD)
+    monkeypatch.setattr(f"{__name__}.BEFORE_ASSUMES", frozenset({"TD-7.md"}))
+    assert problems("TD-7.md", old, {"TD-7"}) == []
+    assert problems("TD-7.md", GOOD, {"TD-7"}) == []  # rewritten with the section, it passes too
+    assert any("sections" in p for p in problems("TD-8.md", old.replace("TD-7", "TD-8"), {"TD-8"}))
 
 
 def test_a_synopsis_for_an_id_the_ledger_does_not_hold_fails():

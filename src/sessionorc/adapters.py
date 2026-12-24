@@ -18,6 +18,8 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
+from sessionorc import identity
+from sessionorc.identity import ProcReader
 from sessionorc.instants import instant
 from sessionorc.models import Confidence, State
 from sessionorc.tmux import PaneInfo
@@ -25,6 +27,41 @@ from sessionorc.tmux import PaneInfo
 log = logging.getLogger("shiftlead.adapters")
 
 SHELLS = {"bash", "zsh", "sh", "fish", "dash", "ksh"}
+
+# the walk every `background` reads by (design §4.3 `background`): how many processes it passes looking for the tool,
+# and how much of a task's command line it keeps
+SHELL_WALK_NODES = 256
+SHELL_CMD_LEN = 120
+
+
+def tool_below(pid: int, proc: ProcReader, comm: str) -> int | None:
+    """The first process from the pane's `pid`, its own included, whose `comm` is `comm` — the pane's own for an ao
+    launch, a descendant under a hand-started shell — breadth first, bounded by `identity.WALK_LIMIT` levels and
+    `SHELL_WALK_NODES` processes. None where there is none."""
+    level, seen = [int(pid)], 0
+    for _ in range(identity.WALK_LIMIT):
+        found = next((p for p in level if proc.comm(p) == comm), None)
+        if found is not None or not level or seen > SHELL_WALK_NODES:
+            return found
+        seen += len(level)
+        level = [c for p in level for c in proc.children(p) or ()]
+    return None
+
+
+def shell_tasks(parents: list[int], proc: ProcReader, is_wrapper: Callable[[list[str]], bool]) -> list[dict]:
+    """The direct children of `parents` that are a tool's command wrapper — `is_wrapper` given the child's argv — as
+    `[{pid, start, cmd}]`, `cmd` the argv of the wrapper's first child, joined and cut to `SHELL_CMD_LEN`."""
+    out = []
+    for child in (c for p in parents for c in proc.children(p) or ()):
+        argv = proc.cmdline(child) or []
+        st = proc.stat(child)
+        if st is None or not is_wrapper(argv):
+            continue
+        kids = [(k.start, k.pid) for c in proc.children(child) or () if (k := proc.stat(c)) is not None]
+        first = proc.cmdline(min(kids)[1]) if kids else None
+        out.append({"pid": child, "start": st.start, "cmd": " ".join(first or [])[:SHELL_CMD_LEN]})
+    return out
+
 
 # how long a tool's `--version` may take (design §4.3 *An upgraded seat tool asks for the smoke*, TD-1650): one bound
 # for every adapter's `tool_version` and the seat smoke's read
@@ -72,6 +109,9 @@ class Adapter(Protocol):
     name: str
     label: str  # the tool's display name ("Claude"): the usage chip's first word, never a key (§4.3, TD-122)
     state_source: Confidence
+    #   gaps: Mapping[str, Gap]                           every offer (`OFFER_NAMES`) this adapter does not give,
+    #                                                      with why (design §4.3 *What an adapter leaves out says
+    #                                                      why*, TD-3522); unset: it leaves none out
     # `scratch_env` (design §4.3, §4.6 *A session's scratch*, TD-1944): the tool's own temp-directory variable,
     # set by the core to the run's scratch directory after `launch`'s env; None where the tool has none.
     # Optional, read with getattr as `shell` and `command` are, so an adapter written before it has none.
@@ -132,7 +172,9 @@ class Adapter(Protocol):
     #                                                      (design §4.3, TD-283); `create` hands it only to such
     #                                                      an adapter, and refuses it in words for any other
     #   start_context_system: bool                        True when the start context is the tool's system
-    #                                                      prompt (Claude Code's); False where unset. Such an
+    #                                                      prompt (Claude Code's, and Gemini CLI's under an
+    #                                                      installed layer that lists the brief's name, so read
+    #                                                      at each asking); False where unset. Such an
     #                                                      adapter's `launch` also takes `keep_context=True`:
     #                                                      the conversation's context file as it stands, no
     #                                                      text. The home moves a member's brief there at a
@@ -154,6 +196,9 @@ class Adapter(Protocol):
     #                                                      masked from the liveness clock's screen (design §4.3
     #                                                      *An adapter names its volatile rows*, TD-1475);
     #                                                      none named: nothing masked
+    #   limit_dialog(tail_raw: list[str]) -> str | None  the tmux key that closes the tool's usage-limit dialog with
+    #                                                     nothing chosen, where that dialog is on screen, else None
+    #                                                     (design §4.3 *The limit's dialog*, TD-3626)
     #   title(pane_title: str) -> str | None              the session's name as the tool holds it, read from
     #                                                      the terminal title the tool set (tmux `#{pane_title}`,
     #                                                      carried on `PaneInfo.title`) with the tool's own
@@ -223,12 +268,16 @@ class Adapter(Protocol):
     #                                                      *name* because this package cannot build a Profile)
     #                                                      {"reason": "metered"}: the profile is billed by spend,
     #                                                      and its quota is never polled (§4.2a, TD-151)
+    #   metered_spend: bool                               False where `spend` reads subscription turns only, so a
+    #                                                      metered profile is refused at load (§4.3); True unset
     #   spend(profile: str, cursors: dict[str, int]) -> dict
     #                                                      a metered profile's turns since `cursors` (§4.3 *Spend
     #                                                      per turn*, TD-151): {"turns": [Turn], "cursors":
     #                                                      {transcript: byte offset}, "reason": "ok" | why};
     #                                                      a Turn is {at, id, source, offset, response, model,
-    #                                                      input, output, cache_read, cache_write, cost} —
+    #                                                      input, output, cache_read, cache_write, cost} and,
+    #                                                      where a turn sums several calls, `context`, its
+    #                                                      largest one call's size (0 unknown) —
     #                                                      `response` the API response's id, so the home
     #                                                      counts a response once across reads; four token
     #                                                      kinds, never folded; `cost` None where the tool does
@@ -329,6 +378,7 @@ OPTIONAL_METHODS = (
     "install_command",
     "identity",
     "is_home",
+    "limit_dialog",
     "links",
     "mail",
     "make_home",
@@ -342,6 +392,96 @@ OPTIONAL_METHODS = (
     "title",
     "usage_report",
 )
+
+
+# What an adapter leaves out says why (design §4.3, TD-3522): every member of §4.3's contract block is in one of
+# these three lists. **Required** is what every agent adapter has; a **fact**'s being unset is itself the answer
+# (the tool has no such thing), so nothing is owed; an **offer** is something ShiftLead does for a session of the
+# tool that it cannot do without, so it works or is a key of the adapter's `gaps`. `usage` and `usage_for` are one
+# offer, `usage`, and `limited` is one with no member: what the hook and screen rules tell (`OFFER_NAMES`).
+REQUIRED_MEMBERS = ("classify", "default_home", "label", "launch", "name", "state_source")
+FACT_MEMBERS = (
+    "agent",
+    "asking_args",
+    "cadence_hook_line",
+    "cadence_hook_lines_past",
+    "env_signin",
+    "gaps",
+    "implements",
+    "limit_dialog",
+    "machine_layers",
+    "make_home",
+    "metered_spend",
+    "model_arg",
+    "own_home",
+    "prompt_strings",
+    "rule_problem",
+    "scratch_env",
+    "setup_note",
+    "short_model",
+    "skip_args",
+    "state_in_title",
+    "temp_entry",
+    "temp_roots",
+    "volatile_after",
+    "volatile_rows",
+)
+OFFER_MEMBERS = (
+    "account_for",
+    "background",
+    "billing_for",
+    "composer",
+    "context",
+    "conversations",
+    "credentials_ok",
+    "doctor_profiles",
+    "explain",
+    "external_sessions",
+    "find",
+    "handoff",
+    "home_env",
+    "identity",
+    "install_command",
+    "instructions_file",
+    "is_home",
+    "links",
+    "mail",
+    "marks_errors",
+    "model_family",
+    "model_in_use",
+    "models",
+    "new_home",
+    "permission_channel",
+    "profiles",
+    "prompts",
+    "read_transcript",
+    "rule_matches",
+    "signin_command",
+    "spend",
+    "start_context",
+    "start_context_system",
+    "title",
+    "tool_version",
+    "transcript_path",
+    "transcript_roots",
+    "usage",
+    "usage_for",
+    "usage_report",
+)
+# the offers as a `gaps` key names them
+OFFER_NAMES = tuple(sorted({*OFFER_MEMBERS, "limited"} - {"usage_for"}))
+
+
+@dataclass(frozen=True)
+class Gap:
+    """Why an adapter's offer is not there (design §4.3, TD-3522), exactly one of the three: `entry`, the open
+    ledger entry that will build it or decides whether it is built; `never`, why the tool cannot give it, in words
+    read from the tool; `without`, the entry, open or archived, holding the person's decision to go without it. The
+    conformance suite holds all of that; nothing is checked at import, so a bad gap never stops an adapter loading."""
+
+    entry: str = ""
+    never: str = ""
+    without: str = ""
 
 
 def account_match(salt: bytes, key: str) -> str:
@@ -420,6 +560,13 @@ def implements(adapter: object) -> frozenset[str]:
     """The optional methods `adapter` declares (design §4.3 *The conformance suite*): its `implements`,
     each one of `OPTIONAL_METHODS`; none where unset."""
     return frozenset(getattr(adapter, "implements", None) or ())
+
+
+def meters_spend(adapter: object) -> bool:
+    """Whether an amount would bind anything on this adapter, so a metered profile or login of it is taken (design
+    §4.3 *Sign-in, and the subscription*): it has a `spend`, and does not say `metered_spend = False`. The load of
+    `profiles.yml` and the login writer both ask here."""
+    return callable(getattr(adapter, "spend", None)) and bool(getattr(adapter, "metered_spend", True))
 
 
 def marks_errors(adapter: object) -> bool:

@@ -19,7 +19,7 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
@@ -209,7 +209,7 @@ def held_ref(ref: str, *, jobs: bool = False) -> bool:
     """Whether `ref` is what a stage's session holds: an entry; with `jobs`, also a built-in seat's job's work order
     (`board:<8 hex>`, `pr:<n>`, §4.9d *How each one runs*) or an audit run's lease (`audit:<team>/<audit>`, §4.9c
     *Audits start on a clock*), whose outcomes the body takes too (TD-2053)."""
-    if ref.startswith("TD-"):
+    if entryid.has_prefix(ref):
         return True
     return jobs and bool(HELD.fullmatch(ref))
 
@@ -410,6 +410,7 @@ class StageMixin:
             if not by_repo:
                 return
             graph = copy.deepcopy(self._graph())  # type: ignore[attr-defined]
+            disk_full = self._disk_full()
             snapshotted = frozenset(self._intent_sent)  # type: ignore[attr-defined]
             kept: dict[str, Any] = self.__dict__.setdefault("_stage_kept", {})
             call = self._stage_call(asyncio.get_running_loop())
@@ -439,6 +440,7 @@ class StageMixin:
                     "checkouts": checkouts,
                     "registries": registries,
                     "host_teams": host_teams,
+                    "disk_full": disk_full,
                     "local": self.host,  # type: ignore[attr-defined]
                     "call": call,
                     "kept": kept.setdefault(root, calls.Kept()),
@@ -649,6 +651,16 @@ class StageMixin:
                 why,
                 ", ".join(str(r.get("ref")) for r in refs),
             )
+
+    def _disk_full(self) -> dict[str, list[dict[str, Any]]]:
+        """Each host's full temporary disk spells (§4.6, TD-3460), a copy, the home's own as the room test reads it:
+        what the stage pass (§4.9c act 4) and the Queue's reading (TD-3462) take."""
+        disk_full = copy.deepcopy(self._host_rec.get("disk_full") or {})
+        if self._full_spells:
+            disk_full[self.host] = copy.deepcopy(self._full_spells)
+        else:
+            disk_full.pop(self.host, None)
+        return disk_full
 
     def _stage_call(self, loop: asyncio.AbstractEventLoop) -> Callable[..., Any]:
         """The host agent's call as the pass's thread makes it: the RPC dispatched on the loop with no session caller,

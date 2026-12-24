@@ -606,6 +606,14 @@ def test_a_real_measure_takes_a_slot_its_tool_runs_nested_in_and_frees_it(tmp_pa
     assert (tree / "src" / "shiftlead" / "flow3.py").read_text() == "a = 1\nb = 2\nc = 3\nd = 4\n"
 
 
+def test_a_measures_slot_leaves_no_usage_line(slot_tree):  # noqa: F811
+    """TD-3751 (design §6 *Suites at once*): the host agent is not the suite, so a measure writes no line."""
+    slot = stage_audit_measure.slot_taker(Path(__file__).parent.parent)("audit core/tests")
+    assert slot is not None
+    slot.release()
+    assert not (slot_tree["dir"] / "use.jsonl").exists()
+
+
 def test_a_measures_slot_is_taken_marked_unattended(slot_tree):  # noqa: F811
     """TD-3477 (§6 *Suites at once*): nobody waits on an audit's measure, so its take is marked unattended and waits
     behind a person's run, whatever the home's own environment says."""

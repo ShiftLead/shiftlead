@@ -41,18 +41,25 @@ from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal, NamedTuple
 
-from sessionorc import adapters, board, gatesweep, held, ledger, ledgerboard, work, workorders
-from sessionorc.agent_common import OPEN_TOOL_CEILING, STAGE_NUDGES, shells_live, stage_rest, subagents_live
+from sessionorc import adapters, board, entryid, gatesweep, held, ledger, ledgerboard, scratch, work, workorders
+from sessionorc.agent_common import (
+    OPEN_TOOL_CEILING,
+    STAGE_NUDGES,
+    own_question,
+    shells_live,
+    stage_rest,
+    subagents_live,
+)
 from sessionorc.instants import instant
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
-from sessionorc.models import Session, is_ended, normalize_ref, winding
+from sessionorc.models import Session, is_ended, winding
 from shiftlead.flow3 import key_of
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
 
 _ASKED = re.compile(r"asked by the stage record: (\S+)")
-_ENTRY_FILE = re.compile(r"(TD-\d+)\.md")
+_ENTRY_FILE = entryid.FILE_RE
 
 
 class EntryAnswer(NamedTuple):
@@ -316,53 +323,34 @@ def held_on(prs: Iterable[dict[str, Any]], records: Iterable[Any]) -> frozenset[
     )
 
 
-def _same_ref(about: str | None, tid: str) -> bool:
-    """Whether a message's `about` names `tid`, both read as `normalize_ref` writes a claim's reference."""
-    try:
-        return bool(about) and normalize_ref(str(about)) == normalize_ref(tid)
-    except ValueError:
-        return False
-
-
-def _own_question(s: Session, tid: str) -> tuple[bool, datetime | None]:
-    """The holder's own questions about `tid` (design §4.9c *Lost*: a question of its own holds the lease, TD-2898):
-    whether an `ask` or `steer` in its outbox about `tid` is open, and the newest instant one of them closed — its
-    `expired_at` where an `ask` expired at its bound, else its `closed_at` (an answer, a Go with it, a withdrawal, a
-    `steer`'s lapse, which writes no `expired_at`)."""
-    is_open, closed = False, None
-    for e in s.outbox:
-        if e.kind not in ("ask", "steer") or not _same_ref(e.about, tid):
-            continue
-        if e.open:
-            is_open = True
-        elif (at := instant(e.closed_at or e.expired_at)) is not None and (closed is None or at > closed):
-            closed = at
-    return is_open, closed
-
-
-def _lapsed(s: Session, tid: str, now: datetime) -> bool:
+def _lapsed(s: Session, tid: str, now: datetime, spell_end: datetime | None = None) -> bool:
     """Whether the session's claim on `tid` ran out unrenewed. A derived claim holds no clock, as `_lease` reads it.
     Its own open question about `tid` holds the lease, and that question's close counts as one more claim instant
-    (design §4.9c *Lost*, TD-2898)."""
+    (design §4.9c *Lost*, TD-2898), as a full disk's end does (`spell_end`, TD-3461)."""
     claims = [p for p in s.progress if p.ref == tid and p.status == "claimed"]
     if not claims or any(p.source != "declared" for p in claims):
         return False
-    is_open, closed = _own_question(s, tid)
+    is_open, closed = own_question(s, tid)
     if is_open:
         return False
-    instants = [at for p in claims if (at := instant(p.at)) is not None] + ([closed] if closed else [])
+    instants = [at for p in claims if (at := instant(p.at)) is not None]
+    instants += [at for at in (closed, spell_end) if at]
     return not any(now - at < LEASE_TTL for at in instants)
 
 
-def _idle_for(s: Session, tid: str, now: datetime) -> timedelta:
+def _silent_from(s: Session, tid: str) -> datetime | None:
     """How long since the session last took a turn or did work, or its own question about `tid` closed (design §4.9c
     *Lost*: the close counts as a turn for silent, TD-2898); never negative, since a node's clock may run ahead. The
     clock of Silent for a holder not reading `idle`, live or ended: its state's start moves at every flip between
     `working` and `stalled?`, and at an exit, so it is no instant of this one (§4.9c act 4, TD-3459)."""
     seen = [at for v in (s.work_at, s.turn_at, s.created) if (at := instant(v)) is not None]
-    if (closed := _own_question(s, tid)[1]) is not None:
+    if (closed := own_question(s, tid)[1]) is not None:
         seen.append(closed)
-    return max(now - max(seen), timedelta(0)) if seen else timedelta(0)
+    return max(seen) if seen else None
+
+
+def _since(at: datetime | None, now: datetime) -> timedelta:
+    return max(now - at, timedelta(0)) if at is not None else timedelta(0)
 
 
 def _composer_read(adapter: str) -> bool:
@@ -381,7 +369,7 @@ def _nudge_on(s: Session, tid: str, now: datetime) -> dict[str, Any]:
     can go in."""
     mark = s.stage_nudge if isinstance(s.stage_nudge, dict) else {}
     can = s.told and _composer_read(s.adapter) and int(mark.get("sent") or 0) < STAGE_NUDGES
-    if s.state != "idle" or (rest := stage_rest(s, _own_question(s, tid)[1])) is None:
+    if s.state != "idle" or (rest := stage_rest(s, own_question(s, tid)[1])) is None:
         return {"told": s.told, "nudgeable": can}
     this = instant(mark.get("rest")) == rest
     tried = instant(mark.get("tried_at")) if this else None
@@ -395,9 +383,23 @@ def _nudge_on(s: Session, tid: str, now: datetime) -> dict[str, Any]:
     }
 
 
-def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = False) -> Holder:
+def _spell_end(spells: list[dict[str, Any]], now: datetime) -> datetime | None:
+    """The latest end among a host's full spells, one more instant for a live holder there (§4.9c act 4, TD-3461)."""
+    ends = [at for one in spells if (at := instant(one.get("until"))) is not None and at <= now]
+    return max(ends) if ends else None
+
+
+def holder_on(
+    s: Session | None,
+    tid: str,
+    now: datetime,
+    *,
+    open_ask: bool = False,
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+) -> Holder:
     """`Reading.holder` for the session `s` holding `tid` (None: its record is gone). `open_ask`: it has an open ask of
-    its own, which the caller reads from the mail."""
+    its own, which the caller reads from the mail. `disk_full`: the hosts' full temporary disk spells by host, as the
+    home keeps them (§4.6, TD-3460); the holder's host's alone count (§4.9c act 4, TD-3461)."""
     if s is None:
         return Holder(ended=True)
     ended = is_ended(s)
@@ -408,18 +410,30 @@ def holder_on(s: Session | None, tid: str, now: datetime, *, open_ask: bool = Fa
     stopped = ended and work._how_stopped(s) is not None
     busy = (tool_at is not None and now - tool_at <= OPEN_TOOL_CEILING) or subagents_live(s, now) or shells_live(s, now)
     nudge = {} if ended else _nudge_on(s, tid, now)  # the rest, for one reading `idle` (§4.9c act 4, TD-3459)
+    spells = list((disk_full or {}).get(s.host) or ())
+    full = not ended and scratch.open_spell(spells) is not None
+    spell_end = None if ended else _spell_end(spells, now)
+    # Silent's clock, the spell's end left out: the rest of one reading `idle`, the four instants of any other
+    clock = nudge.get("rest") or _silent_from(s, tid)
+    in_spell = clock is not None and scratch.full_spell_at(spells, clock) is not None
+    idle_for = nudge.pop("idle_for") if "idle_for" in nudge else _since(_silent_from(s, tid), now)
+    created = instant(s.created)
     return Holder(
         ended=ended,
-        lease_lapsed=_lapsed(s, tid, now),
+        lease_lapsed=False if full else _lapsed(s, tid, now, spell_end),
         held=bool(s.suspended or s.moving) or (not ended and live_hold),  # a move's mark: neither lost nor silent
         stopped=stopped,
         person=not ended and not s.unattended,
-        idle_for=nudge.pop("idle_for") if "idle_for" in nudge else _idle_for(s, tid, now),
+        idle_for=idle_for,
+        silent_for=min(idle_for, _since(spell_end, now)) if spell_end else None,
+        full=full,
+        spell_stopped=not ended and not full and "rest" in nudge and in_spell,
+        full_disk=in_spell,
         waiting=open_ask or busy or any(p.kind != "permission" for p in open_prompts),
         permission=permission,
         never_took=_never_took(s),
         at_composer=s.state == "idle",
-        age=max(now - created, timedelta(0)) if (created := instant(s.created)) is not None else timedelta(0),
+        age=_since(max(created, spell_end) if created and spell_end else created, now),
         killed=ended and not stopped and machine_ended(s.ended),  # §4.9c act 4 *A kill counts no offer* (TD-2819)
         **nudge,
     )
@@ -469,6 +483,7 @@ class EntryFacts:
     jobs: Collection[int] = ()
     branches: Collection[str] = ()
     was: Mapping[str, Any] | None = None
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None
     session: Session | None = None
     open_ask: bool = False
     read_at: str | None = None
@@ -534,7 +549,9 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         stage_known=flow.stage_known,
         flow_current=flow.flow_current,
         nothing_to_read=nothing_to_read_on(live, f.doc, forge.head, f.read_at, f.files, f.protected),
-        holder=holder_on(f.session, f.tid, f.now, open_ask=f.open_ask) if live.get("holder") else None,
+        holder=holder_on(f.session, f.tid, f.now, open_ask=f.open_ask, disk_full=f.disk_full)
+        if live.get("holder")
+        else None,
         # a record naming no pull request reads the forge's find, which reconcile writes on it (TD-2643)
         work=EntryWork("none") if live.get("pr") else entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs),
         **common,

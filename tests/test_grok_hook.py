@@ -391,7 +391,7 @@ def test_the_kill_guard_reads_a_childs_captured_shell_call():
     assert refused_command({**child, "toolInput": ti, "tool_input": ti}) is not None
 
 
-# --- a failed turn's fields, logged outside a capture run (§4.3 *No `limited` yet*, TD-2965) ---
+# --- a failed turn's fields, logged outside a capture run (§4.3 *The plan's limit*, TD-2965) ---
 
 STOP_FAILURE = CAPTURED.parent / "hooks-stop-failure.jsonl"
 
@@ -442,3 +442,62 @@ def test_only_a_stop_failure_is_logged_and_its_details_are_cut(hooked, monkeypat
     assert not paths.hook_errors_file().exists()
     entry = failure_entry({"hook_event_name": "StopFailure", "error_details": "x" * (DETAIL_CAP + 50)})
     assert entry == "error=?\n" + "x" * DETAIL_CAP
+
+
+# --- the plan's limit (§4.3 *The plan's limit*, TD-3625), on the payloads captured behind a stub upstream ---
+
+LIMIT = CAPTURED.parent / "hooks-limit.jsonl"  # a 402, interactive
+BUSY = CAPTURED.parent / "hooks-busy.jsonl"  # a 429, then a 503, each left to run out of retries
+PAID = "API error (status 402 Payment Required): Grok Build usage balance exhausted"
+
+
+def _failures(path: Path) -> list[dict]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [p for p in map(json.loads, filter(str.strip, lines)) if p["hook_event_name"] == "StopFailure"]
+
+
+def test_a_captured_402_reads_limited_with_the_tools_words():
+    [payload] = _failures(LIMIT)
+    assert payload["error"] == "invalid_request"  # the name misleads; the status in the text tells
+    out = translate(payload)
+    assert out is not None and out["state"] == "limited"
+    assert out["pending"] == {"kind": "limit", "text": f"Grok Build: {PAID}"}
+    assert out["turn_end"] is True and out["turn"] == payload["promptId"]
+
+
+def test_a_captured_429_and_503_read_idle():
+    busy = _failures(BUSY)
+    assert [p["errorDetails"][:28] for p in busy] == ["API error (status 429 Too Ma", "API error (status 503 Servic"]
+    for payload in busy:
+        assert payload["error"] == "rate_limit"
+        out = translate(payload)
+        assert out is not None and (out["state"], out["pending"]) == ("idle", None)
+
+
+@pytest.mark.parametrize(
+    ("details", "state"),
+    [
+        ("API error (status 403 Forbidden): You have run out of credits", "limited"),
+        ("API error (status 429 Too Many Requests): subscription:free-usage-exhausted", "limited"),
+        ("API error (status 403 Forbidden): not permitted for this team", "idle"),
+        ("API error (status 400 Bad Request): you have run out of credits", "idle"),
+        ("retried after API error (status 402 Payment Required)", "idle"),  # the 402 is told by the start
+        (None, "idle"),
+    ],
+)
+def test_the_limit_is_told_by_the_status_in_the_text(details, state):
+    payload = {"hook_event_name": "StopFailure", "error": "invalid_request"}
+    if details is not None:
+        payload["errorDetails"] = details
+    out = translate(payload)
+    assert out is not None and out["state"] == state and out["turn_end"] is True
+
+
+def test_the_limits_words_are_cut():
+    out = translate({"hook_event_name": "StopFailure", "errorDetails": PAID + " x" * 300})
+    assert out is not None and len(out["pending"]["text"]) == len("Grok Build: ") + 200
+
+
+def test_a_subagents_402_writes_no_state():
+    child = {"hook_event_name": "StopFailure", "subagentType": "explore", "sessionId": SECOND, "errorDetails": PAID}
+    assert translate(child) is None

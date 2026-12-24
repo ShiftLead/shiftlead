@@ -45,6 +45,7 @@ from sessionorc import (
     director_work,
     diskbook,
     endedbook,
+    entryid,
     gil,
     heap,
     hosts,
@@ -136,6 +137,8 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     LANE_NEWS_NAMED,  # noqa: F401
     LAUNCH_KEYS,  # noqa: F401
     LEASE_TTL,  # noqa: F401
+    LIMIT_DIALOG_LINES,  # noqa: F401
+    LIMIT_DIALOG_TRIES,  # noqa: F401
     LINKS_EVERY,  # noqa: F401
     LOG_RETRY,  # noqa: F401
     LOG_STAMP_LEAD,  # noqa: F401
@@ -246,6 +249,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     _reported,  # noqa: F401
     _restart_reading,  # noqa: F401
     _review,  # noqa: F401
+    _same_ref,  # noqa: F401
     _scale,  # noqa: F401
     _slices,  # noqa: F401
     _source,  # noqa: F401
@@ -267,12 +271,14 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     ended_unheld,
     fill_ceiling,  # noqa: F401
     fill_lapses,  # noqa: F401
+    gate_holds,  # noqa: F401
     idle_from,  # noqa: F401
     launch_params,  # noqa: F401
     limit_is_modal,  # noqa: F401
     log,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
+    own_question,  # noqa: F401
     permission_word,
     person_only,  # noqa: F401
     pushed_ceiling_words,  # noqa: F401
@@ -859,9 +865,9 @@ class HostAgent(
         # routed around*, TD-1443): `{record_id: why}`, written each tick by `_seat_pass` and `_fill`, read by
         # `seat_able`. In memory only; empty before the first tick, which reads as fillable.
         self.unfillable: dict[str, str] = {}
-        # Rule 13's `waiting_until` for each stuck work whose every not-acting actor names when its reason ends
-        # (§6 *A reason that names its own end waits*): `{key: instant}`, written each tick by `_stuck_pass`,
-        # served beside `stuck`. In memory only, never stored.
+        # Rule 13's *waiting* reading (§6 *A reason that names its own end waits*, *The usage gate's pause is never a
+        # need*): `{key: instant}`, the instant `""` where none is known, written each tick by `_stuck_pass`, served
+        # beside `stuck` as `waiting` and `waiting_until`. In memory only, never stored.
         self._stuck_until: dict[str, str] = {}
         # what each open decided line's job waits on, by repo name then line (the stage pass's `board_waits`), for rule
         # 13 after the cut-over (§4.9e *Rule 13*, TD-2539): in memory, each pass's reading whole
@@ -997,6 +1003,9 @@ class HostAgent(
         # the raw composer rows the tick read this pass for a tick-set `working` or `stalled?`, which `_stall_check`
         # reads for the way back to `idle` (§4.2 *A tick's `working` at a waiting composer*, TD-1807)
         self._composer_tails: dict[str, list[str]] = {}
+        # a usage-limit dialog the tick is closing (§4.3 *The limit's dialog*, TD-3626): `{tries, text}`, `text` the
+        # pending's words from before it was left to the person. In memory only: a restart tries three more times
+        self._limit_dialogs: dict[str, dict[str, Any]] = {}
         self._git_checked: dict[str, datetime] = {}
         self._cwd_raw: dict[str, str] = {}  # the last raw hook `cwd` per record (§4.2 *The record's `cwd`*, TD-1988)
         self._cwd_asking: dict[str, str] = {}  # the newest raw `cwd` whose resolve is under way (TD-1988)
@@ -1058,6 +1067,12 @@ class HostAgent(
         self._pressure_task: asyncio.Task[None] | None = None
         self._pressure_at = datetime.now(UTC)
         self._pressure_backoff = scratch_mod.Backoff()
+        # the full reading (§4.6 *A full pool stops every command*, TD-3460): its own task, never the pressure pass's;
+        # the spells are kept here, `disk.json` holding a copy that a failed write leaves behind until the next reading
+        self._full_task: asyncio.Task[None] | None = None
+        self._full_at = datetime.now(UTC)
+        self._full_spells = diskbook.full_state(paths.home())
+        self._full_unwritten = False
         # the home's read of each host's low pools (§4.6 *Told before the pool is full*, TD-2083)
         self._disk_low_task: asyncio.Task[None] | None = None
         self._disk_low_at = datetime.now(UTC)
@@ -1259,9 +1274,13 @@ class HostAgent(
         self._queue_from: dict[str, Any] = {}
         self._queue_rev: int | None = None
         self._queue_claims: frozenset[Any] = frozenset()
+        self._queue_spells: frozenset[Any] = frozenset()  # the full disk spells it was derived from (TD-3462)
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None
+        # moved at each pass whose reading differs from the last, its `at` aside (§4.4 *An event the kept rows already
+        # hold asks for no build*, TD-3580): said with the counts by the RPC and the event, never in a press's answer
+        self._queue_q = time.time_ns() // 1_000_000
         self._rank_init()  # the rank's intents and their flush (§4.4 *A move lands*, TD-769)
         self._shape_init()  # the teams' shape, sampled once a minute (§4.4 *Team shape*, TD-834)
         self._steps_init()  # what the tick's steps did (§4.4 *One step's fault is not the tick's*, TD-3443)
@@ -1733,10 +1752,11 @@ class HostAgent(
 
     def _queue_said(self) -> dict[str, Any] | None:
         """The `queue` reading's counts, as its RPC and event say them (TD-3217): the `n` of each repo reading and
-        the inbox `rev` it was derived from, and the rank's serial now; None for a reading that names none."""
+        the inbox `rev` it was derived from, the rank's serial now and `q` (TD-3580); None for a reading that names
+        none."""
         if self._queue_counts is None:
             return None
-        return {**self._queue_counts, "rank": self._rank_serial}
+        return {**self._queue_counts, "rank": self._rank_serial, "q": self._queue_q}
 
     def _witness_begin(self) -> None:
         """At the home's start: where the witness log begins (`witnessed/start`, TD-1386), then its host file,
@@ -1884,7 +1904,8 @@ class HostAgent(
         over the person inbox, §4.9a *Waiting is read, never declared*, TD-274) — references and
         bounds, never the questions' text — which a session's `ao team status` cannot read for
         itself, since nobody reads the person inbox but a person; and rule 13's stuck work (`stuck`, §6 *Stuck
-        work*, TD-1496) with its `waiting_until` where this tick read one, each `ask:<id>` entry with its `work`
+        work*, TD-1496), an entry at *waiting* carrying `waiting: true` and, only where an instant is known,
+        `waiting_until`, each `ask:<id>` entry with its `work`
         and each `pr:` one the name its repo's reading carries (TD-3152)
         (`stuck.ask_works`, TD-1497: its sender's id and name, its addressees' names, its `about`, the refs its
         subject and text name and its envelope's `repo` — computed here, never stored, and never the text)."""
@@ -1913,9 +1934,13 @@ class HostAgent(
             # the *sessions killed* rows' incidents whose row stands (§4.2 *What the clients read*, TD-2820)
             out["killed"] = killed_mod.standing(self._killed, datetime.now(UTC))
             # rule 13's stuck work, for the Queue's and the Inbox's readers (§6 *Stuck work*, TD-1496)
-            # with its `waiting_until` where this tick read one (never stored)
+            # with `waiting`, and `waiting_until` where an instant is known, as this tick read them (never stored)
             out["stuck"] = {
-                k: {**v, **({"waiting_until": w} if (w := self._stuck_until.get(k)) else {})}
+                k: {
+                    **v,
+                    **({"waiting": True} if k in self._stuck_until else {}),
+                    **({"waiting_until": w} if (w := self._stuck_until.get(k)) else {}),
+                }
                 for k, v in sorted((self._host_rec.get("stuck") or {}).items())
             }
             # …and an `ask:` entry's work, read off the open asks at serve time (the UI reads no session's mailbox):
@@ -2048,6 +2073,9 @@ class HostAgent(
             share = round(avail / total, 3) if total else 0.0
             short = after < scratch_mod.MEMORY_CLEAR * total
         why = "full" if full else "memory" if short else None
+        if why is None and scratch_mod.open_spell(self._full_spells):  # its temporary disk is full (TD-3460)
+            why = "disk"
+            _pool, share = await asyncio.to_thread(self._pressure_read)
         reading = {"host": self.host, "room": why is None, "why": why, "live": live, "cap": cap, "share_free": share}
         return reading, evictable
 
@@ -2056,6 +2084,8 @@ class HostAgent(
         """The refusal's words, which nothing reads for its meaning: `stage_start.start` reads the data's `room`."""
         if room.get("why") == "full":
             return f"no-room: {room.get('host')} is full: {room.get('live')} live of {room.get('cap')}"
+        if room.get("why") == "disk":
+            return f"no-room: {roomwait.room_words(room)} (design §4.9 Room on a host)"
         share = room.get("share_free")
         pct = f"{round(share * 100)}% free" if isinstance(share, (int, float)) else "short"
         return f"no-room: {room.get('host')} is short of memory: {pct} (design §4.9 Room on a host)"
@@ -2424,6 +2454,13 @@ class HostAgent(
                     f"({ARG_LIMIT:,}): put text that long in a file and tell the session to read it "
                     "(design §4.3, TD-068)"
                 )
+        # a page's start is an operation from here (§4.4, TD-3195), on the record its name is taken for: the
+        # worktree, the room test, the name's holder and the pane run behind it. Argument refusals are above
+        self._op_start(
+            "create",
+            f"session:{naming.base_id(directory, repo, name) if name.strip() else 'new'}",
+            {"name": name.strip(), "team": team, "repo": str(repo or directory), "lane": list(lane or [])},
+        )
         if not (starts or held) and (why := await asyncio.to_thread(self._server_refusal)):
             # the tmux server's refusal, asked before the worktree, the scratch and the name's holder are touched;
             # `_start` asks it again (design §4.1, TD-2514)
@@ -3804,6 +3841,9 @@ class HostAgent(
             raise RpcError("a close's reap why is the home's word: a session closes with reap true or false")
         if if_ended and not mail.is_person(caller):
             raise RpcError("a close's if_ended is the home's word: a session closes without it")
+        self._get(id)  # an unknown id is refused at once: no operation
+        # a page's **Close** is an operation from here (§4.4, TD-3195): the reap after the `closed` save may run long
+        self._op_start("close", f"session:{id}")
         return await self._close(id, caller, closer, reap, restart, if_ended=if_ended)
 
     def _unread_refused(self, s: Session, by: Mapping[str, Any] | None) -> None:
@@ -4853,6 +4893,10 @@ class HostAgent(
         reader = getattr(adapter, "composer", None)
         # A pane scrolled back is in copy mode, where the Enter would be the mode's (§4.3, TD-667).
         await asyncio.to_thread(self.tmux.leave_copy_mode, sid)
+        # Nothing is typed into the tool's usage-limit dialog: an Enter there takes its first choice (§4.3 *The
+        # limit's dialog*, TD-3626). Every typed road comes here, so it is refused here, before anything is typed.
+        if await self._limit_dialog_key(sid, adapter):
+            raise RpcError(f"{sid}: its usage-limit dialog is up")
         if lead:
             # a moved brief's line with nothing after it is the whole prompt: no space, no paste (TD-1669)
             await asyncio.to_thread(self.tmux.send_literal, sid, lead + " " if text else lead)
@@ -4884,6 +4928,15 @@ class HostAgent(
                 "send %s: the composer still shows the prompt %gs after %s", sid, agent_common.SUBMIT_SECONDS, key
             )
         raise RpcError(f"prompt-stuck: {sid} still shows the prompt in its composer after Enter and C-m")
+
+    async def _limit_dialog_key(self, sid: str, adapter: Any) -> str | None:
+        """The adapter's `limit_dialog` of a fresh reading of the pane: None where the tool has none, the dialog is
+        not up, or the pane cannot be read."""
+        ask = getattr(adapter, "limit_dialog", None)
+        if ask is None:
+            return None
+        tail = await asyncio.to_thread(self.tmux.capture_tail, sid, LIMIT_DIALOG_LINES, raw=True)
+        return ask(tail) if tail else None
 
     async def _poll(self, pred: Any, timeout: float) -> bool:
         """Until `await pred()` is truthy; False on timeout."""
@@ -5982,7 +6035,7 @@ class HostAgent(
     def _ledger_entry(self, s: Session, ref: str) -> dict[str, Any] | None:
         """Entry `ref` of the home's reading of the record's repo, marks and all; None for a reference
         that is no ledger id, or a repo not read."""
-        if not ref.startswith("TD-"):
+        if not entryid.has_prefix(ref):
             return None
         entries = ((self._repos.get(s.repo or "") or {}).get("ledger") or {}).get("entries") or []
         return next((e for e in entries if isinstance(e, dict) and e.get("id") == ref), None)

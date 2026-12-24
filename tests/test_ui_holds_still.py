@@ -1,8 +1,8 @@
 """TD-1761 slice 1, design §4.5 screen 12 *The page holds still* (TD-1558): the Queue keeps the drawn copy and the
 latest reading, patches values in place, and counts every place change in the bar for **Refresh** to draw. This runs
 the pure parts of `app.js` under node on `test_ui_press_draw`'s small DOM — `AO.qModel` (a copy read as cards),
-`AO.qDiff` (the bar's difference and the *gone* units), `AO.qBarParts` (its words) and `AO.qRankFrom` (a rank move's
-neighbours named from the latest reading) — and pins the page's wiring by its source."""
+`AO.qDiff` (the bar's difference and the *gone* units), `AO.qBarParts` (its words) and `AO.qMove` (the one card a
+rank move names, from the latest reading) — and pins the page's wiring by its source."""
 
 from __future__ import annotations
 
@@ -108,21 +108,19 @@ out.own_ask_in_block = diff(page([upnext([card("B", { up: 1, do: ["m6"] })])]),
 out.own_reorder = diff(page([upnext([card("B", { up: 1, decide: ["m5", "m1", "m2"] })])]),
   page([upnext([card("B", { up: 1, decide: ["m1", "m5", "m2"] })])]), [], (k) => k === "m:m5");
 
-// rank moves: the drawn order places the card, the latest reading names its neighbours
+// rank moves: the drawn order places the card, and the one card passed is named, from the latest reading
+const one_repo = new Map(["B", "C", "D"].map((i) => [i, { repos: ["r"], shown: true, el: {} }]));
 const drawn = ["B", "C", "D"];
-out.rank_same = AO.qRankFrom(drawn, ["B", "C", "D"], "D", "up");
-// X arrived between B and C in the reading: ↑ on D (after B) names B and X, which the home holds adjacent
-out.rank_arrived = AO.qRankFrom(drawn, ["B", "X", "C", "D"], "D", "up");
-// ⤒ is before the first
-out.rank_top = AO.qRankFrom(drawn, ["X", "B", "C", "D"], "D", "top");
-// the anchor left the reading: the other drawn neighbour anchors
-out.rank_other = AO.qRankFrom(drawn, ["C", "D"], "D", "up");
-// both drawn neighbours gone: nothing is sent
-out.rank_none = AO.qRankFrom(drawn, ["D", "Y"], "D", "up");
-// a move that leaves the card where it is sends nothing
-out.rank_stays = AO.qRankFrom(drawn, ["B", "C", "D"], "B", "top");
-// a drop keeps its own anchor: before C
-out.rank_drop = AO.qRankFrom(drawn, ["C", "Z", "B", "D"], "D", { before: "C" });
+const mv = (latest, id, way) => AO.qMove(drawn, latest, one_repo, id, way, "r");
+out.rank_same = mv(["B", "C", "D"], "D", { before: "C" });
+// X arrived between B and C in the reading: the same card is named, and X is not
+out.rank_arrived = mv(["B", "X", "C", "D"], "D", { before: "C" });
+// the passed card left the reading: for a `next` the nearest drawn card below it stands for it
+out.rank_next_gone = mv(["C", "D"], "D", { before: "B" });
+// ... for a `prev` the nearest above it
+out.rank_prev_gone = mv(["B", "C"], "B", { after: "D" });
+// none still there: nothing is sent
+out.rank_none = mv(["D", "Y"], "D", { before: "C" });
 // slice 2: a row whose entry was archived is *done* where it stands, not *gone*: moved into the ✓ n done fold, or
 // drawn archived in its place; a header whose top entry was archived (no re-top) is *done*; both count *moved*
 const dn = (d) => ({ ...diff(d[0], d[1]), doneUnits: AO.qDiff(AO.qModel(d[0]), AO.qModel(d[1])).doneUnits,
@@ -180,9 +178,7 @@ out.join_drawn = rt(up([card("A", { up: 1, ids: ["A"] }), card("B", { up: 1, ids
     newtop: c.dataset.newtop, links: links.map((a) => a.getAttribute("href")) };
 }
 
-// TD-1784: qRankFrom's own after-anchor and the end of the reading; qModel's folds, nesting, a card twice, Up next
-out.rank_after = AO.qRankFrom(drawn, ["B", "X", "C", "D"], "D", { after: "B" });
-out.rank_end = AO.qRankFrom(drawn, ["B", "C", "D"], "B", { after: "D" });
+// TD-1784: qModel's folds, nesting, a card twice, Up next
 const units = (root, id) => AO.qModel(root).cards.get(id).units;
 // an item in the Read fold, a row in the ✓ n done fold, beside a Decide item and a row
 out.model_blocks = units(page([group("in_progress", [h("div", "qcard", { "data-card": "A" }, [
@@ -318,17 +314,14 @@ def test_an_order_changed_only_by_the_persons_own_item_is_no_place_change(got):
     assert _counts(got["own_reorder"]) == NOTHING
 
 
-def test_a_rank_move_names_the_latest_readings_neighbours(got):
-    assert got["rank_same"]["prev"] == "B" and got["rank_same"]["next"] == "C"
+def test_a_rank_move_names_the_one_card_passed_from_the_latest_reading(got):
+    assert (got["rank_same"]["next"], got["rank_same"]["scope"]) == ("C", "r") and "prev" not in got["rank_same"]
     assert got["rank_same"]["order"] == ["B", "D", "C"]
     a = got["rank_arrived"]
-    assert (a["prev"], a["next"]) == ("B", "X")
-    assert a["order"] == ["B", "D", "C"] and a["latest"] == ["B", "D", "X", "C"]
-    assert (got["rank_top"]["prev"], got["rank_top"]["next"]) == ("X", "B")
-    assert (got["rank_other"]["prev"], got["rank_other"]["next"]) == (None, "C")
-    assert got["rank_none"]["refused"] == "the order changed — Refresh first" and "prev" not in got["rank_none"]
-    assert got["rank_stays"] is None
-    assert (got["rank_drop"]["prev"], got["rank_drop"]["next"]) == (None, "C")
+    assert a["next"] == "C" and a["order"] == ["B", "D", "C"] and a["latest"] == ["B", "X", "D", "C"]
+    assert got["rank_next_gone"]["next"] == "C"
+    assert got["rank_prev_gone"]["prev"] == "C"
+    assert got["rank_none"]["refused"] == "the order changed — Refresh first" and "next" not in got["rank_none"]
 
 
 def test_a_row_whose_entry_was_archived_is_done_not_gone_and_moves_its_card(got):
@@ -403,13 +396,6 @@ def test_a_retop_is_applied_before_the_hold_in_a_patch():
     assert "while (renamed.has(id)) id = renamed.get(id);" in Q
     r = JS[JS.index("AO.qRetop = function") :]
     assert 'AO.inflight["qcard:" + to] = AO.inflight["qcard:" + from];' in r[: r.index("\n  };\n")]
-
-
-def test_a_drop_after_a_card_keeps_its_anchor_and_the_end_sends_no_next(got):
-    a = got["rank_after"]
-    assert (a["prev"], a["next"]) == ("B", "X") and a["latest"] == ["B", "D", "X", "C"]
-    e = got["rank_end"]
-    assert e["prev"] == "D" and "next" in e and e["next"] is None  # null, never undefined (dropped by JSON)
 
 
 def test_a_model_reads_each_block_and_each_card_once(got):
@@ -521,7 +507,7 @@ def test_completed_and_other_work_lines_patch_by_key_and_count_nothing():
     lines = lines[: lines.index("\n    }\n")]
     assert 'const LINES = ".qdline[data-key], .qother[data-key]";' in Q and "$$(LINES, lists)" in lines
     assert 'n.hidden = hid; n.classList.toggle("qoff", off);' in lines and "if (open) openLine(n);" in lines
-    assert "if (!r || !quiet(el)) return;" in lines  # a line gone from the reading stays as drawn
+    assert "if (!r) return;" in lines and "if (!quiet(el)) {" in lines  # a line gone from the reading stays as drawn
     t = Path(APP_JS).parents[1] / "templates" / "queue_part.html"
     assert 'data-other="1" data-key="{{ o.ref }}"' in t.read_text()
     m = JS[JS.index("AO.qModel = function") :]

@@ -41,6 +41,7 @@ LAYOUT_SLOTS = (
     "{lint}",
     "{design_dir}",
     "{cadence_rules}",
+    "{cadence_guide}",
 )
 
 

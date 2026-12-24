@@ -40,10 +40,8 @@ console.log(JSON.stringify({
   inbox: [AO.inboxSummary(1, 5), AO.inboxSummary(0, 6), AO.inboxSummary(0, 0)],
   sent: [AO.sentSummary(3, 1), AO.sentSummary(2, 0), AO.sentSummary(0, 0)],
   states: [
-    { kind: "ask" }, { kind: "ask", closed_reason: "replied", closed_by: "m-9", answered_by: "techlead" },
-    { kind: "ask", closed_reason: "replied", closed_by: "m-9" }, { kind: "ask", expired_at: "x" },
-    { kind: "steer", closed_reason: "lapsed" }, { kind: "ask", closed_reason: "asked_person" },
-    { kind: "ask", closed_reason: "withdrawn" }, { kind: "note" },
+    { kind: "ask" }, { kind: "ask", closed_words: "answered by techlead" }, { kind: "steer", closed_words: "expired" },
+    { kind: "note", closed_words: "expired" },
   ].map(AO.sentState),
   entry: AO.sentEntry({ id: "m-1", kind: "ask", to: ["ao-a-1", "person"], to_names: ["techlead", "person"],
     subject: "TD-9 <b>merge?</b>", about: "TD-9", at: "2026-11-06T10:00:00Z", lead_html: "<p>ok?</p>", rest_html: "" }),
@@ -181,10 +179,8 @@ def test_the_sent_summary_counts_what_was_sent_and_its_waiting_asks_in_amber():
 @pytest.mark.unit
 def test_a_sent_question_reads_waiting_then_what_closed_it_and_the_entry_has_no_controls():
     got = _probe()
-    assert got["states"] == [
-        "waiting", "answered by techlead", "answered", "expired",
-        "lapsed · the sender went with its default", "passed to the person", "withdrawn", "",
-    ]  # fmt: skip
+    # the home sends a closed question's words (`mail.closed_words`, TD-3436); the card draws them
+    assert got["states"] == ["waiting", "answered by techlead", "expired", ""]
     e = got["entry"]
     assert 'title="to ao-a-1, person">to techlead, person</span>' in e and "re TD-9" in e
     assert "TD-9 &lt;b&gt;merge?&lt;/b&gt;" in e and "<p>ok?</p>" in e  # the subject escaped, the body pre-shaped

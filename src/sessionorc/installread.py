@@ -20,7 +20,7 @@ from sessionorc import gitinfo, promote, sessionbin
 AS_BUILT, NOT_AS_BUILT = "as built", "not as built"
 PACKAGES = ("shiftlead", "sessionorc")  # what the build installs in `purelib`
 DIST = "shiftlead"
-BY_HAND = "the pair by hand (AGENTS.md)"
+BY_HAND = "the pair by hand (docs/promote.md)"
 GIT_STEP = 10.0
 
 

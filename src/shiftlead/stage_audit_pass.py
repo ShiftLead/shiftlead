@@ -65,6 +65,7 @@ CAME = {
     "stopped": "stopped",
     "never-took": "lost before its first turn",
     "killed": "killed by the machine",
+    "full-disk": "stopped by a full temporary disk",
 }
 
 
@@ -123,6 +124,7 @@ class AuditFacts:
     may_start: bool = False
     limits: Mapping[str, Limits] = field(default_factory=dict)
     agent_start: str = ""  # the host agent's own start, which a measure's `measure_by` names (TD-3040)
+    disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3461)
 
 
 @dataclass(frozen=True)
@@ -266,7 +268,7 @@ def reading_on(
         read, s = _session(f, h)
         if not read:
             return None
-        holder = holder_on(s, stage_audit.lease_ref(team, key), f.now, open_ask=h in f.open_asks)
+        holder = holder_on(s, stage_audit.lease_ref(team, key), f.now, open_ask=h in f.open_asks, disk_full=f.disk_full)
     count = None
     if run and not run.get("holder") and every is not None and every.unit == "merged-pull-requests" and run.get("base"):
         count = reach.merged_since(str(run["base"]), touching_of(touching))
@@ -584,6 +586,10 @@ def make(
             _close_fix(team, key, run, f"the run was {act.case or 'lost'} twice", reach)
             store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
             return Made(True)
+        if act.name == "drop":  # turned off (TD-3644): nothing takes the run, and its record holds nobody
+            _close_fix(team, key, run, "the audit is turned off", reach)
+            store.put_audit(team, key, stage_audit.dropped(run or {}, act, f.now))
+            return Made(True)
         if act.name in ("measure", "measure-again"):
             return _queue(store, team, key, run, act, f, reach, audit)
         if act.name == "measure-stale":
@@ -634,7 +640,7 @@ def step(
     act = stage_audit.choose(run, every, s, f.now)
     if act is not None and act.name == "nudge" and run is not None and s.holder is not None:
         h = s.holder
-        got = nudge_holder(reach.nudge, str(run["holder"]), h.rest, h.idle_for, "audit", key)
+        got = nudge_holder(reach.nudge, str(run["holder"]), h.rest, h.idle_for, "audit", key, disk=h.spell_stopped)
         if got.get("skipped") != "build":  # writes nothing on the record, spends nothing (§4.9c act 4, TD-3459)
             return AuditStep(team, key, act=act, made=Made(True, str(got.get("answer") or "left")))
         s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at two hours, as the act's write reads

@@ -28,7 +28,7 @@
   below rewrites it whole, comments dropped; the switch-over window's marker step and its undo do not (each says
   what it keeps). Its writers, and the keys each writes:
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
-    `settle`, `unattended_keep` (TD-3025), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
+    `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522, *designed, not built*, TD-3612), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
     `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
     settings under `teams.<team>` (`schedule`, `until`, `reserve`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
@@ -72,6 +72,7 @@ usage_gate:                                   # §6 *Usage gate* — per account
   "claude-code:paul": {"5h": 30, week: {per_day: 10}}   # every profile on the account reads it: line 70% on the session window; 100 − 10 × days left on the weekly
   "claude-code:grind-api": {day: "$5", week: "$20"}     # a metered account's reserve is an amount (§4.2a): the window's 100; "2M tok" without prices
 unattended_keep: 30                           # TD-3025 (the Settings page's field, TD-3026); §4.4 *An ended unattended record goes by how it ended* (TD-2868): minutes an unattended session that ended badly is kept, 5 to 1440, 30 when absent; a clean end is forgotten at once; set_settings and the Settings page's **keep ended sessions**
+unattended_ok: {grok: {usage: 2026-12-22, limited: 2026-12-22}}   # TD-3522 (designed, not built, TD-3612); §4.3 *Unattended work needs a usage reading and a limit*: per tool, what it may run unattended without, each with the day the person allowed it; absent, nothing
 settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before a lane may take it; a repo's .shiftlead.yml settle: wins key by key, and both lie over the built-in {design-first: 5m}, so a map that lists another Kind alone still settles design-first 5m; a Kind no layer lists settles 0; set_settings and the Settings page's field
 spend:                                        # §4.4 *Spend per seat* (TD-818): what a turn with no cost of its own is weighed at; read by the seat pass, set by set_settings and the Settings page
   weights: {as_of: "2026-12-21",              # the date the defaults were taken from the API's list prices; shown beside them
@@ -108,7 +109,7 @@ permissions:                                  # TD-636, §4.9b *The director sea
   grinder: {allow: ["Bash(pdm run test:*)", "Bash(gh pr view:*)"], deny: ["Bash(rm -rf:*)"]}
 scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per host, the most live sessions of every kind on it, past which no td-max extra starts and an idle extra seat is closed for a start that needs the room; absent, the machine's (half its memory at ~0.5 GB a session, capped at twice its cores); `scale.migrated: <date>`, home-owned, stamped by the one-time write of `max: off` for the teams defined before td-max, so it never runs twice; `scale.suites: {<host>: <n>}` (TD-2511, §6 *Suites at once*): per host, the most full test suites at a time, 1 or more; absent, the smaller of half the sessions' unit's memory limit over 3 GB and its cores over 4, never below one
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
-director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (saved, printed by `ao prefs` and drawn by the Director card; nothing acts on it until TD-663 builds the groom pass). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
+director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (saved, printed by `ao prefs` and drawn by the Director card; nothing acts on it until TD-663 builds the groom pass). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
 repos:                                        # per registered checkout, by its directory name
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
 person:                                       # the person's own — nothing here reaches a policy
@@ -257,7 +258,7 @@ unattended:                           # read by nothing yet (below)
   # no usage gate here: its reserves are the person's, per account, in settings.yml (TD-100, TD-1581)
   wrapup_minutes: 15
   creds_min_hours: 0.25
-roles:                                # §4.8 presets; every key optional, built-ins apply otherwise
+roles:                                # §4.8 presets; every key optional, built-ins apply otherwise; `guide:` (§4.8 *A brief carries its role's guide*, TD-3588) is builder, reviewer, designer, auditor or session
   grinder: {brief: docs/briefs/grinder.md, lane: free-pick, profile: grind,   # profile: §4.9
             review: {reader: techlead}}   # §4.9b *The reader*: its PRs wait for the techlead; `held:` defaults to every PR
   hunter: {brief: docs/briefs/hunter.md, icon: search}   # icon: §4.8, one name from the fixed set
@@ -272,13 +273,15 @@ board: docs/user_attention.md         # the person's board (*The seams*); unset:
                                       # `hydrate_command`'s: a pinned repo's pinned tree's, else the checkout's own
                                       # executable copy. Set it only to a command the checkout holds: in a pinned
                                       # repo with no copy, this line as written fails every create
+# worktree_disposable: [frontend/build]   # ignored paths a build or an install makes again, which a finished worktree
+                                      # may be removed with (*The seams*; designed, not built, TD-3783)
 held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
 
 settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over settings.yml's settle:, key by key
                                       # this repo's own flows and roles are directories in .shiftlead/, not keys (§4.9c)
 flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (TD-3160):
   design-wise:                        # a built-in flow; a team running it runs it with these, read at origin's default branch
-    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `touching:`, `fixes:` and `coverage:`, each replacing the flow's whole
+    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `every:`, `touching:`, `fixes:` and `coverage:` (and `size:`, designed, TD-3675), each replacing the flow's whole
 teams:                                # §4.9: the repo's own teams, aggregated into the org; org.yml wins a name
   grind: {flows: [build], manager: {role: manager, name: manager}, members: [{role: grinder, count: 2, name: grinder}]}
 ready_when: [tree_clean, branch_pushed, pr_merged, no_subagents, ledger_touched]   # read by nothing yet
@@ -305,11 +308,12 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 
   **`flows:`** is checked with the flow it sets, not as this file loads: a wrong one is a problem of that flow, whose team
   keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
-  TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that.
+  TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
+  audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644).
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
-  systemd, skaffold or wrangler: this repo's `run` is the pip pair of CLAUDE.md and its `check`
+  systemd, skaffold or wrangler: this repo's `run` is the pip pair of `docs/promote.md` and its `check`
   prints the installed build's commit (`sessionorc.build.info()`); samscrape's would be its
   skaffold run and the deployed image's tag; contractmatch's a wrangler deploy and the deployment's
   commit; agent-cadence's its sync. Both are commands run **at the home** (§6
@@ -431,6 +435,20 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     (TD-1044), and a pin the launcher refuses fails the create in its words; unset and
     absent, nothing runs and the Repo page says *no worktree setup* (TD-589). A setup that fails
     leaves the worktree and fails the create with its own words.
+  - **`worktree_disposable:`** (TD-3548; *designed, not built*, TD-3783) — a list of the ignored paths a build or an
+    install makes again, so a finished worktree is removed with them inside (§4.1 *What a repo says a build makes
+    again*, which says how it is matched and read). Unset, nothing is listed and the reap is as it was. An entry is a
+    directory or a file as a path from the repo's root, `/` between its parts, a trailing `/` dropped. Refused, by
+    name: a value that is not a list; an entry that is not a string, or is empty; one that starts with `/` or has a
+    `.`, `..`, `.git` or empty part; one whose first part is `.claude`, where a session's own settings and worktrees
+    lie; and one that holds `*`, `?`, `[` or a backslash, since an entry is a path and never a pattern. One function
+    in `sessionorc` checks an entry, and both readers call it: `repoconfig` refuses the file with its words, as for any other bad
+    key, and the host agent's own read takes a list with a refused entry as no list.
+    **What belongs in it**: only what a command in the repo makes again from tracked files or a download. A file
+    somebody wrote or filled in (a `.env`, a `.dev.vars`, notes) never does, since the reap deletes what is listed
+    without asking and nothing brings it back. The pull request that changes the list is where that is judged.
+    **When a repo may write it**: a live copy older than TD-3783 does not know the key and refuses the whole file, so a
+    repo writes it only once the live copy that serves it carries that build, on its node as well as on the home.
   - **`ledger:`** carries, beside the ledger, the `{ledger_check}` the briefs name: agent-cadence's `ledger.py
     --check`, which every tree at or after `OLDEST` ships — in a pinned repo the resolver's command as the session
     types it (`cadence.typed`, said *agent-cadence run ledger.py --check*), and only in a repo that keeps synced
@@ -461,23 +479,67 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
   and the board's own reader says the Inbox is then the channel), `{ledger}` (the resolved ledger, a file or a
-  v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (*read docs/cadence.md §1–§4*) —
+  v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (a phrase: *read docs/cadence.md §1–§4*), `{cadence_guide}` (a block: *What the cadence's guide slot holds*, below) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —
   and the repo's own, each with its sentence: `{test}` (*no test command: run what the repo's README
   says*), `{lint}` (*no lint command: keep to the style of the code around the change*) and
   `{design_dir}` (`docs/design/` where the checkout holds it, else *no design directory: the README and
-  the code say what is true*). In a pinned repo (below) `{gate}`, `{merge}` (its two scripts), `{ledger_check}` and
-  `{cadence_rules}` name what the resolver gives, as a session types it (`cadence.typed`): the vendored
+  the code say what is true*). In a pinned repo (below) `{gate}`, `{merge}` (its two scripts), `{ledger_check}`,
+  `{cadence_rules}` and `{cadence_guide}` name what the resolver gives, as a session types it (`cadence.typed`): the vendored
   launcher under the host agent's own Python, its argv without `-C`, so the session's own checkout
   resolves — a worktree's ledger is the one checked, a bump branch runs its own pin — as
-  `<python> <launcher> run check_cadence.py --pr {pr}`, `… run forge.py squash-message {pr} …` (only the launcher's words through `cadence.typed`; `{pr}`, `$m` and the rest of the line are appended as text, as `{gate}` appends ` --pr {pr}`, since `typed` quotes what it is given), `… run ledger.py --check` and *read the file
-  `… path cadence.md` prints, §1–§4*. A session started on a container node, a team's member or the New
+  `<python> <launcher> run check_cadence.py --pr {pr}`, `… run forge.py squash-message {pr} …` (only the launcher's words through `cadence.typed`; `{pr}`, `$m` and the rest of the line are appended as text, as `{gate}` appends ` --pr {pr}`, since `typed` quotes what it is given), `… run ledger.py --check`, *read the file `… path cadence.md` prints, §1–§4* and, in the guide's block, `… rule <number>` and `… path <file>`. A session started on a container node, a team's member or the New
   session form's, is told the node's own launcher instead, `/shiftlead/venv/bin/agent-cadence` (the console script over the same launcher in the
   node's venv, §4.4a), since the home's paths are not the node's; a lock beside the pin keeps the copy's paths, and agent-cadence's own source its `files/` ones. They are read only when the brief
   being composed names one — a node's files are asked across the link, where a directory or a file
   past the cap is refused by name and is there, and any other failure stops the start rather than tell
   the brief a seam is absent — after every other slot, and fill a supplement's text as they fill the
   template's. `commands:` is also read in its older list form, `[{name, run}]`.
+  **What the cadence's guide slot holds** (TD-3452, built by TD-3588). `{cadence_guide}` is a block with a section of its own, **The cadence's
+  rules**, in each of those ten: in the stage, audit, job and reviewer templates just before how the work ends, in the
+  others just before *Your own rules*. Their first sentence no longer names the rules, and no built-in template carries
+  `{cadence_rules}`. `<launcher>` below is the resolver as the session types it, a container node's own
+  there. The block is the first of these that applies:
+
+  | Where | The block |
+  |---|---|
+  | **synced copies**: the repo keeps agent-cadence's files in its own checkout (a lock, or no pin; agent-cadence's own source is not one), read here or across the link | *The rules work here goes by are §1–§4 of `docs/cadence.md`. Read them in parts: they are longer than one command shows. Where this brief says otherwise, follow the brief.* |
+  | **the guide**: the checkout's agent-cadence tree is read here and holds the role's guide | *These are the rules work here goes by: agent-cadence's one-page guide for your role. Where this brief says otherwise, follow the brief. Read a rule's page with `<launcher> rule 4.8.2`, and find a procedure with `<launcher> path procedures/cadence.md`.* Then the guide's text |
+  | **no guide**: the tree is read here and holds no such guide (an older pin) | *The rules work here goes by are §1–§4 of the file `<launcher> path cadence.md` prints. Read them in parts: they are longer than one command shows. Where this brief says otherwise, follow the brief.* |
+  | **not read here**: the tree cannot be read here (a checkout read across the link, a pin that does not resolve) | *Run `cat "$(<launcher> path guides/<name>.md)"` and work by the guide it prints. Where this brief says otherwise, follow the brief. Read a rule's page with `<launcher> rule 4.8.2`. If the first command is refused, this repo's agent-cadence has no such guide:* and then the *no guide* row's words |
+
+  - **Outside the built-ins.** `{cadence_rules}` keeps the meaning it has: a phrase that fits inside a sentence. A
+    repo's supplement or a role directory's template that names it reads as before, and never receives the block. A role
+    directory's template that wants the guide puts `{cadence_guide}` on a line of its own under a heading of its own;
+    its role's `guide:` picks which, and does nothing in a template without the slot. A supplement has no use for
+    `{cadence_guide}`, since the template around it holds the block already and it would stand there twice:
+    `team_skill.md` says so of both slots.
+  - **Synced copies have no tree and no launcher**: the launcher refuses a checkout with no pin, so that row names the
+    file alone. They hold no guide, since agent-cadence stopped syncing copies before it wrote one. Which repo is one
+    is decided as the slot's other commands decide it, by the lock and the pin (`{gate}`, above).
+  - **The tree** is the one the pin in the team's checkout resolves to, as every other reader gets it
+    (`cadence.tree`, answered from the launcher's cache). In agent-cadence's own source it is the checkout's `files/`,
+    and its rows name files where the others name the launcher: a rule's page is
+    `python3 files/scripts/cadence_rule.py 4.8.2`, a procedure is under `files/docs/`, the rulebook is
+    `files/docs/cadence.md`, and across the link the guide is `cat files/docs/guides/<name>.md`. The session's
+    worktree may hold a newer pin than the checkout; it then has the guide of the older one until the checkout is
+    pulled, and every page it reads is its own pin's.
+  - **The guide's text** is the file without its opening comment, its headings moved two levels down (`#` to `###`),
+    so that no heading of the guide's stands level with a section of the brief. Nothing else of it is changed.
+  - **It never fails a start.** A guide that cannot be read falls to the *not read here* row.
+  - **A replay** (§6 rule 7) gives a session the block its launch recorded, as for any layout slot, so a pin that
+    moves marks no brief changed and reaches the next session started. A record launched before the slot existed does not
+    name it, so its replay is the prompt it was started with, as for any layout slot a brief gained since.
+  - **How long the older words stay**: until `OLDEST` (*Which agent-cadence*, below) is raised to a commit that holds
+    all five guides. The pull request that raises it takes out the *no guide* row and the *not read here* row's last
+    sentence. The *synced copies* row goes when a repo that keeps copies is no longer served. Once both have gone every
+    session is given a guide, and the later of the two changes also takes out the words of a brief that only repeat one:
+    in the standard `build` brief, *since an entry can lag it*; in the grinder's template, *(entries lag reality — grep
+    before building)*. The step each belongs to, checking the code first, stays. A comment beside
+    `OLDEST` in the code keeps this list. The other templates and standard briefs hold no such words: the designer's,
+    auditor's, hunter's, manager's and sweeper's templates, the stage and audit templates and the standard `design`,
+    `docs`, `code` and `tests` briefs were read against their guides, and what they share with one is a step in the
+    brief's own order, or reaches further than the guide's line.
   Convention notices (§6 rule 12) run in every served repo. The SessionStart line (§4.3) is carried by
   ShiftLead's launch for every session it starts (`CADENCE_HOOK_LINE`), so a repo whose own
   `.claude/settings.json` lacks it gets a warning on the Repo page, *no SessionStart line: a session
@@ -519,7 +581,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   them, and the clients (`shiftlead.doctor`, the Repo page) compare them with each adapter's own
   vintages — its `cadence_hook_line` and `cadence_hook_lines_past` (a tuple, `()` where an adapter has none), so
   core names no tool — which the host agent never imports. **Who reads them**: the host
-  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` and the three
+  agent, at the home, reads `ledger:`, `board:`, `worktree_setup:`, `settle:` and `held:` (and `worktree_disposable:`,
+  *designed, not built*, TD-3783, which a node's host agent reads too, for the closes it runs) and the three
   requirements as it reads `promote:` (`sessionorc`'s own readers, each its key alone) — for the repo facts (§4.4: the
   seam state and the lacks the Repo page and `ao doctor` draw), the gate run (§6 rule 10 runs at the home), the
   write-back (§4.4: the board's path), a worktree's creation, the repo's held key (`sessionorc.held.repo_key`, §4.4

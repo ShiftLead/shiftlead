@@ -19,7 +19,8 @@ does not start it at once), and the caller tells the person once. A run whose se
 entry's holder is (act 4, TD-2910): `again` marks the run `never_took: true`, so the next such start of the run counts;
 a fresh run (`started`) carries no mark. A run whose holder the machine ended (`Holder.killed`) is offered again
 the same way, once a run, its case `killed`: `again` marks it `killed: true`, and the next kill of the run counts
-(§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819).
+(§4.9c act 4 *A kill counts no offer, once a stage*, TD-2819). One a full temporary disk stopped (`Holder.full_disk`)
+likewise, its case `full-disk` and the run marked `full_disk: true` (TD-3461).
 """
 
 from __future__ import annotations
@@ -30,8 +31,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from sessionorc.instants import instant
-from shiftlead.flow3 import EVERY
-from shiftlead.stage_acts import KILLED, NEVER_TOOK, SECOND_LOSS, Holder
+from shiftlead.flow3 import EVERY, NEVER
+from shiftlead.stage_acts import FULL_DISK, KILLED, NEVER_TOOK, SECOND_LOSS, Holder
 
 OUTCOMES = ("findings-filed", "nothing-found", "other")
 READ = ("findings-filed", "nothing-found")  # the ends whose run read its range: `read_from` moves to the run's base
@@ -43,7 +44,7 @@ GIVEN_BACK = "given_back"  # a closed handed pull request moved `read_from` back
 DAY_BEFORE = 24 * 3600  # a first run reads from the first-parent commit this many seconds before its base
 
 AuditActName = Literal[
-    "start", "offer-again", "rest", "measure", "measure-again", "measure-stale", "start-session", "nudge"
+    "start", "offer-again", "rest", "measure", "measure-again", "measure-stale", "start-session", "nudge", "drop"
 ]
 QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again (§6 *Suites at once*'s bound)
 STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
@@ -75,10 +76,15 @@ def fixes_of(audit: Mapping[str, Any] | None) -> dict[str, Any] | None:
 
 @dataclass(frozen=True)
 class Clock:
-    """An audit's `every`: `n` merged pull requests since the run's base, or `n` hours or days since its start."""
+    """An audit's `every`: `n` merged pull requests since the run's base, or `n` hours or days since its start; unit
+    `never`, the audit turned off (TD-3644), `n` 0."""
 
     n: int
-    unit: Literal["merged-pull-requests", "hours", "days"]
+    unit: Literal["merged-pull-requests", "hours", "days", "never"]
+
+    @property
+    def off(self) -> bool:
+        return self.unit == "never"
 
 
 def clock(every: Any) -> Clock | None:
@@ -86,8 +92,10 @@ def clock(every: Any) -> Clock | None:
     text = str(every or "").strip()
     if not EVERY.fullmatch(text):
         return None
+    if text == NEVER:
+        return Clock(0, "never")
     n, unit = text.split(" ", 1)
-    return Clock(int(n), unit)  # type: ignore[arg-type]  # EVERY admits only the three units
+    return Clock(int(n), unit)  # type: ignore[arg-type]  # EVERY admits only these units
 
 
 @dataclass(frozen=True)
@@ -117,7 +125,9 @@ def _stamp(now: datetime) -> str:
 
 def due(run: Mapping[str, Any], every: Clock, s: AuditReading, now: datetime) -> bool | None:
     """Whether the audit's clock has come round since `run` started; None where the count was not read, or the run's
-    start cannot be read (a pass with no reading of the audit)."""
+    start cannot be read (a pass with no reading of the audit). One turned off never comes round."""
+    if every.off:
+        return False
     if every.unit == "merged-pull-requests":
         return None if s.merged_since is None else s.merged_since >= every.n
     start = instant(run.get("started_at"))
@@ -141,9 +151,11 @@ def next_round(run: Mapping[str, Any] | None, every: Clock | None, merged_since:
     """When the audit next comes round, as the team page's *Beside the path* draws it beside its clock (§4.9d *The
     page*), read as `due` reads it: `due now` (its first run among them), `running now` while a run holds its lease,
     `n to go` on a `merged-pull-requests` clock, `in 2h 10m` on an hours' or days' one; `""` where it cannot be told (a
-    clock the flow check refuses, a count or a start not read)."""
+    clock the flow check refuses, a count or a start not read). `off` for an audit at `never`, whatever its record."""
     if every is None:
         return ""
+    if every.off:
+        return "off"
     if run is None:
         return "due now"  # due at once: its first run sets the base
     if run.get("holder"):
@@ -173,6 +185,8 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
     """The one act this pass takes on an audit whose last run is `run`, or None."""
     if every is None:
         return None  # a clock the flow check would refuse starts nothing
+    if every.off:
+        return off_act(run, s)
     if run is None:
         if s.measures:  # the home measures first, and the session starts once it is done (TD-3040)
             return AuditAct("measure", "first") if s.may_start else None
@@ -187,6 +201,8 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
             return AuditAct("offer-again", "stopped", counted=False)
         if h.killed and h.lost and not run.get("killed"):  # the machine ended it: no offer, once a run
             return AuditAct("offer-again", KILLED, counted=False)
+        if h.full_disk and not run.get("full_disk"):  # a full temporary disk stopped it: no offer, once a run
+            return AuditAct("offer-again", FULL_DISK, counted=False)
         if h.never_took and not run.get("never_took"):  # a start that never took spends no offer, once a run
             return AuditAct("offer-again", NEVER_TOOK, counted=False)
         case = "lost" if h.lost else "silent" if h.silent else NEVER_TOOK  # the last: stuck a second time in the run
@@ -202,6 +218,33 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
             return AuditAct("measure")
         return AuditAct("start") if s.within_size else None
     return None
+
+
+def off_act(run: Mapping[str, Any] | None, s: AuditReading) -> AuditAct | None:
+    """The act on an audit at `never` (§4.9c *`every: never` turns an audit off*, TD-3644): nothing starts, and a run
+    under way may end, nudged as any is. One that would be offered again, or is being measured or waits for its
+    session, is ended (`drop`), so its record holds nobody and its handed pull requests are read."""
+    if run is None:
+        return None
+    if run.get("holder"):
+        h = s.holder
+        if h is None or not s.may_start:
+            return None
+        if h.lost or h.silent or h.ended_by_stop or h.stuck:
+            case = "lost" if h.lost else "silent" if h.silent else "stopped" if h.ended_by_stop else NEVER_TOOK
+            return AuditAct("drop", case)
+        return AuditAct("nudge") if h.nudge_due else None
+    if measuring(run) or (run.get("measure") == "done" and not run.get("ended")):
+        return AuditAct("drop", "off")
+    return None
+
+
+def dropped(run: Mapping[str, Any], act: AuditAct, now: datetime) -> dict[str, Any]:
+    """The run of an audit at `never` ended with nothing offered again: no holder and no measure, its start and base
+    standing, so an audit set going again counts from its last start (§4.9c, TD-3644)."""
+    why = "the audit is turned off" if act.case == "off" else f"{act.case}, and the audit is turned off"
+    out = {k: v for k, v in run.items() if k not in ("measure", "measure_by", "slot_at", "coverage")}
+    return {**out, "holder": None, "ended": {"outcome": "lost", "reason": why, "at": _stamp(now)}}
 
 
 def measure_act(run: Mapping[str, Any], s: AuditReading, now: datetime) -> AuditAct | None:
@@ -363,7 +406,8 @@ def _pr_of(item: Any) -> int | None:
 def again(run: Mapping[str, Any], holder: str, act: AuditAct, *, read_from: str | None = None) -> dict[str, Any]:
     """The same run offered to `holder`: its start and base stand, and a counted loss spends an offer. A start that
     never took, offered again free, marks the run `never_took: true`, which spends that run's free offer (TD-2910);
-    a kill, `killed: true` (TD-2819). A run started before `read_from` was is given `read_from`, which it was told."""
+    a kill, `killed: true` (TD-2819); a full temporary disk, `full_disk: true` (TD-3461). A run
+    started before `read_from` was is given `read_from`, which it was told."""
     offers = int(run.get("offers") or 0)
     out = {**run, "holder": holder, "offers": offers + 1 if act.counted else max(offers, 1)}
     if read_from and not run.get("read_from"):
@@ -372,6 +416,8 @@ def again(run: Mapping[str, Any], holder: str, act: AuditAct, *, read_from: str 
         out["never_took"] = True
     if act.case == KILLED and not act.counted:
         out["killed"] = True
+    if act.case == FULL_DISK and not act.counted:
+        out["full_disk"] = True
     return out
 
 

@@ -11,4 +11,4 @@ deletion, `ao progress done`, a note — each in its own call, a delete naming o
 `git push origin <branch>` at the same sha and `gh pr reopen` bring it back with its comments (#895,
 2026-10-02). A branch made with `git checkout -b x origin/main` tracks `origin/main`: push it with
 `git push -u origin x`, or the ledger's follow-up commit stays local and the check fails on *pushed*.
-See [[gate-a-merge-on-the-checks-exit-code]].
+See the cadence procedure's step 5.
