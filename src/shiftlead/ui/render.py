@@ -26,7 +26,7 @@ from html import escape
 from urllib.parse import urlsplit
 
 from sessionorc import ledgerboard
-from sessionorc.mail import _FENCE, SENTENCE, paragraph_break  # noqa: F401 — re-exported (§4.10, TD-1846)
+from sessionorc.mail import _FENCE, CODE_SPAN, SENTENCE, paragraph_break  # noqa: F401 — re-exported (§4.10, TD-1846)
 
 # §4.5a *Inbox row: details*: the backstop for text nobody shaped — no blank line and longer than this.
 FOLD_CHARS = 300
@@ -37,8 +37,8 @@ FIRST_PARA_WORDS = 60
 _UL = re.compile(r"^[ \t]*-[ \t]+(.*)$")
 _OL = re.compile(r"^[ \t]*(\d{1,9})[.)][ \t]+(.*)$")
 _INLINE = re.compile(
-    r"(?P<code>`+)(?P<ctext>.+?)(?P=code)"  # a code span: its contents are characters
-    r"|(?<!!)\[(?P<ltext>[^\[\]\n]+)\]\((?P<url>[^()\s]+)\)"  # a link, never an image
+    CODE_SPAN  # a code span: its contents are characters
+    + r"|(?<!!)\[(?P<ltext>[^\[\]\n]+)\]\((?P<url>[^()\s]+)\)"  # a link, never an image
     r"|\*\*(?P<strong>(?=\S).+?(?<=\S))\*\*"
     r"|(?<![*\w])\*(?P<em>(?=[^\s*]).*?(?<=[^\s*]))\*(?![*\w])"
 )

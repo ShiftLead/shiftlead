@@ -115,7 +115,7 @@ repos:                                        # per registered checkout, by its 
 person:                                       # the person's own — nothing here reaches a policy
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
-  answer_undo: 5                              # TD-3492 (designed, not built, TD-3496): seconds an answer pressed on the Queue waits before it is sent, with Undo, 0–30; 0 sends at once; below
+  answer_undo: 5                              # TD-3492, TD-3496: seconds an answer pressed on the Queue waits before it is sent, with Undo, 0–30; 0 sends at once; below
   doing_reminder: 5                           # TD-3526 (designed, not built, TD-3527): your prompts since a session's last `ao doing` before it is reminded, 0–50; 0 never; below
   terminal: {size: 13, face: "JetBrains Mono",   # goal 12: ligatures off regardless, monospace always the fallback
              copy_on_select: true,             # a selection in the Focus pane copies itself (§4.5a; default on)
@@ -215,7 +215,7 @@ reach:                                        # §4.5b *The setting*: the person
   **`wait`**, the seconds between the two, `1` when absent, `0` to `4` (the browser's activation window
   is five; a value outside is refused by `set_settings` as a terminal size outside its bounds is, and
   the file read keeps the default). The Settings page's **You** card draws both under the editor pick
-  (§4.5a *Settings page: You, file link*). **`person.answer_undo`** (TD-3492, *designed, not built*, TD-3496) is how
+  (§4.5a *Settings page: You, file link*). **`person.answer_undo`** (TD-3492, built by TD-3496) is how
   many seconds an answer pressed on the Queue or a card's page is held before it is sent (§4.5 screen 12 *After an
   answer*): a whole number from `0` to `30`, `5` when absent, `0` for no hold and no **Undo**; a value outside, or
   not whole, is refused by `set_settings`, and the file read keeps the default, as for `wait`. It is a key of `person`
@@ -478,7 +478,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   command still sees), `{board}`
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
-  and the board's own reader says the Inbox is then the channel), `{ledger}` (the resolved ledger, a file or a
+  and the board's own reader says the Inbox is then the channel; in a repo that has moved to `Ledgerboard: 4`, §4.4b *What a session is told follows its repo* says what it and the passages on writing to the person read, *designed, not built*, TD-3623), `{ledger}` (the resolved ledger, a file or a
   v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (a phrase: *read docs/cadence.md §1–§4*), `{cadence_guide}` (a block: *What the cadence's guide slot holds*, below) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —
   and the repo's own, each with its sentence: `{test}` (*no test command: run what the repo's README

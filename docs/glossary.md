@@ -168,7 +168,8 @@ not mix:
 - **held build** — a build waiting on its design's end-of-rounds question: an open entry the design's newest
   end-of-rounds item lists in `Parts:`, carrying the same `decision (paul)` hold as the design. It reads *waits on TD-n's
   question* and asks nothing of its own; the design's **Go now — build …** lifts it with the design (design §4.4
-  *A design's question is asked once, on the design*, TD-2021). — *proposed* 2026-11-19.
+  *A design's question is asked once, on the design*, TD-2021). In a moved repo it is a part the design's `Covers` names
+  (design §4.4b; *designed, not built*, TD-3594). — *proposed* 2026-11-19.
 - **answer bar** — the row of controls a question on the Queue and a card's page ends in: the item's answers, **Something else…**, **Start session**, then **Details** (on the Queue); its other controls are in **⋯**. An item that is no question keeps its own buttons (design §4.5 screen 12 *The ticket card*, TD-1832). *Not:* the Queue's **bar**, the Refresh bar at the page's top. — *proposed* 2026-11-14.
 - **press line** — the one sentence above an item's answer bar saying what became of the person's press that did not finish: still with a session, could not be done, or refused (design §4.5 screen 12 *A press is never left stranded*, TD-1832). *Not:* an outcome, which is the seat's report (§4.10) and which the press line quotes. — *proposed* 2026-11-14.
 - **left behind** — of a process: still running after the ShiftLead session or scratch home that started it has gone, by the rules of design §4.6 *Told what finished sessions left running*. ShiftLead names such a process to the person and never stops it. — *proposed* 2026-11-23 (TD-2127).
@@ -235,6 +236,7 @@ not mix:
 - **live check** — as a page kind: an entry with `Kind: live-check`, its build live or not (design §4.4 *Repo facts*, TD-418); a live one is still taken by a `free-pick` lane and listed among `ao repo`'s pickable rows (§4.9b). — *proposed* 2026-10-08.
 - **waiting** — the pill of an `idle` session that needs a person or another session: an open `ask` or `steer` to the person whose `about` names a reference, or a seat holding its ask for its claim's PR (design §4.2 *Waiting*, §4.5, TD-418, TD-734). Read on the view; the state stays `idle`. *Not:* an open PR of its own that no reader holds (that author reads `idle`, TD-734); `ao wait`, which holds a turn open, so that session reads `working`. — *proposed* 2026-10-08, narrowed 2026-10-15.
 - **working on its own** — an `idle` session drawn with the green *working* pill because a subagent of its own is live (`subagents` above zero, one of its hooks within `STALL_AFTER`): *working · 2 subagents* (design §4.2 *Working on its own*, TD-734). The state stays `idle`. *Also:* a background shell task (`shells`, read from the process tree, *working · 1 shell*, TD-761). *Not:* an idle author with an open PR and nothing running. — *proposed* 2026-10-15.
+- **shell mark** — *1 shell for 2h 21m* beside the pill of an `idle` session whose background shell has run past two hours, when it no longer reads *working* (design §4.2 *A background shell task*, TD-3584; *designed, not built*, TD-3809). A mark, never a pill or a state. *Not:* *working · 1 shell*, a shell inside the two hours. — *proposed* 2026-12-23.
 - **own-lane count** — on a member's card, inside its state pill: what `lane_matches` takes for its own `lane` that no live record holds, `n/k` where `k` live records of the team carry the same set of lane words (design §4.4 *In a team's lanes*, §4.5a *card: compact*, TD-418). Rule 6's count, so it may differ from the kind bar. — *proposed* 2026-10-08.
 - **snooze** — of an Inbox row or a board item: the date it comes back on, and nothing more — the row keeps every control its kind has in the Inbox's *Snoozed* fold, and a press there answers (design §4.10 *Snooze*, TD-371). *Not:* a hiding place; **Unsnooze**, retired 2026-10-07. — *decided* 2026-10-07 (Paul).
 - **in a team's lanes** — of an open entry: taken by §6 rule 6's `lane_matches` for the `lane` of some record of the team (design §4.4 *In a team's lanes*, TD-357). The Repo page's lanes line, the team card's lanes *i* (TD-418) and `ao repo`'s first line count it beside the repo's *pickable*, whose rest is counted by owner; *pickable* stays the repo's word, this the team's. — *proposed* 2026-10-06.
@@ -271,7 +273,7 @@ not mix:
   the context could mean either.)
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
-- **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id (*designed, not built*, TD-2427); the UI's renderer draws each as a link it makes itself (*designed, not built*, TD-2428), `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
+- **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself (*designed, not built*, TD-2428), `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **address** — `<id>@<host>`, a session's org-wide name; a bare id means the record's own host. —
@@ -404,6 +406,17 @@ not mix:
   keep the letters they were filed with. It labels a number and identifies no repo: two repos may have the same one.
   In the ledger's file and the code it is the *prefix*. *Not:* project key, code. — **decided** 2026-12-21 (Paul,
   TD-3506; designed, not built).
+- **step (`step (<person>)`)** — a gate on a ledger entry: something the person has to do before the entry goes on, or,
+  as its **last step**, before it is finished (design §4.4b; *designed, not built*, TD-3594). *Yours* on a screen.
+  *Not:* a stage, or a question, which is `decision (<person>)`. — *proposed* 2026-12-22.
+- **note** (of the board) — in a moved repo, the one kind of thing a board holds: what the person may want to know,
+  with nothing to do and no number (design §4.4b; *designed, not built*, TD-3594). — **decided** 2026-12-21 (Paul).
+- **Not yet** — of an entry's question or step, in a moved repo: the person puts it off, for 30 days or to a day they
+  pick. It stays on its card, reads *you said not yet, asks again <date>*, can be answered at any time, and needs them
+  again on that day; its state is `waiting` (design §4.4b; *designed, not built*, TD-3594). *Not:* a **snooze**, which
+  is an Inbox row's, or hidden. — **decided** 2026-12-23 (Paul).
+- **moved repo** — one whose ledger declares `Ledgerboard: 4`, so what needs the person is on its entries alone
+  (design §4.4b *How a repo moves*; *designed, not built*, TD-3601). — *proposed* 2026-12-22.
 - **board item** — one file of the board: a question or a small step for the person, with a `Due:` date and no number.
   A word for sessions, files and these docs; on a screen it is a *question*, or an entry that is *yours*. —
   **decided** 2026-12-21 (Paul), as *entry*.

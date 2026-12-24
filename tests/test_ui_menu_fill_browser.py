@@ -111,6 +111,9 @@ with sync_playwright() as p:
     pg.on("console", lambda m: out["console"].append(m.text) if m.type == "error" else None)
     pg.on("pageerror", lambda e: out["console"].append(str(e)))
     pg.route_web_socket("**/events*", lambda ws: None)
+    # this file reads the menu, not the undo wait (TD-3496): each press is sent at once, none left from the last page
+    pg.add_init_script("addEventListener('DOMContentLoaded', () => {"
+                       " document.body.dataset.undo = '0'; localStorage.clear(); })")
     posts = []
 
     def ledger(route):

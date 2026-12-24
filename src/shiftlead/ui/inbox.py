@@ -4935,6 +4935,8 @@ def _held_answered(
             "name": names.get(asker, asker),
             "kind": "board",
             "words": words,
+            "given": "" if who else said,
+            "road": "ledger" if line.get("entry_answer") else "board",  # which sentence it reads (TD-3496)
             "age": _board_age(got.get("closed_at"), now),
             "outcome": None,
             "until": str(got.get("until") or ""),
@@ -4956,6 +4958,10 @@ def _held_answered(
         "name": names.get(str(got.get("asker") or ""), str(got.get("asker") or "")),
         "kind": str(got.get("kind") or ""),
         "words": f"you answered \u201c{given}\u201d" if given else str(q.get("answer_how") or "you answered"),
+        "given": given,
+        # what else the person's press drew, for the reading to quote: typed words, or **Go with it**
+        "typed": "" if given else str(q.get("answer_words") or ""),
+        "go_with_it": q.get("closed_reason") == "go_with_it",
         "at": str(got.get("closed_at") or ""),
         "age": _age(got.get("closed_at"), now),
         # its `state` and, on a replied `blocked` one, the question row's own `replied_age` (`_blocked_words`): the

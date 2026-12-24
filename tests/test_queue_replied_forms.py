@@ -29,7 +29,8 @@ def test_a_replied_blocked_hold_carries_its_state_and_reply_age_and_draws_its_ow
     o = row["answered"]["outcome"]
     assert o["state"] == "blocked" and o["replied"] is True and o["replied_age"] == "10m"
     html = _render(row, mode="card", home="queue")
-    assert press(html) == "qp-idle: You answered “Yes”. designer could not do it: the PR is red; you replied 10m ago."
+    said = "qp-idle: You answered: <strong>Yes</strong>. designer could not do it: the PR is red; you replied 10m ago."
+    assert press(html) == said
     # its question row gone from the person inbox's open rows: the age is the outcome's own reply's
     (gone,) = _rows(_repos(tmp_path / "g", "r"), [_ask(answer_given="Yes", outcome=REPLIED)])
     assert gone["answered"]["outcome"]["replied_age"] == "10m"
@@ -77,7 +78,7 @@ def test_an_exited_askers_question_replied_on_says_so_and_keeps_its_answers():
     )
     html = card({**e, "owed_replied_age": "3h 5m"}, "do")
     assert needs(html) == (
-        "You answered &ldquo;no&rdquo;. You replied 3h 5m ago; w1 reads it when it is resumed. "
+        "You answered: <strong>no</strong>. You replied 3h 5m ago; w1 reads it when it is resumed. "
         "Reply again, start a session, or dismiss it."
     )
     # its answers and Answer… stay pressable, each a further plain reply

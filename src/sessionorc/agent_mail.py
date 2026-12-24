@@ -10,7 +10,6 @@ import contextlib
 import hashlib
 import json
 import logging
-import re
 import secrets
 import time
 from collections.abc import Callable, Mapping
@@ -1732,7 +1731,7 @@ class MailMixin:
             for e in r.outbox
             if e.closed_reason == "rerouted"
         }
-        for named in re.findall(r"(?<![\w-])m-[0-9a-f]{12}(?![0-9a-f])", text):
+        for named in mail.MESSAGE_ID.findall(text):
             hit = by_id.get(named)
             if hit is None and named in rerouted:
                 hit = next((e for e in open_qs if e.root == rerouted[named]), None)
@@ -2440,7 +2439,10 @@ class MailMixin:
         if closes and replied is not None:
             # a pressed answer is kept on the question too, which is where the person's Inbox reads
             # what was answered (§4.5a *Waiting on them*); a typed reply leaves it None (TD-296 #14)
-            self._mark(replied.id, closed_by=mid, closed_at=at, closed_reason="replied", answer=picked)
+            typed = text if sender == PERSON and picked is None else None
+            self._mark(
+                replied.id, closed_by=mid, closed_at=at, closed_reason="replied", answer=picked, answer_words=typed
+            )
         if direct is not None:
             self._mark(direct.id, used_by=mid)  # each answer approves one send (§4.9b *already used*, TD-1938)
         if taken is not None:
