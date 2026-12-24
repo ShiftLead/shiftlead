@@ -26,7 +26,9 @@ in §4.5a's table does not exist**. What a word means is `docs/glossary.md`. Wha
 half-built is the ledger, `docs/ledger/` (each `TD-NNN.md`'s
 **Log** says what is built and what is not — *designed* is not *built* — and its **Kind** and
 `**Blocked by:**` what state it is in; its **Status** is `Open`). What waits on the
-person is `docs/user_attention.md`. Both are written only through the helpers, `ledger.py` and
+person is `docs/user_attention.md`; *designed, not built* (TD-3507), in a repo that has moved to `Ledgerboard: 4` it is on
+the ledger entry it is about, as a `decision` or `step` gate, the board keeps notes alone, and the merge check reads the
+gate's own lines and no board item (design §4.4b). Both are written only through the helpers, `ledger.py` and
 `board_edit.py` (design §4.4 *A session writes the ledger and the board only through the helpers*).
 
 ## 2. The parts

@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from conftest import pane_line, run_hook, wait_for_sync, wait_screen
 
+from sessionorc import mail
 from sessionorc import settings as settings_mod
 from sessionorc.client import AgentError, call_sync
 from sessionorc.models import CITES_ON_AN_ASK
@@ -1164,6 +1165,31 @@ def test_every_brief_that_writes_to_the_person_teaches_the_rules_its_writers_che
     assert "The person's **Not clear** on one sends it back to its writer to rewrite." in skill
 
 
+REFS = (
+    "**Naming work for the person** (design §4.10 *How work is named in text for the person*): where a text names "
+    "work, an entry is `TD-n` (`<repo>#TD-n` across repos) and comes first, a pull request `#n` (`<repo>#n`; GitLab "
+    "`!n`), never a message id — say what the message was; no text need open with an id, since the card's head "
+    "names its entry."
+)
+
+
+def test_every_text_a_session_starts_from_says_how_to_name_work():
+    """TD-2427 (design §4.10 *Where the rule is held*): `ao --skill`, every package brief with a person-text rule,
+    and the templates that carry neither and whose sessions write for the person."""
+    root = pathlib.Path(__file__).parents[1] / "src" / "shiftlead"
+    ruled = [
+        p
+        for p in (root / "briefs").glob("*.md")
+        if any(
+            s in p.read_text(encoding="utf-8") for s in ("Text the person reads", "shape of a message to the person")
+        )
+    ]
+    assert len(ruled) >= 10
+    others = [root / "briefs" / f"{n}.md" for n in ("director", "stage", "job", "audit", "reviewer", "work")]
+    for p in [root / "skill.md", *ruled, *others]:
+        assert p.read_text(encoding="utf-8").count(REFS) == 1, p.name
+
+
 def test_the_designer_preset_keeps_its_reads_small_and_names_a_waiting_design():
     """TD-837 (design §4.8 *A designer's context*, §6 rule 5): a design's reviews and large replies are
     what grow the designer's context, and a design waiting on someone else is a waiting claim."""
@@ -1222,6 +1248,66 @@ def test_msg_to_the_person_warns_on_an_unshaped_message_and_sends_it(subprocess_
     assert "the person reads" not in capsys.readouterr().err
     for x in (sid, other):
         call_sync("kill", id=x)
+
+
+@pytest.mark.unit
+def test_message_ids_are_read_outside_code():
+    """TD-2427 (design §4.10 *Where the rule is held*): an id outside fenced blocks and code spans, each once."""
+    a, b = "m-0123456789ab", "m-ba9876543210"
+    assert mail.message_ids(f"the ask {a} (and {b}), again {a}.") == [a, b]
+    assert mail.message_ids(f"see `{a}` and ``{b}``") == []
+    assert mail.message_ids(f"```\n{a}\n```\nnothing") == []
+    assert mail.message_ids(f"```\r\ncode\r\n```\r\n{a}") == [a]
+    assert mail.message_ids(f"before\n```\n{a}") == []  # an unclosed fence runs to the end, as `render` reads it
+    for not_one in ("m-0123456789abc", "from-0123456789ab", "x_m-0123456789ab", "m-0123", "m-XYZ456789abc"):
+        assert mail.message_ids(not_one) == [], not_one
+
+
+def test_msg_to_the_person_warns_on_a_message_id_and_sends_it(subprocess_agent, tmp_path, capsys, monkeypatch):
+    """TD-2427 (design §4.10 *How work is named in text for the person*): a send that lands with the person says
+    each message id in its text, subject, answers or default, and sends; mail to a session is not checked."""
+    one, two = "m-0123456789ab", "m-ba9876543210"
+    line = "the person cannot open {}: say what the message was".format
+    ids = []
+    for name in ("id-sender", "id-peer"):
+        (tmp_path / name).mkdir()
+        ids.append(call_sync("create", name=name, dir=str(tmp_path / name), adapter="agentshell", team="id-t")["id"])
+    sid, peer = ids
+    mine = call_sync("msg", to=[sid], text="how did it go?", kind="ask")["entry"]["id"]  # the person's own
+    monkeypatch.setenv("SHIFTLEAD_SESSION", sid)
+
+    def said(*argv):
+        assert cli.main(["msg", *argv]) == 0, capsys.readouterr().err
+        got = capsys.readouterr()
+        assert "→ " in got.out  # it went
+        return [x for x in got.err.splitlines() if "cannot open" in x]
+
+    assert said("person", f"the ask {one} is answered, and {two}") == [line(one), line(two)]
+    assert said("person", "the ask is answered", "--subject", f"on {one}") == [line(one)]
+    assert said("--reply-to", mine, f"done, as {one} said") == [line(one)]  # no addressee: it lands with them
+    assert said("person", "Merge the fix?", "--kind", "ask", "--answer", f"Yes — I merge {one}") == [line(one)]
+    assert said("person", "Ship the fix.", "--kind", "steer", "--default", f"Ship — I ship {two}") == [line(two)]
+    assert said("person", f"see `{one}`\n\n```\n{two}\n```") == []
+    assert said(peer, f"about {one}") == []
+    for x in ids:
+        call_sync("kill", id=x)
+
+
+def test_a_pass_up_that_reaches_the_person_warns_on_a_message_id(capsys, monkeypatch):
+    """TD-2427: `--pass-up`'s question, recommendation and answers are read when the pass names the person as where
+    it went, and not when it went to the director."""
+    where = {"id": "person"}
+    monkeypatch.setattr(
+        cli, "call_sync", lambda method, **kw: {**where, "msg": "m-1", "recommend": {"text": "keep it"}}
+    )
+    up = ["msg", "--pass-up", "m-1", "--recommend", "Keep m-000000000001", "--question", "Keep m-000000000002?"]
+    up += ["--answer", "Drop m-000000000003"]
+    assert cli.main(up) == 0
+    err = capsys.readouterr().err.splitlines()
+    assert [x.split()[4] for x in err] == ["m-000000000002:", "m-000000000001:", "m-000000000003:"]
+    where["id"] = "ao-director"
+    assert cli.main(up) == 0
+    assert "cannot open" not in capsys.readouterr().err
 
 
 def test_the_manager_brief_leaves_the_seat_the_wanted_restart_and_the_nudge_to_the_tick():
