@@ -10,6 +10,7 @@ import os
 import stat
 import sys
 import time
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -192,7 +193,14 @@ def test_an_emptied_auth_file_is_not_signed_in(tmp_path, monkeypatch, auth, answ
 
 def test_no_profile_and_a_metered_one_are_never_asked(tmp_path, monkeypatch):
     _profile(tmp_path, monkeypatch, SIGNED_IN)
-    assert GrokAdapter().usage_for("nobody") == {"reason": "no_profile"}
+    ran = tmp_path / "ran"
+    ad = GrokAdapter(binary=_tool(tmp_path, f"open({str(ran)!r}, 'w').close()"))
+    assert ad.usage_for("nobody") == {"reason": "no_profile"}
+    # `profiles.yml` refuses a metered Grok profile today, so one is handed in
+    metered = replace(profiles_mod.get("g"), billing="metered")
+    monkeypatch.setattr(profiles_mod, "get", lambda name: metered)
+    assert ad.usage_for("g") == {"reason": "metered"}
+    assert not ran.exists()
 
 
 def _gone(pid: int) -> bool:
@@ -217,6 +225,19 @@ time.sleep(60)
     assert got == {"reason": "error", "detail": "no reply in 2 seconds"} and time.monotonic() - began < 15
     both = [int(p) for p in pids.read_text().split()]
     assert await wait_for(lambda: all(_gone(p) for p in both), timeout=10)
+
+
+async def test_a_child_left_by_a_tool_that_has_exited_is_killed_too(tmp_path):
+    pids = tmp_path / "pids"
+    leave = f"""
+child = subprocess.Popen(["sleep", "60"])
+with open({str(pids)!r}, "w") as f:
+    f.write(str(child.pid))
+"""
+    got = usage.read(_tool(tmp_path, leave), dict(os.environ), tmp_path, timeout=2)
+    assert got == {"reason": "error", "detail": "no reply in 2 seconds"}
+    child = int(pids.read_text())
+    assert await wait_for(lambda: _gone(child), timeout=10)
 
 
 def test_a_tool_that_ends_unanswered_or_is_missing_is_an_error(tmp_path):
