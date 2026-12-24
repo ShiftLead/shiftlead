@@ -2,16 +2,17 @@
  "id": "TD-3507",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3507",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3507",
  "pr": 6570,
- "entered_at": "2026-12-24T01:54:56Z",
+ "entered_at": "2026-12-24T01:58:39Z",
  "counts": {
-  "design:work-pushed": 9
+  "design:work-pushed": 9,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b0813bedd35065270994ae70066fae4dd7c38a01",
+   "head": "8f7d85f8822d4c37e0c09bc03f5fa252c71b0fd2",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -891,6 +892,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T01:54:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6570 at 8f7d85f88. Both fixes asked for are in: what you said on a board item now answers only the same question, and the full-inbox refusals and wrap-up prompt name the ledger in a moved repo. Two other gaps would be built wrong. 1. build-changing: Done\u2026 and Back to design\u2026 have no road in a moved repo. Both are on any open row, mostly entries with no question or step (pickable, live check, id-blocked), and both write a decided board line (\u00a74.4 Board write-back and The tell, \u00a74.5a; agent_inbox.py:1894, board.add_decided). In a moved repo the board takes fyi alone, \"decided lines are not\" there (\u00a74.4), and plan_answer takes an entry and a gate. \u00a74.4b and TD-3595..3602 never name either press or `ao td done` / `ao td design`, and TD-3602 removes add_decided. Fix: say in \u00a74.4b what each press writes on an entry with no gate, who takes it up, how The tell holds, and put it in a build. 2. build-changing: a step-only entry's Done is not defined. \u00a74.4b says Work of the person's that belongs to no entry is an entry with `step (<person>)`, filed by `ledger.py new --step`, and take-board makes \"an entry of its own\" for such items; neither says whether it carries **Step:** or **Last step:**. The flag `--step` reads as **Step**, whose Done takes the gate off and leaves the entry open: an entry with no Fix, no Done when and no Kind, pickable by a session after the person finished it. The rule \"the session makes it a Last step where nothing else is left\" covers only the row for an entry the person already owns. Fix: say that an entry that is only the step is written as a Last step (by new --step and take-board), with the fixture in TD-3594.",
+   "by": "ao-shiftlead-first-read-td-3507",
+   "to": "design",
+   "head": "8f7d85f8822d4c37e0c09bc03f5fa252c71b0fd2",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3507",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T01:55:30Z",
+    "ended": "2026-12-24T01:58:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 978593,
+      "cache_write": 134350,
+      "input": 20,
+      "output": 10102,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7363
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 244,
+      "output": 125351,
+      "cache_read": 14454725,
+      "cache_write": 1149773,
+      "turns": 121,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.2986
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T01:58:39Z"
   }
  ],
  "intent": null,
