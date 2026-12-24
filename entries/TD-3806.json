@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3806",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3806",
+ "pr": 6842,
  "entered_at": "2026-12-24T18:35:46Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "The live check does not hold: links in the home's notes about one team name no repo (TD-3916), and the fold and Focus Inbox panel reads are often over 200 ms (TD-3917). #6842 files both and blocks TD-3806 on them.",
+   "by": "ao-shiftlead-build-td-3806",
+   "to": "merge",
+   "head": "da4de405d680cdddf936a0bc3b970be0cdc990b5",
+   "run": {
+    "session": "ao-shiftlead-build-td-3806",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T18:35:45Z",
+    "ended": "2026-12-24T18:55:11Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 4831590,
+      "cache_write": 233846,
+      "input": 98,
+      "output": 32664,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7454
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T18:55:11Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3806": {}
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
+ "check_waits": 6842,
+ "merging": {
+  "head": "da4de405d680cdddf936a0bc3b970be0cdc990b5",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
