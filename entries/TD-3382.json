@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3382",
+ "holder": null,
  "branch": "design-td-3382",
  "pr": 6811,
  "entered_at": "2026-12-24T12:05:29Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "531941d622a976fb97681abd25ce078b1601d540",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "531941d622a976fb97681abd25ce078b1601d540",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -172,6 +177,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T12:05:29Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 531941d62 (PR #6811's head). Meets the Done when; precheck green; the three mockup shots match the text. Five minor findings, none blocking. (1) The comparison cannot tell the person's edits from old default lines the new version rewrote, so an untouched copy is also told lines 'only in yours' go; \u00a74.5 'An edited copy' and the synopsis do not say so, and 'What it assumes' leaves out that a differing line is read as the person's own. (2) \u00a74.5 still heads a bullet 'The page edits no prompt' though Update replaces a body from the page. (3) Update drops lines with no undo and \u00a74.5 does not say whether the comparison dialog is the 'What asks first' ask, so a builder could add a confirm. (4) 'No setting for a diff tool' lists VS Code's documented links but omits two on that page, the Extensions-view link and the vscode-remote link; neither opens a diff, so the conclusion stands. (5) TD-3876's Done when names no test for the comparison's sentence (count of lines that go, 'nothing of yours goes', 'already the new one', the 2,000-line bound).",
+   "by": "ao-shiftlead-fact-check-td-3382",
+   "to": "merge",
+   "head": "531941d622a976fb97681abd25ce078b1601d540",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3382",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T12:05:46Z",
+    "ended": "2026-12-24T12:07:21Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 272242,
+      "cache_write": 73944,
+      "input": 10,
+      "output": 3046,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3535
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T12:07:21Z"
   }
  ],
  "intent": null,
@@ -183,5 +229,10 @@
   "ao-shiftlead-fact-check-td-3382": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "531941d622a976fb97681abd25ce078b1601d540",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
