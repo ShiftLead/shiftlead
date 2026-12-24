@@ -2,23 +2,23 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3454",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T16:08:46Z",
+ "entered_at": "2026-12-24T21:13:02Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it, once more \u2014 A design session marks or drops the trial runs' rows and notes the minor limit, then it is read again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "75d4f4e3b3f8d6b7abdfc562d1e8241b981d8719",
@@ -571,6 +571,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-24T16:08:46Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3454",
+   "to": "first-read",
+   "head": "e9a097edd3fdfda164f9515bae1314daceb6e860",
+   "run": {
+    "session": "ao-shiftlead-design-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T20:59:37Z",
+    "ended": "2026-12-24T21:13:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 927066,
+      "cache_write": 95935,
+      "input": 22,
+      "output": 12727,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2075
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 206,
+      "output": 93186,
+      "cache_read": 11832424,
+      "cache_write": 676909,
+      "turns": 93,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.6463
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:13:02Z"
   }
  ],
  "intent": null,
