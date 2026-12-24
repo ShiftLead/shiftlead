@@ -317,7 +317,7 @@ The four CLIs, with the user in the `kvm` group and the sandbox started by `sbx 
 **Real logins, from the docs and `sbx`'s help alone.** Claude Code: `/login` inside, the token kept outside the sandbox.
 Codex: `sbx secret set openai --oauth` on the host, stored globally only. Gemini and Grok: `google` and `xai` are API-key
 services, and no login flow for either was found, so a subscription login there would probably leave its token inside the
-sandbox. How several logins of one service (shiftlead's profiles) live beside each other is open.
+sandbox. How several logins of one service (shiftlead's profiles) live beside each other is open (tried 2026-12-23, *Second pass*).
 
 **A real push works with only a placeholder inside.** With a throwaway fine-grained token stored as the `github` secret, in the
 `codex` sandbox: `gh api`, `gh repo clone` and `git push` over HTTPS (`gh auth git-credential` as the credential helper) to a
@@ -331,7 +331,7 @@ sandbox that needs it.
 |---|---|---|---|
 | Claude Code, subscription | Yes | On the host. The sandbox's `.credentials.json` holds placeholders, and a root search for a real token found none | Answers; new expiry, the same placeholders |
 | Grok Build, subscription | Yes | **Inside the sandbox**: the real access and refresh tokens, in `~/.grok/auth.json` | Answers; both tokens changed, inside |
-| Gemini CLI | Yes, on `gemini-3.5-flash-lite`; `gemini-3.8-flash` got Google's 503 *high demand* | It ended on an **API key**, not the Google login, kept in a file **inside the sandbox**. `sbx`'s `google` secret is made for an API key and would keep it out; not tried | An API key has none |
+| Gemini CLI | Yes, on `gemini-3.5-flash-lite`; `gemini-3.8-flash` got Google's 503 *high demand* | It ended on an **API key**, not the Google login, kept in a file **inside the sandbox**. `sbx`'s `google` secret is made for an API key and would keep it out (tried 2026-12-23, *Second pass*: it does) | An API key has none |
 | Codex, subscription | Yes, in a sandbox created after the sign-in; one created before it said *Not logged in* | On the host. The sandbox has a placeholder in `OPENAI_API_KEY`, and a root search for a real token found none | Not tested: the host holds the expiry |
 
 So the guard covers Claude's and Codex's subscriptions, GitHub, and an API key sent in a header; a Grok subscription login is not covered.
@@ -346,14 +346,30 @@ Codex's sign-in answers on the host's `localhost:1455`, which a browser on anoth
   ran tmux and had the network and the GitHub placeholder. A container node's real image, 3.6 GB, was not tried.
 - **One login per service.** A second Claude sandbox answered at once on the first one's login, with no sign-in. `sbx`'s help
   offers a login (OAuth) for the whole install only, never for one sandbox. shiftlead keeps several logins of one service,
-  each its own folder (§4.2b), so **this does not fit as it stands**; a separate `sbx` home for each login is a way out nobody has tried.
+  each its own folder (§4.2b), so **this does not fit as it stands**; a separate `sbx` home for each login is the way out, tried in *Second pass* below.
+
+**Second pass, 2026-12-23: several logins, and Gemini's key** (`sbx` 0.57.0, on kmaster, itself a KVM guest).
+
+- **Two homes side by side: yes.** Two `HOME`s, each with its own daemon, Docker sign-in and Claude login (one a Max
+  subscription, one a Console organisation on prepaid credit; the same Anthropic account, two organisations), answered at the same moment. Each sandbox named its own organisation,
+  a search of each found no real token or key (a 26-character placeholder in the subscription's credentials file, and in the Console one's `.claude.json`), and a secret stored in one home was not listed in the other. A forced
+  token refresh in the subscription login worked while the other answered. Each daemon held about 150 MB.
+  Not shown: two subscription logins at once (the Console login has no token to refresh).
+- **A home's path must be short.** With a long one `sbx` falls back to one shared socket under `/tmp`, and the second home
+  silently used the first's daemon. A design has to check which daemon it reached.
+- **Gemini's key as the `google` secret: works.** Gemini CLI 0.74.0 answered on `gemini-3.5-flash-lite` with `GEMINI_API_KEY=proxy-managed`
+  inside, and a search for a Google-key-shaped string found none. The key is withheld until a person approves the kit's binding, asked only
+  interactively, or written in `~/.config/sbx/credentials.yaml`: an unattended launch has to have it there first. Docker calls its
+  Gemini kit deprecated, in favour of Antigravity.
+- **Hosts.** Docker's install page names Ubuntu 24.04 or later as the only Linux it supports, and asks for nested virtualization inside a VM. The pages
+  read describe no client on one machine driving a local daemon on another.
 
 **Outcome.** The pass conditions this record set (items 2, 3 and 4) are met as far as tried: tmux outlives the exec that
 started it (not a stop of the sandbox, after which the session is gone), the attach works from a pty (not through the Focus bridge, its scroll commands not tried), and a `--settings` hook
 reaches the host. Item 7, the secret guard, held for Claude's and Codex's subscriptions, GitHub, and a value read by a host
-command. It does not cover a Grok subscription, and Gemini's real API key sat in a file inside the sandbox. `srt` as tried leaks the real values and does not swap git's token.
-Open for a design round: several logins of one service, Grok, the memory a sandbox takes, and the TCP link.
-Not tried: Gemini's key as `sbx`'s `google` secret, Codex's refresh, Doppler's own command, the Focus page, a variable passed by
+command. It held for Gemini's API key too, once stored as the `google` secret. It does not cover a Grok subscription. `srt` as tried leaks the real values and does not swap git's token.
+Two Claude logins, a subscription and a Console one, work side by side with a home and a daemon for each. Open for a design round: how shiftlead runs those homes, Grok, the memory a sandbox takes, and the TCP link.
+Not tried: two subscription logins of one service at once, Codex's refresh, Doppler's own command, the Focus page, a variable passed by
 `sbx exec -e`, and item 6's write to the mounted tree's `.git/hooks`.
 
 ## Questions for Paul
