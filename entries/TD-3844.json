@@ -2,22 +2,29 @@
  "id": "TD-3844",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3844",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3844",
  "pr": 6799,
- "entered_at": "2026-12-24T08:43:44Z",
+ "entered_at": "2026-12-24T08:47:08Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "5d0de80307f9a0fce12f9c4333aaa8e96f87a3ac",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T08:43:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5d0de803. 4 findings, 2 build-changing. Fix both in \u00a74.6 'Scratch lies on disk' and TD-3857's Done when. 1 (build-changing) A live seat's copy folder is deleted where seat_root is a tmpfs and scratch_root is unset (the /aot setup \u00a74.6 documents). The seat's run lies under /aot, so it keeps a twin (overlap is weighed against the run's own root, copies_root default /var/tmp). The twin is /var/tmp/shiftlead-<uid>/<token>, which is inside the new default scratch_root. The scratch_root walk (agent_tick.py, the loop over _scratch_pools) keys 'named' by scratch path, so scratch.sweep reads the twin as a directory nobody names and removes it after a quiet hour (or, with TD-3856, saves its git work and removes it), leaving the live seat a dangling copies link. The design hands the scratch rule twin records only for former-default runs. Say every twin that lies under a scratch root is weighed by its run's record, and test this setup. 2 (build-changing) The former default's twins also lie in /var/tmp/shiftlead-<uid>, which is now the pool the pressure pass reclaims from. The design's twin records are given to 'the scratch rule there' in a sentence about the hourly pass, and TD-3857 tests only the hourly pass and a restart. Pressure rule 2 (scratch.reclaim calls sweep with agent_tick's _scratch_named, scratch paths only) would remove a live former-default run's twin after a quiet hour. Rules 1, 3 and 4 also read each twin as a seat's directory (_seats matches owner.json's home), so rule 4 ages a twin's copies/ at 2 h, against 'The pressure pass reads only the pool, so it takes nothing from a twin'. Say what the pressure pass does with a twin in its pool, rule 2 and rules 1-4, and test it. 3 (minor) Synopsis: ignored files 'go with the folder, as they do now' is not so: today a directory with git work is held whole, ignored files included. And neither synopsis nor design says outright that every file outside a repo in such a directory (logs, notes, screenshots, loose prototypes) is deleted unsaved once the repos' work is saved, a choice the person would weigh. 4 (minor) With a disk pool a full spell opens under 2 GB free (5% of DISK_SPAN) and so holds back the host's session starts and reads 'no command starts' (ao disk, \u00a74.7), though commands still start with that much free; the glossary's 'full spell' says the same. The synopsis says low space only starts a cleanup and warns. Say what a spell on a disk does and reads, and put the held starts in the synopsis.",
+   "by": "ao-shiftlead-first-read-td-3844",
+   "to": "design",
+   "head": "5d0de80307f9a0fce12f9c4333aaa8e96f87a3ac",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3844",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T08:44:47Z",
+    "ended": "2026-12-24T08:47:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 999266,
+      "cache_write": 149349,
+      "input": 20,
+      "output": 9310,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7905
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T08:47:08Z"
   }
  ],
  "intent": null,
