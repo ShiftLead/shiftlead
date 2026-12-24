@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2429",
+ "holder": null,
  "branch": "build-td-2429",
  "pr": 6838,
  "entered_at": "2026-12-24T21:46:29Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "500b9e9e8a0fef4ed8558d968198daa06e396b5f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "500b9e9e8a0fef4ed8558d968198daa06e396b5f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T21:46:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 500b9e9e8. The id-word rule, the rows' and cards' refs, Enter on a message id and the design text agree with the entry and with each other; the held file, src/sessionorc/entryid.py, only widens the find's id form and adds two pure helpers, and only the finds read them. 211 tests of the find, the Queue, the entry-id reader and the docs list pass here, the drawn-card and Enter browser tests among them; the precheck is green at this head; both screenshots match their lines. Two minor findings, both on the Queue's find, whose id words now read refs alone. 1. minor (the last read's, still there): an owner path as typed finds nothing. ShiftLead/shiftlead#5003, ShiftLead/shiftlead#TD-7 and g/lab!3 miss a text that holds exactly that, since findrule.is_id_word takes the path form while the refs are written by the checkout's name; main found them, and the Inbox still does by its visible text. Resolve the typed repo through the forge table, or keep the form as typed among the refs. 2. minor: an entry named by its file, docs/ledger/TD-2418.md, in a card's words is no longer found by TD-2418 on the Queue: render.REFERENCE refuses an id followed by .md, where main's reader (sessionorc.queue.refs) took it. The design's refs rule allows it, but neither screen 12 nor the pull request says the Queue lost it. Read those too, or say so in screen 12.",
+   "by": "ao-shiftlead-protected-read-td-2429",
+   "to": "merge",
+   "head": "500b9e9e8a0fef4ed8558d968198daa06e396b5f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2429",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T21:47:03Z",
+    "ended": "2026-12-24T21:52:14Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 331201,
+      "cache_write": 124658,
+      "input": 10,
+      "output": 6227,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1881
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T21:52:14Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-2429": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "500b9e9e8a0fef4ed8558d968198daa06e396b5f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
