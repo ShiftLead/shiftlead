@@ -59,8 +59,8 @@ precheck = "find /var/tmp -maxdepth 1 -type d -name 'pc.*' -user \"$(id -un)\" -
 # A narrower precheck for a PR that changes only these docs (agent-cadence §4.12, TD-155; TD-1483): when every file
 # in the PR's diff matches the globs, `precheck.py --pr` runs this command in place of `precheck`, and records the
 # same cadence/precheck status, its description naming the command. `pdm run test-docs` is the tests that read the
-# checkout's docs/ (pyproject.toml lists them, ~35 s against the suite's ~140 s); the host-log validation, the ledger
-# check and lint run as in `precheck`. Left out, so a PR touching them takes the whole suite: docs/cadence.toml (the
+# checkout's docs/ (pyproject.toml lists them, ~35 s against the suite's ~140 s); the host-log validation and lint run
+# as in `precheck`, and the ledger check runs here alone. Left out, so a PR touching them takes the whole suite: docs/cadence.toml (the
 # pin, which moves every agent-cadence script the suite runs), docs/cadence-local.conf, and anything outside docs/ but
 # README.md and AGENTS.md, whose readers are in test-docs too. The director's default merge paths are these globs less
 # what steers behaviour, AGENTS.md among it (design §4.9b *Acting by delegation*).
