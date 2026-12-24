@@ -9,20 +9,24 @@
  "holder": null,
  "branch": "lift/TD-3764/live",
  "pr": 6759,
- "entered_at": "2026-12-24T04:06:10Z",
+ "entered_at": "2026-12-24T04:06:29Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "03a4b8b975a7741ea612b594e35e7c14eb780176",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "03a4b8b975a7741ea612b594e35e7c14eb780176",
+   "passed": true
   }
  },
  "history": [
@@ -43,7 +47,21 @@
    "to": "protected-read",
    "head": "03a4b8b975a7741ea612b594e35e7c14eb780176",
    "at": "2026-12-24T04:06:10Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "03a4b8b975a7741ea612b594e35e7c14eb780176",
+   "at": "2026-12-24T04:06:29Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "03a4b8b975a7741ea612b594e35e7c14eb780176",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
