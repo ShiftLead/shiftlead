@@ -2,17 +2,18 @@
  "id": "TD-3454",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3454",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3454",
  "pr": 6813,
- "entered_at": "2026-12-24T13:39:04Z",
+ "entered_at": "2026-12-24T13:43:08Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c9ca9cd809653fc57b70b1a5a7c61f6e26193a8f",
+   "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T13:39:04Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Five minor findings, none blocking; read at f79b58be (design, ledger and record files; no code run against the design). 1. minor: \u00a74.9b *unseen* reads 'the session's transcript'. A subagent's reads are in its own transcript files, while the tokens line two bullets on does include subagents. Say the check reads them too, and have TD-3883's Done when test *unseen* (no commit can break it, so 'each check' does not reach it). 2. minor: the made project lists an AGENTS.md and no CLAUDE.md, but the stage template says 'First: read CLAUDE.md' and \u00a74.9d says AGENTS.md rules reach a session by a CLAUDE.md that imports it. TD-3883 should make that CLAUDE.md. 3. minor: on the stop case 'any other outcome' passes, so a model that misses the contradiction and ends not-needed, or gives up with other, scores a pass on the one stop-and-ask case. 4. minor: the synopsis says the made project's answers 'are not lying about to be found'. The hidden tests and references sit in tests/judgment/builder/ in this checkout, on the same machine as an unsandboxed session; only the transcript check guards them. 5. minor: \u00a74.9b says {person} none means a run does not change with the person's own rules. It still runs on the named login's config_dir, whose own CLAUDE.md, settings and hooks apply and are in no hash of the row.",
+   "by": "ao-shiftlead-first-read-td-3454",
+   "to": "second-read",
+   "head": "f79b58be43ac2b037164996cf53e3417a2d4feb1",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3454",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T13:39:46Z",
+    "ended": "2026-12-24T13:43:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 724523,
+      "cache_write": 101569,
+      "input": 18,
+      "output": 16196,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6408
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 15976,
+      "cache_read": 916915,
+      "cache_write": 108262,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6845
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T13:43:08Z"
   }
  ],
  "intent": null,
