@@ -9196,9 +9196,15 @@
       $("[data-cancel]", f).addEventListener("click", () => { f.reset(); shown(false); });
       f.addEventListener("submit", (ev) => {
         ev.preventDefault();
-        const v = (n) => $(`[name="${n}"]`, f).value.trim();
-        sent("/api/tools/add", { tool: f.dataset.tool, name: v("name"), path: v("path"), account: v("account"), billing: v("billing") }, $('[type="submit"]', f));
+        const v = (n) => { const i = $(`[name="${n}"]`, f); return i ? i.value.trim() : ""; };  // a node's form draws no amount (TD-3822)
+        const spends = v("billing") === "metered";  // a metered login's fields are sent only while they are drawn
+        sent("/api/tools/add", { tool: f.dataset.tool, name: v("name"), path: v("path"), account: v("account"), billing: v("billing"),
+          ...(spends ? { prices: v("prices"), amount: v("amount"), window: v("window") } : {}) }, $('[type="submit"]', f));
       });
+      const bill = $('[name="billing"]', f), extra = $(".toolmetered", f);
+      const metered = () => { if (extra) extra.hidden = bill.value !== "metered"; };
+      bill.addEventListener("change", metered);
+      f.addEventListener("reset", () => setTimeout(metered));  // a reset clears the fields after its event
     });
     // Add on a found row opens its card's form with the folder filled and identity's billing chosen, which the
     // person can change before Add: offered, never applied (§4.2b *A login's Settings*)
@@ -9208,6 +9214,7 @@
       f.reset();
       $('[name="path"]', f).value = b.dataset.path;
       $('[name="billing"]', f).value = b.dataset.billing || "";
+      $('[name="billing"]', f).dispatchEvent(new Event("change"));
       f.hidden = false;
       const add = $(".tooladd", b.closest("section") || page); if (add) add.setAttribute("aria-expanded", "true");
       $('[name="name"]', f).focus();
@@ -12396,6 +12403,29 @@
     focusGone = true;
     document.title = `${name} · forgotten`;
     AO.focusIcon({ state_class: "exited" });
+  };
+  // a login's tools shell (design §4.5a *Focus: a login's tools shell*, TD-3822): the line over the terminal is asked
+  // for again while the page is looked at, until nothing is left to do; its button closes the shell and goes to Tools
+  AO.TOOLS_SHELL_MS = 3000;
+  AO.toolsShell = function (id, line) {
+    const box = $("#ftoolsshell"), said = $("#ftoolssaid"), b = $("#ftoolsclose"); if (!box) return;
+    const draw = (l) => { said.textContent = l.said; box.classList.toggle("done", !!l.done); b.classList.toggle("primary", !!l.signed); };
+    let timer = null;
+    const stop = () => { clearInterval(timer); timer = null; };
+    const ask = async () => {
+      if (document.hidden) return;
+      try {
+        const r = await fetch(`/api/tools/shell/${encodeURIComponent(id)}`); if (!r.ok) return;
+        const l = await r.json(); if (!l.said) return;
+        draw(l); if (l.done) stop();
+      } catch (e) { /* the home is away: the line stands and is asked for again */ }
+    };
+    if (!line.done) timer = setInterval(ask, AO.TOOLS_SHELL_MS);
+    b.addEventListener("click", async () => {
+      b.disabled = true; stop();
+      try { await act(id, "close", {}, {}); location.href = "/tools"; }
+      catch (e) { said.textContent = e.message; b.disabled = false; }
+    });
   };
   AO.focus = function (s, popped) {
     const phone = AO.phoneFocus(s, popped);
