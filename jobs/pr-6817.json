@@ -5,19 +5,26 @@
  "object": "6817",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6817",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3766/live",
  "pr": 6817,
- "entered_at": "2026-12-24T15:26:55Z",
+ "entered_at": "2026-12-24T15:29:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "person_line": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bb13771a6264ee7bcd9382039c4c2c7c79222a01",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -27,6 +34,15 @@
    "to": "review",
    "head": "bb13771a6264ee7bcd9382039c4c2c7c79222a01",
    "at": "2026-12-24T15:26:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at bb13771a6. Re-ran the check: origin's promote/live tag is 5d3963d78, the sha in the Log line; docs/ledger/TD-3766.md there contains **Event (live):**, and the build's merge 753a3e1f2 (#6685) is its ancestor. The diff only drops the Blocked by line and adds the lift's Log line; the entry stays open for its live read.",
+   "by": "ao-shiftlead-review-job-pr-6817",
+   "to": "protected-read",
+   "head": "bb13771a6264ee7bcd9382039c4c2c7c79222a01",
+   "at": "2026-12-24T15:29:08Z"
   }
  ],
  "closed_at": null
