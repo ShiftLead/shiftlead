@@ -25,10 +25,12 @@
   "reason": "TD-3925, TD-3926, TD-3927, TD-3928, TD-3929, TD-3930, TD-3931, TD-3932, TD-3933, TD-3934, TD-3935, TD-3936, TD-3937, TD-3938, TD-3940, TD-3941"
  },
  "filing": 6853,
- "filing_head": "a57f9299f20bda50a7ce5d8eaddfb5334f21c884",
- "filing_merge": {
-  "since": "2026-12-24T22:14:50Z"
+ "filing_gate": {
+  "at": "2026-12-24T22:15:16Z",
+  "outcome": "merged",
+  "reason": "merged at a57f9299f20b"
  },
+ "filing_head": "a57f9299f20bda50a7ce5d8eaddfb5334f21c884",
  "handed": [
   {
    "pr": 5780,
