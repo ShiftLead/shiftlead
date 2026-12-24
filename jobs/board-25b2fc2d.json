@@ -1,0 +1,20 @@
+{
+ "id": "board-25b2fc2d",
+ "seat": "board-answers",
+ "object": "25b2fc2d",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-board-25b2fc2d",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-23",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
