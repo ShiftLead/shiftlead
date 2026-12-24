@@ -11,7 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from shiftlead.adapters.gemini import GeminiAdapter
+from sessionorc.seats import WEIGHTS, weight_for
+from shiftlead.adapters.gemini import FAMILIES, GeminiAdapter, model_family
 from shiftlead.adapters.gemini import transcript as t
 
 pytestmark = pytest.mark.unit
@@ -340,3 +341,37 @@ def test_a_calls_status_word_marks_it_failed(tmp_path):
     tools = [e for e in t.read(path).entries if e.kind == "tool"]
     assert [e.error for e in tools] == [False, True, True, False]
     assert GeminiAdapter.marks_errors is True
+
+
+# -- weights (TD-3616) ----------------------------------------------------------------------------------
+
+# the model ids each of the adapter's families stands for: each one Google serves or routes to another model
+# (ai.google.dev's pricing and deprecations pages, read 2026-12-24), whether or not Gemini CLI 0.66.0 names it; and
+# `gemini-3-pro-preview`, which 0.66.0 asks for and Google's changelog of 2026-03-09 points at 3.1 Pro
+FAMILY_MODELS = {
+    "pro": (
+        "gemini-3.1-pro-preview",
+        "gemini-3.1-pro-preview-customtools",
+        "gemini-3-pro-preview",
+        "gemini-2.5-pro",
+    ),
+    "flash": (
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3-flash-preview",
+        "gemini-2.5-flash",
+    ),
+    "flash-lite": ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"),
+}
+
+
+def test_every_model_the_adapters_families_name_has_a_weight():
+    assert set(FAMILY_MODELS) == set(FAMILIES)
+    for family, models in FAMILY_MODELS.items():
+        for model in models:
+            assert model_family(model) == family
+            assert weight_for(model, WEIGHTS), f"{model} is unweighed"
+    # a longer row wins over the shorter one that also opens its id
+    assert weight_for("gemini-3.5-flash-lite", WEIGHTS)["output"] < weight_for("gemini-3.5-flash", WEIGHTS)["output"]

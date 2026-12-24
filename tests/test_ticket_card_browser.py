@@ -40,6 +40,7 @@ with sync_playwright() as p:
     ctx.route_web_socket("**/events*", lambda ws: None)
     pg = ctx.new_page()
     pg.clock.install()
+    pg.clock.pause_at(time.time() + 60)  # stopped, so a held answer goes only at run_for (TD-3849)
     pg.add_init_script(READS)
     moved = {"on": False}
     sent, asked = [], []

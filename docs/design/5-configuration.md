@@ -3,7 +3,7 @@
 - Hosts: `~/.shiftlead/hosts.yml` on every host — the UI host's copy lists the hosts; each host
   agent's copy carries its own `local` entry and, on a node, `home:` (§4.4a). The `local` entry's
   fields: `name`, `vscode_host`, `local: true|false` (`vscode://file` links, for a UI on the machine
-  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists, on the default home alone — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root`, `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626; `/var/tmp` by default, `''` off), `scratch_keep_hours`,
+  you sit at), `volatile: true|false`, `repos_registry` path (unset: the home's own roster, `repos.txt` under the home, into which agent-cadence's `~/.config/agent-cadence/repos.txt` is imported when it exists, on the default home alone — *Repos*, below; TD-584), `runs_keep_days`, the disk sweep's `runs_keep_mb`, `scratch_root` (`/var/tmp` by default once TD-3857 is built, `/tmp` until then; §4.6 *Scratch lies on disk*), `seat_root` (§4.6 *Temporary space is a pool of its own*, TD-2080; unset by default), `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626; `/var/tmp` by default, `''` off), `scratch_keep_hours`, `work_keep_days` (§4.6 *An ended run's git work is saved*, 30 by default, `0` for good; *designed, not built*, TD-3856),
   `worktree_keep_days` (also the age the disk sweep's *branches* rule reads, TD-2104) and `cache_keep_days` (§4.6 *A session's scratch*, *The disk sweep*, TD-1921; each
   shown read-only on the Settings page's Hosts card as `runs_keep_days` is, `settings_page.host_card`), `identity` (§4.8a)
   and `person` (§4.4a); the top-level keys are `home:`, `nodes:` and `link:` (§4.4a). There are
@@ -78,7 +78,7 @@ unattended_keep: 30                           # TD-3025 (the Settings page's fie
 unattended_ok: {grok: {usage: 2026-12-22, limited: 2026-12-22}}   # TD-3522 (designed, not built, TD-3612); §4.3 *Unattended work needs a usage reading and a limit*: per tool, what it may run unattended without, each with the day the person allowed it; absent, nothing
 settle: {design-first: 5m}                    # §4.4 *A new entry settles before it is pickable* (TD-707): per Kind, how long a new ledger entry waits, holdable, before a lane may take it; a repo's .shiftlead.yml settle: wins key by key, and both lie over the built-in {design-first: 5m}, so a map that lists another Kind alone still settles design-first 5m; a Kind no layer lists settles 0; set_settings and the Settings page's field
 spend:                                        # §4.4 *Spend per seat* (TD-818): what a turn with no cost of its own is weighed at; read by the seat pass, set by set_settings and the Settings page
-  weights: {as_of: "2026-12-21",              # the date the defaults were taken from the API's list prices; shown beside them
+  weights: {as_of: "2026-12-23",              # the date the defaults were taken from the API's list prices; shown beside them
             claude-fable: {input: 8, output: 40, cache_read: 0.2, cache_write: 16},
             claude-opus: {input: 4, output: 20, cache_read: 0.2, cache_write: 8},
             claude-sonnet: {input: 2, output: 10, cache_read: 0.1, cache_write: 4},
@@ -96,7 +96,19 @@ spend:                                        # §4.4 *Spend per seat* (TD-818):
             claude-sonnet-4-6: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
             claude-sonnet-4-5: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
             claude-sonnet-4: {input: 3, output: 15, cache_read: 0.3, cache_write: 6},
-            claude-haiku-4-5: {input: 1, output: 5, cache_read: 0.1, cache_write: 2}}   # $ per million tokens per kind, by model prefix (longest wins; a key ending in a version number is that version's alone); a model none matches is drawn unweighed
+            claude-haiku-4-5: {input: 1, output: 5, cache_read: 0.1, cache_write: 2},
+            gemini-3.1-pro: {input: 2, output: 12, cache_read: 0.2},
+            gemini-3-pro: {input: 2, output: 12, cache_read: 0.2},
+            gemini-3.8-flash: {input: 0.75, output: 3.75, cache_read: 0.075},
+            gemini-3.7-flash: {input: 0.75, output: 3.75, cache_read: 0.075},
+            gemini-3.6-flash: {input: 0.75, output: 3.75, cache_read: 0.075},
+            gemini-3.5-flash: {input: 0.75, output: 3.75, cache_read: 0.075},
+            gemini-3-flash: {input: 0.5, output: 3, cache_read: 0.05},
+            gemini-3.5-flash-lite: {input: 0.3, output: 2.5, cache_read: 0.03},
+            gemini-3.1-flash-lite: {input: 0.25, output: 1.5, cache_read: 0.025},
+            gemini-2.5-pro: {input: 0.75, output: 3.75, cache_read: 0.075},
+            gemini-2.5-flash: {input: 0.3, output: 2.5, cache_read: 0.03},
+            gemini-2.5-flash-lite: {input: 0.1, output: 0.4, cache_read: 0.01}}   # $ per million tokens per kind, by model prefix (longest wins; a key ending in a version number is that version's alone); a model none matches is drawn unweighed
 usage: {max_age: 1h}                          # §6 *A reading the gate can no longer trust* (read by the gate, set by set_settings, ao gate --max-age and the Settings page's field before the switch, the Tools page's head after it): past it the gate projects; `off` never. A key of its own: every key under usage_gate is an account's usage key, `<adapter>:<account>`
 teams:                                        # per team, by the name org.yml or a repo's teams: defines
   ao-grind:
@@ -142,7 +154,7 @@ reach:                                        # §4.5b *The setting*: the person
   # aud: "4f1c…"                              # cloudflare only: the Access application's audience tag
 ```
 
-  `spend.weights` holds the API's list prices of 2026-12-21 as its default, a key per model family Claude Code reports, at its current model's price, and one per older model whose price differs — the values above, the design's own, `as_of` the date they were taken (a newer list price, or a new model's, is put right here and in the code by a pull request that moves `as_of`; the person's own price is a settings change and replaces its key's), a key matched as a prefix, the longest first, where **a key that ends in a version number is that version's alone**, its dated ids included (`claude-opus-5` is not `claude-opus-5-6`'s), so a family's price, the shipped one or the person's, covers its current models and any newer one no key names, `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
+  `spend.weights` holds the API's list prices of 2026-12-23 as its default, a key per model family Claude Code reports, at its current model's price, and one per older model whose price differs; and, for Gemini CLI, a key per model id its families stand for, that is each id Google serves or routes to another model (Google's prices, read 2026-12-23; Claude's were read 2026-12-21) — the values above, the design's own, `as_of` the date they were taken (a newer list price, or a new model's, is put right here and in the code by a pull request that moves `as_of`; the person's own price is a settings change and replaces its key's), a key matched as a prefix, the longest first, where **a key that ends in a version number is that version's alone**, its dated ids included (`claude-opus-5` is not `claude-opus-5-6`'s), so a family's price, the shipped one or the person's, covers its current models and any newer one no key names, `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; a Gemini key has no `cache_write` (the adapter reports none), a Gemini id carries its version before its family so no key covers a whole family and a model none names is drawn unweighed; `gemini-3.1-pro`'s and `gemini-3-pro`'s rate is 3.1 Pro's lower tier (prompts of 200k tokens or less), so a figure past that reads low; `gemini-3-pro`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-3.7-flash` and `gemini-3.5-flash` are priced at the model Google now routes each to (3.1 Pro, 3.8 Flash, 3.5 Flash-Lite, 3.8 Flash, 3.6 Flash); the 3.8 and 3.6 Flash prices are those of the last days of 2026, which Google doubles on 2027-01-01; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
   `usage_gate:` is keyed by **account**, the usage key `<adapter>:<account>` the reading is kept under (§4.2a, §6 *A reserve is the account's*, TD-1581), never by profile. A metered account's reserve is an amount per window (§6 *Usage gate*) — `"claude-code:grind-api": {day: "$5", week: "$20"}` or `{day: "2M tok"}` — read against the account's spend (§4.2a), where a subscription account's is a percent; the unit says which, and one that does not fit the account's billing is refused, naming it. An account absent under `usage_gate:` has no line on any window; a team absent under `teams:` has
   no schedule, no stop time and no priority, and starts the team, or the member, when work appears (`on_work: start`); a repo absent under `repos:` promotes by hand, is pulled (§6 *Pull*: `pull: false` is the opt-out), and has its mechanical sync PRs merged at the home (§6 *Sync*: `sync: {auto: false}` is the opt-out).
   **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
@@ -250,7 +262,9 @@ reach:                                        # §4.5b *The setting*: the person
   `~/.shiftlead/last_login` (§4.9e *The launch on a login*).
 - The person's saved prompts: `~/.shiftlead/prompts/*.md` on the home (`$SHIFTLEAD_HOME/prompts/`), one prompt a file, written in the person's
   editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247, built by TD-3248). ShiftLead
-  writes nothing there but the two prompts it makes with the folder where there is none, and **+ New**'s empty file. ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
+  writes nothing there but the two prompts it makes with the folder where there is none, **+ New**'s empty file, and,
+  on the person's press alone, a default prompt's new version or a default they do not have (§4.5 *An update is offered,
+  never made*, TD-3382; *designed, not built*, TD-3876). ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
   `agentorc`, is read by nothing; `ao org check` names a registered checkout that holds only it (TD-553):
 

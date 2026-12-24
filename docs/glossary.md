@@ -123,7 +123,7 @@ not mix:
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
   hyphens. — *proposed* 2026-10-04, reshaped 2026-11-21 (design §4.9c).
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
-  `check-waits` on a live check, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
+  `check-waits` on a live check, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
@@ -378,8 +378,10 @@ not mix:
   board's `archive/`, which hold closed entries and items. — *proposed* 2026-12-03 (design §4.10 *The person inbox
   sheds its own*, TD-2593; built by TD-2639).
 - **thread** — a root message and every `reply` chained to it. — *proposed*.
-- **full spell** — the time a host's temporary disk is too full for any command to start: from under 5% free until
-  10% or more (design §4.6 *A full pool stops every command*, TD-3383, TD-3460). *Not:* a *low*
+- **kept work** — the commits and changed files a finished session left on no remote, saved by the disk sweep as one file under the home before the session's scratch goes (design §4.6 *An ended run's git work is saved, not kept in place*; *designed, not built*, TD-3856).
+- **full spell** — the time a host's temporary disk is too full to start a session on: from under 5% free until 10% or
+  more (design §4.6 *A full pool stops every command*, TD-3383, TD-3460). At nought no command starts at all. On a large disk that
+  is not a `tmpfs` it runs from under 2 GB free to 4, while commands still start (*designed, not built*, TD-3855). *Not:* a *low*
   pool, which the person is told of earlier, while commands still run.
 - **wake** — a turn that mail caused: a doorbell starting one, or `ao wait` returning on mail.
   **Wake budget** — how many wakes a session may take in a rolling window. — *proposed*; the `wait`

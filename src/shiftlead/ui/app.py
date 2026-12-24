@@ -80,7 +80,7 @@ from shiftlead import profiles as profiles_mod
 from shiftlead import review as reviewmod
 from shiftlead.cli import stop_time as clistop
 
-from . import cardpage, phone, repo_board, timing, uiconf
+from . import cardfind, cardpage, phone, repo_board, timing, uiconf
 from . import cards as cards_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
@@ -237,6 +237,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     close_state,  # noqa: F401
     closed_words,  # noqa: F401
     disk_title,  # noqa: F401
+    drawn_leads,  # noqa: F401
     editor_file,  # noqa: F401
     editor_file_link,  # noqa: F401
     editor_link,  # noqa: F401
@@ -305,8 +306,12 @@ from .fanout import FAILED, SAID_MAX, Every, Fanout, OpenRate, Stream, refresh
 from .inbox import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     _CONTEXT_BULLET,  # noqa: F401
     _FIND_EDGE,  # noqa: F401
+    _FIXED_REASONS,  # noqa: F401
     _IN_FULL_BULLET,  # noqa: F401
+    _NO_LIMITED,  # noqa: F401
+    _NO_STALLED,  # noqa: F401
     _REPO_REF,  # noqa: F401
+    _TAG,  # noqa: F401
     BOARD_ACTS,  # noqa: F401
     BOARD_WAIT_DAYS,  # noqa: F401
     CI_BILLING_REASON,  # noqa: F401
@@ -354,6 +359,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _board_split,  # noqa: F401
     _civil,  # noqa: F401
     _decided,  # noqa: F401
+    _early_names,  # noqa: F401
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
     _gh_user_type_read,  # noqa: F401
@@ -369,6 +375,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _ledger_group,  # noqa: F401
     _ledger_stamp,  # noqa: F401
     _live_named,  # noqa: F401
+    _login_named,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
     _order_teams,  # noqa: F401
@@ -377,10 +384,15 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _owing,  # noqa: F401
     _parts_of,  # noqa: F401
     _parts_text,  # noqa: F401
+    _parts_words,  # noqa: F401
+    _pr_named,  # noqa: F401
     _pr_parts,  # noqa: F401
     _rail_teams,  # noqa: F401
+    _reason_named,  # noqa: F401
     _record_name,  # noqa: F401
     _resolved,  # noqa: F401
+    _row_find,  # noqa: F401
+    _s,  # noqa: F401
     _said_at,  # noqa: F401
     _same_ref,  # noqa: F401
     _shot_host_down,  # noqa: F401
@@ -390,6 +402,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _stuck_cut,  # noqa: F401
     _stuck_head,  # noqa: F401
     _stuck_job_words,  # noqa: F401
+    _stuck_named,  # noqa: F401
     _stuck_queued,  # noqa: F401
     _stuck_reason,  # noqa: F401
     _stuck_said,  # noqa: F401
@@ -397,7 +410,9 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _subject_of,  # noqa: F401
     _team_wound,  # noqa: F401
     _trail_rows,  # noqa: F401
+    _waiting_names,  # noqa: F401
     _with_subject,  # noqa: F401
+    _words_of,  # noqa: F401
     billing_url,  # noqa: F401
     board_answered,  # noqa: F401
     board_body,  # noqa: F401
@@ -426,6 +441,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     ci_not_run_rows,
     delegated_for,  # noqa: F401
     disk_low_rows,
+    drawn_text,  # noqa: F401
     drop_held,
     find_matches,  # noqa: F401
     find_words,  # noqa: F401
@@ -478,6 +494,8 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     review_pr,  # noqa: F401
     room_wait_rows,
     row_find,  # noqa: F401
+    row_places,  # noqa: F401
+    row_searched,  # noqa: F401
     row_subject,  # noqa: F401
     section_counts,  # noqa: F401
     sections_held,
@@ -6524,7 +6542,13 @@ def director_shown(defined: bool, sections: Mapping[str, Any]) -> bool:
 
 
 async def card_mail(
-    h: Any, fleet: list[dict[str, Any]], index: Any, drawn: Any = None, cards: Any = (), raw: bool = False
+    h: Any,
+    fleet: list[dict[str, Any]],
+    index: Any,
+    drawn: Any = None,
+    cards: Any = (),
+    raw: bool = False,
+    starts: bool = True,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """What is attached to each Queue card (§4.5 screen 12 *What is attached to a card*, TD-771, TD-828): the
     Inbox's own sections over the same reads, and `attach`'s cards, each `home: queue` row in its card's section —
@@ -6545,7 +6569,7 @@ async def card_mail(
             lambda e, sec: drawn(e, sec, choices) if drawn else "",
             later,
             (lambda c, item, on_row: item_start(by_id[c], item, fleet, on_row) if c in by_id else {})
-            if by_id
+            if by_id and starts
             else None,
             (lambda c, item: _with_you(by_id.get(c), item)) if by_id else None,
             raw=raw,
@@ -6853,6 +6877,39 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         page["part_html"] = Markup(answer.body.decode())
         page["part_etag"] = tag
         return templates.TemplateResponse(request, page_name, page)
+
+    @app.get("/api/queue/find")
+    async def queue_find(q: str = "") -> JSONResponse:
+        """§4.5 screen 12 *The find reads the card's page too* (TD-3760): the cards and completed lines whose page
+        holds every word of `q`, each with where it says it matched, naming only what ids and titles do not pass. It
+        reads the `queue` reading and the kept rows as the page does, renders no template, and does its pass on a
+        worker thread. 503 with the host agent down, 502 from a home that serves no Queue."""
+        steps, t0 = timing.begin(), time.perf_counter()
+        words = " ".join(q.split())
+        try:
+            got = await call("queue")
+        except HTTPException as e:
+            return JSONResponse({"error": str(e.detail)}, status_code=503 if e.status_code == 503 else 502)
+        wait_for_queue(got)
+        repos_omit(REPOS_OMIT_INBOX)
+        fleet = await call("list")
+        with timing.step("mail"):
+            _, mail = await card_mail(
+                h,
+                fleet,
+                card_index(got),
+                None,
+                [*(got.get("cards") or ()), *(got.get("completed") or ())],
+                raw=True,
+                starts=False,  # no Start session is drawn, so none is read
+            )
+        with timing.step("views"):
+            view = queue_view(got, datetime.now(UTC), mail)  # no fleet: a session is named by the reading alone
+        with timing.step("find"):
+            answer = await asyncio.to_thread(cardfind.find, view, words)
+        response = JSONResponse(answer)
+        response.headers["Server-Timing"] = timing.finish(steps, "queue_find", (time.perf_counter() - t0) * 1000)
+        return response
 
     @app.get("/queue", response_class=HTMLResponse)
     async def queue_page(request: Request):
