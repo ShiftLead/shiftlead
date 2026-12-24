@@ -2,22 +2,29 @@
  "id": "TD-3609",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3609",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3609",
  "pr": 6768,
- "entered_at": "2026-12-24T04:45:27Z",
+ "entered_at": "2026-12-24T04:48:22Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "2125aef9a5fa725a08a60b4b7e7f3fc384c7f393",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:45:27Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2125aef9a. Three to fix, two minor. 1. build-changing: the design still states the old rule in three places the PR does not touch. docs/design/4.8-capabilities-roles.md (person-only list, \"`entry_add` but for a session's call for another repo\", and again under the director's `ledger_decide`, \"The precedent is `entry_add`'s branch for a session's call for another repo\") would have a builder keep the own-repo refusal. docs/design/4.9b-techlead.md (the techlead's mail edges) says \"another repo's ledger request comes to it as an `ask` ... which it judges as it judges any question\", which now leaves out its own repo and lets it pass one up, against \u00a74.7's \"never passed up\". Say \"a session's request, for any repo\" in each. 2. build-changing: \u00a74.7 says \"That edge never decides for its own repo: a session and the seat there share the repo's `project` badge, so a second finding is not refused\" (history \u00a74.10 and the synopsis say the same). False for a session started by hand on a node: `_repo_reach` (src/shiftlead/cli.py) returns no project for a node, and such a session often has no team, so only the question-seat edge lets it through (message_edge excludes `own` for an ask to a seat) and the one-open bound refuses its second request. TD-3819's \"A second request from it ... [is] taken\" then fails there. Either the build exempts an own-repo entry request from the one-open bound whatever the edge, or the design says who is still held to one. 3. build-changing: a reply to a request whose sender is gone is unhandled. \u00a74.7 puts held questions on the entry because \"the asker is often gone by then\", but still answers a thin request \"with what is missing, and the session asks again\", and a rejected one \"why not\". For a finished stage's session (TD-3756 closes it with the request open, and the reply is taken and delivered to nobody) nobody asks again, and the finding is lost with no trace, where today it would have been filed on a branch. Say what the seat does when the answer to its reply says the sender is gone (for instance file what it has, held, or name it to someone), and carry that into TD-3819's brief item and Done when. 4. minor: with no `--repo`, the home resolves the caller's repo by name. Where the caller's own host has no seat for it and another host has a repo of the same name with one, the request goes to that seat, although \u00a74.7 calls that another repo and says the caller's own with no seat is refused. TD-3819's host item should say the unnamed form resolves only on the caller's host. 5. minor: the synopsis is headed \"A session can ask for a ledger entry in any repo but its own\", the opposite of what it says (the title after \"TD-3609:\" is not held to the entry's). And \"In a repo with no techlead the command is refused, and says how to file the entry by hand\" is true only of the session's own repo; another repo's refusal still leads to a board line.",
+   "by": "ao-shiftlead-first-read-td-3609",
+   "to": "design",
+   "head": "2125aef9a5fa725a08a60b4b7e7f3fc384c7f393",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3609",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:46:21Z",
+    "ended": "2026-12-24T04:48:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1077223,
+      "cache_write": 117781,
+      "input": 24,
+      "output": 8836,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6673
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:48:22Z"
   }
  ],
  "intent": null,
