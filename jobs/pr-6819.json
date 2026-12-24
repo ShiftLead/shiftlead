@@ -9,20 +9,24 @@
  "holder": null,
  "branch": "lift/TD-3811/live",
  "pr": 6819,
- "entered_at": "2026-12-24T17:16:01Z",
+ "entered_at": "2026-12-24T17:16:30Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "person_line": null,
  "verdicts": {
   "review": {
    "head": "88b90af0b8b8f04e13f093bac731f2ccba638217",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "88b90af0b8b8f04e13f093bac731f2ccba638217",
+   "passed": true
   }
  },
  "history": [
@@ -43,7 +47,21 @@
    "to": "protected-read",
    "head": "88b90af0b8b8f04e13f093bac731f2ccba638217",
    "at": "2026-12-24T17:16:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "88b90af0b8b8f04e13f093bac731f2ccba638217",
+   "at": "2026-12-24T17:16:30Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "88b90af0b8b8f04e13f093bac731f2ccba638217",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
