@@ -25,8 +25,18 @@ from sessionorc.instants import instant
 from sessionorc.models import is_live
 
 # what states or steers behaviour, taken out of a repo's docs globs under `merge_paths: docs` (§4.9b, §5): the design
-# and its index, the briefs and the decisions — the repo's `held:` globs beside them
-NOT_DOCS = ("docs/design.md", "docs/design/**", "docs/briefs/**", "docs/decisions/**")
+# and its index, the briefs, the decisions, the files every session reads as its instructions and the memory sessions
+# load as guidance — the repo's `held:` globs beside them
+NOT_DOCS = (
+    "docs/design.md",
+    "docs/design/**",
+    "docs/briefs/**",
+    "docs/decisions/**",
+    "**/AGENTS.md",
+    "**/CLAUDE.md",
+    "**/GEMINI.md",
+    "docs/claude-memory/**",
+)
 # a PR of this many files or more is never ready (§4.4 *The director's ready fields*: what one read lists)
 MANY_FILES = 100
 DIFF_CUT = 200_000  # `ao pr show`'s diff is cut here, `truncated: true` (§4.7)

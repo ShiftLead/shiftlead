@@ -219,6 +219,7 @@ Fix them upstream in agent-cadence and bump the pin (`agent-cadence bump`, a rev
 | Need | Where |
 |---|---|
 | What ShiftLead is and how it works | [docs/design.md](docs/design.md) |
+| Whether ShiftLead is a "software factory", and whether it fits someone | [docs/software-factory.md](docs/software-factory.md) |
 | Making a commit live, the smoke, the pair by hand, going back | [docs/promote.md](docs/promote.md) |
 | How the design got here: dated decisions, reversals and review rounds, by section | [docs/history/](docs/history/README.md), one `TD-<n>.md` per entry, read by `scripts/history.py <section>`; before TD-1513's cut, [docs/design-history.md](docs/design-history.md) (frozen) |
 | Why something is as it is: decision records (adoptions, prior art, comparisons, trials) | [docs/decisions/](docs/decisions/), one file per question, named by date and subject |
