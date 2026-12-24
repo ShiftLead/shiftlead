@@ -229,7 +229,8 @@ def test_the_matches_line_for_a_ref():
     assert _where(card, "td-9301")["label"] == "in who asked"
     assert _where(card, "#9302")["label"] == "in who asked"
     assert _where(card, "td-9303")["label"] == "in the notes"
-    assert _where(_card(rows=[_row(2, "stalled", pr=9304)]), "#9304") == {"place": "entry:TD-2", "label": "TD-2", "text": "#9304", "more": 0}
+    got = _where(_card(rows=[_row(2, "stalled", pr=9304)]), "#9304")
+    assert got == {"place": "entry:TD-2", "label": "TD-2", "text": "#9304", "more": 0}
 
 
 def test_a_loose_cards_head_and_a_completed_lines_words():
