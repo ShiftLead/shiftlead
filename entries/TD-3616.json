@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3616",
+ "holder": null,
  "branch": "build-td-3616",
  "pr": 6644,
  "entered_at": "2026-12-24T10:23:40Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "1c7ec8533592d046d78f96f1349cf528fada1a93",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1c7ec8533592d046d78f96f1349cf528fada1a93",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -869,6 +874,58 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T10:23:40Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-protected-read-td-3616",
+   "to": "merge",
+   "head": "1c7ec8533592d046d78f96f1349cf528fada1a93",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3616",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T10:24:24Z",
+    "ended": "2026-12-24T10:36:20Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 14351,
+      "cache_write": 58712,
+      "input": 6,
+      "output": 9191,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0165
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 310601,
+      "cache_write": 87651,
+      "input": 10,
+      "output": 3376,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8309
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T10:36:20Z"
   }
  ],
  "intent": null,
@@ -926,6 +983,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "1c7ec8533592d046d78f96f1349cf528fada1a93",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
