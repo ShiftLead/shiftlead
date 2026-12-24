@@ -2,20 +2,20 @@
  "id": "TD-3498",
  "team": "ao-grind",
  "flow": "design-wise-shiftlead",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3498",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3498",
  "pr": 6671,
- "entered_at": "2026-12-24T02:06:58Z",
+ "entered_at": "2026-12-24T02:11:00Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:changes-wanted": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a9c9eff76f0f67ba7346a8dd8bd2212fd8d0c977",
+   "head": "c007550af2549a60d040d72e79e71be3c87fe7e2",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -832,6 +832,59 @@
     "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
    },
    "at": "2026-12-24T02:06:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read c007550af. 1 finding, minor. A grouped step's line draws only the id, the priority and the step (queue_ticket.html step_line): no block and no line after the priority, so 'Merged in #n' is not on the Queue there. The design (\u00a74.5 screen 12, The find reads the card's page too) lists that line among the places the card draws itself and reads a grouped step's card 'as any card', so a step found by its merge's #n would carry no Matches line. TD-3760 should treat those words as page-only for a grouped step, as the design already does for the consequences and a board line's second sentence.",
+   "by": "ao-shiftlead-first-read-td-3498",
+   "to": "second-read",
+   "head": "c007550af2549a60d040d72e79e71be3c87fe7e2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3498",
+    "team": "ao-grind",
+    "flow": "design-wise-shiftlead",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.357 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T02:07:35Z",
+    "ended": "2026-12-24T02:11:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2141349,
+      "cache_write": 184693,
+      "input": 32,
+      "output": 17942,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1324
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 194,
+      "output": 91431,
+      "cache_read": 12050574,
+      "cache_write": 961743,
+      "turns": 97,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.9667
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b14e24310083bb7828591f1036a49af5bd66f6528be1b8a92900ebafabe8d57d"
+   },
+   "at": "2026-12-24T02:11:00Z"
   }
  ],
  "intent": null,
