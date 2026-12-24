@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3627",
+ "holder": null,
  "branch": "build-td-3627",
  "pr": 6760,
  "entered_at": "2026-12-24T04:45:21Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "a9cc281c58bf43cda7a33650d4b6d878c6481ba5",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a9cc281c58bf43cda7a33650d4b6d878c6481ba5",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T04:45:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at a9cc281c5. The adapter, the ask and its kill, the parse, the five-minute mark in agent_tick.py, the lift rule, the poll and the design text were read against the entry's Done when and design 4.3; no blocking finding. tests/test_grok_usage.py, tests/test_grok_adapter.py and tests/conformance pass (204 passed, 14 skipped), ruff is clean, it merges cleanly with main, and cadence/precheck is green on this head. 1. minor: design 4.3 now says Grok Build lacks nothing and needs no OK to run unattended, but three examples of that designed, unbuilt OK still use Grok as the tool that needs it: docs/design/4.5a-controls.md:108 (Grok needs your OK to run unattended), docs/design/4.9d-teams.md:211 (grok-build is on Grok, which needs your OK) and docs/design/5-configuration.md:75 (unattended_ok: {grok: {usage, limited}}). Gemini CLI, lacking usage alone, is the example that still holds; TD-3612 and TD-3613 can reword them when they build it. Not seen here: a non-zero percentage or bought credits on a real plan, as the pull request says; TD-3811 holds the live check.",
+   "by": "ao-shiftlead-protected-read-td-3627",
+   "to": "merge",
+   "head": "a9cc281c58bf43cda7a33650d4b6d878c6481ba5",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3627",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-24T04:46:32Z",
+    "ended": "2026-12-24T04:49:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 222381,
+      "cache_write": 84310,
+      "input": 8,
+      "output": 2892,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7768
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-24T04:49:29Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3627": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a9cc281c58bf43cda7a33650d4b6d878c6481ba5",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
