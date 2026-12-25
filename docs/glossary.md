@@ -141,9 +141,9 @@ not mix:
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from (*designed, not built*, TD-3646). *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
-- **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, the prompts seat
+- **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
-  sweeper. A sixth, the **sorter**, acts for no repo (*designed, not built*, TD-3636). No flow or team sets them. Called a *support seat* until 2026-11-22.
+  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **built-in set** — a name, a model for each **built-in seat** (the sorter's in `default` alone) and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
@@ -451,7 +451,7 @@ not mix:
   answered, fixed or dropped before any work starts (design §4.9f; *designed, not built*, TD-3639). *Not:* triage. —
   **decided** 2026-12-21 (Paul).
 - **sorter** — the built-in seat that splits what the person added into entries and proposes where each goes. It runs with
-  no tools, so it can only propose (design §4.9f *The sorting*; *designed, not built*, TD-3636). A word for these docs and
+  no tools, so it can only propose (design §4.9f *The sorting*; *Built by TD-3636*). A word for these docs and
   the Built-in seats page. — *proposed* 2026-12-23.
 - **Personal** — the person's own private repo for what is no project's, whose ledger the home writes itself (design §4.9f
   *The Personal repo*; *designed, not built*, TD-3640). — **decided** 2026-12-21 (Paul).

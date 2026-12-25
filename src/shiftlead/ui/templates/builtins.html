@@ -24,7 +24,7 @@
   <div class="note warn" id="bsaid" role="status" hidden></div>
   <div id="bset" data-set="{{ b.set }}" data-version="{{ b.version }}" data-order="{{ b.order | tojson | forceescape }}" data-models="{{ b.models | tojson | forceescape }}">
   <section class="isec"><div class="h2">The seats</div>
-    <div class="note">Five seats stand outside every flow. A set gives each one a model, and every team of a repo that uses the set is served by it.</div>
+    <div class="note">{{ "Six" if b.set == "default" else "Five" }} seats stand outside every flow. A set gives each one a model, and every team of a repo that uses the set is served by it.</div>
     {#- a seat is a row, *name | model pick on login | what it does* (§4.5 screen 16 *A team and the built-in seats*) -#}
     {%- from "cure.html" import cure with context %}
     <div class="card bseats">{% for s in b.seats %}<div class="bseat">

@@ -137,6 +137,8 @@ class IntakeMixin:
                 )
                 text, files = intake.to_marks(typed, folder, names)
             now = datetime.now(UTC)
+            # a note that named Personal is split by the sorter and filed there, so it waits to be sorted (§4.9f)
+            sorting = not where or where == intake.PERSONAL
             note: dict[str, Any] = {
                 "id": nid,
                 "words": text,
@@ -147,12 +149,12 @@ class IntakeMixin:
                 "draft": folder.name if folder is not None else "",
                 "files": files,
                 "source": source,
-                "state": "sorted" if where else "new",
+                "state": "new" if sorting else "sorted",
                 "why": "",
                 "press": opid,
                 "parts": [],
             }
-            n, state = (1, "ready") if where else (0, "whole")
+            n, state = (0, "whole") if sorting else (1, "ready")
             note["parts"] = [intake.new_part(nid, n, text, state=state, place=where, priority=rank)]
             self._op_start("intake_add", f"intake:{nid}")  # type: ignore[attr-defined]
             await self._intake_save(note)
@@ -287,6 +289,7 @@ class IntakeMixin:
             note["state"], note["why"] = "new", ""
             note.pop("fails", None)
             note.pop("sorting", None)
+            note.pop("after", None)
             await self._intake_save(note)
             return self._intake_said(p)
         if act == "drop":

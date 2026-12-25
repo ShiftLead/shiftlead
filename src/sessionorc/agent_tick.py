@@ -143,6 +143,7 @@ from sessionorc.models import (
     RECENT_FILES,
     RECENT_LINKS,
     RECENT_PROMPTS,
+    SORTER_MARK,
     SYSTEM,
     Pending,
     ProgressEntry,
@@ -201,7 +202,7 @@ FILLED_FOR = "[shiftlead] you are filled for: "
 # person's Restart, and a team's start by a schedule or by rule 8
 NOT_RESTARTS = ("person", "start", "schedule", "work")
 # a built-in seat's record mark → the seat's key in a built-in set (§4.9d *The store*)
-BUILTIN_SEAT_KEYS = {"techlead": "tech-lead", "sweeper": "sweeper", "prompts": "prompts"}
+BUILTIN_SEAT_KEYS = {"techlead": "tech-lead", "sweeper": "sweeper", "prompts": "prompts", "sorter": "sorter"}
 # the replays of a built-in seat or the director on a node that a node's refusal of the list makes none of (§4.9d
 # *How each one runs*): rule 3's fill and rule 1's lost-brief replay, which send the launch record's list; rule 1 makes
 # no crash replay of a seat, whose ending is rule 3's to fill (§6 rule 1)
@@ -1678,6 +1679,7 @@ class TickMixin:
                 # the pause line waits for the brief (§4.3 *No send until it is in*): `sent_at` stays unset,
                 # so it is tried again once the brief is in, and a gate that ends first sends no line
                 pause_due = not s.gated.get("sent_at") and s.pause_prompt and not self._brief_holds(s)
+                pause_due = pause_due and s.builtin != SORTER_MARK  # no half-done work to hand over (§4.9f)
                 if pause_due and not self._on_a_dialog(s):
                     try:
                         await self._submit(s.id, adapters.get(s.adapter), s.pause_prompt)
@@ -1857,10 +1859,16 @@ class TickMixin:
             await self._director_notes(now)  # the director's notes that closed (§4.9b *What closes them*, TD-1934)
         except Exception:  # noqa: BLE001 — one pass's read never costs the seats theirs
             log.exception("the director's notes pass failed")
+        if self._first_shape_off:
+            await self._sorter_write(records)  # whether or not any team is started (§4.9d, TD-3636)
         for s in records:
             if s.host == self.host and s.id in self._unread:
                 continue  # its reading failed: no rule acts on a state that is not this tick's (§4.4, TD-3443)
             try:
+                if s.builtin == SORTER_MARK and s.host == self.host:
+                    # its own rule alone: no rule restarts, moves, nudges or ceilings it (§4.9f, TD-3636)
+                    await self._sorter_pass(s, now, records)
+                    continue
                 self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
                 await self._scheduled_start(s, now)
                 if not self._first_shape_off and await self._extra_drop(s):
@@ -4901,6 +4909,7 @@ class TickMixin:
         never moved (invariant 5)."""
         return bool(
             s.unattended
+            and s.builtin != SORTER_MARK  # the sorter is closed and filled afresh, never moved (§4.9f, TD-3636)
             and s.supervised  # a replay reads its launch record, which only a supervised create writes
             and s.host == self.host
             and s.seat_model
@@ -5110,6 +5119,7 @@ class TickMixin:
         mark: dict[str, Any] | None = None,
         closing: str | None = None,
         held: bool = False,
+        whole_prompt: bool = False,
         **extra: Any,
     ) -> None:
         """One restart by the tick (§6): the record's launch record handed to `create` again — here,
@@ -5171,7 +5181,8 @@ class TickMixin:
                 params["succeeds"] = s.id
                 renamed = mark_name
             read = await self._refill_prompt(s, params, entry)
-            if params.get("prompt"):
+            if params.get("prompt") and not whole_prompt:
+                # `whole_prompt`: the prompt is this fill's, built whole, and nothing of a person's words in it is cut
                 # the launch record keeps the prompt as this create hands it, so a stored prompt carries
                 # the last fill's line: it goes, whatever replays now, and a fill's own is added
                 params["prompt"] = params["prompt"].split(f"\n\n{FILLED_FOR}", 1)[0]

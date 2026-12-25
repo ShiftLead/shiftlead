@@ -228,6 +228,8 @@ def done(part: dict[str, Any], state: str, now: datetime) -> None:
         part["left"] = part["was"]  # the state it left, kept for a bring-back
     part["was"] = part["state"]
     part["state"], part["why"], part["done_at"] = state, "", now.isoformat()
+    for k in ("reader", "after", "fails"):  # the sorter's marks on a part read again go with a press (§4.9f)
+        part.pop(k, None)
 
 
 def copy_files(src: Path, dst: Path, names: Iterable[str]) -> None:
