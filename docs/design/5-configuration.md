@@ -39,6 +39,9 @@
     after the checks of §4.9f *The Personal repo*. **`repo_about`** (TD-3634), the Repo page's **✎**, the
     same: `repos.<repo>.about`, a line of at most 300 characters, emptied to remove the key; `set_settings` refuses it.
   - **`set_reach`**, through `ao connect` (§4.7): `reach`, which `set_settings` refuses.
+  - **`setup_set`** and **`setup_keep`** (*designed, not built*, TD-3999), a person's own: `setup`. **`setup_use`**, and the
+    home's taking of `person` keys by itself (TD-3999): the keys §4.9g says follow the person, `permissions`,
+    `builtins.default.models` and `usage_gate` among them (TD-4000).
   - **The team page's and the Built-in seats page's own calls** (`team_new`, `team_set`, `team_delete`,
     `team_switch`, `builtins_new`, `builtins_set`, `builtins_delete` and `repo_builtins`, §4.9d): the rest of
     `teams.<team>` after the cut-over, `builtins` and `repos.<repo>.builtins`.
@@ -56,15 +59,16 @@
   - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
     account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
     joined, kept or dropped.
-  - **The person's hand**: `permissions`, `scale.live`, and `director`'s fields but `level` and
+  - **The person's hand**: `scale.live`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
-    TD-1938), which no call writes; and
+    TD-1938), which no call writes; `permissions`, which no call writes but the person's **Use here** (`setup_use`, above;
+    *designed, not built*, TD-4000), one role at a time, so that the person goes on writing it by hand too; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
     person to every route (`ao connect cloudflare` is not built, TD-656). A hand
     edit of any key is read on the next tick, each key as written: a plain `on:` or `off:` is the key `on` or `off`,
     never YAML 1.1's boolean, so the switches below read as they are typed (TD-2739); and a call's write keeps a hand edit that parses, reading the file
     before it rewrites it; a file a hand left unparseable reads as empty to `set_settings` and `set_reach`, so
-    their next write replaces it and the hand's keys are lost. A key a call writes, `reach` aside, is changed
+    their next write replaces it and the hand's keys are lost (the `setup_*` calls write nothing to such a file, §4.9g). A key a call writes, `reach` aside, and `permissions` with it, is changed
     through that call while the agent runs, so the two never cross.
 
   A node holds a replica the home sends it (*Nodes*, below), never a writer of its own. **The line it
@@ -135,6 +139,7 @@ director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], m
 repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
 personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
+setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
 person:                                       # the person's own — nothing here reaches a policy
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
@@ -271,7 +276,7 @@ reach:                                        # §4.5b *The setting*: the person
   editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247, built by TD-3248). ShiftLead
   writes nothing there but the two prompts it makes with the folder where there is none, **+ New**'s empty file, and,
   on the person's press alone, a default prompt's new version or a default they do not have (§4.5 *An update is offered,
-  never made*, TD-3382; *designed, not built*, TD-3876). ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
+  never made*, TD-3382; *designed, not built*, TD-3876). ShiftLead keeps no history of the folder; a person who wants one keeps it in git, or shares their setup (§4.9g), which writes here what another machine changed (*designed, not built*, TD-3999).
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
   `agentorc`, is read by nothing; `ao org check` names a registered checkout that holds only it (TD-553):
 
