@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4065",
+ "holder": null,
  "branch": "design-td-4065",
  "pr": 7007,
  "entered_at": "2026-12-25T23:37:45Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:37:45Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ship at 6bdd315ed. Five minor, none build-changing. Run on the vendored 4.1: a moved repo's question with a list and In full passes person_pr_verdict unmarked, first asked and asked again on the standing gate, and is refused person-bytes with the mark. 1: the home's subject 'shiftlead: ask paul on TD-n (session n/a)' is refused person-subject, and the design names no new one (TD-3596 or TD-4104 should). 2: 4.9c What the item holds still says, unqualified, that the entry's Context has no In full and the mark ends with a digest. 3: 4.5 screen 6 still gives a ledger row's details as Why and Fix, with no moved-repo exception. 4: the synopsis' What it assumes leaves out that ledgerboard takes the mark and agent-cadence vendors it. 5: the synopsis rules out asking in standard words only, which the design text does not name as rejected.",
+   "by": "ao-shiftlead-fact-check-td-4065",
+   "to": "merge",
+   "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4065",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:38:18Z",
+    "ended": "2026-12-25T23:40:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1460397,
+      "cache_write": 128944,
+      "input": 28,
+      "output": 10411,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.766
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:40:58Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-4065": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
