@@ -1184,7 +1184,9 @@ def held_builds(
     person's own, and named in the `Context:` of no open undecided line of its own. [] for any other entry. `lines`
     is `_board_lines(boards)`, `asked` `_asked_lines(lines, linked)` and `newest` `_newest_lines(lines, linked)`, each
     passed by a caller that reads many designs (TD-3192, TD-3475)."""
-    if not ledger_mod.decided_by(dict(design), PERSON) or ledger_mod.is_person_owner(design.get("owner")):
+    if design.get("moved") or not ledger_mod.decided_by(dict(design), PERSON):
+        return []  # a moved repo's cover is the question's own `Covers` (§4.4b), read in `held_map`
+    if ledger_mod.is_person_owner(design.get("owner")):
         return []
     repo = str(design.get("repo") or "")
     me = qid(repo, str(design.get("id") or ""))
@@ -1253,6 +1255,8 @@ def held_map(
     newest = _newest_lines(lines, linked)
     out: dict[str, str] = {}
     for q, e in entries.items():
+        if e.get("moved") and (cover := e.get("covered_by")):
+            out[q] = qid(str(e.get("repo") or ""), str(cover))
         for b in held_builds(e, entries, boards, linked, lines=lines, asked=asked, newest=newest):
             out.setdefault(b, q)
     return out
@@ -1938,7 +1942,7 @@ def reading(
         for b in e.get("blocked_by") or []:
             if ledger_mod.is_gate(b):
                 continue  # an `until` or `event` gate is a wait, never past reach (TD-1395)
-            if m := re.fullmatch(r"decision \((.+)\)", b):
+            if m := re.fullmatch(r"(?:decision|step) \((.+)\)", b):
                 far = m.group(1).strip().lower() != PERSON
             elif entryid.ID_RE.fullmatch(b):
                 far = qid(e["repo"], b) not in open_
@@ -2046,6 +2050,15 @@ def reading(
             e = open_[q]
             st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, now, waits, disk_full or {})
             word = st
+            # a moved repo's (§4.4b): the record says it, so no board or mail hold is read for it
+            moved = bool(e.get("moved"))
+            off = ledger_mod.put_off(e) if needs else ""
+            # an answer nobody holds yet reads so; a holder's or an open PR's word says more
+            if moved and not needs and st == "ready" and (e.get("need") or {}).get("state") == "answered":
+                st = "your answer waits for a session"
+            returned = ""
+            if moved and needs and (e.get("need") or {}).get("state") == "returned":
+                returned = ledger_mod.answered_words(e.get("need"))
             # the need rows' `with_you` mark is the person's own session on a row that waits on them (TD-1281); on
             # any other row it holds, its record is the holder alone and the row carries no mark (TD-1567)
             mine = hold if needs else None
@@ -2065,10 +2078,10 @@ def reading(
                     asker_repo=askers,
                     lines=board_lines,
                 )  # fmt: skip
-                if needs and not mine
+                if needs and not mine and not moved
                 else None
             )
-            if needs and not mine and answered is None and handed:
+            if needs and not mine and not moved and answered is None and handed:
                 # a step handed by Have a session do it, its ask open (§4.5 screen 12, TD-1660): a mail or board
                 # answer wins, and the mark below is drawn over it
                 answered = handed_hold(e, handed, boards, linked, now)
@@ -2090,12 +2103,18 @@ def reading(
             # yielding to *with you*, a press's mark, a hand-off and a mail answer about the build
             design = str(e.get("held_by") or "")
             held_word = bool(
-                design and needs and not mine and not applying and not (answered and answered.get("kind") != "board")
+                design
+                and (needs or e.get("covered_by"))  # a moved repo's covered part has no item of its own (§4.4b)
+                and not mine
+                and not applying
+                and not (answered and answered.get("kind") != "board")
             )
             if held_word:
                 st, answered = f"waits on {design.rpartition('#')[2]}'s question", None
             then_yours = fact if fact and needs and not mine and not answered and not held_word else None
             early = str(e.get("early") or "") if needs and not mine and not answered and not held_word else ""
+            if off and not mine and not applying:
+                st = off
             if then_yours:
                 st = "waiting, then yours"
             elif early:
@@ -2122,6 +2141,8 @@ def reading(
             return {
                 # the row field, where the held word stands alone: a row that yields carries none (TD-2026)
                 **({"held_by": design} if held_word else {}),
+                **({"put_off": off} if off else {}),
+                **({"returned": returned} if returned else {}),
                 "qid": q,
                 "repo": e["repo"],
                 "id": e["id"],
@@ -2281,7 +2302,7 @@ def open_work(entries: Mapping[str, Mapping[str, Any]], xref: Callable[[str], st
 
     out: dict[str, list[str]] = {}
     for q in entries:
-        if not held(q):
+        if not held(q) or entries[q].get("moved"):
             continue
         counted = [w for w in blockers[q] | parts[q] if not held(w) and not _reaches(blockers, w, q)]
         if counted:
@@ -2371,7 +2392,8 @@ def counted_work(
     def gated(q: str) -> bool:
         return ledger_mod.decided_by(dict(entries[q]), PERSON)
 
-    members = [q for q in entries if gated(q)]
+    # a moved repo's question is asked by its record's state, never by counted work (§4.4b)
+    members = [q for q in entries if gated(q) and not entries[q].get("moved")]
     gates = {q: w for q in members if (w := gate_waits(entries[q], today))}
     base = open_work(entries, xref)
     work = {q: list(ids) for q, ids in base.items()}
@@ -2553,11 +2575,7 @@ def _state(
     only where the need is set. A row whose every stuck holder a full disk explains (`_full_disk`) reads `DISK_WORD`
     in *stalled*'s place, its holder carrying the spell (§4.4 *A holder a full disk stops is not stalled*)."""
     # `Owner: paul` holds nothing (TD-1375): the gate is the need, and the Owner says it is the person's to do
-    need = (
-        ("owner" if ledger_mod.is_person_owner(e.get("owner")) else "decision")
-        if ledger_mod.decided_by(dict(e), PERSON)
-        else None
-    )
+    need = ledger_mod.item_kind(e)
     own = sorted((rec for rec, _ in claims if not getattr(rec, "unattended", False)), key=lambda r: str(r.id))
     if need:
         if own:
@@ -2786,14 +2804,10 @@ def _start(members: list[str], open_: Mapping[str, Mapping[str, Any]], keyed: Ma
     # a held build is passed over, so Start session opens on its design (TD-2026)
     by_key = sorted((q for q in members if not open_[q].get("held_by")), key=lambda q: _key_sort(keyed[q], q))
     # the gate itself, not `_own`: an entry whose question waits on open work is still the one Start opens (TD-1926)
-    owned = [
-        q
-        for q in by_key
-        if ledger_mod.is_person_owner(open_[q].get("owner")) and ledger_mod.decided_by(dict(open_[q]), PERSON)
-    ]
+    owned = [q for q in by_key if ledger_mod.item_kind(open_[q]) == "owner"]
     if len(owned) == 1:
         return owned[0]
-    return next((q for q in by_key if ledger_mod.decided_by(dict(open_[q]), PERSON)), top)
+    return next((q for q in by_key if ledger_mod.item_kind(open_[q])), top)
 
 
 def card_entries(card: Mapping[str, Any]) -> tuple[list[str], list[str]]:
@@ -2828,6 +2842,7 @@ def _status(rows: list[dict[str, Any]], ents: list[Mapping[str, Any]]) -> str:
         r["needs"] and not r.get("with_you") and not r.get("answered") and not r.get("then_yours")
         and not r.get("early")  # a question asked early is no need while its entry waits (TD-2184)
         and not r.get("held_by")  # a held build's word is no need (TD-2026)
+        and not r.get("put_off")  # a question put off is no need until its day (§4.4b)
         for r in rows
     ):  # fmt: skip
         return "needs you"
@@ -2859,6 +2874,8 @@ def _own(e: Mapping[str, Any]) -> bool:
     nothing (TD-1375) — with no counted open work and not asked early: one with some, or asked early, waits as a
     member blocked by open ids does (TD-1926, TD-2172), read from the stamped `counted_work` and `early`, never from
     `parts_open`."""
+    if e.get("moved"):
+        return ledger_mod.person_need(e) is not None
     return ledger_mod.decided_by(dict(e), PERSON) and not e.get("counted_work") and not e.get("early")
 
 

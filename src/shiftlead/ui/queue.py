@@ -1047,6 +1047,8 @@ def answered_case(e: Mapping[str, Any]) -> str:
         # *waiting, then yours* (TD-1926): after every other case, so a row with an earlier word keeps it
         if e.get("then_yours"):
             return "then_yours"
+        if e.get("put_off"):
+            return "put_off"
         return "early" if e.get("early") else ""
     if a.get("until"):
         return "until"
@@ -1251,6 +1253,10 @@ def attach(
             # *waiting, then yours* (§4.5 screen 12 *A press is never left stranded*, TD-1926): a held entry, a line
             # covering one, or an `ask --lift` on one, whose question waits on open work — grey, never a Decide item
             return "answered", "", None
+        if e.get("put_off") and want in WANTS:
+            # *you said not yet* (§4.4b *Not yet puts a question or a step off*): in the grey section, counted on no
+            # pill, its whole bar drawn (`answered_case` `put_off`)
+            return "answered", "", None
         if e.get("early") and want in WANTS:
             # *asked early* (§4.5 screen 12 *A question asked early is no want while its entry waits*, TD-2172): an
             # entry, a line covering only such entries, or an `ask --lift` on one — in the grey section, counted on
@@ -1307,7 +1313,7 @@ def attach(
             e = {**e, "lift_reply": lift}
         if (
             e.get("row") == "ledger"
-            and (want in WANTS or (want == "answered" and answered_case(e) in ("then_yours", "early")))
+            and (want in WANTS or (want == "answered" and answered_case(e) in ("then_yours", "early", "put_off")))
             and (str(e.get("on_row") or "") in strip_rows or covered_by(e, strip))
         ):
             # only the entry's own question goes, its grey *waiting, then yours* and *asked early* too, the line
@@ -1788,9 +1794,15 @@ def branch(r: Mapping[str, Any]) -> str:
         return "done"
     if r.get("held_by"):  # *waits on TD-n's question*, read before its `needs` (TD-2026)
         return "waiting"
-    if r.get("needs") and not (r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early")):
+    if r.get("needs") and not (
+        r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early") or r.get("put_off")
+    ):
         return "needs"
-    if state.startswith("waits ") or state in ("waiting", "settling") or r.get("then_yours") or r.get("early"):
+    if (
+        state.startswith("waits ")
+        or state in ("waiting", "settling")
+        or any(r.get(k) for k in ("then_yours", "early", "put_off"))
+    ):
         return "waiting"  # *asked early* too: teal, its need no test reads (TD-2184)
     return "open"
 
@@ -1801,7 +1813,7 @@ def _seg(r: Mapping[str, Any]) -> dict[str, str]:
     word = (
         ""
         # its own word: *waiting, then yours*, *asked early* (TD-2184), a held build's *waits on TD-n's question*
-        if r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early") or r.get("held_by")
+        if any(r.get(k) for k in ("with_you", "answered", "then_yours", "early", "held_by", "put_off"))
         else {"owner": "yours to do", "decision": "your decision"}.get(str(r.get("needs") or ""), "")
     )
     return {"b": branch(r), "title": f"{r.get('show') or r.get('qid')}: {word or r.get('state') or 'open'}"}

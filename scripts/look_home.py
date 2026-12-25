@@ -40,6 +40,7 @@ import sys
 import tempfile
 import time
 import uuid
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -72,6 +73,47 @@ LONG_LEDGER = """# Technical debt
 
 **Done when:** never.
 """
+def moved_ledger(today: date) -> str:
+    """`--moved` (TD-3595, design §4.4b): the long repo's ledger declares `Ledgerboard: 4` — a question, a step, one
+    the person put off, one answered four days ago that nobody acted on, and a part a question covers."""
+
+    def entry(n: int, title: str, blocked: str, body: str, extra: str = "") -> str:
+        return (
+            f"## TD-{n:03d}: {title}\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-12-01\n"
+            f"**Owner:** grinder\n**Kind:** build\n**Status:** Open\n**Blocked by:** {blocked}\n{extra}\n"
+            f"**Why:** a fixture of a moved repo.\n\n{body}\n"
+        )
+
+    ask = "**Ask:** {q}\n\n**Answers:** Go — the build starts (default) | Hold: <note>\n\n**Lifts:** Go\n\n"
+    ago, later = today - timedelta(days=4), today + timedelta(days=20)
+    log = (
+        f"**Log:**\n- {ago - timedelta(days=1)}: gate added: decision (paul) — by look\n"
+        f'- {ago}: answered: decision (paul) — by paul; answer "Hold: after the move"\n'
+    )
+    mine = "decision (paul)"
+    return "# Technical debt\n\nLedgerboard: 4\nPeople: paul\n\n" + "".join(
+        [
+            entry(1, "A moved repo's question", mine, ask.format(q="Should the export keep its old columns?")),
+            entry(2, "A step only you can take", "step (paul)", "**Last step:** Rotate the deploy key.\n"),
+            entry(
+                3,
+                "A question you put off",
+                mine,
+                ask.format(q="Do we drop the old endpoint?"),
+                f"**Asks again:** {later}\n",
+            ),
+            entry(4, "An answer nobody acted on", mine, ask.format(q="Ship the new page this week?") + log),
+            entry(
+                5,
+                "A design with a covered build",
+                mine,
+                ask.format(q="Go on the design?").replace("**Lifts:**", "**Covers:** TD-006\n\n**Lifts:**"),
+            ),
+            entry(6, "The covered build", mine, "**Fix:** build it.\n", "**Part of:** TD-005\n"),
+        ]
+    )
+
+
 _LINE = "- [ ] {kind} {{today}} (session `look` on look) — **{head}** {rest}Context: TD-001. Due: {due}."
 BOARD = "\n".join(
     [
@@ -414,6 +456,7 @@ def write_fixtures(
     not_clear: bool = False,
     stage_questions: bool = False,
     long_card: bool = False,
+    moved: bool = False,
 ) -> Path:
     """The home's files and the fixture repo; returns the repo's path. `v2`: its ledger is a directory of one
     file per entry, `docs/ledger/`, split from the same fixture by `ledgerboard.split()` (§4.4 *Either layout*).
@@ -423,7 +466,7 @@ def write_fixtures(
     `long_board`: that many more due board lines and three not yet due, covering no entry (`long_board`).
     `not_clear`: TD-004's question on the board, marked Not clear (`NOT_CLEAR_LINE`).
     `stage_questions`: the board holds `STAGE_QUESTIONS` too. `long_card`: TD-003's event is `LONG_EVENT` and the
-    repo's `origin/main` holds `LONG_SHOT`."""
+    repo's `origin/main` holds `LONG_SHOT`. `moved`: the long-named repo's ledger is a moved one (`moved_ledger`)."""
     repo = home / "repo"
     (repo / "docs").mkdir(parents=True)
     today = time.strftime("%Y-%m-%d")
@@ -483,7 +526,8 @@ def write_fixtures(
     for rel, text in lb.split_board(BOARD.split("- [ ] act")[0].format(today=today), "").items():
         (long / "docs" / "user_attention" / rel).parent.mkdir(parents=True, exist_ok=True)
         (long / "docs" / "user_attention" / rel).write_text(text, encoding="utf-8")
-    (long / "docs" / "technical_debt.md").write_text(LONG_LEDGER, encoding="utf-8")
+    led = moved_ledger(datetime.now(UTC).date()) if moved else LONG_LEDGER
+    (long / "docs" / "technical_debt.md").write_text(led, encoding="utf-8")
     for r in (repo, long):
         git = ["git", "-C", str(r), "-c", "user.name=look", "-c", "user.email=look@localhost"]
         subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
@@ -768,6 +812,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sessions", type=int, default=len(FIXTURE_SESSIONS) + 1, help="fixture shell sessions to start")
     ap.add_argument("--v2", action="store_true", help="the fixture repo's ledger is a v2 directory, docs/ledger/")
     ap.add_argument(
+        "--moved",
+        action="store_true",
+        help="the long-named repo's ledger declares `Ledgerboard: 4`, with questions and steps of yours (TD-3595)",
+    )
+    ap.add_argument(
         "--room-wait",
         action="store_true",
         help="the host full (`scale.live` 2) and a wait for room 20 minutes old (TD-2887)",
@@ -881,6 +930,7 @@ def main(argv: list[str] | None = None) -> int:
         repo = write_fixtures(
             home,
             v2=args.v2,
+            moved=args.moved,
             scratch_root=sroot,
             claims=args.team_claims,
             long_queue=args.long_queue,

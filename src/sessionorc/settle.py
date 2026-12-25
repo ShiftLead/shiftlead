@@ -94,6 +94,11 @@ def mark_waits(entries: list[dict[str, Any]], now: datetime) -> list[dict[str, A
     for e in entries:
         e.pop("waiting", None)
         g = e.get("gates")
+        need = e.get("need")
+        if isinstance(need, dict) and need.get("state") == "waiting" and ledger_mod.item_kind(e):
+            # a question the person put off is a member that waits on a date, as one with an `until` is (§4.4b)
+            e["waiting"] = {"on": "until", "until": str(need.get("asks_again") or ""), "name": "", "why": ""}
+            continue
         if isinstance(g, dict) and ledger_mod.only_gated(e):
             until = sorted(d for d in g.get("until") or [] if str(d) > today)
             events = [x for x in g.get("events") or [] if isinstance(x, dict)]
@@ -120,6 +125,8 @@ def wait_refusal(entry: dict[str, Any] | None) -> str | None:
     gate."""
     if not isinstance(entry, dict) or not isinstance(entry.get("waiting"), dict):
         return None
+    if (entry.get("need") or {}).get("answered"):
+        return None  # an answer stands: a work order, which a session may take though *Not yet* put it off (§4.4b)
     i, w = str(entry.get("id") or ""), entry["waiting"]
     if w.get("on") == "until" and w.get("until"):
         said = f"{i} waits until {w['until']}"

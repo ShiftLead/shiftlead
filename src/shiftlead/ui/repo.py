@@ -483,6 +483,8 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
             (
                 {
                     **e,
+                    # a moved repo's question put off stays listed and is counted nowhere (§4.4b)
+                    **({"put_off": later} if (later := ledger.put_off(e)) else {}),
                     # what it waits for (§4.5a *Repo page: waits mark*, TD-716): the line whole on hover
                     "wait": teamrun.wait_words(e, short=True),
                     "wait_line": teamrun.wait_line(e),

@@ -321,7 +321,7 @@ the hold stays{% if e.home == 'queue' and e.lift_item %}; {{ 'Go now' if e.go_bu
   {%- endif %}{% endfor %}
   {%- endif %}
   {%- if gwi %}<button class="btn sm ghost" type="button" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" title="{{ gwi }}">Go with it</button>{% endif %}
-  {%- if how == 'ledger' and e.home == 'queue' and e.why == 'yours' %}
+  {%- if how == 'ledger' and e.home == 'queue' and e.why == 'yours' and not e.look %}
   <button class="btn sm ghost" type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="done" data-answer="done" data-said="It is closed." title="written on {{ e.name }}'s board as your decision on {{ e.id }}: done — its session archives the entry, or asks you what was done" data-confirm="Done? &ldquo;done&rdquo; is written on {{ e.name }}'s board as your decision on {{ e.id }}.">Done</button>
   {%- elif how == 'ledger' and e.home == 'queue' and e.lift_item %}
   <button class="btn sm ghost" type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ qrow.go_attrs(e.id, e.go_builds) }}>{{ go_now(e.id, e.go_builds).label }}</button>
@@ -2017,6 +2017,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {#- a grey item on its card says its state in its press line alone (TD-1843) -#}
   {%- set grey = card_whole(mode, e) and (ans or app or then) %}
   {%- if e.held and not with_you %} <span class="st">held by {{ e.held }}</span>{% endif %}
+  {%- if e.unnumbered %} <span class="st">no number yet</span>{% endif %}
+  {#- a moved repo's question put off stays where it was, saying so (§4.4b) #}
+  {%- if e.put_off %} <span class="st qans">{{ e.put_off }}</span>{% endif %}
   {%- if grey %}
   {%- elif app %} <span class="st qans"{{ op_by(app) }}>{{ e.applying_words }}</span>
   {%- elif ans and ans.until %} <span class="st qans">waits until {{ (short_date(ans.until) if mode == 'card' else '') or ans.until }}</span>
@@ -2031,11 +2034,17 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {#- on a card its `**Ask:**` line is the sentence, else its title (§4.5 screen 12 *An item's shape*) -#}
 {%- if card_whole(mode, e) and e.ask %}<div class="body sentence">{{ md(e.ask, origin, inline=True, repo=e.name or "") }}</div>
-{%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}"><b class="mono">{{ e.id }}</b> {{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
+{%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}">{% if e.id %}<b class="mono">{{ e.id }}</b> {% endif %}{{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
 {%- if e.detail %}
 {{ fold(e.row_id, fold_open or (e.answers and not card_whole(mode, e)), 'ledger', e) }}
 {%- endif %}
 {%- set whole = card_whole(mode, e) %}
+{#- what was answered, above the same controls, on an answer nobody has acted on (§4.4b *returned*) #}
+{%- if e.returned %}<div class="qpress qp-needs" role="status">{{ cap_first(e.returned) }}, and nobody has acted on it.</div>{% endif %}
+{%- if e.put_off and whole %}<div class="qpress qp-idle" role="status">{{ cap_first(e.put_off) }}.</div>{% endif %}
+{%- if e.unnumbered %}{#- takes no press until it has a number (§4.4b) #}
+<div class="row gap wrap mfoot"><span class="st">in {{ e.name }}'s ledger, with no number yet — nothing can be pressed until it has one</span><span class="grow"></span><a class="btn sm ghost" href="{{ e.url }}">Open</a></div>
+{%- else %}
 {%- if then and not whole %}
 {#- the Repo page's *for you* row and the Inbox's *Later* row: *Asked once TD-n closes* in its answers' place (TD-1950) -#}
 <div class="row gap wrap sugg"><span class="st qthen">{{ asked_once_words(then, e.name) }}</span></div>
@@ -2106,7 +2115,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
       TD-771): **Done** on *yours to do* and **Lift the hold** on a decision, each the Reply road with its
       fixed words — one decided board line, `Context: TD-n`, its session's work order; a decision there has
       no Start session -#}
-  {%- if e.home == 'queue' and e.why == 'yours' %}
+  {%- if (e.home == 'queue' or e.step) and e.why == 'yours' and not e.look %}
   <button class="btn sm ghost" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="done" data-answer="done" data-said="It is closed." title="written on {{ e.name }}'s board as your decision on {{ e.id }}: done — its session archives the entry, or asks you what was done" data-confirm="Done? &ldquo;done&rdquo; is written on {{ e.name }}'s board as your decision on {{ e.id }}.">Done</button>
   {%- elif e.home == 'queue' and e.lift_item %}
   <button class="btn sm ghost" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ qrow.go_attrs(e.id, e.go_builds) }}>{{ go_now(e.id, e.go_builds).label }}</button>
@@ -2156,6 +2165,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- set group %}{% if l %}<div class="row gap wrap sugg qanswers" role="group" aria-label="answer this item">{{ l }}</div>{% endif %}{% endset %}
 {{ bar(group, right) }}
 {%- else %}{{ bar(answer_row(e, 'ledger'), right) }}
+{%- endif %}
 {%- endif %}
 {%- endif %}
 {%- endmacro %}

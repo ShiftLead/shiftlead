@@ -412,6 +412,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _subject_of,  # noqa: F401
     _team_wound,  # noqa: F401
     _trail_rows,  # noqa: F401
+    _uncounted,  # noqa: F401
     _waiting_names,  # noqa: F401
     _with_subject,  # noqa: F401
     _words_of,  # noqa: F401
