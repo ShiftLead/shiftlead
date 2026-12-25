@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import re
 import secrets
 import stat
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -622,6 +623,42 @@ def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
     return False
 
 
+OPEN_BITS = stat.S_IRUSR | stat.S_IXUSR  # what listing a folder and reading in it takes
+
+
+@contextlib.contextmanager
+def opened(path: str | Path) -> Iterator[None]:
+    """Give every folder of this uid under `path`, itself included, the owner's read and search bits where it lacks
+    them, and put each mode back on the way out (§4.6 *A folder that cannot be listed*, TD-3985). A folder that stays
+    unreadable, another uid's say, is left to the reader that needs it, which raises."""
+    given: list[tuple[str, int]] = []
+    todo = [str(path)]
+    try:
+        while todo:
+            d = todo.pop()
+            try:
+                st = os.lstat(d)
+                if not stat.S_ISDIR(st.st_mode):
+                    continue
+                mode = stat.S_IMODE(st.st_mode)
+                if st.st_uid == os.getuid() and mode & OPEN_BITS != OPEN_BITS:
+                    os.chmod(d, mode | OPEN_BITS)
+                    given.append((d, mode))
+                with os.scandir(d) as it:
+                    todo += [e.path for e in it if e.is_dir(follow_symlinks=False)]
+            except OSError:
+                continue
+        yield
+    finally:
+        for d, mode in reversed(given):  # a folder's own before its parent's
+            try:
+                os.chmod(d, mode)
+            except FileNotFoundError:  # removed
+                pass
+            except OSError as err:
+                logging.getLogger(__name__).warning("could not put back the mode of %s: %s", d, err)
+
+
 def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = None, merges: bool = True) -> bool:
     """Whether a scratch directory holds git work and is kept (*git work*, §4.6): any store under it that holds
     some, or a tree or store that cannot be read. `weigh_tests` false is the pressure pass's rule 2 alone. Past
@@ -710,12 +747,19 @@ def _remove(path: Path, floor: Path | None = None) -> None:
     def again(fn, p, exc):
         if isinstance(exc, FileNotFoundError):  # the other remover took it (§4.6 *The pressure pass*)
             return
+        lists = fn in (os.open, os.scandir)  # calling either again would remove nothing
+        shut = lists and not os.access(p, os.R_OK | os.X_OK)  # read before the bits are given
         with contextlib.suppress(OSError):
             if floor is None or os.path.abspath(p) != os.path.abspath(floor):
                 os.chmod(os.path.dirname(p), 0o700)
             if not os.path.islink(p) and os.path.isdir(p):
                 os.chmod(p, 0o700)
-        fn(p)
+        if not lists:
+            fn(p)
+            return
+        if not shut or not os.access(p, os.R_OK | os.X_OK):
+            raise exc
+        shutil.rmtree(p, onexc=again)  # a folder that could not be listed, now it can
 
     if not os.path.islink(path) and os.path.lexists(path / OWNER):
         try:
@@ -832,52 +876,52 @@ def sweep(
                 rid = None
             if tally is not None:
                 tally.list(path)
-            if rid is not None:
-                if ended is None or now_s - ended < keep_hours * 3600:
-                    if ended is None and str(path) not in scratches:  # a twin: no `keep_alive` walk sizes it
-                        if weigh is not None:
-                            weigh.measure(path, deadline=diskbook.deadline())
-                    else:
-                        _measure_once(weigh, path, ended is None)
-                    continue
-            elif now_s - _newest_write(path, now_s) < UNNAMED_AFTER_S:
-                _measure_once(weigh, path, False)
-                continue
-            if live_now(str(path)):
-                _keep(kept, weigh, path, "live record")
-                continue
-            if any(overlaps(path, t) for t in transcript_roots):
-                _keep(kept, weigh, path, "transcripts")
-                continue
-            # one saved and not removed is weighed writing nothing, so it still reads as it was left (TD-3856)
-            merges = saver is None or not saver.owes_removal(path)
-            if git_work(path, weigh_tests=False, merges=merges):
-                if saver is None:
-                    _keep(kept, weigh, path, GIT_WORK)
+            if rid is not None and (ended is None or now_s - ended < keep_hours * 3600):
+                if ended is None and str(path) not in scratches:  # a twin: no `keep_alive` walk sizes it
+                    if weigh is not None:
+                        weigh.measure(path, deadline=diskbook.deadline())
                 else:
-                    saver.add(path, rid or got.get("id") or "", ended, live_now, transcript_roots, tally)
+                    _measure_once(weigh, path, ended is None)
                 continue
-            mains = _worktree_mains(path)
-            if live_now(str(path)):  # read again just before the removal: the weigh can take a while
-                _keep(kept, weigh, path, "live record")
-                continue
-            size = None
-            if tally is not None:
-                size = tally.measure(path, deadline=diskbook.deadline())  # None past it: removed as last measured
-            if dry:
+            with contextlib.nullcontext() if dry else opened(path):
+                if rid is None and now_s - _newest_write(path, now_s) < UNNAMED_AFTER_S:
+                    _measure_once(weigh, path, False)
+                    continue
+                if live_now(str(path)):
+                    _keep(kept, weigh, path, "live record")
+                    continue
+                if any(overlaps(path, t) for t in transcript_roots):
+                    _keep(kept, weigh, path, "transcripts")
+                    continue
+                # one saved and not removed is weighed writing nothing, so it still reads as it was left (TD-3856)
+                merges = saver is None or not saver.owes_removal(path)
+                if git_work(path, weigh_tests=False, merges=merges):
+                    if saver is None:
+                        _keep(kept, weigh, path, GIT_WORK)
+                    else:
+                        saver.add(path, rid or got.get("id") or "", ended, live_now, transcript_roots, tally)
+                    continue
+                mains = _worktree_mains(path)
+                if live_now(str(path)):  # read again just before the removal: the weigh can take a while
+                    _keep(kept, weigh, path, "live record")
+                    continue
+                size = None
+                if tally is not None:
+                    size = tally.measure(path, deadline=diskbook.deadline())  # None past it: removed as last measured
+                if dry:
+                    if tally is not None:
+                        tally.gone(path, size)
+                    continue
+                try:
+                    _remove(path)
+                except OSError as err:  # tried again at the next pass
+                    log.warning("could not remove scratch %s: %s", path, err)
+                    _keep(kept, weigh, path, UNREMOVED)
+                    continue
                 if tally is not None:
                     tally.gone(path, size)
-                continue
-            try:
-                _remove(path)
-            except OSError as err:  # tried again at the next pass
-                log.warning("could not remove scratch %s: %s", path, err)
-                _keep(kept, weigh, path, UNREMOVED)
-                continue
-            if tally is not None:
-                tally.gone(path, size)
-            log.info("removed scratch %s (%s)", path, f"ended {rid}" if rid else "named by no live record")
-            prune_worktrees(mains)
+                log.info("removed scratch %s (%s)", path, f"ended {rid}" if rid else "named by no live record")
+                prune_worktrees(mains)
         except OSError as err:
             log.warning("could not weigh or remove scratch %s: %s", path, err)
     return kept

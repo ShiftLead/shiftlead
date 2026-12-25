@@ -4,6 +4,7 @@ fails, a bound is passed or the home is not the default path."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import secrets
@@ -923,3 +924,91 @@ async def test_only_the_default_home_saves_and_it_takes_a_gone_home_s(agent, mon
     agent._prune_runs(datetime.now(UTC), set(), set(), None, named)
     assert not mine.exists() and not gone.exists() and len(saved(paths.home())) == 2
     assert keptwork.reading(paths.home())["count"] == 2
+
+
+def _locked(d: Path) -> Path:
+    """A repo in `d` with an untracked folder of mode 000 holding a file, one level down too."""
+    r = repo(d / "r")
+    commit(r, "tracked", "committed\n")
+    (r / "locked" / "inner").mkdir(parents=True)
+    (r / "locked" / "f").write_text("f\n")
+    (r / "locked" / "inner" / "g").write_text("g\n")
+    os.chmod(r / "locked" / "inner", 0)
+    os.chmod(r / "locked", 0)
+    return r
+
+
+def _age_locked(d: Path) -> None:
+    with scratch.opened(d):  # `age` cannot walk a folder of mode 000
+        age(d)
+
+
+@pytest.mark.parametrize("how", ["clone", "whole", "pressure"])
+def test_a_folder_that_cannot_be_listed_is_saved_and_the_directory_goes(how, root, home):
+    d = made(root, home)
+    r = _locked(d)
+    if how == "whole":
+        (r / ".git" / "HEAD").write_text("not a ref\n")
+    _age_locked(d)
+    saver = keptwork.Saver(home, "h", pressure=how == "pressure")
+    assert run(root, home, saver=saver) == [] and not d.exists()
+    [file] = saved(home)
+    with tarfile.open(file) as tar:
+        for name, text in (("locked/f", b"f\n"), ("locked/inner/g", b"g\n")):
+            assert tar.extractfile(f"1/files/{name}").read() == text
+
+
+def test_a_folder_s_mode_is_put_back_where_the_directory_stays(root, home, monkeypatch):
+    d = made(root, home)
+    r = _locked(d)
+    _age_locked(d)
+    state = {"live": False}
+    real = keptwork._read_back
+
+    def resume(*a):
+        real(*a)
+        state["live"] = True
+
+    monkeypatch.setattr(keptwork, "_read_back", resume)
+    assert run(root, home, live=lambda _p: state["live"]) == [(str(d), "live record")]
+    assert stat.S_IMODE((r / "locked").stat().st_mode) == 0 and not saved(home)
+    os.chmod(r / "locked", 0o700)
+    assert stat.S_IMODE((r / "locked" / "inner").stat().st_mode) == 0
+    os.chmod(r / "locked" / "inner", 0o700)
+
+
+def test_a_folder_that_cannot_be_listed_saved_and_not_removed_is_not_saved_again(root, home, monkeypatch):
+    d = made(root, home)
+    r = _locked(d)
+    os.chmod(r / "locked", 0o700)
+    (r / "locked" / "stuck").write_text("s\n")
+    os.chmod(r / "locked", 0)
+    _age_locked(d)
+    release = _stuck(monkeypatch)
+    assert _ended(root, home, d) == [(str(d), keptwork.UNREMOVED)]
+    [file] = saved(home)
+    monkeypatch.setattr(keptwork, "save", lambda *_a: pytest.fail("saved again"))
+    assert _ended(root, home, d) == [(str(d), keptwork.UNREMOVED)]
+    release()
+    assert _ended(root, home, d) == [] and not d.exists() and saved(home) == [file]
+
+
+def test_a_folder_of_another_uid_that_cannot_be_listed_keeps_the_directory(root, home, monkeypatch):
+    d = made(root, home)
+    r = _locked(d)
+    _age_locked(d)
+    monkeypatch.setattr(scratch, "opened", lambda _p: contextlib.nullcontext())  # as where no bit is ours to give
+    assert _ended(root, home, d) == [(str(d), keptwork.FAILED)]
+    assert d.exists() and stat.S_IMODE((r / "locked").stat().st_mode) == 0 and not saved(home)
+    os.chmod(r / "locked", 0o700)
+    os.chmod(r / "locked" / "inner", 0o700)
+
+
+@pytest.mark.parametrize("owned", [True, False])
+def test_a_removal_gets_through_a_folder_that_cannot_be_listed(owned, root, home):
+    d = made(root, home)
+    _locked(d)
+    if not owned:
+        (d / scratch.OWNER).unlink()
+    scratch._remove(d)
+    assert not d.exists()
