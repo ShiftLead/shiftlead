@@ -6,16 +6,32 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6950",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261225T110315Z",
  "pr": 6950,
- "entered_at": "2026-12-25T11:10:46Z",
+ "entered_at": "2026-12-25T11:12:20Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "verdicts": {},
- "history": [],
+ "offers": 0,
+ "waits": "merging",
+ "verdicts": {
+  "fact-check": {
+   "head": "f21cabed596ed534a4140cc0fdaeb37fe8e82391",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at f21cabed: every changed sentence matches the code; no sentence changes what the code should do. Two minor: (1) docs/design/4.6-transport.md, 'left alone past that age' comes before any age is named (the thirty and ten days follow two lines later); (2) docs/design/4.9c-flows.md, the quoted carry brief still leaves out 'You never claim, never merge and never ask a reader: ...' (src/shiftlead/briefs/job/pr/carry.md).",
+   "by": "ao-shiftlead-fact-check-job-pr-6950",
+   "to": "merge",
+   "head": "f21cabed596ed534a4140cc0fdaeb37fe8e82391",
+   "at": "2026-12-25T11:12:20Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -23,5 +39,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-25T11:10:46Z"
+ "opened_at": "2026-12-25T11:10:46Z",
+ "merging": {
+  "head": "f21cabed596ed534a4140cc0fdaeb37fe8e82391",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
