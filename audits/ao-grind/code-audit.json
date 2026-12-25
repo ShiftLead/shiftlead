@@ -7,10 +7,12 @@
   "reason": "TD-4048, TD-4049, TD-4050, TD-4051, TD-4052, TD-4053, TD-4054, TD-4055, TD-4056, TD-4057, TD-4058, TD-4059, TD-4060, TD-4061, TD-4062"
  },
  "filing": 6991,
- "filing_head": "1706bec956a1427d1f5d2b4a025bb645341238c2",
- "filing_merge": {
-  "since": "2026-12-25T18:44:59Z"
+ "filing_gate": {
+  "at": "2026-12-25T18:44:15Z",
+  "outcome": "merged",
+  "reason": "merged at 1706bec956a1"
  },
+ "filing_head": "1706bec956a1427d1f5d2b4a025bb645341238c2",
  "handed": [
   {
    "pr": 6991,
