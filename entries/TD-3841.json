@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3841",
+ "holder": null,
  "branch": "design-td-3841",
  "pr": 6798,
  "entered_at": "2026-12-25T01:01:59Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "e198fb77ca737a7b39a92cc012ad5c29f6155a84",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e198fb77ca737a7b39a92cc012ad5c29f6155a84",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T01:01:59Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #6798 at e198fb77c against TD-3841's Done when, the design and the code. The entry's three points are settled and both builds are filed with their tests. Four minor findings; carry 1 into the builds. 1) Team move (minor, narrow, the gap exists today): stage_make._team_moved closes the record carrying only branch and pr, and the new team's first offer takes them by its way in. A design-first entry at Build after no-design-needed, moved to a team whose design merges by itself, gets the build's open pull request at Design, so \"never goes on a pull request that a build stage wrote\" (4.9c) does not hold there. The closed record's set_aside is not taken over either, so the new team's sessions and reviews are not told of the filings. TD-3852 should set the build's pull request aside on that move, carry set_aside, and test both. 2) The synopsis says filed entries and questions \"are not lost\"; 4.9c says an entry archived before a session carried them leaves them on the closed pull request (TD-3867). 3) docs/design/4.9c-flows.md: the outcome table's row for not-needed and design-needs-changing is broken over two lines, which renders a stray row. Put it on one line. 4) The synopsis's What it assumes leaves out that the code host's open list shows a pull request as soon as it is opened.",
+   "by": "ao-shiftlead-fact-check-td-3841",
+   "to": "merge",
+   "head": "e198fb77ca737a7b39a92cc012ad5c29f6155a84",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T01:02:40Z",
+    "ended": "2026-12-25T01:04:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 743523,
+      "cache_write": 119058,
+      "input": 18,
+      "output": 8381,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6344
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T01:04:46Z"
   }
  ],
  "intent": null,
@@ -607,6 +653,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e198fb77ca737a7b39a92cc012ad5c29f6155a84",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
