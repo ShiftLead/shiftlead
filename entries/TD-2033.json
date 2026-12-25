@@ -2,22 +2,29 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T01:47:12Z",
+ "entered_at": "2026-12-25T01:52:24Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f2733741570519b813ac04eed42252cf77350104",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T01:47:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f2733741570519b813ac04eed42252cf77350104. 9 findings, 6 build-changing. 1. build-changing. An entry claimed on the other home can still be offered. \u00a74.4c \"Two writers on one branch\" remakes a refused push where every path that differs is the other home's own, its homes/ file included. That file holds its `claims` and `branches`, which a first offer (and a job offer for a PR) rests on. So: A reads, B claims TD-n (writes only homes/B), A's first offer is refused, sees only homes/B changed, and is pushed anyway. Both work TD-n. TD-3957's Done-when says the opposite (\"one refused for a change ... to `homes/` reading moved\"), so the builder has two rules. Say that a change to another home's claims or branches reads moved for a write that chose an entry or PR, and make TD-3957 match. 2. build-changing. Two claims at one moment are both granted. A claim writes homes/, which is never remade, so the second push reads moved; \"A claim no team made\" then says the claim stands on this home, and the next pass writes it without reading the other homes' claims again. TD-3959's Done-when asks for \"two claims at one moment giving one grant\". Say a moved claim is read again against the other homes and refused, and keep \"stands\" for a push that failed otherwise. 3. build-changing. A copied, restored or reset state directory leaves a ghost home that nothing handles. The new id is minted and the old homes/<old>.json keeps listing the same teams. (a) Reset: the Start of its own team is refused \"<repo> already has a team, on <itself>\", and until TD-3960 every Start is refused because another home is listed. \u00a74.9c still says a reset home reads its records back. (b) Copy: the copied host record keeps the started marks, so the pass (not a Start, the only thing that checks names) lists the same team, and both machines act on its records. That is the case the id is there for. Say what happens to the old file and to started marks when a new id is minted. 4. build-changing. Delete is not covered. open_records (team_show.py) reads stage records by team name and drop_copy removes flows/<team>.yml from the branch. A home whose unstarted team shares a name with the other's (refused at Start, \"make this one under another name\") gets Delete refused while the other has open records, naming them; with none open, Delete removes the other home's flow copy. Put Delete beside the six acts. 5. build-changing. A flow copy alone blocks a name for good, with advice that cannot help. Home A winds down team x with nothing open: it no longer lists x (teams = started or with an open record), and flows/x.yml stays. Home B's x, never started there, is refused \"has work on <repo> from a home that has not said it is there: promote that home first, or take its work over\". Promoting A lists nothing and there is nothing to take over. Either keep such teams listed, or do not refuse on a copy alone. 6. build-changing. \u00a74.5a disagrees with \u00a74.4c and misses controls. The new row draws the homes band \"only where another home works the repo\"; \u00a74.4c \"On the pages\" also draws it for a team that no home lists, which is how unlisted records are taken over. The controls \u00a74.4c disables on the other home with \"press it on <name>\" (Not clear, Offer it again, Dismiss) have no change in their rows. 7. minor. Audits are per team, but only the shared-work home starts any (it \"starts its teams' audits\"). An audit that only the other home's flow declares never runs, and nothing on its Team page says why. 8. minor. The synopsis leaves out a choice the person would meet on day one: the second machine cannot use a team name the first uses, so it needs teams under new names. 9. minor. \"This home's teams\" is not defined against the list (started or open record). Read as the list, the closed records of a wound-down or deleted team fall to \"a team no home lists\" and are never tidied, on a home alone too, against TD-3956's \"behaves as before\".",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "f2733741570519b813ac04eed42252cf77350104",
+   "findings": {
+    "all": 9,
+    "blocking": 6
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T01:48:01Z",
+    "ended": "2026-12-25T01:52:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 622940,
+      "cache_write": 104135,
+      "input": 16,
+      "output": 12512,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.604
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T01:52:24Z"
   }
  ],
  "intent": null,
