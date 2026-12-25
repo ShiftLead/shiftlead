@@ -2,17 +2,18 @@
  "id": "TD-3906",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3906",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3906",
  "pr": 6909,
- "entered_at": "2026-12-25T07:28:31Z",
+ "entered_at": "2026-12-25T07:34:47Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "036063bcf1e34a94b0924612dbc98eae9710ad5c",
+   "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T07:28:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6909 at 4a79c277: ready, 4 minor findings. (1) minor: the Repo page draws neither 'not landed' nor any move notice (repo_part.html has none), so a Repo-page move dropped at the flush is told nowhere its asker looks, though \u00a74.4 'A move that cannot be made is told' says the card is where they look; say it is left out, or have TD-3983 draw it there. (2) minor: TD-3983's Location names queue_card.html for the notices, a template no page includes since TD-3495; the drawn ones are ticket.notices() and queue_ticket.html. (3) minor: \u00a74.4 keeps dropped as {why, at} on the card, but its removal rule needs the ids the move named, and a card's id is its top entry, which a split changes; say the ids are kept and what it is keyed by (TD-3983). (4) minor: the synopsis's 'A card goes to the top, or between any two cards, whenever you ask' overstates: In progress and Waiting cards do not move, and a move is among its own repo's Up next cards.",
+   "by": "ao-shiftlead-first-read-td-3906",
+   "to": "second-read",
+   "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3906",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T07:31:42Z",
+    "ended": "2026-12-25T07:34:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 992998,
+      "cache_write": 124111,
+      "input": 22,
+      "output": 13205,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7278
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 24105,
+      "cache_read": 1722626,
+      "cache_write": 212269,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2625
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T07:34:47Z"
   }
  ],
  "intent": null,
