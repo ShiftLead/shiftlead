@@ -1485,6 +1485,15 @@
       d.removeAttribute("open");
       [...d.childNodes].forEach((x) => { if (x.nodeName !== "SUMMARY") x.remove(); });
     });
+    // what the card page's find opened (`AO.findMark`, TD-3761): the server draws it closed, so a re-read after the
+    // highlight compares equal and the marked words stay where they are
+    [c, ...c.querySelectorAll("[data-findopen]")].filter((x) => x.matches("[data-findopen]")).forEach((x) => {
+      x.removeAttribute("data-findopen");
+      if (x.matches("details")) { x.removeAttribute("open"); return; }
+      x.classList.remove("open");
+      const b = x.querySelector(".qsynmore");
+      if (b) { b.setAttribute("aria-expanded", "false"); b.textContent = "Show the rest"; }
+    });
     [c, ...c.querySelectorAll("summary[data-filled]")].filter((s) => s.matches("summary[data-filled]")).forEach((s) => {
       s.removeAttribute("data-filled");
       const m = s.parentElement && [...s.parentElement.children].find((x) => x.classList.contains("menu"));
@@ -4132,6 +4141,8 @@
   const foldsOpen = new Set(), foldsShut = new Set();
   AO.pressedFold = (id) => foldsOpen.has(id) || foldsShut.has(id);
   AO.shutFold = (id) => foldsShut.has(id);
+  // a fold the page opened for the person (the find, TD-3761): kept open through re-reads, theirs to shut
+  AO.holdFoldOpen = (id) => { foldsShut.delete(id); foldsOpen.add(id); };
   document.addEventListener?.("click", (ev) => {
     const s = ev.target && ev.target.closest && ev.target.closest("details.fold > summary, details.cardline > summary, details.qread > summary, details.qfold > summary, details.bfold > summary");
     const d = s && s.parentElement;
@@ -6686,18 +6697,18 @@
     RAIL_KINDS.forEach((k) => { out.kinds[k] = line("kind", k, rows); });
     return out;
   };
+  // a find word as a pattern's source, for a mark: an id word only where it matches (TD-2429), any other wherever it
+  // stands. The pattern takes the `u` flag.
+  AO.findSource = (w) => {
+    const ids = AO.entryIds(), low = w.toLowerCase();
+    return ids.isIdWord(low) ? ids.edged(low) : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  };
   // a text cut at the find's words (TD-280): `[[piece, matched], …]`, case-insensitive, the longer
   // word first where two overlap; pure, so the probe tests it without a page
   AO.findSplit = function (text, words) {
     const t = String(text || ""), out = [];
     if (!words.length) return [[t, false]];
-    // an id word is marked only where it matches (TD-2429), any other wherever it stands
-    const ids = AO.entryIds();
-    const one = (w) => {
-      const low = w.toLowerCase();
-      return ids.isIdWord(low) ? ids.edged(low) : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    };
-    const re = new RegExp([...words].sort((a, b) => b.length - a.length).map(one).join("|"), "giu");
+    const re = new RegExp([...words].sort((a, b) => b.length - a.length).map(AO.findSource).join("|"), "giu");
     let at = 0;
     for (let m; (m = re.exec(t)); ) {
       if (m.index > at) out.push([t.slice(at, m.index), false]);
@@ -8346,6 +8357,84 @@
     out.same = r.group === d.group && !out.items && !out.changed && Object.keys(d.units).length === Object.keys(r.units).length;
     return out;
   };
+  // ---- the Queue's *Matches* line opens the match (§4.5 screen 12 *The line opens the match*, TD-3761) ----
+  // where each place `ui/cardfind.py` names is drawn on a card's page
+  const FIND_PLACES = {
+    asked: ".qbody .qmail .mhead, .qbody .qmail .mfoot",
+    others: ".qbody .qmail .alead",
+    synopsis: ".qaboutp .qsyn, .qaboutp .qsynpr",
+    context: ".qaboutp .qpctx, .qbody .qmail details.fold",
+    full: "details.infull",
+    notes: ".qnotesp",
+    done: ".qdline",
+  };
+  const placeOf = (root, place) => {
+    if (place.startsWith("entry:")) {
+      const id = place.slice("entry:".length);
+      return $$(".qrow[data-qid]", root).filter((r) => ((r.querySelector(".qid") || {}).textContent || "").trim() === id);
+    }
+    return Object.prototype.hasOwnProperty.call(FIND_PLACES, place) ? $$(FIND_PLACES[place], root) : [];
+  };
+  // the typed words as one pattern, each as a find marks it, and a qualified id word bare too, as the page draws it:
+  // `TD-n`, `#n`, `!n`
+  const findPattern = (find) => {
+    const ids = AO.entryIds(), forms = [];
+    AO.findWords(find).forEach((w) => {
+      forms.push(w);
+      const at = w.search(/[#!]/);
+      if (at > 0 && ids.isIdWord(w)) forms.push(w.slice(ids.isFindRef(w) ? at + 1 : at));
+    });
+    const source = forms.sort((a, b) => b.length - a.length).map(AO.findSource).join("|");
+    return source ? new RegExp(source, "giu") : null;
+  };
+  // Opens the fold holding the first match in `place` (else the page's first), scrolls to it and highlights the typed
+  // words through `CSS.highlights`, which changes nothing in the page; a browser without it opens and scrolls alone.
+  // `showRest(panel, on)` shows a synopsis past its first section.
+  AO.findMark = function (root, find, place, showRest) {
+    const re = findPattern(find);
+    if (!re) return;
+    // every fold and synopsis open while looking: what the sheet still hides then is not drawn
+    const shut = $$("details:not([open])", root).filter((d) => !d.matches(".more, .qdots"));
+    const cut = $$(".qaboutp:not(.open)", root);
+    shut.forEach((d) => { d.open = true; });
+    cut.forEach((p) => showRest(p, true));
+    const hits = [];
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const n = walk.currentNode, el = n.parentElement;
+      if (!el || el.closest(".menu, dialog, script, style") || !el.getClientRects().length) continue;
+      for (const m of n.nodeValue.matchAll(re)) hits.push({ node: n, at: m.index, end: m.index + m[0].length });
+    }
+    const scope = placeOf(root, place || "");
+    const first = hits.find((h) => scope.some((x) => x.contains(h.node))) || hits[0];
+    shut.forEach((d) => {
+      if (!(first && d.contains(first.node))) { d.open = false; return; }
+      d.setAttribute("data-findopen", "");
+      if (d.dataset.fold) AO.holdFoldOpen(d.dataset.fold);
+    });
+    const rest = first && first.node.parentElement.closest(".qsynrest");
+    cut.forEach((p) => {
+      if (rest && p.contains(rest)) p.setAttribute("data-findopen", "");
+      else showRest(p, false);
+    });
+    if (!first) return;
+    const rangeOf = (h) => {
+      const r = document.createRange();
+      r.setStart(h.node, h.at);
+      r.setEnd(h.node, h.end);
+      return r;
+    };
+    // the element into view first, which moves a box that scrolls inside itself; then the window by the match's own
+    // rectangle: a paragraph taller than the window, centred, leaves a match near either end off the screen
+    first.node.parentElement.scrollIntoView({ block: "center", behavior: "instant" });
+    const at = rangeOf(first).getBoundingClientRect();
+    window.scrollBy({ top: at.top + at.height / 2 - window.innerHeight / 2, behavior: "instant" });
+    if (typeof CSS === "undefined" || !CSS.highlights || typeof Highlight !== "function") return;
+    // every match, those in a fold or a section still shut among them: the person may open it
+    const ranges = hits.map(rangeOf);
+    CSS.highlights.set("cardfind", new Highlight(...ranges));
+  };
+
   AO.cardPage = function () {
     const page = $("#cardpage"); if (!page) return;
     const id = page.dataset.card, top = page.dataset.top || "";
@@ -8358,6 +8447,17 @@
     // the notes open, the *n done* fold as the person left it (§4.5 screen 12 *The ticket card's page*); a completed
     // line's body open; a synopsis the person opened past its first section stays open through a redraw
     const synOpen = new Set();
+    // the address's find and place (a *Matches* line), marked on the first draw alone
+    const asked = new URLSearchParams(location.search);
+    let toMark = asked.get("find") || "";
+    function markFind() {
+      if (!toMark || !(drawnCard() || $(".qdline", lists))) return;
+      AO.findMark(lists, toMark, asked.get("in"), (p, on) => {
+        if (on) synOpen.add(p.dataset.about); else synOpen.delete(p.dataset.about);
+        synShow(p, on);
+      });
+      toMark = "";
+    }
     function synShow(panel, on) {
       panel.classList.toggle("open", on);
       const b = $(".qsynmore", panel);
@@ -8552,6 +8652,7 @@
       ringAddress();
       const w = $("#cardwhere", page), rw = $("#cardwhereread", lists); if (w && rw) w.innerHTML = rw.innerHTML;
       drawBar(null);
+      markFind();
     }
     if (refreshBtn) refreshBtn.addEventListener("click", () => {
       if (boxOpen()) return;  // Refresh cannot be pressed while a box is open
@@ -8639,6 +8740,7 @@
     openFolds(lists);
     cardLinks();
     showAddress();
+    markFind();
     const nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
     gate.ask({ whole: !!nav && nav.type === "back_forward" });
     setInterval(() => { if (!streamsUp) gate.poll(); }, 30000);  // with a stream, its `rows` re-reads (TD-3217)
@@ -9381,11 +9483,20 @@
     };
     // *Matches TD-n, <title>* on a card the find keeps only by an entry it does not draw (TD-3494)
     // a *Matches in <place>: …* line, its typed words marked: text nodes alone
-    const drawWhere = (line, where) => {
+    // `cid`: a card's line is a link to the match on the card's page (TD-3761), opened as its title is; a completed
+    // line's, with no `cid`, is plain text
+    const drawWhere = (line, where, cid) => {
       line.textContent = "";
+      let into = line;
+      if (cid && where.place) {
+        into = document.createElement("a");
+        into.href = `/card/${encodeURIComponent(cid)}?find=${encodeURIComponent(picks.find)}&in=${encodeURIComponent(where.place)}`;
+        into.setAttribute("data-cardhref", "");
+        line.append(into);
+      }
       AO.qWhere(where, picks.find).forEach(([piece, mark]) => {
-        if (!mark) { line.append(piece); return; }
-        const m = document.createElement("mark"); m.className = "findmark"; m.textContent = piece; line.append(m);
+        if (!mark) { into.append(piece); return; }
+        const m = document.createElement("mark"); m.className = "findmark"; m.textContent = piece; into.append(m);
       });
     };
     const drawMatches = () => {
@@ -9398,7 +9509,7 @@
           if (!line) { line = document.createElement("div"); line.className = "qmatch"; $(".qhead", el).after(line); }
         }
         if (!line) return;
-        if (where && where.label) { line.hidden = false; drawWhere(line, where); return; }
+        if (where && where.label) { line.hidden = false; drawWhere(line, where, el.dataset.card); return; }
         const hits = AO.qMatched(AO.qEntries(el), el.dataset.lead, picks.find);
         line.hidden = !hits.length;
         line.textContent = hits.length ? `Matches ${hits[0].s || hits[0].q}, ${hits[0].t}${hits.length > 1 ? ` and ${hits.length - 1} more` : ""}` : "";

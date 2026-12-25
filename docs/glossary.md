@@ -273,6 +273,9 @@ not mix:
   the context could mean either.)
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
+- **sandbox node** — a node in a microVM the home makes with Docker Sandboxes, where agents hold placeholders and not
+  the secrets, and reach only allowed hosts (design §4.4a *A sandbox node*; *designed, not built*, TD-3270). *Not:* a
+  container node, which shares the home's kernel and holds its tokens inside. — *proposed* 2026-12-24.
 - **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself, `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
@@ -381,7 +384,7 @@ not mix:
 - **kept work** — the commits and changed files a finished session left on no remote, saved by the disk sweep as one file under the home before the session's scratch goes (design §4.6 *An ended run's git work is saved, not kept in place*; *designed, not built*, TD-3856).
 - **full spell** — the time a host's temporary disk is too full to start a session on: from under 5% free until 10% or
   more (design §4.6 *A full pool stops every command*, TD-3383, TD-3460). At nought no command starts at all. On a large disk that
-  is not a `tmpfs` it runs from under 2 GB free to 4, while commands still start (*designed, not built*, TD-3855). *Not:* a *low*
+  is not a `tmpfs` it runs from under 2 GB free to 4, while commands still start (TD-3855). *Not:* a *low*
   pool, which the person is told of earlier, while commands still run.
 - **wake** — a turn that mail caused: a doorbell starting one, or `ao wait` returning on mail.
   **Wake budget** — how many wakes a session may take in a rolling window. — *proposed*; the `wait`

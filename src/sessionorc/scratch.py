@@ -794,9 +794,11 @@ PRESSURE_KEEP_HOURS = 1.0  # rule 2's keep in place of `scratch_keep_hours`
 PRESSURE_TELL = 0.15  # under this share free, once reclaimed from, a pool is *low* (TD-2083)
 PRESSURE_WALK_S = 30.0  # the one walk that names a low pool's largest holders
 PRESSURE_HOLDERS = 3
-PRESSURE_FULL = 0.05  # under this share free a full spell begins: no command starts (§4.6, TD-3460)
+PRESSURE_FULL = 0.05  # under this share free a full spell begins (§4.6, TD-3460)
 PRESSURE_USABLE = 0.10  # at or over this it ends
 FULL_KEEP = 86_400  # seconds an ended spell is kept
+FULL_LOG_KEEP = 90 * 86_400  # seconds `full_log` keeps an ended spell (§4.6 *A lasting record of full spells*)
+TMP_ROOT = "/tmp"  # watched as the pool `tmp` where it lies on a file system no named pool is on
 FULL_LEAD = 120  # seconds before a spell's start that still count as in it (both edges in)
 # told when memory runs short (§4.6, TD-2127, built by TD-2136): read every `PRESSURE_EVERY` too (`sessionorc.memory`)
 MEMORY_LOW = 0.10  # two readings running under this share free make a half *turning*
@@ -1615,17 +1617,55 @@ def _inodes(path: str, limit: float) -> tuple[int, bool]:
     return n, False
 
 
-def holders(root: str | Path, walk_s: float = PRESSURE_WALK_S) -> list[dict[str, Any]]:
-    """A low pool's three largest holders by inodes (§4.6 *Told before the pool is full*): each directory under
-    `shiftlead-<uid>/`, named by the record in its `owner.json`, and each other top-level entry. One walk bounded by
-    `walk_s`; a count it cut short has `cut`, read as *at least*."""
+def _allocated(path: str, limit: float) -> tuple[int, bool]:
+    """The bytes allocated at and under `path` (`st_blocks`, a file with several links counted once), never through a
+    symlink, and whether the walk was cut at `limit`."""
+    seen: set[tuple[int, int]] = set()
+
+    def size(st: os.stat_result) -> int:
+        if st.st_nlink > 1 and not stat.S_ISDIR(st.st_mode):
+            if (st.st_dev, st.st_ino) in seen:
+                return 0
+            seen.add((st.st_dev, st.st_ino))
+        return st.st_blocks * 512
+
+    try:
+        top = os.lstat(path)
+    except OSError:
+        return 0, False
+    total, todo, n = size(top), [path] if stat.S_ISDIR(top.st_mode) else [], 0
+    while todo:
+        if time.monotonic() > limit:
+            return total, True
+        try:
+            with os.scandir(todo.pop()) as it:
+                for e in it:
+                    n += 1
+                    if not n % 4096 and time.monotonic() > limit:  # one huge flat directory is bounded too
+                        return total, True
+                    with contextlib.suppress(OSError):
+                        total += size(e.stat(follow_symlinks=False))
+                        if e.is_dir(follow_symlinks=False):
+                            todo.append(e.path)
+        except OSError:
+            continue
+    return total, False
+
+
+def holders(root: str | Path, by_bytes: bool = False, walk_s: float = PRESSURE_WALK_S) -> list[dict[str, Any]]:
+    """A low pool's three largest holders (§4.6 *Told before the pool is full*), by inodes, or by allocated bytes where
+    bytes are what is short (*A pool on a disk is read in bytes too*): each directory under `shiftlead-<uid>/`, named by
+    the record in its `owner.json`, and each other top-level entry, each `{name, inodes | bytes, cut}`. One walk bounded
+    by `walk_s`; a count it cut short has `cut`, read as *at least*."""
     limit = time.monotonic() + walk_s
     ours = parent(root)
     found: list[dict[str, Any]] = []
 
+    key, measure = ("bytes", _allocated) if by_bytes else ("inodes", _inodes)
+
     def count(path: str, name: str) -> None:
-        n, cut = _inodes(path, limit)
-        found.append({"name": name, "inodes": n, "cut": cut})
+        n, cut = measure(path, limit)
+        found.append({"name": name, key: n, "cut": cut})
 
     try:
         with os.scandir(root) as it:
@@ -1645,7 +1685,7 @@ def holders(root: str | Path, walk_s: float = PRESSURE_WALK_S) -> list[dict[str,
         for s in seats:
             got = owner(s.path) if s.is_dir(follow_symlinks=False) else None
             count(s.path, str((got or {}).get("id") or s.name))
-    found.sort(key=lambda h: -h["inodes"])
+    found.sort(key=lambda h: -h[key])
     return found[:PRESSURE_HOLDERS]
 
 
@@ -1664,10 +1704,12 @@ def same_fs(a: str | Path, b: str | Path) -> bool:
         return False
 
 
-def step_full(spells: list[dict[str, str]], share: float | None, now: str) -> list[dict[str, str]]:
+def step_full(spells: list[dict[str, Any]], share: float | None, now: str, disk: bool = False) -> list[dict[str, Any]]:
     """The pool's full spells after one reading (§4.6 *A full pool stops every command*, TD-3460), each
-    `{since, until}` with `until` absent while open. One begins at the first reading under `PRESSURE_FULL` and ends at
-    the first at or over `PRESSURE_USABLE`; one ended `FULL_KEEP` ago is dropped. No reading changes nothing."""
+    `{since, until}` with `until` absent while open, and `disk: true` where it began on a pool that is not a `tmpfs`,
+    where commands still start (*A pool on a disk is read in bytes too*). One begins at the first reading under
+    `PRESSURE_FULL` and ends at the first at or over `PRESSURE_USABLE`; one ended `FULL_KEEP` ago is dropped. No
+    reading changes nothing."""
     if share is None:
         return spells
     at = instant(now)
@@ -1680,11 +1722,50 @@ def step_full(spells: list[dict[str, str]], share: float | None, now: str) -> li
         if share >= PRESSURE_USABLE:
             out[-1]["until"] = now
     elif share < PRESSURE_FULL:
-        out.append({"since": now})
+        out.append({"since": now, **({"disk": True} if disk else {})})
     return out
 
 
-def open_spell(spells: list[dict[str, str]]) -> dict[str, str] | None:
+def step_log(
+    log: dict[str, Any] | None, readings: list[tuple[str, str, float | None, str | None]], now: str
+) -> dict[str, Any]:
+    """The lasting record after one full reading (§4.6 *A lasting record of full spells*, TD-3854): `{since, watched:
+    {pool: since}, spells: [{pool, path, since, until, lowest}]}`, `until` absent while open. `readings` is every pool
+    watched now, `(pool, path, share, opened)`, `opened` the start of the spell `full` holds open for it, else None,
+    not taken where the log has that spell open under another pool's name (the reclaimed pool's has changed). A
+    spell begins and ends on `step_full`'s lines; one ended `FULL_LOG_KEEP` ago is dropped, one still open on a pool no
+    longer watched ends now, and a pool with no reading changes nothing."""
+    got = log if isinstance(log, dict) else {}
+    at = instant(now)
+    names = {pool for pool, _path, _share, _opened in readings}
+    watched = {str(k): v for k, v in (got.get("watched") or {}).items() if k in names}
+    spells: list[dict[str, Any]] = []
+    for one in got.get("spells") or []:
+        until = instant(one.get("until"))
+        if until is not None and at is not None and (at - until).total_seconds() >= FULL_LOG_KEEP:
+            continue
+        spells.append(dict(one))
+        if "until" not in one and one.get("pool") not in names:
+            spells[-1]["until"] = now
+    for pool, path, share, opened in readings:
+        if share is None:
+            continue
+        watched.setdefault(pool, now)
+        spell = next((s for s in spells if s.get("pool") == pool and "until" not in s), None)
+        if spell is None:
+            if any(s.get("since") == opened and "until" not in s for s in got.get("spells") or []):
+                opened = None  # `full`'s spell, already logged as another pool's
+            if opened is None and share >= PRESSURE_FULL:
+                continue
+            spell = {"pool": pool, "path": path, "since": opened or now, "lowest": round(share, 4)}
+            spells.append(spell)
+        spell["lowest"] = min(spell.get("lowest", 1.0), round(share, 4))
+        if share >= PRESSURE_USABLE:
+            spell["until"] = now
+    return {"since": got.get("since") or now, "watched": watched, "spells": spells}
+
+
+def open_spell(spells: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The spell still open, else None."""
     return spells[-1] if spells and "until" not in spells[-1] else None
 
@@ -1705,28 +1786,32 @@ def full_spell_at(spells: list[dict[str, Any]], when: datetime) -> dict[str, Any
 
 def step_low(
     state: dict[str, dict[str, Any]],
-    readings: list[tuple[str, str, bool, float | None]],
+    readings: list[tuple[str, str, bool, diskbook.Pool | None]],
     keep: set[str],
     reclaimed: str | None,
-    walk: Callable[[str], list[dict[str, Any]]],
+    walk: Callable[[str, bool], list[dict[str, Any]]],
     now: str,
 ) -> dict[str, dict[str, Any]]:
     """The pools' *low* state after one reading (§4.6 *Told before the pool is full*). `readings` is `(pool, path,
-    reclaims, share)`. A pool reclaimed from turns low under `PRESSURE_TELL` once a reclaim has run since it was last
+    reclaims, reading)`. A pool reclaimed from turns low under `PRESSURE_TELL` once a reclaim has run since it was last
     over `PRESSURE_CLEAR`; one that is not (`shared` beside `seats`) on the reading alone. It stays low until back over
-    `PRESSURE_CLEAR`; no reading changes nothing, and a pool not in `keep` is forgotten."""
+    `PRESSURE_CLEAR`; no reading changes nothing, and a pool not in `keep` is forgotten. `walk(path, by_bytes)` names
+    the holders, by bytes where those are short."""
     out = {k: dict(v) for k, v in state.items() if k in keep}
-    for name, path, reclaims, share in readings:
+    for name, path, reclaims, reading in readings:
         if name == reclaimed:  # kept even where this reading failed: the reclaim did run
             out.setdefault(name, {})["reclaimed"] = True
-        if share is None:
+        if reading is None:
             continue
+        share, short = reading.share, reading.free_bytes
         if share >= PRESSURE_CLEAR:
             out.pop(name, None)
             continue
         one = out.get(name) or {}
         if not one.get("low") and share < PRESSURE_TELL and (one.get("reclaimed") or not reclaims):
-            one.update(low=True, since=now, share_free=share, holders=walk(path))
+            one.update(low=True, since=now, share_free=share, holders=walk(path, short is not None))
+            if short is not None:
+                one["free_bytes"] = short
         if one:
             out[name] = one
     return out

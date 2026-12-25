@@ -14,7 +14,7 @@ import threading
 import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
@@ -26,6 +26,7 @@ BRANCH_ROWS = 200  # `branches.kept` holds at most this many rows, `kept_more` t
 KEEP_DAYS = 30  # a pass's dated line is kept this long; the reading's `removed_30d` sums them
 LOW = 0.1  # under a tenth free, of bytes or of inodes, is drawn as a warning (§4.6 *The sweep's reading*)
 MOUNTINFO = "/proc/self/mountinfo"
+DISK_SPAN = 40 * 1024**3  # the free bytes that read as a whole disk (§4.6 *A pool on a disk is read in bytes too*)
 _WRITE = threading.Lock()  # the hourly pass and a reclaim each rewrite `disk.json` (§4.6 *The pressure pass*)
 
 
@@ -205,19 +206,36 @@ def fs_type(path: str | Path, mountinfo: str = MOUNTINFO) -> str | None:
     return best[1] if best else None
 
 
-def share_free(path: str | Path, mountinfo: str = MOUNTINFO) -> float | None:
-    """The pool's share free, 0 to 1 (§4.6 *The pressure pass*): on a `tmpfs` the lower of its free inodes and free
-    bytes, since only there are the bytes the pool's own; elsewhere its free inodes alone. None where there is no
-    reading: no inode count on a file system that is not a `tmpfs`, or a `statvfs` that failed."""
+class Pool(NamedTuple):
+    """One reading of a pool (§4.6 *The pressure pass*, *A pool on a disk is read in bytes too*): `share` free, 0 to
+    1; `disk`, the pool is not on a `tmpfs`; `free_bytes`, its free bytes where it is a disk and bytes are what is
+    short, else None (a share of files is what is told)."""
+
+    share: float
+    disk: bool = False
+    free_bytes: int | None = None
+
+
+def pool_reading(path: str | Path, mountinfo: str = MOUNTINFO) -> Pool | None:
+    """The pool's reading: the lower of its free inodes and free bytes. On a `tmpfs` the bytes are the pool's own, read
+    as a share of its size; elsewhere as free bytes over `DISK_SPAN` (the file system's size where that is less), never
+    over one. None where there is no reading: a `statvfs` that failed, or neither count."""
     free = free_space(path)
     if "error" in free:
         return None
-    shares = []
-    if free["inodes_total"]:
-        shares.append(free["inodes_free"] / free["inodes_total"])
-    if free["bytes_total"] and fs_type(path, mountinfo) == "tmpfs":
-        shares.append(free["bytes_free"] / free["bytes_total"])
-    return min(shares) if shares else None
+    inodes = free["inodes_free"] / free["inodes_total"] if free["inodes_total"] else None
+    disk = fs_type(path, mountinfo) != "tmpfs"
+    span = min(DISK_SPAN, free["bytes_total"]) if disk else free["bytes_total"]
+    in_bytes = min(free["bytes_free"] / span, 1.0) if span else None
+    if in_bytes is not None and (inodes is None or in_bytes < inodes):
+        return Pool(in_bytes, disk, free["bytes_free"] if disk else None)
+    return None if inodes is None else Pool(inodes, disk)
+
+
+def share_free(path: str | Path, mountinfo: str = MOUNTINFO) -> float | None:
+    """`pool_reading`'s share free alone."""
+    reading = pool_reading(path, mountinfo)
+    return None if reading is None else reading.share
 
 
 def note_pressure(home: str | Path, host: str, removed: int, weak: bool, now: datetime) -> None:
@@ -358,6 +376,8 @@ def write(
             out["memory"] = memory
         if isinstance(full := kept.get("full"), list):  # and the pool's full spells (TD-3460)
             out["full"] = full
+        if isinstance(log := kept.get("full_log"), dict):  # and their lasting record (TD-3854)
+            out["full_log"] = log
         if isinstance(left := kept.get("left_behind"), dict):  # and the left-behind spell (TD-2137)
             out["left_behind"] = left
         if seat_spells is None and isinstance(kept.get("seats_over"), dict):
@@ -390,20 +410,35 @@ def set_low(home: str | Path, host: str, low: dict[str, dict[str, Any]]) -> None
         _atomic_write(path, json.dumps(out, indent=1) + "\n")
 
 
-def full_state(home: str | Path) -> list[dict[str, str]]:
+def full_state(home: str | Path) -> list[dict[str, Any]]:
     """The pool's full spells in `disk.json` (§4.6 *A full pool stops every command*, TD-3460), an odd entry
     dropped."""
     got = _load(Path(home) / FILE).get("full")
     return [v for v in got if isinstance(v, dict) and v.get("since")] if isinstance(got, list) else []
 
 
-def set_full(home: str | Path, host: str, full: list[dict[str, str]]) -> None:
-    """Write the full spells into `disk.json`, leaving the rest of the file as it stands."""
+def full_log(home: str | Path) -> dict[str, Any] | None:
+    """The lasting record of full spells in `disk.json` (§4.6 *A lasting record of full spells*, TD-3854), an odd
+    entry dropped; None before the first reading."""
+    got = _load(Path(home) / FILE).get("full_log")
+    if not isinstance(got, dict) or not got.get("since"):
+        return None
+    watched, spells = got.get("watched"), got.get("spells")
+    return {
+        "since": got["since"],
+        "watched": watched if isinstance(watched, dict) else {},
+        "spells": [v for v in spells if isinstance(v, dict) and v.get("since")] if isinstance(spells, list) else [],
+    }
+
+
+def set_full(home: str | Path, host: str, full: list[dict[str, Any]], log: dict[str, Any] | None = None) -> None:
+    """Write the full spells, and the lasting record `log` of them (None: as the file holds it), into `disk.json`,
+    leaving the rest of the file as it stands."""
     path = Path(home) / FILE
     with _WRITE:
         got = _load(path)
         got.pop("full", None)
-        out = {"host": host, **got, **({"full": full} if full else {})}
+        out = {"host": host, **got, **({"full": full} if full else {}), **({"full_log": log} if log else {})}
         _atomic_write(path, json.dumps(out, indent=1) + "\n")
 
 
@@ -531,12 +566,14 @@ def low_spells(old: dict[str, Any], answers: dict[str, Any], now: str) -> dict[s
             key = f"{host}:{pool}"
             was = old.get(key) if isinstance(old.get(key), dict) else {}
             share = one.get("share_free")
+            read = one if isinstance(share, int | float) else was  # its free bytes with it
             out[key] = {
                 "host": str(host),
                 "pool": str(pool),
                 "since": str(was.get("since") or now),
-                "share_free": share if isinstance(share, int | float) else was.get("share_free"),
+                "share_free": read.get("share_free"),
                 "holders": [h for h in one.get("holders") or [] if isinstance(h, dict)],
+                **({"free_bytes": read["free_bytes"]} if isinstance(read.get("free_bytes"), int) else {}),
             }
     return out
 

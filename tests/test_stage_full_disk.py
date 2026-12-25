@@ -115,7 +115,7 @@ def test_the_spells_end_sends_the_disk_line_at_once_though_its_rest_is_under_twe
 
     stage_start.nudge_holder(send, "s1", h.rest, h.idle_for, "stage", TID, "design", disk=h.spell_stopped)
     assert sent == [
-        "[shiftlead] this machine's temporary disk was full and has space again, so commands start. Carry on from "
+        "[shiftlead] this machine's temporary disk was full or nearly full and has space again. Carry on from "
         "where you stopped with `TD-7`, stage `design`, and run `ao stage end` when its work is done."
     ]
     assert "`pr-1`, and" in stage_start.nudge_line("job", "pr-1", 5, disk=True)  # no stage for a job or an audit

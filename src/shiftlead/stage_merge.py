@@ -36,9 +36,10 @@ from shiftlead.stagerecord import StageStore
 NO_READING_FOR = timedelta(hours=1)
 PERSON_ROWS = frozenset({"reach", "person"})  # the gate's rows only a person can cure
 # The gate's rows a session can cure: the pull request itself, its review, checks, base, ledger and board, the gates
-# and sources rows on the ledger, the branch's worktree and push, and the repo's deploy check on its head.
+# and sources rows on the ledger, the branch's worktree and push, the repo's deploy check on its head, and the head
+# itself, a row the gate writes only when it is run with `--expect`, which the home does not.
 SESSION_ROWS = frozenset(
-    {"pr", "review", "ci", "base", "ledger", "board", "gates", "sources", "worktree", "pushed", "deploy"}
+    {"pr", "review", "ci", "base", "ledger", "board", "gates", "sources", "worktree", "pushed", "deploy", "head"}
 )
 MERGING = Act("reconcile", "merging")
 MERGED_BY = "shiftlead-home"  # the squash's `Merged-by:` on a flow's merge, with no model since the home runs none

@@ -372,6 +372,17 @@ Two Claude logins, a subscription and a Console one, work side by side with a ho
 Not tried: two subscription logins of one service at once, Codex's refresh, Doppler's own command, the Focus page, a variable passed by
 `sbx exec -e`, and item 6's write to the mounted tree's `.git/hooks`.
 
+## Addition, 2026-12-24: the design
+
+The design round has run (TD-3270): §4.4a *A sandbox node*. Where it leaves this record's sketch: the link runs over `sbx
+exec` in place of a TCP listener, so question 4 falls away; the checkout is the sandbox's own clone, not a mount of the
+person's; and each node has an `sbx` home of its own. Of the questions below: 1, both, the secrets first; 2, accepted by
+whoever writes such an entry, with telemetry turned off; 3, one for each node; 5, the person's, by which repo they give an
+entry; 6, on the home's machine. Read from `sbx` 0.57.0's own help and the kit specification it names (v3.0.0-m.13),
+and not run: a kit may declare several credentials, each with its credentials file's path; a kit's block volume outlives
+its sandbox; secrets go to the desktop's keyring where one answers, so two homes in one login session would share it. The
+walk (TD-3874) runs these.
+
 ## Questions for Paul
 
 1. Is the goal a **safer skip flag for unattended workers** or **egress control** or both? If neither is felt

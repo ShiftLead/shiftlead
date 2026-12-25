@@ -686,7 +686,8 @@ def _keep_file(path: Path) -> bool:
     return path.is_file()
 
 
-_ROOM_KEYS = ("host", "why", "live", "cap", "share_free")  # a refusal's `room` (§4.9 *Room on a host*, TD-2512)
+# a refusal's `room` (§4.9 *Room on a host*, TD-2512), `free_bytes` only where a full disk is short of bytes
+_ROOM_KEYS = ("host", "why", "live", "cap", "share_free", "free_bytes")
 
 
 def _picked_later(params: Mapping[str, Any]) -> bool:
@@ -1080,6 +1081,7 @@ class HostAgent(
         self._full_task: asyncio.Task[None] | None = None
         self._full_at = datetime.now(UTC)
         self._full_spells = diskbook.full_state(paths.home())
+        self._full_log = diskbook.full_log(paths.home())  # §4.6 *A lasting record of full spells*, TD-3854
         self._full_unwritten = False
         # the home's read of each host's low pools (§4.6 *Told before the pool is full*, TD-2083)
         self._disk_low_task: asyncio.Task[None] | None = None
@@ -2056,7 +2058,8 @@ class HostAgent(
         self, cap: int | None, replaced: frozenset[str] | set[str], own_seat: str | None
     ) -> tuple[dict[str, Any], list[Session]]:
         """The room test (§4.9 *Room on a host*, TD-2512), made under `_evict_lock` by its caller: `{host, room, why,
-        live, cap, share_free}` and the evictable extras the eviction would pick from. The count has room below the
+        live, cap, share_free}`, with `free_bytes` where a full disk is short of bytes, and the evictable extras the
+        eviction would pick from. The count has room below the
         cap, or at it with an evictable seat — never above it, since the eviction closes one seat a start; the memory
         a new session would meet (`memory.read_bytes`) has room where its available bytes less `SESSION_MEMORY` for
         each held slot, each live record created within `SESSION_WARM` and the one to start are still `MEMORY_CLEAR` of
@@ -2069,7 +2072,7 @@ class HostAgent(
         evictable = [r for r in here if self._evictable(r, now, own_seat)] if cap and live >= cap else []
         full = bool(cap) and not (live < cap or (live == cap and evictable))
         mem = await asyncio.to_thread(memory_mod.read_bytes)
-        share, short = None, False
+        share, tight = None, False
         if mem is not None:
             avail, total = mem
             warm = 0
@@ -2079,12 +2082,16 @@ class HostAgent(
                         warm += 1
             after = avail - (len(self._room_held) + warm + 1) * scratch_mod.SESSION_MEMORY
             share = round(avail / total, 3) if total else 0.0
-            short = after < scratch_mod.MEMORY_CLEAR * total
-        why = "full" if full else "memory" if short else None
+            tight = after < scratch_mod.MEMORY_CLEAR * total
+        why = "full" if full else "memory" if tight else None
+        short = None
         if why is None and scratch_mod.open_spell(self._full_spells):  # its temporary disk is full (TD-3460)
             why = "disk"
-            _pool, share = await asyncio.to_thread(self._pressure_read)
+            _pool, pool = await asyncio.to_thread(self._pressure_read)
+            share, short = (None, None) if pool is None else (pool.share, pool.free_bytes)
         reading = {"host": self.host, "room": why is None, "why": why, "live": live, "cap": cap, "share_free": share}
+        if short is not None:
+            reading["free_bytes"] = short
         return reading, evictable
 
     @staticmethod
@@ -2109,7 +2116,7 @@ class HostAgent(
             async with self._evict_lock:
                 reading, evictable = await self._room_reading(cap, frozenset(), own_seat)
                 if not reading["room"]:
-                    room = {k: reading[k] for k in _ROOM_KEYS}
+                    room = {k: reading[k] for k in _ROOM_KEYS if k in reading}
                     raise RpcError(self._no_room_words(room), room=room)
                 self._room_held.append(slot)
                 slot.add(name or "(unnamed)")
@@ -2170,7 +2177,7 @@ class HostAgent(
             async with self._evict_lock:
                 reading, _ = await self._room_reading(cap, replaced, own_seat)
                 if told is not None and not reading["room"]:
-                    told.update({k: reading[k] for k in _ROOM_KEYS})
+                    told.update({k: reading[k] for k in _ROOM_KEYS if k in reading})
                 if not cap:
                     return held
                 live = len(self._live_here(replaced)) + len(self._room_held)
@@ -2192,7 +2199,8 @@ class HostAgent(
 
     async def rpc_room(self) -> dict[str, Any]:
         """This host's room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes,
-        without taking a slot — `{host, live, cap, share_free, room, why}`."""
+        without taking a slot — `{host, live, cap, share_free, room, why}`, with `free_bytes` where a full disk is short
+        of bytes."""
         async with self._evict_lock:
             reading, _ = await self._room_reading(self._live_cap(), frozenset(), None)
         return reading
