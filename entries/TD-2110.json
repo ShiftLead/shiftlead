@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-td-2110",
  "branch": "build-td-2110",
  "pr": 6998,
  "entered_at": "2026-12-25T21:22:03Z",
@@ -12,7 +12,7 @@
   "review:ship": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -109,7 +109,8 @@
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-2110": {},
-  "ao-shiftlead-review-td-2110": {}
+  "ao-shiftlead-review-td-2110": {},
+  "ao-shiftlead-protected-read-td-2110": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null
