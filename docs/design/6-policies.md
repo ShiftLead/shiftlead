@@ -3335,7 +3335,8 @@ is agent code and needs no grant; a session doing the same work does.
     line once its workers have, at `pytest_unconfigure`: *passed* for exit 0, *stopped* for a keyboard interrupt, and
     *failed* for anything else, a `-x` run's interrupted exit included (TD-3751). An audit's measure, a third holder,
     takes its slot inside the host agent, which is not the suite, so it passes a line of its own that it never begins
-    and leaves none.
+    and leaves none. Its mutation tools, which run after it with the slot given back, take none: two test processes at a time,
+    under a memory limit of their own (§4.9c *The home changes the code to see which tests notice*, *designed, not built*, TD-3918).
   - **Another machine's slots** (agent-cadence's TD-401). Where the machine's `cadence.toml` names `[[suite-workers]]`,
     a `precheck.py` run of the repo's whole `precheck`, of a repo in the worker's `repos` and never of a fork's head,
     takes a free slot of one, a file `worker-<host>-<k>` in the same directory, before one of the host's
