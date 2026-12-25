@@ -2,17 +2,18 @@
  "id": "TD-3998",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3998",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3998",
  "pr": 6949,
- "entered_at": "2026-12-25T14:14:00Z",
+ "entered_at": "2026-12-25T14:17:11Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 3
+  "review:changes-wanted": 3,
+  "review:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "636f7d9d0e6424198f4765937ff1f1a121582229",
+   "head": "136771978d48e7d0e6cde029ae7a9ad6d37619ef",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T14:14:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 136771978. The three findings of the last read are fixed: design 4.5 carries the exception, \"shiftlead's PR #6853\" from ledgerboard is now told (run on this machine's ledgers), and the models.py comment names repo. The three changed test files pass (114), lint passes, the precheck is green, and the four screenshots match the UI check. Both parts of the Done when hold. 1. minor: a line break between a repo's name and the number hides it. foreign_refs in src/shiftlead/cli.py matches a plain space, so \"shiftlead PR\" at a line's end with \"#6853\" on the next gives no warning (run). Read any single whitespace there, or name the limit in design 4.10. 2. minor, there before this change and outside the Done when: an \"answered for you\" row quotes the asker's question but links its bare numbers by the answer's own repo (inbox_row.html line 878, answered.question with e.text_repo; row_refs in inbox.py likewise). Where a seat answers another repo's session, that is the same wrong link. Worth an entry of its own. Read in the code, not reproduced on a page.",
+   "by": "ao-shiftlead-review-td-3998",
+   "to": "protected-read",
+   "head": "136771978d48e7d0e6cde029ae7a9ad6d37619ef",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3998",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T14:14:28Z",
+    "ended": "2026-12-25T14:17:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 317750,
+      "cache_write": 78697,
+      "input": 10,
+      "output": 3363,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7604
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 48,
+      "output": 21492,
+      "cache_read": 2013421,
+      "cache_write": 296459,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2044
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:17:11Z"
   }
  ],
  "intent": null,
