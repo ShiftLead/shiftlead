@@ -2,18 +2,19 @@
  "id": "TD-4065",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4065",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4065",
  "pr": 7007,
- "entered_at": "2026-12-25T23:32:47Z",
+ "entered_at": "2026-12-25T23:37:45Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:32:47Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship at 6bdd315ed. Five minor findings, none build-changing. Checked for myself on the vendored 4.1, in memory: a question with a list, an In full bullet and a Recommended of None passes person_pr_verdict() unmarked, first asked and asked again on the standing gate (the Log then reads asked again, no gate added); with the mark as a note it is refused person-bytes. land_intent is the only caller of ask_on_entry and always gives parts, so no question of the home's passes ask_pr_verdict() today. agent-cadence's _verdict_args takes the (#n) off a merged subject; TD-2240 is archived as dropped by Paul on 2026-12-23. The first read's four stand unfixed at this head and I agree with each: 1. minor: the verdict needs the subject '<tool>: person ask TD-n (session n/a)'; the home's 'shiftlead: ask paul on TD-n (session n/a)' is refused person-subject, and no design section or build entry names the subject. TD-3596 or TD-4104 should say it; TD-4104's test will catch it. 2. minor: 4.9c What the item holds still says unqualified that the entry's Context holds no In full and that the mark ends with a digest; 4.4b says otherwise for a moved repo. 3. minor: 4.5 screen 6 The ledger's entries that wait on you still gives details as Why and Fix with no moved-repo exception. 4. minor: the synopsis' What it assumes leaves out that ledgerboard takes the optional mark and agent-cadence vendors it; if not, TD-3601 stalls. 5. minor (new): the synopsis' What it rules out lists asking in standard words only, which the design text nowhere names as rejected; 4.9c's Rejected names two other options.",
+   "by": "ao-shiftlead-second-read-td-4065",
+   "to": "fact-check",
+   "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4065",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:33:50Z",
+    "ended": "2026-12-25T23:37:45Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1843122,
+      "cache_write": 117008,
+      "input": 36,
+      "output": 10297,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6529
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:37:45Z"
   }
  ],
  "intent": null,
