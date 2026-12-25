@@ -2,22 +2,29 @@
  "id": "TD-4042",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4042",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4042",
  "pr": 6973,
- "entered_at": "2026-12-25T16:52:08Z",
+ "entered_at": "2026-12-25T17:05:52Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a35f682f31722df6f04bb23fb73aea19ba97feee",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T16:52:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #6973 at a35f682f3. 1 finding, minor. src/shiftlead/ui/inbox.py subject_is_lead: both sides are compared after clipping to 80 characters, so a first paragraph of several sentences whose first sentence is past 80 also counts as its own subject, and the whole paragraph is drawn bold with no subject line; with a short first sentence the same shape keeps both lines, as the new test holds. No words are lost, and design 4.5a does say the two are compared clipped, but it calls the case a one-sentence question. Comparing the paragraph's first sentence unclipped, or a test and a word in 4.5a for it, would settle it. Checked: the new tests fail with the template change switched off and pass with it; the four changed test files pass; the recorded precheck is green on this head; both screenshots match the UI check's lines.",
+   "by": "ao-shiftlead-review-td-4042",
+   "to": "protected-read",
+   "head": "a35f682f31722df6f04bb23fb73aea19ba97feee",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4042",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T16:53:02Z",
+    "ended": "2026-12-25T17:05:52Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 283050,
+      "cache_write": 73073,
+      "input": 10,
+      "output": 4364,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7285
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T17:05:52Z"
   }
  ],
  "intent": null,
