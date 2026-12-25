@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 
-from sessionorc import intake, mail, paths
+from sessionorc import agent_common, intake, mail, paths
 from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
 
@@ -118,6 +118,9 @@ def test_only_the_drafts_own_paths_become_marks(tmp_path):
     assert intake.drawn(text) == "see [a.png]. and [a.png.bak], not /etc/a.png or a.png or [a.png]"
     assert str(folder) not in text
     assert intake.to_paths(text, folder) == words
+    for after in ("--see it", ".Then", "_x", "s", ".bak2"):
+        text, files = intake.to_marks(f"{folder}/a.png{after}", folder, ["a.png"])
+        assert files == ["a.png"] and intake.drawn(text) == f"[a.png]{after}", after
 
 
 @pytest.mark.unit
@@ -211,7 +214,8 @@ async def test_a_named_repos_note_of_24_kb_arrives_whole_and_again_when_moved(ag
     await park_ticks(agent)
     words = "the first line\nthe second line\n" + "é" * ((intake.NOTE_CAP - 31) // 2)
     async with LocalClient() as c:
-        seat = await _techlead(agent, c, repos["shop"])
+        seat = await _techlead(agent, c, repos["shop"], team="alpha")
+        other = await _techlead(agent, c, repos["shop"], team="beta")
         got = await c.call("intake_add", words=words, place="shop", priority="high")
         assert got["handed"] is True and got["why"] == ""
         (e,) = _asks(agent, seat)
@@ -220,11 +224,11 @@ async def test_a_named_repos_note_of_24_kb_arrives_whole_and_again_when_moved(ag
         assert e.entry["title"] == "the first line"
         assert e.entry["priority"] == "high" and "owner" not in e.entry
         # a move to another seat carries the text as it is; a pass-up is refused, the question being the person's
-        other = await _techlead(agent, c, repos["shop"], team="second")
-        e.entry = {**e.entry, "teams": [{"team": "second", "seat": other}]}
-        assert agent._move_handed(e, seat, agent.sessions[seat], "its team is stopped", "2026-01-01T00:00:00Z", {})
-        (moved,) = _asks(agent, other)
-        assert moved.text == words.strip()
+        assert [t["team"] for t in e.entry["teams"]] == ["alpha", "beta"]
+        agent.sessions[seat].state, agent.sessions[seat].limited_reset = "limited", None
+        await agent._reroute_waiting(datetime.now(UTC))
+        (moved,) = [x for x in _asks(agent, other) if x.open]
+        assert moved.text == words.strip() and moved.entry["team"] == "beta" and moved.entry["key"] == e.entry["key"]
         async with LocalClient(caller=other) as tl:
             with pytest.raises(AgentError, match="the person's own question"):
                 await tl.call("pass_up", id=moved.id, recommend="File it", question="Should the shop keep this note?")
@@ -437,6 +441,20 @@ async def test_two_teams_take_a_part_with_no_team_picked_in_the_ledgers_order(ag
 
 
 @pytest.mark.integration
+async def test_a_blank_pick_passes_over_a_stopped_first_team(agent, tmp_path):
+    repos = _registry(tmp_path, "shop")
+    await park_ticks(agent)
+    async with LocalClient() as c:
+        first = await _techlead(agent, c, repos["shop"], team="alpha")
+        second = await _techlead(agent, c, repos["shop"], team="beta")
+        await c.call("kill", id=first)  # the person stops alpha: its seat is held, and still able
+        assert agent._seat_held(agent.sessions[first], list(agent._graph().values()))
+        got = await c.call("intake_add", words="either", place="shop")
+        assert got["handed"], got
+        assert [len(_asks(agent, s)) for s in (first, second)] == [0, 1]
+
+
+@pytest.mark.integration
 async def test_a_stopped_team_takes_a_part_and_one_never_started_refuses_it(agent, tmp_path):
     repos = _registry(tmp_path, "shop", "new")
     await park_ticks(agent)
@@ -615,3 +633,54 @@ async def test_a_note_and_its_folder_go_after_14_days(agent, tmp_path):
         assert folder.is_dir(), "a note's folder is kept while the note is"
         await agent._intake_prune(now + timedelta(days=15))
         assert [n["id"] for n in await _notes(c)] == [kept["id"]] and not folder.exists()
+
+
+@pytest.mark.integration
+async def test_fix_it_with_an_owner_alone_keeps_the_question_of_a_part_with_no_place(agent, tmp_path):
+    _registry(tmp_path, "shop")
+    await park_ticks(agent)
+    async with LocalClient() as c:
+        nid = "n-00000007"
+        ask = {"question": "where?", "answers": [{"label": "shop", "kind": "place", "place": "shop"}]}
+        _seed(nid, _p(nid, 1, "a", state="clarify", **ask))
+        got = await c.call("intake_act", part=f"{nid}.1", act="fix", owner="you")
+        part = await _part(c, f"{nid}.1")
+        assert got["state"] == part["state"] == "clarify" and part["whose"] == "you"
+        assert part["question"] == "where?" and part["answers"] == ask["answers"]
+
+
+@pytest.mark.integration
+async def test_a_part_dropped_while_read_again_comes_back_with_the_state_it_left(agent, tmp_path):
+    _registry(tmp_path, "shop")
+    await park_ticks(agent)
+    async with LocalClient() as c:
+        nid = "n-00000008"
+        _seed(nid, _p(nid, 1, "a", state="clarify", question="which?"))
+        pid = f"{nid}.1"
+        assert (await c.call("intake_act", part=pid, act="answer", words="the big one"))["state"] == "rereading"
+        await c.call("intake_act", part=pid, act="drop")
+        assert (await c.call("intake_act", part=pid, act="bring_back"))["state"] == "rereading"
+        part = await _part(c, pid)
+        assert part["was"] == "clarify" and "left" not in part
+
+
+@pytest.mark.integration
+async def test_a_draft_left_unclaimed_by_a_stopped_home_is_claimed_at_the_start(agent, tmp_path, monkeypatch):
+    repos = _registry(tmp_path, "shop")
+    await park_ticks(agent)
+    async with LocalClient() as c:
+        await _techlead(agent, c, repos["shop"])
+        draft, (path,) = await _draft(c, "shelf.png")
+        folder = paths.attachments_dir() / draft
+
+        def stopped(*_a):
+            raise OSError("the home stopped")
+
+        with monkeypatch.context() as m:
+            m.setattr(agent_common, "claim_draft", stopped)
+            got = await c.call("intake_add", words=f"see {path}", draft=draft)
+        assert not (folder / paths.DRAFT_CLAIM).exists()
+        await agent._intake_resume()
+        assert json.loads((folder / paths.DRAFT_CLAIM).read_text())["by"] == f"intake:{got['id']}"
+        agent._prune_runs(datetime.now(UTC) + timedelta(days=2), set(), set())
+        assert folder.is_dir()

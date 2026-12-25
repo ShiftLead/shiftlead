@@ -112,9 +112,9 @@ def to_marks(words: str, folder: Path, names: Iterable[str]) -> tuple[str, list[
     to anywhere else is words like any other."""
     marked: list[str] = []
     for name in sorted(names, key=len, reverse=True):  # `shot.png.bak` before `shot.png`
-        path = re.compile(re.escape(str(folder / name)) + r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9])")
-        words, n = path.subn(lambda _m, name=name: f"{_OPEN}{name}{_CLOSE}", words)
-        if n:
+        # whatever follows it: a path left as typed would hand over the note's folder, with every part's files
+        if (path := str(folder / name)) in words:
+            words = words.replace(path, f"{_OPEN}{name}{_CLOSE}")
             marked.append(name)
     return words, sorted(marked)
 
@@ -224,6 +224,8 @@ def expired(note: dict[str, Any], now: datetime) -> bool:
 
 
 def done(part: dict[str, Any], state: str, now: datetime) -> None:
+    if part["state"] == "rereading":
+        part["left"] = part["was"]  # the state it left, kept for a bring-back
     part["was"] = part["state"]
     part["state"], part["why"], part["done_at"] = state, "", now.isoformat()
 

@@ -156,15 +156,24 @@ class IntakeMixin:
             note["parts"] = [intake.new_part(nid, n, text, state=state, place=where, priority=rank)]
             self._op_start("intake_add", f"intake:{nid}")  # type: ignore[attr-defined]
             await self._intake_save(note)
-            if folder is not None:
-                try:
-                    await asyncio.to_thread(agent_common.claim_draft, folder, f"intake:{nid}", now)
-                except (OSError, RpcError) as e:  # the note is written: it stands, the draft unclaimed
-                    log.warning("intake %s: could not claim %s: %s", nid, folder.name, e)
+            await self._intake_claim(note)
             # a repo with no techlead takes nothing: its one part waits, to be given to a session
             if self._can_hand(where):
                 await self._intake_send(note, note["parts"][0])
             return self._intake_added(note)
+
+    async def _intake_claim(self, note: dict[str, Any]) -> None:
+        """The note's draft folder claimed `intake:<note id>`, where it is not yet: at the Add, and again at a start
+        for a home stopped between the two, whose folder the sweep would take."""
+        if not note.get("draft"):
+            return
+        folder = paths.attachments_dir() / note["draft"]
+        if not folder.is_dir() or (folder / paths.DRAFT_CLAIM).exists():
+            return
+        try:
+            await asyncio.to_thread(agent_common.claim_draft, folder, f"intake:{note['id']}", datetime.now(UTC))
+        except (OSError, RpcError) as e:  # the note is written: it stands, the draft unclaimed
+            log.warning("intake %s: could not claim %s: %s", note["id"], folder.name, e)
 
     def _intake_added(self, note: dict[str, Any]) -> dict[str, Any]:
         """`intake_add`'s answer: the note's id and place, and for a named repo whether it was handed over."""
@@ -249,6 +258,8 @@ class IntakeMixin:
                 raise RpcError("only a part that was dropped or given to a session is brought back")
             p["state"], p["why"] = p.pop("was", "ready"), ""
             p.pop("done_at", None)
+            if "left" in p:  # it was being read again: with the state that left, which it returns to
+                p["was"] = p.pop("left")
             if p["state"] == "whole":
                 note["state"], note["why"] = "unsorted", "you brought it back"
             await self._intake_save(note)
@@ -349,8 +360,9 @@ class IntakeMixin:
             p["was"], p["state"], p["why"] = p["state"], "rereading", ""
             await self._intake_save(note)
             return self._intake_said(p)
-        p["question"], p["answers"], p["seen"] = "", [], ""  # a place named answers what was asked
-        p["state"], p["why"] = "ready", ""
+        if p["place"]:  # a place named answers what was asked; with none, what it asks still stands
+            p["question"], p["answers"], p["seen"] = "", [], ""
+            p["state"], p["why"] = "ready", ""
         await self._intake_save(note)
         if self._can_hand(p["place"]):
             await self._intake_send(note, p)
@@ -536,9 +548,11 @@ class IntakeMixin:
     # -- the start, and the days ------------------------------------------------------------------
 
     async def _intake_resume(self) -> None:
-        """A part still `sending` when the home starts is sent again under its key, which makes it one ask."""
+        """What a stopped home left half done: a note's draft folder still unclaimed is claimed, and a part still
+        `sending` is sent again under its key, which makes it one ask."""
         async with self._intake_lock():
             for note in (await asyncio.to_thread(intake.read_notes))[0]:
+                await self._intake_claim(note)
                 for p in note["parts"]:
                     if p["state"] == "sending":
                         try:

@@ -844,6 +844,7 @@ class InboxMixin(OpsMixin):
             team = str(found_seat.team or "").strip()
             pick = team if pick else ""
             seat = self._address(found_seat)
+            order = [{"team": str(r.team), "seat": self._address(r)} for r in self._entry_seats(name)]
         else:
             servicing = [t for t in teams if isinstance(t, dict) and str(t.get("team") or "").strip()]
             if not servicing:

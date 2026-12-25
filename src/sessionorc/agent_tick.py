@@ -10718,7 +10718,7 @@ def _prune_drafts(
             if by.startswith("hand:") or "@" in by:  # a node's session holds no file here: kept as a hand-off's
                 at = instant(claim.get("at"))
                 if at is not None and keep > 0 and at.timestamp() < cutoff and not rm.rmtree(folder):
-                    log.info("pruned draft %s (handed as %s, older than %d days)", folder.name, by[5:], keep)
+                    log.info("pruned draft %s (claimed by %s, older than %d days)", folder.name, by, keep)
                 continue
             if not by or live_ids is None or by in live_ids or keep <= 0:
                 continue

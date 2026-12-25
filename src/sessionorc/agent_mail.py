@@ -1534,7 +1534,7 @@ class MailMixin:
                     f"{want} is served by {', '.join(sorted(by_team))}: name one with --team <team> (design §4.10)"
                 )
             # a ledger entry goes to the first whose techlead can answer, in the ledger's `Team` order (§4.9f)
-            return self._first_entry_seat(want, by_team, now, able)
+            return self._first_entry_seat(want, able)
         ((name, recs),) = by_team.items()
         return self._one_seat(name, recs, now, self.unfillable, able, entry)
 
@@ -1560,15 +1560,15 @@ class MailMixin:
             for _a, r in self._asks_seats(self._graph())
         )
 
-    def _first_entry_seat(
-        self,
-        repo: str,
-        by_team: dict[str, list[Session]],
-        now: datetime,
-        able: Callable[[Session], bool],
-    ) -> Session:
-        """The seat an entry with no team picked goes to where two teams service the repo: the first able one in the
-        order the ledger's `Team` vocabulary has (a team it leaves out after, by name), else the first."""
+    def _entry_seats(self, repo: str) -> list[Session]:
+        """The seats an entry with no team picked may go to (§4.10, §4.9b *A handed entry*): one for each team with
+        a techlead seat for `repo` (where none has one, each with a question seat), in the order the ledger's `Team`
+        vocabulary has, a team it leaves out after, by name."""
+        mine = [r for _a, r in self._asks_seats(self._graph()) if r.repo and Path(r.repo).name == repo]
+        mine = [r for r in mine if (r.seat or {}).get("tags") is True] or mine
+        by_team: dict[str, list[Session]] = {}
+        for r in mine:
+            by_team.setdefault(str(r.team), []).append(r)
         order: list[str] = []
         for root, got in (getattr(self, "_repos", None) or {}).items():
             if Path(root).name == repo:
@@ -1579,8 +1579,14 @@ class MailMixin:
             folded = team.casefold()
             return (order.index(folded) if folded in order else len(order), folded)
 
-        seats = [self._one_seat(t, by_team[t], now, self.unfillable, able, True) for t in sorted(by_team, key=place)]
-        return next((r for r in seats if able(r)), seats[0])
+        now = datetime.now(UTC)
+        return [self._one_seat(t, by_team[t], now, self.unfillable, None, True) for t in sorted(by_team, key=place)]
+
+    def _first_entry_seat(self, repo: str, able: Callable[[Session], bool]) -> Session:
+        """Where two teams service the repo and none is picked: the first of `_entry_seats` that can answer and is
+        not held by its team's stop (a held seat stays able, §6 rule 3, TD-1564), else the first."""
+        records, seats = list(self._graph().values()), self._entry_seats(repo)
+        return next((r for r in seats if able(r) and not self._seat_held(r, records)), seats[0])
 
     @staticmethod
     def _one_seat(
