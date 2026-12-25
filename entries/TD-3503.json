@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3503",
+ "holder": null,
  "branch": "design-td-3503",
  "pr": 6938,
  "entered_at": "2026-12-25T21:29:23Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:29:23Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 76cc10c7: ready, 9 minor findings, none needs a re-read; carry them into the builds. (1) docs/history/TD-3503.md has no section for the rule changes in 4.9b (line 1752) or 4.9f (who pushes). (2) 4.9g: no reader lists .setup, but defs._expand commits every file under flows/, roles/, briefs/ to the home's history; TD-4000 to say whether it is kept out. (3) An untouched starter prompt removed on one machine stays on the other (TD-3999). (4) Synopsis, What it assumes: the Share bullet restates a key choice. (5) builtinstore._writable stores every package model, so a first Share ticks them all. (6) 4.9c line 2940 still says the layer's files are never written from a page. (7) The Ask/Context and the primer leave the topic reminder out of what waits for Use here. (8) TD-3999 Done when has no case for the untouched-starter rule or the one standing FYI. (9) 4.9g checks a setting 'by its parse_*', but a reserve is parse_amount or parse_reserve by the account's billing, which set_settings enforces; TD-4000 to use that check, or a metered amount is refused or a percent written there holds no line.",
+   "by": "ao-shiftlead-fact-check-td-3503",
+   "to": "merge",
+   "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
+   "findings": {
+    "all": 9,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:32:32Z",
+    "ended": "2026-12-25T21:35:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2032474,
+      "cache_write": 144672,
+      "input": 34,
+      "output": 16473,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9467
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:35:15Z"
   }
  ],
  "intent": null,
@@ -607,6 +653,10 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
