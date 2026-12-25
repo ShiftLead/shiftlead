@@ -360,7 +360,9 @@ is agent code and needs no grant; a session doing the same work does.
      up to it is open in its inbox, and by **`groom`** (*designed, not built*, TD-663: no fill is raised by it yet) once `director.groom` has passed since its last
      groom pass concluded (with none concluded, at once) or at a press of **Groom now**, never while
      its proposal stands, §4.9b *The director answers what is passed
-     up to it*, TD-657; and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
+     up to it*, TD-657; by **`brief`** while a brief the person asked for is `writing` with a repo or its *In short* unwritten, the cause carrying the brief's id, whatever `director.work` is, after `prompt` and
+     `asks` and before `watch`, at most two fills for that brief at one press, never raised while the seat has used all but one of its fills in the hour
+     (§4.5f *The words*; *designed, not built*, TD-4033); and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
      last watch fill's close (`seat_filled.at`, as `swept`'s; with none, at once) and the `repos` or `boards`
      reading or its inbox has changed since (`watch_seen`, a digest over the fields §4.9b names, left as it
      was by a fill whose send to the person was refused for its depth; the cause carries `since`, the
