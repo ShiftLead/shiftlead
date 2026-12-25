@@ -3607,15 +3607,18 @@ is agent code and needs no grant; a session doing the same work does.
   Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are
   divided** (they are two of the four files of `src` that change most, and would go on growing); **a list of today's figures in a file of its own** (every slice and every move would
   conflict in it, where a mark is beside its function).
-  **This repo's types are checked before every code merge** (TD-3470; *designed, not built*, TD-3891 to TD-3898, TD-3952, TD-3953). It is a rule of shiftlead's own code.
+  **This repo's types are checked before every code merge** (TD-3470; *designed, not built*, TD-3891 to TD-3897, TD-3952, TD-3953). It is a rule of shiftlead's own code.
   Nearly every function in `src` says its types; a checker holds the code to them, and fails on an error that is new
   ([the figures](../decisions/2026-12-24-what-a-type-checker-finds.md)).
   - **The tool is basedpyright at its basic level**, agent-cadence's choice (agent-cadence#TD-317), at one exact version in the `dev` group.
     `pyrightconfig.json` at the root holds its settings: `include` is `src`, `exclude` is the vendored code, `tests`, `scripts`, `docs` and `pdm_build.py`, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, `failOnWarnings` true, and
-    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment` and `reportUnreachable` as errors. Everything outside `src` that holds Python is excluded by name because agent-cadence's own script is to hand the checker each file by
-    name, and `include` does not keep a file so named out, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
-    own. Both files are then as agent-cadence's design says its script will read them, so moving to it should change a command and neither file (TD-3898). That script is not built: where it comes out
-    otherwise, TD-3898 changes the file.
+    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment` and `reportUnreachable` as errors. Everything outside `src` that holds Python is excluded by name, since
+    `include` does not keep out a file that is given to the checker by name, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
+    own.
+  - **A script of this repo's own runs it** (`scripts/check_types.py`, below), and does so until this repo takes agent-cadence's lint set, which is work of its own (TD-3898) and no part of this design. agent-cadence's
+    `lint.py` is to run the same checker (agent-cadence#TD-333, not built), but only for a repo whose `docs/cadence.toml` has a `[lint]` table that names a generation of its ruff rules: with no `set` it fails,
+    and with `set = "none"` it says that the repo takes no lint set and exits 0 with nothing checked. So the script comes with the rules or not at all, and `check_types.py` goes only where `lint.py` has been seen to fail on a new type error here.
+    The config and the record are where agent-cadence's design has them, so that move should need neither changed.
   - **What the host agent's partial classes share is declared once**, in `HostShared` (`sessionorc/agent_shared.py`), which every one of them takes as its base (TD-3891). It holds
     each name that one of them reads and another, or `HostAgent`, holds:
     - *a value* is an annotation alone (`_archived: dict[str, list[dict[str, Any]]]`). `HostAgent.__init__`, or the class that makes it, still sets it, with no second annotation. A name that only its own class reads
@@ -3634,17 +3637,17 @@ is agent code and needs no grant; a session doing the same work does.
     it is rare, and the count does not grow.
   - **The record grows only where code moved to another file**, as a slice of a divided file does (§4.4 *How a slice lands*). That pull request runs
     `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule before and after: none is higher. No test sees a record grown to pass a new error, so
-    `docs/briefs/reviewer.md` lists it as a finding, until agent-cadence's script checks it (TD-3898).
+    `docs/briefs/reviewer.md` lists it as a finding.
   - **A conflict in the record** is resolved by taking main's copy and running `pdm run types-shrink`, never by hand. Where the pull request moved code to another file, main's copy has none of the
     new file's errors and the shrink cannot add them, so it runs `pdm run types-record` again instead, and gives the count for each rule again, against main's copy. Two pull requests that each pass can together leave
     a new or a gone error on main, which the precheck on main finds, as it finds a test's.
   - **Where it runs**: in `docs/cadence.toml`'s `precheck`, after `pdm run lint` and before the suite, and in `ci.yml` in the same place. A documents-only pull request's narrower command
     leaves it out, since no document changes what it reads. It is not in `pdm run lint`, which is quick and is run at every commit.
-  - **What it costs** is 30 to 90 s with four threads, about twice that with one, of a precheck whose median is 13 minutes, so it runs with four and no cache and no partial run is made. If its median passes two minutes it runs beside the suite in
-    the same command. Checking only the changed files is not an answer at any cost: a changed signature's errors are in the files that call it.
+  - **What it costs** is 30 to 90 s with four threads, about twice that with one, of a precheck whose median is 13 minutes, so it runs with four and no cache and no partial run is made. The check's last line is the time it took. TD-3892 and TD-3893
+    each read it in their own pull request's precheck, and where both are over two minutes TD-3893 runs it beside the suite in the same command. Checking only the changed files is not an answer at any cost: a changed signature's errors are in the files that call it.
   - **An ignore names its rule and says why**: `# pyright: ignore[<rule>]  # <reason>`, for a limit of the checker alone. It excuses that rule on its line and no other.
     A `type: ignore` excuses nothing: with the checker's default it would pass any error on its line whatever rule it names, and a whole file from the first line, so the config turns
-    it off. The 134 old ones go when the check is turned on; what they hid is recorded like the rest.
+    it off. The old ones go when the check is turned on; what they hid is recorded like the rest.
   - **What would hide an error with no ignore is refused.** Three things no setting stops, so `tests/test_type_silence.py` (TD-3892) reads `src`, the vendored code left out, and fails on each, naming the line:
     - *a comment the checker obeys that is not that ignore*. `# pyright: reportArgumentType=false` turns a rule off for a whole file, and it is obeyed with no space after the `#`, with more than one
       before the word, and on any line of its own. So a comment that holds `pyright:`, whatever its spacing, is the ignore above written exactly, and nothing else; and no comment is a `type: ignore`. Comments are found with
@@ -3666,16 +3669,17 @@ is agent code and needs no grant; a session doing the same work does.
     - *one name is used for two things*, or the type says `| None` where none is ever given: the name or the type is put right.
     - *it is set under one condition and used under another that means the same*: the use tests the value itself, or the two are joined.
     - *something elsewhere makes sure of it*: an `assert` whose message says what does. It is the last choice, since it stops the program where it is wrong.
-  - **Six slices read them**, each of a size a session can finish: the host agent's modules (TD-3894), the rest of `sessionorc` (TD-3952), `shiftlead` outside its pages (TD-3895), the pages' modules (TD-3953), and the two largest files.
+  - **Six slices read them**, each of a size a session can finish: the host agent's modules (TD-3894), the rest of `sessionorc` but the tick's parts (TD-3952), `shiftlead` outside its pages (TD-3895), the pages' modules (TD-3953), and the two largest files.
     **Those two are read after they are divided**: what comes out of `ui/app.py` after TD-3688 (TD-3896), of `agent_tick.py` after TD-3697 (TD-3897).
-  - **The other recorded errors**, about 210, have no slices of their own. Those met in edited lines are cured there, and agent-cadence's clean-up takes the rest in pieces once its script
-    runs here.
+  - **The other recorded errors**, about 210, have no slices of their own. Those met in edited lines are cured there, and the rest stay in the record, which cannot grow by them. If this repo takes
+    agent-cadence's script, its clean-up takes them in pieces (TD-3898).
   - **`tests` is not checked.** It would add 5,890 reports, mostly a stand-in passed for the real thing and a value a test knows is there, and more than double the time. A test that is wrong about a type
     fails when it runs, and a test runs every time; a line of `src` may wait months.
 
   Rejected: **mypy** (quicker, and no record of old errors); **pyright itself** (no such record either); **a `__getattr__` in the shared base that answers any name** (it would silence the errors and let a misspelt
   name through); **`self: HostAgent` on each method** (an error of its own on each of some 1,100 methods); **signatures copied into the base** (a second copy of 256, free to drift);
-  **waiting for agent-cadence's script** (it is not built and waits for another build, and the tool's own record does the work until then).
+  **waiting for agent-cadence's script** (it is not built, and the tool's own record does the work without it); **taking agent-cadence's
+  lint set as this design's last build** (Paul, 2026-12-24: keep our own script; the set marks today's style faults all through the code, and is decided by itself).
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
