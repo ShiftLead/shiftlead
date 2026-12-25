@@ -2,17 +2,17 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T02:26:05Z",
+ "entered_at": "2026-12-25T02:28:37Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f2733741570519b813ac04eed42252cf77350104",
+   "head": "8304cf1d17eba7abf5b542e3054e052b9ca2df8e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T02:26:05Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8304cf1d. Three findings to fix, four minor. 1. build-changing. \u00a74.4c \"Work that belongs to no team\": the shared work can stop with nobody told. The home named in shared.json keeps it (its file stays) when all its teams are wound down or deleted, and no other home does any of it. A new job needs a started team to run under (stage_job_pass.py step: team = f.first_started, None means no job; \u00a74.9d says the record names the repo's first started team), and the sweeper is filled only where a team is started. So if home A winds down and B keeps working, board answers are not applied, pull requests nobody holds are not taken and nothing is swept; A is not quiet, so no note goes out. Say who does the shared work then (it passes to a home with a started team, or the home does it without one, or the person is told), and put it in TD-3958. 2. build-changing. Same section: a live check can be worked on the wrong build. promote/live is pushed by the shared-work home alone, so event (live) gates lift on that home's build, while the entry is offered to either home and its session reads its own live copy, which the text says may be behind. On this repo, B would run the check against a build without the change. Say which home a live check is offered on (the shared-work home's, or one whose live copy holds the commit) and name the build that does it. 3. build-changing. \"The homes' files\": \"a state directory copied or restored onto another machine has another id there, so the two never write one file\" is false for a cloned VM, a copied disk or a whole-system restore: /etc/machine-id is copied, and with the same home directory both compute one id. They then write one file, each reads the other's teams as its own, and both act on the same records. Add something that differs or a check that catches it (e.g. a file whose name or host differs from what this home last wrote), or state the limit and its cure. 4. minor. \"each home writes its own teams' records alone\" (\u00a74.4) and invariant 15's \"one writer too, its team's home\" do not hold: the shared-work home moves every team's closed records (stage_make.sweep_closed writes them), and Take over rewrites another home's. Name the two exceptions. 5. minor. Take over leaves the other home's audit records \"left\". One whose filing is still to merge by the gate, for a team with no namesake here, is then merged by nobody (no home lists the team) and still kept out of the pull-request orders (stage_job_tick.py: filings are read from every audit record, whatever its team). Say what the take-over does with it, in TD-3960. 6. minor. \u00a74.5a has no change for two new displays: \"on <name>\" beside an entry another home holds, and \"run by <name>\" on the Team page's audit row. 7. minor. \u00a74.4, \u00a74.7 and \u00a74.8 change and docs/history/TD-2033.md has no line under any of the three.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "8304cf1d17eba7abf5b542e3054e052b9ca2df8e",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T02:26:15Z",
+    "ended": "2026-12-25T02:28:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 801901,
+      "cache_write": 118940,
+      "input": 18,
+      "output": 8511,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6411
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 16176,
+      "cache_read": 871262,
+      "cache_write": 109159,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6856
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:28:37Z"
   }
  ],
  "intent": null,
