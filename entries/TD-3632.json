@@ -2,22 +2,29 @@
  "id": "TD-3632",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3632",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3632",
  "pr": 7002,
- "entered_at": "2026-12-25T22:50:50Z",
+ "entered_at": "2026-12-25T22:59:53Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8d495a860a8ace99213be1bd987904e9b1b1826a",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T22:50:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8d495a860. The writing, landing, order and Queue item follow the design; its precheck is green, and the lifts, sweep, sync, work-order, merge and job tests pass here. Three things must change. 1. build-changing: a sync PR's failed precheck is no longer counted while a lifts PR is open. `agent_lifts.py` `_lifts_repo` calls `sync.tend_precheck` with a throwaway `{}` for `sync`. When the ended run in `precheck-pr.json` is a sync PR's, the count goes into that `{}` and the file is still stamped `counted: True`, so `_sync_repo`, which runs next, skips it. Run both ways: lifts pass then sync pass leaves the sync entry at tries 0; the sync pass alone gives tries 1. So `SYNC_TRIES` is never reached and the precheck is started again pass after pass, for as long as a lifts PR with an entry stays open (a refused one stays until someone acts). The lifts pass must leave a run that is not a lifts PR's to the sync pass. Add a test with a sync PR's run and both passes in order; the present one covers only a lifts run. 2. build-changing: the \"leave the counted one waiting\" rule never holds for a lifts PR. `tend_precheck` returns the number as a string ('7'), and `_lifts_repo` compares `pr.get(\"number\") == counted` with an int, so it is always False and a new precheck starts in the same pass that counted the last one. `_sync_repo` compares `str(...)`. No test sees it, because the `out` fixture stubs `tend_precheck` to None. 3. build-changing: the primer is left behind. `docs/briefs/techlead-context.md:200` still says the home landing the lifts is \"designed, not built, TD-3632\". This repo's rule wants it updated in the same PR. 4. minor: `workorders.mark_lifts` words a waiting precheck as \"the merge check gave no answer: a precheck of X is running\" once `tries` is above 0, since it tests `tries` before the wait. The design's words there are \"its precheck waits: <why>\". 5. minor: `_lift_resweep` is stubbed in every test, so nothing runs the second sweep: that it calls `_sweep_root` with `again=True` and that the new PR's entry ends up marked `again` is not shown end to end. 6. minor: `_sweep_pass`'s docstring (`agent_tick.py:3004`) still says the lifts arrive as PRs the home \"opens and never merges\".",
+   "by": "ao-shiftlead-review-td-3632",
+   "to": "build",
+   "head": "8d495a860a8ace99213be1bd987904e9b1b1826a",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3632",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T22:51:47Z",
+    "ended": "2026-12-25T22:59:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 695041,
+      "cache_write": 170891,
+      "input": 14,
+      "output": 8840,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.683
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T22:59:53Z"
   }
  ],
  "intent": null,
