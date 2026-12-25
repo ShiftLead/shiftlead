@@ -2,17 +2,17 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T07:27:00Z",
+ "entered_at": "2026-12-25T07:32:50Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "010c3a318d933b8197df32b8f7de7a2dc070c078",
+   "head": "111a2442bb67f99806441bfbd0996ca3677aee65",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -675,6 +675,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T07:27:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6874 at 111a244: one finding to fix, one minor. \u00a7x below is docs/design/4.4c-several-homes.md. 1. build-changing: two homes with two code-host logins are said to work, and do not. *Not here* says \"Two people with a home each are served by this section but for one thing\" (both see both questions), and *The case* includes \"two people each run their own\". \u00a74.4 *Another login's PR is no work order either* makes a home's own gh login the only one whose PRs it works. Take A, which does the shared work, and B, on another login. (a) A red PR of B's that nobody holds (from B's person session or a dead job, or a sync B's login opened): on A it is outside, so no job and no sync merge; it gets *Inbox row: another login's PR*, which asks A's person about B's person's PR. On B it is B's own, but B does not do the shared work, so no job and no sync merge; *Stuck work another home has* 4 makes it elsewhere; and it has no red PR row while any listed home has a started team (\u00a74.5a *Inbox row: red PR*, TD-3958). Nobody who opened it is told, and nothing works it. On one home today it gets a job. (b) Take over: a taken record's PR, opened by the other login, reads outside on the taking home (stage_work.py:90; \u00a74.4: the entry waits, and no stage ends on another login's PR), so \"its entries go on from their stages with their pull requests\" (synopsis; TD-3960's test) is false until each is handed over. Builders following TD-3958 and TD-3960 would build exactly this, and their two-scratch-home tests can pass on one login. Cure: either say that both homes must use one code-host login and that two people is not served yet (and add it to the synopsis's *What it assumes*), or give the rules for two logins: who works, and is told of, a PR nobody holds, by its author; and what a take-over does with the other login's PRs. 2. minor: the hourly cut-short sweep is a per-home act on origin that no part of the design rules on (\u00a74.4 *What a cut-short write leaves*; src/sessionorc/cutshort.py). Every home runs it over every registered repo. It closes any write-back PR (board, ledger, rank), and deletes its branch, when the time in the branch name is over board.BOUND (40 s) old. That time is the writing machine's clock (board.py:743), and the only guard is a lock local to one machine. With two homes whose clocks differ by more than 40 s (\"may differ by minutes and nothing goes wrong\", *A claim no team made*), a sweep that falls during the other home's press closes it mid-landing. The press fails visibly and has to be made again. Cure: say the sweep takes only this home's own write-backs, or allows for clock skew, and put it in a build.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "111a2442bb67f99806441bfbd0996ca3677aee65",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T07:28:19Z",
+    "ended": "2026-12-25T07:32:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2087522,
+      "cache_write": 146843,
+      "input": 36,
+      "output": 23129,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0275
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 168,
+      "output": 110432,
+      "cache_read": 9310886,
+      "cache_write": 813621,
+      "turns": 84,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2902
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T07:32:50Z"
   }
  ],
  "intent": null,
