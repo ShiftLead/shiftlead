@@ -3,20 +3,70 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3806",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "check-td-3806-live-3",
+ "pr": 6876,
  "entered_at": "2026-12-25T01:31:54Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Read on the live copy at 2b6360c: the links hold, but message details and the Focus Inbox panel's reads are still over 200 ms under load. Filed as TD-3962 in #6876; the check is blocked by it.",
+   "by": "ao-shiftlead-build-td-3806",
+   "to": "merge",
+   "head": "37c76fa884cffd2939e922fc0ed9207033123d65",
+   "run": {
+    "session": "ao-shiftlead-build-td-3806",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T01:31:51Z",
+    "ended": "2026-12-25T01:47:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 4477251,
+      "cache_write": 197942,
+      "input": 102,
+      "output": 29379,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5335
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 166,
+      "output": 44460,
+      "cache_read": 6967579,
+      "cache_write": 357309,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5709
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T01:47:31Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -34,5 +84,11 @@
    }
   }
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
+ "check_waits": 6876,
+ "merging": {
+  "head": "37c76fa884cffd2939e922fc0ed9207033123d65",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
