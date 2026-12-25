@@ -3591,7 +3591,8 @@ is agent code and needs no grant; a session doing the same work does.
   - **How a slice lands.** A slice is one entry and one pull request, over the functions whose marks name it. It changes no behaviour, and no test's expected value
     changes. Before a cut, the lines it moves are looked up in a coverage run of the module's own tests; a branch none of them runs gets its test first,
     in a commit before the cut, passing on the old code. A fault found on the way is an entry of its own, never mended in the slice. A name a test patches is
-    still read where the patch is set. Where main changed a function under the slice, it is cut again from main's text. The pull
+    still read where the patch is set. Where main changed a function under the slice, it is cut again from main's text. A cut can make a recorded type error look new, and *The record is written again only where
+    code moved* (below) is the way out. The pull
     request says how many were cut, how many stay whole and what was found.
   - **The order.** What is both complex and often changed comes first: mail, the Queue, the host agent's calls, the command line and the settings
     (TD-3711 to TD-3719). TD-3720 then looks at what they cost and gave. It asks the person whether the limit should be 15 only
@@ -3608,6 +3609,99 @@ is agent code and needs no grant; a session doing the same work does.
   Rejected: **steps of 40, 25, 15 and ten** (above; each file would also be opened up to four times); **leaving the two largest files out until they are
   divided** (they are two of the four files of `src` that change most, and would go on growing); **a list of today's figures in a file of its own** (every slice and every move would
   conflict in it, where a mark is beside its function).
+  **This repo's types are checked before every code merge** (TD-3470; *designed, not built*, TD-3891 to TD-3897, TD-3952, TD-3953). It is a rule of shiftlead's own code.
+  Nearly every function in `src` says its types; a checker holds the code to them, and fails on an error that is new
+  ([the figures](../decisions/2026-12-24-what-a-type-checker-finds.md)).
+  - **The tool is basedpyright at its basic level**, agent-cadence's choice (agent-cadence#TD-317), at one exact version in the `dev` group.
+    `pyrightconfig.json` at the root holds its settings: `include` is `src`, `exclude` is the vendored code, `tests`, `scripts`, `docs` and `pdm_build.py`, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, `failOnWarnings` true, and
+    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment`, `reportUnreachable`, `reportUnnecessaryIsInstance` and `reportUnnecessaryComparison` as errors. Everything outside `src` that holds Python is excluded by name, since
+    `include` does not keep out a file that is given to the checker by name, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
+    own.
+  - **A script of this repo's own runs it** (`scripts/check_types.py`, below), and does so until this repo takes agent-cadence's lint set, which is work of its own (TD-3898) and no part of this design. agent-cadence's
+    `lint.py` runs the same checker where `[lint]` in `docs/cadence.toml` has `type-checker = "on"` (agent-cadence#TD-333), which it takes only beside a generation of its ruff rules, 2027-01 or later: with no `set` it fails,
+    and with `set = "none"` it says that the repo takes no lint set and exits 0 with nothing checked. The agent-cadence this repo pins is older than that `lint.py`, so the move needs the pin moved too. So the script comes with the rules or not at all, and `check_types.py` goes only where `lint.py` has been seen to fail on a new type error here.
+    The config and the record are where agent-cadence's design has them, so that move should need neither changed.
+  - **What the host agent's partial classes share is declared once**, in `HostShared` (`sessionorc/agent_shared.py`), which every one of them takes as its base (TD-3891). It holds
+    each name that one of them reads and another, or `HostAgent`, holds:
+    - *a value* is an annotation alone (`_archived: dict[str, list[dict[str, Any]]]`). `HostAgent.__init__`, or the class that makes it, still sets it, with no second annotation. A name that only its own class reads
+      stays out.
+    - *a method* is named by where it is, `_walk = TickMixin._walk`, under `TYPE_CHECKING`, so its signature is written once, in its own class, and a call with a wrong argument is an
+      error in every other.
+    - Nothing in it exists when the program runs, so nothing that runs changes. `tests/test_host_shared.py` holds that, and that a `HostAgent` the suite makes has every value named
+      there: the checker believes the annotation, and would not say that nothing sets it.
+    - It is written after the first shape's code is out (TD-2056), and the tick's slices neither wait for it nor hold it up: whichever comes second brings the base into line (§4.4 *How a slice lands*).
+  - **Today's errors are recorded and a new one fails** (TD-3892). `pdm run types` is the check: it fails on an error that is not in the record, and on a recorded one that
+    is gone. `pdm run types-shrink` takes the gone ones out and can add none; while a new error stands it changes nothing. Both are `scripts/check_types.py`, which copies the record to a temporary file, runs
+    `basedpyright --baselinefile <the copy> --baselinemode=auto --threads 4`, and fails, naming which, on anything on stderr (a setting the checker does not know is said there, and it then goes on without it), on an
+    exit that is not 0 (a new error, or a new warning, which exits 0 without `failOnWarnings`; `src` has no warning today), or on a copy that is no longer the record byte for byte (a gone one: the checker took it out). The check writes nothing in the tree; the shrink puts the copy in the record's place.
+    The checker's own check of a gone error, `--baselinemode=lock`, is not used: with `--threads` it prints that the record changed and exits 0. The record keeps an error by its file, rule and columns, not its line, and the checker matches a
+    file's errors to it in their order. So code that only shifts up or down as lines come and go above it keeps its record, code that is moved past another recorded error or to another indentation may not (next), and an edited
+    line may have to be cured. For the same reason one error cured and another made, of the same rule at the same columns of the same file, passes as the old one. That is accepted:
+    it is rare, and the count does not grow.
+  - **The record is written again only where code moved, and no rule's count grows by it**, or where the checker's version changes (next). Code has moved where its lines say what they said and only their place is another: another file, as in a slice of a divided file
+    (§4.4 *How a slice lands*); another place in the same file; or another indentation, as when part of a function becomes one of its own (*No function in this repo's code is over a complexity of ten*, above). A line whose only change is how it reaches what was `self` or the enclosing function's,
+    which is all a slice may change in a body (§4.4), counts as moved too: a recorded error in it is carried and not cured. The check can then call an old
+    error new, and the shrink cannot help, since it adds none. That pull request runs
+    `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule over the whole record, main's and its own: none is higher. An error in a line edited in
+    any other way, and one the move or the new reach itself made (a value whose test stayed behind in the old function), is cured and not recorded. The check's message on a new error says both ways out. No test sees a record
+    written again to pass a new error, so `docs/briefs/reviewer.md` lists two findings: a rule's count that is higher, and a record written again where no code moved, a version's change apart.
+  - **A new version of the checker, or of a package whose types it reads**, may report errors in lines nobody edited. It comes in a pull request that changes that version, `pdm.lock` and what the new version needs, and no other code. That one
+    may run `pdm run types-record`, and there a rule's count may be higher: its body gives each rule's count before and after, and the reviewer reads that nothing else in it could have made an error. The new ones are recorded and not
+    cured there, so a version's change is never held up by old code. Where any is about a value that may be `None` (*The values that may be `None` are all read*, below), that pull request files one build entry that reads them, listed by file and line.
+  - **A conflict in the record** is resolved by taking main's copy and running `pdm run types-shrink`, never by hand. Where the pull request moved code and the check still names a new error on main's copy, as it
+    does for every error of code now in another file, the shrink cannot add it, so it runs `pdm run types-record` again instead, and gives the count for each rule again, against main's copy. Two pull requests that each pass can together leave
+    a new or a gone error on main, which the precheck on main finds, as it finds a test's.
+  - **Where it runs**: in `docs/cadence.toml`'s `precheck`, after `pdm run lint` and before the suite, and in `ci.yml` in the same place. A documents-only pull request's narrower command
+    leaves it out, since no document changes what it reads. It is not in `pdm run lint`, which is quick and is run at every commit.
+  - **What it costs** is 30 to 90 s with four threads, about twice that with one, of a precheck whose median is 13 minutes, so it runs with four and no cache and no partial run is made. The check's last line is the time it took. TD-3892 and TD-3893
+    each read it in their own pull request's precheck, and where both are over two minutes TD-3893 runs it beside the suite in the same command. Checking only the changed files is not an answer at any cost: a changed signature's errors are in the files that call it.
+  - **An ignore names its rule and says why**: `# pyright: ignore[<rule>]  # <reason>`, for a limit of the checker alone. It excuses that rule on its line and no other.
+    A `type: ignore` excuses nothing: with the checker's default it would pass any error on its line whatever rule it names, and a whole file from the first line, so the config turns
+    it off. The old ones go when the check is turned on; what they hid is recorded like the rest.
+  - **What would hide an error with no ignore is refused.** Four things no setting stops, so `tests/test_type_silence.py` (TD-3892) reads `src`, the vendored code left out, and fails on each, naming the line:
+    - *a comment the checker obeys that is not that ignore*. `# pyright: reportArgumentType=false` turns a rule off for a whole file, and it is obeyed with no space after the `#`, with more than one
+      before the word, and on any line of its own. So a comment that holds `pyright:`, whatever its spacing, is the ignore above written exactly, and nothing else; and no comment is a `type: ignore`. Comments are found with
+      `tokenize`, so a string that holds the words is not one.
+    - *`no_type_check`*, the decorator of `typing` that passes a function's whole body. The name is not in `src` at all, imported, renamed or read off a module.
+    - *a branch on `TYPE_CHECKING` that the checker never reads*: the name stands only as the whole test of an `if` with no `else` or `elif`, and is only ever imported from `typing` under its own name, never set and never read off a module.
+      `typing.TYPE_CHECKING` is refused wherever it stands: the checker takes it for the real one under any name of the module, and inside an expression says nothing of the part it skips.
+    - *a test inside an expression whose answer is fixed before the program runs*: `f(x) if sys.platform == "win32" else None`, `True or f(x)`. The tests read are that of a conditional expression, each `if` of a comprehension, and each
+      side of an `and` or `or` but the last. Taken apart at every `and`, `or` and `not`, no piece of one is a constant or a tuple, list, dict or set written out (one with a `*` or `**` in it may be empty, and passes), and none holds `sys.platform`,
+      `sys.version_info` or `os.name`, by whatever name the module is imported. The cure is an `if` statement, which *Code the checker takes for unreachable is an error* covers. `src` has none.
+  - **Code the checker takes for unreachable is an error** (`reportUnreachable`), because it reads nothing there: a branch for another platform or Python version, the lines after a `raise`, or the body of an `if` on a value
+    whose type says it cannot be so. `src` has seven, recorded like the rest; those read were checks of raw input. A new one is cured by giving the value the type it can really arrive with (`object`, for raw input),
+    or by taking the dead code out; a branch that must stay has the ignore above, and its reason. The rule sees statements alone (next).
+  - **A test the types say has one answer is an error** (`reportUnnecessaryIsInstance`, `reportUnnecessaryComparison`). Inside an expression the checker also reads nothing in a part it takes as never reached, and `reportUnreachable` does not say so: the arm of
+    `x if isinstance(x, dict) else f(y)`, or the right side of `x is None and f(y)`, where the type of `x` leaves one answer. That is this code's own habit, so these two rules name the test itself, in a statement too. They report 202 places in `src` (159 and 43), counted before the shared base and
+    recorded like the rest; TD-3891 changes the number, since the base says which values may be `None`. A new one is cured by the truth: a value that comes from outside (a file, another program, a message) is typed `object` where it comes in, and its test stays; where only this code sets the value,
+    the test goes; where the type is wrong, the type is put right. A test is never taken out only because the checker says so.
+  - **What is still not read is accepted.** Neither rule names a test that a narrower type settles: a value whose type is one word or one member of an enum (`k == "a"`), an object that can never be false (`x.y if x else f(z)` with `x` never `None`), `callable`, `type(x) is C`,
+    the right side of a call that never returns, and the message of an `assert` the types say always holds. A wrong type in such a part passes, and the part is one the types say never runs. A trial that marked every arm, right side, comprehension and `assert` message in `src`, 37,517 of them, found eight
+    the checker does not read, all eight behind an `isinstance` the first rule reports. Running that trial in every check would double its time, and is not done.
+  - **The values that may be `None` are all read** (TD-3893 to TD-3897, TD-3952, TD-3953). The checker reports them under many rules: 248 of the 452 left after TD-3893 are *used* as if never `None` (the `reportOptional*` rules), and the rest
+    are mostly *passed*, *returned* or *compared* where `None` does not fit, under `reportArgumentType` and others. So what is read is told by the message and not by the rule: every error whose message holds `None`, and the two that
+    give no type, `Expected mapping for dictionary unpack operator` and `No overloads for`. A few more than the values themselves are caught so (a message may name `None` only in the type that was wanted), and they are cured as well.
+    `pdm run types-none [<file or folder> …]` (`scripts/types_none.py`, TD-3893) lists them: it runs the checker over an empty record in a temporary file, since the record keeps no message, prints those under the paths given, or all, and exits 1
+    while there is one. It leaves out the two rules on a test with one answer (above), whose messages name `None` where a value never is it. The last of the six slices to land takes it out: from then on a new one is a new error.
+    Each ends as one of these, never as an ignore, a `cast` or an `Any`:
+    - *it can be `None` there*: a fault. A test that fails without the cure comes first, then the cure.
+    - *it was read twice*: `x.get("k") if isinstance(x.get("k"), dict) else {}` is 130 of the places and the cause of two reports in five. Three helpers in `sessionorc/narrow.py`, `as_dict`, `as_mapping` and
+      `as_list`, take the value once and give it back, or an empty one (TD-3893). They change nothing that runs.
+    - *one name is used for two things*, or the type says `| None` where none is ever given: the name or the type is put right.
+    - *it is set under one condition and used under another that means the same*: the use tests the value itself, or the two are joined.
+    - *something elsewhere makes sure of it*: an `assert` whose message says what does. It is the last choice, since it stops the program where it is wrong.
+  - **Six slices read them**, each of a size a session can finish: the host agent's modules (TD-3894), the rest of `sessionorc` but the tick's parts (TD-3952), `shiftlead` outside its pages (TD-3895), the pages' modules (TD-3953), and the two largest files.
+    **Those two are read after they are divided**: what comes out of `ui/app.py` after TD-3688 (TD-3896), of `agent_tick.py` after TD-3697 (TD-3897).
+  - **The other recorded errors**, about 210 and the 200 or so tests with one answer, have no slices of their own. Those met in edited lines are cured there, and the rest stay in the record, which cannot grow by them. If this repo takes
+    agent-cadence's script, its clean-up takes them in pieces (TD-3898).
+  - **`tests` is not checked.** It would add 5,890 reports, mostly a stand-in passed for the real thing and a value a test knows is there, and more than double the time. A test that is wrong about a type
+    fails when it runs, and a test runs every time; a line of `src` may wait months.
+
+  Rejected: **mypy** (quicker, and no record of old errors); **pyright itself** (no such record either); **a `__getattr__` in the shared base that answers any name** (it would silence the errors and let a misspelt
+  name through); **`self: HostAgent` on each method** (an error of its own on each of some 1,100 methods); **signatures copied into the base** (a second copy of 256, free to drift);
+  **agent-cadence's script in place of our own** (it checks types only
+  beside its lint set; Paul, 2026-12-24: keep our own script); **taking that
+  lint set as this design's last build** (the set marks today's style faults all through the code, and is decided by itself).
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
