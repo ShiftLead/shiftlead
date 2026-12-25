@@ -1,36 +1,6 @@
 {
- "base": "70e8321c01618943501a6649725692e859f638be",
- "coverage": {
-  "below": [],
-  "figures": {
-   "changed": 94.51,
-   "whole": 92.25
-  },
-  "ignored": 8490,
-  "result": "/home/kmaster/.shiftlead/audits/ao-grind/tests-audit/coverage.json",
-  "tools": {
-   "python": {
-    "changed": 94.51,
-    "whole": 92.25
-   }
-  },
-  "uncovered_lines": 115,
-  "unlisted": 11,
-  "unresolved": 0
- },
- "ended": {
-  "at": "2026-12-25T10:36:25Z",
-  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
-  "outcome": "findings-filed",
-  "reason": "TD-4004, TD-4005, TD-4006, TD-4007, TD-4008, TD-4009, TD-4010, TD-4011, TD-4012, TD-4013, TD-4014, TD-4015, TD-4016, TD-4017, TD-4018, TD-4019, TD-4020, TD-4021, TD-4022, TD-4023, TD-4024, TD-4025"
- },
- "filing": 6945,
- "filing_gate": {
-  "at": "2026-12-25T11:37:22Z",
-  "outcome": "unread",
-  "reason": "no reading for an hour: the merge gate gave no reading"
- },
- "filing_head": "0ba83adab7a16ee5cce9181cd77c15db40987e1a",
+ "base": "d3cb9e7d9fc0b0da3c804d7fb7c29171a425f711",
+ "ended": null,
  "handed": [
   {
    "pr": 5780,
@@ -46,10 +16,9 @@
   }
  ],
  "holder": null,
- "measure": "done",
- "measure_by": "2026-12-25T07:37:43Z",
- "offers": 1,
+ "measure": "queued",
+ "measure_by": "2026-12-25T17:52:15Z",
+ "offers": 0,
  "read_from": "70e8321c01618943501a6649725692e859f638be",
- "slot_at": "2026-12-25T07:51:39Z",
- "started_at": "2026-12-25T07:46:40Z"
+ "started_at": "2026-12-25T17:52:27Z"
 }
