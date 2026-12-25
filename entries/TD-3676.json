@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3676",
+ "holder": null,
  "branch": "build-td-3676",
  "pr": 6969,
  "entered_at": "2026-12-25T15:22:27Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "567ffb74d3a867dee8e5d694f265eb9cb06eefbc",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "567ffb74d3a867dee8e5d694f265eb9cb06eefbc",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T15:22:27Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 567ffb74d. Nothing blocks. The host-agent part (rpc_repo_size, modes.HOME_READS and FORWARDED) is read-only, runs off the event loop, and is forwarded from a node as its sibling reads are; design, controls row and history match the code. The new tests, test_ui_repo_page.py and test_modes.py pass at this head (47 passed), and the three screenshots match the UI check. I checked the Review stage's three findings against the code and they stand, all minor; I add none. 1. minor: with origin unreadable no tip is held (stagerecord._held_tip), so each Repo page load can wait the 2 s of SIZE_READ_WAIT (src/shiftlead/ui/app.py), and design \u00a74.5 \"The budget\" still says a first byte under 500 ms with no exception named. 2. minor: no test holds the 2 s bound or a refused repo_size call on the page route. 3. minor: no test holds the swap of the line on the page's re-read (AO.repo reread, app.js). Not a finding: the pull request conflicts with main in one place, src/shiftlead/ui/static/app.css, beside TD-3634's #repoabout rules; keeping both sides resolves it.",
+   "by": "ao-shiftlead-protected-read-td-3676",
+   "to": "merge",
+   "head": "567ffb74d3a867dee8e5d694f265eb9cb06eefbc",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3676",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T15:23:22Z",
+    "ended": "2026-12-25T15:25:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 402269,
+      "cache_write": 85087,
+      "input": 12,
+      "output": 3481,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8308
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T15:25:39Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3676": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "567ffb74d3a867dee8e5d694f265eb9cb06eefbc",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
