@@ -3,20 +3,70 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3650",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td-3650-check-2",
+ "pr": 6926,
  "entered_at": "2026-12-25T08:31:02Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No Grok session has run on the live copy, and an unattended session may not start one. The check waits on decision (paul), asked by mail and on the board; #6926 is ledger and board only, fact-checked, precheck green.",
+   "by": "ao-shiftlead-build-td-3650",
+   "to": "merge",
+   "head": "d19f886c0c815c5c454ecbee91625223f832d9eb",
+   "run": {
+    "session": "ao-shiftlead-build-td-3650",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T08:31:00Z",
+    "ended": "2026-12-25T08:43:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2373647,
+      "cache_write": 174642,
+      "input": 64,
+      "output": 23240,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1684
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 17919,
+      "cache_read": 2642698,
+      "cache_write": 179895,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1632
+      }
+     }
+    },
+    "asks": 1,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T08:43:40Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -34,5 +84,11 @@
    }
   }
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
+ "check_waits": 6926,
+ "merging": {
+  "head": "d19f886c0c815c5c454ecbee91625223f832d9eb",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
