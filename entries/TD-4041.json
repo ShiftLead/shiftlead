@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4041",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-4041",
+ "pr": 7001,
  "entered_at": "2026-12-25T21:24:51Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No audit record holds a code size yet, so the live page rightly draws no line; #7001 gates the check on the next code audit's record holding one (event size-record).",
+   "by": "ao-shiftlead-build-td-4041",
+   "to": "merge",
+   "head": "5592bc43ac86cd5d2358d508f302584059e22706",
+   "run": {
+    "session": "ao-shiftlead-build-td-4041",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:24:48Z",
+    "ended": "2026-12-25T21:34:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2275422,
+      "cache_write": 146625,
+      "input": 70,
+      "output": 17399,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9882
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:34:28Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-4041": {}
  },
- "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+ "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
+ "check_waits": 7001,
+ "merging": {
+  "head": "5592bc43ac86cd5d2358d508f302584059e22706",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
