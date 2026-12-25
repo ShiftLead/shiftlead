@@ -380,6 +380,8 @@ def write(
             out["full_log"] = log
         if isinstance(left := kept.get("left_behind"), dict):  # and the left-behind spell (TD-2137)
             out["left_behind"] = left
+        if isinstance(unfit := kept.get("unfit"), dict):  # and the saves that did not fit (TD-3856)
+            out["unfit"] = unfit
         if seat_spells is None and isinstance(kept.get("seats_over"), dict):
             seat_spells = kept["seats_over"]  # and each seat's spell (TD-2133), written by the hourly pass alone
         if seat_spells:
@@ -456,6 +458,25 @@ def full_spells(old: dict[str, Any], answers: dict[str, Any], now: str) -> dict[
         if full:
             out[str(host)] = [v for v in full if isinstance(v, dict)]
     return out
+
+
+def unfit_state(home: str | Path) -> dict[str, dict[str, Any]]:
+    """The git-work saves that did not end in a removal (§4.6 *A save that did not fit is remembered*, TD-3856), by
+    directory: `{why, at, cut}`, with `file` and `state` where saved and not removed, an odd entry dropped."""
+    got = _load(Path(home) / FILE).get("unfit")
+    if not isinstance(got, dict):
+        return {}
+    return {str(k): v for k, v in got.items() if isinstance(v, dict) and isinstance(v.get("at"), int | float)}
+
+
+def set_unfit(home: str | Path, host: str, unfit: dict[str, dict[str, Any]]) -> None:
+    """Write the saves that did not finish into `disk.json`, leaving the rest of the file as it stands."""
+    path = Path(home) / FILE
+    with _WRITE:
+        got = _load(path)
+        got.pop("unfit", None)
+        out = {"host": host, **got, **({"unfit": unfit} if unfit else {})}
+        _atomic_write(path, json.dumps(out, indent=1) + "\n")
 
 
 def memory_state(home: str | Path) -> dict[str, dict[str, Any]]:
