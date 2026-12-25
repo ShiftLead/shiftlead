@@ -347,8 +347,8 @@ class IntakeMixin:
             raise RpcError("it is not sorted yet: Fix it takes a place alone (design §4.9f *The intake*)")
         if not (where or whose or said):
             raise RpcError("nothing to change: name a place, or say what to change")
-        if p["state"] == "rereading" and said:
-            raise RpcError("it is being read again: change its place, or wait")
+        if p["state"] == "rereading" and (whose or said or not where):
+            raise RpcError("it is being read again: Fix it takes a place alone (design §4.9f *Entries to review*)")
         if p["state"] == "whole":
             intake.settle(note)
         if where:
@@ -466,7 +466,8 @@ class IntakeMixin:
                     await asyncio.to_thread(agent_common.claim_draft, folder, by, datetime.now(UTC))
             return found
         repo = p["place"]
-        team = note.get("team") or ""
+        # a team is picked at the Add for the repo named there: a part whose place has since changed takes none
+        team = (note.get("team") or "") if repo == note.get("place") else ""
         text = p["words"]
         if p.get("still_open"):
             text = f"{text}\n\nStill open, to decide later: {p['still_open']}"
@@ -522,8 +523,11 @@ class IntakeMixin:
             "title": p["title"],
         }
 
-    async def _intake_startable(self, part: str) -> None:
-        """Refused before a create is made on a part that cannot be given to a session."""
+    async def _intake_startable(self, part: str, later: bool) -> None:
+        """Refused before a create is made on a part that cannot be given to a session, or one that would start
+        `later` (`start_at`, `held`)."""
+        if later:
+            raise RpcError("an entry's session is started now: not beside start_at or held (design §4.9f)")
         _, p = await self._intake_read(part)
         if p["state"] in intake.DONE or p["state"] == "sending":
             raise RpcError(f"that entry is {p['state']}: a session is started on one that waits")

@@ -758,7 +758,7 @@ class ServeMixin:
         part = str(params.pop("intake_part"))
         draft = str(params.pop("draft", "") or "")
         agent_common.person_only(caller, "start on an entry", "§4.9f *The intake*", self._graph())
-        await self._intake_startable(part)
+        await self._intake_startable(part, bool(params.get("start_at") or params.get("held")))
         folder = await asyncio.to_thread(agent_common.draft_folder, draft, "create") if draft else None
         got = await self._route_act("create", params, caller, target)
         sid = naming.qualify(naming.split_address(str(got["id"]))[0] + f"@{target}", local=self.host)

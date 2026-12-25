@@ -2436,9 +2436,7 @@ class HostAgent(
             raise RpcError("seat is {trigger, after?}: the trigger its team definition gives it (design §4.9b)")
         if intake_part:
             agent_common.person_only(caller, "start on an entry", "§4.9f *The intake*", self._graph())
-            if starts or held:
-                raise RpcError("an entry's session is started now: not beside start_at or held (design §4.9f)")
-            await self._intake_startable(intake_part)
+            await self._intake_startable(intake_part, bool(starts or held))
         draft_dir: Path | None = None
         if draft:
             agent_common.person_only(caller, "claim a draft", "§4.4 *The Add entry form's draft*", self._graph())

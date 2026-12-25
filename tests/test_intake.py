@@ -617,6 +617,56 @@ async def test_a_node_sessions_draft_is_claimed_at_the_home(agent, tmp_path, mon
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("later", [{"start_at": "2027-01-01T00:00:00Z"}, {"held": True}])
+async def test_a_node_create_on_a_part_is_not_started_later(agent, tmp_path, monkeypatch, later):
+    _registry(tmp_path, "shop")
+    await park_ticks(agent)
+    sent: list[dict] = []
+
+    async def route(name, params, caller, target):
+        sent.append(dict(params))
+        return {"id": "ao-w"}
+
+    monkeypatch.setattr(agent, "_route_act", route)
+    monkeypatch.setattr(agent, "_act_host", lambda name, params: "far" if name == "create" else None)
+    async with LocalClient() as c:
+        pid = f"{(await c.call('intake_add', words='later'))['id']}.0"
+        with pytest.raises(AgentError, match="started now"):
+            await c.call("create", name="w", dir="/x", host="far", intake_part=pid, **later)
+        assert not sent and (await _part(c, pid))["state"] == "whole"
+
+
+@pytest.mark.integration
+async def test_a_team_picked_at_the_add_stays_with_its_repo(agent, tmp_path):
+    repos = _registry(tmp_path, "shop", "catalog")
+    await park_ticks(agent)
+    async with LocalClient() as c:
+        got = await c.call("intake_add", words="move me", place="shop", team="alpha")
+        assert not got["handed"], "shop has no techlead yet"
+        seat = await _techlead(agent, c, repos["catalog"], team="cat")
+        moved = await c.call("intake_act", part=got["part"], act="fix", place="catalog")
+        assert moved["sent"], moved
+        assert len(_asks(agent, seat)) == 1
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("change", [{"owner": "you"}, {"place": "shop", "owner": "you"}, {"words": "more"}])
+async def test_fix_it_on_a_part_read_again_takes_a_place_alone(agent, tmp_path, change):
+    repos = _registry(tmp_path, "shop")
+    await park_ticks(agent)
+    async with LocalClient() as c:
+        seat = await _techlead(agent, c, repos["shop"])
+        nid = "n-00000009"
+        _seed(nid, _p(nid, 1, "a", place="shop"))
+        pid = f"{nid}.1"
+        assert (await c.call("intake_act", part=pid, act="fix", words="on a phone"))["state"] == "rereading"
+        with pytest.raises(AgentError, match="takes a place alone"):
+            await c.call("intake_act", part=pid, act="fix", **change)
+        assert (await _part(c, pid))["state"] == "rereading" and not _asks(agent, seat)
+        assert (await c.call("intake_act", part=pid, act="fix", place="shop"))["sent"]
+
+
+@pytest.mark.integration
 async def test_a_note_and_its_folder_go_after_14_days(agent, tmp_path):
     _registry(tmp_path, "shop")
     await park_ticks(agent)
