@@ -184,11 +184,12 @@ PRESSES = (
     + r"""
   const inSentence = (e) => {  // a link in a run of words, which keeps its line; in the settings area none is
     if (e.tagName !== 'A' || e.closest('.setarea') || getComputedStyle(e).display !== 'inline') return false;
-    const walk = document.createTreeWalker(blockOf(e), NodeFilter.SHOW_TEXT);
+    const block = blockOf(e), walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     let s = '';
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      const p = n.parentElement;
-      if (!p.closest(SEL) && blockOf(p) === blockOf(e) && p.checkVisibility()) s += ' ' + n.data;
+      const p = n.parentElement, c = p.closest(SEL);
+      // a control's own words are not the sentence's; a row that takes focus and holds the block is no such control
+      if ((!c || c.contains(block)) && blockOf(p) === block && p.checkVisibility()) s += ' ' + n.data;
     }
     return (s.match(/\p{L}{2,}/gu) || []).length >= 3;
   };
