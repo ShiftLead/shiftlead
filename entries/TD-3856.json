@@ -2,17 +2,17 @@
  "id": "TD-3856",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3856",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3856",
  "pr": 6861,
- "entered_at": "2026-12-25T02:23:00Z",
+ "entered_at": "2026-12-25T02:28:05Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "951b1cd90ffabde3951c29178dfd530862ffd4ca",
+   "head": "6d50a2f9edeae1f5f97d70da1d51b0c4fb5b3c27",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T02:23:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6d50a2f9e. Four of the five earlier findings are fixed: tracking branch, shallow stores, the doubled work_keep_days, the history file. I also tried a detached worktree beside its main repo, a submodule, a merge conflict, odd file names, a --shared clone and a nested repo with no commit: all were saved and the directory removed. tests/test_kept_work.py, test_pressure_pass.py, test_history.py, test_scratch*.py, test_seat_copies.py and test_disk_sweep.py pass. The third earlier finding (saved but not removable) is not fixed as the design says. Three findings, one blocking. 1. build-changing: \u00a74.6 *Saved and not removed* is false for its own example, and its test does not show it, since the test replaces scratch._remove with a function that removes nothing. Two causes, to fix together. (a) With the real scratch._remove, shutil.rmtree unlinks the files directly under the directory, owner.json among them, before it goes into any subdirectory. Tried with a subdirectory whose file cannot be unlinked (os.unlink made to raise PermissionError there, as for another user's file), an ended named record and a clone: pass 0 says \"could not be removed\"; passes 1 to 3 say \"no owner\". scratch.sweep stops at the owner test and never queues the directory, so the removal is never tried again, `ao disk` gives the wrong why, and the mark in `unfit` is never used. The design says \"the pass only tries the removal\". Nothing is lost: the saved file stands. (b) Where owner.json does survive, a clone with a tracking branch is still saved again every pass. scratch.sweep calls git_work(path, weigh_tests=False) (src/sessionorc/scratch.py) with the trial merge on, and `git merge-tree --write-tree` writes or freshens objects in the store, so the state never equals the mark's. Tried with _remove raising, a named ended record, `checkout -b f origin/main`, one commit, a network remote: files after four passes 1, 2, 3, 4. The same clone with --no-track: 1, 1, 1, 1. I found no ordinary way to reach (b) today, because (a) hides it; fixing (a) alone would make it real, at up to 500 MB before packing each hour. Fix: keep owner.json until the rest is gone (or let a marked path through without it), and make the sweep's weigh write nothing (merges=False) for a directory it may queue. Test with a removal that fails part way through the real scratch._remove, and with a tracking branch. 2. minor: \u00a74.6 *How long* still says \"At the trial's size a month is about a gigabyte\". That is the old 43 MB trial. This pull request measures 329 MB, and its synopsis now says several gigabytes. 3. minor: an edit to a tracked file marked skip-worktree or assume-unchanged is not in `git status`, so it is removed unsaved when other work beside it has the directory saved (tried with skip-worktree). *What is lost* does not name it.",
+   "by": "ao-shiftlead-review-td-3856",
+   "to": "build",
+   "head": "6d50a2f9edeae1f5f97d70da1d51b0c4fb5b3c27",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3856",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T02:23:10Z",
+    "ended": "2026-12-25T02:28:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 843904,
+      "cache_write": 118124,
+      "input": 18,
+      "output": 16225,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4383
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 15411,
+      "cache_read": 1019832,
+      "cache_write": 126801,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5267
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:28:05Z"
   }
  ],
  "intent": null,
