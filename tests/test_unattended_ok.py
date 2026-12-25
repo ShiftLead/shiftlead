@@ -98,7 +98,9 @@ async def test_the_setting(agent, monkeypatch: pytest.MonkeyPatch) -> None:
     _stub(monkeypatch, gaps=LACKS_BOTH)
     async with LocalClient() as c:
         put = lambda **kw: c.call("set_settings", unattended_ok={"tool": "agentshell", **kw})  # noqa: E731
-        with pytest.raises(AgentError, match="now lacks usage and limited"):
+        with pytest.raises(
+            AgentError, match="changed since this page read it — reload: it now lacks usage and limited"
+        ):
             await put(lacks=["usage"])
         with pytest.raises(AgentError, match="has an adapter"):
             await c.call("set_settings", unattended_ok={"tool": "nothing", "lacks": ["usage"]})
@@ -539,3 +541,139 @@ async def test_ao_status_from_a_session_says_the_ok_only_while_it_is_needed(
         _ok("usage", "limited")
         assert "needs your OK" not in await status(who)
     await asyncio.to_thread(agent.tmux.kill_session, s.id)
+
+
+# -- the pages (TD-3613) --------------------------------------------------------------------------------------------
+
+_USAGE_WORDS = "Not run unattended: ShiftLead cannot read its usage, so nothing pauses it before its limit"
+
+
+@pytest.mark.parametrize(
+    "lacks, ok, words, wanted",
+    [
+        (["usage"], [], _USAGE_WORDS, True),
+        (
+            ["usage", "limited"],
+            [],
+            "Not run unattended: ShiftLead cannot read its usage or tell when it has met its limit, so nothing pauses "
+            "it and a session that has run out looks idle",
+            True,
+        ),
+        (
+            ["usage", "limited"],
+            ["usage"],  # the limit alone, the usage allowed earlier
+            "Not run unattended: ShiftLead cannot tell when it has met its limit, so a session that has run out looks "
+            "idle",
+            True,
+        ),
+        (["usage"], ["usage"], "Runs unattended without a usage reading · you allowed it 22 Dec", False),
+        (
+            ["usage", "limited"],
+            ["usage", "limited"],
+            "Runs unattended without a usage reading or a limit ShiftLead can read · you allowed it 22 Dec",
+            False,
+        ),
+    ],
+)
+def test_the_pages_line_in_each_case(lacks: list[str], ok: list[str], words: str, wanted: bool) -> None:
+    said = {
+        "lacks": {k: ["kmaster"] if k in lacks else [] for k in ("usage", "limited")},
+        "ok": dict.fromkeys(ok, "2026-12-22"),
+    }
+    got = unattended.page_line(said, "kmaster")
+    assert got == {"text": words, "wanted": wanted, "lacks": lacks, "hover": ""}  # Allow sends all it lacks
+
+
+def test_no_line_for_a_tool_that_lacks_nothing_and_a_nodes_lack_names_the_node() -> None:
+    assert unattended.page_line({"lacks": {"usage": [], "limited": []}, "ok": {}}, "kmaster") is None
+    assert unattended.page_line(None, "kmaster") is None
+    got = unattended.page_line({"lacks": {"usage": ["laptop"], "limited": []}, "ok": {}}, "kmaster")
+    assert got and got["wanted"] and got["text"].startswith("Not run unattended on laptop: ")
+    assert got["hover"] == "updating ShiftLead on laptop may end the need"
+
+
+def _tools_read(host: str, lacks: list[str], ok: dict | None = None, at: str = "kmaster") -> dict:
+    said = {"lacks": {k: [at] if k in lacks else [] for k in ("usage", "limited")}, "ok": ok or {}}
+    card = {"adapter": "gemini", "label": "Gemini", "installed": True, "supported": True, "version": "1.0",
+            "binary": "/bin/gemini", "found": [], "accounts": [], "logins": [], "unattended": said}  # fmt: skip
+    return {"host": host, "switched": False, "tools": [card], "not_ready": []}
+
+
+@pytest.mark.parametrize("node_only", [False, True])
+def test_the_tools_page_draws_one_line_for_a_tool_on_the_home_and_a_node(monkeypatch, node_only: bool) -> None:
+    from fastapi.testclient import TestClient
+
+    from sessionorc import hosts
+    from shiftlead.ui import app as app_mod
+
+    at = "laptop" if node_only else "kmaster"
+    far = {**_tools_read("laptop", ["usage"], at=at), "link": {"up": True}, "passed_at": "2026-12-24T00:00:00Z"}
+    far["switched"] = True
+    calls = []
+
+    async def call(method, **params):
+        calls.append((method, params))
+        if method == "tools":
+            return far if params.get("host") else _tools_read("kmaster", ["usage"], at=at)
+        if method == "set_settings":
+            raise app_mod.HTTPException(409, "Gemini changed since this page read it — reload")
+        return {}
+
+    monkeypatch.setattr(app_mod, "agent_call", call)
+    monkeypatch.setattr(hosts, "nodes", lambda: {"laptop": {}})
+    monkeypatch.setattr(hosts, "is_node", lambda: False)
+    with TestClient(app_mod.create_app()) as c:
+        text = c.get("/tools").text
+        assert text.count('class="toolok wanted"') == 1 and text.count('id="unattended-gemini"') == 1
+        assert text.index('id="unattended-gemini"') < text.index('data-node="laptop"')  # the home's part first
+        assert ("on laptop: ShiftLead cannot read its usage" in text) is node_only
+        assert 'data-lacks="usage"' in text and ">Allow</button>" in text
+        r = c.post("/api/tools/unattended", json={"tool": "gemini", "lacks": ["usage"]})
+    assert ("set_settings", {"unattended_ok": {"tool": "gemini", "lacks": ["usage"]}}) in calls
+    assert r.status_code == 409 and "changed since this page read it" in r.json()["detail"]
+
+
+def test_the_needs_your_ok_line_is_on_a_running_or_exited_unattended_record_alone(monkeypatch) -> None:
+
+    from shiftlead.ui import cards
+
+    rec = {"id": "ao-x-y", "name": "y", "adapter": "gemini", "host": "kmaster", "unattended": True}
+    words = "Gemini needs your OK to run unattended"
+    for state in ("working", "exited"):
+        got = cards.view({**rec, "state": state, "needs_ok": ["usage"]})
+        assert got["ok_line"]["text"] == words and "until you press Allow on Tools" in got["ok_line"]["full"]
+    # an interactive, a closed or an allowed record's view carries no `needs_ok` (the host agent's `_view`)
+    assert cards.view({**rec, "state": "working"})["ok_line"] is None
+    gone = cards.view({**rec, "state": "exited", "needs_ok": ["usage"], "adapter_missing": True})
+    assert gone["adapter_missing"] and gone["ok_line"] is None
+
+
+async def test_the_view_says_it_only_where_wanted(agent, tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = await _idle_member(agent, tmp_path, "t")
+    s.tool_lacks, s.unattended = ["usage"], True
+    for state in ("idle", "exited"):
+        s.state = state
+        assert agent._view(s)["needs_ok"] == ["usage"]
+    s.state = "closed"
+    assert "needs_ok" not in agent._view(s)
+    s.state, s.unattended = "idle", False
+    assert "needs_ok" not in agent._view(s)
+    s.unattended = True
+    _ok("usage")
+    assert "needs_ok" not in agent._view(s)
+
+
+def test_the_cure_links_to_the_tools_line_and_the_inbox_rows_have_words() -> None:
+    from datetime import UTC, datetime
+
+    from shiftlead.ui import inbox
+    from shiftlead.ui.common import templates
+
+    cure_t = templates.get_template("cure.html").module
+    found = teamstore.login_rows(_read("kmaster", {}), {})
+    got = cure.read(["gemini:g"], "pro", teamstore.HostLogins("kmaster", found, {"host": "kmaster"}), node=False)
+    assert 'href="/tools#unattended-gemini"' in str(cure_t.cure(got, "#teamadd"))
+    held = {"why": "ok", "adapter": "gemini", "host": "kmaster"}
+    assert inbox.work_held(held, datetime.now(UTC)) == "Gemini needs your OK on Tools"
+    said = inbox._stuck_team_words({"team": "night", "held": held}, datetime.now(UTC))
+    assert said == "night waits for your OK for Gemini on Tools"

@@ -99,6 +99,13 @@
   <section class="toolsec" data-adapter="{{ c.adapter }}">
     <div class="toolhead"><span class="h2 toolname">{{ c.label }}</span><span class="mono note toolver" title="{{ c.version or '' }} · {{ c.binary }}">{{ c.short or "version not read" }}</span>
       {%- if c.tree %}<span class="grow"></span><button class="btn sm link tooladd" type="button"{{ help_attr('tools-add-login') }} aria-expanded="false">+ Add login</button>{% endif %}</div>
+    {#- what the tool lacks for unattended work (§4.2b *The page*, §4.5a **Allow**, **Withdraw**; TD-3613): once per tool -#}
+    {%- if c.ok_line %}
+    <div class="toolok{% if c.ok_line.wanted %} wanted{% endif %}" id="unattended-{{ c.adapter }}" data-tool="{{ c.adapter }}">
+      {%- if c.ok_line.wanted %}<span class="toolokdot" aria-hidden="true"></span>{% endif %}<span class="note tooloktext"{% if c.ok_line.hover %} title="{{ c.ok_line.hover }}"{% endif %}>{{ c.ok_line.text }}</span> <span class="note" aria-hidden="true">·</span>
+      <button class="btn sm link toolokpress" type="button"{{ help_attr('tools-allow' if c.ok_line.wanted else 'tools-withdraw') }} data-lacks="{{ c.ok_line.lacks | join(',') if c.ok_line.wanted }}"{% if agent_down %} disabled{% endif %}>{{ "Allow" if c.ok_line.wanted else "Withdraw" }}</button>
+      <div class="note warn toolokwhy" role="alert" hidden></div></div>
+    {%- endif %}
     {% if c.tree %}
     <form class="tooladdform toolpanel" data-tool="{{ c.adapter }}" hidden>
       <div class="toolpaneltitle">Add a {{ c.label }} login{% if node %} on <span class="mono">{{ node }}</span>{% endif %}</div>

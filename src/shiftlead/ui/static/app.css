@@ -543,6 +543,8 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .sc-slot > .caption { height: calc(var(--lh) * 1em); } .sc-slot > .caption.ready { color: var(--fg); }
 /* the adapter line takes an empty caption's room, so the slot above it keeps its two lines (§4.5a, TD-3443) */
 .sc-slot:has(> .no-adapter) > .caption:empty { display: none; }
+/* with a caption to keep as well, the status gives the line its second one, never half of it (TD-3613) */
+.sc-slot:has(> .no-adapter):has(> .caption:not(:empty)) > .status { height: 1.55em; -webkit-line-clamp: 1; }
 /* the foot (TD-095, second pass): the next act outlined at normal strength, the rest plain links at
    normal strength — never the dimmed grey a disabled control wears — and Allow the one filled button */
 .sc-foot .btn.next { background-color: transparent; color: var(--fg); border-color: var(--muted); }
@@ -1308,6 +1310,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .toolspage .toolstate.state-not_signed_in::before, .toolspage .toolstate.state-sign_in_again::before,
 .toolspage .toolstate.state-name_account::before { color: var(--needs); }  /* amber: it needs the person */
 .toolspage .toolwarn { color: var(--warn-fg); }
+/* what a tool lacks for unattended work (§4.2b *The page*, TD-3613): one line under the heading, muted once allowed,
+   the amber dot while it is not */
+.toolspage .toolok { padding: 0 2px; overflow-wrap: anywhere; }
+.toolspage .toolok.wanted .tooloktext { color: var(--fg); }
+.toolspage .toolokdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--needs); margin-right: 8px; }
+.toolspage .toolokpress { vertical-align: baseline; }
 /* ✎ and ⋯: borderless glyphs, muted at rest and --fg on the row's hover or focus */
 .setarea .toolspage :is(.toolpen, .tooldots).btn { color: var(--muted); background: transparent; border-color: transparent; padding: 0 4px; }
 .toolspage .toolpen { margin-left: 2px; }

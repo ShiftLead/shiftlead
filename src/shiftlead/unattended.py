@@ -1,6 +1,6 @@
 """The words for a tool that needs the person's OK before it runs unattended (design §4.2b *The page*, *what it lacks
-for unattended work*; §4.3 *Unattended work needs a usage reading and a limit*; TD-3522): the line `ao tools` prints
-under a tool's heading, and what `ao tools allow` says."""
+for unattended work*; §4.3 *Unattended work needs a usage reading and a limit*; TD-3522): the line `ao tools` and the
+Tools page draw under a tool's heading, what `ao tools allow` says, and a card's **needs your OK** line."""
 
 from __future__ import annotations
 
@@ -50,16 +50,15 @@ def day(word: str) -> str:
     return f"{d.day} {d:%b}"
 
 
-def line(said: Mapping[str, Any] | None, home: str, tool: str) -> str:
-    """The Tools page's line for a tool, "" for one that lacks nothing."""
-    if not said or not (lacked := missing(said)):
-        return ""
+def _page(said: Mapping[str, Any], home: str) -> tuple[str, bool, list[str]]:
+    """A tool's line's words, whether something it lacks is not allowed, and the hosts it names where the home's own
+    adapter lacks none of it; `said` lacks something."""
+    lacked = missing(said)
     want = not_allowed(said)
-    keys = want or lacked
-    at = nodes_only(said, keys, home)
+    at = nodes_only(said, want or lacked, home)
     where = f" on {' and '.join(at)}" if at else ""
     if want:
-        return f"Not run unattended{where}: {_COSTS[tuple(keys)]} · `ao tools allow {tool}`"
+        return f"Not run unattended{where}: {_COSTS[tuple(want)]}", True, at
     ok = said.get("ok") or {}
     without = (
         "a usage reading"
@@ -69,7 +68,37 @@ def line(said: Mapping[str, Any] | None, home: str, tool: str) -> str:
         else "a usage reading or a limit ShiftLead can read"
     )
     when = day(max(str(ok[k]) for k in lacked))
-    return f"Runs unattended{where} without {without} · you allowed it {when} · `ao tools disallow {tool}`"
+    return f"Runs unattended{where} without {without} · you allowed it {when}", False, at
+
+
+def line(said: Mapping[str, Any] | None, home: str, tool: str) -> str:
+    """`ao tools`' line for a tool, "" for one that lacks nothing."""
+    if not said or not missing(said):
+        return ""
+    words, wanted, _ = _page(said, home)
+    return f"{words} · `ao tools {'allow' if wanted else 'disallow'} {tool}`"
+
+
+def page_line(said: Mapping[str, Any] | None, home: str) -> dict[str, Any] | None:
+    """The Tools page's line for a tool (§4.5a **Allow**, **Withdraw**), None for one that lacks nothing: its words,
+    `wanted` while something is not allowed (the press is then **Allow**, else **Withdraw**), `lacks` what **Allow**
+    sends, all the tool lacks, and `hover` where only a node lacks it."""
+    if not said or not (lacked := missing(said)):
+        return None
+    words, wanted, at = _page(said, home)
+    hover = f"updating ShiftLead on {' and '.join(at)} may end the need" if at else ""
+    return {"text": words, "wanted": wanted, "lacks": lacked, "hover": hover}
+
+
+def card_line(rec: Mapping[str, Any]) -> dict[str, str] | None:
+    """The card's and the Focus header's **needs your OK** line (§4.5a), None where the record's view says nothing is
+    wanted: the same words as `ao status`, without the verb, and what follows on hover."""
+    if not rec.get("needs_ok"):
+        return None
+    label = adapters.tool_label(str(rec.get("adapter") or ""))
+    text = f"{label} needs your OK to run unattended"
+    after = "a session still running is left alone, and none is started or restarted until you press Allow on Tools"
+    return {"text": text, "full": f"{text}: {after} (design §4.3)"}
 
 
 def allowed_words(said: Mapping[str, Any], home: str, tool: str) -> str:

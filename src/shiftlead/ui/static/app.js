@@ -9237,6 +9237,18 @@
       catch (e) { say(e.message, check); }
       check.disabled = false; check.textContent = "Check again";
     }));
+    // what a tool lacks for unattended work (§4.5a **Allow**, **Withdraw**, TD-3613): Allow sends all the tool lacks
+    // as the page read it, Withdraw none; neither asks twice, and a refusal is said under the line
+    $$(".toolokpress", page).forEach((b) => b.addEventListener("click", async () => {
+      const row = b.closest(".toolok"), why = $(".toolokwhy", row);
+      b.disabled = true; why.hidden = true;
+      try {
+        await post("/api/tools/unattended", { tool: row.dataset.tool, lacks: b.dataset.lacks ? b.dataset.lacks.split(",") : [] });
+        if (await AO.drawAgain(b, null)) return;
+        why.textContent = AGAIN;
+      } catch (e) { why.textContent = e.message; }
+      why.hidden = false; b.disabled = false;
+    }));
     $$(".toolinstall", page).forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { const s = await post("/api/tools/install", { tool: b.dataset.tool }); location.href = "/focus/" + encodeURIComponent(s.id); }
@@ -13990,6 +14002,12 @@
         na.classList.toggle("hidden", !v.adapter_missing);
         na.title = (v.adapter_missing && v.adapter_missing.full) || "";
         na.textContent = (v.adapter_missing && v.adapter_missing.text) || "";
+      }
+      const ok = $("#fneedsok");  // …and its tool's OK for unattended work (§4.3, TD-3613)
+      if (ok) {
+        ok.classList.toggle("hidden", !v.ok_line);
+        ok.title = (v.ok_line && v.ok_line.full) || "";
+        ok.textContent = (v.ok_line && v.ok_line.text) || "";
       }
       const susp = $("#fsuspended");
       if (susp) {
