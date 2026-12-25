@@ -84,6 +84,14 @@
 {%- if t %}<div class="subj">{{ t }}</div>{% endif %}
 {%- endmacro %}
 
+{#- §4.5a **subject** (TD-4042, TD-4043): a message's subject line and first paragraph, `lead` — one that is its
+    own subject draws the paragraph alone, bold, as its headline. The row and the message page's thread both -#}
+{% macro said_once(e, lead) -%}
+{%- set once = subject_is_lead(e) %}
+{%- if not once %}{{ subj(e) }}{% endif %}
+<div class="body md{% if once %} headline{% endif %}">{{ lead }}</div>
+{%- endmacro %}
+
 {# design §4.5 *Page loads* (*A row's folded details on a Queue card*, TD-891): a fold's body, one macro the
    row and `GET /api/fold` both draw — a message's `rest`, a board line's rest and detail block, a ledger
    row's detail. On a Queue card a fold drawn closed is sent as its summary alone (`data-lazy`), its body
@@ -158,14 +166,13 @@
 {%- endif %}
 {%- elif passed_question(e) %}
 {#- §4.5a *Inbox row: passed up* (TD-1847): led by the first paragraph of the passer's question, and under
-    *details* its context, the *recommends* line, then the asker's text labelled *from <asker>* -#}
-{{ subj(e) }}
-<div class="body md">{{ shaped(passed_question(e), origin, e.text_repo).lead }}</div>
+    *details* its context, the *recommends* line, then the asker's text labelled *from <asker>*. That paragraph
+    is the row's heading, so no subject line is drawn above it (TD-4035) -#}
+<div class="body md headline">{{ shaped(passed_question(e), origin, passed_repo(e)).lead }}</div>
 {{ fold(e.id, fold_open, 'mail', e, card_shape(e, origin, False, e.text_repo).context) }}
 {%- else %}
-{{ subj(e) }}
 {%- set s = shaped(e.text, origin, e.text_repo) %}
-<div class="body md">{{ s.lead }}</div>
+{{ said_once(e, s.lead) }}
 {%- if s.rest %}
 {{ fold(e.id, fold_open, 'mail', e, s.rest) }}
 {%- endif %}

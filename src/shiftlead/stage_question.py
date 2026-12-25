@@ -17,7 +17,7 @@ import yaml
 from sessionorc import board, ledgerboard
 from sessionorc.mail import ANSWER_CAP, ANSWER_LINE_CAP, CONSEQUENCE_SEP, PERSON_ACTORS
 from shiftlead import flow3
-from shiftlead.stagerecord import WAIT, closing_words, round_name, round_rows, stage_words
+from shiftlead.stagerecord import WAIT, closing_words, round_name, round_rows, stage_words, with_closing
 
 QUESTION_CAP = 16 * 1024  # bytes of the file
 ANSWERS_MIN, ANSWERS_MAX = 2, 4
@@ -58,6 +58,13 @@ class Choice:
     rounds: tuple[tuple[str, str], ...] = ()
     flow: Mapping[str, Any] = field(default_factory=dict)
     pr: int | None = None
+    aside: frozenset[str] = frozenset()  # the stages a move to which sets the pull request aside
+
+    def closes(self, move: str) -> bool:
+        """Whether an answer making `move` closes the open pull request."""
+        if not self.pr:
+            return False
+        return move == ARCHIVE or move in self.aside or (move == CARRY and self.stopped in self.aside)
 
     @property
     def moves(self) -> tuple[str, ...]:
@@ -82,6 +89,7 @@ def choice(
     where: Mapping[str, Any],
     blocked: Mapping[str, Any] | None,
     flow: Mapping[str, Any],
+    aside: frozenset[str] = frozenset(),
 ) -> Choice:
     """The choice the end `outcome` of the stage `key` leaves, `record`'s history holding that end's own row. `flow` is
     the flow's own answers for it, offered nowhere at a limit or the cap."""
@@ -109,15 +117,19 @@ def choice(
         rounds=tuple((round_name(r), " ".join(str(r.get("reason") or "").split())) for r in round_rows(record)),
         flow={} if blocked else dict(flow),
         pr=int(pr) if pr else None,
+        aside=aside,
     )
 
 
 def _moves_told(c: Choice) -> list[str]:
     out = []
-    if c.stopped:
-        out.append(f"- `{CARRY}`: the move that was stopped, to the stage {c.stopped}, its count started again")
-    out += [f"- `{k}`: the entry goes to that stage" for k in c.stages]
     closes = f", and its open pull request #{c.pr} is closed too, which the home adds to the answer" if c.pr else ""
+    if c.stopped:
+        out.append(
+            f"- `{CARRY}`: the move that was stopped, to the stage {c.stopped}, its count started again"
+            f"{closes if c.closes(CARRY) else ''}"
+        )
+    out += [f"- `{k}`: the entry goes to that stage{closes if c.closes(k) else ''}" for k in c.stages]
     out.append(f"- `{ARCHIVE}`: the work is dropped: the home archives the entry{closes}")
     out.append(f"- `{NOT_YET}`: nobody works on it and they are asked again in 30 days; its label is *Not yet*")
     return out
@@ -264,7 +276,7 @@ def read(text: str, c: Choice) -> tuple[Question | None, list[str]]:
             bad.append(f"answer {i} holds a `|`, which parts one answer from the next: use other words")
         if move and move not in c.moves:
             bad.append(f"answer {i}'s move, `{move[:40]}`, is not open here: {', '.join(c.moves)}")
-        added = closing_words(leads) if move == ARCHIVE and c.pr else leads
+        added = closing_words(leads) if c.closes(move) else leads
         line = f"{label}{CONSEQUENCE_SEP}{added}"
         size = len(line) + (len(board.DEFAULT_MARK) if i - 1 == pick else 0)
         if size > ANSWER_LINE_CAP:
@@ -304,7 +316,7 @@ def read(text: str, c: Choice) -> tuple[Question | None, list[str]]:
     if bad:
         return None, bad
 
-    answers.update(flow)
+    answers.update(with_closing(flow, c.pr, aside=c.aside))
     parts = {
         "about": about,
         "rounds": [f"{name}: {said}" for (name, _), said in zip(c.rounds, rounds, strict=True)],

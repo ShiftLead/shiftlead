@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import re
 import secrets
 import stat
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -545,12 +546,44 @@ def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Pa
     return n > 0 or not against
 
 
+def unread_git(d: Path) -> bool:
+    """Whether git could not read part of a clone's or a bare repo's own git directory (§4.6 *A repo git reads in
+    part*): an entry this process may not read, or a ref git skips as broken. Git skips such a ref, or a stash's
+    reflog, and exits 0, so no exit code tells."""
+    from sessionorc import gitinfo
+
+    git_dir = d / ".git" if os.path.isdir(d / ".git") else d
+    todo = [git_dir]
+    try:
+        while todo:
+            with os.scandir(todo.pop()) as it:
+                for e in it:
+                    if e.is_symlink():
+                        continue
+                    if e.is_dir(follow_symlinks=False):
+                        todo.append(Path(e.path))  # one that cannot be listed raises as it is walked
+                    elif not os.access(e.path, os.R_OK):
+                        return True
+        cp = subprocess.run(
+            [*gitinfo.GIT, "-C", str(d), "for-each-ref", "--format=%(refname)"],
+            capture_output=True,
+            timeout=GIT_STEP,
+            env={**gitinfo.read_only_env(), "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return cp.returncode != 0 or b"ignoring broken ref" in cp.stderr
+
+
 def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
     """Whether one store under scratch holds git work (§4.6): a clone over every local branch and its stash, a
     worktree over its own checked-out branch or detached `HEAD`; a work tree with modified or untracked files; or
-    a read that failed. `merges` false writes nothing in the store (`gitinfo._not_in_upstream`)."""
+    a read that failed, or a clone git reads in part (`unread_git`). `merges` false writes nothing in the store
+    (`gitinfo._not_in_upstream`)."""
     from sessionorc import gitinfo
 
+    if kind == "clone" and unread_git(d):
+        return True
     root = _repo_root(d)
     bare = gitinfo._git(d, "rev-parse", "--is-bare-repository", timeout=GIT_STEP)
     if bare is None:
@@ -588,6 +621,56 @@ def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
         if _branch_holds(d, ref, branch, upstream, root, merges):
             return True
     return False
+
+
+OPEN_BITS = stat.S_IRUSR | stat.S_IXUSR  # what listing a folder and reading in it takes
+
+
+def _shut(st: os.stat_result) -> bool:
+    """A folder of this uid lacking the owner's read or search bit."""
+    return stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() and st.st_mode & OPEN_BITS != OPEN_BITS
+
+
+def _give(d: str | Path, st: os.stat_result, given: list[tuple[str, int]]) -> None:
+    """Give a shut folder its read and search bits, noting in `given` the mode `_put_back` returns it to."""
+    if _shut(st):
+        mode = stat.S_IMODE(st.st_mode)
+        os.chmod(d, mode | OPEN_BITS)
+        given.append((str(d), mode))
+
+
+def _put_back(given: list[tuple[str, int]]) -> None:
+    for d, mode in reversed(given):  # a folder's own before its parent's
+        try:
+            os.chmod(d, mode)
+        except FileNotFoundError:  # removed
+            pass
+        except OSError as err:
+            logging.getLogger(__name__).warning("could not put back the mode of %s: %s", d, err)
+
+
+@contextlib.contextmanager
+def opened(path: str | Path) -> Iterator[None]:
+    """Give every folder of this uid under `path`, itself included, the owner's read and search bits where it lacks
+    them, and put each mode back on the way out (§4.6 *A folder that cannot be listed*, TD-3985). A folder that stays
+    unreadable, another uid's say, is left to the reader that needs it, which raises."""
+    given: list[tuple[str, int]] = []
+    todo = [str(path)]
+    try:
+        while todo:
+            d = todo.pop()
+            try:
+                st = os.lstat(d)
+                if not stat.S_ISDIR(st.st_mode):
+                    continue
+                _give(d, st, given)
+                with os.scandir(d) as it:
+                    todo += [e.path for e in it if e.is_dir(follow_symlinks=False)]
+            except OSError:
+                continue
+        yield
+    finally:
+        _put_back(given)
 
 
 def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = None, merges: bool = True) -> bool:
@@ -678,12 +761,19 @@ def _remove(path: Path, floor: Path | None = None) -> None:
     def again(fn, p, exc):
         if isinstance(exc, FileNotFoundError):  # the other remover took it (§4.6 *The pressure pass*)
             return
+        lists = fn in (os.open, os.scandir)  # calling either again would remove nothing
+        shut = lists and not os.access(p, os.R_OK | os.X_OK)  # read before the bits are given
         with contextlib.suppress(OSError):
             if floor is None or os.path.abspath(p) != os.path.abspath(floor):
                 os.chmod(os.path.dirname(p), 0o700)
             if not os.path.islink(p) and os.path.isdir(p):
                 os.chmod(p, 0o700)
-        fn(p)
+        if not lists:
+            fn(p)
+            return
+        if not shut or not os.access(p, os.R_OK | os.X_OK):
+            raise exc
+        shutil.rmtree(p, onexc=again)  # a folder that could not be listed, now it can
 
     if not os.path.islink(path) and os.path.lexists(path / OWNER):
         try:
@@ -800,52 +890,52 @@ def sweep(
                 rid = None
             if tally is not None:
                 tally.list(path)
-            if rid is not None:
-                if ended is None or now_s - ended < keep_hours * 3600:
-                    if ended is None and str(path) not in scratches:  # a twin: no `keep_alive` walk sizes it
-                        if weigh is not None:
-                            weigh.measure(path, deadline=diskbook.deadline())
-                    else:
-                        _measure_once(weigh, path, ended is None)
-                    continue
-            elif now_s - _newest_write(path, now_s) < UNNAMED_AFTER_S:
-                _measure_once(weigh, path, False)
-                continue
-            if live_now(str(path)):
-                _keep(kept, weigh, path, "live record")
-                continue
-            if any(overlaps(path, t) for t in transcript_roots):
-                _keep(kept, weigh, path, "transcripts")
-                continue
-            # one saved and not removed is weighed writing nothing, so it still reads as it was left (TD-3856)
-            merges = saver is None or not saver.owes_removal(path)
-            if git_work(path, weigh_tests=False, merges=merges):
-                if saver is None:
-                    _keep(kept, weigh, path, GIT_WORK)
+            if rid is not None and (ended is None or now_s - ended < keep_hours * 3600):
+                if ended is None and str(path) not in scratches:  # a twin: no `keep_alive` walk sizes it
+                    if weigh is not None:
+                        weigh.measure(path, deadline=diskbook.deadline())
                 else:
-                    saver.add(path, rid or got.get("id") or "", ended, live_now, transcript_roots, tally)
+                    _measure_once(weigh, path, ended is None)
                 continue
-            mains = _worktree_mains(path)
-            if live_now(str(path)):  # read again just before the removal: the weigh can take a while
-                _keep(kept, weigh, path, "live record")
-                continue
-            size = None
-            if tally is not None:
-                size = tally.measure(path, deadline=diskbook.deadline())  # None past it: removed as last measured
-            if dry:
+            with contextlib.nullcontext() if dry else opened(path):
+                if rid is None and now_s - _newest_write(path, now_s) < UNNAMED_AFTER_S:
+                    _measure_once(weigh, path, False)
+                    continue
+                if live_now(str(path)):
+                    _keep(kept, weigh, path, "live record")
+                    continue
+                if any(overlaps(path, t) for t in transcript_roots):
+                    _keep(kept, weigh, path, "transcripts")
+                    continue
+                # one saved and not removed is weighed writing nothing, so it still reads as it was left (TD-3856)
+                merges = saver is None or not saver.owes_removal(path)
+                if git_work(path, weigh_tests=False, merges=merges):
+                    if saver is None:
+                        _keep(kept, weigh, path, GIT_WORK)
+                    else:
+                        saver.add(path, rid or got.get("id") or "", ended, live_now, transcript_roots, tally)
+                    continue
+                mains = _worktree_mains(path)
+                if live_now(str(path)):  # read again just before the removal: the weigh can take a while
+                    _keep(kept, weigh, path, "live record")
+                    continue
+                size = None
+                if tally is not None:
+                    size = tally.measure(path, deadline=diskbook.deadline())  # None past it: removed as last measured
+                if dry:
+                    if tally is not None:
+                        tally.gone(path, size)
+                    continue
+                try:
+                    _remove(path)
+                except OSError as err:  # tried again at the next pass
+                    log.warning("could not remove scratch %s: %s", path, err)
+                    _keep(kept, weigh, path, UNREMOVED)
+                    continue
                 if tally is not None:
                     tally.gone(path, size)
-                continue
-            try:
-                _remove(path)
-            except OSError as err:  # tried again at the next pass
-                log.warning("could not remove scratch %s: %s", path, err)
-                _keep(kept, weigh, path, UNREMOVED)
-                continue
-            if tally is not None:
-                tally.gone(path, size)
-            log.info("removed scratch %s (%s)", path, f"ended {rid}" if rid else "named by no live record")
-            prune_worktrees(mains)
+                log.info("removed scratch %s (%s)", path, f"ended {rid}" if rid else "named by no live record")
+                prune_worktrees(mains)
         except OSError as err:
             log.warning("could not weigh or remove scratch %s: %s", path, err)
     return kept
@@ -892,6 +982,7 @@ _PYTEST_RUN = re.compile(r"pytest-\d+")
 TEST_KEEP_S = 7200  # a live seat's ended test run stays readable this long (§4.6 *A live seat's rebuildable copies*)
 RELEASE_WALK_S = 60.0  # the bound on one candidate's walk: the hourly release's, and rule 1's on a test run (TD-3379)
 WALK_CUT = "walk cut short"
+UNREADABLE = "unreadable: "
 TEST_RUNS_DIR = ".shiftlead-test-runs"  # in a seat: one file per hand-run suite with its own `--basetemp`
 RUN_LIST_MAX = 4096  # bytes read of a list file or a mark; a longer one is not ours
 _RUN_FILE = re.compile(r"(\d+)-\d+")
@@ -952,9 +1043,10 @@ def _quiet_reading(
     changed: bool = False,
     walk_s: float | None = None,
     dirs_changed: bool = False,
+    give: bool = False,
 ) -> str:
     """`_quiet_walk`'s reading alone."""
-    return _quiet_walk(path, now, quiet_s, changed, walk_s, dirs_changed)[0]
+    return _quiet_walk(path, now, quiet_s, changed, walk_s, dirs_changed, give)[0]
 
 
 def _quiet_walk(
@@ -964,6 +1056,7 @@ def _quiet_walk(
     changed: bool = False,
     walk_s: float | None = None,
     dirs_changed: bool = False,
+    give: bool = False,
 ) -> tuple[str, str]:
     """A reading of `path`, and for `written` the entry that decided it, in words (`_decided`): `quiet` where nothing
     under `path` was written for `quiet_s`, each time read by `_written_at`; `cut` where the walk passed its bound
@@ -971,20 +1064,26 @@ def _quiet_walk(
     reads each entry's change time, which a copy or a move into the tree cannot set back (§4.6 *tool temp*);
     `dirs_changed` reads only each directory's (part 4 of *A live seat's rebuildable copies*), since a file's change
     time moves with its link count, which each `git clone` that hardlinks the same objects bumps in every earlier
-    clone (TD-2626)."""
+    clone (TD-2626). `give` opens each shut folder of this uid for the walk and puts its mode back after (§4.6 *A
+    folder that cannot be listed*, TD-3989); a shut folder's change time is never read, since that putting back moves
+    it."""
     cut = now - quiet_s
     limit = diskbook.deadline() if walk_s is None else time.monotonic() + walk_s
 
     def at(st: os.stat_result) -> float:
         written = _written_at(st.st_mtime, now)
-        if changed or (dirs_changed and stat.S_ISDIR(st.st_mode)):
+        if (changed or (dirs_changed and stat.S_ISDIR(st.st_mode))) and not _shut(st):
             return max(written, st.st_ctime)
         return written
 
     here = path  # the entry being read, named where it decides the reading
+    given: list[tuple[str, int]] = []
     try:
-        if (t := at(path.lstat())) > cut:
+        top = path.lstat()
+        if (t := at(top)) > cut:
             return "written", _decided(path, here, t)
+        if give:
+            _give(path, top, given)
         todo = [path]
         while todo:
             if time.monotonic() > limit:
@@ -992,14 +1091,19 @@ def _quiet_walk(
             here = todo.pop()
             for e in list(os.scandir(here)):
                 try:
-                    if (t := at(e.stat(follow_symlinks=False))) > cut:
+                    st = e.stat(follow_symlinks=False)
+                    if (t := at(st)) > cut:
                         return "written", _decided(path, Path(e.path), t)
                     if e.is_dir(follow_symlinks=False):
+                        if give:
+                            _give(e.path, st, given)
                         todo.append(Path(e.path))
                 except FileNotFoundError:
                     continue
     except OSError:
         return "written", _decided(path, here, None)
+    finally:
+        _put_back(given)
     return "quiet", ""
 
 
@@ -1008,7 +1112,7 @@ def _decided(root: Path, path: Path, at: float | None) -> str:
     test may name a file with bytes no terminal or JSON reader takes."""
     name = repr(os.path.relpath(path, root))
     if at is None:
-        return f"unreadable: {name}"
+        return f"{UNREADABLE}{name}"
     return f"written: {name} dated {datetime.fromtimestamp(at, UTC).strftime('%Y-%m-%dT%H:%M:%SZ')}"
 
 
@@ -1027,9 +1131,22 @@ def _past_keep(run: Path, now: float, keep_s: float) -> bool:
     return now - end > keep_s
 
 
-def _quiet(path: Path, now: float, quiet_s: float, changed: bool = False, walk_s: float | None = None) -> bool:
+def _quiet(
+    path: Path,
+    now: float,
+    quiet_s: float,
+    changed: bool = False,
+    walk_s: float | None = None,
+    give: bool = False,
+) -> bool:
     """Whether `_quiet_reading` reads `path` as quiet; a walk cut short is not."""
-    return _quiet_reading(path, now, quiet_s, changed, walk_s) == "quiet"
+    return _quiet_reading(path, now, quiet_s, changed, walk_s, give=give) == "quiet"
+
+
+def _size_opened(path: Path, dry: bool = False) -> int | None:
+    """`diskbook.size_of` with shut folders opened, unless a dry run; None past its bound."""
+    with contextlib.nullcontext() if dry else opened(path):
+        return diskbook.size_of(path, diskbook.deadline())
 
 
 def _seats(root: str | Path, home: str | Path) -> list[Path]:
@@ -1201,7 +1318,7 @@ def release(
             if any(overlaps(run, t) for t in transcript_roots):
                 continue
             walk_s = RELEASE_WALK_S if left is None else min(RELEASE_WALK_S, left)
-            reading, why = _quiet_walk(run, now_s, TEST_KEEP_S, walk_s=walk_s)
+            reading, why = _quiet_walk(run, now_s, TEST_KEEP_S, walk_s=walk_s, give=not dry)
             if reading == "cut":
                 why = WALK_CUT
             if reading == "cut" or (reading == "written" and _past_keep(run, now_s, TEST_KEEP_S)):
@@ -1210,7 +1327,7 @@ def release(
                     tally.keep(run, why)
             if reading != "quiet":
                 continue
-            size = diskbook.size_of(run, diskbook.deadline()) if tally is not None else None
+            size = _size_opened(run, dry) if tally is not None else None
             if dry:
                 if tally is not None:
                     tally.gone(run, size)
@@ -1444,24 +1561,30 @@ def held_paths(proc: str = "/proc") -> set[str] | None:
 
 
 def _copy_reading(
-    path: Path, now_s: float, quiet_s: float, walk_s: float | None, held: Callable[[], set[str] | None]
+    path: Path,
+    now_s: float,
+    quiet_s: float,
+    walk_s: float | None,
+    held: Callable[[], set[str] | None],
+    give: bool = True,
 ) -> str:
     """`take` where a copy may go; `written` where something under it was written within `quiet_s`, by modification
-    and directory change times; else why it is kept: the walk cut short, a process in it, `/proc` unreadable, git
-    work."""
-    reading = _quiet_reading(path, now_s, quiet_s, walk_s=walk_s, dirs_changed=True)
+    and directory change times; else why it is kept: the walk cut short, an entry that cannot be read (named), a
+    process in it, `/proc` unreadable, git work. `give`, false in a dry run, opens shut folders for what it reads."""
+    reading, why = _quiet_walk(path, now_s, quiet_s, walk_s=walk_s, dirs_changed=True, give=give)
     if reading == "cut":
         return WALK_CUT
     if reading != "quiet":
-        return "written"
+        return why if why.startswith(UNREADABLE) else "written"
     got = held()
     if got is None:
         return PROC_UNREAD
     real = os.path.realpath(path)
     if any(p == real or p.startswith(real + os.sep) for p in got):
         return IN_USE
-    if git_work(path, limit=time.monotonic() + (RELEASE_WALK_S if walk_s is None else walk_s)):
-        return GIT_WORK  # past its bound too: a read cut short holds the copy
+    with opened(path) if give else contextlib.nullcontext():
+        if git_work(path, limit=time.monotonic() + (RELEASE_WALK_S if walk_s is None else walk_s)):
+            return GIT_WORK  # past its bound too: a read cut short holds the copy
     return "take"
 
 
@@ -1477,7 +1600,8 @@ def _gone_to(copies: Path, name: str) -> Path:
 
 def _drop_copy(path: Path, copies: Path) -> None:
     """Rename a copy to a free `.gone-*`, remove it, then `git worktree prune` where it carried a worktree."""
-    mains = _worktree_mains(path)
+    with opened(path):
+        mains = _worktree_mains(path)
     gone = _gone_to(copies, path.name)
     os.rename(path, gone)
     try:
@@ -1553,7 +1677,7 @@ def release_copies(
             if any(overlaps(copy, t) for t in transcript_roots):
                 continue
             walk_s = RELEASE_WALK_S if left is None else min(RELEASE_WALK_S, left)
-            reading = _copy_reading(copy, now_s, COPY_KEEP_S, walk_s, held)
+            reading = _copy_reading(copy, now_s, COPY_KEEP_S, walk_s, held, give=not dry)
             if reading == "written":
                 continue
             if reading != "take":
@@ -1561,7 +1685,7 @@ def release_copies(
                 if tally is not None:
                     tally.keep(copy, reading)
                 continue
-            size = diskbook.size_of(copy, diskbook.deadline()) if tally is not None else None
+            size = _size_opened(copy, dry) if tally is not None else None
             if not dry:
                 try:
                     _drop_copy(copy, copies)
@@ -1611,7 +1735,7 @@ def reclaim(
         if any(overlaps(path, t) for t in transcript_roots):
             return
         # a whole suite's tree is about 220,000 entries, past `diskbook.WALK_S` on a busy machine (TD-3379)
-        reading, why = _quiet_walk(path, now_s, quiet_s, walk_s=RELEASE_WALK_S if run else None)
+        reading, why = _quiet_walk(path, now_s, quiet_s, walk_s=RELEASE_WALK_S if run else None, give=True)
         if reading == "cut":
             log.warning("reclaim kept %s: %s", path, WALK_CUT)
         elif reading == "written" and run and _past_keep(path, now_s, quiet_s):
@@ -1619,7 +1743,7 @@ def reclaim(
         if reading != "quiet":
             return
         try:
-            size = diskbook.size_of(path, diskbook.deadline()) or 0
+            size = _size_opened(path) or 0
             _remove(path)
         except OSError as err:
             log.warning("could not reclaim %s: %s", path, err)
@@ -1665,12 +1789,12 @@ def reclaim(
             if any(overlaps(copy, t) for t in transcript_roots):
                 continue
             reading = _copy_reading(copy, now_s, COPY_PRESSURE_S, None, held)
-            if reading == WALK_CUT:
-                log.warning("reclaim kept %s: %s", copy, WALK_CUT)
+            if reading == WALK_CUT or reading.startswith(UNREADABLE):
+                log.warning("reclaim kept %s: %s", copy, reading)
             if reading != "take":
                 continue
             try:
-                size = diskbook.size_of(copy, diskbook.deadline()) or 0
+                size = _size_opened(copy) or 0
                 _drop_copy(copy, copies)
             except OSError as err:
                 log.warning("could not reclaim %s: %s", copy, err)

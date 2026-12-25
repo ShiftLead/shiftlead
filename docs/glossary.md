@@ -63,7 +63,7 @@ not mix:
   permission prompt the director's or the **prompts seat**'s — a built-in seat, one per repo, written only
   where the org has no director. A **job** is what the two built-in seats *board answers* and *pull requests
   nobody holds* run: one decided board item or one pull request, with a record and a holder as an entry in a
-  stage has. A **carry** job (design §4.9c; *designed, not built*, TD-3979) brings over the entries and board items a
+  stage has. A **carry** job (design §4.9c) brings over the entries and board items a
   closed pull request had filed, once the person's answer archived its entry.
 - **techlead** — the technical go-between of TD-075: a session that answers technical
   questions for a team's workers before they reach a person. Shown as *Tech Lead*. A team's
@@ -141,9 +141,9 @@ not mix:
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from (*designed, not built*, TD-3646). *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
-- **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, the prompts seat
+- **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
-  sweeper. A sixth, the **sorter**, acts for no repo (*designed, not built*, TD-3636). No flow or team sets them. Called a *support seat* until 2026-11-22.
+  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **built-in set** — a name, a model for each **built-in seat** (the sorter's in `default` alone) and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
@@ -263,6 +263,7 @@ not mix:
   2026-09-16 (Paul).
 - **room** (on a host) — whether a host may take one more session the home starts on its own, tested inside `create` on that host as it starts: one more session within `scale.live` (its live count below the cap, or at it with an extra seat the eviction closes), and memory for one more above 20% free, and its temporary disk not in a full spell (design §4.9 *Room on a host*, §4.6 *A full pool stops every command*, TD-2512). A start with none waits; the person's own never does. *Not:* a team's numbers (`at_once`, `most`), which hold beneath it. — *proposed* 2026-12-04.
 - **UI host** — the machine running `shiftlead[ui]`. — *proposed*.
+- **code checks** — what agent-cadence's recommended lint rules find in a repo's code, and the precheck, commands and tests it lacks, as `ao repo checks` and the Repo page's line say them (design §4.7 *The state of a repo's code*; designed, TD-3453). *Not:* the missing seams, which are about how ShiftLead reads the repo; nor a pull request's checks. — *proposed* 2026-12-25.
 - **unserved** — a registered repo that lacks what ShiftLead requires of it — agent-cadence's tree (at or
   after the oldest commit the build reads), its gate, or a ledger that parses — so the home runs nothing
   of it but its readings, *Pull* and, for an older tree, *Sync*, and its Repo page names the lack and
@@ -454,12 +455,12 @@ not mix:
   answered, fixed or dropped before any work starts (design §4.9f; *designed, not built*, TD-3639). *Not:* triage. —
   **decided** 2026-12-21 (Paul).
 - **sorter** — the built-in seat that splits what the person added into entries and proposes where each goes. It runs with
-  no tools, so it can only propose (design §4.9f *The sorting*; *designed, not built*, TD-3636). A word for these docs and
+  no tools, so it can only propose (design §4.9f *The sorting*; *Built by TD-3636*). A word for these docs and
   the Built-in seats page. — *proposed* 2026-12-23.
 - **Personal** — the person's own private repo for what is no project's, whose ledger the home writes itself (design §4.9f
   *The Personal repo*; *designed, not built*, TD-3640). — **decided** 2026-12-21 (Paul).
 - **intake** — the home's store of what was added and not yet sent: each **note**, as typed, and its **parts**, one for each
-  entry to be (design §4.9f; *designed, not built*, TD-3635). On no screen. — *proposed* 2026-12-23.
+  entry to be (design §4.9f). On no screen. — *proposed* 2026-12-23.
 - **rollup** — the list under the Sessions page's title: one row per team and per repo with no team (the repo's debt by kind, the members by state, the last work, the needs-you number), then a totals line of Agents, PRs and Needs you; Agents and *answer needed* over every session the page draws, *asked you* over every team's line, PRs over the live teams (design §4.5 screen 1, TD-924, TD-1203). — *proposed 2026-09-26*.
 - **summary (team card)** — the three facets between a team's header and its members: the Repo facet, TDs in motion, Answer needed / Doing; the repo's line draws the Repo facet's two-row compact form only while no card of the repo shows the facet (design §4.5 screen 1, §4.9 *The Sessions page*). *Not:* dashboard. — *proposed 2026-09-26*; two facets **decided** 2026-10-15 (Paul, TD-722); three, the Repo facet first, **decided** 2026-10-28 (Paul, TD-1189).
 - **TDs in motion** — the ledger entries a team's members hold, each with its **stage chip**: the stage of the team's current flow the claim is in — its holder's stage, or the review stage whose reader has its PR's unanswered ask — in that stage's name and colour, or a grey chip (the role's label, or *you*) where no stage applies (design §4.9c *A claim's chip is its stage*, TD-704); derived from the records, never declared. — *proposed 2026-09-26*.

@@ -189,7 +189,9 @@ BROKEN = {
     )
     + "<div class=wide></div><div class=row><div class=path>/home/someone/place</div><div>beside it</div></div>"
     "<input class=tiny placeholder=words><p></p><button class=short>Press</button><p></p>"
-    "<button class=one>One</button><button class=two>Two</button>",
+    "<button class=one>One</button><button class=two>Two</button>"
+    # a link that stands by itself in a row that takes focus: the row's words elsewhere make no sentence of it
+    "<div tabindex=0><div>words of the row</div><div><a href=/sound>Alone</a></div></div>",
     # nothing wrong: a link in a sentence, a button drawn small whose ::after takes the press, a field among a radio's
     # words, words for a screen reader alone; and a page whose scripts post, dial the event stream and say it is visible
     "/sound": HEAD % (
@@ -201,6 +203,8 @@ BROKEN = {
     + "<p>Read it in <a href='/to774'>the words</a> of the page itself.</p><p><button class=s>Small</button></p>"
     "<label><input type=radio name=r> every <input size=3 value=3> days</label>"
     "<span class=sr>words that only a screen reader says</span>"
+    # and a link in a sentence of a row that takes focus, as an Inbox row does (TD-4044)
+    "<div tabindex=0 style='padding: 20px 0'><p>Sign in here, so <a href='/to774'>that one</a> can run.</p></div>"
     "<script>fetch('/api/x', { method: 'POST' }).catch(() => 0); new WebSocket(`ws://${location.host}/events?at=/`);"
     "if (document.visibilityState === 'visible') fetch('/api/person/inbox?counts=1&watching=1').catch(() => 0);"
     "</script>",
@@ -263,6 +267,7 @@ def test_pages_broken_on_purpose_are_found_in_a_real_browser(broken, tmp_path, m
     assert f"small field input.tiny “words”: 12 px type, 24 px high {touch}" in faults
     assert f"small press area button.short “Press”: 24 px high {touch}" in faults
     assert f"press areas overlap button.one and button.two “One / Two”: by 90 x 14 px {touch}" in faults
+    assert re.search(r"small press area a “Alone”", faults)
     # `.one`'s own area is what `.two` leaves of it
     assert re.search(r"small press area button\.one “One”: 30 px high", faults)
     assert "/sound" not in got, got["/sound"]

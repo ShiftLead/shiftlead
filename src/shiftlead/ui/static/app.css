@@ -373,6 +373,9 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 /* §4.5a **subject** (§4.10 *A subject on every entry*, TD-566): the row's first text line, bold, one line
    clipped with an ellipsis — the whole on hover — and the first paragraph under it */
 .inboxpage .mailrow .subj { font-size: var(--t-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* a question's first paragraph where it stands in place of the subject: passed up (§4.5a *Inbox row: passed up*),
+   or its own subject (§4.5a **subject**) */
+.inboxpage .mailrow .body.headline, .sent .mail .body.headline { font-weight: 600; }
 /* the director's digest (§4.5a *Inbox row: the director's digest*, TD-1936): each act it lists, one line */
 .mailrow .digest-acts { margin: 4px 0 2px 1.25em; padding: 0; }
 .inboxpage:not(.msgpage) .mailrow[data-page] > .subj { cursor: pointer; }
@@ -1187,6 +1190,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .bseg.phase { border-radius: 2px; }
 /* the Repo page (design §4.5 screen 11, TD-176 slice 5) */
 .repopage #repohead > .rhead { margin-bottom: 14px; align-items: baseline; }
+/* TD-3676: read whole at every width, over the narrow widths' one-line `.meta` */
+.repopage .sizeline.meta { white-space: normal; overflow-wrap: anywhere; } .repopage .sizeline[hidden] { display: none; }
+.repopage .sizeline .szlast { white-space: nowrap; }
+/* the repo's description and its ✎ (§4.5a *Repo page*, TD-3634) */
+.repopage #repoabout { margin-bottom: 14px; }
+@media (pointer: coarse) { .repopage #repoabout .btn { min-width: 40px; min-height: 40px; } }
 .repopage .seams { margin: -8px 0 12px; display: grid; gap: 2px; }  /* missing seams (§4.5a, TD-591) */
 .repopage .rsec { margin-top: 22px; }
 .repopage .rsh { align-items: center; margin-bottom: 8px; }

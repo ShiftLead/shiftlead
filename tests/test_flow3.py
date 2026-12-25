@@ -133,7 +133,11 @@ def test_the_builtins_are_the_paths_the_design_names():
     models = {s["name"]: s["model"] for s in stages}
     assert (models["Build"], models["Review"], models["Protected read"]) == ("sonnet", "opus", "opus")
     every = "20 merged-pull-requests"
-    assert [(a["brief"], a["every"]) for a in audits] == [("docs", every), ("tests", every)]
+    assert [(a["brief"], a["every"]) for a in audits] == [
+        ("docs", every),
+        ("tests", every),
+        ("code", "40 merged-pull-requests"),
+    ]
     records = ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**"]
     assert all(a["touching"] == [*records, "!docs/reviews/**"] for a in audits)  # §4.9c *The built-in flows*
     assert path("build-review")[0] == [("Build", "build", "any", None), ("Review", "review", None, None)]
@@ -465,15 +469,16 @@ def test_ao_flow_check_takes_a_builtins_name_and_reads_the_repos_settings_as_the
 
 @pytest.mark.parametrize("every", ["180 days", "never"])
 def test_a_repo_sets_an_audits_every_and_the_builtins_touching_goes_with_a_time_clock(every):
-    """TD-3644 (§4.9c *`every: never` turns an audit off*): both audits of `design-wise` carry a `touching:`, which
+    """TD-3644 (§4.9c *`every: never` turns an audit off*): each audit of `design-wise` carries a `touching:`, which
     rule 10 allows beside a count of merged pull requests or `never` alone."""
-    got = laid({"design-wise": {"audits": {"docs-audit": {"every": every}, "tests-audit": {"every": every}}}})
+    names = ("docs-audit", "tests-audit", "code-audit")
+    got = laid({"design-wise": {"audits": {name: {"every": every} for name in names}}})
     assert got.problems == []
     for audit in got.doc["audits"]:
         assert audit["every"] == every
         assert ("touching" in audit) is (every == "never"), "`never` keeps the built-in's globs"
     keys = ["every"] if every == "never" else ["every", "touching"]
-    assert got.doc[flow3.REPO_SET] == {"docs-audit": keys, "tests-audit": keys}
+    assert got.doc[flow3.REPO_SET] == {name: keys for name in names}
 
 
 def test_a_repos_own_touching_beside_hours_or_days_is_refused():

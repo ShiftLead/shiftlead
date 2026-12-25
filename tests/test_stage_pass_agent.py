@@ -74,6 +74,9 @@ class _Agent(StageMixin):
     async def _retake(self, root: str) -> None:
         self.retaken.append(root)
 
+    def _outside(self, _root: str, _pr: Any) -> str | None:
+        return None
+
     def _graph(self) -> dict[str, Any]:
         return {
             "w1": SimpleNamespace(repo="/c/r", outbox=[]),

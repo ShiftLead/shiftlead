@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from sessionorc import logins, teamstore
+from sessionorc import adapters, logins, teamstore
 from sessionorc.teamstore import BEFORE, STALE, TeamError
 
 DEFAULT = "default"
@@ -33,6 +33,9 @@ SEATS: tuple[tuple[str, str, str, str, str], ...] = (
     ),
     ("sweeper", "Sweeper", "the sweeper", "the periodic sweep for stranded work", "the repo"),
 )
+# the sixth, the sorter (§4.9f *The sorting*, TD-3636): the home's alone and no repo's, so only the `default` set has it
+SORTER = "sorter"
+SORTER_SEAT = (SORTER, "Sorter", "the sorter", "what you add", "every repo")
 SEAT_KEYS = tuple(s[0] for s in SEATS)
 PROMPTS = "prompts"
 # the package's models (§4.9d *The store*): what a seat a set leaves out runs on
@@ -42,6 +45,7 @@ PACKAGE_MODELS: dict[str, str] = {
     "board-answers": "sonnet",
     "unheld-pull-requests": "sonnet",
     "sweeper": "haiku",
+    SORTER: "sonnet",
 }
 SET_KEYS = ("label", "models", "logins")
 _MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
@@ -52,12 +56,21 @@ def _held(doc: Mapping[str, Any]) -> Mapping[str, Any]:
     return value if isinstance(value, Mapping) else {}
 
 
-def _clean_models(value: Any) -> dict[str, str]:
+def seats_of(name: str) -> tuple[tuple[str, str, str, str, str], ...]:
+    """The seats a set's page draws and its *cannot run* lines read: the five, and on `default` the sorter too."""
+    return (*SEATS, SORTER_SEAT) if name == DEFAULT else SEATS
+
+
+def _keys_of(name: str) -> tuple[str, ...]:
+    return tuple(s[0] for s in seats_of(name))
+
+
+def _clean_models(value: Any, name: str = DEFAULT) -> dict[str, str]:
     """A set's `models` as written: a hand edit's unknown seat or non-text model is left out, so that seat reads the
     package's."""
     if not isinstance(value, Mapping):
         return {}
-    return {k: v for k, v in value.items() if k in SEAT_KEYS and isinstance(v, str) and _MODEL.fullmatch(v)}
+    return {k: v for k, v in value.items() if k in _keys_of(name) and isinstance(v, str) and _MODEL.fullmatch(v)}
 
 
 def _clean_logins(value: Any) -> list[str]:
@@ -72,12 +85,12 @@ def _clean_logins(value: Any) -> list[str]:
     return out
 
 
-def _read(entry: Any) -> dict[str, Any]:
+def _read(entry: Any, name: str = DEFAULT) -> dict[str, Any]:
     row = entry if isinstance(entry, Mapping) else {}
     label = row.get("label")
     return {
         "label": label if isinstance(label, str) and label else None,
-        "models": _clean_models(row.get("models")),
+        "models": _clean_models(row.get("models"), name),
         "logins": _clean_logins(row.get("logins")),
     }
 
@@ -90,7 +103,7 @@ def sets(doc: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     names = sorted(
         (n for n in held if isinstance(n, str) and n != DEFAULT), key=str.casefold
     )  # a hand edit's other key
-    rest = {n: _read(held[n]) for n in names}
+    rest = {n: _read(held[n], n) for n in names}
     return {DEFAULT: first, **rest}
 
 
@@ -186,6 +199,20 @@ def model(entry: Mapping[str, Any], seat: str) -> str:
     return str((entry.get("models") or {}).get(seat) or PACKAGE_MODELS[seat])
 
 
+def order_for(order: Iterable[str], key: str) -> list[str]:
+    """A list as a seat reads it: the sorter's passes over a login whose tool cannot be launched with no tools at all
+    (§4.3 `no_tools_args`, §4.9f *It can do nothing but propose*)."""
+    if key != SORTER:
+        return list(order)
+    out = []
+    for lk in order:
+        ad = adapters.find(logins.split(lk)[0])
+        # a tool with no adapter here launches nothing at all, and is read as any other seat reads it
+        if ad is None or getattr(ad, "no_tools_args", None):
+            out.append(lk)
+    return out
+
+
 def seat(doc: Mapping[str, Any], repo: str, key: str, rows: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
     """The one reading of a repo's built-in seat (§4.9d *The login a seat starts on*): the repo's `set`, the seat's
     `model` and teamstore's first-usable-login `pick` on the set's list, with no team's reserve added. The prompts
@@ -193,7 +220,8 @@ def seat(doc: Mapping[str, Any], repo: str, key: str, rows: Mapping[str, Mapping
     name = repo_set(doc, repo)
     entry = sets(doc)[name]
     held = model(entry, key)
-    return {"set": name, "model": held, "now": teamstore.pick(entry["logins"], held, rows, unasked=key == PROMPTS)}
+    order = order_for(entry["logins"], key)
+    return {"set": name, "model": held, "now": teamstore.pick(order, held, rows, unasked=key == PROMPTS)}
 
 
 def cannot_run(
@@ -204,13 +232,13 @@ def cannot_run(
     prompts seat is not written, so it is not read."""
     order = list(entry.get("logins") or ())
     out: list[str] = []
-    for key, _shown, words, _does, _for in SEATS:
+    for key, _shown, words, _does, _for in seats_of(name):
         if director and key == PROMPTS:
             continue
         held = model(entry, key)
         if not order:
             out.append(f"{name} cannot run {words}: its login list is empty")
-        elif not any(teamstore.offers(rows.get(lk) or {}, held) for lk in order):
+        elif not any(teamstore.offers(rows.get(lk) or {}, held) for lk in order_for(order, key)):
             out.append(f"{name} cannot run {words}: no login in its list offers {held}")
     return out
 
@@ -236,13 +264,14 @@ def _gate(doc: Mapping[str, Any], sent: str | None) -> None:
         raise TeamError(STALE)
 
 
-def _models(value: Any) -> dict[str, str]:
+def _models(value: Any, name: str = DEFAULT) -> dict[str, str]:
     if not isinstance(value, Mapping):
         raise TeamError("models names a seat and its model")
     out: dict[str, str] = {}
+    keys = _keys_of(name)
     for key, held in value.items():
-        if key not in SEAT_KEYS:
-            raise TeamError(f"{key!r} is not a built-in seat: {', '.join(SEAT_KEYS)}")
+        if key not in keys:
+            raise TeamError(f"{key!r} is not a built-in seat of {name}: {', '.join(keys)}")
         if not isinstance(held, str) or not _MODEL.fullmatch(held):
             raise TeamError(f"{held!r} is not a model")
         out[key] = held
@@ -269,7 +298,7 @@ def new(doc: dict[str, Any], name: str, label: Any = None) -> str:
     if name.casefold() in {n.casefold() for n in sets(doc)}:
         raise TeamError(f"there is already a set named {name}")
     words = teamstore._label(label)
-    models = dict(sets(doc)[DEFAULT]["models"])
+    models = {k: v for k, v in sets(doc)[DEFAULT]["models"].items() if k != SORTER}
     held = _writable(doc)
     held[name] = {**({"label": words} if words else {}), "models": models, "logins": []}
     return f"built-in set {name} made"
@@ -287,7 +316,7 @@ def apply(doc: dict[str, Any], name: str, change: Mapping[str, Any], sent: str |
     if key == "label":
         new_value: Any = teamstore._label(value)
     elif key == "models":
-        new_value = _models(value)
+        new_value = _models(value, name)
     else:
         new_value = teamstore._logins(value)
     store = _writable(doc)

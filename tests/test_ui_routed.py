@@ -31,7 +31,7 @@ def test_the_row_draws_the_line_under_the_text_and_no_button():
     line = html[html.index('class="st dflt routed"') :]
     line = line[: line.index("</div>")]
     assert LINE in line and "<button" not in line and "<a " not in line
-    assert html.index('class="body md"') < html.index('class="st dflt routed"')
+    assert html.index('class="body md') < html.index('class="st dflt routed"')
     assert "routed around" not in rows("needs", [entry("m-2", "ask", text="which test covers this?")])
 
 

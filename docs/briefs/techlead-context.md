@@ -75,7 +75,7 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   session of it starts on the home, and a container node of it is left alone until it is forgotten. A session in it starts and
   acts on that node's sessions alone, reads its own repo, and mails the person, its node and whoever wrote to it (TD-3943).
 - **Several homes on one repo** (§4.4c; designed, not built, TD-2033): two homes that share only the repo's origin. A team is
-  one home's, its records with it; one home does the repo's shared work; a home that is gone is taken over by the person.
+  one home's, its records with it; one home does the repo's shared work, and whatever no rule gives to a home; a home that is gone is taken over by the person.
   Both homes are on one account of the code host.
 - **State** (§4.2): hooks first, screen-scraping as a labelled fallback; a state shown as `hook`
   came from a hook (§9 invariant 4). Adapters (`src/shiftlead/adapters/`) hold everything that
@@ -200,7 +200,8 @@ flow with no review stage, the builder's own independent review is the only read
 request for a press of the person's, two kinds are to merge with no read at all, on their precheck and the merge check:
 the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509; designed,
 not built, TD-3632), and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
-whoever opened it (design §4.4b *Giving the number*, TD-3829; designed, not built, TD-3600). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
+whoever opened it (design §4.4b *Giving the number*, TD-3829; designed, not built, TD-3600); the home merges the one it
+has just written with no precheck, as it does a press, and, in a repo that sets `precheck`, prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the
 person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
 flow*). None of this reading is your seat's;

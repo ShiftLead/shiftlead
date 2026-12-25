@@ -26,4 +26,6 @@
       <span class="meta{% if p.error %} dim{% endif %}"{% if p.error %} title="the last read failed: {{ p.error }}"{% endif %}>{% if p.oldest %}· oldest {{ p.oldest }} {% endif %}{% if p.waiting %}· {{ p.waiting.n }} waiting on review {% endif %}{% if p.error %}· could not look {% endif %}· read {{ r.read }} ago</span>{% endif %}</div>
   </div>
   {% else %}<div class="meta" title="this host's repos registry lists no checkout of this name, so its numbers are not read here (design §4.4 Repo facts)">not read on this host</div>{% endif %}
+  {#- set by the Repo page alone: the Sessions page and a delta's render have no `size_line` #}
+  {% if size_line is defined %}{% include "size_line.html" %}{% endif %}
 </div>

@@ -27,9 +27,8 @@
     <span class="st age" data-since="{{ t.at or '' }}">{{ t.age or '' }}</span>
   </div>
   {%- if t.close_words %}<div class="st closed">{{ t.close_words }}{% if t.close_age %} · {{ t.close_age }} ago{% endif %}</div>{% endif %}
-  {{ r.subj(t) }}
   {%- set s = shaped(t.text, origin, t.text_repo) %}
-  <div class="body md">{{ s.lead }}</div>
+  {{ r.said_once(t, s.lead) }}
   {%- if s.rest %}<details class="fold" data-fold="{{ t.id }}" open><summary>details</summary><div class="body md">{{ s.rest }}</div></details>{% endif %}
   {%- if t.recommend and t.recommend.text %}<div class="st dflt">{{ t.recommend.by }} recommends: {{ t.recommend.text }}</div>{% endif %}
   {%- if t.outcome and t.outcome.state %}<div class="row gap wrap"><span class="badge kindmark k-outcome o-{{ t.outcome.state }}">outcome · {{ t.outcome.state }}</span><span class="st">{{ t.outcome.text or '—' }}</span></div>{% endif %}

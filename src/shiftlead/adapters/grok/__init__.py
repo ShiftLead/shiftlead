@@ -542,8 +542,8 @@ class GrokAdapter:
     def spend(self, profile: str, cursors: dict[str, int] | None = None) -> dict:
         """Spend per turn for a profile (design §4.3 *Spend per turn*): `{turns, cursors, reason}`, every log under
         the profile's home read from its cursor, sessions ShiftLead did not start included; a subagent's log is
-        skipped, its usage being in its parent's turn. `reason` is `ok`, or why nothing could be read, with the
-        cursors unchanged."""
+        not read by itself: its usage is in its parent's turn, or `transcript.turns` reads it at the parent's.
+        `reason` is `ok`, or why nothing could be read, with the cursors unchanged."""
         before = {str(k): int(v) for k, v in (cursors or {}).items() if isinstance(v, int) and v >= 0}
         prof = _profile(profile)
         if prof is None or not prof.config_dir:
