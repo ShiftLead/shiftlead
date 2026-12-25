@@ -2,18 +2,19 @@
  "id": "TD-3541",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3541",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3541",
  "pr": 6951,
- "entered_at": "2026-12-25T12:53:49Z",
+ "entered_at": "2026-12-25T12:57:30Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -443,6 +449,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T12:53:49Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6951 at 5b8127a74, against containers.py, cli.py, diskbook.py and the neighbouring sections of \u00a74.4a, \u00a74.5a, \u00a74.7 and \u00a74.10. The design does what TD-3541 asks; its figures and its claims about the code hold (sizes in powers of 1024, exit 2, the doctor's 200-character cut, --force ending sessions only with the container). Three minor findings, for TD-4028's builder. (1) minor, confirming the first read: 'A container that exists builds nothing, so nothing is asked for it' leaves out a container whose node lost its generated definition, which containers.up builds; the check in build_base covers it. (2) minor, confirming the first read: on two file systems, where the home's state directory is the short place, the refusal's brackets have only 'the same again for the copy it is built from', with no first figure to be the same as, so those words are left to the builder. (3) minor, new: the synopsis's What it assumes leaves out that docker's last-matching-line order for ignore files holds under BuildKit, which docs/history/TD-3541.md says was not tried on this machine; were it wrong, a build from the checkout could be sent a path the walk did not count.",
+   "by": "ao-shiftlead-second-read-td-3541",
+   "to": "fact-check",
+   "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T12:54:32Z",
+    "ended": "2026-12-25T12:57:30Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1314013,
+      "cache_write": 91184,
+      "input": 32,
+      "output": 12561,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2244
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:57:30Z"
   }
  ],
  "intent": null,
