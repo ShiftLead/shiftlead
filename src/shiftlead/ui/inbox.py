@@ -148,14 +148,15 @@ def row_subject(e: Mapping[str, Any]) -> str:
     return _subject_of(str(e.get("text") or ""))
 
 
-def subject_is_lead(e: Mapping[str, Any]) -> bool:
-    """Whether the subject of an `ask` or a `steer` is its first paragraph, as the row folds it, so the row draws
-    that paragraph once, as its headline, and no subject line (§4.5a **subject**, TD-4042): a one-sentence
-    question sent with no `--subject`, or with that sentence as one. Both are compared as `clip_subject` folds
-    them, so a sentence too long for a subject line still counts."""
-    if e.get("row") or e.get("kind") not in ("ask", "steer"):
+def subject_is_lead(e: Mapping[str, Any], subject: str | None = None) -> bool:
+    """Whether the subject of a message is its first paragraph, as the row folds it, so that paragraph is drawn
+    once, as the headline, and no subject line (§4.5a **subject**, TD-4042, TD-4043): a one-sentence message
+    sent with no `--subject`, or with that sentence as one. Both are compared as `clip_subject` folds them, so a
+    sentence too long for a subject line still counts. `subject` is the line the place draws where it is not the
+    row's (`row_subject`): the Sent card's is the entry's own. Never one of the home's rows."""
+    if e.get("row"):
         return False
-    said = row_subject(e)
+    said = row_subject(e) if subject is None else subject
     return bool(said) and said == mail_mod.clip_subject(rendermod.fold(str(e.get("text") or ""))[0])
 
 

@@ -6318,6 +6318,8 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             e["closed_words"] = mail.closed_words(e, sent=True, replier=e["answered_by"] or "")
             s = shaped(e.get("text"), origin, e["text_repo"])
             e["lead_html"], e["rest_html"] = str(s["lead"]), str(s["rest"])
+            # the card draws the entry's own subject, so that is the line compared (§4.5a **subject**, TD-4043)
+            e["subject_is_lead"] = subject_is_lead(e, str(e.get("subject") or ""))
         return got
 
     @app.get("/api/sessions")

@@ -189,7 +189,7 @@ def test_a_message_never_draws_markup_or_a_link_to_the_page_itself():
     html = templates.get_template("inbox_rows.html").render(
         rows=[entry("m-1", "note", text=text)], section="fyi", origin="http://ui:8765"
     )
-    body = html.split('<div class="body md">')[1].split("</div>")[0]
+    body = html.split('<div class="body md headline">')[1].split("</div>")[0]  # its own subject (TD-4043)
     assert "<script>" not in body and "&lt;script&gt;" in body
     assert "[Allow](/api/x)" in body and "[kill](http://ui:8765/api/k)" in body
     assert body.count("<a ") == 1 and '<small class="lhost">example.com</small>' in body
@@ -3555,6 +3555,24 @@ def test_the_message_page_draws_the_entry_its_answer_and_its_thread(client, tmp_
     assert "off main, please" in thread and ">person<" in thread and "data-act=" not in thread  # read, never pressed
 
 
+def test_the_message_page_draws_a_one_sentence_message_once_in_its_entry_and_its_thread(client, tmp_path):
+    """§4.5a **subject** (TD-4043): the page's entry and each thread row draw a message that is its own subject
+    once, bold; the reply under it, headed by the thread's subject, keeps both lines."""
+    sid = sender_session(client, tmp_path)
+    note = send(sid, text="Merged as #9.", kind="note")
+    [out] = client.get(f"/api/sessions/{sid}/inbox?sent=1").json()["entries"]  # the Sent card's read
+    assert out["subject"] == "Merged as #9." and out["subject_is_lead"] is True
+    entry = client.get(f"/inbox/{note['id']}").text.split('class="msgentry"')[1].split('class="isec msgthread"')[0]
+    assert '<div class="body md headline"><p>Merged as #9.</p></div>' in entry and 'class="subj"' not in entry
+    ask = send(sid, text="merge #10?", kind="ask")
+    mine = client.post("/api/person/reply", json={"reply_to": ask["id"], "text": "off main"}).json()["id"]
+    again = send(sid, text="and the docs?", kind="ask", reply_to=mine)
+    thread = client.get(f"/inbox/{again['id']}").text.split('class="isec msgthread"')[1]
+    assert '<div class="body md headline"><p>merge #10?</p></div>' in thread
+    assert re.sub(r"<[^>]*>", " ", thread).count("merge #10?") == 2  # the question once, and the reply's line over it
+    assert '<div class="subj">merge #10?</div>' in thread and '<div class="body md"><p>off main</p></div>' in thread
+
+
 def test_the_message_page_gives_each_thread_row_its_senders_paths_context(client, tmp_path):
     """TD-1178: the page computes each thread row's `from_open` itself (`inbox_entry_page`): a sender
     the home knows resolves its row's paths by `id:<record>`, and `person` — a sender no record is —
@@ -4098,7 +4116,7 @@ def test_the_restart_press_on_a_seat_answers_with_its_name_for_the_cleared_toast
 
 
 @pytest.mark.unit
-@pytest.mark.parametrize("kind", ["ask", "steer"])
+@pytest.mark.parametrize("kind", ["ask", "steer", "note"])
 @pytest.mark.parametrize(
     "first,subject",
     [
@@ -4108,12 +4126,13 @@ def test_the_restart_press_on_a_seat_answers_with_its_name_for_the_cleared_toast
         ("Should the flag be renamed before the next release, or kept under its old name until the one after?", ""),
     ],
 )
-def test_a_one_sentence_question_that_is_its_own_subject_is_drawn_once(kind, first, subject):
-    """§4.5a **subject** (TD-4042): a question whose subject is its first paragraph draws it once, bold."""
+def test_a_one_sentence_message_that_is_its_own_subject_is_drawn_once(kind, first, subject):
+    """§4.5a **subject** (TD-4042, TD-4043): a message whose subject is its first paragraph draws it once, bold."""
     text = f"{first}\n\nThe scripts read it."
     # an entry from before the field carries none: the row derives it (`row_subject`)
     kw = {"subject": subject} if subject else {}
-    html = rows("steering" if kind == "steer" else "needs", [entry("m-1", kind, text=text, **kw)])
+    section = {"ask": "needs", "steer": "steering", "note": "fyi"}[kind]
+    html = rows(section, [entry("m-1", kind, text=text, **kw)])
     seen = re.sub(r"<[^>]*>", " ", html)  # what the row shows, its attributes aside
     assert seen.count(first[:40]) == 1
     assert f'<div class="body md headline"><p>{first}</p></div>' in html and 'class="subj"' not in html
