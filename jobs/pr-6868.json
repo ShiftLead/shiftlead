@@ -5,18 +5,25 @@
  "object": "6868",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6868",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3847/live",
  "pr": 6868,
- "entered_at": "2026-12-25T01:29:16Z",
+ "entered_at": "2026-12-25T01:30:34Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8106be923c1c817a668afa839c225091bacca244",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "8106be923c1c817a668afa839c225091bacca244",
    "at": "2026-12-25T01:29:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 8106be92. Re-ran the check: tag promote/live is 2b6360cb, its docs/ledger/TD-3847.md holds the Event (live) text, #6794's merge c97c2f16 is an ancestor of it, and ao promote status says the live copy runs 2b6360c. The diff only drops the gate and adds its Log line; it merges cleanly on main; precheck green.",
+   "by": "ao-shiftlead-review-job-pr-6868",
+   "to": "protected-read",
+   "head": "8106be923c1c817a668afa839c225091bacca244",
+   "at": "2026-12-25T01:30:34Z"
   }
  ],
  "closed_at": null
