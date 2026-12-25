@@ -273,7 +273,7 @@ not mix:
   the context could mean either.) *Several homes on one repo*: each its own host agent, sharing only the repo's
   origin (design §4.4c, TD-2033; designed, not built).
 - **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, sync
-  merges, the daily gate sweep, audits' starts, the live tag. With several homes on a repo, one of them does it. —
+  merges, the daily gate sweep, the tidy of closed records, the live tag. With several homes on a repo, one of them does it. —
   *proposed* 2026-12-24 (TD-2033).
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
