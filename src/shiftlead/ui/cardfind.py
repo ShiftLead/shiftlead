@@ -153,10 +153,10 @@ def _item_places(m: Mapping[str, Any], repo: str, step: bool, note: bool) -> lis
     own_repo = row_repo(row)
     pr = row_pr_refs(row, own_repo)
     out: list[Place] = []
-    for place, line, searched, src in row_words(row, str(m.get("section") or ""), step):
+    for place, line, searched, src, of in row_words(row, str(m.get("section") or ""), step):
         # a mail item's `pr` is its kind line's, so *who asked*'s, spelled as its forge spells it
         more = pr if line == f"#{row.get('pr')}" else ()
-        out.append(_place(NOTES if note else place, line, searched, own_repo, src, *more))
+        out.append(_place(NOTES if note else place, line, searched, of, src, *more))
     read = {r for p in out for r in p[3]}
     if rest := [r for r in row_refs(row, str(m.get("section") or "")) if r not in read]:
         subject = str(row.get("subject") or m.get("subject") or row.get("text") or "") if note else ""

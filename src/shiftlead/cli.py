@@ -5772,7 +5772,7 @@ def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
             None,
         )
         if named is not None:
-            lines.setdefault(form, f"{form} links to {own.name}: write {named.name}#{form.lstrip('#')}")
+            lines.setdefault(form, f"{form} reads as {own.name}'s: write {named.name}#{form.lstrip('#')}")
             continue
         if not entryid.has_prefix(form):
             continue
@@ -5786,7 +5786,8 @@ def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
         theirs = [r.name for r in roots if r != own and form in (registry.holds(r) or set())]
         if theirs:
             write = " or ".join(f"{n}#{form}" for n in theirs)
-            lines.setdefault(form, f"{form} is no entry of {own.name}: write {write}")
+            where = f"{own.name}'s default branch or your checkout of it"
+            lines.setdefault(form, f"{form} is not on {where}: if you mean another repo's, write {write}")
     return list(lines.values())
 
 
@@ -5938,8 +5939,6 @@ def cmd_msg(args: argparse.Namespace) -> int:
             print(warn, file=sys.stderr)
     if "person" in (got.get("delivered") or ()) or args.source:  # a reply with no addressee lands there too
         _warn_message_ids(text, args.subject, *(args.answer or ()), args.default)
-    if "entry" in got:
-        _warn_foreign_refs(got["entry"].get("repo"), text, args.subject, *(args.answer or ()), args.default)
     for warn in got.get("warnings") or []:  # the home's own, said and never refused (§4.10)
         print(warn, file=sys.stderr)
 
@@ -5993,7 +5992,11 @@ def cmd_msg(args: argparse.Namespace) -> int:
         for sid, when in (got.get("read_when") or {}).items():
             print(f"{sid}: {when}")
 
-    return emit(args, got, prose)
+    code = emit(args, got, prose)
+    if "entry" in got:  # after the result: the read is of whole ledgers, which takes seconds
+        sys.stdout.flush()
+        _warn_foreign_refs(got["entry"].get("repo"), text, args.subject, *(args.answer or ()), args.default)
+    return code
 
 
 def _unanswered_line(stamp: dict[str, Any]) -> str:
@@ -6204,7 +6207,6 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
         print(warn, file=sys.stderr)
     if (got.get("id") or "person") == "person":  # it went to the person
         _warn_message_ids(args.question, args.recommend, *(args.answer or ()))
-    _warn_foreign_refs((got.get("recommend") or {}).get("repo"), args.question, args.recommend, *(args.answer or ()))
 
     def prose() -> None:
         if got.get("repeat"):  # design §4.10 *A move outside a send saves the side the mail lands on first* (TD-2688)
@@ -6215,7 +6217,11 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
         for i, a in enumerate(got.get("answers") or [], 1):
             print(f"  {i}. {a}")
 
-    return emit(args, got, prose)
+    code = emit(args, got, prose)
+    sys.stdout.flush()  # as a send's: the result is out before the ledgers are read
+    theirs = (got.get("recommend") or {}).get("repo")
+    _warn_foreign_refs(theirs, args.question, args.recommend, *(args.answer or ()))
+    return code
 
 
 # every `ao msg` option but --json, as (flag, attribute): `--withdraw <id>` takes none of them (TD-1382)

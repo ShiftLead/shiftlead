@@ -10,6 +10,7 @@ import time
 
 import pytest
 
+from shiftlead.ui import cardfind
 from shiftlead.ui import render as r
 from shiftlead.ui.app import forge_rows
 from shiftlead.ui.common import card_shape, md, shaped, templates, text_repos
@@ -364,3 +365,27 @@ def test_a_passers_question_links_by_the_passers_repo():
         assert "tools#td-001" not in refs_
     page = templates.get_template("inbox_rows.html").render(rows=[e], section="needs", origin="")
     assert "/queue#shiftlead%23TD-001" in page and "tools%23TD-001" not in page
+
+
+@pytest.mark.parametrize("lead", ["Drop TD-1 and " + "every other such thing " * 5 + "now?", "Drop\nTD-1?"])
+@pytest.mark.parametrize("subject", [None, "the asker's subject"])
+def test_neither_find_reads_a_passers_words_by_the_askers_repo(lead, subject):
+    """TD-3998: the Inbox's refs and the Queue card's places, where the heading clipped or folded from the lead is no
+    string equal to it, and the *recommends* line."""
+    e = _mail(
+        "m-1",
+        kind="note" if subject else "ask",
+        text="About TD-3.",
+        passed_up="2026-12-01T00:00:00Z",
+        recommend={"by": "tl", "repo": "shiftlead", "text": "close TD-4", "question": f"{lead}\n\nSee TD-2."},
+    )
+    e.update(repo="tools", **({"subject": subject} if subject else {}))
+    text_repos([e], [], {"shiftlead": "/src/shiftlead", "tools": "/src/tools"})
+    theirs = {"shiftlead#td-001", "shiftlead#td-002", "shiftlead#td-004"}
+    wrong = {"tools#td-001", "tools#td-002", "tools#td-004"}
+    places = cardfind._item_places({"row": e}, "tools", False, False)
+    for refs_ in (set(row_refs(e)), {ref for p in places for ref in p[3]}):
+        assert theirs | {"tools#td-003"} <= refs_
+        assert not wrong & refs_
+    # found with a line to quote, not only as a leftover
+    assert any("shiftlead#td-001" in p[3] and p[1] for p in places)
