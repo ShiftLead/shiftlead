@@ -58,6 +58,13 @@ audits:
   batch: {by: cause, max: 5}
   brief: tests
   coverage: {tools: [{name: python, paths: [src/**/*.py], format: cobertura, run: 'T=$(mktemp -d) && trap ''rm -rf "$T"'' EXIT && pdm use -q "$(PATH=/usr/local/bin:/usr/bin:/bin command -v python3)" && TMPDIR="$T" pdm sync -q -G ui -G dev && { COVERAGE_FILE="$T/.coverage" TMPDIR="$T" TERM=xterm-256color pdm run pytest -q -n 8 -p no:cacheprovider --basetemp="$T/p" -o timeout=600 -o faulthandler_timeout=590 --cov=src --cov-report= --cov-report=xml:"$T/report.xml"; test -s "$T/report.xml"; } && cp "$T/report.xml" "$SHIFTLEAD_COVERAGE_REPORT" && test -s "$SHIFTLEAD_COVERAGE_REPORT"'}], ignore: [tests/**, docs/**, '**/*.md'], unlisted: ignore, goal: {changed: 80, whole: 90}, waive-max: 20}
+- name: Code audit
+  model: sonnet
+  every: 40 merged-pull-requests
+  touching:
+  - src/**
+  batch: {by: cause, max: 5}
+  brief: code
 repo-set:
   docs-audit:
   - touching
@@ -65,3 +72,5 @@ repo-set:
   tests-audit:
   - touching
   - coverage
+  code-audit:
+  - touching
