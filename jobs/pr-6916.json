@@ -5,16 +5,28 @@
  "object": "6916",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-6916",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-25T07:52:18.097271+00:00",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "lift/TD-3806/live-3",
+ "pr": 6916,
+ "entered_at": "2026-12-25T08:13:08Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "#6916: live-3 check re-run passed on promote/live 0e768aaf9 (holds #6879); diff is the lift only; cadence/precheck green on 664279e4",
+   "by": "ao-shiftlead-job-pr-6916",
+   "to": "review",
+   "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
+   "at": "2026-12-25T08:13:08Z"
+  }
+ ],
  "closed_at": null
 }
