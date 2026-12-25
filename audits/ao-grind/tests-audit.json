@@ -25,10 +25,12 @@
   "reason": "TD-4066, TD-4067, TD-4068, TD-4069, TD-4070, TD-4071, TD-4072, TD-4073, TD-4074, TD-4075, TD-4076, TD-4077, TD-4078, TD-4079, TD-4080, TD-4081, TD-4082, TD-4083, TD-4084, TD-4085, TD-4086, TD-4087, TD-4088, TD-4089, TD-4090, TD-4091"
  },
  "filing": 6996,
- "filing_head": "3f403c760a614c1843d39bdc45d3f12f3c58f406",
- "filing_merge": {
-  "since": "2026-12-25T20:26:30Z"
+ "filing_gate": {
+  "at": "2026-12-25T20:25:29Z",
+  "outcome": "merged",
+  "reason": "merged at 3f403c760a61"
  },
+ "filing_head": "3f403c760a614c1843d39bdc45d3f12f3c58f406",
  "handed": [
   {
    "pr": 5780,
