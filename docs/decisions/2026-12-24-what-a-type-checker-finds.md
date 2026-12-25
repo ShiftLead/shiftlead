@@ -89,6 +89,8 @@ the whole file, whatever the config says, from any line of its own, and so do `#
 **What else can silence**, each tried on the same wrong argument. `@typing.no_type_check` on a function passes its whole body, under another name too; on a class it does not. The checker reads
 nothing under `if not TYPE_CHECKING:` or in the `else` of `if TYPE_CHECKING:`, and a name `TYPE_CHECKING` the file sets itself counts as the real one. It reads nothing either in a branch for another platform or Python
 version, after a call that never returns, under `if False:`, or behind an `isinstance` the types say cannot fail; `reportUnreachable` makes an error of each of these last, and of none under a plain `TYPE_CHECKING`.
+Read off its module (`if not typing.TYPE_CHECKING:`, the `else` of `if typing.TYPE_CHECKING:`, `t.TYPE_CHECKING` under `import typing as t`) the name counts as the real one too. As a statement `reportUnreachable` tells of it;
+`f("x") if not typing.TYPE_CHECKING else 0` and `t.TYPE_CHECKING or f("x")` pass with nothing said. Renamed at its import (`TYPE_CHECKING as TC`), the name is not taken for the real one, and the wrong argument is reported.
 Over the whole of `src` that rule reports seven places, and it sees statements alone (below). `src` has no `no_type_check` and no `# pyright:` comment, and both its uses of `TYPE_CHECKING` are an `if` with no `else`.
 
 **Inside an expression** the checker skips a part it takes as never reached, and `reportUnreachable` does not say so: an arm of a conditional expression, the right side of `and` or `or`, what a comprehension's `if` lets through, and an

@@ -3617,8 +3617,8 @@ is agent code and needs no grant; a session doing the same work does.
     `include` does not keep out a file that is given to the checker by name, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
     own.
   - **A script of this repo's own runs it** (`scripts/check_types.py`, below), and does so until this repo takes agent-cadence's lint set, which is work of its own (TD-3898) and no part of this design. agent-cadence's
-    `lint.py` is to run the same checker (agent-cadence#TD-333, not built), but only for a repo whose `docs/cadence.toml` has a `[lint]` table that names a generation of its ruff rules: with no `set` it fails,
-    and with `set = "none"` it says that the repo takes no lint set and exits 0 with nothing checked. So the script comes with the rules or not at all, and `check_types.py` goes only where `lint.py` has been seen to fail on a new type error here.
+    `lint.py` runs the same checker where `[lint]` in `docs/cadence.toml` has `type-checker = "on"` (agent-cadence#TD-333), which it takes only beside a generation of its ruff rules, 2027-01 or later: with no `set` it fails,
+    and with `set = "none"` it says that the repo takes no lint set and exits 0 with nothing checked. The agent-cadence this repo pins is older than that `lint.py`, so the move needs the pin moved too. So the script comes with the rules or not at all, and `check_types.py` goes only where `lint.py` has been seen to fail on a new type error here.
     The config and the record are where agent-cadence's design has them, so that move should need neither changed.
   - **What the host agent's partial classes share is declared once**, in `HostShared` (`sessionorc/agent_shared.py`), which every one of them takes as its base (TD-3891). It holds
     each name that one of them reads and another, or `HostAgent`, holds:
@@ -3638,10 +3638,11 @@ is agent code and needs no grant; a session doing the same work does.
     line may have to be cured. For the same reason one error cured and another made, of the same rule at the same columns of the same file, passes as the old one. That is accepted:
     it is rare, and the count does not grow.
   - **The record is written again only where code moved, and no rule's count grows by it**, or where the checker's version changes (next). Code has moved where its lines say what they said and only their place is another: another file, as in a slice of a divided file
-    (§4.4 *How a slice lands*); another place in the same file; or another indentation, as when part of a function becomes one of its own (*No function in this repo's code is over a complexity of ten*, above). The check can then call an old
+    (§4.4 *How a slice lands*); another place in the same file; or another indentation, as when part of a function becomes one of its own (*No function in this repo's code is over a complexity of ten*, above). A line whose only change is how it reaches what was `self` or the enclosing function's,
+    which is all a slice may change in a body (§4.4), counts as moved too: a recorded error in it is carried and not cured. The check can then call an old
     error new, and the shrink cannot help, since it adds none. That pull request runs
-    `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule over the whole record, main's and its own: none is higher. An error in a line whose words were
-    edited, and one the move itself made (a value whose test stayed behind in the old function), is cured and not recorded. The check's message on a new error says both ways out. No test sees a record
+    `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule over the whole record, main's and its own: none is higher. An error in a line edited in
+    any other way, and one the move or the new reach itself made (a value whose test stayed behind in the old function), is cured and not recorded. The check's message on a new error says both ways out. No test sees a record
     written again to pass a new error, so `docs/briefs/reviewer.md` lists two findings: a rule's count that is higher, and a record written again where no code moved, a version's change apart.
   - **A new version of the checker, or of a package whose types it reads**, may report errors in lines nobody edited. It comes in a pull request that changes that version, `pdm.lock` and what the new version needs, and no other code. That one
     may run `pdm run types-record`, and there a rule's count may be higher: its body gives each rule's count before and after, and the reviewer reads that nothing else in it could have made an error. The new ones are recorded and not
@@ -3661,7 +3662,8 @@ is agent code and needs no grant; a session doing the same work does.
       before the word, and on any line of its own. So a comment that holds `pyright:`, whatever its spacing, is the ignore above written exactly, and nothing else; and no comment is a `type: ignore`. Comments are found with
       `tokenize`, so a string that holds the words is not one.
     - *`no_type_check`*, the decorator of `typing` that passes a function's whole body. The name is not in `src` at all, imported, renamed or read off a module.
-    - *a branch on `TYPE_CHECKING` that the checker never reads*: the name stands only as the whole test of an `if` with no `else` or `elif`, and is only ever imported from `typing`, never set.
+    - *a branch on `TYPE_CHECKING` that the checker never reads*: the name stands only as the whole test of an `if` with no `else` or `elif`, and is only ever imported from `typing` under its own name, never set and never read off a module.
+      `typing.TYPE_CHECKING` is refused wherever it stands: the checker takes it for the real one under any name of the module, and inside an expression says nothing of the part it skips.
     - *a test inside an expression whose answer is fixed before the program runs*: `f(x) if sys.platform == "win32" else None`, `True or f(x)`. The tests read are that of a conditional expression, each `if` of a comprehension, and each
       side of an `and` or `or` but the last. Taken apart at every `and`, `or` and `not`, no piece of one is a constant or a tuple, list, dict or set written out (one with a `*` or `**` in it may be empty, and passes), and none holds `sys.platform`,
       `sys.version_info` or `os.name`, by whatever name the module is imported. The cure is an `if` statement, which *Code the checker takes for unreachable is an error* covers. `src` has none.
@@ -3696,8 +3698,9 @@ is agent code and needs no grant; a session doing the same work does.
 
   Rejected: **mypy** (quicker, and no record of old errors); **pyright itself** (no such record either); **a `__getattr__` in the shared base that answers any name** (it would silence the errors and let a misspelt
   name through); **`self: HostAgent` on each method** (an error of its own on each of some 1,100 methods); **signatures copied into the base** (a second copy of 256, free to drift);
-  **waiting for agent-cadence's script** (it is not built, and the tool's own record does the work without it); **taking agent-cadence's
-  lint set as this design's last build** (Paul, 2026-12-24: keep our own script; the set marks today's style faults all through the code, and is decided by itself).
+  **agent-cadence's script in place of our own** (it checks types only
+  beside its lint set; Paul, 2026-12-24: keep our own script); **taking that
+  lint set as this design's last build** (the set marks today's style faults all through the code, and is decided by itself).
 - **Pull: the main checkout follows origin**: the registry's main checkouts move only when someone
   pulls, and the precheck on main waits on any checkout no one has pulled since the merge (*The
   precheck on main*, *When*), so the home's tick pulls them. It runs **at the home** (§4.4a), in the promote's pass and on its
