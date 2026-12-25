@@ -2,16 +2,17 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T05:54:47Z",
+ "entered_at": "2026-12-25T05:58:01Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b99c7123b8f219337522e7b5fcbddfdb3bfbfd28",
+   "head": "2dec171be462d4b14d3a267c76c31f30a6076193",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T05:54:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2dec171be (design only). The fourth read's four findings are answered in the text. Three findings, one of them to fix. 1. build-changing: a home with no team on a repo never learns that another home has taken the shared work. \u00a74.4c \"The homes' files\" (When it goes) says that on a repo where it has no team, a home with nothing to list \"asks origin for nothing after the first run\", and TD-3956's Fix says it \"reads the branch once after its start and no more\". But \u00a74.4c \"Work that belongs to no team\" says a home shared.json does not name begins none of the shared work, \"a home with no team on the repo included\", and that where the branch or the file is absent every home does as today. TD-3958 has such a home ask does_shared_work too. Case: machine A has the repo registered and no team, and its host agent starts before shared.json exists (or before the branch does); machine B then starts the repo's first team and is named. A never reads again, so until A restarts it goes on running the gate sweep and record pass, merging sync pull requests, adding rank lines and pushing promote/live, and after TD-3971 it auto-promotes a one-for-all deploy beside B. That is the double work and undone rollback the section rules out. A builder following TD-3956 gets this; one following TD-3958 (or \u00a74.9c's rule that a read over two minutes old asks origin) would ask again. Say how often a no-team home re-reads shared.json and the branch's presence (or that a duty reads it fresh before it begins), put it in TD-3956 and TD-3958, and give one test where the other home is named after this home's first read. The Repo page band and quiet-home note on such a home read the same stale tip. 2. minor: the synopsis leaves out a choice the person would weigh: an entry that names a team goes to whichever machine has that team (\u00a74.4c \"An entry that names a team is that team's on whichever home it is\"), so Team lines can divide the work between the two machines. 3. minor: the synopsis says an entry goes to one machine \"so none is worked twice\". \u00a74.4c \"A claim no team made\" lets a claim stand on its own machine when the branch cannot be read or written, and two machines' claims made within a minute or two can both be granted where neither yet lists the other; the second is ended later with a note. Narrow the sentence.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "2dec171be462d4b14d3a267c76c31f30a6076193",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:54:59Z",
+    "ended": "2026-12-25T05:58:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 682914,
+      "cache_write": 124708,
+      "input": 16,
+      "output": 11264,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6798
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 108,
+      "output": 75354,
+      "cache_read": 5874205,
+      "cache_write": 531679,
+      "turns": 54,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4679
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:58:01Z"
   }
  ],
  "intent": null,
