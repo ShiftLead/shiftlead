@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3635",
+ "holder": null,
  "branch": "build-td-3635",
  "pr": 6964,
  "entered_at": "2026-12-25T15:57:13Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "8d908a134c92750e3bb946925afcae4e0a05846d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "8d908a134c92750e3bb946925afcae4e0a05846d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T15:57:13Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 8d908a134; its precheck is green there, it merges cleanly with main, and tests/test_intake.py, test_slow_home.py and test_person_only.py pass in a clone. Four minor findings, each checked by a probe run, none blocking; the first is new, the other three are the earlier review's and still stand. (1) minor: a part's words can be read by a session. intake_act `session` answers with the words and title, and a page's press (one that names `op` and `wait`) keeps that answer as the operation's result, which agent_ops.py `ops` serves to any session, the `op` event tells to every stream, and presses.py writes to its file without 0600; the `intake` read itself is the person's alone. No page makes this press yet, so leave the words and title out of the kept result before TD-3639 draws Start session. (2) minor: agent_inbox.py _entry_send works out _entry_seats for a picked team too, so entry_add with team alpha is refused 'beta has 2 question seats' when beta has two techlead seats of equal standing; a blank pick is refused the same way though alpha could take it. (3) minor: agent_intake.py _intake_fix clears question, answers and seen when a place is named but not still_open, so a part whose as_is hand-off was refused, then sent by Fix it, still says 'Still open, to decide later: <question>'. (4) minor: a note whose picked team has no techlead seat on its repo stays refused at Approve and at Fix it to the same repo; only another repo or a session gets it out.",
+   "by": "ao-shiftlead-protected-read-td-3635",
+   "to": "merge",
+   "head": "8d908a134c92750e3bb946925afcae4e0a05846d",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3635",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T15:57:32Z",
+    "ended": "2026-12-25T16:00:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 650289,
+      "cache_write": 154721,
+      "input": 14,
+      "output": 8541,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5387
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T16:00:37Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-3635": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8d908a134c92750e3bb946925afcae4e0a05846d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
