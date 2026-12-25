@@ -88,6 +88,14 @@ function page() {
   p.QA["[data-unsent][disabled]"] = [more];
   await p.answer(false);
   out.failed = { disabled: more.disabled };
+  // (e) the size line the read brings takes the old one's place in the repo's line
+  p = page();
+  const fresh = el(), swapped = [];
+  p.Q["#repolists"].querySelector = (s) => (s === "#sizeline" ? fresh : null);
+  const had = el({ replaceWith: (n) => swapped.push(n === fresh) });
+  p.Q["#groups"].querySelector = (s) => (s === "#sizeline" ? had : null);
+  p.pick("week"); await p.answer(true);
+  out.swapped = swapped;
   console.log(JSON.stringify(out));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
@@ -120,3 +128,8 @@ def test_a_home_that_answers_without_the_wider_window_is_not_asked_again(got):
 def test_more_on_a_list_not_sent_reads_it_and_a_failed_read_lets_it_be_pressed_again(got):
     assert got["unsent"] == {"asked": ["/repo/r?part=1&win=day&open=debt:open"], "disabled": True}
     assert got["failed"] == {"disabled": False}
+
+
+@pytest.mark.unit
+def test_the_read_swaps_the_size_line_into_the_repos_line(got):
+    assert got["swapped"] == [True]

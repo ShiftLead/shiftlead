@@ -146,6 +146,7 @@ REPORTS = frozenset({"progress", "finding", "doing"})
 # `stage_show`: an entry's stage record, which the home alone writes (§4.9c, TD-2050)
 # `flows`, `flow_check`: the Flows page's reads of the org's flows, the home's files (§4.9c, TD-2054)
 # `team_show`: what the team page shows, from the home's settings and stage records (§4.9d, TD-2060)
+# `repo_size`: the Repo page's size line, from the audits' records on the state branch (§4.5 screen 11, TD-3676)
 # `builtins_show`: the Built-in seats page, from the home's settings, logins and repos (§4.9d, TD-2066)
 # `intake`: what the person added and has not yet filed, the home's files (§4.9f *The intake*, TD-3635)
 HOME_READS = frozenset(
@@ -163,6 +164,7 @@ HOME_READS = frozenset(
         "flow_check",
         "team_show",
         "builtins_show",
+        "repo_size",
         "intake",
     }
 )
@@ -277,6 +279,7 @@ FORWARDED = frozenset(
         "flow_check",
         "team_show",
         "builtins_show",
+        "repo_size",
         "wait",
         # a forwarded press asked after (`ASKED_HOME`)
         "ops",

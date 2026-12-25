@@ -695,6 +695,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     repo_window,
     seat_names,  # noqa: F401
     send_folds,
+    size_line,
     stale_defs,
     strip_group,  # noqa: F401
     team_groups,
@@ -3815,6 +3816,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             },
         )
 
+    SIZE_READ_WAIT = 2.0  # seconds the Repo page waits on its size line (TD-3676)
     SHOT_READ_WAIT = 10.0  # seconds one image from another host may take (TD-300): a hung node is a 404
 
     @app.get("/repo/{name}/shot/{shot}")
@@ -3908,16 +3910,26 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # an older agent or a node's link down: the headers lose their notes, and the kind lists stand
         info: dict[str, Any] = {} if isinstance(first[1], Exception) else dict(first[1])
         queue: dict[str, Any] | None = None if isinstance(first[5], Exception) else first[5]
+
         # each part of the route's own work is a step of its own, so the steps cover it (§4.5 *Responsiveness*, *The
         # Repo page's own time* item 1, TD-3361)
+        async def size_read() -> dict[str, Any] | None:
+            # an origin slow to answer costs the line, never the page (§4.5 *Page loads*)
+            try:
+                return await asyncio.wait_for(call("repo_size", repo=name), SIZE_READ_WAIT)
+            except (HTTPException, ValueError, TimeoutError) as e:
+                log.warning("the code's size of %s could not be read: %s", name, e)
+                return None
+
         with timing.step("people"):  # the cards' second gather, its RPCs within it
-            icons, seats, flows, spend, defs, failed = await asyncio.gather(
+            icons, seats, flows, spend, defs, failed, sized = await asyncio.gather(
                 role_icons(sessions),
                 seats_of(sessions),
                 flow_views(sessions, org),
                 h.team_spend(),
                 h.defs(),
                 h.failed_ops(),
+                size_read(),
             )
         with timing.step("views"):
             vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
@@ -4124,6 +4136,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "ledger_editor": ledger_link(ledger_file) if ledger_file else None,
             # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
             "seams": missing_seams(r),
+            "size_line": size_line(sized),
             "host": host_name(),
             "active": "",
             "part": bool(part),  # the re-read carries the title line and the seams, swapped in place

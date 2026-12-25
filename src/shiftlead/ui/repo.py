@@ -197,6 +197,34 @@ def design_builds(
     return lines, back
 
 
+def size_line(got: Mapping[str, Any] | None) -> dict[str, str] | None:
+    """The Repo page's size line (design §4.5 screen 11 *The size line*, TD-3676) from a `repo_size` reply: its
+    words and hover, or None where no audit's record holds figures. A read that failed, or figures of another shape,
+    say *could not look*, never nothing. `got` None: the home did not answer."""
+    look = "the code's size: could not look"
+    if got is None or got.get("error"):
+        return {"text": look, "title": str((got or {}).get("error") or "the home did not answer")}
+    size = got.get("size")
+    if not size:
+        return None
+    try:
+        source, tests = size["source"], size["tests"]
+        span = "since its first commit" if size["since"] is None else "in 30 days"
+        parts = [
+            f"Source {source['now']:,} lines",
+            f"{source['added']:,} added and {source['removed']:,} removed {span}",
+        ]
+        title = f"read at {str(size['base'])[:9]}"
+        # no file the tests' globs name, at either end: no figure is drawn, as `tests 0` would say there are none
+        if any(tests[k] for k in ("then", "now", "added", "removed")):
+            parts.append(f"tests {tests['now']:,}")
+            title += f" · tests {tests['added']:,} added and {tests['removed']:,} removed {span}"
+        parts.append(f"read {str(size['day'])[5:]}")
+    except (KeyError, TypeError, ValueError):
+        return {"text": look, "title": "an audit's record holds figures of another shape"}
+    return {"text": " · ".join(parts), "title": title}
+
+
 def missing_seams(r: Mapping[str, Any]) -> dict[str, Any]:
     """**missing seams** (§4.5a *Repo page: missing seams*, TD-591, TD-1011): from the repo facts' `seams`
     and nothing read here, the words `ao doctor`'s **repos** line says — `lines`, one per warning (the
