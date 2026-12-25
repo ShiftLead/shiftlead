@@ -4060,7 +4060,8 @@ def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> l
 def row_repo(e: Mapping[str, Any]) -> str:
     """The one repo a row's bare references are of (§4.5 screen 6 *Find*, *A row's refs*): a mail row's `text_repo`, a
     board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none. A passer's words on a passed-up
-    question are the exception, read by the passer's (§4.10 *A passer's question is read by the passer's repo*)."""
+    question are the exception, read by the passer's (§4.10 *A passer's question is read by the passer's repo*), as is a
+    director's recommendation under a row, read by the director's (§4.10, TD-4036)."""
     key = {None: "text_repo", "": "text_repo", "board": "repo_name", "ledger": "name"}.get(e.get("row"), "repo")
     return _s(e.get(key))
 
@@ -4111,7 +4112,8 @@ def refs_attr(e: Mapping[str, Any], section: str = "") -> Markup:
 def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str, str]]:
     """A row's words as `(place, line, searched, src, repo)`: `line` the whole line as it is drawn (what the
     *Matches* line quotes), `searched` the part of it the find reads, `src` what its refs are read from, `repo` the
-    repo its bare ones are of (`row_repo`'s, but the passer's for a passed-up question's words, TD-3998). The find
+    repo its bare ones are of (`row_repo`'s, but the passer's for a passed-up question's words, TD-3998, and the
+    director's for its recommendation, TD-4036). The find
     reads what a person, a session, the ledger, a board or the forge wrote, whole, and of a line ShiftLead words
     itself only what it names (§4.5 screen 12's two tables). Made from the row's fields, never from drawn markup, so
     no fixed wording is in a searched part; an item's foot is in none. `e` is the row the Inbox builds (`want` the
@@ -4246,7 +4248,7 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         for q in e.get("then_yours") or ():
             add(QUESTION, f"Asked once {q} closes", q)
         for r in e.get("director_recommends") or ():
-            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"), repo=_s(r.get("repo")))
         if not (e.get("decided") or section == "waiting"):
             answers(e.get("answers"), e.get("consequences"), None, True)
     elif kind in ("red_pr", "fork_pr", "login_pr"):
@@ -4336,7 +4338,7 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             who = look.get("name") or look.get("seat") or ""
             add(QUESTION, f"{who} read it: {look['text']}", f"{who} {look['text']}")
         for r in e.get("director_recommends") or ():
-            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"), repo=_s(r.get("repo")))
         early(e)
         for t in e.get("then_yours") or ():
             add(QUESTION, f"Asked once {t} closes", t)

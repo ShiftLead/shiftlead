@@ -39,6 +39,7 @@ from sessionorc import (
     homesweep,
     hosts,
     installread,
+    intake,
     keptwork,
     link,
     logins,
@@ -722,6 +723,10 @@ class TickMixin:
         if snapshot_at - self._pruned_at > PRUNE_EVERY and not sweeping and not quiet:
             pruned_before, self._pruned_at = self._pruned_at, snapshot_at
             live, live_ids, scratch, named = self._sweep_snapshot(snapshot_at)
+            if self.mode == "home":  # a note goes 14 days after its last part is done (§4.9f *The intake*)
+                pruning = asyncio.create_task(self._intake_prune(snapshot_at))
+                self._bg.add(pruning)
+                pruning.add_done_callback(self._bg.discard)
             # kept as a pass (TD-1506) the tick never waits on (TD-1945): `_prune_task` is what the tests drain, as
             # every `*_task` pass is drained
             self._prune_task = asyncio.create_task(
@@ -10718,10 +10723,15 @@ def _prune_drafts(
                     log.info("pruned draft %s (unclaimed, nothing written for an hour)", folder.name)
                 continue
             by = str(claim.get("by") or "")
-            if by.startswith("hand:"):
+            if by.startswith("intake:"):  # a note's own folder: kept while the note is (§4.9f)
+                gone = not claim.get("entries") and not intake.note_file(by[len("intake:") :]).exists()
+                if gone and not rm.rmtree(folder):
+                    log.info("pruned draft %s (its note is gone)", folder.name)
+                continue
+            if by.startswith("hand:") or "@" in by:  # a node's session holds no file here: kept as a hand-off's
                 at = instant(claim.get("at"))
                 if at is not None and keep > 0 and at.timestamp() < cutoff and not rm.rmtree(folder):
-                    log.info("pruned draft %s (handed as %s, older than %d days)", folder.name, by[5:], keep)
+                    log.info("pruned draft %s (claimed by %s, older than %d days)", folder.name, by, keep)
                 continue
             if not by or live_ids is None or by in live_ids or keep <= 0:
                 continue

@@ -584,8 +584,8 @@ def test_a_recommend_draws_under_its_question_and_a_board_key_note_on_its_lines_
     on_inbox_line = {"id": "m-5", "kind": "note", "shows": "watch", "abouts": ["board:0000000c"], **card}
     out = {"needs": [ask, line, fyi_line], "fyi": [rec_q, rec_l, rec_gone, on_line, on_inbox_line], "snoozed": []}
     ui_queue.director_joins(out)
-    assert ask["director_recommends"] == [{"id": "m-1", "text": "Take A."}]
-    assert line["director_recommends"] == [{"id": "m-2", "text": "Take B."}]
+    assert ask["director_recommends"] == [{"id": "m-1", "text": "Take A.", "repo": ""}]
+    assert line["director_recommends"] == [{"id": "m-2", "text": "Take B.", "repo": ""}]
     assert [e["id"] for e in out["fyi"]] == ["m-3", "m-4", "m-5"], "a joined recommend is drawn only under it"
     assert (rec_gone["home"], on_line["home"], on_line["on_card"]) == ("inbox", "queue", "card-7")
     assert on_line["tied"] == {"by": "about", "ref": "board:0000000b"}

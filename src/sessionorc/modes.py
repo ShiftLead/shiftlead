@@ -78,6 +78,9 @@ HOME_EDITS = frozenset(
         "set_settings",
         "set_reach",
         "entry_add",
+        "intake_add",
+        "intake_act",
+        "intake_approve",
         "entry_approved",
         "board_reply_hand",
         "ledger_decide",
@@ -145,6 +148,7 @@ REPORTS = frozenset({"progress", "finding", "doing"})
 # `team_show`: what the team page shows, from the home's settings and stage records (§4.9d, TD-2060)
 # `repo_size`: the Repo page's size line, from the audits' records on the state branch (§4.5 screen 11, TD-3676)
 # `builtins_show`: the Built-in seats page, from the home's settings, logins and repos (§4.9d, TD-2066)
+# `intake`: what the person added and has not yet filed, the home's files (§4.9f *The intake*, TD-3635)
 HOME_READS = frozenset(
     {
         "repos",
@@ -161,6 +165,7 @@ HOME_READS = frozenset(
         "team_show",
         "builtins_show",
         "repo_size",
+        "intake",
     }
 )
 # The calls that mean to block (§4.10, §4.7 *ao pr wait*): each holds a connection of its own, which
@@ -291,6 +296,10 @@ FORWARDED = frozenset(
         "set_settings",
         "set_reach",
         "entry_add",
+        "intake",
+        "intake_add",
+        "intake_act",
+        "intake_approve",
         "entry_approved",
         "board_reply_hand",
         "ledger_decide",
