@@ -2,16 +2,17 @@
  "id": "TD-3472",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3472",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
- "entered_at": "2026-12-25T05:25:54Z",
+ "entered_at": "2026-12-25T05:29:09Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "025d179856d2a520182f511401be9aa98ac0a322",
+   "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -569,6 +570,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T05:25:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6847 at 75256fc6e. Ready: the restart text added since the last read can be built as written, and it matches the current measure and pass code. One minor finding. \u00a74.9c 'After a restart it is finished, not begun again': a left-running tool is ended only where mutation.json says 'started and not ended'. Where mutation.json cannot be read, nothing says to end it, and its timeout went with the old thread, so it could run on until this audit's next measure. TD-3918 can end every *.run.json left in the audit's directory before reading the file, as end_earlier does.",
+   "by": "ao-shiftlead-first-read-td-3472",
+   "to": "second-read",
+   "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:26:05Z",
+    "ended": "2026-12-25T05:29:09Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 799842,
+      "cache_write": 132635,
+      "input": 18,
+      "output": 17231,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7829
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 90,
+      "output": 57185,
+      "cache_read": 4204993,
+      "cache_write": 476471,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8984
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:29:09Z"
   }
  ],
  "intent": null,
