@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import logging
 import os
 import re
 import shutil
@@ -41,7 +42,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import entryid, gitinfo, ledgerboard, paths, promote, workorders
+from sessionorc import cadence, entryid, gitinfo, ledgerboard, paths, promote, reports, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc.ledgerboard import board as lb_board
 from sessionorc.ledgerboard import ledger as lb_ledger
@@ -404,6 +405,8 @@ def default_branch(root: Path) -> str:
     return ref.split("/", 1)[1] if "/" in ref else "main"
 
 
+log = logging.getLogger(__name__)
+
 BUSY = ("index.lock", "MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD")
 
 
@@ -700,6 +703,43 @@ def _gh(t: Path, clock: _Clock, step: str, *args: str) -> subprocess.CompletedPr
         raise unreachable(f"gh could not be run: {e}") from None
 
 
+STATUS_TIMEOUT = 5.0  # the home's own status gets no more of the press's clock than this (§4.4)
+OWN_STATUS = "written by shiftlead, no tests run"  # never begins *passed*, so `precheck.py` never reuses it
+
+
+def _own_status(root: Path, t: Path, base: str, sha: str, clock: _Clock) -> None:
+    """Record `cadence/precheck` = success on the home's own commit `sha`, so a forge that requires the status takes
+    the merge (§4.4 *The home's own change says so in the status*): only where the repo sets `precheck` at `base`,
+    the head the tree was reset to. Whatever goes wrong is logged and stops nothing."""
+    command, unread = cadence.precheck_command(root, base)
+    if command is None:
+        if unread:
+            log.warning("no %s status on %s: %s", reports.PRECHECK_CONTEXT, sha[:7], unread)
+        return
+    step = f"gh api statuses/{sha[:7]}"
+    try:
+        cp = _gh(
+            t,
+            _Clock(min(STATUS_TIMEOUT, clock.left(step))),
+            step,
+            "api",
+            "-X",
+            "POST",
+            f"repos/{{owner}}/{{repo}}/statuses/{sha}",
+            "-f",
+            "state=success",
+            "-f",
+            f"context={reports.PRECHECK_CONTEXT}",
+            "-f",
+            f"description={OWN_STATUS}",
+        )
+    except Refused as e:  # out of its seconds, or no `gh`: the merge is asked for all the same
+        log.warning("no %s status on %s: %s", reports.PRECHECK_CONTEXT, sha[:7], e)
+        return
+    if cp.returncode != 0:
+        log.warning("no %s status on %s: %s", reports.PRECHECK_CONTEXT, sha[:7], _why(cp, step))
+
+
 def _land(
     root: Path,
     t: Path,
@@ -748,6 +788,7 @@ def _land(
             reason = _push_refusal(cp)
             raise unreachable(_why(cp, "git push")) if reason is None else refused_push(reason)
         pushed = True
+        _own_status(root, t, base, sha, clock)
         cp = _gh(
             t,
             clock,
