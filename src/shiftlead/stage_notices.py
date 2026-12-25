@@ -16,7 +16,7 @@ from collections.abc import Callable, Collection, Iterable, Mapping
 from typing import Any
 
 from sessionorc import workorders
-from shiftlead import flow3, stage_job
+from shiftlead import flow3, stage_audit, stage_job
 from shiftlead.stage_end import Refused
 from shiftlead.stage_job_start import SEAT_WORDS, lane_of
 from shiftlead.stagerecord import StageStore
@@ -87,7 +87,7 @@ def _audit_notice(
     team: str, name: str, run: Mapping[str, Any], docs: Mapping[str, Mapping[str, Any]]
 ) -> dict[str, Any] | None:
     reason = str(run.get("person_reason") or "")
-    if not reason or run.get("person_line") or run.get("dismissed") == reason:
+    if not reason or run.get("person_line") or run.get("dismissed") == reason or stage_audit.read_its_range(run):
         return None
     doc = docs.get(team)
     if doc is not None and not any(
