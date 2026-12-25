@@ -2,22 +2,29 @@
  "id": "TD-3677",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3677",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3677",
  "pr": 6994,
- "entered_at": "2026-12-25T19:28:34Z",
+ "entered_at": "2026-12-25T19:31:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "818d3a83dd71d0485080c6ab293cd8abcf9c94c7",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
    },
    "at": "2026-12-25T19:28:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 818d3a83dd71d0485080c6ab293cd8abcf9c94c7. The flow check ends OK, the three size commands run from the brief as written print what the pull request shows (10, 10 and 26 lines), and with the change to the flow, .shiftlead.yml and pyproject.toml taken out six of the tests fail. Two findings, both minor. 1. minor: docs/briefs/auditor.md, the vulture command prints the first 25 names in path order, so src/sessionorc fills the list: 24 of the 25 shown are its, and all 16 of the 41 left out are in src/shiftlead (e.g. stagerecord.py:642 ensure_branch, flow3.py:904 node_reasons, doctor.py:463 _hook_lines). Each run would see the same 25 until some are removed. The total is printed, but the text does not say how to see the rest. Cure: say to run it on src/shiftlead and src/sessionorc in turn, or print the rest where the total is over 25. 2. minor: the same command, where vulture is not installed (a worktree not synced since this merge), prints \"0 names in all\" and exits 0; only pdm's error on stderr says otherwise. The text does say to sync first. Cure: say that a \"not found\" line means the count is no answer.",
+   "by": "ao-shiftlead-review-td-3677",
+   "to": "protected-read",
+   "head": "818d3a83dd71d0485080c6ab293cd8abcf9c94c7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3677",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T19:28:45Z",
+    "ended": "2026-12-25T19:31:58Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 302846,
+      "cache_write": 86534,
+      "input": 10,
+      "output": 3366,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8202
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
+   },
+   "at": "2026-12-25T19:31:58Z"
   }
  ],
  "intent": null,
