@@ -1,0 +1,21 @@
+{
+ "id": "pr-6865",
+ "kind": "record",
+ "seat": "unheld-pull-requests",
+ "object": "6865",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": null,
+ "holder": "ao-shiftlead-job-pr-6865",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-25T00:07:04.070530+00:00",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "person_line": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null
+}
