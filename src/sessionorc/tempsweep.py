@@ -5,6 +5,7 @@ real `/tmp` and this module imports no `Agent`."""
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import stat
@@ -98,15 +99,20 @@ def _candidate(e: os.DirEntry[str]) -> bool | None:
     return False if stat.S_ISREG(st.st_mode) else None
 
 
-def _quiet(path: Path, is_dir: bool, now: float, age: float) -> bool:
-    """Nothing written for `age`, by the newer of the modification and change times."""
+def _unquiet(path: Path, is_dir: bool, now: float, age: float, give: bool) -> str | None:
+    """None where nothing was written for `age`, by the newer of the modification and change times; else `_YOUNG`, or
+    the why naming an entry that cannot be read. `give` opens shut folders for the walk (§4.6 *A folder that cannot be
+    listed*)."""
     if is_dir:
-        return scratch._quiet(path, now, age, changed=True)
+        reading, why = scratch._quiet_walk(path, now, age, changed=True, give=give)
+        if reading == "quiet":
+            return None
+        return why if why.startswith(scratch.UNREADABLE) else _YOUNG
     try:
         st = path.lstat()
     except OSError:
-        return False
-    return max(scratch._written_at(st.st_mtime, now), st.st_ctime) <= now - age
+        return _YOUNG
+    return None if max(scratch._written_at(st.st_mtime, now), st.st_ctime) <= now - age else _YOUNG
 
 
 def sweep(
@@ -144,7 +150,7 @@ def sweep(
         named += 1
 
     def take(path: Path, is_dir: bool) -> None:
-        size = diskbook.size_of(path, diskbook.deadline())  # None past it: counted as last measured
+        size = scratch._size_opened(path, dry)  # None past it: counted as last measured
         if not dry:
             try:
                 if is_dir:
@@ -163,8 +169,9 @@ def sweep(
     def held(path: Path, is_dir: bool, adapter: str, seen: _Seen) -> str | None:
         """Why the entry stays, the tests in the design's order; None where it can go."""
         age = max(TOOL_TEMP_QUIET_S, now - seen.oldest.get(adapter, now))
-        if not _quiet(path, is_dir, now, age):
-            return _YOUNG
+        why = _unquiet(path, is_dir, now, age, give=not dry)
+        if why:
+            return why
         why = idle(path)
         if why:
             return why
@@ -172,8 +179,10 @@ def sweep(
             return "session names unreadable"
         if path.name in seen.names:
             return "live session"
-        if is_dir and scratch.git_work(path, limit=diskbook.deadline()):
-            return scratch.GIT_WORK
+        if is_dir:
+            with contextlib.nullcontext() if dry else scratch.opened(path):
+                if scratch.git_work(path, limit=diskbook.deadline()):
+                    return scratch.GIT_WORK
         return None
 
     def read() -> _Seen:
@@ -185,7 +194,10 @@ def sweep(
         if not e.name.startswith(scratch.BUILD_LEFTOVERS) or _candidate(e) is not True:
             continue
         path = Path(e.path)
-        if _quiet(path, True, now, scratch.BUILD_QUIET_S):
+        why = _unquiet(path, True, now, scratch.BUILD_QUIET_S, give=not dry)
+        if why and why != _YOUNG:
+            keep(path, why)
+        elif why is None:
             if stored(path):
                 keep(path, "transcripts")
             else:
