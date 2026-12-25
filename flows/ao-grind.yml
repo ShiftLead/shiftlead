@@ -65,6 +65,7 @@ audits:
   - src/**
   batch: {by: cause, max: 5}
   brief: code
+  size: {source: [src/**, '!src/shiftlead/ui/static/vendor/**', '!src/sessionorc/ledgerboard/**', '!src/sessionorc/agent_cadence.py'], tests: [tests/**]}
 repo-set:
   docs-audit:
   - touching
@@ -74,3 +75,4 @@ repo-set:
   - coverage
   code-audit:
   - touching
+  - size
