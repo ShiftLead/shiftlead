@@ -125,8 +125,12 @@ def wise() -> dict:
     return yaml.safe_load((flow3.PACKAGE_DIR / "design-wise" / flow3.FILE).read_text(encoding="utf-8"))
 
 
-def test_the_built_in_design_wise_batches_both_audits_by_cause_at_most_five():
-    assert [(a["name"], flow3.batch_of(a)) for a in wise()["audits"]] == [("Docs audit", 5), ("Tests audit", 5)]
+def test_the_built_in_design_wise_batches_each_audit_by_cause_at_most_five():
+    assert [(a["name"], flow3.batch_of(a)) for a in wise()["audits"]] == [
+        ("Docs audit", 5),
+        ("Tests audit", 5),
+        ("Code audit", 5),
+    ]
     assert flow3.check(wise()).usable
 
 
