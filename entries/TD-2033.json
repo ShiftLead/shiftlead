@@ -2,17 +2,17 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T06:33:14Z",
+ "entered_at": "2026-12-25T06:38:14Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2dec171be462d4b14d3a267c76c31f30a6076193",
+   "head": "010c3a318d933b8197df32b8f7de7a2dc070c078",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T06:33:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 010c3a318d933b8197df32b8f7de7a2dc070c078. The fifth read's three fixes hold: the homes' step reads the branch with no team, a duty asks as it begins, and the synopsis says both things. Three findings, two to fix. 1. build-changing: the stuck-work rule (\u00a76 rule 13) will report the other home's pull requests and jobs to the person, and neither \u00a74.4c nor any of the six builds mentions it. After the cut-over every open pull request of a served repo is read (\u00a76 rule 13, \"An open pull request\"; agent_tick._stuck_prs). stage_job_tick.pr_waits reads every record on the branch, whoever's team. For a record of home A, home B says either \"<team> is not started\" (the team is not among B's started ones) or reads A's holder id, which B's graph lacks, so stuck.judge takes it as gone. Either way it is stuck on B after the wait. A branch listed under A's \"claims and branches\" reads \"no session holds it and no flow carries it\", because \u00a74.4c makes it held for work orders and Ways in only. unteamed_waits / unteamed_pr_waits do the same on a home with no team, and board_waits reads \"no team of <repo> is started\" for decided lines. \"A pass acts on its own home's teams' records\" does not cover this: it is not one of the six acts, and TD-3956's list of reads that ask whose a team is leaves it out. Fix: \u00a74.4c says what rule 13 reads for work another home holds (not read, or left quietly), in \u00a76 rule 13 too, and a build (TD-3956 for records, TD-3959 for claims and branches) carries it with a test. 2. build-changing: a home that stands aside as the second of two machines with one id is not stopped from doing the shared work. Both copies have the same id, so shared.json names both, and the duty's own test (\"begins only where shared.json names this home or is absent\", \u00a74.4c \"Work that belongs to no team\") passes on the copy that stood aside. \u00a74.4c \"Two machines with one id\" says it ends its teams and \"writes nothing more\", and does not say whether it still merges sync pull requests, pushes promote/live, runs an auto promote of a one-for-all live copy (which would undo the other's rollback), gives rank lines or hands entries to a tech lead. Nor does it say how long standing aside lasts, or that it is kept across a restart of the host agent. A builder of TD-3958's does_shared_work(repo) could go either way, and TD-3956's and TD-3958's Done when test no duty on such a copy. Fix: say that a stood-aside home does none of the shared work on that repo (promote included), what ends the state and that it is kept on the host record; add the test. 3. minor: TD-3956 runs the homes' step from the stage pass \"before _stage_pass returns for want of teams\". _stage_pass also returns earlier, where settings.yml is absent or unreadable (agent_stage.py, `if doc is None: return`). A machine used only for the person's own sessions may have none, and would then never list its claims. Say the step runs whatever the settings read.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "010c3a318d933b8197df32b8f7de7a2dc070c078",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T06:33:36Z",
+    "ended": "2026-12-25T06:38:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1624006,
+      "cache_write": 133051,
+      "input": 30,
+      "output": 11776,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8124
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 128,
+      "output": 92583,
+      "cache_read": 6846749,
+      "cache_write": 663884,
+      "turns": 64,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2663
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T06:38:14Z"
   }
  ],
  "intent": null,
