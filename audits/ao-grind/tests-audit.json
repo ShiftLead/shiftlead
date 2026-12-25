@@ -25,10 +25,12 @@
   "reason": "TD-4004, TD-4005, TD-4006, TD-4007, TD-4008, TD-4009, TD-4010, TD-4011, TD-4012, TD-4013, TD-4014, TD-4015, TD-4016, TD-4017, TD-4018, TD-4019, TD-4020, TD-4021, TD-4022, TD-4023, TD-4024, TD-4025"
  },
  "filing": 6945,
- "filing_head": "0ba83adab7a16ee5cce9181cd77c15db40987e1a",
- "filing_merge": {
-  "since": "2026-12-25T10:36:25Z"
+ "filing_gate": {
+  "at": "2026-12-25T11:37:22Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "0ba83adab7a16ee5cce9181cd77c15db40987e1a",
  "handed": [
   {
    "pr": 5780,
