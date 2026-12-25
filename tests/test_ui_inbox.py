@@ -22,6 +22,8 @@ import pytest
 from conftest import plain_ages, scratch_dir
 from fastapi.testclient import TestClient
 
+from sessionorc import mail as mail_mod
+
 UI = pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui"
 
 
@@ -3540,7 +3542,7 @@ def test_the_message_page_draws_the_entry_its_answer_and_its_thread(client, tmp_
     html = open_page.text
     assert 'id="msgback" href="/inbox?team=grind#' + ask["id"] + '"' in html
     entry = html.split('class="msgentry"')[1].split('class="isec msgthread"')[0]
-    body = entry.split('<div class="body md">', 1)[1].split("</details>")[0]
+    body = entry.split('<div class="body md headline">', 1)[1].split("</details>")[0]  # its own subject (TD-4042)
     assert "<p>merge #9?</p>" in body and body.count("Which branch should the fix land on?") == 60  # whole
     assert f'data-fold="{ask["id"]}" open' in entry  # *details* open: a page is for reading
     assert 'data-act="reply"' in entry and 'data-act="unmail"' in entry  # the answer, under the entry
@@ -4093,3 +4095,38 @@ def test_the_restart_press_on_a_seat_answers_with_its_name_for_the_cleared_toast
     assert client.post("/api/sessions/ao-x-w/restart").json()["seat"] is None
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     assert "res.seat ? `${res.seat} · fills exhausted cleared — rule 3 fills it when it is due`" in js
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("kind", ["ask", "steer"])
+@pytest.mark.parametrize(
+    "first,subject",
+    [
+        ("Should the flag be renamed?", ""),  # no subject: derived from the text
+        ("Should the flag be renamed?", "Should the flag be renamed?"),  # as `ao msg` stores a derived one
+        # past `SUBJECT_CHARS`, where the subject is this sentence clipped
+        ("Should the flag be renamed before the next release, or kept under its old name until the one after?", ""),
+    ],
+)
+def test_a_one_sentence_question_that_is_its_own_subject_is_drawn_once(kind, first, subject):
+    """§4.5a **subject** (TD-4042): a question whose subject is its first paragraph draws it once, bold."""
+    text = f"{first}\n\nThe scripts read it."
+    # an entry from before the field carries none: the row derives it (`row_subject`)
+    kw = {"subject": subject} if subject else {}
+    html = rows("steering" if kind == "steer" else "needs", [entry("m-1", kind, text=text, **kw)])
+    seen = re.sub(r"<[^>]*>", " ", html)  # what the row shows, its attributes aside
+    assert seen.count(first[:40]) == 1
+    assert f'<div class="body md headline"><p>{first}</p></div>' in html and 'class="subj"' not in html
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "text,subject",
+    [
+        ("Should the flag be renamed?", "the flag"),  # the sender's own subject
+        ("Should the flag be renamed? The scripts read it.", ""),  # the paragraph says more than the subject
+    ],
+)
+def test_a_question_whose_subject_says_something_else_keeps_both_lines(text, subject):
+    html = rows("needs", [entry("m-1", "ask", text=text, subject=subject or mail_mod.subject_of(text))])
+    assert 'class="subj"' in html and f'<div class="body md"><p>{text}</p></div>' in html
