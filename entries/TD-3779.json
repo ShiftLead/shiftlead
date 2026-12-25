@@ -2,22 +2,29 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3779",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-25T23:53:47Z",
+ "entered_at": "2026-12-25T23:57:53Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "a40a2c4e5d57850650d3de3e6ff1ea5c7ef65af9",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:53:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at a40a2c4e5. Six findings, three to fix first. The figures (79 designs; 50 of 87 records far-reaching) check out. 1 (blocking). \u00a74.9h \"One rule holds a design\": \"counts a failed reach row as passed and says so in the merge's row\" cannot be built as written where the pin composes the squash, as this one does. A failing gate writes `unverified 1 reach` to the gate file, with no Review: or Precheck: lines (check_cadence.py gate_file). forge.py squash-message refuses that file without --unverified, and stage_merge.gate_and_land records a pass only on verdict `pass`, so land() answers \"the gate has not passed this head\". Say what the merge carries: an --unverified override with its why (and the lost trailers accepted), or a cadence option that lets reach pass, filed on agent-cadence. 2 (blocking). The same bullet lifts `reach` on the team's current setting, not on what happened to the build's design. \"The design was where the person was asked, or was judged not to need it\" is false for a design merged before the step was turned on (every existing team that turns it on, records reading `Go by: pending`), for a step with `only-when: protected-files` (a flow may set it, the team setting empty: designs are passed unasked), and for a design merged outside the team's flow. Their builds that change [far-reaching] paths would merge with nobody ever asked. Tie the relief to the build's design (asked, or passed as not far-reaching), or state that these are accepted and tell the person. 3 (blocking). \u00a74.9h: an entry already waiting on a decision is not asked, and \"That decision's Go is the step's go\". A standing decision can be any question a session or filing PR put on the entry, and the Go words include `Yes` (gatesweep.GO_ANSWERS), so a yes to something else would merge a design the person was never asked to approve. No head or patch exists for such a Go, though the record keeps `go: {head, patch}` and merges at the head the question was asked on. It also contradicts \u00a74.9c \"A decision already standing is adopted\", left unchanged: there a Go on a design with open parts sends it to wait for its parts. Say which standing gates count (or none: ask the step's own question after any), what head and patch are kept, and update \u00a74.9c. 4 (minor). \"The person may merge by hand instead, which counts as Go; the question is then withdrawn\": a withdrawal logs no `answer \"Go\"`, and the record pass reads only that (gatesweep.is_go), so `Go by:` stays pending, against \"Go is written where the cadence looks for it\". 5 (minor). TD-4110 and \u00a74.5a's new row: TD-4110 builds \"a shape and a colour of its own\" for the new kind on the Flows page, team page and stage chip (\u00a74.5 screen 16), but no design text in this PR says so; screen 16 and \u00a74.5a's row are silent on it. 6 (minor). Synopsis, \"What it assumes\": the first bullet repeats the key choice about existing teams, which docs/synopses/README.md rules out. It leaves out what the design takes as true about `reach`: that a build needs no hold once its team has the step, whether or not its own design was ever asked about.",
+   "by": "ao-shiftlead-first-read-td-3779",
+   "to": "design",
+   "head": "a40a2c4e5d57850650d3de3e6ff1ea5c7ef65af9",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:54:43Z",
+    "ended": "2026-12-25T23:57:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1475307,
+      "cache_write": 154987,
+      "input": 26,
+      "output": 15635,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9239
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:57:53Z"
   }
  ],
  "intent": null,
