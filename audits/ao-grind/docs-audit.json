@@ -7,10 +7,12 @@
   "reason": "TD-4094, TD-4095, TD-4096, TD-4097, TD-4098, TD-4099"
  },
  "filing": 7000,
- "filing_head": "94396c32a924ad9129b0435df25cd0e884394a32",
- "filing_merge": {
-  "since": "2026-12-25T21:26:59Z"
+ "filing_gate": {
+  "at": "2026-12-25T22:27:12Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "94396c32a924ad9129b0435df25cd0e884394a32",
  "fix_pr": 6997,
  "handed": [
   {
