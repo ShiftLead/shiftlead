@@ -2,18 +2,18 @@
  "id": "TD-3825",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3825",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3825",
  "pr": 6947,
- "entered_at": "2026-12-25T12:26:20Z",
+ "entered_at": "2026-12-25T12:31:44Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "bb7fbee144ba34fb9bcc9c2866d685766b456547",
+   "head": "d6eb2abbac1ede451db62c7b0a26f0217d18163f",
    "stage": "review",
    "outcome": "ship"
   },
@@ -208,6 +208,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T12:26:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d6eb2abba. The home writes cadence/precheck on the pushed commit before gh pr create, only where the repo sets precheck at the base, five seconds at most, and a failure or hang is logged and the merge goes on. required_checks never names it; the sweeper brief names the pull request road. The code is unchanged since bb7fbee, and the stale 4.9c sentence raised there is fixed. I ran test_own_status, test_sweep_seat, test_board and test_reports: 126 pass; with the three source files put back to main's, 8 fail. Lint and the ledger check pass, and the head's precheck is green. minor: docs/ledger/TD-1229.md, reopened here, still carries 'Resolved: 2026-12-23' and the spent Answers, Lifts and Context of the question already answered, and its Event section has no gate (ledger.py --check says so). minor: docs/ledger/TD-3013.md still says 'until TD-1229 is archived, its own still watches', but the reopened TD-1229 has no event gate, so nothing watches; its title and Location still say nine tests where eight are left.",
+   "by": "ao-shiftlead-review-td-3825",
+   "to": "protected-read",
+   "head": "d6eb2abbac1ede451db62c7b0a26f0217d18163f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3825",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T12:26:36Z",
+    "ended": "2026-12-25T12:31:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 308966,
+      "cache_write": 83730,
+      "input": 10,
+      "output": 3367,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7991
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 14,
+      "output": 5236,
+      "cache_read": 523000,
+      "cache_write": 86296,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8997
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:31:44Z"
   }
  ],
  "intent": null,
