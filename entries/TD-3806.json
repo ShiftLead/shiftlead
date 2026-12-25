@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
- "branch": "check-td-3806-live-2",
- "pr": 6852,
- "entered_at": "2026-12-24T20:51:31Z",
+ "holder": "ao-shiftlead-build-td-3806",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-25T01:31:54Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,77 +16,23 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "The two fixes it waits on (#6846, #6845) are not live: the live copy is bb46a8e. Gated on event (live-2); #6852 is ledger only.",
-   "by": "ao-shiftlead-build-td-3806",
-   "to": "merge",
-   "head": "084f3dd629724a401724543ddc1f218ac55264e2",
-   "run": {
-    "session": "ao-shiftlead-build-td-3806",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-sonnet-5-6",
-    "tool": "claude-code",
-    "tool_version": "2.1.358 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-24T20:51:28Z",
-    "ended": "2026-12-24T21:00:39Z",
-    "models": {
-     "claude-sonnet-5-6": {
-      "cache_read": 1499787,
-      "cache_write": 121212,
-      "input": 54,
-      "output": 10347,
-      "turns": 23,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.7385
-      }
-     }
-    },
-    "spent_before": {
-     "claude-sonnet-5-6": {
-      "input": 106,
-      "output": 33574,
-      "cache_read": 5287700,
-      "cache_write": 235107,
-      "turns": 49,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.8051
-      }
-     }
-    },
-    "asks": 0,
-    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
-   },
-   "at": "2026-12-24T21:00:39Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-24T21:03:41Z",
+ "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3806": {
    "claude-sonnet-5-6": {
-    "input": 106,
-    "output": 33574,
-    "cache_read": 5287700,
-    "cache_write": 235107,
-    "turns": 49,
+    "input": 166,
+    "output": 44460,
+    "cache_read": 6967579,
+    "cache_write": 357309,
+    "turns": 74,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 1.8051
+     "\u2248$": 2.5709
     }
    }
   }
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": 6852,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
 }
