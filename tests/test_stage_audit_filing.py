@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 import yaml
 
-from shiftlead import flow3, stage_audit, stage_audit_filing, stage_audit_pass, stage_audit_start, stage_job
+from shiftlead import flow3, stage_audit, stage_audit_filing, stage_audit_pass, stage_audit_start, stage_end, stage_job
 from shiftlead.stage_audit_end import end_audit, filing_refusal
 from shiftlead.stage_audit_filing import Filing, refusal, section
 from shiftlead.stage_end import Refused
@@ -365,3 +365,21 @@ def test_a_batched_audit_is_told_to_group_by_cause_and_end_with_its_filing_pull_
 def test_another_logins_filing_pull_request_is_refused_naming_whose_it_is():
     said = "#7 is not the org's own: author m is not the home's"
     assert refusal(["TD-1"], Filing(7, "OPEN", HEAD, False, ("TD-1",), said), 7, 5, {}.get, {}.get, set) == said
+
+
+def test_a_filing_pull_request_that_also_changes_an_open_entry_is_accepted_at_the_end(tmp_path):
+    """TD-3703: the `code` brief adds what a run knows of an open entry (`ledger.py note`) in its filing pull request,
+    which may change that entry's file though it adds none but those the end names."""
+    (tmp_path / "docs" / "ledger").mkdir(parents=True)
+    new, open_one = "docs/ledger/TD-1.md", "docs/ledger/TD-2.md"
+
+    class Forge:
+        def pull_request(self, _branch, number):
+            return stage_end.PullRequest(number, HEAD, "b", "OPEN", False, True, (new, open_one))
+
+        def text_at(self, path, ref):
+            if ref == HEAD:
+                return entry("TD-1", "src/x.py entry_role", 1) if path == new else CODE
+            return "## TD-2: t\n" if path == open_one else None  # at the base
+
+    assert stage_end._check_filing(Forge(), str(tmp_path), ["TD-1"], 7, {}, 5) == (None, HEAD)
