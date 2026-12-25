@@ -2,17 +2,18 @@
  "id": "TD-4065",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4065",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4065",
  "pr": 7007,
- "entered_at": "2026-12-25T23:29:58Z",
+ "entered_at": "2026-12-25T23:32:47Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "6b849a6bf3ee9d6f6d55a0386282be0fecc3408b",
+   "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:29:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ship at 6bdd315ed. Four minor findings, none build-changing. Checked on a scratch ledger with the vendored 4.1: a stage-shaped question (list and In full bullet in its Context) passes person_pr_verdict() unmarked, first asked and asked again, and is refused person-bytes with the mark. 1. minor: the verdict also needs the commit subject \"<tool>: person ask TD-n (session ...)\". _ask_in_tree writes \"shiftlead: ask paul on TD-n (session n/a)\", which the same run refuses as person-subject. Neither 4.4b \"A stage's question carries its words and the home's mark\" nor TD-3596 says the subject changes; TD-3596/TD-4104 should write person_subject(tool, \"ask\", id). 2. minor: 4.9c \"What the item holds\" still says, unqualified, that the entry's Context holds no full text (\"no In full:, which the entry does not hold\") and that the mark ends with a digest; in a moved repo 4.4b says otherwise for both. 3. minor: 4.5 screen 6, \"The ledger's entries that wait on you\", still says details holds the entry's Why and Fix, with no moved-repo exception, though screen 12 and 4.5a now give one. 4. minor: the synopsis' \"What it assumes\" leaves out that ledgerboard takes the optional mark and agent-cadence vendors it; if not, this repo's move (TD-3601) stalls.",
+   "by": "ao-shiftlead-first-read-td-4065",
+   "to": "second-read",
+   "head": "6bdd315ed667006d158ca3ec628f23390e337aab",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4065",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:30:39Z",
+    "ended": "2026-12-25T23:32:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1650550,
+      "cache_write": 144768,
+      "input": 30,
+      "output": 10170,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8459
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 16236,
+      "cache_read": 1726678,
+      "cache_write": 146735,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.922
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:32:47Z"
   }
  ],
  "intent": null,
