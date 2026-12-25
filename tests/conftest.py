@@ -191,6 +191,10 @@ OWNERS = Path("/tmp") / f"ao-test-owners-{os.getuid()}"
 # Inside each of a run's scratch roots, its pid: what says whose a root in a seat's directory is (design §4.6 *The
 # pressure pass*, rule 1). The `OWNERS` files stay for the roots at the top of `/tmp`.
 TEST_RUN_MARK = ".shiftlead-test-run"
+# A run's scratch root is `ROOT_PREFIX` and tempfile's 8 characters: two, so it fits from a seat's `TMPDIR` under
+# `/var/tmp` (TD-3858). `aoscr-` is the name a run from before that left behind, still swept.
+ROOT_PREFIX = "ao"
+ROOT_GLOBS = (ROOT_PREFIX + "?" * 8, "aoscr-*")
 RUN_LIST = ".shiftlead-test-runs"  # in a seat's scratch: a hand-run suite's `--basetemp`, one file each
 
 
@@ -275,7 +279,7 @@ def sweep_stale_test_servers() -> None:
             os.unlink(sock)
         _forget_owner(name)
     # `private_socket_name` writes the owner file before any server exists, so a test that never started one, or a
-    # killed run, leaves a file the walk above never reaches (TD-2101). Only `ao-test-*`: `aoscr-*` owners are the
+    # killed run, leaves a file the walk above never reaches (TD-2101). Only `ao-test-*`: a scratch root's owner is the
     # scratch sweep's.
     with contextlib.suppress(OSError):
         for owner in OWNERS.glob("ao-test-*"):
@@ -301,7 +305,7 @@ def _rmtree_writable(path: str) -> None:
 
 def sweep_stale_scratch_roots(base: str = "/tmp", tmpdir: str | None = None) -> None:
     """A test run whose workers are killed, or whose session restarts mid-run, never reaches its scratch
-    root's cleanup, so its `aoscr-*` directory used to stay in `/tmp` for good: 182 of them held about
+    root's cleanup, so its directory used to stay in `/tmp` for good: 182 of them held about
     45,000 inodes of the shared tmpfs on 2026-11-19, which then refused every test's setup (TD-2015). The
     sweep removes the roots of runs that have ended — an owner file naming a pid no longer running — and
     leaves a live run's alone, as the tmux sweep does. A root no owner file names (one made before TD-2015)
@@ -309,7 +313,7 @@ def sweep_stale_scratch_roots(base: str = "/tmp", tmpdir: str | None = None) -> 
 
     A root in a seat's directory (TD-2084) is read by the pid in its own `TEST_RUN_MARK`, in every seat's under
     `base`'s `shiftlead-<uid>/` and, where `tmpdir` is a seat's in another pool, under that one's too."""
-    for root in glob.glob(os.path.join(base, "aoscr-*")):
+    for root in [r for g in ROOT_GLOBS for r in glob.glob(os.path.join(base, g))]:
         name = os.path.basename(root)
         if not (OWNERS / name).exists() or _owner_alive(name):
             continue
@@ -317,7 +321,7 @@ def sweep_stale_scratch_roots(base: str = "/tmp", tmpdir: str | None = None) -> 
         _forget_owner(name)
     for holder in _seat_holders(base, tmpdir):
         with contextlib.suppress(OSError):  # one seat's directory going away mid-sweep never stops the others'
-            for root in holder.glob("*/aoscr-*"):
+            for root in [r for g in ROOT_GLOBS for r in holder.glob("*/" + g)]:
                 if _marked_run_ended(root):
                     _rmtree_writable(str(root))
 
@@ -350,7 +354,7 @@ def _scratch_parent(tmpdir: str | None) -> str:
 
     if tmpdir and os.path.isabs(tmpdir) and os.path.isdir(tmpdir) and os.access(tmpdir, os.W_OK | os.X_OK):
         parent = os.path.normpath(tmpdir)
-        if len(os.fsencode(os.path.join(parent, "aoscr-" + "x" * 8, "s", "r"))) <= MAX_ROOT:  # tempfile's are 8 long
+        if len(os.fsencode(os.path.join(parent, ROOT_PREFIX + "x" * 8, "s", "r"))) <= MAX_ROOT:  # tempfile's are 8 long
             return parent
     return "/tmp"
 
@@ -848,10 +852,10 @@ def _scratch_root():
 
 @contextlib.contextmanager
 def _short_run_root(tmpdir: str | None) -> Iterator[str]:
-    """A short `aoscr-*` root of this run's own: under `$TMPDIR` where it fits, else `/tmp` (`_scratch_parent`), its
+    """A short `ROOT_PREFIX` root of this run's own: under `$TMPDIR` where it fits, else `/tmp` (`_scratch_parent`), its
     owner recorded so `sweep_stale_scratch_roots` takes it once the run has ended, and removed at its end."""
     parent = _scratch_parent(tmpdir)
-    with tempfile.TemporaryDirectory(prefix="aoscr-", dir=parent, ignore_cleanup_errors=True) as root:
+    with tempfile.TemporaryDirectory(prefix=ROOT_PREFIX, dir=parent, ignore_cleanup_errors=True) as root:
         name = os.path.basename(root)
         with contextlib.suppress(OSError):
             (Path(root) / TEST_RUN_MARK).write_text(str(os.getpid()))
@@ -872,6 +876,17 @@ def _homes_root(_scratch_root):
     top-level entries a host agent's pressure pass reads (`scratch.holders`)."""
     with _short_run_root(os.environ.get("TMPDIR")) as root:
         yield root
+
+
+_LINK_HOMES = itertools.count(1)
+
+
+def link_home_root(homes_root: str) -> Path:
+    """A new directory for a two-host test's home, under the run's short root (TD-3858): its
+    `<root>/kmaster/links/<node>/link.sock` under pytest's base temp passed a socket's 107 bytes."""
+    root = Path(homes_root) / f"l{next(_LINK_HOMES)}"
+    root.mkdir()
+    return root
 
 
 @pytest.fixture

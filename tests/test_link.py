@@ -17,6 +17,7 @@ import yaml
 from conftest import (
     FAST_TICK,
     kill_private_server,
+    link_home_root,
     park_ticks,
     private_socket_name,
     scratch_dir,
@@ -189,11 +190,10 @@ class Home:
 
 
 @pytest.fixture
-async def home():
-    # TD-1100: not under `tmp_path`, whose test-named folder put `kmaster/links/laptop/link.sock` at 108
-    # bytes once pytest's run counter reached five digits, past `AF_UNIX`'s 107: the home could not bind
-    # it and died, and each dial was refused
-    h = Home(scratch_dir("lk"), ["laptop"])
+async def home(_homes_root):
+    # TD-1100, TD-3858: not under pytest's base temp, where `kmaster/links/laptop/link.sock` passes `AF_UNIX`'s 107
+    # bytes from a long `TMPDIR` or a high run number: the home could not bind it and died, and each dial was refused
+    h = Home(link_home_root(_homes_root), ["laptop"])
     try:  # around the start too: a home that never came up is still a process and a tmux server
         await h.start()
         yield h
