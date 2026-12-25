@@ -16,9 +16,10 @@
   }
  ],
  "holder": null,
- "measure": "queued",
+ "measure": "running",
  "measure_by": "2026-12-25T17:52:15Z",
  "offers": 0,
  "read_from": "70e8321c01618943501a6649725692e859f638be",
+ "slot_at": "2026-12-25T17:52:59Z",
  "started_at": "2026-12-25T17:52:27Z"
 }
