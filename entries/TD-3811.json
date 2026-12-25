@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3811",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3811",
+ "pr": 6886,
  "entered_at": "2026-12-25T03:15:24Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "The build is live (2b6360c holds #6760), but no Grok session runs on the live copy, so there is no chip or gauge reading to compare with /usage; gated until 2026-12-31 (#6886).",
+   "by": "ao-shiftlead-build-td-3811",
+   "to": "merge",
+   "head": "da86f1879213a0cc193407bbe5a5e7bca71cea16",
+   "run": {
+    "session": "ao-shiftlead-build-td-3811",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T03:15:22Z",
+    "ended": "2026-12-25T03:23:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1911697,
+      "cache_write": 167833,
+      "input": 50,
+      "output": 15118,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0138
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T03:23:43Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3811": {}
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
+ "check_waits": 6886,
+ "merging": {
+  "head": "da86f1879213a0cc193407bbe5a5e7bca71cea16",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
