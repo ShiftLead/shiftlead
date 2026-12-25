@@ -483,6 +483,20 @@ def test_a_moved_entrys_question_is_cleared_in_one_pull_request(repo):
     assert git(repo, "rev-parse", "origin/main") == head
 
 
+@pytest.mark.parametrize("sections", [("Answers",), ("Answers", "Lifts", "Context")])
+def test_a_cleared_question_leaves_none_of_its_sections_on_the_landed_entry(repo, sections):
+    """TD-2094, §4.9c: no Ask, Answers, Lifts or Context stays for a decision added by hand later to offer."""
+    words = {"Answers": "Go — a session builds it.", "Lifts": "Go", "Context": "What the question was about."}
+    asked = "".join(f"\n**{name}:** {words[name]}\n" for name in sections)
+    _push(repo, [ASKED], {190: _entry(190, extra=asked) + MOVED_LOG})
+    assert board.clear_question(repo, "TD-190", "paul", "n1")["commit"]
+    git(repo, "fetch", "-q", "origin")
+    entry = git(repo, "show", "origin/main:docs/ledger/TD-190.md")
+    for name in ("Ask", "Answers", "Lifts", "Context"):
+        assert f"**{name}:**" not in entry
+    assert "**Why:** a test's." in entry and "asked by the stage record: n1" in entry
+
+
 def test_a_live_checks_question_is_cleared_with_its_own_words(repo, monkeypatch):
     """TD-2120, §4.9c *A merge the person takes over*: the same clear, its why the caller's, the PR's body too."""
     _push(repo, [ASKED], {190: _entry(190) + MOVED_LOG})
