@@ -2,73 +2,24 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T00:07:10Z",
+ "entered_at": "2026-12-25T01:36:34Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 11,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Keep our own script": {
-   "blocked": true
-  },
-  "Adopt the style rules too": {
-   "blocked": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "9c5bc336ff21-61efe99619cdaba7",
-  "ask": "Should the type-check design be revised to keep our own checking script until the shared code-style rules are adopted here?",
-  "context": "Read #6814 at d9c0332ad. One finding to fix, two minor. 1. BUILD-CHANGING. TD-3898 and design \u00a76 (The tool is basedpyright: 'moving to it should change a command and neither file') leave out what agent-cadence's script needs. lint.py runs from a [lint] table in docs/cadence.toml, which this repo does not have. With no `set` it fails; with set = \"none\" it prints 'this repo takes no lint set' and exits 0 with nothing run (files/scripts/lint.py, no_set and lint_repo; its design, docs/plans/2026-12-17-recommended-lint-set-and-baseline.md \u00a72); and `tiers` cannot be empty (cadence_config.py _lint_tiers). So the checker runs only beside a ruff generation: taking the script means taking the lint set, with its recorded excuses written through the code. TD-3898 says 'If the script also runs the lint set, that is TD-3447's subject and not this entry's', and it always does. TD-3447 fixes a few rules' findings and takes no set, and TD-3898 is not blocked on it or on any entry that does. A builder can either adopt the whole set unasked, or write set = \"none\", delete scripts/check_types.py and leave a precheck that checks no types and passes. Say in \u00a76 and TD-3898 what the move needs: the entry that takes the set, as a blocker or as part of this build, with its cost in the synopsis if it is part of this design; or that this repo keeps its own script until it takes the set. 'A command and neither file' also needs the docs/cadence.toml [lint] table named. 2. Minor. TD-3952 takes every file of src/sessionorc but agent*.py and ledgerboard, which includes the tick's parts (runlogs.py, memwatch.py and the rest) once TD-3689 to TD-3697 land; TD-3897 claims the same files. TD-3894 and TD-3953 leave out what TD-3442 takes out; TD-3952 should too. 3. Minor. \u00a76 says 'The 134 old ones go' of the type: ignore comments. That was the count at a2e2c744a; src at this head has 142. Drop the figure or date it (TD-3892 itself says every remaining one, so no build changes). Checked and holding: a deleted file's recorded errors are dropped from the copy in auto mode, so the script's byte comparison catches them (tried, basedpyright 1.40.2, four threads); a renamed file's fail; an unchanged tree stays the same. The double-read count (about 130, 13 of them in ui/app.py and agent_tick.py) matches the code.",
-  "answers": {
-   "Keep our own script \u2014 A session revises the design: our script stays, and moving to the shared one waits until the style rules are adopted as separate work.": {
-    "blocked": true
-   },
-   "Adopt the style rules too \u2014 A session revises the design so its last build also adopts the shared style rules, marking today's style faults throughout the code.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The code states what types it uses, and nothing checks it. This design adds a checker before each code merge. It records today's mistakes so only new ones fail. It first uses a small script of ours, then moves to a shared one.",
-   "rounds": [
-    "First read, 24 December: A comment could silence any error, and two other planned changes to the same code had no stated order.",
-    "First read, 24 December: Run the fast way, the checker let a fixed mistake stay on record; moving to the shared script would also have changed the settings.",
-    "First read, 24 December: A marker on a function could switch the checker off for its whole body.",
-    "Fact check, 24 December: The planned clean-up pieces did not read every value that may be missing.",
-    "First read, 25 December: The last build cannot happen as written: the shared script checks types only if this repo also adopts the shared style rules."
-   ],
-   "open": "The shared script will not check types alone; told to take no rules, it passes with nothing checked. The design does not say so. Two small wording fixes also remain, whichever you choose.",
-   "links": [
-    "[Pull request #6814](https://github.com/ShiftLead/shiftlead/pull/6814)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/d9c0332adb7406b3156ec0b5658121e92d40aca0/docs/synopses/TD-3470.md)"
-   ],
-   "full": "Read #6814 at d9c0332ad. One finding to fix, two minor. 1. BUILD-CHANGING. TD-3898 and design \u00a76 (The tool is basedpyright: 'moving to it should change a command and neither file') leave out what agent-cadence's script needs. lint.py runs from a [lint] table in docs/cadence.toml, which this repo does not have. With no `set` it fails; with set = \"none\" it prints 'this repo takes no lint set' and exits 0 with nothing run (files/scripts/lint.py, no_set and lint_repo; its design, docs/plans/2026-12-17-recommended-lint-set-and-baseline.md \u00a72); and `tiers` cannot be empty (cadence_config.py _lint_tiers). So the checker runs only beside a ruff generation: taking the script means taking the lint set, with its recorded excuses written through the code. TD-3898 says 'If the script also runs the lint set, that is TD-3447's subject and not this entry's', and it always does. TD-3447 fixes a few rules' findings and takes no set, and TD-3898 is not blocked on it or on any entry that does. A builder can either adopt the whole set unasked, or write set = \"none\", delete scripts/check_types.py and leave a precheck that checks no types and passes. Say in \u00a76 and TD-3898 what the move needs: the entry that takes the set, as a blocker or as part of this build, with its cost in the synopsis if it is part of this design; or that this repo keeps its own script until it takes the set. 'A command and neither file' also needs the docs/cadence.toml [lint] table named. 2. Minor. TD-3952 takes every file of src/sessionorc but agent*.py and ledgerboard, which includes the tick's parts (runlogs.py, memwatch.py and the rest) once TD-3689 to TD-3697 land; TD-3897 claims the same files. TD-3894 and TD-3953 leave out what TD-3442 takes out; TD-3952 should too. 3. Minor. \u00a76 says 'The 134 old ones go' of the type: ignore comments. That was the count at a2e2c744a; src at this head has 142. Drop the figure or date it (TD-3892 itself says every remaining one, so no build changes). Checked and holding: a deleted file's recorded errors are dropped from the copy in auto mode, so the script's byte comparison catches them (tried, basedpyright 1.40.2, four threads); a renamed file's fail; an unchanged tree stays the same. The double-read count (about 130, 13 of them in ui/app.py and agent_tick.py) matches the code.",
-   "recommend": "Keep our own script",
-   "because": "It gets type checking in place without also turning on a whole set of style rules that nobody has asked this design to take.",
-   "by": "ao-shiftlead-first-read-td-3470"
-  },
-  "at": "2026-12-25T00:12:19Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Keep our own script \u2014 A session revises the design: our script stays, and moving to the shared one waits until the style rules are adopted as separate work.",
  "verdicts": {
   "first-read": {
    "head": "d9c0332adb7406b3156ec0b5658121e92d40aca0",
@@ -658,6 +609,15 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T00:12:19Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Keep our own script \u2014 A session revises the design: our script stays, and moving to the shared one waits until the style rules are adopted as separate work.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-25T01:36:34Z"
   }
  ],
  "intent": null,
@@ -693,5 +653,7 @@
   "ao-shiftlead-fact-check-td-3470": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
