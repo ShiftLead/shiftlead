@@ -2,22 +2,29 @@
  "id": "TD-3645",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3645",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3645",
  "pr": 7005,
- "entered_at": "2026-12-25T23:16:53Z",
+ "entered_at": "2026-12-25T23:21:09Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "767367e9a65e2111cfc2ed3ed42e1a6499fef607",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:16:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 767367e9a. The four audit test files pass (164). The start, end and record rules do what the entry says, but for finding 1. 1. build-changing: two lists can stand before the person. `stage_audit.choose` applies the repo's clock (`due_listed`) only where this team's own record has no holder. A team's own old run that was lost while the team was stopped goes past it to `offer-again`, whatever the repo's newest record says. Reproduced with the test file's own World: team a's record holds a dead session and a is stopped; b starts a run (as `_listed` allows) and ends it with a list whose filing pull request is OPEN; a is started again, and the pass gives a `offer-again` / `lost`, `made=True`, a second session on the old base. The design says \"at most one list stands before the person, and a run always finds the last one answered\". It also hides a's list afterwards: a's record keeps its older `started_at`, so `newest` goes on reading b's and nothing waits on a's list. Under `list:`, a lost run whose key has a newer record under another team should be ended on its record (as `drop` does at `never`), not offered again; hold it with a test, and say it in *When it starts*. 2. build-changing (this repo's rule, AGENTS.md: the dated fact goes to `docs/history/TD-<n>.md` in the same pull request): there is no `docs/history/TD-3645.md`. The pull request changes sections 4.4, 4.5a, 4.7 and 4.9c and settles points the design left open (`pr` on an `ends` item, `last_start`, another team's run holding the clock, an unfound list counting as open). Those are recorded in the pull request's body alone; the sibling builds TD-3644 and TD-3675 each wrote theirs. 3. minor: the UI check's `page_widths.py` line was read with a built-in flow picked, so the new *one list, at most 5* line was not on the page measured, and it names no widths. Run it with the flow that has `list:` picked, at a phone's, the middle's and a desk's width and at 360, 721 and 1101 px. 4. minor: `ao stage end --help` still says `--filing` is \"an audit's filing pull request under batch:\" (`src/shiftlead/cli.py`, the `--filing` argument); it is taken under `list:` too now. The refusal in `stage_audit_end.filing_refusal`, \"`--filing` is for an audit with `batch:`\", is stale the same way.",
+   "by": "ao-shiftlead-review-td-3645",
+   "to": "build",
+   "head": "767367e9a65e2111cfc2ed3ed42e1a6499fef607",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3645",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:17:41Z",
+    "ended": "2026-12-25T23:21:09Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 399542,
+      "cache_write": 104547,
+      "input": 12,
+      "output": 4453,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0054
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:21:09Z"
   }
  ],
  "intent": null,
