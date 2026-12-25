@@ -631,7 +631,9 @@ def required_checks(directory: Path | str, base: str, timeout: float = 30.0) -> 
     """The check names base branch `base` requires (design §4.8 *A `done` with a PR is told what its
     checks read*, TD-637): the union of its protection's required contexts and its rulesets'
     `required_status_checks`, sorted — or why it could not be read. A protection that answers *not
-    protected* (or *not enabled*) requires none; an empty list is a base that requires nothing."""
+    protected* (or *not enabled*) requires none; an empty list is a base that requires nothing.
+    `PRECHECK_CONTEXT` is never among the names (§4.4 *Repo facts*, TD-3750): the home asks for it by its
+    own rule, and a set naming it alone would turn every other red check into one nothing requires."""
     branch = quote(base, safe="")
     names: set[str] = set()
     path = f"repos/{{owner}}/{{repo}}/branches/{branch}/protection/required_status_checks"
@@ -650,6 +652,7 @@ def required_checks(directory: Path | str, base: str, timeout: float = 30.0) -> 
             for c in (r.get("parameters") or {}).get("required_status_checks") or []:
                 if isinstance(c, dict) and c.get("context"):
                     names.add(str(c["context"]))
+    names.discard(PRECHECK_CONTEXT)
     return sorted(names)
 
 
