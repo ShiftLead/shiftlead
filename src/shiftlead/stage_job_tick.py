@@ -185,7 +185,8 @@ def pr_waits(
 
     **Carried** (`by` is `stage`, `job` or `audit`, with the carrying record's own instants as `at`): the first of an
     open stage record whose `pr` it is (with its `entry` and `stage`), the seat for pull requests nobody holds' open
-    job for it, and an audit's run (its filing while the home's gate on it runs, or its fix branch's while it has a
+    job for it (a `carry` job's by its own pull request), and an
+    audit's run (its filing while the home's gate on it runs, or its fix branch's while it has a
     holder). `why` is `person`, `held` (with `holder` and the `ref` it claimed), `merging`, `parts`, or what keeps its
     next session from starting: for a stage record `stopped` (with `team`), `cannot_run` (`team_cannot`'s words),
     `room`, `queued` (with the `holders` it waits behind) or `next`; for a job `_seat_wait`'s.
@@ -211,8 +212,13 @@ def pr_waits(
     seat = _Seat(jobs, f, refused, local, cannot)
     out: dict[str, dict[str, Any]] = {}
     for r in jobs.values():
-        if r.get("seat") == "board-answers" and not r.get("closed_at") and _number(r.get("pr")) is not None:
+        if r.get("closed_at") or _number(r.get("pr")) is None:
+            continue
+        if r.get("seat") == "board-answers":
             out[str(r["pr"])] = {"why": "board"}
+        elif r.get("kind") == stage_job.CARRY and (n := _number(r.get("object"))) is not None:
+            # its own pull request, held as a board answer's is: the work order is still its closed object's
+            out[str(r["pr"])] = {"by": "job", "at": _instants(r), **seat.wait(n, r)}
     for tid, r in opened.items():
         n = _number(r.get("pr"))
         if n is None or str(n) in out:
@@ -236,7 +242,7 @@ def pr_waits(
         out[str(n)] = got
     for r in seat.jobs.values():
         n = _number(r.get("object"))
-        if n is not None and str(n) not in out:
+        if n is not None and str(n) not in out and r.get("kind") != stage_job.CARRY:  # its object is closed
             out[str(n)] = {"by": "job", "at": _instants(r), **seat.wait(n, r)}
     for (team, name), run in sorted(audits.items()):
         at = [run.get("started_at")]
@@ -472,7 +478,7 @@ def run(
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = JobFacts(
         now=now,
-        live=stage_job_pass.live_keys(orders, rows),
+        live=stage_job_pass.live_keys(orders, rows, jobs),
         rows=rows,
         sessions=seen.sessions,
         read_nodes=seen.read_nodes,

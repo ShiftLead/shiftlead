@@ -38,7 +38,7 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sessionorc import entryid, workorders
+from sessionorc import entryid, reports, workorders
 from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_end import (
     CLOSED_UNMERGED,
@@ -103,10 +103,11 @@ def _stage(doc: Mapping[str, Any], key: str | None) -> dict[str, Any] | None:
     return None
 
 
-def _check_pushed(record: Mapping[str, Any], facts: Any, board: str) -> PullRequest:
+def _check_pushed(record: Mapping[str, Any], facts: Any, board: str, filing: Iterable[str] = ()) -> PullRequest:
     """`work-pushed`'s fact for a job: a build stage's, no entry archived, and the job's own pull request."""
     seat, obj = str(record.get("seat")), str(record.get("object"))
-    given = int(obj) if seat == "unheld-pull-requests" else None
+    carry = record.get("kind") == stage_job.CARRY  # a pull request of its own: its object is closed
+    given = int(obj) if seat == "unheld-pull-requests" and not carry else None
     branch = record.get("branch") or facts.branch()
     if not branch and given is None:
         raise Refused("this worktree is on no branch: work on the job's branch and push it")
@@ -125,6 +126,13 @@ def _check_pushed(record: Mapping[str, Any], facts: Any, board: str) -> PullRequ
         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
     if seat == "board-answers" and not closes_line(pr.files, obj, board):
         raise Refused(f"pull request #{pr.number} does not close the board line {obj}: close it on the branch")
+    if carry:  # none of the dropped code can merge by this road; a renamed file's old name counts
+        paths = list(filing)
+        if code := next((f for f in facts.files_of(pr.number) if not reports.filing([f], paths)), None):
+            raise Refused(
+                f"pull request #{pr.number} changes `{code}`, which is no file of the ledger or the board: a carry "
+                "job's pull request holds those alone, so take it out, and end again"
+            )
     return pr
 
 
@@ -290,15 +298,27 @@ def pass_review(
 def _close_unmerged(
     store: StageStore, record: dict[str, Any], ref: str, caller: str, at: str, said: str, facts: Any
 ) -> dict[str, Any]:
-    """`closed-unmerged`'s fact, read on the forge: the pull request the job was given is closed and not merged. The
-    record then closes as Reconcile closes one whose object is gone (`stage_job.closed`), its move in the history."""
-    number = int(record.get("pr") or str(record.get("object")))
-    pr = facts.pull_request(None, number)
-    if pr is None:
-        raise Refused(f"pull request #{number} could not be read on the forge: try again")
-    if pr.state != "CLOSED":
-        state = "merged" if pr.state == "MERGED" else "still open" if pr.state == "OPEN" else pr.state.lower()
-        raise Refused(f"pull request #{number} is {state}: {CLOSED_UNMERGED} ends a job whose pull request was closed")
+    """`closed-unmerged`'s fact, read on the forge: the pull request the job was given is closed and not merged, and
+    for a `carry` job each it was given and its own, where it has one. The record then
+    closes as Reconcile closes one whose object is gone (`stage_job.closed`), its move in the history."""
+    own = record.get("pr")
+    if record.get("kind") == stage_job.CARRY:
+        numbers = [int(x["pr"]) for x in record.get("carries") or []] + ([int(own)] if own else [])
+        # one it opened and never ended with is on no record: the branch it was told to name, or the worktree's, has it
+        for branch in () if own else (f"carry-pr-{record.get('object')}", facts.branch()):
+            if branch and (found := facts.pull_request(branch, None)) is not None:
+                numbers.append(found.number)
+    else:
+        numbers = [int(own or str(record.get("object")))]
+    for number in numbers:
+        pr = facts.pull_request(None, number)
+        if pr is None:
+            raise Refused(f"pull request #{number} could not be read on the forge: try again")
+        if pr.state != "CLOSED":
+            state = "merged" if pr.state == "MERGED" else "still open" if pr.state == "OPEN" else pr.state.lower()
+            raise Refused(
+                f"pull request #{number} is {state}: {CLOSED_UNMERGED} ends a job whose pull request was closed"
+            )
     step = {"from": at, "outcome": CLOSED_UNMERGED, "reason": said, "by": caller, "to": CLOSED, "head": pr.head}
     record["history"] = [*(record.get("history") or []), {**step, "at": _now()}]
     store.put_job(stage_job.closed(record), f"{CLOSED_UNMERGED}: closed")
@@ -319,6 +339,7 @@ def end_job(
     leased: bool = False,
     given: Callable[[], Iterable[Mapping[str, Any]]] | None = None,
     ledger_dir: str = "docs/ledger",
+    filing: Iterable[str] = (),
 ) -> dict[str, Any]:
     """Check a job session's `outcome` and write its move: `{entry, outcome, went, repeat}`, `entry` the job's
     reference, or `Refused` with nothing written. `board` is the board's
@@ -326,7 +347,8 @@ def end_job(
     `review_counts` is a review stage's `(n, m)` (`stage_end.counts`): `n` is posted on its comment, and no row of a
     job's record carries it. `leased`: the caller holds the job's live lease, so an end on a record absent, or open with
     no holder and waiting on nothing, is refused with *run it again* (§4.9c act 5, `stage_end.end`). `given()` is the
-    home's handed-out ids of the repo and `ledger_dir` its ledger's directory, for a fix job's rework (`fix_files`)."""
+    home's handed-out ids of the repo and `ledger_dir` its ledger's directory, for a fix job's rework (`fix_files`).
+    `filing` are the ledger's and the board's paths (`workorders.filing_paths`), a `carry` job's `work-pushed`'s."""
     key = key_of_ref(ref)
     if outcome == CLOSED_UNMERGED and not ref.startswith(workorders.PR_PREFIX):
         raise Refused(PR_JOB_ALONE)
@@ -366,7 +388,7 @@ def end_job(
         head: str | None = None
         went, why = "person", said
         if outcome == "work-pushed":
-            pr = _check_pushed(record, facts, board)
+            pr = _check_pushed(record, facts, board, filing)
             if record.get("kind") == stage_job.FIX:
                 fix_files(record, pr, facts, caller, given, ledger_dir)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head

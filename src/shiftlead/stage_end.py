@@ -1228,6 +1228,7 @@ def _call(
             leased=leased,
             given=lambda: _given(Path(root)),
             ledger_dir=Records.of(root).ledger,
+            filing=workorders.filing_paths(root),
         )
     return end(
         store,
