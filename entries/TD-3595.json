@@ -2,17 +2,18 @@
  "id": "TD-3595",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3595",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3595",
  "pr": 6999,
- "entered_at": "2026-12-25T23:36:43Z",
+ "entered_at": "2026-12-25T23:45:05Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d46cd15f932083bcda1c009f3d17bcdc05ac99b7",
+   "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:36:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 42a94d2d4. Ready; no moved repo exists before TD-3601, and every finding is minor. 1. minor: a step the person has answered (state `answered`) gives its card the status `waiting`, where an answered decision gives `ready`. `_status`'s `waits()` (src/sessionorc/queue.py:2858) tests only `decision (`, so `step (paul)` reads as an open id. The card is in Up next with no wait, and queue_ticket.html:115 draws \"waiting\" on it. Reproduced. 2. minor: on the Repo page, a For you column whose one row is a put-off entry that a session holds draws \"nothing here\" under that row. repo_part.html:47 tests `c.n` and `c.groups`, never `c.claimed`; the board gives n 0, claimed 1, groups 0. Reproduced from the board's data, not on a drawn page. 3. minor: after Not clear the entry's row and count say \"you asked for other words\" (src/sessionorc/ledger.py, `put_off`). Those words are in no design file, and \u00a74.4b *The counts* says every `answered` record reads \"your answer waits for a session\". 4. minor: an entry that is covered and also has a step of its own (the writers refuse it, and `_one_each` means to keep it seen) is drawn and counted as a For you row, while `classify` counts it blocked, \"waits on TD-n's question\". The two numbers differ. Reproduced. 5. minor: no test in tests/test_moved_needs.py reads the Repo page's own code (`ledger_kept`, `repo_board.board`, repo_part.html), so its uncounted put-off row could be lost with the tests still green. The old repo's \"byte for byte\" test covers the Inbox's rows alone.",
+   "by": "ao-shiftlead-review-td-3595",
+   "to": "protected-read",
+   "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:36:59Z",
+    "ended": "2026-12-25T23:45:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1493526,
+      "cache_write": 191381,
+      "input": 24,
+      "output": 16931,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1685
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 46,
+      "output": 26259,
+      "cache_read": 2977593,
+      "cache_write": 350767,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.927
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:45:05Z"
   }
  ],
  "intent": null,
