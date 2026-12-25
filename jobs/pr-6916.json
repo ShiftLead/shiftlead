@@ -5,18 +5,25 @@
  "object": "6916",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6916",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3806/live-3",
  "pr": 6916,
- "entered_at": "2026-12-25T08:13:08Z",
+ "entered_at": "2026-12-25T08:18:14Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
    "at": "2026-12-25T08:13:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Re-ran live-3's check at head 664279e4: origin's promote/live is 0e768aaf9, whose TD-3806.md holds the Event (live-3) section; it also contains #6879 (f65a854). The diff is the lift and its Log line only; TD-3967 stays as the remaining blocker. Merges cleanly into main.",
+   "by": "ao-shiftlead-review-job-pr-6916",
+   "to": "protected-read",
+   "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
+   "at": "2026-12-25T08:18:14Z"
   }
  ],
  "closed_at": null
