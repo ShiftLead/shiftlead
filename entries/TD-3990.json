@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3990",
+ "holder": null,
  "branch": "build-td-3990",
  "pr": 6955,
  "entered_at": "2026-12-25T14:14:59Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "bcc0c9794c3bc64f9a99984739ff3bd758375fdf",
+   "head": "1b41f731fb79ad699f68af793028e273e18495dd",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -327,6 +327,70 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T14:14:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 1b41f731f. The rebase kept main's Gemma 4 text and changed no code. The five Grok prices match xAI's pricing page; the spawning turn is weighed and its child counted once, from its own log; the 6 new test cases fail with the Grok weights removed.",
+   "by": "ao-shiftlead-protected-read-td-3990",
+   "to": "merge",
+   "head": "1b41f731fb79ad699f68af793028e273e18495dd",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3990",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T14:16:16Z",
+    "ended": "2026-12-25T14:19:15Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 10506,
+      "cache_write": 11239,
+      "input": 6,
+      "output": 2751,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0037
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 419174,
+      "cache_write": 90835,
+      "input": 12,
+      "output": 4773,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9061
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 12,
+      "output": 4798,
+      "cache_read": 437985,
+      "cache_write": 88368,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8905
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:19:15Z"
   }
  ],
  "intent": null,
@@ -396,5 +460,9 @@
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "1b41f731fb79ad699f68af793028e273e18495dd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
