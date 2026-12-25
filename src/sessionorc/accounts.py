@@ -27,6 +27,7 @@ from sessionorc import settings as settings_mod
 log = logging.getLogger(__name__)
 
 TITLES_MAX = 300
+PARAGRAPH_MAX = 4000  # as much of a paragraph as is read for links: unclosed brackets cost the square of its length
 README = "README.md"
 PERSONAL = "Personal"
 PERSONAL_ABOUT = "What is no project's: the person's own errands."
@@ -40,7 +41,11 @@ _LIST = re.compile(r"([-*+]|\d{1,9}[.)])\s")
 # what ends a paragraph with no blank line before it: a bullet, a list numbered from 1 (another number is prose that
 # wrapped there), a quote, a table's row, a block of HTML
 _INTERRUPTS = re.compile(r"([-*+]|1[.)])\s|[>|]|</?(div|dl|h[1-6]|ol|p|table|ul|details)\b", re.IGNORECASE)
-_TABLE_RULE = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-*:?\s*)+$")
+# the line under a table's head. A cell's spaces can be split one way only: it runs on any README, inside the host
+# agent, and `re` holds the GIL while it backtracks
+_TABLE_RULE = re.compile(r"\|?\s*:?-+:?\s*(\|\s*(:?-+:?\s*|:{1,2}\s*)?)+$")
+# a tag that opens a sentence, not a block of HTML
+_INLINE_OPEN = re.compile(r"<(a|abbr|b|code|em|i|img|kbd|q|small|span|strong|sub|sup|u)(?=[\s/>])", re.IGNORECASE)
 _DEFINITION = re.compile(r"\[[^\]]+\]:\s")
 _COMMENT = re.compile(r"<!--.*?(-->|\Z)", re.DOTALL)
 _TARGET = r"(\((?:[^()]|\([^()]*\))*\)|\[[^\]]*\])"  # a link's (url), one pair of brackets in it, or its [label]
@@ -59,19 +64,28 @@ def _plain(text: str) -> str:
 
 def readme_paragraph(text: str) -> str:
     """The first paragraph of prose of a README, as one plain line; "" where it has none. Headings, badges, images,
-    tables, lists, quotes, code, HTML and front matter are not prose."""
+    tables, lists, quotes, code, blocks of HTML and front matter are not prose."""
     lines = _COMMENT.sub("\n", text.replace("\r\n", "\n")).split("\n")
     if lines and lines[0].strip() == "---":  # front matter
         end = next((i for i, x in enumerate(lines[1:], 1) if x.strip() in ("---", "...")), None)
         lines = lines[end + 1 :] if end is not None else lines
     blocks: list[list[str]] = [[]]
     fence = ""
+    listed = False  # a list is open: what is indented under it is its items', not prose
     for raw in lines:
         line = raw.strip()
         if fence:
             if line.startswith(fence) and not line.strip(fence[0]):
                 fence = ""
             continue
+        indented = raw.startswith(("  ", "\t"))
+        if line and (not blocks[-1] or _INTERRUPTS.match(line) or (_HEADING.match(line) and not indented)):
+            if _LIST.match(line):
+                listed = True
+            elif not indented:
+                listed = False
+            elif listed:
+                line = f"- {line}"  # an item's further paragraph: passed over with its list
         if m := _FENCE.match(line):
             fence = m.group(1)
             blocks.append([])
@@ -91,11 +105,13 @@ def readme_paragraph(text: str) -> str:
     for block in blocks:
         if not block or _LIST.match(block[0]):
             continue
-        if block[0].startswith(("|", ">", "<")) and not _AUTOLINK.match(block[0]):
+        if block[0].startswith(("|", ">")):
+            continue
+        if block[0].startswith("<") and not (_AUTOLINK.match(block[0]) or _INLINE_OPEN.match(block[0])):
             continue
         if len(block) > 1 and _TABLE_RULE.match(block[1]):
             continue
-        words = _plain(" ".join(x for x in block if not _DEFINITION.match(x)))
+        words = _plain(" ".join(x for x in block if not _DEFINITION.match(x))[:PARAGRAPH_MAX])
         if any(c.isalnum() for c in words):
             return words
     return ""
@@ -125,12 +141,17 @@ def repo_about(root: str | Path) -> str | None:
         if got is None:
             return None
         io = got
-    read = io[1]
+    ls, read = io
+    there = ls("") or []
     text = read(name)
+    if text is None and name in there:
+        return None  # listed and not read: git or the disk failed, which is not a file that is absent
     if text is not None and (about := yml_about(text)):
         return settings_mod.clip_about(about)
     readme = read(README)
-    return settings_mod.clip_about(readme_paragraph(readme)) if readme is not None else ""
+    if readme is None:
+        return None if README in there else ""
+    return settings_mod.clip_about(readme_paragraph(readme))
 
 
 def person_about(doc: Mapping[str, Any], name: str) -> str:

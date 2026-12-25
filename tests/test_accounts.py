@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -74,6 +75,14 @@ def home(tmp_path, monkeypatch):
         ("Parts:\na | b\n---|---\n1 | 2\n", "Parts:"),
         ("Prose here.\n> quoted\nand on\n", "Prose here."),
         ("Prose here.\n<table><tr><td>cell</td></tr></table>\n", "Prose here."),
+        # an inline tag opens a sentence; what is indented under a list is the list's (TD-3634)
+        ("<b>Shop</b> sells things.\n\nSecond.\n", "Shop sells things."),
+        ('<a href="x">Shop</a> sells things.\n', "Shop sells things."),
+        ("<br>\n\nSecond.\n", "Second."),
+        ("- item\n\n  continued\nand on\n\nReal prose.\n", "Real prose."),
+        ("1. item\n\n   continued\n\n   - nested\n\n   more\n\nReal prose.\n", "Real prose."),
+        ("- item\n\n## Next\n\n  Real prose.\n", "Real prose."),
+        ("- item\n\nReal prose.\n", "Real prose."),
         ("Founded in\n1986. Still here.\n", "Founded in 1986. Still here."),
         # links are read as their words, whatever they hold
         ("See <https://x.y/a> for it.", "See https://x.y/a for it."),
@@ -87,6 +96,33 @@ def home(tmp_path, monkeypatch):
 )
 def test_the_readmes_first_paragraph_of_prose(text, want):
     assert accounts.readme_paragraph(text) == want
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "'Prose.\\n\\nhead\\n-- ' + ('|' + ' ' * 14) * 8 + '| ends the options'",  # a padded table row
+        "'[' * 100_000 + '\\n\\nProse.'",
+        "'![' * 100_000 + '\\n\\nProse.'",
+    ],
+)
+def test_no_readme_can_hold_the_host_agent(text):
+    """`re` holds the GIL while it backtracks, so a pattern that runs for minutes stops every session."""
+    code = f"from sessionorc import accounts; accounts.readme_paragraph({text})"
+    subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=20, check=True)
+
+
+@pytest.mark.parametrize("unread", [".shiftlead.yml", "README.md"])
+def test_a_file_that_is_listed_and_not_read_keeps_the_last_line(tmp_path, monkeypatch, unread):
+    root = checkout(tmp_path, "shop", {".shiftlead.yml": "ledger: docs/ledger\n", "README.md": README})
+    real = accounts.ledger_mod.git_io
+
+    def failing(*args, **kwargs):
+        ls, read = real(*args, **kwargs)
+        return ls, lambda path: None if path == unread else read(path)
+
+    monkeypatch.setattr(accounts.ledger_mod, "git_io", failing)
+    assert accounts.repo_about(root) is None
 
 
 def test_each_source_wins_over_the_next_and_is_read_at_origins_default_branch(tmp_path):
