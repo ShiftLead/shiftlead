@@ -2,22 +2,29 @@
  "id": "TD-2094",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-2094",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-2094",
  "pr": 6995,
- "entered_at": "2026-12-25T20:12:21Z",
+ "entered_at": "2026-12-25T20:20:04Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "f0b2742ea15900d37f824d0380c22440f8f8d049",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
    },
    "at": "2026-12-25T20:12:21Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f0b2742ea. The clear removes Ask, Answers, Lifts and Context, and the new test fails when only the Ask is removed. With own_words off, test_not_clear_board fails, so that part is covered too. The repo's 555 open entries read the same (fields, blockers, answers) under ledgerboard v3.5 and v4.1, and migrate-body --check says 0 would change. The affected test files pass and the precheck is green on this head. minor: src/sessionorc/board.py:1724, question_digest's docstring still says an Ask only wrapped afresh is the same question. Under v4.1 an Ask wrapped onto a second line on the entry reads short and gives another digest, as design 4.9c and the changed test now say.",
+   "by": "ao-shiftlead-review-td-2094",
+   "to": "protected-read",
+   "head": "f0b2742ea15900d37f824d0380c22440f8f8d049",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-2094",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T20:13:18Z",
+    "ended": "2026-12-25T20:20:04Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 531944,
+      "cache_write": 116402,
+      "input": 14,
+      "output": 8386,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2054
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T20:20:04Z"
   }
  ],
  "intent": null,
