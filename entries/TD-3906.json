@@ -2,17 +2,17 @@
  "id": "TD-3906",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3906",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3906",
  "pr": 6909,
- "entered_at": "2026-12-25T07:00:49Z",
+ "entered_at": "2026-12-25T07:04:43Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "48b54a204b0c30f63b7f7e331309a778cf08e8f0",
+   "head": "036063bcf1e34a94b0924612dbc98eae9710ad5c",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T07:00:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 036063bc. 3 findings, 1 blocking. 1 (build-changing) \u00a74.4 A move between cards of one key: the flush writes every open member of every card given room \"under the same queue: rank subject, which names those members too\". That subject is also the PR's title (board.py _land: gh pr create --title msg), a forge title holds 256 characters (board.py:54, :369), and land_rank clips nothing. About 26 four-digit ids fill it. At this head rank.yml has 31 open entries on key 0li (TD-1920's card, TD-3507's and others), so a move just below TD-1920's card names about 29 ids, about 283 characters. gh pr create then refuses; since a retry writes the saved lines and never derives again, every retry fails the same way, the move never lands and reads \"not landed\" for good, while the home shows the new order. The design must say what the subject or PR is when the ids do not fit (and keep \"one commit per repo per flush\" or change it), and TD-3982 needs a test with more than 26 entries given room. 2 (minor) \u00a74.4, the \"As built (TD-769)\" paragraph (line 4681): it now says a dropped intent is \"told as A move that cannot be made is told says\", which is not built and is not marked designed there; the built fact it replaced (two neighbours of one key with no key between them are dropped) is what the code still does. 3 (minor) docs/synopses/TD-3906.md: \"so the order ends as you made it\" leaves out the accepted exception in \u00a74.4 (Lost with the machine): a move half landed when the home's machine changes leaves the cards by each file's keys, so two other cards can stay swapped until you move them.",
+   "by": "ao-shiftlead-first-read-td-3906",
+   "to": "design",
+   "head": "036063bcf1e34a94b0924612dbc98eae9710ad5c",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3906",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T07:01:51Z",
+    "ended": "2026-12-25T07:04:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 840924,
+      "cache_write": 110233,
+      "input": 20,
+      "output": 12461,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6496
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 16,
+      "output": 9765,
+      "cache_read": 615365,
+      "cache_write": 92711,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5301
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T07:04:43Z"
   }
  ],
  "intent": null,
