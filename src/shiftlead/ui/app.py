@@ -2317,6 +2317,18 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
 _NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find")
 
 
+def mail_records(fleet: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Of each record, what a mail entry is drawn with: its sender's and recipients' names, the repo and team its bare
+    references are read by (`queue.record_keys`) and when a reply to it is read (§4.10 *When it is read*)."""
+    return [
+        {
+            **{k: s.get(k) for k in ("id", "name", "repo", "dir", "team")},
+            "read_when": {"note": (s.get("read_when") or {}).get("note")},
+        }
+        for s in fleet
+    ]
+
+
 def repos_omit(paths: tuple[str, ...]) -> None:
     """The `repos` reading this request asks for leaves out `paths` (TD-746): a page route says it
     before its first read; a request that says nothing, and a reader with no memo, reads it whole."""
@@ -2519,6 +2531,7 @@ class Readings:
             except Exception:  # an ask then derives, and says what it meets: never a build lost to the find
                 log.warning("rows: the find's index could not be made", exc_info=True)
         made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots(), "find": found}
+        made["records"] = mail_records(fleet)
         return {**everyone, "people": people, **made}
 
     async def person_rows(
@@ -2597,6 +2610,13 @@ class Readings:
         if rows is not None:  # a read that fails leaves the forge table as it was (§4.10, TD-2428)
             rendermod.set_forges(rows)
         return roots
+
+    async def mail_records(self) -> list[dict[str, Any]]:
+        """The records a mail fold and the Focus Inbox panel draw an entry with (`mail_records`): where the rows are
+        kept, the last build's, so neither read asks `list`, every record there is (§4.5 *Page loads*, TD-3962);
+        where none is kept, `list`'s."""
+        kept = self.rows.records() if self.rows is not None and rows_mod.KEEP else None
+        return kept if kept is not None else await self.call("list")
 
     async def repo_facts(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """The home's repo facts and doing log (§4.4 *Repo facts*, TD-176), each `{}` when the agent
@@ -3559,6 +3579,7 @@ def create_app() -> FastAPI:
         repo_facts=repo_facts,
         repos=rd.repos,  # the `repos` reading, once per request (TD-739)
         repo_roots=rd.repo_roots,  # its `{name: root}`, a question's asker's repo (TD-1509)
+        mail_records=rd.mail_records,  # the records a mail fold and the Focus Inbox panel draw with (TD-3962)
         with_lanes=rd.with_lanes,  # what a team with no record holds, its card's note (TD-781)
         identity_info=identity_info,
         person_states=person_states,
@@ -6234,7 +6255,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return await _sent_read(sid, request)
         repos_omit(REPOS_OMIT_INBOX)
         # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
-        got, fleet, roots = await asyncio.gather(call("inbox", id=sid), call("list"), h.repo_roots())
+        got, fleet, roots = await asyncio.gather(call("inbox", id=sid), h.mail_records(), h.repo_roots())
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         records = {o.get("id"): o for o in fleet}
         origin = page_origin(request)
@@ -6251,7 +6272,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def _sent_read(sid: str, request: Request) -> dict[str, Any]:
         repos_omit(REPOS_OMIT_INBOX)
         got, mine, fleet, roots = await asyncio.gather(
-            call("inbox", id=sid, sent=True), call("inbox", id=sid), call("list"), h.repo_roots()
+            call("inbox", id=sid, sent=True), call("inbox", id=sid), h.mail_records(), h.repo_roots()
         )
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         name = lambda who: "person" if who == "person" else names.get(who, who)  # noqa: E731
@@ -8420,11 +8441,11 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
             async def records() -> list[dict[str, Any]]:
                 with contextlib.suppress(HTTPException):
-                    return await call("list")
+                    return await h.mail_records()
                 return []
 
-            # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
-            got, fleet, roots = await asyncio.gather(call("inbox", id=PERSON), records(), h.repo_roots())
+            # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917); the one entry drawn (TD-3962)
+            got, fleet, roots = await asyncio.gather(call("inbox", id=PERSON, only=mid), records(), h.repo_roots())
             # a row the person handed to a seat is the seat's entry, carried as `handed` (§4.10 *A look*)
             e = next((x for x in [*(got.get("entries") or ()), *(got.get("handed") or ())] if x.get("id") == mid), None)
             if e is not None:
