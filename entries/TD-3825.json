@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3825",
+ "holder": null,
  "branch": "build-td-3825",
  "pr": 6947,
  "entered_at": "2026-12-25T12:31:44Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "bb7fbee144ba34fb9bcc9c2866d685766b456547",
+   "head": "d6eb2abbac1ede451db62c7b0a26f0217d18163f",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -261,6 +261,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T12:31:44Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d6eb2abba. The status is written on the pushed commit before gh pr create, only where precheck is set at the base; a failed or hung call is logged and the merge goes on. required_checks drops cadence/precheck, and the sweeper brief, design and primer agree. In a clone, test_own_status, test_sweep_seat, test_board and test_reports: 126 pass. I did not run the whole suite; the head's precheck is green. Four minor findings. minor: docs/ledger/TD-1229.md, reopened, still carries 'Resolved: 2026-12-23' and the answered question's Answers, Lifts and Context, and its Event section has no gate. minor: docs/ledger/TD-3013.md still says TD-1229's own gate watches until it is archived; the reopened entry has no such gate, so nothing watches. minor: tests/test_sweep_seat.py's new string 'git push origin <sha>:<default>`' is part of the ALLOW_MAIN_PUSH line asserted just above it, so it passes without the change; the other two new strings do test it. minor: board._own_status reads precheck_command outside the press's clock (each git read bounded by cadence.PRECHECK_READ, 20 s), while design 4.4 speaks of the same forty seconds; it is a local git read, so it matters only on a stuck disk.",
+   "by": "ao-shiftlead-protected-read-td-3825",
+   "to": "merge",
+   "head": "d6eb2abbac1ede451db62c7b0a26f0217d18163f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3825",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T12:31:57Z",
+    "ended": "2026-12-25T12:36:03Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 212063,
+      "cache_write": 74162,
+      "input": 8,
+      "output": 3446,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7046
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 12,
+      "output": 3941,
+      "cache_read": 404848,
+      "cache_write": 85702,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8455
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:36:03Z"
   }
  ],
  "intent": null,
@@ -308,5 +361,9 @@
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "d6eb2abbac1ede451db62c7b0a26f0217d18163f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
