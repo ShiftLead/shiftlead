@@ -2,17 +2,17 @@
  "id": "TD-3501",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3501",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3501",
  "pr": 6824,
- "entered_at": "2026-12-25T06:08:47Z",
+ "entered_at": "2026-12-25T06:14:12Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "651586169c3dfe862baa328d3bf1a852c85b128c",
+   "head": "d2fe9a2d22db0ba5de0450694684e2e00ae0c2d5",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T06:08:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3501 third read of #6824 at d2fe9a2d22db0ba5de0450694684e2e00ae0c2d5. The second read's four points are answered. One finding to fix, one minor. Design file: docs/design/4.5d-alerts-and-notes.md. 1. build-changing: the design puts a session's outcome in two places. The table in 'Where each thing goes' and the Notes table put 'a session's note, late reply and outcome' under From your sessions, and put 'the trail, a closed question' under Settled. A done or dropped outcome has no row of its own while its question is listed: inbox_sections skips the reporting note (src/shiftlead/ui/inbox.py, 'elif e[\"id\"] in settles: continue') and draws it under the closed question, as 4.10 Outcomes says ('listed under its question'). By the table that row is a closed question, so what came of the person's own answer lands under Settled, which is shut until opened and counted in no 'new'. It would show under From your sessions only if the note outlives its question. One builder leaves it under Settled; another moves the closed question, or draws the note again, under From your sessions; and TD-3903's one test a line cannot be written for 'a session's outcome'. Say which section holds a closed question that carries an outcome, and whether it counts as new. 2. minor: 'The block's word is the kind in plain words, written once beside the kinds' and the list that follows has no word for two kinds the table puts under Also for you: 'manager did not close' and 'cadence check failed' (none of Idle, Mail waits, Merge or the rest names them), so a builder makes one up.",
+   "by": "ao-shiftlead-first-read-td-3501",
+   "to": "design",
+   "head": "d2fe9a2d22db0ba5de0450694684e2e00ae0c2d5",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3501",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T06:10:17Z",
+    "ended": "2026-12-25T06:14:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1260784,
+      "cache_write": 170688,
+      "input": 22,
+      "output": 14274,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9517
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 37545,
+      "cache_read": 4245790,
+      "cache_write": 366845,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2675
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T06:14:12Z"
   }
  ],
  "intent": null,
