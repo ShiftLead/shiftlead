@@ -688,13 +688,18 @@ def test_the_cure_links_to_the_tools_line_and_the_inbox_rows_have_words() -> Non
 _NEEDS = {"adapter": "gemini", "host": "kmaster", "unattended": True, "needs_ok": ["usage"]}
 
 
+def _record(where: Path) -> dict:
+    at = "2026-12-24T00:00:00+00:00"
+    return {"id": "ao-x-y", "name": "y", "kind": "agent", "dir": str(where), "state": "idle", "confidence": "hook",
+            "since": at, "created": at, "pane": True, "tail": []}  # fmt: skip
+
+
 @pytest.mark.parametrize("compact", [False, True])
 def test_the_card_draws_the_needs_your_ok_line(tmp_path, monkeypatch: pytest.MonkeyPatch, compact: bool) -> None:
     from shiftlead.ui.app import templates, view
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    base = {"id": "ao-x-y", "name": "y", "kind": "agent", "dir": str(tmp_path), "state": "idle", "confidence": "hook",
-            "since": "2026-12-24T00:00:00+00:00", "created": "2026-12-24T00:00:00+00:00", "pane": True, "tail": []}  # fmt: skip
+    base = _record(tmp_path)
     card = templates.get_template("card.html")
     got = card.render(s={**view({**base, **_NEEDS}), "compact": compact})
     line = re.search(r'<div class="meta routed no-adapter needs-ok" title="([^"]*)">([^<]*)</div>', got)
@@ -706,8 +711,7 @@ def test_the_focus_header_draws_the_mark_and_hides_it_without(tmp_path, monkeypa
     from shiftlead.ui.app import templates, view
 
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
-    base = {"id": "ao-x-y", "name": "y", "kind": "agent", "dir": str(tmp_path), "state": "idle", "confidence": "hook",
-            "since": "2026-12-24T00:00:00+00:00", "created": "2026-12-24T00:00:00+00:00", "pane": True, "tail": []}  # fmt: skip
+    base = _record(tmp_path)
 
     def mark(rec: dict) -> tuple[str, str]:
         s = {**view(rec), "grants_all": [], "ready": []}
@@ -741,8 +745,8 @@ def test_a_refused_allow_is_said_under_the_tools_line(tmp_path) -> None:
     said = {"text": "Not run unattended", "wanted": True, "lacks": ["usage"], "hover": ""}
     from shiftlead.ui.common import templates
 
-    part = {"host": "kmaster", "switched": False, "not_ready": [], "tools": [
-        {"adapter": "gemini", "label": "Gemini", "found": [], "accounts": [], "logins": [], "ok_line": said}]}  # fmt: skip
+    card = {"adapter": "gemini", "label": "Gemini", "found": [], "accounts": [], "logins": [], "ok_line": said}
+    part = {"host": "kmaster", "switched": False, "not_ready": [], "tools": [card]}
     html = templates.get_template("tools.html").render(t=part, nodes=[], agent_down=False, active="Tools", host="h")
     row = html[html.index('<div class="toolok wanted"') :]
     row = row[: row.index("</div></div>") + len("</div></div>")]
@@ -770,11 +774,11 @@ global.fetch = (url, init) => { sent.push([url, init.body]); return Promise.reso
   { ok: false, statusText: "Conflict", json: () => Promise.resolve({ detail: "Gemini changed: reload" }) }); };
 eval(fs.readFileSync(process.argv[2], "utf8"));
 window.AO.tools();
-press().then(() => { console.log(JSON.stringify([why.textContent, why.hidden, button.disabled, sent])); process.exit(0); });
+press().then(() => {
+  console.log(JSON.stringify([why.textContent, why.hidden, button.disabled, sent])); process.exit(0);
+});
 """)
-    run = subprocess.run(
-        [node, str(probe), str(UI / "static" / "app.js")], capture_output=True, text=True, timeout=30
-    )
+    run = subprocess.run([node, str(probe), str(UI / "static" / "app.js")], capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stderr
     text, hidden, disabled, sent = json.loads(run.stdout)
     assert (text, hidden, disabled) == ("Gemini changed: reload", False, False)
