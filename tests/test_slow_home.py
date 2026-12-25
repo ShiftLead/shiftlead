@@ -21,7 +21,7 @@ from slow_home import SlowHome
 from test_ask_lift import _worker
 from test_ledger_lift_reply import _stopped
 
-from sessionorc import agent_ops, board
+from sessionorc import agent_ops, board, intake
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import ARG_LIMIT
 from shiftlead import stage_job, stage_tick
@@ -123,6 +123,36 @@ async def _notice_dismiss(agent, tmp_path, monkeypatch, forge, me) -> dict[str, 
     return {"root": await _notice(agent, tmp_path, monkeypatch, forge, me), "key": "pr-7", "reason": "why"}
 
 
+async def _intake_add(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return {"words": "buy a lamp"}
+
+
+async def _intake_act(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    nid = (await me.call("intake_add", words="buy a lamp"))["id"]
+    return {"part": f"{nid}.0", "act": "drop"}
+
+
+async def _intake_approve(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    repo = test_board.make_repo(tmp_path, forge)
+    test_board._registry(tmp_path, repo)
+    # a part ready for a repo with a techlead, the hand-off itself answered for it: the write held is the note's
+    monkeypatch.setattr(agent, "_can_hand", lambda place: True)
+
+    async def sent(**kw):
+        return {"id": "m-1"}
+
+    monkeypatch.setattr(agent, "rpc_entry_add", sent)
+    nid = "n-0000000a"
+    part = intake.new_part(nid, 1, "buy a lamp", state="ready", place=repo.name)
+    intake.write_note({"id": nid, "words": "buy a lamp", "at": "", "place": "", "priority": "medium", "team": "",
+                       "draft": "", "state": "sorted", "why": "", "parts": [part]})  # fmt: skip
+    return {"parts": [f"{nid}.1"]}
+
+
+# an intake's press waits in its write of the note
+INTAKE = ("intake_add", "intake_act", "intake_approve")
+
+
 # what each session press waits in, held beside the board's writes: a start's tmux pane, a close's kill
 HOLDS = {"create": "_start", "close": "tmux.kill_session"}
 # a notice's press waits in its write of the record, which `sessionorc` reaches through the entry point
@@ -130,6 +160,8 @@ NOTICES = ("notice_offer", "notice_dismiss")
 
 
 def _held(agent, kind: str) -> tuple[tuple[Any, str], ...]:
+    if kind in INTAKE:
+        return ((intake, "write_note"),)
     if kind in NOTICES:
         return ((stage_tick, "notice_press"),)
     if kind not in HOLDS:
@@ -149,6 +181,9 @@ CASES: dict[str, Case] = {
     "inbox_go_with_it": _inbox_go_with_it,
     "notice_offer": _notice_offer,
     "notice_dismiss": _notice_dismiss,
+    "intake_add": _intake_add,
+    "intake_act": _intake_act,
+    "intake_approve": _intake_approve,
 }
 
 
