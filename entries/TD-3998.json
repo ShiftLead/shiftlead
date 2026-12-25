@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3998",
+ "holder": null,
  "branch": "build-td-3998",
  "pr": 6949,
  "entered_at": "2026-12-25T14:17:11Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "136771978d48e7d0e6cde029ae7a9ad6d37619ef",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "136771978d48e7d0e6cde029ae7a9ad6d37619ef",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T14:17:11Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 136771978. Both parts of the Done when hold. The host agent's part is sound: the passer's repo is read before any check, as a send's is, and a pass to the person and one to the director both stamp it; the asker's own stamp and the card the question sits on are unchanged. Run here: the three changed test files (114 pass), the pass-up, mail stamp and Inbox test files (171 pass), lint; the precheck is green and the four screenshots match the UI check. `ao msg`'s check, run on this machine's ledgers, names TD-701 and TD-3506 from agent-cadence, \"ledgerboard TD-449\" and \"shiftlead's PR #6853\". Two minor findings, both raised by the last read and still open: 1. minor: a line break between a repo's name and a pull request's number hides it: \"shiftlead PR\" at a line's end with \"#6853\" on the next gives no warning (run). `foreign_refs` in src/shiftlead/cli.py matches a plain space only. 2. minor, there before this change and outside the Done when: an \"answered for you\" row links the asker's question by the answer's repo (inbox_row.html line 878, `a.question` with `e.text_repo`). Read in the code, not reproduced on a page; neither of the two entries this pull request files covers it.",
+   "by": "ao-shiftlead-protected-read-td-3998",
+   "to": "merge",
+   "head": "136771978d48e7d0e6cde029ae7a9ad6d37619ef",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3998",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T14:20:48Z",
+    "ended": "2026-12-25T14:24:47Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 432823,
+      "cache_write": 102085,
+      "input": 12,
+      "output": 4688,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9971
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:24:47Z"
   }
  ],
  "intent": null,
@@ -444,5 +490,10 @@
   "ao-shiftlead-protected-read-td-3998": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "136771978d48e7d0e6cde029ae7a9ad6d37619ef",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
