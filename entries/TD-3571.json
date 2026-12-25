@@ -2,17 +2,17 @@
  "id": "TD-3571",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3571",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3571",
  "pr": 6961,
- "entered_at": "2026-12-25T13:03:48Z",
+ "entered_at": "2026-12-25T13:06:40Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "822c1652b832f3f28b7322aabe07c28a9f9be5d7",
+   "head": "5ae8e1c72a26ca6ffb2a099b8fb3f0f3d5e36542",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T13:03:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5ae8e1c72a26ca6ffb2a099b8fb3f0f3d5e36542. 2 to fix before merge, 5 minor. 1. build-changing: replacing a waiting brief does not bring back its period. \u00a74.5f \"The period\" moves marks when the gathering ends, and \"Since the last one\" always moves them. \"A brief that waits never holds the next one up\" lets a second press replace the waiting one. So after a \"since the last one\" brief the director never came for, pressing again starts each repo at the waiting brief's end: the new brief covers only the minutes since, often \"Nothing changed\", and the waiting one stops being due. Its words never come by themselves, only by Write the rest under Earlier briefs. This contradicts \"the words still come by themselves once the director can be filled\", and neither the synopsis (\"The waiting one is kept\") nor TD-4033's tests show it. For example, a replacing brief could start each repo where the replaced one started, or the replaced one's marks could be put back. 2. build-changing: docs/glossary.md lines 87-91: the new \"What changed\" bullet is inserted inside the \"director\" entry. The director entry is cut off after its first line, and \"It holds no `control` and has no members ... decided 2026-09-16 (Paul)\" now reads as part of \"What changed\". Move the new bullet after line 91's end of the director entry. 3. minor: \u00a74.5f \"The facts\" says the gathering is \"the same on every forge\", but the PR number comes from a squash subject ending (#n) (\u00a74.4 \"What closed, and by which PR\"; ledger.SQUASH), which a GitLab squash does not carry. Finished entries and Other changes would have no number there, and the id check names only `#n`, not `!n`. 4. minor: \u00a74.5f \"The facts\": an entry's team is its Team: line, else the repo's one team. Nothing says where an entry with no Team: line goes in a repo with several teams, and TD-4032 has no test for it. 5. minor: the mockup (changed.html and both shots) shows shiftlead with 31 issues found and 5 asked for, but its open fold has only Finished and Set aside. \u00a74.5f lists Found, Asked for and Other changes too, leaving out only empty ones. 6. minor: \u00a74.5a: the new row's control column omits \"+n more\" (in \u00a74.5f \"The page\"), and the Queue's Recently completed and Settings Director card rows do not name the new links, which only the new row mentions. 7. minor: synopsis \"What it assumes\" leaves out that the ledger's closing words are enough to say in plain words what was done until TD-3745 gives entries a summary; if they are not, the brief waits on TD-3745.",
+   "by": "ao-shiftlead-first-read-td-3571",
+   "to": "design",
+   "head": "5ae8e1c72a26ca6ffb2a099b8fb3f0f3d5e36542",
+   "findings": {
+    "all": 7,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3571",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T13:04:42Z",
+    "ended": "2026-12-25T13:06:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 749514,
+      "cache_write": 101033,
+      "input": 18,
+      "output": 11411,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5932
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 12949,
+      "cache_read": 847800,
+      "cache_write": 107113,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6428
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T13:06:40Z"
   }
  ],
  "intent": null,
