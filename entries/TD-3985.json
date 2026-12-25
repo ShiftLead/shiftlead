@@ -2,22 +2,29 @@
  "id": "TD-3985",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3985",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3985",
  "pr": 6923,
- "entered_at": "2026-12-25T08:27:50Z",
+ "entered_at": "2026-12-25T08:36:07Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "78db2e0ed5595beea9c3cd5143ad463e2793692c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T08:27:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 78db2e0ed. Done when is met: an untracked folder of mode 000 is saved and its directory removed. tests/test_kept_work.py and tests/test_scratch*.py pass (129). The new tests fail on the old source, and undoing any one of the five parts of the change fails at least one. A removal gets through folders of modes 000 to 600 on Python 3.12 and 3.13. minor: TD-3989 names the copies and reclaim rules as the ones that still keep such a folder, but tool temp does too (src/sessionorc/tempsweep.py:175 calls git_work without scratch.opened), so its Why and Fix should name it.",
+   "by": "ao-shiftlead-review-td-3985",
+   "to": "protected-read",
+   "head": "78db2e0ed5595beea9c3cd5143ad463e2793692c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3985",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T08:30:22Z",
+    "ended": "2026-12-25T08:36:07Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 444585,
+      "cache_write": 91789,
+      "input": 12,
+      "output": 7736,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.978
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T08:36:07Z"
   }
  ],
  "intent": null,
