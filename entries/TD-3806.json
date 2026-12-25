@@ -2,21 +2,73 @@
  "id": "TD-3806",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3806",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-25T09:07:39Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "check-td-3806-live-5",
+ "pr": 6932,
+ "entered_at": "2026-12-25T09:13:59Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3806",
+   "to": "review",
+   "head": "bf21359249e4b5b869323a77781570f468a70185",
+   "run": {
+    "session": "ao-shiftlead-build-td-3806",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:07:37Z",
+    "ended": "2026-12-25T09:13:59Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 423710,
+      "cache_write": 55936,
+      "input": 14,
+      "output": 3578,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3019
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 308,
+      "output": 84673,
+      "cache_read": 12689465,
+      "cache_write": 668801,
+      "turns": 138,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.7915
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:13:59Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -34,5 +86,6 @@
    }
   }
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
+ "check_waits": null
 }
