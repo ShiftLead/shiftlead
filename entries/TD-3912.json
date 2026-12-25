@@ -2,18 +2,19 @@
  "id": "TD-3912",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3912",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3912",
  "pr": 6913,
- "entered_at": "2026-12-25T09:17:17Z",
+ "entered_at": "2026-12-25T09:20:45Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:17:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 0a1c39f8c; 5 minor, none blocking. \u00a74.4b, \u00a74.9c, \u00a74.4 and \u00a76 agree on each numbering pull request's precheck and TD-3600's Fix says the same; checked against the pinned merge check (a written status reads as a pass there), sync.py, promote.py and ledgerboard's person_pr_verdict. The first read's three stand unapplied at this head and I confirm each: (1) minor: \u00a74.4b Who merges it says the head always carries a passing cadence/precheck where the repo sets precheck; on GitLab none is written and a failed status write still merges where no ruleset asks. (2) minor: TD-3600's Done when has no case of a number write with another file changed beside it; person_pr_verdict catches that only when every changed path is in both trees, as its docstring asks, so say so in the Fix. (3) minor: How the home lands one it finds open has no in-nobody's-hands test, unlike the lifts; a filing order comes only after a day, so the home can merge under a session only where its precheck could not start for that long; say it is meant. New: (4) minor: TD-3600's Fix names stage_merge.gate_and_land from the Sync policy's pass and leaves out that it is reached through a shiftlead.home_calls entry point, which TD-3632's Fix says; sessionorc never imports shiftlead, and TD-3600 may be built first. (5) minor: the synopsis's What it assumes says nothing, but the choice not to write the home's status on a found one rests on found ones being rare (docs/history/TD-3912.md), which nothing built can show; if they are common, each holds every waiting file for a suite run.",
+   "by": "ao-shiftlead-second-read-td-3912",
+   "to": "fact-check",
+   "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3912",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:17:51Z",
+    "ended": "2026-12-25T09:20:45Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 793010,
+      "cache_write": 93105,
+      "input": 20,
+      "output": 10424,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0654
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:20:45Z"
   }
  ],
  "intent": null,
