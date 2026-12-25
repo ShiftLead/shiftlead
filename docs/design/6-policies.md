@@ -2048,7 +2048,7 @@ is agent code and needs no grant; a session doing the same work does.
        start cap: <count> idle starts today*; `usage` *<team> is held by the usage gate on `<profile>`
        until <resets>* (with no `resets`, *until its usage reading resets*); `until` *<team> is held until <instant>*; `early` *<team> started at <last> and
        waits to start again*; `balance` *<team> is over its balance line on <repo>*; `link` *<team> waits
-       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
+       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `ok` *<team> waits for your OK for Grok on Tools*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
        `held` (`on_work: ask`) reads *<team> waits for your Start* — a held-only mark (`seats_held` and no
        lane ids, TD-1564) reads as no mark here, since it names no lane work; none at all (`on_work: off`, a
        team stopped), *<team> is not running*; none where the team wound down with the line in its
