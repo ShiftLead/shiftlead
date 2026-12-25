@@ -2744,7 +2744,8 @@ is agent code and needs no grant; a session doing the same work does.
   in no branch list or PR base picker, and a branch protection rule never refuses it; it must not be
   matched by a tag protection rule. It says which commit is live, so on a public repo that is public
   too. It assumes one home per origin: a second home that promotes the same repo reads the first's tag
-  as someone else's, below.
+  as someone else's, below. (*Designed, not built*, TD-3958: with several homes on one repo, only the one that does its
+  shared work pushes the tag, §4.4c *Work that belongs to no team*.)
   **The home tags only a commit a run finished at** (TD-1554; Fable's F132 form, Paul's Hold on TD-1437). A
   run **finishes** when it concludes — `check` reads its commit, the run has ended, and its smoke, where the
   run's tree's block has `smoke:`, has passed (*The smoke*, below) — and the conclusion then writes **`done`**,
