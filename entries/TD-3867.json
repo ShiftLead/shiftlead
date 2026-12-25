@@ -2,22 +2,29 @@
  "id": "TD-3867",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3867",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3867",
  "pr": 6900,
- "entered_at": "2026-12-25T04:58:06Z",
+ "entered_at": "2026-12-25T05:03:41Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "b43607d2fc62e2e4e599fed34cf3dd14e3cd8b31",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T04:58:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Three minor findings, none blocking. (1) \u00a74.9c carry, 'Its review': only review stages are told the rows and what a finding is; where none always runs (built-in build, or protected-files only) the job session's own independent review is not told, so the synopsis's 'the review checks that each filing was carried' does not hold there. (2) \u00a74.9c 'When': set_aside rows are skipped only while the record's own pull request reads merged, and set_aside is never cleared; after a merged design carried them, a later answer clears that pull request from the record, so a later archive lists them again for a second carry job. (3) Older general statements are left unqualified for carry: \u00a74.4b says a job's notice goes once its object is merged, closed or gone and that only a board answer's job lets go of its own pull request; \u00a74.9d 'The session ends its job' still asks that the pull request be the one given.",
+   "by": "ao-shiftlead-first-read-td-3867",
+   "to": "second-read",
+   "head": "b43607d2fc62e2e4e599fed34cf3dd14e3cd8b31",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3867",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:00:06Z",
+    "ended": "2026-12-25T05:03:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 751946,
+      "cache_write": 137267,
+      "input": 18,
+      "output": 13012,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7544
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:03:41Z"
   }
  ],
  "intent": null,
