@@ -54,7 +54,7 @@ IN_USE = "git work, in use"
 PROC_UNREAD = "git work, processes unreadable"
 WRITTEN = "git work, written during the save"
 FAILED = "git work, save failed"
-UNREMOVED = "could not be removed"
+UNREMOVED = scratch.UNREMOVED
 
 _NETWORK = re.compile(r"(?:https?|ssh|git|git\+ssh|ssh\+git|ftps?)://(?:[^/@]*@)?(\[[^\]]*\]|[^/:]*)")
 _SCP = re.compile(r"(?:[^/@:]+@)?([^/:]{2,}|\[[^\]]*\]):(?!:)")
@@ -597,6 +597,11 @@ class Saver:
         tally: Any,
     ) -> None:
         self.queue.append(_Candidate(path, record, ended, live_now, transcripts, tally))
+
+    def owes_removal(self, path: Path) -> bool:
+        """Whether an earlier pass saved `path` and could not remove it."""
+        mark = diskbook.unfit_state(self.home).get(str(path))
+        return bool(mark) and mark.get("why") == UNREMOVED
 
     def flush(self, stop: Callable[[], bool] | None = None, deadline: float | None = None) -> list[tuple[str, str]]:
         """Save and remove what was queued. Returns each directory kept, with why."""

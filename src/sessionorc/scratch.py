@@ -449,6 +449,7 @@ def seat_note(spell: dict[str, Any]) -> str:
 UNNAMED_AFTER_S = 3600  # a directory no record names (or naming a gone home) goes an hour after its newest write
 FUTURE_AFTER_S = 86_400  # a modification time further than this past now says nothing of a write (§4.6, TD-2126)
 GIT_WORK = "git work"
+UNREMOVED = "could not be removed"
 GIT_STEP = 20.0  # each git read's own timeout
 
 
@@ -560,10 +561,11 @@ def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
     return False
 
 
-def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = None) -> bool:
+def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = None, merges: bool = True) -> bool:
     """Whether a scratch directory holds git work and is kept (*git work*, §4.6): any store under it that holds
     some, or a tree or store that cannot be read. `weigh_tests` false is the pressure pass's rule 2 alone. Past
-    `limit` (monotonic), read in the walk and between stores, it is held (§4.6 *tool temp*)."""
+    `limit` (monotonic), read in the walk and between stores, it is held (§4.6 *tool temp*). `merges` false writes
+    nothing in a store."""
     try:
         stores = _git_dirs(Path(path), weigh_tests, limit)
     except OSError:
@@ -571,7 +573,7 @@ def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = N
     for kind, d in stores:
         if limit is not None and time.monotonic() > limit:
             return True
-        if _store_holds(kind, d):
+        if _store_holds(kind, d, merges):
             return True
     return False
 
@@ -640,7 +642,8 @@ def prune_worktrees(mains: list[Path]) -> None:
 
 def _remove(path: Path, floor: Path | None = None) -> None:
     """Remove a scratch directory whole, a symlink inside it as a link, read-only directories made writable. With
-    `floor`, the retry never makes `floor`'s parent writable, which for *tool temp* is `/tmp` or the tool's root."""
+    `floor`, the retry never makes `floor`'s parent writable, which for *tool temp* is `/tmp` or the tool's root.
+    Its `owner.json` goes last: a removal that fails part way leaves a directory the next pass still knows (§4.6)."""
     import shutil
 
     def again(fn, p, exc):
@@ -653,6 +656,22 @@ def _remove(path: Path, floor: Path | None = None) -> None:
                 os.chmod(p, 0o700)
         fn(p)
 
+    if not os.path.islink(path) and os.path.lexists(path / OWNER):
+        try:
+            entries = list(os.scandir(path))
+        except PermissionError:
+            os.chmod(path, 0o700)
+            entries = list(os.scandir(path))
+        for e in entries:
+            if e.name == OWNER:
+                continue
+            if e.is_dir(follow_symlinks=False):
+                shutil.rmtree(e.path, onexc=again)
+                continue
+            try:
+                os.unlink(e.path)
+            except OSError as err:
+                again(os.unlink, e.path, err)
     shutil.rmtree(path, onexc=again)
 
 
@@ -768,7 +787,9 @@ def sweep(
             if any(overlaps(path, t) for t in transcript_roots):
                 _keep(kept, weigh, path, "transcripts")
                 continue
-            if git_work(path, weigh_tests=False):
+            # one saved and not removed is weighed writing nothing, so it still reads as it was left (TD-3856)
+            merges = saver is None or not saver.owes_removal(path)
+            if git_work(path, weigh_tests=False, merges=merges):
                 if saver is None:
                     _keep(kept, weigh, path, GIT_WORK)
                 else:
@@ -785,7 +806,12 @@ def sweep(
                 if tally is not None:
                     tally.gone(path, size)
                 continue
-            _remove(path)
+            try:
+                _remove(path)
+            except OSError as err:  # tried again at the next pass
+                log.warning("could not remove scratch %s: %s", path, err)
+                _keep(kept, weigh, path, UNREMOVED)
+                continue
             if tally is not None:
                 tally.gone(path, size)
             log.info("removed scratch %s (%s)", path, f"ended {rid}" if rid else "named by no live record")

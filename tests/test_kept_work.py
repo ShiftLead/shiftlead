@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tarfile
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -491,6 +492,81 @@ def test_a_directory_saved_but_not_removed_is_not_saved_again(pressure, root, ho
     monkeypatch.setattr(scratch, "_remove", real)
     assert run(root, home) == [] and not d.exists() and len(saved(home)) == 1
     assert diskbook.unfit_state(home) == {}
+
+
+def _tracking(root, home, tmp_path) -> Path:
+    """A directory with a clone whose branch tracks its upstream and has a commit of its own: the weigh that makes a
+    trial merge writes into such a store."""
+    origin = repo(tmp_path / "origin")
+    commit(origin, "a.txt", "a\n")
+    d = made(root, home)
+    git(d, "clone", "-q", str(origin), "c")
+    git(d / "c", "remote", "set-url", "origin", "https://example.invalid/r.git")
+    git(d / "c", "checkout", "-q", "-b", "f", "origin/main")
+    commit(d / "c", "mine.txt", "mine\n")
+    return d
+
+
+def _ended(root, home, d: Path, saver=None) -> list[tuple[str, str]]:
+    """One hourly pass over `d`, its record long ended: a part removal writes in the directory, which would hold an
+    unnamed one for an hour."""
+    saver = saver or keptwork.Saver(home, "h")
+    named = {str(d): ("ao-x-1", time.time() - 48 * HOUR)}
+    kept = scratch.sweep(root, home, named, 24, time.time(), lambda _p: False, [], saver=saver)
+    return kept + saver.flush()
+
+
+def _stuck(monkeypatch) -> Callable[[], None]:
+    """Any file named `stuck` cannot be removed, as another user's cannot. Returns the cure."""
+    real = os.unlink
+
+    def unlink(p, *a, **k):
+        if os.path.basename(os.fspath(p)) == "stuck":
+            raise PermissionError(13, "Permission denied")
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(os, "unlink", unlink)
+    return lambda: monkeypatch.setattr(os, "unlink", real)
+
+
+@pytest.mark.parametrize("pressure", [False, True])
+def test_a_removal_that_fails_part_way_is_tried_again_and_saves_once(pressure, root, home, tmp_path, monkeypatch):
+    d = _tracking(root, home, tmp_path)
+    (d / "sub").mkdir()
+    (d / "sub" / "stuck").write_text("s\n")
+    age(d)
+    cure = _stuck(monkeypatch)
+    for _ in range(4):
+        got = _ended(root, home, d, keptwork.Saver(home, "h", pressure=pressure))
+        assert got == [(str(d), keptwork.UNREMOVED)]
+        assert scratch.owner(d), "the next pass knows whose it is"
+    assert len(saved(home)) == 1
+    cure()
+    assert _ended(root, home, d) == [] and not d.exists() and len(saved(home)) == 1
+
+
+def test_a_removal_that_fails_with_no_git_work_says_so(root, home, monkeypatch):
+    d = made(root, home)
+    (d / "sub").mkdir()
+    (d / "sub" / "stuck").write_text("s\n")
+    age(d)
+    _stuck(monkeypatch)
+    for _ in range(2):
+        assert _ended(root, home, d) == [(str(d), keptwork.UNREMOVED)]
+        assert scratch.owner(d)
+
+
+def test_a_tracking_branch_saved_and_not_removed_is_not_saved_again(root, home, tmp_path, monkeypatch):
+    d = _tracking(root, home, tmp_path)
+    age(d)
+
+    def denied(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(scratch, "_remove", denied)
+    for _ in range(4):
+        assert _ended(root, home, d) == [(str(d), keptwork.UNREMOVED)]
+    assert len(saved(home)) == 1
 
 
 # -- the directory stays whole ------------------------------------------------------------------------------------
