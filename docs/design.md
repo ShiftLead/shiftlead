@@ -35,6 +35,7 @@ grep the directory, read a section by its file.
 - **§4.5a** [Controls](design/4.5a-controls.md) — every control, what it does and who executes it; a control not in this table does not exist.
 - **§4.5b** [Reachability: the person's own route, and the shape of a hosted service](design/4.5b-reachability.md) — how the person reaches the page from anywhere over a route of their own (Tailscale first), the route port that checks who they are, and a hosted relay's shape.
 - **§4.5c** [Product direction](design/4.5c-product-direction.md) — the two products this architecture serves, and who owns the host in each.
+- **§4.5e** [What goes live: the completed entries a promote brings](design/4.5e-what-goes-live.md) — the list of finished entries that wait to go live, with a synopsis of each, under the Queue's promote line and on a page of its own (designed, not built).
 - **§4.6** [Transport and terminal mechanics](design/4.6-transport.md) — the links between UI, host agents and panes; reconnects, backoff, `unreachable`.
 - **§4.7** [CLI](design/4.7-cli.md) — the `ao` command: its verbs, its JSON, what each one mutates.
 - **§4.8** [Capabilities, report channels, and role presets](design/4.8-capabilities-roles.md) — what a session may do to shiftlead: grants, controllers, report channels, role presets, briefs.
