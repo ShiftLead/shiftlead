@@ -7134,7 +7134,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         answer.headers["ETag"] = tag
         return answer
 
-    @app.get("/queue/review", response_class=HTMLResponse)
+    @app.get("/queue/review")  # a part of the Queue and no page: its refusal is JSON
     async def queue_review(request: Request):
         """*Entries to review* alone (§4.9f, TD-3639), which the Queue re-reads on the `intake` event and its poll."""
         queue = None

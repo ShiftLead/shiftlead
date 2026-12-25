@@ -9573,8 +9573,8 @@
       delete whys[part];
     }
     // one of the section's own presses, sent as it is made: an operation, waited for where it runs on
-    async function send(url, body, msg) {
-      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" },
+    async function send(clock, url, body, msg) {
+      const r = await clock.fetch(url, { method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...body, op: AO.mintKey(), wait: AO.OP_WAIT }) });
       if (!r.ok) {
         let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) { /* the status says it */ }
@@ -9584,28 +9584,28 @@
       if (res && res.state === "running" && res.op) res = await AO.opWait(res.op, res.started, msg);
       return res || {};
     }
-    const press = async (b, run) => {
+    const press = async (b, control, run) => {
       b.disabled = true;
-      try { await run(); } catch (e) { AO.toast(e.message); b.disabled = false; }
+      try { await AO.timePress(control, run); } catch (e) { AO.toast(e.message); b.disabled = false; }
       read({});
     };
-    async function start(b) {
+    async function start(b, clock) {
       const card = b.closest(".qcard"), part = b.dataset.part;
       const priority = card.querySelector("select[data-rv=priority]").value;
-      const got = await send("/api/intake/act", { part, act: "session" }, `intake:${part}`);
+      const got = await send(clock, "/api/intake/act", { part, act: "session" }, `intake:${part}`);
       if (!got.place || got.place === "personal") {  // no repo to start in: New session, the words in its prompt
         try { sessionStorage.setItem("ao.newprompt", got.words); } catch (e) { /* the form opens empty */ }
-        location.href = "/new";
+        clock.moving = true; location.href = "/new";
         return;
       }
-      let s = await send("/api/entry/session", { repo: got.place, type: card.dataset.type, priority, words: got.words,
+      let s = await send(clock, "/api/entry/session", { repo: got.place, type: card.dataset.type, priority, words: got.words,
         draft: got.draft || "", name: "", intake_part: part }, `intake:${part}`);
       if (!s.id) { AO.toast(AO.START_LOST); return; }
       try { localStorage.setItem(AO.draftKey(s.id), s.text || got.words); } catch (e) { /* Focus opens empty */ }
       try { sessionStorage.setItem("ao.draft.open", s.id); } catch (e) { /* it waits on the bar */ }
-      location.href = `/focus/${encodeURIComponent(s.id)}`;
+      clock.moving = true; location.href = `/focus/${encodeURIComponent(s.id)}`;
     }
-    async function approveAll(b, parts) {
+    async function approveAll(clock, parts) {
       // kept while the send is out: the home's event reads the section again as each one lands
       const mark = (on) => parts.forEach((p) => {
         const card = cardOf(p);
@@ -9613,7 +9613,7 @@
       });
       mark(true);
       let got;
-      try { got = await send("/api/intake/approve", { parts }, "intake:all"); } finally { mark(false); }
+      try { got = await send(clock, "/api/intake/approve", { parts }, "intake:all"); } finally { mark(false); }
       (got.results || []).forEach((r) => {
         if (r.sent) done(r.part, AO.reviewSaid(r));
         else if (r.why) whys[r.part] = r.why.charAt(0).toUpperCase() + r.why.slice(1);
@@ -9651,20 +9651,20 @@
         const all = b.closest(".qrvall"), parts = JSON.parse(b.dataset.parts);
         all.removeAttribute("data-asking");
         tag = "";
-        press(b, async () => { await approveAll(b, parts); all.textContent = ""; });
+        press(b, "intake_approve", async (clock) => { await approveAll(clock, parts); all.textContent = ""; });
       } else if (rv === "sort_again" || rv === "bring_back") {
         const part = b.dataset.part;
         tag = "";
-        press(b, async () => {
-          await send("/api/intake/act", { part, act: rv }, `intake:${part}`);
+        press(b, rv, async (clock) => {
+          await send(clock, "/api/intake/act", { part, act: rv }, `intake:${part}`);
           const line = root.querySelector(`[data-done="${CSS.escape(`intake:${part}`)}"]`);
           if (line) line.remove();
         });
-      } else if (rv === "session") press(b, () => start(b));
+      } else if (rv === "session") press(b, "intake_session", (clock) => start(b, clock));
       else if (rv === "seen") {  // *No, it is new*: it sends nothing, and so is not held
         tag = "";
-        press(b, () => send("/api/intake/act", { part: b.dataset.part, act: "answer", choice: b.dataset.choice },
-          `intake:${b.dataset.part}`));
+        press(b, "intake_answer", (clock) => send(clock, "/api/intake/act",
+          { part: b.dataset.part, act: "answer", choice: b.dataset.choice }, `intake:${b.dataset.part}`));
       }
     });
     root.addEventListener("change", (e) => {
@@ -9674,7 +9674,8 @@
         if (who) who.hidden = el.value === "personal";
       } else if (el.dataset.rv === "priority") {
         tag = "";  // saved as it is changed; a refusal draws the card as the home has it
-        send("/api/intake/act", { part: el.dataset.part, act: "priority", priority: el.value }, `intake:${el.dataset.part}`)
+        AO.timePress("intake_priority", (clock) => send(clock, "/api/intake/act",
+          { part: el.dataset.part, act: "priority", priority: el.value }, `intake:${el.dataset.part}`))
           .then(() => read({}), (err) => { AO.toast(err.message); read({ clear: true }); });
       }
     });

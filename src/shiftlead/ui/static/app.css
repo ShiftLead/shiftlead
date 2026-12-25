@@ -2794,6 +2794,5 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qrvearlier > summary { cursor: pointer; padding: 4px 0; }
 @media (hover: none), (pointer: coarse) {
   .qreview .btn, .qreview select.input, .qrvearlier > summary { min-height: 44px; }
-  .qreview select.input, .qreview textarea.input { font-size: 16px; }
   .qpq a { display: inline-block; min-width: 40px; padding: 10px 0; }
 }
