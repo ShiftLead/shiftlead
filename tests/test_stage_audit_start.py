@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from test_repo_flow import as_set
 from test_stage_start import assert_told_which_wins, with_person
 
 from shiftlead import flow3, stage_audit_start, stage_start, teams
@@ -75,7 +76,7 @@ def test_an_audits_also_is_appended_to_its_brief(world):
 
 def test_an_audit_the_flow_does_not_have_is_refused(world):
     with pytest.raises(teams.TeamError, match="no audit"):
-        made(world, "Code audit")
+        made(world, "No such audit")
 
 
 def test_an_audit_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, monkeypatch):
@@ -190,6 +191,14 @@ def test_the_code_brief_names_no_repo_and_no_language():
 @pytest.mark.parametrize("batch", [{"by": "cause", "max": 5}, None])
 def test_a_run_of_an_audit_with_the_code_brief_carries_it(world, batch):
     doc = wise()
-    audit = {"name": "Code audit", "model": "sonnet", "every": "40 merged-pull-requests", "brief": "code"}
-    doc["audits"].append({**audit, "batch": batch} if batch else audit)
+    audit = next(a for a in doc["audits"] if a["name"] == "Code audit")
+    if not batch:
+        del audit["batch"]
     assert code_brief() in made(world, "Code audit", doc=doc, base="c" * 40).launch.prompt
+
+
+def test_the_code_audits_run_in_this_repo_has_the_brief_and_a_range_narrowed_to_its_source(world):
+    """TD-3704: the built-in's *Code audit* as this repo's `.shiftlead.yml` sets it."""
+    p = made(world, "Code audit", doc=as_set(), base="c" * 40, read_from="b" * 40).launch.prompt
+    assert code_brief() in p and "every 40 merged-pull-requests" in p
+    assert f"`git log --first-parent --oneline {'b' * 40}..{'c' * 40} -- ':(glob)src/**'`" in p

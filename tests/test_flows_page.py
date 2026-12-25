@@ -346,7 +346,7 @@ def test_the_page_draws_a_flow_as_screen_16_says(home, tmp_path):
         assert drawn["takes"] == sum(1 for s in stages if s.get("takes")), name
         assert drawn["only"] == sum(1 for s in stages if s.get("only-when")), name
         assert drawn["quiet"] == len(stages), name
-    assert "7 stages, 2 audits" in got["flows"]["design-wise"]["list"]
+    assert "7 stages, 3 audits" in got["flows"]["design-wise"]["list"]
     assert "1 stage" in got["flows"]["build"]["list"]
     rows = dict(tuple(r) for r in got["flows"]["design-wise"]["rows"][:3])
     assert rows["work pushed"] == "↓ First read"
