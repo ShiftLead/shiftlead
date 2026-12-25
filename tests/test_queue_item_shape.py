@@ -169,7 +169,8 @@ def test_a_passed_up_steer_folds_its_inherited_default_with_the_askers_text():
 
 def test_a_passed_up_question_leads_its_inbox_row_and_folds_the_rest_under_details():
     page = inbox(passed())
-    assert '<div class="subj">Should the walk use the work account?</div>' in page
+    assert '<div class="body md headline"><p>Should the walk use the work account?</p></div>' in page
+    assert 'class="subj"' not in page  # that paragraph is the row's heading, once (TD-4035)
     lead, _, fold = page.partition("<summary>details</summary>")
     assert "Should the walk use the work account?" in lead and "I tried both" not in lead and "recommends" not in lead
     order = [fold.index(s) for s in ("paid seat has room", "techlead recommends: Work", "from w1", "I tried both")]
