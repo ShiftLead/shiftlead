@@ -414,7 +414,7 @@ async def test_the_moves_a_note_and_a_mark_sync_and_a_hook_does_not(agent, tmp_p
     # a pass up to the director: the mark of the pass and the director's copy
     writes.clear()
     entry = next(x for x in recs[b].inbox if x.id == sent["id"])
-    await agent._pass_to_director(entry, b, c, "I would keep them", [])
+    await agent._pass_to_director(entry, b, c, "I would keep them", [], None)
     assert _synced(writes, b, c), writes
     # a succession across names carries the mail too
     writes.clear()
