@@ -10,7 +10,7 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -68,7 +68,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-25T01:50:11Z",
  "spent_before": {
   "ao-shiftlead-build-td-3806": {
    "claude-sonnet-5-6": {
@@ -86,9 +86,7 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": 6876,
- "merging": {
-  "head": "37c76fa884cffd2939e922fc0ed9207033123d65",
-  "stage": "build",
-  "outcome": "check-waits"
- }
+ "merging": null,
+ "clearing": null,
+ "carried": null
 }
