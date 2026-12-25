@@ -2,18 +2,19 @@
  "id": "TD-3453",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3453",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3453",
  "pr": 6929,
- "entered_at": "2026-12-25T10:44:40Z",
+ "entered_at": "2026-12-25T10:49:27Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "014c7d7f8a1c9551555c5e2ed2c19b6e49a52e3c",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "014c7d7f8a1c9551555c5e2ed2c19b6e49a52e3c",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T10:44:40Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6929 at 014c7d7f against TD-3453's Done when, the repo at that head and agent-cadence at 2fc9f19 (lint.py, launcher/words.py, cadence \u00a74.12.11, \u00a74.12.13, \u00a74.12.14, \u00a74.12.17). The design's claims about the measure, the adopt's live table, the 40-fault pieces, the priorities, the ESLint config names, the pin 44af03e lacking --no-checker, CALL_TIMEOUT and ACT_TIMEOUT at 120 s, and the names it cites here all hold. The synopsis keeps its shape (38 lines). Four findings, all minor. 1. minor: a repo whose measure cannot end in 300 s is never offered the choice. \u00a74.7 refuses --take where the first measure fails, and \u00a74.5a draws only Measure beside a failure, with no Look. A JavaScript repo with nothing counted is offered the choice all the same, so the two cases of 'nothing counted' part ways, and the design does not say what a large repo does. The bound was set from two runs, 5 s and 11 s. 2. minor: the synopsis's What it assumes leaves out that assumption: that counting ends within five minutes in every repo, and that one where it does not gets no choice through ShiftLead. 3. minor: the synopsis does not say how the line is made to go away for good. \u00a74.7 has it (set = \"none\" with its reason in the repo's own file); the synopsis says only that Not now keeps the line, which the person would weigh for repos they will never clean. 4. minor: \u00a74.7 holds two facts of the day in the design text: 'it took 5 s on samscrape and 11 s on this repo', and 'this one at its pin 44af03e among them'. The second turns false at the next bump of the pin, and no build entry is told to take it out. Both are in docs/history/TD-3453.md already, where they belong.",
+   "by": "ao-shiftlead-second-read-td-3453",
+   "to": "fact-check",
+   "head": "014c7d7f8a1c9551555c5e2ed2c19b6e49a52e3c",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T10:46:10Z",
+    "ended": "2026-12-25T10:49:27Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 998982,
+      "cache_write": 97026,
+      "input": 24,
+      "output": 12900,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2684
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T10:49:27Z"
   }
  ],
  "intent": null,
