@@ -2,22 +2,29 @@
  "id": "TD-3744",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3744",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3744",
  "pr": 6953,
- "entered_at": "2026-12-25T11:40:16Z",
+ "entered_at": "2026-12-25T11:43:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c46e0d3d8b23572fa6a0741dd76156fe3c2d567a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -66,6 +73,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T11:40:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c46e0d3d8. Confirmed: models.js is identical in gemini-cli-core 0.74.1, 0.75.0-preview.1 and the 0.76.0 nightly of 2026-12-18; it offers exactly the 14 ids the test lists and none of the four new ones; the README sends Gemini 4 to Antigravity CLI; Google's page gives Gemma 4 no paid price; the 12 Gemini ids each get a family and a weight, the two Gemma ids neither. minor: tests/test_gemini_transcript.py TOOL_MODELS is a copy typed from 0.74.1, so a later Gemini CLI that offers a new id fails nothing, and with the entry archived nothing else prompts that re-read; it needs no change to merge.",
+   "by": "ao-shiftlead-review-td-3744",
+   "to": "protected-read",
+   "head": "c46e0d3d8b23572fa6a0741dd76156fe3c2d567a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3744",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T11:41:35Z",
+    "ended": "2026-12-25T11:43:24Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 305493,
+      "cache_write": 74168,
+      "input": 10,
+      "output": 3513,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7247
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T11:43:24Z"
   }
  ],
  "intent": null,
