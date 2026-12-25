@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3541",
+ "holder": null,
  "branch": "design-td-3541",
  "pr": 6951,
  "entered_at": "2026-12-25T12:57:30Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -490,6 +495,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T12:57:30Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked #6951 at 5b8127a74: its claims about build_base, up, cmd_host (exit 2, --force, wind-down), free_space and size_text hold, and it meets TD-3541. Two minor, both confirming earlier reads, for TD-4028's builder. (1) 'A container that exists builds nothing' leaves out one whose node lost its generated definition: containers.up builds that one, so the check belongs in build_base. (2) On two file systems with the home's side short, the bracket words 'the same again for the copy' have no first figure to refer to. The earlier third point (BuildKit's ignore order) I do not count: the design rests it on docker's documentation.",
+   "by": "ao-shiftlead-fact-check-td-3541",
+   "to": "merge",
+   "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T12:57:45Z",
+    "ended": "2026-12-25T12:59:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 467473,
+      "cache_write": 87506,
+      "input": 14,
+      "output": 7164,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4684
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:59:47Z"
   }
  ],
  "intent": null,
@@ -536,5 +582,10 @@
   "ao-shiftlead-fact-check-td-3541": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
