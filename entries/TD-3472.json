@@ -2,17 +2,17 @@
  "id": "TD-3472",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3472",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
- "entered_at": "2026-12-24T20:43:35Z",
+ "entered_at": "2026-12-25T00:36:08Z",
  "counts": {
-  "design:work-pushed": 1,
+  "design:work-pushed": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -114,6 +114,77 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-24T20:43:35Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3472",
+   "to": "first-read",
+   "head": "88124a8e83c352f0837396ce338ef46f4c75ee40",
+   "run": {
+    "session": "ao-shiftlead-design-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T00:08:09Z",
+    "ended": "2026-12-25T00:36:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1983265,
+      "cache_write": 124994,
+      "input": 40,
+      "output": 16979,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7363
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 194,
+      "output": 87004,
+      "cache_read": 14346240,
+      "cache_write": 611023,
+      "turns": 82,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.4983
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 48,
+      "output": 9998,
+      "cache_read": 1020671,
+      "cache_write": 168893,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8777
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T00:36:08Z"
   }
  ],
  "intent": null,
