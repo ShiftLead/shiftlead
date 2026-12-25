@@ -2,17 +2,17 @@
  "id": "TD-3906",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3906",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3906",
  "pr": 6909,
- "entered_at": "2026-12-25T06:24:10Z",
+ "entered_at": "2026-12-25T07:00:49Z",
  "counts": {
-  "design:work-pushed": 1,
+  "design:work-pushed": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T06:24:10Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "The first read's finding is answered: a move's keys are saved at its first flush and every retry writes the same ones (\u00a74.4 Where a repo's PR fails); TD-3982's tests check every card's order after the retry; TD-3983 and the synopsis match",
+   "by": "ao-shiftlead-design-td-3906",
+   "to": "first-read",
+   "head": "036063bcf1e34a94b0924612dbc98eae9710ad5c",
+   "run": {
+    "session": "ao-shiftlead-design-td-3906",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T06:33:45Z",
+    "ended": "2026-12-25T07:00:49Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2009335,
+      "cache_write": 115762,
+      "input": 42,
+      "output": 16228,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6527
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 46,
+      "output": 20482,
+      "cache_read": 2693415,
+      "cache_write": 153522,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1767
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T07:00:49Z"
   }
  ],
  "intent": null,
