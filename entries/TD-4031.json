@@ -3,20 +3,70 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4031",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "td4031-live-check-2",
+ "pr": 6988,
  "entered_at": "2026-12-25T18:05:04Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "The live read holds for eight of nine Repo pages and the director's Org block; whether guardians-docs' README research note passes as its line is Paul's (TD-4031 is Blocked by decision (paul), question and board item filed; #6988, not merged)",
+   "by": "ao-shiftlead-build-td-4031",
+   "to": "merge",
+   "head": "18ca4caedadedec297cf9ea37695012db24ca106",
+   "run": {
+    "session": "ao-shiftlead-build-td-4031",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T18:04:58Z",
+    "ended": "2026-12-25T18:29:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3170744,
+      "cache_write": 150436,
+      "input": 84,
+      "output": 20986,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1288
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 58,
+      "output": 15716,
+      "cache_read": 2034908,
+      "cache_write": 163054,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.013
+      }
+     }
+    },
+    "asks": 1,
+    "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
+   },
+   "at": "2026-12-25T18:29:41Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
@@ -34,5 +84,11 @@
    }
   }
  },
- "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
+ "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991",
+ "check_waits": 6988,
+ "merging": {
+  "head": "18ca4caedadedec297cf9ea37695012db24ca106",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
