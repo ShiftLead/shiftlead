@@ -3,15 +3,19 @@ record of the repo's audits that holds `size`, whichever team's."""
 
 from __future__ import annotations
 
+import asyncio
+import html
 import json
 import re
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 import test_stage_audit_pass as ap
+from fastapi import HTTPException
 from test_ui_org_plus import APP, PROBE
 from test_ui_repo_page import client, fake, reading
 
@@ -104,6 +108,27 @@ def drawn(html: str) -> str:
     found = re.findall(r'<div class="sizeline meta" id="sizeline"[^>]*>(.*?)</div>', html)
     assert len(found) == 1, found
     return re.sub(r"<[^>]+>", "", found[0])
+
+
+@pytest.mark.parametrize("how", ["refused", "slow"])
+def test_a_home_that_refuses_or_is_slow_costs_the_line_and_never_the_page(tmp_path, monkeypatch, how):
+    at = str(tmp_path / "samscrape")
+    Fake = fake({at: reading(at)}, [])
+    call = Fake.call
+
+    async def broken(self, method, **kw):
+        if method != "repo_size":
+            return await call(self, method, **kw)
+        if how == "refused":
+            raise HTTPException(502, "no such call")
+        await asyncio.sleep(30)  # past the page's own bound, far short of the test's patience
+        return {"size": figures("2026-12-23")}
+
+    Fake.call = broken
+    before = time.monotonic()
+    got = client(monkeypatch, tmp_path, Fake).get("/repo/samscrape")
+    assert got.status_code == 200 and html.unescape(drawn(got.text)) == "the code's size: could not look"
+    assert time.monotonic() - before < 15
 
 
 def test_the_line_stands_in_the_repos_line_and_comes_again_with_the_lists(tmp_path, monkeypatch):
