@@ -293,6 +293,9 @@ class _Agent(StageMixin):
     async def _retake(self, root: str) -> None:
         pass
 
+    def _outside(self, _root: str, _pr: Any) -> str | None:
+        return None
+
     def _graph(self) -> dict[str, Any]:
         return {}
 

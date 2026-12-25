@@ -553,6 +553,32 @@ def independent_review(doc: Any) -> frozenset[str]:
     return frozenset(k for k, st in stages.items() if st["kind"] in WRITES and _skips_review(stages, k))
 
 
+def merges_alone(doc: Mapping[str, Any], key: str) -> bool:
+    """Whether the design stage `key` of `doc` writes a design that merges by itself (§4.9c *A design begun after a
+    build starts clean*): from it, `work-pushed` and then each review's `ship` reach merge or the person with no build
+    stage on the way, and no answer of that person's names one. Elsewhere the design and the code share one pull
+    request by the flow's own shape."""
+    stages = {key_of(st.get("name")): st for st in doc.get("stages") or [] if isinstance(st, Mapping)}
+    stage, outcome, seen = stages.get(key), "work-pushed", {key}
+    if stage is None or stage.get("does") != "design":
+        return False
+    while True:
+        raw = stage.get(outcome, "person")
+        move = raw if isinstance(raw, Mapping) else {"to": raw}
+        to = str(move.get("to"))
+        if to == "merge":
+            return True
+        if to == "person":
+            answers = move.get("answers") or {}
+            return not any((stages.get(key_of(a)) or {}).get("does") == "build" for a in answers.values())
+        to = key_of(to)
+        stage = stages.get(to)
+        if stage is None or stage.get("does") == "build" or to in seen:
+            return False
+        seen.add(to)
+        outcome = "ship" if stage.get("does") == "review" else "work-pushed"
+
+
 def _reach(
     stages: Mapping[str, dict[str, Any]], takes: Mapping[str, list[str]], bad: list[str], info: list[str]
 ) -> None:

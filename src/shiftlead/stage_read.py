@@ -483,6 +483,11 @@ class EntryFacts:
     branches: Collection[str] = ()
     was: Mapping[str, Any] | None = None
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None
+    # for a record marked `set_aside_from`: a live build session of the entry remains, or a node that may hold one
+    # is unread (§4.9c *The build's session has gone first*)
+    build_live: bool = False
+    # the numbers of the pull requests of given rows a live session holds, None where a node with a checkout is unread
+    holds: Callable[[Iterable[Mapping[str, Any]]], Collection[int] | None] | None = None
     session: Session | None = None
     open_ask: bool = False
     read_at: str | None = None
@@ -541,7 +546,10 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
             **common,
         )
     flow = flow_on(live, f.doc, f.was)
+    aside = {x.get("pr") for x in live.get("set_aside") or [] if isinstance(x, Mapping)}
+    rows = [r for r in f.rows if r.get("number") not in aside]  # set aside, or left as another's: never the entry's
     return Reading(
+        build_live=f.build_live,
         pr_state=forge.pr_state,
         head=forge.head,
         team_moved=team_moved_on(live.get("team"), f.named, f.teams),
@@ -552,6 +560,6 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         if live.get("holder")
         else None,
         # a record naming no pull request reads the forge's find, which reconcile writes on it (TD-2643)
-        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs),
+        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, rows, held=f.held, jobs=f.jobs),
         **common,
     )
