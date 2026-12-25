@@ -72,6 +72,8 @@ dev = [
     # one exact ruff, so every checkout formats alike and `pdm run fmt` on main changes nothing; bumped by PR (TD-1487)
     "ruff==0.16.6",
     "httpx>=0.27",
+    # the code audit's search for code nothing uses (docs/briefs/auditor.md, TD-3677)
+    "vulture>=2.14",
 ]
 
 [tool.pdm.scripts]
