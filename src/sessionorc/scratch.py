@@ -1371,9 +1371,7 @@ def write_run_owner(scratch_path: str | Path, record: str, home: str | Path) -> 
         write_owner(target.parent, record, home)
 
 
-def twin_named(
-    named: dict[str, tuple[str, float | None]], root: str | Path
-) -> dict[str, tuple[str, float | None]]:
+def twin_named(named: dict[str, tuple[str, float | None]], root: str | Path) -> dict[str, tuple[str, float | None]]:
     """The scratch rule's `named` as it reads `root`: each record's directory there, the one with its scratch's
     token, so a run's twin is weighed by its run's record (§4.6 *A twin among a root's own directories*,
     TD-3857). A directory two records name is live while either is, else has the later end."""

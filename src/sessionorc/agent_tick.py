@@ -7769,7 +7769,6 @@ class TickMixin:
         if not self._pressure_lock.acquire(blocking=False):
             return False
         try:
-
             troots, blind = adapters.transcript_roots()
             got = scratch_mod.reclaim(
                 pool,
