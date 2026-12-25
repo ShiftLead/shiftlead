@@ -2,17 +2,17 @@
  "id": "TD-3975",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3975",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3975",
  "pr": 6914,
- "entered_at": "2026-12-25T22:10:09Z",
+ "entered_at": "2026-12-25T22:14:24Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "bd01b7a45cdfca5dbb0e42f8722e2980e0758096",
+   "head": "d504477d3f6895708ada943bcd4323d7365d094f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T22:10:09Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6914 at d504477d3. 7 findings, 1 to fix before it merges. build-changing 1. docs/design/4.5e \"What is listed\" / \"What a synopsis is\": an entry whose closing added nothing to make live is listed under \"Ready to go live\", counted in \"n completed entries are ready to go live\", and unmarked. Two kinds: a design entry (nothing is built, yet its page's \"What it does\", in present tense, is drawn as \"What was done\", so TD-3975's own row would say the person can read what a promote brings before any of it exists), and a live check (TD-3969, TD-3976: closed by a docs-only commit after the code was found live). 96 of 373 archive-adding commits since 2026-12-15 touch only docs/, 28 of the entries they add have a design page. Only Dropped and Superseded get a word, \"since nothing of it goes live\". The synopsis says the list is \"the finished entries that press would make live\" and does not say it goes by when an entry was closed. Fix: give these rows their own word (or set them apart from the count) and test it in TD-3987; say the rule in the synopsis. minor 2. The block's number changes from commits (today `ready` = ahead - behind, ui/queue.py promote_lines) to completed entries (4.5e \"On the Queue\"), but 4.5d \"The promote line\" still reads \"4, ready to go live, as now\" and TD-3902 builds from it; neither 4.5d nor 4.5 screen 12 \"The block\" points at the new count. 3. \"On the Queue\": with nothing ready, the list shows the not-ready entries, but how many is not said; \"All n\" is then zero so there is no link to the page, and \"n more finished since\" would count the listed ones. During \"checking <sha> live\" the checked commits have left `pending`, so the \"n completed entries are going live\" title reads none. 4. 4.5a's new \"What goes live page\" row leaves out controls 4.5e draws: the other change's pull request link, the \"needs you\" tag's link to the card page, the link to the Queue's find for \"TD-n is not among these\", and the row's #n link the mockup shows. 5. The page mockup and its shots draw one summary sentence and Promote <sha> only; 4.5e \"The page\" item 1 also has the promote row's own sentence (live, main, checks, auto) and Promote now, so the layout shown to Paul is not the one TD-3987 builds. 6. docs/history/TD-3975.md: \"Of 363 entries closed since 2026-12-15\" and \"Of 385 entries resolved since 2026-12-15\" cannot both be of one reading (at this head: 403 closed, 385 Resolved, 18 dropped or superseded). Say when each was read. 7. Done when asks that Paul has agreed the layout; he has not answered, the default was taken (the entry's Log says so). His Go is where that gets settled. Checked and sound: the reading's pending/green/completed fields exist as described; every closed entry since 2026-12-15 has a Why and an \"archived:\" closing line; all 18 dropped or superseded ones have the line 4.5e reads. No UI code changes, so no UI check is owed.",
+   "by": "ao-shiftlead-first-read-td-3975",
+   "to": "design",
+   "head": "d504477d3f6895708ada943bcd4323d7365d094f",
+   "findings": {
+    "all": 7,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3975",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T22:11:19Z",
+    "ended": "2026-12-25T22:14:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1503356,
+      "cache_write": 141776,
+      "input": 30,
+      "output": 14639,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8639
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 16775,
+      "cache_read": 1403590,
+      "cache_write": 135036,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8483
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T22:14:24Z"
   }
  ],
  "intent": null,
