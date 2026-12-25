@@ -432,7 +432,7 @@ def test_the_weights_card_draws_the_read_weights_and_saves_only_what_differs_fro
 
     card = weights_card({**W, "claude-opus": {"input": 6, "output": 30}, "my-model": {"input": 1.5}})
     rows = {r["model"]: r for r in card["rows"]}
-    assert card["as_of"] == W["as_of"] == "2026-12-23" and list(rows)[0] == "claude-fable"
+    assert card["as_of"] == W["as_of"] == "2026-12-25" and list(rows)[0] == "claude-fable"
     assert rows["claude-fable"] == {"model": "claude-fable", "input": "8", "output": "40", "cache_read": "0.2",
                                          "cache_write": "16", "default": True, "shipped": True}  # fmt: skip
     assert not rows["claude-opus"]["default"] and rows["claude-opus"]["cache_read"] == ""
@@ -473,11 +473,11 @@ def test_the_weights_card_writes_spend_weights_through_set_settings(subprocess_a
     with TestClient(create_app()) as c:
         page = c.get("/settings").text
         assert 'id="setweights"' in page and 'value="claude-opus-5"' in page and 'href="/spend"' in page
-        assert "API-equivalent" in page and 'name="as_of" value="2026-12-23"' in page
+        assert "API-equivalent" in page and 'name="as_of" value="2026-12-25"' in page
         assert 'aria-label="put claude-opus back at its default price on Save"' in page
         rows = [{"model": "claude-opus", "input": "6", "output": "30", "cache_read": "", "cache_write": ""},
                 {"model": "mine", "input": "1", "output": "", "cache_read": "", "cache_write": ""}]  # fmt: skip
-        assert c.post("/api/settings/spend", json={"rows": rows, "as_of": "2026-12-23"}).json()["ok"]
+        assert c.post("/api/settings/spend", json={"rows": rows, "as_of": "2026-12-25"}).json()["ok"]
         got = call_sync("settings")["spend"]["weights"]
         assert got["claude-opus"] == {"input": 6.0, "output": 30.0} and got["mine"] == {"input": 1.0}
         assert got["claude-fable"] == W["claude-fable"]  # the rows not sent keep the default
