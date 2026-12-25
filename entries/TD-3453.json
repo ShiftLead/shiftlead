@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3453",
+ "holder": null,
  "branch": "design-td-3453",
  "pr": 6929,
  "entered_at": "2026-12-25T10:49:27Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "014c7d7f8a1c9551555c5e2ed2c19b6e49a52e3c",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "014c7d7f8a1c9551555c5e2ed2c19b6e49a52e3c",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T10:49:27Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6929 at 014c7d7f: ship, 5 findings, all minor. The measure re-run at agent-cadence 2fc9f19 on clones gives the design's figures (samscrape 732 likely bugs, 1,310 other, 114 pieces, format left off; this repo 427 and 48; 4.5 s and 11 s). The pin 44af03e has a lint.py with no --no-checker, and the adopt's live table and the 120 s call bounds hold. 1: for a JavaScript or TypeScript repo with an ESLint config, the why the design prints verbatim into the terminal, the dialog and the entry reads 'its ESLint config is a program of this repo's: `--measure --repo-config` runs it', a flag ShiftLead never passes and the person cannot run as written (4.7 'A language found and not measured'). 2 to 5, the earlier read's, checked and still in the text: 2, a repo whose measure cannot end in 300 s is refused --take and drawn no Look; 3, the synopsis's 'What it assumes' leaves out that counting ends within that time; 4, the synopsis does not say set = \"none\" removes the line for good; 5, 4.7 holds two facts of the day (the 5 s and 11 s timings, the pin 44af03e) that belong only in docs/history/TD-3453.md.",
+   "by": "ao-shiftlead-fact-check-td-3453",
+   "to": "merge",
+   "head": "014c7d7f8a1c9551555c5e2ed2c19b6e49a52e3c",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T10:50:03Z",
+    "ended": "2026-12-25T10:53:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1283247,
+      "cache_write": 128480,
+      "input": 26,
+      "output": 13041,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7727
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T10:53:04Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-3453": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "014c7d7f8a1c9551555c5e2ed2c19b6e49a52e3c",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
