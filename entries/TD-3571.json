@@ -2,18 +2,19 @@
  "id": "TD-3571",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3571",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3571",
  "pr": 6961,
- "entered_at": "2026-12-25T21:47:58Z",
+ "entered_at": "2026-12-25T21:52:12Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "3071d085999120826bb3054dd19ecb37defeb43f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "3071d085999120826bb3054dd19ecb37defeb43f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:47:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship at 3071d0859: three minor of my own, none blocking; the first read's six minor stand unanswered and I agree with each. (1) 4.5f The words: the home refuses an id that is not among that repo's facts, but The facts gives each finished entry the entry it is Part of, and the writer's share lists builds under their design's title, so the director will name the design by its id. The section does not say whether a Part of parent's id counts as among the facts; say it does, or one builder refuses it and another does not. (2) The synopsis leaves out that the first brief covers 7 days, which the entry's item 1 asks for, and its What it assumes leaves out that every entry that is not a feature and not part of a design counts as an issue found: 2,637 of the ledger's 3,347 typed entries are debt, so nearly all of them do. (3) TD-4032 and TD-4034 name TD-3987, which is in no ledger until the TD-3975 design (#6914) merges; if that design changes its builds the sentence names nothing. Checked and found true: the cost figures (7 x 37k against 50k tokens is about five times), 1,205 entries archived in shiftlead in 30 days beside the history's 1170, the Log's closing words form, mail.PERSON_ONLY, screen 17 following 16, the synopsis's shape (31 lines, none over 120 columns), both mockup shots against the page as designed, the precheck green.",
+   "by": "ao-shiftlead-second-read-td-3571",
+   "to": "fact-check",
+   "head": "3071d085999120826bb3054dd19ecb37defeb43f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3571",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:49:35Z",
+    "ended": "2026-12-25T21:52:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 404346,
+      "cache_write": 84907,
+      "input": 12,
+      "output": 5835,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6729
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:52:12Z"
   }
  ],
  "intent": null,
