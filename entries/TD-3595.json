@@ -2,18 +2,19 @@
  "id": "TD-3595",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3595",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3595",
  "pr": 6999,
- "entered_at": "2026-12-25T23:45:05Z",
+ "entered_at": "2026-12-25T23:47:34Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 2,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -308,6 +314,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:45:05Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 42a94d2d4. Changes wanted: main's TD-3595 gained a part after this branch was cut (#7007, TD-4065), the pull request does not build it, and it archives the entry as Resolved. The pull request also conflicts with main now. 1. BLOCKING: a moved repo's question or step does not draw its Context, Recommended and Caveats. Main's entry asks for it in its Fix (the bullet \"An item's context (the Inbox row's details) holds the record's context, recommended and caveats\") and in its Done when: a question whose Context has a list and an In full: bullet, drawn on the Queue card, the card's page and the Inbox row with that bullet in its own closed fold and Context open, and one with none of the three (Why and Fix). Design 4.5 screen 12 *An item's shape*, 4.5a's row *Inbox row: ledger entry* and 4.4b say the same on main. At this head src/sessionorc/ledger.py:972 still sets `detail` from Why and Fix alone, and `_need_fields` (line 987) never reads the three. Tried with a question that has all of them: the record carries them, but neither the Queue card nor the ledger row draws a word of them, and the row draws Why and Fix in their place. No test covers it. To do: rebase on origin/main; build that bullet through `board_in_full()` and the macro that draws a board item's block; add the two tests; look at the pages and add a shot and a UI check line; take TD-3595's *designed, not built* marks off the passages #7007 added. Take care with the conflicts, in docs/design/4.5a-controls.md, docs/ledger/TD-3596.md, docs/ledger/TD-3601.md and docs/ledger/archive/TD-3595.md: the archived copy here has the old Fix and Done when, so keeping this side loses the requirement unseen. Take main's entry and archive it again with the helper. TD-3601's Blocked by needs TD-4104 as well as TD-4092 and TD-4093. The five minors of the last read stand, since the head is the same. None blocks; they are cheap to fix in the same push: 2. minor: a step the person has answered (state `answered`) gives its card the status \"waiting\" while it sits in Up next with no wait: `_status`'s `waits()` in src/sessionorc/queue.py knows only `decision (`, not `step (`. Reproduced. 3. minor: on the Repo page a For you column whose one row is a put-off entry a session holds says \"nothing here\" under that row: repo_part.html:47 tests `c.n` and `c.groups`, not `c.claimed`. Read in the code. 4. minor: after Not clear the row says \"you asked for other words\" (src/sessionorc/ledger.py:368), words no design file has. 5. minor: an entry both covered and carrying a drawn gate of its own is placed for-you by `_page` but counted blocked by `classify`, so the numbers differ. Read in the code; the writers refuse such an entry. 6. minor: no test in tests/test_moved_needs.py reads the Repo page's own code (`ledger_kept`, `repo_board.board`, repo_part.html), so its uncounted put-off row could be lost with the tests green.",
+   "by": "ao-shiftlead-protected-read-td-3595",
+   "to": "build",
+   "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:45:17Z",
+    "ended": "2026-12-25T23:47:34Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 334313,
+      "cache_write": 115344,
+      "input": 10,
+      "output": 4463,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0789
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:47:34Z"
   }
  ],
  "intent": null,
