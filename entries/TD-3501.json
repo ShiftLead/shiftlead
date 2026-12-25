@@ -2,63 +2,21 @@
  "id": "TD-3501",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-3501",
  "pr": 6824,
- "entered_at": "2026-12-25T07:07:56Z",
+ "entered_at": "2026-12-25T17:59:52Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix it": {
-   "blocked": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "4cf4e3bb9908-b308dfeee7afa995",
-  "ask": "Should the design that retires the Inbox page get one more round, to fix how late results of your answers are shown?",
-  "context": "First read of #6824 at 998d49e3. One finding must be fixed; four are minor. 1. BUILD-CHANGING. \u00a74.5d *What came of an answer* (and TD-3903) rests on a closed question still being there when its asker's outcome arrives. It usually is not. Retention counts from `closed_at` (`kept_since`, src/sessionorc/agent_mail.py:209), and reporting an outcome sets only `outcome`. An owed question is kept while owed; once `done` or `dropped` lands, `_keep` (agent_inbox.py, about line 2462) prunes it at the next sweep if it closed more than 12 hours earlier (\u00a74.10 says the same: \"once that is reported\"). So \"a question of three days ago whose outcome came today is first under From your sessions\", one row with question, answer and outcome, does not happen: the person gets the bare note, without what they answered. TD-3903's Done-when would pass on a hand-made fixture only, its Location names UI files only, and no build changes retention. Either the home counts that window from `outcome.at` (said in \u00a74.10 and \u00a74.5d, and given to a build with a test that runs the sweep), or the design says a late outcome stands as its note alone. 2. Minor. \u00a74.5d carries dated measurements (\"on 2026-12-24 at 08:31\", the December archive counts, in *Whether the page still has a job* and under *Notes*). This repo's rule keeps dated facts in docs/history/TD-3501.md; the design states the reason in the present tense. 3. Minor. \u00a74.5d *The links move with the rows* (TD-3902) changes controls whose \u00a74.5a rows are untouched and still point at /inbox with no *designed, not built* note: the build chip, the Sessions rollup, the team card's *asked you*, the Repo page's *Waiting on you* links, and the Queue tab's own row. The section's opening \"Until a part's build lands\" covers only screen 6 and the *Inbox* rows. 4. Minor. A passed-up running `steer` as a counted row is in both builds: the *Where each thing goes* table (which TD-3902 builds and tests row by row) says \"counted\", while *What a card counts* and TD-3905 give that counting to TD-3905, which waits for TD-3902. Say which build counts it. 5. Minor. The synopsis leaves out a choice the person would weigh: Also for you draws three rows and folds the rest under +n more (Alerts draws all).",
-  "answers": {
-   "Fix it \u2014 a session changes the design so a late result is kept with your answer, or says it shows alone, then it is read again.": {
-    "blocked": true
-   },
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "The Inbox page is to go. What needs you moves to the top of the Queue, and everything else to a new Notes page. This is the design for that; nothing is built yet.",
-   "rounds": [
-    "First read, 25 December: Phone and page links would have led nowhere between builds, and the go-live line could not hold what was moved to it.",
-    "First read, 25 December: Which warnings count as urgent was contradictory, and the go-live line dropped why a release failed.",
-    "First read, 25 December: What a session reported after your answer had two places on the Notes page.",
-    "First read, 25 December: Results reported more than 12 hours after your answer would be deleted before Notes could show them beside your answer."
-   ],
-   "open": "Notes promises to show your question, your answer and the result together. Today the question is deleted once a late result arrives, leaving only the session's note. Either it is kept longer, or the design says so.",
-   "links": [
-    "[Pull request #6824](https://github.com/ShiftLead/shiftlead/pull/6824)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/998d49e3ec375bb54b70a61e0da22dac76c0289f/docs/synopses/TD-3501.md)"
-   ],
-   "full": "First read of #6824 at 998d49e3. One finding must be fixed; four are minor. 1. BUILD-CHANGING. \u00a74.5d *What came of an answer* (and TD-3903) rests on a closed question still being there when its asker's outcome arrives. It usually is not. Retention counts from `closed_at` (`kept_since`, src/sessionorc/agent_mail.py:209), and reporting an outcome sets only `outcome`. An owed question is kept while owed; once `done` or `dropped` lands, `_keep` (agent_inbox.py, about line 2462) prunes it at the next sweep if it closed more than 12 hours earlier (\u00a74.10 says the same: \"once that is reported\"). So \"a question of three days ago whose outcome came today is first under From your sessions\", one row with question, answer and outcome, does not happen: the person gets the bare note, without what they answered. TD-3903's Done-when would pass on a hand-made fixture only, its Location names UI files only, and no build changes retention. Either the home counts that window from `outcome.at` (said in \u00a74.10 and \u00a74.5d, and given to a build with a test that runs the sweep), or the design says a late outcome stands as its note alone. 2. Minor. \u00a74.5d carries dated measurements (\"on 2026-12-24 at 08:31\", the December archive counts, in *Whether the page still has a job* and under *Notes*). This repo's rule keeps dated facts in docs/history/TD-3501.md; the design states the reason in the present tense. 3. Minor. \u00a74.5d *The links move with the rows* (TD-3902) changes controls whose \u00a74.5a rows are untouched and still point at /inbox with no *designed, not built* note: the build chip, the Sessions rollup, the team card's *asked you*, the Repo page's *Waiting on you* links, and the Queue tab's own row. The section's opening \"Until a part's build lands\" covers only screen 6 and the *Inbox* rows. 4. Minor. A passed-up running `steer` as a counted row is in both builds: the *Where each thing goes* table (which TD-3902 builds and tests row by row) says \"counted\", while *What a card counts* and TD-3905 give that counting to TD-3905, which waits for TD-3902. Say which build counts it. 5. Minor. The synopsis leaves out a choice the person would weigh: Also for you draws three rows and folds the rest under +n more (Alerts draws all).",
-   "recommend": "Fix it",
-   "because": "The design promises something the system would not do today, and the fix is small; four minor points can go in the same round.",
-   "by": "ao-shiftlead-first-read-td-3501"
-  },
-  "at": "2026-12-25T07:14:28Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix it \u2014 a session changes the design so a late result is kept with your answer, or says it shows alone, then it is read again.",
  "verdicts": {
   "first-read": {
    "head": "998d49e3ec375bb54b70a61e0da22dac76c0289f",
@@ -454,6 +412,15 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T07:14:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix it \u2014 a session changes the design so a late result is kept with your answer, or says it shows alone, then it is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-25T17:59:52Z"
   }
  ],
  "intent": null,
@@ -487,5 +454,7 @@
   }
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
