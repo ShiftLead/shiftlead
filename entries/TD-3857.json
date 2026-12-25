@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3857",
+ "holder": null,
  "branch": "build-td-3857",
  "pr": 6907,
  "entered_at": "2026-12-25T06:53:17Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "0c53f97587e3e3cfc5fafedf774898b9e40a59d7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0c53f97587e3e3cfc5fafedf774898b9e40a59d7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T06:53:17Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read at 0c53f97587e3. The code does what TD-3857's Done when asks: I followed the default, the carried runs, the twin naming, the re-read before a removal, the single walk and the pressure rules through the hourly pass, the reclaim and the create. Six test files on scratch, copies, hosts and seat roots pass here (101 tests) with a TMPDIR as long as one under /var/tmp. I found nothing beyond the Review stage's five findings, and checked each: all hold and all are minor. 1. minor: a host with a seat_root inside /var/tmp and no scratch_root is now refused at start (check_seat_root, run and confirmed); the refusal names the cause, the design does not say the new default brings it. 2. minor: no test covers that an unset copies_root is never warned of (agent.py serve, copies_root_named). 3. minor: the Hosts card shows copies_root as /var/tmp, default, where new runs have no twin. 4. minor: design \u00a74.6 A session's scratch and The disk sweep's scratch rule name only scratch_root and seat_root, leaving out the former default there. 5. minor: the comment at scripts/look_home.py:495 still calls /tmp the default.",
+   "by": "ao-shiftlead-protected-read-td-3857",
+   "to": "merge",
+   "head": "0c53f97587e3e3cfc5fafedf774898b9e40a59d7",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3857",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T06:53:30Z",
+    "ended": "2026-12-25T06:57:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 432220,
+      "cache_write": 127309,
+      "input": 12,
+      "output": 6079,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2265
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T06:57:23Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3857": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0c53f97587e3e3cfc5fafedf774898b9e40a59d7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
