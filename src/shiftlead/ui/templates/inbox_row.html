@@ -160,7 +160,7 @@
 {#- §4.5a *Inbox row: passed up* (TD-1847): led by the first paragraph of the passer's question, and under
     *details* its context, the *recommends* line, then the asker's text labelled *from <asker>* -#}
 {{ subj(e) }}
-<div class="body md">{{ shaped(passed_question(e), origin, e.text_repo).lead }}</div>
+<div class="body md">{{ shaped(passed_question(e), origin, passed_repo(e)).lead }}</div>
 {{ fold(e.id, fold_open, 'mail', e, card_shape(e, origin, False, e.text_repo).context) }}
 {%- else %}
 {{ subj(e) }}

@@ -3164,6 +3164,7 @@ class MailMixin:
         me = self._graph().get(self._addr(str(caller)))
         if me is None:
             raise RpcError(f"{caller} cannot pass anything up: this host agent has no record of it (design §4.10)")
+        passer_repo = await self._record_repo(me)  # read before the checks, as a send's is (§4.10, TD-3998)
         held = [e for e in me.inbox if e.id == id]
         if not held:
             raise RpcError(f"{me.id} holds no entry {id}: pass up a question addressed to you (design §4.9b)")
@@ -3210,7 +3211,7 @@ class MailMixin:
         if director := self._director_to_pass_to(mine, self._addr(e.from_)):
             if asked:
                 raise RpcError(PASS_UP_TO_DIRECTOR)
-            return await self._pass_to_director(e, me.id, director, line, picks)
+            return await self._pass_to_director(e, me.id, director, line, picks, passer_repo)
         if not asked:
             raise RpcError(PASS_UP_QUESTION)
         if len(asked.encode()) > mail.TEXT_CAP:
@@ -3224,6 +3225,8 @@ class MailMixin:
         self._check_person_depth(e.from_, question=True)  # it is the asker's question in the person inbox
         at = now_iso()
         rec = {"by": me.id, "text": line, "question": asked}
+        if passer_repo:
+            rec["repo"] = passer_repo  # its bare refs are its passer's repo's (§4.10 *The text's own repo*)
         one = {"by": me.id, "at": at, "to": PERSON, "recommend": rec}
         # the copy that lands is saved first, carrying the pass; only then are the other copies marked (§4.10
         # *A move outside a send saves the side the mail lands on first*)
@@ -3296,7 +3299,7 @@ class MailMixin:
             self.person_store.save(self.person_inbox)
 
     async def _pass_to_director(
-        self, e: MailEntry, by: str, director: str, line: str, picks: list[str]
+        self, e: MailEntry, by: str, director: str, line: str, picks: list[str], passer_repo: str | None
     ) -> dict[str, Any]:
         """A pass to the org's director seat (design §4.9b, TD-661): the asker's own entry in the director's
         inbox — never refused as full, since the question is already counted on the asker's side — which makes
@@ -3304,6 +3307,8 @@ class MailMixin:
         director answers it with `--source`, or passes it on to the person, its pass the last."""
         at = now_iso()
         rec = {"by": by, "text": line}
+        if passer_repo:
+            rec["repo"] = passer_repo  # as a pass to the person's (§4.10 *The text's own repo*)
         one = {"by": by, "at": at, "to": director, "recommend": rec}
         d = self._graph()[director]
         # the director's copy lands first, carrying the pass, built from the passer's own copy; only then are the
