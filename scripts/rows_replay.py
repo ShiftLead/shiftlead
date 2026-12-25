@@ -54,7 +54,7 @@ WHOLE = ("repos", "queue")  # asked for whole, so a checkout that leaves out oth
 EXTRA = ("doing_log",)  # what an older checkout's build asks for and this one's does not
 EMPTY = {"entries": [], "trail": [], "handed": [], "rev": 1, "attention_snoozed": {}, "archived_week": 0}
 CASES = ("nothing moved", "largest repo moved", "largest repo's ledger moved")
-SAID = ("counts", "whole", "read_ms", "repos_n", "work")  # what a build answers beside its rows
+SAID = ("counts", "whole", "read_ms", "repos_n", "work", "find")  # what a build answers beside its rows
 BEAT = 0.002  # seconds between the heartbeat's wakes, in `end`
 # the named parts: the class method or the app module's function a build runs, in both checkouts by the same name
 PARTS = {

@@ -75,6 +75,8 @@ def test_a_replay_moves_the_largest_repo_and_draws_the_captured_rows(replay, tmp
 
     async def run():
         still = await played.build("nothing moved")
+        # the find's index is no row: its frozensets print in the order each process's hash seed gives them
+        assert played.rows["find"] is not None and "find" not in played.drawn()
         assert played.rows["counts"]["n"] == {home.roots[0]: 1, home.roots[1]: 1}
         moved = await played.build("largest repo moved")
         title = (await played.call("repos"))[home.roots[1]]["ledger"]["entries"][0]["title"]
