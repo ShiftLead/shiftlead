@@ -77,6 +77,7 @@ from .common import (
     host_name,
     not_answered,
     passed_question,
+    passed_repo,
     routed_around,
     said_text,
     short_date,
@@ -4053,12 +4054,13 @@ _NO_LIMITED = "the profile is at its cap"
 
 def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str]]:
     """`row_words` without what its refs are read from."""
-    return [(place, line, searched) for place, line, searched, _ in row_words(e, section, step)]
+    return [(place, line, searched) for place, line, searched, *_ in row_words(e, section, step)]
 
 
 def row_repo(e: Mapping[str, Any]) -> str:
     """The one repo a row's bare references are of (§4.5 screen 6 *Find*, *A row's refs*): a mail row's `text_repo`, a
-    board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none."""
+    board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none. A passer's words on a passed-up
+    question are the exception, read by the passer's (§4.10 *A passer's question is read by the passer's repo*)."""
     key = {None: "text_repo", "": "text_repo", "board": "repo_name", "ledger": "name"}.get(e.get("row"), "repo")
     return _s(e.get(key))
 
@@ -4081,15 +4083,19 @@ def row_refs(e: Mapping[str, Any], section: str = "") -> list[str]:
     ledger, a board or the forge wrote, markdown or plain, each with the row's repo, lower-cased and written qualified;
     its `pr`, and a mail row's own id. A list apart from the find text, which only an id word reads."""
     repo, kind = row_repo(e), e.get("row")
-    sources = [src for *_, src in row_words(e, section)]
+    words = row_words(e, section)
+    sources: list[Any] = []
     if not kind:
         answered = e.get("answered") if isinstance(e.get("answered"), Mapping) else {}
-        sources += [e.get("text"), row_subject(e), e.get("about"), answered.get("question"), answered.get("source")]
+        # a passed-up question's subject is the passer's first paragraph, clipped: its words read it, by their repo
+        subject = "" if passed_question(e) else row_subject(e)
+        sources += [e.get("text"), subject, e.get("about"), answered.get("question"), answered.get("source")]
     elif kind == "ledger":
         sources += [e.get("id"), e.get("title")]
     elif kind != "board":  # any other row: the text it draws
         sources += [e.get(k) for k in ("title", "text", "how", "subject", "find")]
-    found = [ref for src in sources for ref in text_refs(src, repo)]
+    found = [ref for *_, src, of in words for ref in text_refs(src, of)]
+    found += [ref for src in sources for ref in text_refs(src, repo)]
     found += row_pr_refs(e, repo)
     if not kind and findrule.is_message(mid := _s(e.get("id")).lower()):
         found.append(mid)
@@ -4102,25 +4108,29 @@ def refs_attr(e: Mapping[str, Any], section: str = "") -> Markup:
     return Markup(' data-refs="{}"').format(" ".join(refs)) if refs else Markup("")
 
 
-def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str]]:
-    """A row's words as `(place, line, searched)`, `line` the whole line as it is drawn (what the *Matches* line
-    quotes) and `searched` the part of it the find reads: what a person, a session, the ledger, a board or the forge
-    wrote, whole, and of a line ShiftLead words itself only what it names (§4.5 screen 12's two tables). Made from the
-    row's fields, never from drawn markup, so no fixed wording is in a searched part; an item's foot is in none.
-    `e` is the row the Inbox builds (`want` the card's where it has one); `step`, a grouped step's line, which draws
-    no consequence and no second sentence: both are *the other answers' results*'."""
-    out: list[tuple[str, str, str, str]] = []
+def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str, str]]:
+    """A row's words as `(place, line, searched, src, repo)`: `line` the whole line as it is drawn (what the
+    *Matches* line quotes), `searched` the part of it the find reads, `src` what its refs are read from, `repo` the
+    repo its bare ones are of (`row_repo`'s, but the passer's for a passed-up question's words, TD-3998). The find
+    reads what a person, a session, the ledger, a board or the forge wrote, whole, and of a line ShiftLead words
+    itself only what it names (§4.5 screen 12's two tables). Made from the row's fields, never from drawn markup, so
+    no fixed wording is in a searched part; an item's foot is in none. `e` is the row the Inbox builds (`want` the
+    card's where it has one); `step`, a grouped step's line, which draws no consequence and no second sentence: both
+    are *the other answers' results*'."""
+    out: list[tuple[str, str, str, str, str]] = []
+    own_repo = row_repo(e)
 
-    def add(place: str, line: Any, searched: Any = None, src: str = "") -> None:
+    def add(place: str, line: Any, searched: Any = None, src: str = "", repo: str | None = None) -> None:
         line = _s(line)
         searched = line if searched is None else _s(searched)
         if searched.strip():
             line = line or searched
             # what its refs are read from: the raw words where the line was drawn from markdown (`src`)
-            out.append((place, line, searched, src or (line if line == searched else f"{line}\n{searched}")))
+            src = src or (line if line == searched else f"{line}\n{searched}")
+            out.append((place, line, searched, src, own_repo if repo is None else repo))
 
-    def md_add(place: str, text: Any) -> None:
-        add(place, drawn_text(_s(text)), src=_s(text))
+    def md_add(place: str, text: Any, repo: str | None = None) -> None:
+        add(place, drawn_text(_s(text)), src=_s(text), repo=repo)
 
     def named(place: str, fmt: str, *names: Any) -> None:
         if any(_s(n) for n in names):
@@ -4139,14 +4149,14 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         if line := _s(e.get("early_line")):
             add(QUESTION, f"your answer acts {line}", _early_names(line))
 
-    def answers(raw: Any, cs: Any, rec: Any, chosen: bool) -> None:
+    def answers(raw: Any, cs: Any, rec: Any, chosen: bool, repo: str | None = None) -> None:
         raw = [a for a in (raw if isinstance(raw, list) else []) if isinstance(a, str) and a.strip()]
         cs = cs if isinstance(cs, list) and len(cs) == len(raw) else [""] * len(raw)
         own = set() if step else drawn_leads([rec] if isinstance(rec, int) else [], e.get("want"), len(raw))
         for i, (a, c) in enumerate(zip(raw, cs, strict=True)):
-            add(QUESTION, a)
+            add(QUESTION, a, repo=repo)
             if chosen and isinstance(c, str) and c.strip():
-                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c)
+                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c, repo=repo)
 
     def press(e: Mapping[str, Any]) -> None:
         o = e.get("outcome") or {}
@@ -4287,11 +4297,13 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         q = passed_question(e)
         one = bool(q) or (not (e.get("routed") and not e.get("passed_up")) and rendermod.one_sentence(text))
         # a one-sentence question is its own headline; a note's explicit subject is drawn beside its text
-        add(QUESTION, "" if one and (not e.get("subject") or e.get("kind") in ("ask", "steer")) else row_subject(e))
+        theirs = (passed_repo(e) or "") if q else None  # the passer's words, by the passer's repo (§4.10, TD-3998)
+        subject = "" if one and (not e.get("subject") or e.get("kind") in ("ask", "steer")) else row_subject(e)
+        add(QUESTION, subject, repo=theirs)
         if q:
             lead, rest = rendermod.paragraph_break(q) or (q, "")
-            md_add(QUESTION, lead)
-            md_add(CONTEXT, rest)
+            md_add(QUESTION, lead, theirs)
+            md_add(CONTEXT, rest, theirs)
         elif one:
             lead, rest = rendermod.paragraph_break(text) or (text, "")
             md_add(QUESTION, lead)
@@ -4305,9 +4317,10 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             names = e.get("passer_names") if isinstance(e.get("passer_names"), Mapping) else {}
             for one in passes if len(passes) > 1 else [rec]:
                 who = names.get(_s(one.get("by"))) or e.get("passer_name") or one.get("by")
-                recommends.append((f"{who} recommends: {one.get('text')}", f"{who} {one.get('text')}"))
-        for line, searched in recommends:
-            add(CONTEXT if q else QUESTION, line, searched)
+                by_repo = (_s(one.get("repo")) or theirs) if q else None  # each passer's own, where it was stamped
+                recommends.append((f"{who} recommends: {one.get('text')}", f"{who} {one.get('text')}", by_repo))
+        for line, searched, by_repo in recommends:
+            add(CONTEXT if q else QUESTION, line, searched, repo=by_repo)
         if q or (e.get("routed") and not e.get("passed_up")):
             named(CONTEXT, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
             if q:
@@ -4345,7 +4358,8 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         if e.get("want") != "answered":
             # an owed question's answers are drawn again as plain replies, with nothing beside them
             owed = e.get("owes") or e.get("outcome")
-            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True)
+            # a passed-up question's answers are the passer's, its recommendation first (§4.9b)
+            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True, theirs)
     return out
 
 

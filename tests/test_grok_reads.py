@@ -206,3 +206,42 @@ def test_a_forks_copied_turns_are_counted_once(home):
     assert _total([own]) == (19023, 34) and not own["subagent"]
     assert own["context"] == 18186  # its own updates, not a copied one's
     assert _total(turns)[0] == 93386  # the fork's `usage.json`: the source's three and its own, each once
+
+
+def test_the_turn_that_left_a_subagent_running_is_weighed_and_the_child_once(home):
+    """TD-3990: the tool puts no cost on the spawning turn, so the ledger weighs its tokens."""
+    _captured(home, BG, BG_CHILD)
+    result = _spent(home)
+    [spawning] = [t for t in result["turns"] if t["cost"] is None]
+    priced = [t for t in result["turns"] if t["cost"] is not None]
+    ledger: dict = {}
+    now = datetime.fromisoformat(spawning["at"].replace("Z", "+00:00"))
+    assert seats.take(ledger, "h", result, [], None, seats.WEIGHTS, now)
+    [day] = ledger["days"].values()
+    [m] = day[seats.OUTSIDE]["models"].values()
+    weight = seats.WEIGHTS["grok"]
+    worth = sum(spawning[k] * weight.get(k, weight["input"]) for k in seats.KINDS) / 1e6
+    assert worth > 0 and m.get("unweighed", 0) == 0
+    # the two priced turns (the wake and the child's own) keep the tool's figures; nothing else is added
+    assert m["figure"] == pytest.approx(sum(t["cost"] for t in priced) + worth, abs=1e-5)
+    assert m["turns"] == 3 and m["subagent"] == 1
+    assert sum(m[k] for k in ("input", "cache_read", "cache_write")) == 74363  # no token counted twice
+
+
+def test_the_shipped_grok_weights_are_the_tools_own_prices(home):
+    """Every captured turn the tool priced is what the weights would have made of it (1.0.116, under 200k)."""
+    _captured(home, FG, FG_CHILD, BG, BG_CHILD, TWO, TWO_INSIDE, TWO_LATE)
+    priced = [t for t in _spent(home)["turns"] if t["cost"] is not None]
+    assert len(priced) >= 5
+    for t in priced:
+        tokens = {k: t[k] for k in seats.KINDS}
+        fig, _billed = seats.figure_of(t | {"cost": None}, tokens, None, seats.WEIGHTS)
+        assert fig == pytest.approx(t["cost"], abs=1e-6), t["id"]
+
+
+@pytest.mark.parametrize(
+    "model, output",
+    [("grok-4.7-build", 6), ("grok-4.7-build-fast", 12), ("grok-4.6", 6), ("grok-4.20-0309-reasoning", 2.5)],
+)
+def test_each_grok_model_is_weighed_at_its_own_price(model, output):
+    assert seats.weight_for(model, seats.WEIGHTS)["output"] == output
