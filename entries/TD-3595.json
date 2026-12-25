@@ -2,17 +2,17 @@
  "id": "TD-3595",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3595",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3595",
  "pr": 6999,
- "entered_at": "2026-12-25T22:21:16Z",
+ "entered_at": "2026-12-25T22:27:53Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "96fd338247cfdd9ff81e2b5958b30b94bf10e12c",
+   "head": "d46cd15f932083bcda1c009f3d17bcdc05ac99b7",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T22:21:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at d46cd15f9. All seven findings of the first read are fixed, and I checked each in the code or by rendering it. The related tests I ran pass and the precheck is green. One thing the design now marks built is still missing. 1. build-changing: an answer that came back does not say how old it is. Design \u00a74.4b *An answer nobody has acted on*, the section this entry's Fix cites, says it is \"drawn with what they answered and its age, above the gate's own controls\", and this pull request marks what the pages draw from the reading as built (TD-3595). `ledger.answer_line` (src/sessionorc/ledger.py:390) returns only \"you answered \u201c\u2026\u201d, and nobody has acted on it\". It never reads `answered.date`, which the record carries, and no template draws it. Rendered with an answer five days old, neither the card nor its row gives a day or an age, and the \"returned\" screenshot shows none. No open entry carries it. Add the age to the line, with a test and a new shot of that card, or change the design's sentence here. 2. minor: `ao card`, and so the card text in Start session's opening prompt, leaves out what the person answered. `cardtext._card_item_lines` prints a ledger row's title, ask, detail and answers, but neither `answer_line` nor `put_off`. A session started on a returned question is shown the question as if it had never been answered. Print both lines there.",
+   "by": "ao-shiftlead-review-td-3595",
+   "to": "build",
+   "head": "d46cd15f932083bcda1c009f3d17bcdc05ac99b7",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T22:23:31Z",
+    "ended": "2026-12-25T22:27:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 878843,
+      "cache_write": 148581,
+      "input": 16,
+      "output": 8552,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5355
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 15700,
+      "cache_read": 1562917,
+      "cache_write": 193477,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1745
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T22:27:53Z"
   }
  ],
  "intent": null,
