@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3946",
+ "holder": null,
  "branch": "design-td-3946",
  "pr": 6894,
  "entered_at": "2026-12-25T04:28:44Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "afec09fa972745f833b4099d2a120aff364c44a7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "afec09fa972745f833b4099d2a120aff364c44a7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T04:28:44Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at afec09fa9. \u00a74.4b agrees with ledgerboard's SPEC and v4.0 code (Moving a repo; move-log; plan_put_back and put_back), and TD-3868's two items no longer use the old wording. Two minor findings. (1) minor: docs/synopses/TD-3946.md says 'If one misses a loss, the other still stops it'; the design says both places apply the same test, so what it supports is that a redo that was skipped is still refused at the merge check. (2) minor: the pull request archives TD-3946 itself, where \u00a74.9c (Who archives the entry) has a design that files no builds go to the person with the Archive answer after its merge.",
+   "by": "ao-shiftlead-fact-check-td-3946",
+   "to": "merge",
+   "head": "afec09fa972745f833b4099d2a120aff364c44a7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3946",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T04:31:47Z",
+    "ended": "2026-12-25T04:33:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 364315,
+      "cache_write": 75269,
+      "input": 12,
+      "output": 1616,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3537
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T04:33:28Z"
   }
  ],
  "intent": null,
@@ -161,5 +207,10 @@
   "ao-shiftlead-fact-check-td-3946": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "afec09fa972745f833b4099d2a120aff364c44a7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
