@@ -2,17 +2,18 @@
  "id": "TD-3761",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3761",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3761",
  "pr": 6850,
- "entered_at": "2026-12-25T01:10:29Z",
+ "entered_at": "2026-12-25T01:25:28Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "7973ccdb6686937807b13104a5e25fad9abdb199",
+   "head": "375d1bb5f6c09c99e6d8da9ec31fac83265b6ea8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T01:10:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 375d1bb5f. No findings. Both findings of the review at 7973ccdb are fixed: a qualified <repo>#n or <repo>#TD-n opens and marks the bare form the page draws, and #844 is not marked inside #8444, each held by a browser test. The pull request's browser tests and the three neighbouring find test files pass here on this head (99 passed); the precheck is green on it; it merges with main without conflict, and main has changed nothing under src/shiftlead/ui since. The design rows, the history, the UI check and the four screenshots match what is built.",
+   "by": "ao-shiftlead-review-td-3761",
+   "to": "protected-read",
+   "head": "375d1bb5f6c09c99e6d8da9ec31fac83265b6ea8",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3761",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T01:11:00Z",
+    "ended": "2026-12-25T01:25:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 975833,
+      "cache_write": 129122,
+      "input": 20,
+      "output": 6524,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3587
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 56,
+      "output": 26828,
+      "cache_read": 2936569,
+      "cache_write": 246981,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0999
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T01:25:28Z"
   }
  ],
  "intent": null,
