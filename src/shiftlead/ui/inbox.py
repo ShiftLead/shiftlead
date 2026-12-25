@@ -148,6 +148,17 @@ def row_subject(e: Mapping[str, Any]) -> str:
     return _subject_of(str(e.get("text") or ""))
 
 
+def subject_is_lead(e: Mapping[str, Any]) -> bool:
+    """Whether the subject of an `ask` or a `steer` is its first paragraph, as the row folds it, so the row draws
+    that paragraph once, as its headline, and no subject line (§4.5a **subject**, TD-4042): a one-sentence
+    question sent with no `--subject`, or with that sentence as one. Both are compared as `clip_subject` folds
+    them, so a sentence too long for a subject line still counts."""
+    if e.get("row") or e.get("kind") not in ("ask", "steer"):
+        return False
+    said = row_subject(e)
+    return bool(said) and said == mail_mod.clip_subject(rendermod.fold(str(e.get("text") or ""))[0])
+
+
 # a mail entry's text never changes, and the page asks for its subject twice a row on every request
 # (the row's subject line and its find text), so each text's is derived once (TD-747)
 _subject_of = functools.lru_cache(maxsize=4096)(mail_mod.subject_of)
@@ -4381,6 +4392,7 @@ templates.env.globals["rail_kind"] = rail_kind
 templates.env.globals["row_find"] = row_find
 templates.env.globals["refs_attr"] = refs_attr
 templates.env.globals["row_subject"] = row_subject
+templates.env.globals["subject_is_lead"] = subject_is_lead
 templates.env.globals["rail_sections"] = RAIL_SECTIONS
 templates.env.globals["rail_section_names"] = RAIL_SECTION_NAMES
 templates.env.globals["rail_kinds"] = RAIL_KINDS
