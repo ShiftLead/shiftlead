@@ -1274,6 +1274,25 @@ HELP: tuple[Help, ...] = (
             "every host that shares the key; set one again with ao gate, or beside its gauge once a login is on it."
         ),
     ),
+    Help(
+        "tools-allow",
+        "Allow",
+        "Tools page: a tool's heading",
+        (
+            "Lets sessions run unattended on this tool without what the line says it lacks, on every host. Press it "
+            "once you accept what that costs; until then none is started or restarted unattended on it. It moves and "
+            "stops no session, and Withdraw undoes it."
+        ),
+    ),
+    Help(
+        "tools-withdraw",
+        "Withdraw",
+        "Tools page: a tool's heading",
+        (
+            "Takes back your Allow for this tool, on every host. Press it to have no more sessions started or "
+            "restarted unattended on it. It stops no session already running, and Allow gives it again."
+        ),
+    ),
 )
 
 BY_KEY: dict[str, Help] = {h.key: h for h in HELP}
@@ -1452,6 +1471,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "tools-add-found",
             "tools-keep-back",
             "tools-kept-clear",
+            "tools-allow",
+            "tools-withdraw",
         ),
     ),
     ("team-page", "Team page", ("schedule", "balance", "on-work")),

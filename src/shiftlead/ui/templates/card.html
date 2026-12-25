@@ -31,6 +31,8 @@
     {% if s.stop_held_line %}<div class="meta routed stop-held" title="{{ s.stop_held_title }}">{{ s.stop_held_line }}</div>{% endif %}
     {# design §4.5a card **adapter not available** line (§4.3, TD-3443): display only, live or ended #}
     {% if s.adapter_missing %}<div class="meta routed no-adapter" title="{{ s.adapter_missing.full }}">{{ s.adapter_missing.text }}</div>{% endif %}
+    {# design §4.5a **needs your OK** line (§4.3, TD-3613): display only, in the line above's place #}
+    {% if s.ok_line %}<div class="meta routed no-adapter needs-ok" title="{{ s.ok_line.full }}">{{ s.ok_line.text }}</div>{% endif %}
     {# design §4.5a card **taken over** mark (TD-1568): the compact card's last line, the lead and the age #}
     {% if s.taken_over %}<div class="meta tkoline"{{ taken_attrs }}>{{ s.taken_lead }}{% if s.taken_at %} <span class="age" data-since="{{ s.taken_at }}">{{ s.taken_age }}</span> ago{% endif %}</div>{% endif %}
   </div>
@@ -113,6 +115,8 @@
     {% if s.stop_held_line %}<div class="meta routed stop-held" title="{{ s.stop_held_title }}">{{ s.stop_held_line }}</div>{% endif %}
     {# design §4.5a card **adapter not available** line (§4.3, TD-3443): display only, live or ended #}
     {% if s.adapter_missing %}<div class="meta routed no-adapter" title="{{ s.adapter_missing.full }}">{{ s.adapter_missing.text }}</div>{% endif %}
+    {# design §4.5a **needs your OK** line (§4.3, TD-3613): display only, in the line above's place #}
+    {% if s.ok_line %}<div class="meta routed no-adapter needs-ok" title="{{ s.ok_line.full }}">{{ s.ok_line.text }}</div>{% endif %}
     <div class="caption meta {{ s.slot.ccls }}"{% if s.slot.ccls == 'countdown' %} data-deadline="{{ s.deadline }}"{% endif %}>{{ s.slot.caption }}</div>
   </div>
   {% endif %}

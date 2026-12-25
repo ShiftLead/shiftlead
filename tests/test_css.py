@@ -120,6 +120,7 @@ MARKS = {
     ".sdot.s-idle",
     ".sdot.s-waiting",
     ".sdot.s-stalled",
+    ".toolspage .toolokdot",  # something a tool lacks for unattended work is not allowed (TD-3613)
     ".rollup-list .ru-blocks i.s-working",
     ".rollup-list .ru-blocks i.s-needs",
     ".rollup-list .ru-blocks i.s-idle",

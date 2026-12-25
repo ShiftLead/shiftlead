@@ -405,8 +405,8 @@ class SettingsMixin:
                 raise RpcError(f"{adapters.tool_label(tool)} lacks nothing for unattended work: nothing to allow")
             if sorted(map(str, lacks)) != sorted(missing):
                 raise RpcError(
-                    f"{adapters.tool_label(tool)} now lacks {' and '.join(missing)}, not what was sent: read it again "
-                    "and allow that (design §4.3)"
+                    f"{adapters.tool_label(tool)} changed since this page read it — reload: it now lacks "
+                    f"{' and '.join(missing)} (design §4.3)"
                 )
             today = date.today().isoformat()
             held[tool] = {k: (held.get(tool) or {}).get(k) or today for k in missing}
