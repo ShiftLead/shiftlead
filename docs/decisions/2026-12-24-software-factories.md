@@ -1,6 +1,6 @@
 # ADR 2026-12-24: Software factories — what is out there, what works, and what to borrow
 
-Status: survey, awaiting Paul's answers (*For Paul to decide*). It covers systems that take a backlog to merged code
+Status: survey, answered (2026-12-24, *Decided*). It covers systems that take a backlog to merged code
 with little supervision. The tools surveyed before ([§3](../design/3-prior-art.md)) were mostly desks, crews and
 methods. Nothing was installed or run. The field changes weekly, so read this as of 2026-12-24.
 
@@ -14,8 +14,8 @@ methods. Nothing was installed or run. The field changes weekly, so read this as
   what a build review misses, and has never tested a reviewer on faults it knows are there.
 - **Its shape is no longer unusual.** Stages in a file, separate reviewers and a *waiting on you* list are now common.
   What is still rare is the combination, listed under *What sets ShiftLead apart*.
-- **Recommendation: three things to do**, in this order: record what reviews miss, test the reviewers, and try
-  acceptance checks the builder cannot change.
+- **Four things follow** (*Decided*): record what reviews miss, test the reviewers, mark a small set of tests for a closer
+  read, and have a build review say how it checked each thing asked.
 
 ## What is out there
 
@@ -94,17 +94,21 @@ the flows) and TD-3515 (Sonnet builds, Opus reviews) both need it to answer thei
 their gates on what happened after the merge. *Cost:* a rule and a field in agent-cadence, and a reader here. The field
 relies on a session naming the right pull request.
 
-**2. Test the reviewers on faults we know.** Take 20 to 30 pull requests here that merged with a defect found later, show
-each to a reviewer as it stood, and count what it catches, with some clean ones to count false alarms. Run it for Sonnet,
-Opus and Fable. `docs/judgment/` does this for the fact-checker, so the runner exists. *Why now:* the built-in
-`build-review` flow has Sonnet review Opus, which is the pairing the two reviewer studies give reason to doubt.
-`design-wise` already has Opus review Sonnet.
+**2. Test the reviewers on faults we know.** Show a model, with its brief, 20 to 30 past pull requests as they stood, and
+count what it catches. It is a test of the model outside any flow. The set mixes defects found after the merge, defects
+a review caught, planted ones and clean pull requests: missed ones alone would be unfair to the model that missed them.
+`docs/judgment/` does this for the fact-checker, so the runner exists. *Why now:* the built-in `build-review` flow has
+Sonnet review Opus, the pairing the two reviewer studies give reason to doubt. `design-wise` has Opus review Sonnet.
 
-**3. Try acceptance checks the builder cannot change.** The design stage writes, for each build it files, a short list of
-checks: what to do and what must be seen. The builder can read them, not edit them, and the reviewer runs each and
-records what it saw. *Not run* counts as a failure. Read-only rather than hidden, for the price ImpossibleBench found.
-[Factory](https://factory.com/news/missions-architecture) writes such a list before it splits the work. *Trial:* one
-team, 20 builds, and keep it only if the checks catch what the review did not. It needs item 1 to be judged.
+**3. A small set of tests that a build changes only under a closer read.** Tests that guard an invariant, the merge gate
+or who may act on whom. A build may change one, and that brings the *Protected read*.
+
+**4. A build review says how it checked.** For each thing *Done when* asks, what the reviewer ran or read, or *not
+checked* and why.
+
+*Dropped:* acceptance checks the designer writes and the builder cannot change, as
+[Factory](https://factory.com/news/missions-architecture) does and as this ADR first proposed. A fixed target the builder
+can see invites contrived code, and SpecBench points the same way: agents pass the visible tests and miss the rest.
 
 **Later, once item 1 has data:** a risk tier that lets the simplest changes skip a review, or sends the riskiest to the
 person. Meta, Andon and Photoroom do this. Without knowing what reviews miss, ShiftLead would be guessing.
@@ -144,11 +148,17 @@ stages look most like a flow. Neither documents all of points 1 to 3.
 **One risk to watch.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance) says plan limits
 *"assume ordinary, individual usage"*. It does not say whether days of unattended work are ordinary.
 
-## For Paul to decide
+## Decided (Paul, 2026-12-24)
 
-1. Record which build and review missed a defect? *Recommended: yes, first.*
-2. Test the reviewers on our own past misses? *Recommended: yes, and change `build-review`'s models only on its result.*
-3. Try read-only acceptance checks on one team? *Recommended: yes, after item 1.*
+1. **Record which build and which review missed a defect: yes.** TD-3963, a design first, since the rule is
+   agent-cadence's.
+2. **Test the reviewers: yes**, as a test of the model outside the flow. TD-3964. `build-review`'s models change only on
+   its result.
+3. **Acceptance checks the builder cannot change: no.** *"There is a small subset of tests we could require to go
+   unchanged, but fuller TDD does not seem like a good fit - someone could create a TDD flow if they wanted it."* A
+   protected set is TD-3965. Its design is to settle *"how we keep future designers from overdoing the tests"*, and to
+   count how often a builder has to change one.
+4. **A build review says how it checked each line of *Done when*: yes.** TD-3966.
 
 ## What was checked
 
@@ -164,4 +174,4 @@ something was not found, a search found nothing; it was not proved absent.
 
 ## What this ADR does not do
 
-It designs nothing and files nothing. It adds one row to §3. What Paul accepts is filed as entries of their own.
+It designs nothing. It adds one row to §3 and files TD-3963 to TD-3966.
