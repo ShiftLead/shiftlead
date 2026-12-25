@@ -1144,7 +1144,7 @@ def lifts_homed(sections: Mapping[str, list[dict[str, Any]]]) -> None:
                 if e.get("home") != "queue":
                     continue
                 if others := [q.partition("#")[2] for q in held_up if q != e.get("on_row")]:
-                    also = f"holds up {', '.join(others)}"
+                    also = f"also holds up {', '.join(others)}"
                     e = {
                         **e,
                         "text": f"{e['text']} · {also}",

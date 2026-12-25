@@ -138,7 +138,7 @@ def test_the_item_is_on_the_card_first_by_key_and_names_the_others_and_moves_wit
     inbox.lifts_homed(sections)
     other = "TD-9" if first == "TD-7" else "TD-7"
     [drawn] = sections["needs"]
-    assert f"holds up {queue_mod.qid('r', other).partition('#')[2]}" in drawn["text"]
+    assert f"also holds up {queue_mod.qid('r', other).partition('#')[2]}" in drawn["text"]
 
 
 @pytest.mark.parametrize("index", [None, {}], ids=["no-queue", "empty"])
