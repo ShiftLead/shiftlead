@@ -937,6 +937,18 @@ def test_a_list_the_forge_cuts_short_is_read_from_git(monkeypatch, tmp_path):
     assert fetch_head.read_text() == "what the session fetched\n"
 
 
+def test_files_of_reads_a_cut_list_from_git_both_names_of_a_rename(monkeypatch, tmp_path):
+    clone, base, head = _git_repo(tmp_path, 3)
+    facts = stage_end.ForgeFacts(clone)
+    monkeypatch.setattr(stage_end.held, "paged_files", lambda *_a: stage_end.held.FILES_CUT)
+    monkeypatch.setattr(facts, "_gh", lambda *a, **_kw: f"{base}\n" if ".base.sha" in a else f"{head}\n")
+    calls: list = []
+    real = subprocess.run
+    monkeypatch.setattr(stage_end.subprocess, "run", lambda a, **kw: calls.append(a) or real(a, **kw))
+    assert facts.files_of(9) == [f"f{i:04}" for i in range(3)]
+    assert "--no-renames" in calls[-1], "a carry job's check counts a renamed file's old name"
+
+
 def test_a_cut_list_git_cannot_complete_is_refused_naming_the_limit(monkeypatch, tmp_path):
     facts = stage_end.ForgeFacts(tmp_path)  # no repository: the fetch fails
     row = {"number": 9, "headRefOid": HEAD, "files": [{"path": "x"}] * stage_end.FILES_CAP}

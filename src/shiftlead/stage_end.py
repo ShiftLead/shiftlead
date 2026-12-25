@@ -26,6 +26,7 @@ from typing import Any, NamedTuple, Protocol
 import yaml
 
 from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
+from sessionorc.held import REST_FILES_CAP
 from shiftlead import flow3, repoconfig, stage_question, stage_work
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
@@ -45,7 +46,6 @@ GIT_TIMEOUT = 30.0
 GH_TIMEOUT = 30.0
 LIST_TIMEOUT = 60.0  # the paged files list, and the fetch where that list is cut: longer reads than one call
 FILES_CAP = 100  # what `gh pr view --json files` returns at most
-REST_FILES_CAP = 3000  # where the forge's REST list of a pull request's files stops
 NEEDS_NO_REASON = ("work-pushed", "ship")
 CHECK_WAITS_LIMIT = 3  # a live check's refused merges back to its stage, on the stage's one `refused` count
 AUDIT_OUTCOMES = ("findings-filed", "nothing-found")
@@ -252,8 +252,9 @@ class ForgeFacts:
             return files
         return self._files_from_git(number, str(row.get("headRefOid") or ""))
 
-    def _files_from_git(self, number: int, head: str) -> tuple[str, ...]:
-        """The files between the merge base and the head, both fetched first. The base's commit is read by REST: `gh pr
+    def _files_from_git(self, number: int, head: str, renames: str = "-M") -> tuple[str, ...]:
+        """The files between the merge base and the head, both fetched first; a renamed file's old name too under
+        `renames` `--no-renames`. The base's commit is read by REST: `gh pr
         view` has no field for it (gh 2.46.0). `FETCH_HEAD` is left as it is: a review's check reads there what its
         session fetched (`fetched_head`)."""
         over = f"more files than the forge lists ({REST_FILES_CAP})"
@@ -262,7 +263,7 @@ class ForgeFacts:
         except Refused as e:
             raise _unlisted(number, over, e) from None
         fetch = ["fetch", "--quiet", "--no-write-fetch-head", "origin", base, head]
-        diff = ["diff", "--name-only", "-z", "-M", "-l0", "--no-ext-diff", f"{base}...{head}", "--"]
+        diff = ["diff", "--name-only", "-z", renames, "-l0", "--no-ext-diff", f"{base}...{head}", "--"]
         out = ""
         for args in (fetch, diff):
             try:
@@ -353,6 +354,12 @@ class ForgeFacts:
     def files_of(self, number: int) -> list[str]:
         """Every file pull request `number` changes, a renamed one's old name too, or `Refused`."""
         files = held.paged_files(self.directory, number, GH_TIMEOUT)
+        if files == held.FILES_CUT:  # both names of a rename, as the forge's list gives them
+            try:
+                head = self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{number}", "--jq", ".head.sha").strip()
+            except Refused as e:
+                raise _unlisted(number, f"more files than the forge lists ({REST_FILES_CAP})", e) from None
+            return list(self._files_from_git(number, head, "--no-renames"))
         if isinstance(files, str):
             raise Refused(f"the files of pull request #{number} could not be read ({files}): try again")
         return files

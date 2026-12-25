@@ -242,9 +242,8 @@ def pr_files(n: int, repo: str | None = None, cwd: str | None = None, timeout: f
     if repo is None:
         return held.paged_files(cwd, n, timeout)
     host, path = _api_path(repo, f"pulls/{n}/files?per_page=100")
-    jq = ".[] | .filename, (.previous_filename // empty)"
-    why, out = _gh(["api", *host, path, "--paginate", "--jq", jq], None, timeout)
-    return why if why else [x.strip() for x in out.splitlines() if x.strip()]
+    why, out = _gh(["api", *host, path, "--paginate", "--jq", held.FILES_JQ], None, timeout)
+    return why if why else held.listed(out)
 
 
 VIEW_FIELDS = (

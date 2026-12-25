@@ -14,7 +14,7 @@ import pytest
 from conftest import park_ticks
 from design_doc import section
 
-from sessionorc import cadence, director_merge, reports, sync
+from sessionorc import cadence, director_merge, held, reports, sync
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_director import digest_due
@@ -688,6 +688,14 @@ def test_read_pr_reads_a_pull_request_whose_diff_the_forge_refuses_as_too_large(
         assert (got["files"], got["diff"], got["diff_refused"], got["truncated"]) == (["a", "b"], None, said, False)
     else:
         assert got == said
+
+
+def test_a_list_of_another_repos_files_cut_at_the_cap_is_never_taken_as_whole(monkeypatch):
+    out = "".join(f"\nf{i}\n" for i in range(3000))
+    monkeypatch.setattr(director_merge, "_gh", lambda *a, **kw: ("", out))
+    assert director_merge.pr_files(9, "o/r") == held.FILES_CUT
+    monkeypatch.setattr(director_merge, "_gh", lambda args, *a, **kw: ("", "{}" if args[1] == "view" else out))
+    assert director_merge.read_pr("o/r", 9) == held.FILES_CUT, "the merge's read refuses it too"
 
 
 def test_ao_pr_parses_show_and_merge():
