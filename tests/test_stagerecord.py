@@ -1052,11 +1052,18 @@ def test_the_sweep_asking_the_homes_question_again_names_one_label_or_none(recom
     assert item["detail"]["recommended"] == (board.FIRST_ASKED if recommend is not None else board.NONE_FIRST_ASKED)
 
 
-def test_a_question_whose_ask_is_only_wrapped_afresh_is_still_the_same(tmp_path):
+@pytest.mark.parametrize(
+    ("written", "same"),
+    [("Build ended as not   needed,   what next?", True), ("Build ended as not\n  needed, what next?", False)],
+)
+def test_an_ask_spaced_afresh_on_its_line_is_still_the_same_question(written, same, tmp_path):
+    """§4.9c *What the item holds*: the Ask is its lead's line (ledgerboard 4.0), so one wrapped by hand reads short."""
     ask = "Build ended as not needed, what next?"
     nonce = f"0123456789ab-{board.question_digest(ask, WRITTEN)}"
-    text = _decided("Build ended as not\n  needed,   what next?", WRITTEN, nonce)
-    assert _swept(text, tmp_path)["item"]["detail"]["recommended"] == board.NONE_FIRST_ASKED
+    text = _decided(written, WRITTEN, nonce)
+    assert (board.reasked(text) is not None) is same
+    if same:
+        assert _swept(text, tmp_path)["item"]["detail"]["recommended"] == board.NONE_FIRST_ASKED
 
 
 @pytest.mark.parametrize(

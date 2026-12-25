@@ -22,6 +22,7 @@ DAYS = {
     "src/sessionorc/gatesweep.py",
     "src/sessionorc/ledgerboard/__init__.py",
     "src/sessionorc/ledgerboard/board.py",
+    "src/sessionorc/ledgerboard/ledger.py",
     "src/sessionorc/queue.py",
     "src/sessionorc/reports.py",
     "src/sessionorc/seats.py",

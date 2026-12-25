@@ -997,6 +997,7 @@ def _write_back(
         lb_board.plan_edit, str(stub), action, it.id,
         to=due if action in ("snooze", "due") else None, answer=answer or None, text=reply or None,
         by=by or None, tool=TOOL, ledger=lifts, board_only=only, why=why or None,
+        own_words=action == "decide",  # the person's press: taken whether the item offers it or not (§4.4 *Decide*)
     )  # fmt: skip
     msg = message(text, action, due, id=it.id or "", answer=answer, session=it.session or "")
     found = {"id": it.id, "key": item_ref(it), "text": text, "due": due}
@@ -1422,7 +1423,7 @@ def add_gate_decided(
                 raise Refused(MOVED)
             q = _plan(
                 lb_board.plan_edit, str(stub), "decide", it.id, answer=said, by=answerer(root, b) or None,
-                today=today, tool=TOOL, ledger=_lift_ledger(t, it),
+                today=today, tool=TOOL, ledger=_lift_ledger(t, it), own_words=True,  # the person's press
             )  # fmt: skip
             _apply(q)
             under = [(t / x).resolve() for x in board_files(rel)]
@@ -2212,13 +2213,11 @@ def _design_again(root: Path, tid: str, left: str, reason: str, prs: list[int], 
 
 def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str = MOVED_WHY) -> dict[str, Any]:
     """**A stage record's question cleared** (design §4.9c, reconcile, TD-2051, TD-2120): on origin's head, the
-    `decision (<person>)` that the stage record's question `nonce` set on `tid` is removed with its Ask, and the board
-    item covering it alone is closed, landed as one pull request of the host agent's own; `why` says why, on the
-    entry's Log, the item's close and the commit (an entry moved to another team, a live check's pull request merged).
-    The ledger's writer removes no Answers, Lifts or Context section, so those stay, read by nothing while the entry
-    carries no decision, and the next question replaces them. Returns the landing's `{commit, message, pr}` with
-    `closed`, or `{"nothing": True}` where there is nothing of that question to clear (already cleared, answered, or
-    the entry gone)."""
+    `decision (<person>)` that the stage record's question `nonce` set on `tid` is removed with its Ask, Answers, Lifts
+    and Context, and the board item covering it alone is closed, landed as one pull request of the host agent's own;
+    `why` says why, on the entry's Log, the item's close and the commit (an entry moved to another team, a live check's
+    pull request merged). Returns the landing's `{commit, message, pr}` with `closed`, or `{"nothing": True}` where
+    there is nothing of that question to clear (already cleared, answered, or the entry gone)."""
     root = Path(root)
     with tree_lock(root):
         clock = _Clock()
@@ -2252,7 +2251,11 @@ def _clear_question(root: Path, tid: str, person: str, nonce: str, clock: _Clock
         day = datetime.now(UTC).date().isoformat()
         out = ledgerboard.lift_gate(text, gate, TOOL, override=why, today=day)
         declared = tuple(ledgerboard.declared(led.texts()[0])[0])
-        out = ledgerboard.edit_entry(out, "edit", section="Ask", remove=True, today=day, declared_fields=declared)
+        for name in ("Ask", "Answers", "Lifts", "Context"):  # the writer refuses a section the entry lacks
+            if name.lower() in ledgerboard._sections_of(out):
+                out = ledgerboard.edit_entry(
+                    out, "edit", section=name, remove=True, today=day, declared_fields=declared
+                )
         lb_ledger.gate(led, {path: out}, today=day)
         lb_ledger.write({path: out})
         for it in covering:
