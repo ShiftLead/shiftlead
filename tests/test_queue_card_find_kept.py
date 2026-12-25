@@ -121,3 +121,31 @@ def test_an_ask_while_a_press_holds_a_row_waits_for_a_build_begun_after_it():
         await keeper.stop()
 
     asyncio.run(run())
+
+
+def test_an_ask_that_sends_no_press_still_waits_past_a_press_that_holds_a_row():
+    """The find box's ask carries no press serial: while a row is held out, the request waits on the last press."""
+
+    async def run():
+        n = {"builds": 0}
+        gate = asyncio.Event()
+
+        async def build():
+            n["builds"] += 1
+            if n["builds"] > 1:
+                await gate.wait()
+            return {"board": ([], ""), "counts": {"n": {}, "rev": 1, "rank": None}, "find": n["builds"]}
+
+        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()))
+        readings = ui.Readings()
+        readings.rows = keeper
+        assert await readings.found() == (1, False)
+        keeper.hold([("board", "x")], keeper.press())
+        asked = asyncio.ensure_future(readings.found())
+        await asyncio.sleep(0.1)
+        assert not asked.done()
+        gate.set()
+        assert await asyncio.wait_for(asked, 1) == (2, False)
+        await keeper.stop()
+
+    asyncio.run(run())
