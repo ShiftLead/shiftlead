@@ -2,20 +2,20 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3470",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T03:59:37Z",
+ "entered_at": "2026-12-25T04:04:52Z",
  "counts": {
   "design:work-pushed": 9,
   "first-read:ship": 5,
-  "second-read:ship": 2,
+  "second-read:ship": 3,
   "fact-check:changes-wanted": 2,
   "second-read:changes-wanted": 2
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "8fdf1505bf8ed115b024cd6ca9f8543d3ad18cf1",
+   "head": "03ecdc4b61e3abd4dbebb390e8d68895be2debf9",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "fact-check": {
    "head": "849e8c83af2823dcc0adfb541996dd940741a168",
@@ -1239,6 +1239,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T03:59:37Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 03ecdc4b6. Nothing build-changing. Checked for myself: the figures in \u00a76, the nine build entries and the synopsis against the decision record (452 = 66+76+32+89+37+46+106, and each slice's share; 2,974 of 3,870; 755 to 452; about 410 others); 29 partial classes and InboxMixin through OpsMixin; both uses of TYPE_CHECKING in src are an if with no else, and src has no no_type_check and no pyright comment; a scan of src by the design's own rule finds no fixed test inside an expression; docs/lint-types.json and pyrightconfig.json match none of the documents-only globs, so a pull request that changes only the record takes the whole precheck; the entries the design leans on (TD-2056, TD-3442, TD-3680 to TD-3698, TD-3711, TD-3898) say what it says of them; the primer has its line; the synopsis is 37 lines, none over 120 columns, in the README's shape. One minor finding, the first read's, which I confirm: the synopsis says the record is written again where code moves 'or where the checker itself gets a new version', and \u00a76 also lets a new version of a typed package write it again with higher counts.",
+   "by": "ao-shiftlead-second-read-td-3470",
+   "to": "fact-check",
+   "head": "03ecdc4b61e3abd4dbebb390e8d68895be2debf9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T04:00:44Z",
+    "ended": "2026-12-25T04:04:52Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 604256,
+      "cache_write": 94921,
+      "input": 16,
+      "output": 15078,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2429
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 88,
+      "output": 69601,
+      "cache_read": 3725695,
+      "cache_write": 410929,
+      "turns": 44,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.1047
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T04:04:52Z"
   }
  ],
  "intent": null,
