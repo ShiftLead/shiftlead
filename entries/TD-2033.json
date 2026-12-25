@@ -2,17 +2,17 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T02:54:32Z",
+ "entered_at": "2026-12-25T02:58:15Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8304cf1d17eba7abf5b542e3054e052b9ca2df8e",
+   "head": "24b9c4175ad8d2d2829a9095cbd15aa8720fbf57",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T02:54:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of TD-2033, #6874 at 24b9c4175: changes wanted. Four findings, two build-changing. 1. build-changing. The hand-over of an audit loses or repeats ranges. \u00a74.4c \"One home runs an audit that both homes' flows declare\" moves the run between homes, but the run record, its clock and `read_from` are kept per team and audit name (\u00a74.9c \"Audits start on a clock\"; `audits/<team>/<audit>.json`, stagerecord.py:789-826), and the two teams never share a name. The home that picks the audit up reads its own record. With none it is due at once and reads from 24 hours before main's head, so merges since the other home's last run and older than that are read by nobody. With an old record it re-reads what the other home has read. The move needs no 24 hours: \"every listed team that is started\" picks the runner, so a nightly stop of one home's team moves the audit each night, and on a day clock the newcomer's record is due at once. That is the double read the paragraph exists to prevent. A take-over of a team with no namesake does the same (\"this team's audits have their own clocks\"). Say that the run that takes over starts from the newest base, `read_from` and clock of any listed home's record of that audit (or keep one record per audit name), and put it in TD-3958 with a test of the hand-over there and back. 2. build-changing. \"Each home promotes its own copy and no other. A promote is of one machine's install (\u00a76)\" is false. \u00a76 \"Promote\" says a repo's live copy is \"the host agent and every session's `ao` for this repo, a cluster for samscrape\". Where `promote.run` deploys a shared target, two homes working that repo both deploy it, under `auto` each on its own, and one home's rollback or hold does not stop the other's next promote. Nothing in \u00a74.4c, TD-3956 to TD-3960 or the synopsis covers that. Say which home promotes such a repo (the shared-work home, or a setting that tells a shared target from a per-machine install), or that several homes on such a repo is not supported, and correct the synopsis line about each machine updating its own copy. 3. minor. \u00a74.5a: the Sessions page's team card row (\"team card: Start / Wind down / Stop now per definition\") is not amended, though TD-3956 gives that card's Start the new refusals and words. Only the Team page's head row says so. 4. minor. \u00a74.4c \"A question is told once\" against \"Not here\" (two people with a home each are served as it stands): a question with no record is pushed only by the shared-work home, and pages show a question only to the person it is for. So one for the other home's person is pushed to nobody. Have each home push the unrecorded questions that are for its own person, unless the two homes' person is the same one, or say the two-person case has this gap.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "24b9c4175ad8d2d2829a9095cbd15aa8720fbf57",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T02:55:08Z",
+    "ended": "2026-12-25T02:58:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1598359,
+      "cache_write": 148576,
+      "input": 28,
+      "output": 20556,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9597
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 44,
+      "output": 31724,
+      "cache_read": 2135201,
+      "cache_write": 245153,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5115
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:58:15Z"
   }
  ],
  "intent": null,
