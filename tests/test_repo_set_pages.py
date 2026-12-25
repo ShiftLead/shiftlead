@@ -148,7 +148,7 @@ def test_the_flows_page_draws_a_line_per_repo_under_the_audit_in_the_audits_own_
         f"two {lead} touching taken off · fixes docs/design/**",
     ]
     assert tests[-1] == f"two {lead} touching tests/**"
-    assert code == [OWN], "a repo that sets nothing of an audit adds it no line"
+    assert code == [f"{OWN} · measures size"], "a repo that sets nothing of an audit adds it no line"
     assert got["wise"]["notes"] == []
     assert not any(w in h for h in got["wise"]["set"] for w in ("<button", "<input", "<a ", "data-fl"))
     assert got["copy"]["set"] == [] and got["copy"]["notes"] == [], "a copy is the person's, which no repo sets"

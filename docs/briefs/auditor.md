@@ -49,3 +49,20 @@ A missing or weak test is `**Owner:** grinder`, `**Kind:** build`; one that need
 - **`sessionorc` never imports `shiftlead`**, so a rule both need lives in `sessionorc`, and `shiftlead` imports it: a second copy in `shiftlead` is cured by the import, and one in `sessionorc` of a `shiftlead` rule by moving the rule down.
 - **A name is reached here with no caller** by an entry point (`[project.scripts]` and `[project.entry-points.*]` in `pyproject.toml`), by the host agent's `rpc_*` methods, which a client names as a string, by a page's route, by a template (`src/shiftlead/ui/`), and by an adapter's name. Search for each before you call code uncalled.
 - **Where a rule should live is read in the design first** (`grep -rn` `docs/design/` for it): it often names the rule's one home.
+
+**The size commands** (design §4.9c *What only a repo's own tools know is the repo's to name*), for the size figures your run's part gives: run each once, in your worktree, after `pdm sync -G ui -G dev`. They read the whole tree, so what they name is a place to look, held to your run's part's rules on the figures.
+
+The longest functions, by statements, and the most complex, ten each, the count first. `--ignore-noqa`: the functions most worth looking at carry a mark.
+
+```sh
+pdm run ruff check --select PLR0915 --ignore-noqa --output-format concise src | sed -n 's/^\(.*\) (\([0-9]*\) > [0-9]*)$/\2 \1/p' | sort -rn | head -10
+pdm run ruff check --select C901 --ignore-noqa --output-format concise src | sed -n 's/^\(.*\) (\([0-9]*\) > [0-9]*)$/\2 \1/p' | sort -rn | head -10
+```
+
+Code nothing uses: vulture, less decorated names (pages' routes) and `rpc_*` (the host agent's methods), cut to the names that stand once in `src`. The first 25 are printed, then how many there are in all.
+
+```sh
+pdm run vulture src --exclude '*/ledgerboard/*,*/agent_cadence.py' --ignore-decorators '@*' --ignore-names 'rpc_*' | while IFS= read -r line; do name=${line#*\'}; name=${name%%\'*}; [ "$(grep -rwoI --exclude-dir=__pycache__ -- "$name" src | wc -l)" -le 1 ] && printf '%s\n' "$line"; done | awk 'NR <= 25; END {print NR " names in all"}'
+```
+
+**A name on that list is not unused where an entry point or a decorator reaches it** (an adapter's class is on it), nor where any road above does: check each before you file it.
