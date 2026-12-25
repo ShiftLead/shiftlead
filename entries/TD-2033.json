@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2033",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
  "entered_at": "2026-12-25T21:10:51Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -1095,6 +1100,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:10:51Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at ceb349da7: ready. 6 minor findings, none blocking; the earlier reads' six, each still there at this head, nothing new. (1) The refusal of 'Do the shared work here': \u00a74.4c 'On the pages' adds a home standing aside, TD-3960 also one held back, the \u00a74.5a row and \u00a74.7 name only no started team. (2) TD-3958's workorders.serviced reads 'a started team of any listed home' with no several-homes limit; today any record with a team services the repo, and \u00a74.5a limits the change to several homes. (3) docs/design/4.5a-controls.md conflicts with main: merge main in before it lands. (4) A home with no team cannot take over or take the shared work from a retired home until a team is started there; the text does not say so. (5) \u00a74.4c 'Two homes on one account see one usage' means the tool login, not the code-host account the section calls 'account'. (6) TD-3956's Context says 'which you pick'; the design has the first home with a team take the chores by itself. Also checked in code: the functions the builds name, the 40 s write bound, the no-settings return in _stage_pass, the refusal of an unknown promote key.",
+   "by": "ao-shiftlead-fact-check-td-2033",
+   "to": "merge",
+   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:11:33Z",
+    "ended": "2026-12-25T21:14:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1326103,
+      "cache_write": 147437,
+      "input": 28,
+      "output": 10721,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8296
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:14:00Z"
   }
  ],
  "intent": null,
@@ -1131,6 +1177,10 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
