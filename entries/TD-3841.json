@@ -2,17 +2,18 @@
  "id": "TD-3841",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3841",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3841",
  "pr": 6798,
- "entered_at": "2026-12-25T00:57:53Z",
+ "entered_at": "2026-12-25T01:01:59Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "e198fb77ca737a7b39a92cc012ad5c29f6155a84",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e198fb77ca737a7b39a92cc012ad5c29f6155a84",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T00:57:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6798 at e198fb77c against TD-3841's Done when and the code; the design settles the entry's three points and both builds are filed with their tests. Four minor findings. 1) A team move is left out: stage_make._team_moved closes the record carrying only branch and pr, and the new team's first offer takes them (stage_make line 714), so a design-first entry moved while at Build after no-design-needed has its build's open pull request taken by the new team's Design stage, the fault this design removes; and the closed record's set_aside is not taken over, so the new team's sessions and reviews are never told of the filings (\u00a74.9c 'A pull request on an entry with no stage record is outside this' does not cover a closed record that carried one). TD-3852 or TD-3853 should carry both, as \u00a74.4b already does for Back to design. 2) The synopsis says filed entries and questions 'are not lost', but \u00a74.9c says an entry archived before a session carried them leaves them on the closed pull request (TD-3867). 3) docs/design/4.9c-flows.md lines 252-253: the outcome table's row for not-needed and design-needs-changing is broken across two lines, so the table renders a stray row; put it on one line. 4) The synopsis's What it assumes leaves out that the code host's list shows a pull request the moment it is opened, and that nothing opens one for the entry after the build's session has gone; if either is wrong the half-built pull request is missed and a later pass puts it on the design's record.",
+   "by": "ao-shiftlead-second-read-td-3841",
+   "to": "fact-check",
+   "head": "e198fb77ca737a7b39a92cc012ad5c29f6155a84",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3841",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T00:58:31Z",
+    "ended": "2026-12-25T01:01:59Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 763374,
+      "cache_write": 91087,
+      "input": 20,
+      "output": 11257,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0605
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T01:01:59Z"
   }
  ],
  "intent": null,
