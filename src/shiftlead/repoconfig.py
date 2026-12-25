@@ -41,10 +41,11 @@ from typing import Any
 
 import yaml
 
-from sessionorc import accounts, cadence, entryid, paths, workorders
 from sessionorc import brief as brief_mod
+from sessionorc import cadence, entryid, paths, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
+from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc.models import GRANTS, normalize_context, normalize_review, owner_word
 
@@ -1110,7 +1111,7 @@ def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:
     elif key == "about":
         if not isinstance(value, str):
             raise ValueError(f"{where} must be a line of text, what this repo is (design §5)")
-        cfg.about = accounts.clip(value) or None
+        cfg.about = settings_mod.clip_about(value) or None
     elif key == "unattended":
         if value is None:
             cfg.unattended = None

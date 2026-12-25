@@ -924,7 +924,13 @@ def parse_balance(value: Any, drop: bool = False) -> dict[str, Any]:
 
 
 REPO_KEYS = ("promote", "pull", "sync", "sweep", "director", "about")
-ABOUT_MAX = 300  # the person's own line on a repo (§4.9f *The accounts*), written by `repo_about` alone
+ABOUT_MAX = 300  # what a repo is, in a line (§4.9f *The accounts*), the person's own or the repo's
+
+
+def clip_about(text: str) -> str:
+    """`text` as one line, at most `ABOUT_MAX` characters, an ellipsis where it was cut."""
+    line = " ".join(text.split())
+    return line if len(line) <= ABOUT_MAX else line[: ABOUT_MAX - 1].rstrip() + "…"
 
 
 def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
@@ -964,10 +970,8 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
         if not isinstance(v, str) or not v.strip():
             raise ValueError(f"about is a line of text, not {v!r}")
         line = " ".join(v.split())
-        if len(line) <= ABOUT_MAX:
-            return line
-        if drop:
-            return line[: ABOUT_MAX - 1].rstrip() + "…"
+        if len(line) <= ABOUT_MAX or drop:
+            return clip_about(line)
         raise ValueError(f"about is at most {ABOUT_MAX} characters, and this is {len(line)}")
 
     value = _fields(value, REPO_KEYS, "a repo's settings", drop)

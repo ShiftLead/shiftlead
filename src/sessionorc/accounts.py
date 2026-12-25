@@ -26,17 +26,10 @@ from sessionorc import settings as settings_mod
 
 log = logging.getLogger(__name__)
 
-ABOUT_MAX = 300
 TITLES_MAX = 300
 README = "README.md"
 PERSONAL = "Personal"
 PERSONAL_ABOUT = "What is no project's: the person's own errands."
-
-
-def clip(text: str) -> str:
-    """`text` as one line, at most `ABOUT_MAX` characters, an ellipsis where it was cut."""
-    line = " ".join(text.split())
-    return line if len(line) <= ABOUT_MAX else line[: ABOUT_MAX - 1].rstrip() + "…"
 
 
 _FENCE = re.compile(r"(`{3,}|~{3,})")
@@ -44,18 +37,23 @@ _HEADING = re.compile(r"#{1,6}(\s|$)")
 _UNDERLINE = re.compile(r"(=+|-+)\s*$")  # a setext heading's, under the line it makes a heading
 _RULE = re.compile(r"([-*_])(\s*\1){2,}$")
 _LIST = re.compile(r"([-*+]|\d{1,9}[.)])\s")
+# what ends a paragraph with no blank line before it: a bullet, a list numbered from 1 (another number is prose that
+# wrapped there), a quote, a table's row, a block of HTML
+_INTERRUPTS = re.compile(r"([-*+]|1[.)])\s|[>|]|</?(div|dl|h[1-6]|ol|p|table|ul|details)\b", re.IGNORECASE)
 _TABLE_RULE = re.compile(r"\|?\s*:?-+:?\s*(\|\s*:?-*:?\s*)+$")
 _DEFINITION = re.compile(r"\[[^\]]+\]:\s")
 _COMMENT = re.compile(r"<!--.*?(-->|\Z)", re.DOTALL)
-_IMAGE = re.compile(r"!\[[^\]]*\](\([^)]*\)|\[[^\]]*\])")
-_LINK = re.compile(r"\[([^\]]*)\](\([^)]*\)|\[[^\]]*\])")
+_TARGET = r"(\((?:[^()]|\([^()]*\))*\)|\[[^\]]*\])"  # a link's (url), one pair of brackets in it, or its [label]
+_IMAGE = re.compile(r"!\[[^\]]*\]" + _TARGET)
+_LINK = re.compile(r"\[([^\]]*)\]" + _TARGET)
+_AUTOLINK = re.compile(r"<([A-Za-z][A-Za-z0-9+.-]+:[^<>\s]*|[^<>\s@]+@[^<>\s@]+)>")
 _TAG = re.compile(r"</?[A-Za-z][^<>]*>")
 
 
 def _plain(text: str) -> str:
     """Inline markdown read as its words: images and tags gone, a link its text, no emphasis or code marks."""
     text = _LINK.sub(r"\1", _IMAGE.sub("", text))
-    text = _TAG.sub("", text)
+    text = _TAG.sub("", _AUTOLINK.sub(r"\1", text))
     return " ".join(re.sub(r"\*\*|__|`|(?<!\w)[*_]|[*_](?!\w)", "", text).split())
 
 
@@ -83,10 +81,17 @@ def readme_paragraph(text: str) -> str:
             blocks[-1] = []  # what stood above was a heading
         elif _RULE.match(line) or (not blocks[-1] and raw.startswith(("    ", "\t"))):
             blocks.append([])
+        elif _INTERRUPTS.match(line):
+            blocks.append([line])
+        elif blocks[-1] and _TABLE_RULE.match(line):
+            header = blocks[-1].pop()  # the line above is the table's head, not the paragraph's end
+            blocks.append([header, line])
         else:
             blocks[-1].append(line)
     for block in blocks:
-        if not block or block[0].startswith(("|", ">", "<")) or _LIST.match(block[0]):
+        if not block or _LIST.match(block[0]):
+            continue
+        if block[0].startswith(("|", ">", "<")) and not _AUTOLINK.match(block[0]):
             continue
         if len(block) > 1 and _TABLE_RULE.match(block[1]):
             continue
@@ -123,9 +128,9 @@ def repo_about(root: str | Path) -> str | None:
     read = io[1]
     text = read(name)
     if text is not None and (about := yml_about(text)):
-        return clip(about)
+        return settings_mod.clip_about(about)
     readme = read(README)
-    return clip(readme_paragraph(readme)) if readme is not None else ""
+    return settings_mod.clip_about(readme_paragraph(readme)) if readme is not None else ""
 
 
 def person_about(doc: Mapping[str, Any], name: str) -> str:
@@ -136,16 +141,13 @@ def person_about(doc: Mapping[str, Any], name: str) -> str:
 def service_teams(doc: Mapping[str, Any], defined: Mapping[str, Any] | None = None) -> dict[str, list[str]]:
     """`{repo: its teams}`, by name: each switched team of `settings.yml` by its `repo`, and `defined`
     (`{repo: [teams]}`, the definitions a client read), a switched team's setting standing over its definition."""
-    held: dict[str, str] = {}
-    teams = doc.get("teams")
-    for team, entry in teams.items() if isinstance(teams, Mapping) else ():
-        if isinstance(entry, Mapping) and teamstore.switched(doc, str(team)):
-            held[str(team)] = Path(str(entry.get("repo")).strip()).name
+    switched = teamstore.switched_by_repo(doc)
+    held = {team for names in switched.values() for team in names}
     out: dict[str, set[str]] = {}
     for repo, names in (defined or {}).items():
         out.setdefault(str(repo), set()).update(str(n) for n in names if str(n) not in held)
-    for team, repo in held.items():
-        out.setdefault(repo, set()).add(team)
+    for repo, names in switched.items():
+        out.setdefault(Path(repo).name, set()).update(names)
     return {repo: sorted(names, key=str.casefold) for repo, names in out.items() if names}
 
 
