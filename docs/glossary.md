@@ -88,6 +88,7 @@ not mix:
   It holds no `control` and has no members: there is no session that coordinates managers (design §4.8
   *There is one director, and it is a seat*, TD-2648). *Not:* a manager of managers; conductor (decided and replaced the same
   day), orc-of-orcs, orchestrator of orchestrators, top orc. — **decided** 2026-09-16 (Paul).
+- **setup** — what a person has set up in ShiftLead that is about them and not a machine (saved prompts, page settings, permission rules, seat models, reserves, flows, roles, briefs), and the **shared copy** of it in their cadence layer, by which it follows them to another machine (design §4.9g, TD-3503). *Not:* a worktree's setup (`worktree_setup:`), the Setup of an install. — *proposed* 2026-12-25.
 - **preferences** — what the person has written of what they would say, in layers the director reads
   in order, the most specific winning: the package's defaults, the person's own
   (`shiftlead/preferences.md` in their agent-cadence layer repo, private; TD-1009), a repo's (`.shiftlead/preferences.md`, checked in), and the

@@ -96,12 +96,16 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   TD-1845; the person's **Not clear** on one sends it back to its writer to rewrite — a pass-up so marked is
   undone, back in the passer's inbox to rewrite its `--question` and pass up again — and is counted, TD-1853).
 - **Settings** (§4.5 screen 8, §5, §4.4a *Settings, replicated*): a *definition* stays in its file;
-  a *setting* lives in the home's `settings.yml`, written only by `set_settings`, replicated to
-  nodes; the ADR `2026-09-25-settings-audit.md` is the inventory and the reasoning. **State and alarm marks are
+  a *setting* lives in the home's `settings.yml`, written by `set_settings` and the other calls §5 lists, each its own
+  keys, and replicated to nodes; the ADR `2026-09-25-settings-audit.md` is the inventory and the reasoning. **State and alarm marks are
   never pressable, colours are tokens, and nothing on a page is a control built from what a
   session wrote** — text a session wrote is only ever text; a control comes from a structured
   field. The ledger records the person's constraint in these words: *nothing on a page is a
   control that parses what an agent printed* (TD-071).
+- **What follows the person to another machine** (§4.9g; *designed, not built*, TD-3503): a shared copy of their setup in
+  their own cadence layer, `shiftlead/setup/`, compared item by item with what the home reads. Saved prompts and page
+  settings are to be taken by themselves; permission rules, flows, roles, briefs, seat models and reserves wait for the
+  person's **Use here**; nothing leaves but by their **Share**. Teams, paths, hosts and sign-ins stay on the machine.
 - **The CLI** (§4.7, `src/shiftlead/cli.py`): `ao`. What a session may run is in `ao --skill`
   (`src/shiftlead/skill.md`); standing a team up is `ao team --skill`
   (`src/shiftlead/team_skill.md`).
