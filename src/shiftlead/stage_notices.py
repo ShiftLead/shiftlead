@@ -64,6 +64,9 @@ def _job_notice(
         if order is None:
             return None  # its line is closed or no longer decided: the object is gone
         entry = workorders.design_of(dict(order))
+    elif record.get("kind") == stage_job.CARRY:  # its object is closed from the start: it goes when its own merges
+        if pr is not None and str((rows.get(pr) or {}).get("state") or "") == "merged":
+            return None
     else:
         pr = int(obj) if obj.isdigit() else pr
         if pr is not None and str((rows.get(pr) or {}).get("state") or "open") != "open":
@@ -209,14 +212,17 @@ def _waiting(store: StageStore, key: str) -> tuple[Mapping[str, Any], str]:
 
 
 def _own_pr(record: Mapping[str, Any]) -> int | None:
-    """The pull request a board answer's job opened. A pull request's job's is its object, which it never lets go."""
+    """The pull request a board answer's job, or a `carry` job, opened. Another pull request's job's is its object,
+    which it never lets go."""
     pr = record.get("pr")
-    return pr if record.get("seat") == "board-answers" and isinstance(pr, int) else None
+    own = record.get("seat") == "board-answers" or record.get("kind") == stage_job.CARRY
+    return pr if own and isinstance(pr, int) else None
 
 
 def offer_again(store: StageStore, key: str, read_pr: Callable[[int], Mapping[str, Any] | None]) -> None:
     """**Offer it again** (§4.5a): the job's wait and counts cleared, so it is offered afresh. A job's alone. A board
-    answer's job whose own pull request is no longer open lets go of it (`stage_job.let_go`): kept, the next pass would
+    answer's or a `carry` job whose own pull request is no longer open lets go of it
+    (`stage_job.let_go`): kept, the next pass would
     send the job straight back. `read_pr` reads that pull request's row, with the lock let go; unread, the press is
     refused."""
     if key.startswith(AUDIT_KEY):
