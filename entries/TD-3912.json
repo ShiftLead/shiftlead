@@ -2,17 +2,17 @@
  "id": "TD-3912",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3912",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3912",
  "pr": 6913,
- "entered_at": "2026-12-25T08:32:55Z",
+ "entered_at": "2026-12-25T08:40:34Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7952b633c5addfd6177824860d9552c172134901",
+   "head": "23b78c10687c4aa434628759be3f37e7ac84b2eb",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T08:32:55Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6913 at 23b78c10687c4aa434628759be3f37e7ac84b2eb. 2 findings, both build-changing. 1. The synopsis says something the design does not. docs/synopses/TD-3912.md: \"Before running any tests on one it finds, ShiftLead checks that it does nothing but give numbers. Anything else is left for a session, and its code is not run.\" The design's step 2 (4.4b, How the home lands one it finds open) only asks \"the one verdict\", and person_pr_verdict passes every person write, not numbering alone (ledgerboard 4.0 PERSON_ACTIONS: answer, ask, step, new, left-answer, done, design, archive, number, check-build, notes; also a gate sweep's lifts). So an open pull request from cadence/numbers carrying, say, an answer's exact bytes would be prechecked and merged by the home. TD-3600's Fix and Done when (\"one the verdict does not pass\") build the same. Cure: make step 2 require that the subject is a `number` write as well as the verdict passing (4.4b and TD-3600, with a test), which makes the synopsis true; or reword the synopsis to say what the verdict really lets through. The looser landing rule was already there before this pull request; the synopsis's claim is new. 2. A repo that sets no precheck can no longer have a found numbering pull request landed. 4.4b step 3 (\"With no cadence/precheck on the head, it starts the precheck\") and step 4 (\"Once the head is green\") carry no \"where the repo sets precheck\", which the Sync policy's step 4 that they cite does carry; TD-3600's Fix says the same (\"then start_precheck_pr where the head has no cadence/precheck\") and its Done when has no such case. precheck is not one of the three things a served repo must have (5, The seams), and precheck.py with none set exits without recording a status (precheck.py:550), so a builder following the steps would count three tries, write `error` and leave it open for good; before this pull request it merged on the verdict alone. The bullet above opens \"Where the repo sets precheck\", so a builder could also read the steps the other way. Cure: say in step 3 (and TD-3600) that where the repo sets no precheck the home merges on the verdict with no precheck, and add that case to Done when. Checked and borne out: a question the home asks and an archive it makes do land by board._land (ask_on_entry, archive_entry), so TD-3825's status covers them; TD-3600's added block on TD-3825 is consistent.",
+   "by": "ao-shiftlead-first-read-td-3912",
+   "to": "design",
+   "head": "23b78c10687c4aa434628759be3f37e7ac84b2eb",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3912",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T08:36:16Z",
+    "ended": "2026-12-25T08:40:34Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1413549,
+      "cache_write": 113158,
+      "input": 30,
+      "output": 11562,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7096
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 12612,
+      "cache_read": 989165,
+      "cache_write": 107349,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6545
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T08:40:34Z"
   }
  ],
  "intent": null,
