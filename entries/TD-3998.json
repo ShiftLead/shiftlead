@@ -2,22 +2,29 @@
  "id": "TD-3998",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3998",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3998",
  "pr": 6949,
- "entered_at": "2026-12-25T11:17:26Z",
+ "entered_at": "2026-12-25T11:22:02Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5435bad5f20cb688a8ed1bffdaf55121d08eec65",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T11:17:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5435bad5f. The drawn links are right: the lead, the context and the asker's words each open the right repo on the Inbox row, its fold and the Queue card. The tests in the two changed test files pass. The Find is not right. 1. build-changing: the Find still reads the passer's question by the asker's repo. Design 4.10 as changed here says \"its lead, its context and the Find's refs from them read bare by the passer's repo, never the asker's\". Two places, both run against this head with an asker in `tools` and a passer in `shiftlead`: a. The Queue card's Find. `src/shiftlead/ui/cardfind.py` `_item_places` reads every place of `row_words` with `row_repo(row)`, the asker's. For the question \"Drop TD-1?\\n\\nSee TD-2.\" the question place holds `tools#td-001` and the context place `tools#td-002`. The right refs come only from the later `row_refs` leftover, as an extra place with an empty line. So a search for `tools#TD-1` finds a card that does not name it, and one for `shiftlead#TD-1` finds it with no line to quote. b. The Inbox's `row_refs` (`src/shiftlead/ui/inbox.py`). It drops only sources that equal the lead or the rest exactly, but `row_subject(e)` is also a source, and it is the lead folded and clipped at 80 characters. With a lead over 80 characters, or with a line break in it, the row carries `tools#td-001` as well as `shiftlead#td-001`. The new test uses a short lead, so it passes. Fix: have `row_words` carry the repo each source is read by, so both finds use it, and read `row_subject` by the passer's repo on such an entry. Test with a lead over 80 characters and through `_item_places`. 2. minor: `_pass_up` in `src/shiftlead/cli.py` also checks `--recommend`, which design 4.10's new paragraph does not list. The recommendation is drawn as plain text, so \"TD-001 links to own\" is untrue of it. List it in the design and word the line for text that is no link, or leave it out. 3. minor: \"TD-n is no entry of <repo>\" can be untrue. `foreign_refs` reads origin's default branch and the sender's own checkout, so an entry filed on another session's unmerged branch reads as absent, and where another repo holds the same number the writer is told to qualify it wrongly. Say what was read (\"not on <repo>'s main\") or name the limit in the design. 4. minor: the check reads whole ledgers before `ao msg` prints its result. On this machine `foreign_refs` took about 2.0 s for a shiftlead text with bare entry ids and 3.5 s for an agent-cadence one. Print the send's result first, or state the cost in the design.",
+   "by": "ao-shiftlead-review-td-3998",
+   "to": "build",
+   "head": "5435bad5f20cb688a8ed1bffdaf55121d08eec65",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3998",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T11:18:10Z",
+    "ended": "2026-12-25T11:22:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 531670,
+      "cache_write": 100464,
+      "input": 14,
+      "output": 6689,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0439
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T11:22:02Z"
   }
  ],
  "intent": null,
