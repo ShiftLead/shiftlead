@@ -358,6 +358,8 @@ def write(
             out["memory"] = memory
         if isinstance(full := kept.get("full"), list):  # and the pool's full spells (TD-3460)
             out["full"] = full
+        if isinstance(log := kept.get("full_log"), dict):  # and their lasting record (TD-3854)
+            out["full_log"] = log
         if isinstance(left := kept.get("left_behind"), dict):  # and the left-behind spell (TD-2137)
             out["left_behind"] = left
         if isinstance(unfit := kept.get("unfit"), dict):  # and the saves that did not fit (TD-3856)
@@ -399,13 +401,28 @@ def full_state(home: str | Path) -> list[dict[str, str]]:
     return [v for v in got if isinstance(v, dict) and v.get("since")] if isinstance(got, list) else []
 
 
-def set_full(home: str | Path, host: str, full: list[dict[str, str]]) -> None:
-    """Write the full spells into `disk.json`, leaving the rest of the file as it stands."""
+def full_log(home: str | Path) -> dict[str, Any] | None:
+    """The lasting record of full spells in `disk.json` (§4.6 *A lasting record of full spells*, TD-3854), an odd
+    entry dropped; None before the first reading."""
+    got = _load(Path(home) / FILE).get("full_log")
+    if not isinstance(got, dict) or not got.get("since"):
+        return None
+    watched, spells = got.get("watched"), got.get("spells")
+    return {
+        "since": got["since"],
+        "watched": watched if isinstance(watched, dict) else {},
+        "spells": [v for v in spells if isinstance(v, dict) and v.get("since")] if isinstance(spells, list) else [],
+    }
+
+
+def set_full(home: str | Path, host: str, full: list[dict[str, str]], log: dict[str, Any] | None = None) -> None:
+    """Write the full spells, and the lasting record `log` of them (None: as the file holds it), into `disk.json`,
+    leaving the rest of the file as it stands."""
     path = Path(home) / FILE
     with _WRITE:
         got = _load(path)
         got.pop("full", None)
-        out = {"host": host, **got, **({"full": full} if full else {})}
+        out = {"host": host, **got, **({"full": full} if full else {}), **({"full_log": log} if log else {})}
         _atomic_write(path, json.dumps(out, indent=1) + "\n")
 
 
