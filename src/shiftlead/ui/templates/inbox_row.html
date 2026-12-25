@@ -2019,7 +2019,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.held and not with_you %} <span class="st">held by {{ e.held }}</span>{% endif %}
   {%- if e.unnumbered %} <span class="st">no number yet</span>{% endif %}
   {#- a moved repo's question put off stays where it was, saying so (§4.4b) #}
-  {%- if e.put_off %} <span class="st qans">{{ e.put_off }}</span>{% endif %}
+  {%- if e.put_off %} <span class="st qans">{{ state_words(e.put_off) if mode == 'card' else e.put_off }}</span>{% endif %}
   {%- if grey %}
   {%- elif app %} <span class="st qans"{{ op_by(app) }}>{{ e.applying_words }}</span>
   {%- elif ans and ans.until %} <span class="st qans">waits until {{ (short_date(ans.until) if mode == 'card' else '') or ans.until }}</span>
@@ -2039,9 +2039,10 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ fold(e.row_id, fold_open or (e.answers and not card_whole(mode, e)), 'ledger', e) }}
 {%- endif %}
 {%- set whole = card_whole(mode, e) %}
-{#- what was answered, above the same controls, on an answer nobody has acted on (§4.4b *returned*) #}
-{%- if e.returned %}<div class="qpress qp-needs" role="status">{{ cap_first(e.returned) }}, and nobody has acted on it.</div>{% endif %}
-{%- if e.put_off and whole %}<div class="qpress qp-idle" role="status">{{ cap_first(e.put_off) }}.</div>{% endif %}
+{#- what was answered, above the same controls, on an answer that came back, put off since or not (§4.4b); the
+    put-off line under it, its date in words on a card (*The Queue's words*) #}
+{%- if e.answer_line %}<div class="qpress {{ 'qp-idle' if e.put_off else 'qp-needs' }}" role="status">{{ cap_first(e.answer_line) }}.</div>{% endif %}
+{%- if e.put_off and whole %}<div class="qpress qp-idle" role="status">{{ cap_first(state_words(e.put_off) if mode == 'card' else e.put_off) }}.</div>{% endif %}
 {%- if e.unnumbered %}{#- takes no press until it has a number (§4.4b) #}
 <div class="row gap wrap mfoot"><span class="st">in {{ e.name }}'s ledger, with no number yet — nothing can be pressed until it has one</span><span class="grow"></span><a class="btn sm ghost" href="{{ e.url }}">Open</a></div>
 {%- else %}
@@ -2087,6 +2088,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   <span class="st qearly">Asked early: your answer acts {{ early }}</span>
   {%- elif with_you %}
   <span class="st">with you in {{ e.with_you }} — an answer here still writes the decided line on {{ e.name }}'s board</span>
+  {%- elif e.put_off %}
+  <span class="st">in {{ e.name }}'s ledger — an answer is written on {{ e.name }}'s board as a decided line, its session's work order</span>
   {%- else %}
   <span class="st">in {{ e.name }}'s ledger — waits on you, with no date; an answer is written on {{ e.name }}'s board as a decided line, its session's work order</span>
   {%- endif %}

@@ -2056,9 +2056,7 @@ def reading(
             # an answer nobody holds yet reads so; a holder's or an open PR's word says more
             if moved and not needs and st == "ready" and (e.get("need") or {}).get("state") == "answered":
                 st = "your answer waits for a session"
-            returned = ""
-            if moved and needs and (e.get("need") or {}).get("state") == "returned":
-                returned = ledger_mod.answered_words(e.get("need"))
+            said = ledger_mod.answer_line(e.get("need")) if moved and needs else ""
             # the need rows' `with_you` mark is the person's own session on a row that waits on them (TD-1281); on
             # any other row it holds, its record is the holder alone and the row carries no mark (TD-1567)
             mine = hold if needs else None
@@ -2142,7 +2140,7 @@ def reading(
                 # the row field, where the held word stands alone: a row that yields carries none (TD-2026)
                 **({"held_by": design} if held_word else {}),
                 **({"put_off": off} if off else {}),
-                **({"returned": returned} if returned else {}),
+                **({"answer_line": said} if said else {}),
                 "qid": q,
                 "repo": e["repo"],
                 "id": e["id"],
@@ -2927,7 +2925,8 @@ def _wait(
         if w.get("on") == "until" and DATE.fullmatch(str(w.get("until") or "")):
             day = date.fromisoformat(str(w["until"]))
             words = f"{day:%b} {day.day}"
-            return {"column": words, "phrase": f"waits until {words}", "id": q}
+            said = "asks you again" if w.get("asks") else "waits until"  # put off is not `until` (§4.4b)
+            return {"column": words, "phrase": f"{said} {words}", "id": q}
         why = str(w.get("why") or "")  # the Event line's words (TD-1395)
         phrase = f"waits on {why}" if why else "waits on an event"
         e = open_[q]

@@ -4206,8 +4206,8 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             )
         add(ASKED, e.get("title"))
         md_add(CONTEXT, e.get("detail"))
-        add(QUESTION, e.get("put_off"))  # a moved repo's lines (§4.4b)
-        add(QUESTION, e.get("returned"))
+        add(QUESTION, e.get("answer_line"))  # a moved repo's lines (§4.4b)
+        add(QUESTION, e.get("put_off"))
         for q in e.get("then_yours") or ():
             add(QUESTION, f"Asked once {q} closes", q)
         early(e)
@@ -4880,10 +4880,10 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "consequences": [c for _, c in pairs],
                 "heads": heads,
                 "ask": str(e.get("ask") or ""),  # its one sentence on a card (§4.10)
-                # a moved repo's (§4.4b): the line of an item put off, what was answered on one nobody acted on, and
+                # a moved repo's (§4.4b): the line of an item put off, what was answered on one that came back, and
                 # whether a step is a look, whose *Works* is its Done
                 "put_off": off,
-                "returned": ledger_mod.answered_words(need) if need.get("state") == "returned" else "",
+                "answer_line": ledger_mod.answer_line(need),
                 "look": need.get("kind") == "step" and bool(answers),
                 "step": need.get("kind") == "step",  # draws **Done** wherever its row is (§4.5a)
                 "default": answers[d] if ok and not heads[d] else "",

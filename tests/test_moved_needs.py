@@ -4,7 +4,7 @@ that has not moved, which reads as it did."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -12,7 +12,10 @@ from markupsafe import Markup
 from test_queue import NOW, _cards, _entry, _repo
 
 from sessionorc import ledger, settle
+from shiftlead import teamrun
+from shiftlead.ui import ticket
 from shiftlead.ui.app import ledger_for_you, templates
+from shiftlead.ui.common import short_date
 from shiftlead.ui.queue import attach, card_index, queue_view, split_later
 
 ONE = templates.get_template("queue_mail.html")
@@ -109,7 +112,7 @@ def test_each_state_of_the_record_counts_and_draws_as_the_table_says(tmp_path):
     assert rows["ledger:m:TD-001"]["kind"] == "ledger · your decision"
     assert rows["ledger:m:TD-001"]["answers"] == ["Go", "Hold: <note>"]
     assert rows["ledger:m:TD-001"]["default"] == "Go" and rows["ledger:m:TD-001"]["ask"] == "Do it?"
-    assert rows["ledger:m:TD-005"]["returned"] == "you answered “Hold: not this week”"
+    assert rows["ledger:m:TD-005"]["answer_line"] == "you answered “Hold: not this week”, and nobody has acted on it"
     assert ledger_for_you({root: r}, [], {}, now=NOW)["n"] == 4, "the one put off is counted nowhere"
 
     v = _view({root: r})
@@ -192,12 +195,54 @@ def test_a_waiting_question_alone_on_its_card_waits_under_its_date_with_every_co
     root, r = _moved(tmp_path, _q(1, "q", body=_ask(), **{"Asks_again": _day(-9)}))
     group, c = _cards_of(_view({root: r}))["m#TD-001"]
     assert group == "waiting" and c["status"] == "waiting" and not c["lneed"]
-    assert (c["wait"]["id"], c["wait"]["phrase"]) == ("m#TD-001", "waits until Oct 25")
+    assert (c["wait"]["id"], c["wait"]["phrase"]) == ("m#TD-001", "asks you again Oct 25")
     assert not c["wants"]["n"]["decide"]
     html = str(CARD(c))
     for kept in ("Go", "Hold", "Lift the hold", "Start session", ">Open</a>"):
         assert kept in html, kept
+    assert "asks you again Oct 25" in html and "waits until" not in html
+    block = ticket.block(c)
+    assert (block["word"], block["lines"][0]["text"]) == ("Oct 25", "asks you again then")
+    assert f"You said not yet, asks again {short_date(_day(-9), today=date.today())}." in html
+    assert "waits on you, with no date" not in html
     assert "needsyou" not in html and "qwpill" not in html
+
+
+@pytest.mark.unit
+def test_an_answer_that_came_back_and_was_put_off_still_says_what_was_answered(tmp_path):
+    kept = f'- {_day(1)}: kept waiting: decision (paul) — by paul; answer "Not yet"; asks again {_day(-9)}'
+    log = f"{_answered(5)}\n{kept}"
+    root, r = _moved(tmp_path, _q(1, "q", body=_ask(log=log), **{"Asks_again": _day(-9)}))
+    assert _by_id(r)["TD-001"]["need"]["state"] == "waiting"
+    row = _rows({root: r})["ledger:m:TD-001"]
+    assert row["answer_line"] == "you answered “Hold: not this week”"
+    html = str(CARD(_cards_of(_view({root: r}))["m#TD-001"][1]))
+    said, later = html.index("You answered “Hold: not this week”."), html.index("You said not yet, asks again")
+    assert said < later and "nobody has acted" not in html
+    lf = ledger_for_you({root: r}, [], {}, now=NOW)
+    assert lf["n"] == 0, "the one put off is counted nowhere"
+    inbox = split_later(lf, [], {}, entries=lf["entries"])[0]  # as the Inbox builds its list, no card holding it
+    page = str(templates.get_template("ledger_for_you.html").render(lf=inbox, origin=""))
+    assert 'data-ref="TD-001"' in page, "it stays in its place though nothing counts"
+    assert "Hold: not this week”." in page and "waits on you, with no date" not in page
+    assert settle.wait_refusal(_by_id(r)["TD-001"]) is None, "an answer stands: a session may take it"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("gates", ["decision (paul), step (heather)", "decision (heather), decision (paul)"])
+def test_two_peoples_gates_on_one_entry_never_hide_the_persons(tmp_path, gates):
+    root, r = _moved(tmp_path, _q(1, "q", gates, _ask()))
+    assert _by_id(r)["TD-001"]["need"]["person"] == "paul"
+    assert ledger.classify(_by_id(r)["TD-001"])["counts"] == "for-you"
+    assert "ledger:m:TD-001" in _rows({root: r})
+
+
+@pytest.mark.unit
+def test_a_put_off_question_is_said_to_wait_in_its_refusal_and_wait_words(tmp_path):
+    _root, r = _moved(tmp_path, _q(1, "q", body=_ask(), **{"Asks_again": _day(-9)}))
+    e = _by_id(r)["TD-001"]
+    assert settle.wait_refusal(e).startswith(f"TD-001 is waiting: you are asked again {_day(-9)}")
+    assert teamrun.wait_words(e) == f"asks you again {_day(-9)}"
 
 
 @pytest.mark.unit

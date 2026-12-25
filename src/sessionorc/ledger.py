@@ -23,7 +23,7 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -387,14 +387,18 @@ def person_need(entry: Mapping[str, Any]) -> str | None:
     return None if put_off(entry) else item_kind(entry)
 
 
-def answered_words(need: Mapping[str, Any] | None) -> str:
-    """*you answered "<words>"*, a delegate's *<delegate> answered "<words>" for you*, from a record's `answered`."""
+def answer_line(need: Mapping[str, Any] | None) -> str:
+    """What a moved item says above its controls of an answer that came back (§4.4b): *you answered "<words>", and
+    nobody has acted on it*, a delegate's *<delegate> answered "<words>" for you…*, and put off since, the answer
+    alone, since it still stands (*Not yet*); else ''."""
+    state = (need or {}).get("state")
     got = (need or {}).get("answered")
-    if not isinstance(got, Mapping):
+    if state not in ("returned", "waiting") or not isinstance(got, Mapping):
         return ""
     words = str(got.get("words") or "")
     who = str(got.get("delegate") or "").strip()
-    return f"{who} answered “{words}” for you" if who else f"you answered “{words}”"
+    said = f"{who} answered “{words}” for you" if who else f"you answered “{words}”"
+    return f"{said}, and nobody has acted on it" if state == "returned" else said
 
 
 def decided_by(entry: dict[str, Any], who: str) -> bool:
@@ -889,8 +893,9 @@ def entries(
     needs: dict[str, dict[str, Any]] = {}
     covered: dict[str, str] = {}
     if moved:
-        for n in lb.person_needs([text, archive or ""], today or datetime.now(UTC).date(), resolve):
-            needs[str(n["id"])] = n
+        records = lb.person_needs([text, archive or ""], today or datetime.now(UTC).date(), resolve)
+        needs = _one_each(records)
+        for n in records:
             covered.update({str(c): str(n["id"]) for c in n["covers"]})
     heads = list(lb.HEADING_RE.finditer(t))
     derived: dict[str, list[str]] = {}
@@ -988,11 +993,19 @@ def unnumbered(text: str, archive: str | None, today: date | None = None) -> lis
     if not is_moved(text):
         return []
     titles = {f"unnumbered/{m['file']}": m["title"].strip() for m in UNNUMBERED_NOTE.finditer(text)}
-    return [
-        {"title": titles.get(str(n["id"]), ""), "need": n}
-        for n in lb.person_needs([text, archive or ""], today or datetime.now(UTC).date())
-        if n["id"] in titles
-    ]
+    records = lb.person_needs([text, archive or ""], today or datetime.now(UTC).date())
+    return [{"title": titles[i], "need": n} for i, n in _one_each(records).items() if i in titles]
+
+
+def _one_each(records: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """One record per entry, the person's own before another's: an entry the writers refused (two gates) still hides
+    no gate of the person's (§4.4b)."""
+    out: dict[str, dict[str, Any]] = {}
+    for n in records:
+        i = str(n["id"])
+        if i not in out or (_mine({"need": n}) and not _mine({"need": out[i]})):
+            out[i] = n
+    return out
 
 
 UNNUMBERED_NOTE = re.compile(r"^## (?P<title>[^\n]+)\n<!-- ledgerboard: unnumbered/(?P<file>[^ ]+) -->", re.MULTILINE)

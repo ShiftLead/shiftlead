@@ -75,7 +75,8 @@ LONG_LEDGER = """# Technical debt
 """
 def moved_ledger(today: date) -> str:
     """`--moved` (TD-3595, design §4.4b): the long repo's ledger declares `Ledgerboard: 4` — a question, a step, one
-    the person put off, one answered four days ago that nobody acted on, and a part a question covers."""
+    the person put off, one answered four days ago that nobody acted on (and one so answered, then put off), and a
+    part a question covers."""
 
     def entry(n: int, title: str, blocked: str, body: str, extra: str = "") -> str:
         return (
@@ -110,6 +111,17 @@ def moved_ledger(today: date) -> str:
                 ask.format(q="Go on the design?").replace("**Lifts:**", "**Covers:** TD-006\n\n**Lifts:**"),
             ),
             entry(6, "The covered build", mine, "**Fix:** build it.\n", "**Part of:** TD-005\n"),
+            "## Order the replacement disk\n<!-- ledgerboard: unnumbered/2026-12-01-deadbeef.md -->\n\n"
+            "**Priority:** Low\n**Blocked by:** step (paul)\n\n**Last step:** Order the disk.\n\n",
+            entry(
+                7,
+                "An answer you then put off",
+                mine,
+                ask.format(q="Keep the weekly report?")
+                + log
+                + f'- {today}: kept waiting: decision (paul) — by paul; answer "Not yet"; asks again {later}\n',
+                f"**Asks again:** {later}\n",
+            ),
         ]
     )
 
