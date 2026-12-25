@@ -28,6 +28,7 @@ _SCRATCH = "its own checkout path reaches only {}; every docs path it names is a
 EXCUSED = {
     "tests/test_audit_coverage.py": _SCRATCH.format("the pinned agent-cadence tree, through docs/cadence.toml"),
     "tests/test_board_edit.py": _SCRATCH.format("src/shiftlead/briefs/"),
+    "tests/test_code_size.py": _SCRATCH.format("docs/cadence.toml, copied for its agent-cadence pin"),
     "tests/test_cadence_pin.py": _SCRATCH.format("pyproject.toml, and a shim's own directory"),
     "tests/test_design_prep.py": _SCRATCH.format("scripts/design_prep.py"),
     "tests/test_design_replay.py": _SCRATCH.format("scripts/design_replay.py"),

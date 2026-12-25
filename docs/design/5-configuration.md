@@ -304,7 +304,7 @@ settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over s
                                       # this repo's own flows and roles are directories in .shiftlead/, not keys (§4.9c)
 flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (TD-3160):
   design-wise:                        # a built-in flow; a team running it runs it with these, read at origin's default branch
-    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `every:`, `touching:`, `fixes:` and `coverage:` (and `size:`, designed, TD-3675, and `mutation:`, designed, TD-3918), each replacing the flow's whole
+    audits: {docs-audit: {touching: [src/**, docs/**]}}   # `every:`, `touching:`, `fixes:`, `coverage:` and `size:` (and `mutation:`, designed, TD-3918), each replacing the flow's whole
 teams:                                # §4.9: the repo's own teams, aggregated into the org; org.yml wins a name
   grind: {flows: [build], manager: {role: manager, name: manager}, members: [{role: grinder, count: 2, name: grinder}]}
 ready_when: [tree_clean, branch_pushed, pr_merged, no_subagents, ledger_touched]   # read by nothing yet
