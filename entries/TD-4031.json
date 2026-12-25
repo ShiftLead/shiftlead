@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4031",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-4031",
+ "pr": 6977,
  "entered_at": "2026-12-25T16:32:47Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "The check does not hold: ShiftLead's own Repo page line tells how it was named, not what it is (TD-4045, which TD-4031 is now blocked by). #6977 changes the ledger only and is not merged.",
+   "by": "ao-shiftlead-build-td-4031",
+   "to": "merge",
+   "head": "244a9f9cd925f588b7f317fde190432acaf8964f",
+   "run": {
+    "session": "ao-shiftlead-build-td-4031",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T16:32:46Z",
+    "ended": "2026-12-25T16:40:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1714942,
+      "cache_write": 161747,
+      "input": 50,
+      "output": 15128,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9699
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T16:40:26Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-4031": {}
  },
- "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+ "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
+ "check_waits": 6977,
+ "merging": {
+  "head": "244a9f9cd925f588b7f317fde190432acaf8964f",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
