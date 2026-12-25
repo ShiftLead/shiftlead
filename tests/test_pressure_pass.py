@@ -303,10 +303,12 @@ def test_share_free_by_file_system_type(tmp_path, monkeypatch):
     monkeypatch.setattr(diskbook, "free_space", lambda _p: dict(read))
     assert diskbook.fs_type(tmp_path, str(table)) == "tmpfs" and diskbook.fs_type("/usr", str(table)) == "ext4"
     assert diskbook.share_free(tmp_path, str(table)) == 0.1  # a tmpfs: the lower of the two
-    assert diskbook.share_free("/usr", str(table)) == 0.5  # elsewhere: inodes alone
+    assert diskbook.share_free("/usr", str(table)) == 0.1  # elsewhere the lower too, over the disk's own size here
     read["inodes_total"] = 0
-    assert diskbook.share_free("/usr", str(table)) is None  # btrfs's shape: no reading
+    assert diskbook.share_free("/usr", str(table)) == 0.1  # btrfs's shape: read by its bytes (TD-3855)
     assert diskbook.share_free(tmp_path, str(table)) == 0.1
+    read["bytes_total"] = 0
+    assert diskbook.share_free("/usr", str(table)) is None  # neither count: no reading
 
 
 @pytest.mark.unit
@@ -337,11 +339,12 @@ def test_the_tick_pass_reclaims_on_a_low_reading_alone(pool, monkeypatch, share,
     monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
     (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n")
     run = _run(_seat(root, home), 1)
-    monkeypatch.setattr(diskbook, "share_free", lambda _p, *_a: share)
+    monkeypatch.setattr(diskbook, "pool_reading", lambda _p, *_a: diskbook.Pool(share))
     a = HostAgent.__new__(HostAgent)
     a.sessions, a.host = {}, "h"
     a._pressure_lock, a._sweep_lock = threading.Lock(), threading.Lock()
     a._pressure_backoff = scratch.Backoff()
+    a._work_scope = False
     asyncio.run(a._pressure_pass(datetime.now(UTC)))
     assert run.exists() is not taken
     assert (home / diskbook.FILE).exists() is taken
@@ -359,7 +362,7 @@ def test_the_tick_pass_removes_nothing_while_an_adapter_cannot_name_its_stores(p
     monkeypatch.setenv("SHIFTLEAD_HOME", str(home))
     (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n")
     run = _run(_seat(root, home), 1)
-    monkeypatch.setattr(diskbook, "share_free", lambda _p, *_a: 0.1)
+    monkeypatch.setattr(diskbook, "pool_reading", lambda _p, *_a: diskbook.Pool(0.1))
     if blind:
 
         def cannot(self):
@@ -371,6 +374,7 @@ def test_the_tick_pass_removes_nothing_while_an_adapter_cannot_name_its_stores(p
     a.sessions, a.host = {}, "h"
     a._pressure_lock, a._sweep_lock = threading.Lock(), threading.Lock()
     a._pressure_backoff = scratch.Backoff()
+    a._work_scope = False
     asyncio.run(a._pressure_pass(datetime.now(UTC)))
     assert run.exists() is blind
 

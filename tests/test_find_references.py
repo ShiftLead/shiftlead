@@ -72,7 +72,7 @@ for (const name of ["AO.entryIds = ", "AO.qRefs = ", "AO.qWord = ", "AO.qFinds =
   const s = src.indexOf(name), e = src.indexOf("\\n  };\\n", s);
   eval(src.slice(s, e + 5));
 }
-for (const name of ["AO.findWords = ", "AO.findHas = ", "AO.findSplit = "]) {
+for (const name of ["AO.findWords = ", "AO.findHas = ", "AO.findSource = ", "AO.findSplit = "]) {
   const s = src.indexOf(name), e = src.indexOf("\\n  };\\n", s);
   eval(src.slice(s, e + 5));
 }
@@ -225,11 +225,12 @@ def test_the_matches_line_for_a_ref():
     note = {"row": _mail(kind="note", text="x", subject="heads up", id="m-0000000000cc", about="TD-9303")}
     card = _card(wants={"decide": [ask], "read": {"fyi": [note]}})
     assert _where(card, "m-0000000000bb") == {}, "the item is there to see"
-    assert _where(card, "m-0000000000cc") == {"label": "in the notes", "text": "heads up", "more": 0}
+    assert _where(card, "m-0000000000cc") == {"place": "notes", "label": "in the notes", "text": "heads up", "more": 0}
     assert _where(card, "td-9301")["label"] == "in who asked"
     assert _where(card, "#9302")["label"] == "in who asked"
     assert _where(card, "td-9303")["label"] == "in the notes"
-    assert _where(_card(rows=[_row(2, "stalled", pr=9304)]), "#9304") == {"label": "TD-2", "text": "#9304", "more": 0}
+    got = _where(_card(rows=[_row(2, "stalled", pr=9304)]), "#9304")
+    assert got == {"place": "entry:TD-2", "label": "TD-2", "text": "#9304", "more": 0}
 
 
 def test_a_loose_cards_head_and_a_completed_lines_words():

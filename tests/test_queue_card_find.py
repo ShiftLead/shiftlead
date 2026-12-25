@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_ui_page_bytes import WAITING, _app
 
-from shiftlead.ui import cardfind, inbox, render, ticket
+from shiftlead.ui import cardfind, cardpage, inbox, render, ticket
 from shiftlead.ui.queue import _find_word
 
 
@@ -331,6 +331,10 @@ def test_a_cards_own_words_search_only_what_they_name():
     assert cardfind._wait_names("blocked: no lane takes it") == ""
 
 
+def _answer(view, q):
+    return cardfind.match(cardfind.index(view), q)
+
+
 def test_a_completed_line_has_one_place():
     line = {
         "kind": "card",
@@ -339,9 +343,22 @@ def test_a_completed_line_has_one_place():
         "find": "td-1 title",
         "entries": [{"resolved": "Fixed the mongoose.", "pr": 12, "who": [[{"t": "closed by seal"}]]}],
     }
-    got = cardfind.find({"completed": {"lines": [line]}}, "mongoose seal")
+    got = _answer({"completed": {"lines": [line]}}, "mongoose seal")
     assert got["lines"]["card:TD-1"]["label"] == "in what was done"
-    assert cardfind.find({"completed": {"lines": [line]}}, "closed")["lines"] == {}
+    assert _answer({"completed": {"lines": [line]}}, "closed")["lines"] == {}
+
+
+def test_a_synopsis_match_is_quoted_as_drawn_with_no_html_tag(monkeypatch):
+    # TD-3950: the page's rendered HTML was rendered again, and the Matches line showed its tags
+    page = "# Title\n\n## What changes\n\nPlain **heron** words.\n\n- an `ocelot` line\n"
+    monkeypatch.setattr(cardpage, "_show", lambda *a: page)
+    src = {"root": "/x", "sha": "a" * 40, "path": "docs/synopses/TD-1.md"}
+    card = {"id": "r#TD-1", "top": {"repo": "r"}, "wants": {"decide": [{"id": "m-1", "synopsis_src": src}]}}
+    places = cardfind.card_places(card)
+    for word in ("heron", "ocelot"):
+        got = cardfind.where([word], "td-1 title", places)
+        assert got["label"] == "in the design in plain words"
+        assert got["text"] == "What changes Plain heron words. an ocelot line"
 
 
 def test_the_read_on_the_seeded_home(tmp_path, monkeypatch):

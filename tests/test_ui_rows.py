@@ -111,7 +111,7 @@ def test_the_kept_rows_are_the_rows_a_request_derived(tmp_path, monkeypatch):
     }
     assert mine["ledger"]["n"] >= 1 and set(kept) == {
         *("board", "lists", "people", "roots"),
-        *("counts", "whole", "read_ms", "repos_n", "work"),  # what the keeper takes off
+        *("counts", "whole", "read_ms", "repos_n", "work", "find", "records"),  # what the keeper takes off
     }
 
 
@@ -225,6 +225,27 @@ def test_a_reread_naming_a_presss_counts_waits_for_rows_at_or_past_them():
         gate.set()
         got = await asyncio.wait_for(reread, 1)
         assert got["board"][0][0]["id"] == "after" and keeper.counts == _counts(2) and keeper.rev == 2
+        await keeper.stop()
+
+    asyncio.run(run())
+
+
+def test_the_builds_records_are_kept_beside_the_reading_and_move_no_rev():
+    """A record's name or *read when* note is read by a mail read (TD-3962) and by no page: it moves no `rev`."""
+
+    async def run():
+        home = {"note": "now"}
+
+        async def build():
+            recs = [{"id": "s1", "read_when": {"note": home["note"]}}]
+            return {"board": ([], ""), "counts": _counts(1), "whole": True, "records": recs}
+
+        keeper = rows.RowsKeeper(build, client=_never)
+        assert keeper.records() is None
+        assert "records" not in await keeper.get()
+        home["note"] = "later"
+        await keeper.build_once()
+        assert keeper.records()[0]["read_when"]["note"] == "later" and keeper.rev == 1
         await keeper.stop()
 
     asyncio.run(run())

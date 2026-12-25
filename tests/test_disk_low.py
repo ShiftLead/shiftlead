@@ -30,11 +30,12 @@ def _z(t: datetime) -> str:
 def _step(state, share, *, reclaimed=None, reclaims=True, name="seats"):
     walked: list[str] = []
 
-    def walk(path):
+    def walk(path, _by_bytes):
         walked.append(path)
         return HOLDERS
 
-    got = scratch.step_low(state, [(name, "/pool", reclaims, share)], {name}, reclaimed, walk, "T")
+    reading = None if share is None else diskbook.Pool(share)
+    got = scratch.step_low(state, [(name, "/pool", reclaims, reading)], {name}, reclaimed, walk, "T")
     return got, walked
 
 
@@ -80,7 +81,7 @@ def test_no_reading_changes_nothing_and_a_gone_pool_is_forgotten():
     low, _ = _step({}, 0.10, reclaimed="seats")
     got, _ = _step(low, None)
     assert got == low
-    assert scratch.step_low(low, [], {"shared"}, None, lambda _p: [], "T") == {}
+    assert scratch.step_low(low, [], {"shared"}, None, lambda _p, _b: [], "T") == {}
 
 
 @pytest.mark.unit
@@ -204,7 +205,7 @@ def pool(agent, tmp_path, monkeypatch):
     level = {"share": 0.5}
     monkeypatch.setattr(type(agent), "_scratch_root", staticmethod(lambda: str(root)))
     monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: ""))
-    monkeypatch.setattr(diskbook, "share_free", lambda _p, *_a: level["share"])
+    monkeypatch.setattr(diskbook, "pool_reading", lambda _p, *_a: diskbook.Pool(level["share"]))
     return level
 
 
@@ -249,7 +250,7 @@ async def test_a_second_file_system_is_shared_and_told_on_the_reading_alone(agen
     monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: str(seat)))
     monkeypatch.setattr(scratch, "same_fs", lambda _a, _b: False)
     assert [p[:1] + p[2:] for p in agent._low_pools()[0]] == [("seats", True), ("shared", False)]
-    monkeypatch.setattr(diskbook, "share_free", lambda p, *_a: 0.1 if p == str(root) else 0.5)
+    monkeypatch.setattr(diskbook, "pool_reading", lambda p, *_a: diskbook.Pool(0.1 if p == str(root) else 0.5))
     await asyncio.to_thread(agent._low_step, False)
     assert list(diskbook.low_state(os.environ["SHIFTLEAD_HOME"])) == ["shared"]
     monkeypatch.setattr(scratch, "same_fs", lambda _a, _b: True)

@@ -65,7 +65,7 @@ def test_a_mail_fold_and_the_panel_ask_the_home_at_once(tmp_path, monkeypatch, u
 
 
 @pytest.mark.keeps_rows
-def test_with_the_rows_kept_no_read_waits_for_the_repos_and_a_rows_fold_for_no_records(tmp_path, monkeypatch):
+def test_with_the_rows_kept_no_read_waits_for_the_repos_or_the_records(tmp_path, monkeypatch):
     with _client(tmp_path, monkeypatch, [])[0] as c:  # the lifespan's loop, which the keeper builds on
         world = _client(tmp_path, monkeypatch, [])[1]
         c.get("/api/fold", params={"key": world["keys"]["board"]})  # waits for the first build
@@ -74,10 +74,12 @@ def test_with_the_rows_kept_no_read_waits_for_the_repos_and_a_rows_fold_for_no_r
             assert r.status_code == 200, (kind, r.text)
             steps = _steps(r)
             assert "rpc_repos" not in steps, (kind, steps)
-            assert ("rpc_list" in steps) == (kind == "mail"), (kind, steps)
+            assert "rpc_list" not in steps, (kind, steps)  # TD-3962
         for url in (PANEL, f"{PANEL}?sent=1"):
             r = c.get(url)
-            assert "rpc_repos" not in _steps(r), (url, _steps(r))
+            assert not {"rpc_repos", "rpc_list"} & _steps(r), (url, _steps(r))
+            if url == PANEL:  # the sender is still named, from the kept records
+                assert r.json()["entries"][0]["from_name"] == SID, url
             # the kept names still link a reference to its repo's forge
             assert "github.com/ShiftLead/samscrape/pull/5" in r.json()["entries"][0]["lead_html"], url
 
@@ -100,3 +102,14 @@ def test_the_panels_read_keeps_its_server_timing_the_sent_cards_apart(tmp_path, 
     timing.RECENT.clear()
     assert "total" in _steps(c.get(PANEL)) and "total" in _steps(c.get(f"{PANEL}?sent=1"))
     assert list(timing.RECENT) == ["/api/sessions/{sid}/inbox", "/api/sessions/{sid}/inbox?sent=1"]
+
+
+def test_the_kept_records_carry_what_a_mail_entry_is_drawn_with():
+    from shiftlead.ui import app as ui
+
+    full = {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "tail": ["x" * 100], "read_when": None}
+    other = {**full, "read_when": {"note": "at its next turn", "ask": "now"}}
+    assert ui.mail_records([full, other]) == [
+        {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "read_when": {"note": None}},
+        {"id": "s1", "name": "w", "repo": "/r", "dir": "/r/w", "team": "t", "read_when": {"note": "at its next turn"}},
+    ]

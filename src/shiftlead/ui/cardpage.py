@@ -31,20 +31,25 @@ def _show(root: str, sha: str, path: str) -> str:
     return cp.stdout
 
 
-def synopsis(src: Mapping[str, Any]) -> dict[str, Any] | None:
-    """`{sections: [(heading, html)], pr, pr_url}` for an item's `synopsis_src` (`ui.queue.design_link`): the file's
-    `## ` sections, its title left out, each body through the closed markdown subset, which escapes everything it
-    does not draw. None where the commit or the file cannot be read, or holds no section."""
+def sections(src: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """An item's `synopsis_src` (`ui.queue.design_link`) read: the file's `## ` sections, each `(heading, markdown)`,
+    its title left out. Empty where the commit or the file cannot be read, or holds no section."""
     root, sha, path = str(src.get("root") or ""), str(src.get("sha") or ""), str(src.get("path") or "")
     if not root or not SHA.fullmatch(sha) or not _PATH.fullmatch(path):
-        return None
+        return []
     try:
         text = _show(root, sha, path)
     except (OSError, subprocess.SubprocessError, UnicodeError):
-        return None
+        return []
     parts = _HEADING.split(text.replace("\r\n", "\n"))
-    sections = [(h, Markup(render(body.strip()))) for h, body in zip(parts[1::2], parts[2::2], strict=False)]
-    return {"sections": sections, "pr": src.get("pr"), "pr_url": str(src.get("pr_url") or "")} if sections else None
+    return [(h, body.strip()) for h, body in zip(parts[1::2], parts[2::2], strict=False)]
+
+
+def synopsis(src: Mapping[str, Any]) -> dict[str, Any] | None:
+    """`{sections: [(heading, html)], pr, pr_url}` of `sections`, each body through the closed markdown subset, which
+    escapes everything it does not draw. None where `sections` reads none."""
+    drawn = [(h, Markup(render(body))) for h, body in sections(src)]
+    return {"sections": drawn, "pr": src.get("pr"), "pr_url": str(src.get("pr_url") or "")} if drawn else None
 
 
 def synopses(card: Mapping[str, Any] | None) -> dict[str, dict[str, Any]]:

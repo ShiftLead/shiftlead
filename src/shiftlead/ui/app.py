@@ -2312,9 +2312,21 @@ def forge_rows(repos: Mapping[Any, Any] | None) -> list[tuple[str, str | None, s
     return list(out.values())
 
 
-# the reads made on a person's press that are held under 200 ms to their first byte: a fold's body and the Focus
-# Inbox panel's (§4.5 *Page loads*, TD-3917)
-_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox")
+# the reads made on a person's press or typing that are held to a bound on their first byte: a fold's body and the
+# Focus Inbox panel's, under 200 ms (§4.5 *Page loads*, TD-3917), and the Queue's find (screen 12 *The read*)
+_NOT_HELD_BY_SETTINGS = re.compile(r"/api/fold|/api/sessions/[^/]+/inbox|/api/queue/find")
+
+
+def mail_records(fleet: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """Of each record, what a mail entry is drawn with: its sender's and recipients' names, the repo and team its bare
+    references are read by (`queue.record_keys`) and when a reply to it is read (§4.10 *When it is read*)."""
+    return [
+        {
+            **{k: s.get(k) for k in ("id", "name", "repo", "dir", "team")},
+            "read_when": {"note": (s.get("read_when") or {}).get("note")},
+        }
+        for s in fleet
+    ]
 
 
 def repos_omit(paths: tuple[str, ...]) -> None:
@@ -2402,6 +2414,18 @@ class Readings:
             return _rows_loading() if loading else None
         return got
 
+    async def found(self) -> tuple[cardfind.Index | None, bool]:
+        """The find's index as the last build made it (§4.5 screen 12 *The read*, TD-3942), and whether the rows are
+        still to be read: `(None, True)` before a first build that has not come within its wait; `(None, False)` where
+        the ask derives — no keeper, builds failing with none kept, or a reading with no `queue`. While a press holds a
+        row out it waits for a build begun after that press, so the row is not found again."""
+        if self.rows is None or not rows_mod.KEEP:
+            return None, False
+        press = self.rows.presses if self.rows.held() else _ROWS_PRESS.get()
+        with timing.step("rows"):
+            got, kept = await self.rows.found(at=_ROWS_AT.get(), press=press)
+        return got, not kept and not self.rows.failing
+
     async def mine(self) -> dict[str, Any] | None:
         """The person's view of the kept rows (`kept`'s `people`, by the person's name), `_rows_loading()`'s view
         before a first build, or None where the read derives. The rows a press holds out (`RowsKeeper.held`,
@@ -2479,7 +2503,7 @@ class Readings:
         fleet = await self.call("list")
         queue: dict[str, Any] | None = None
         with contextlib.suppress(Exception):  # an older home, a node's link down: no card holds a row
-            queue = await self.call("queue", omit=["completed.entries", "completed.titles"])
+            queue = await self.call("queue")  # whole: the find's index reads each completed line's words
         # with `watching` while a page is visible: the home hears Looking from the build (TD-3262)
         with timing.part("inbox"):
             inbox = await self.person_inbox(fleet, watching=self.watching())
@@ -2498,7 +2522,16 @@ class Readings:
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
         repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
-        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots()}
+        found = None
+        if isinstance(queue, dict):
+            mine = people[PERSON]
+            try:
+                with timing.part("find"):
+                    found = await timing.off(find_index, queue, mine["sections"], mine["later"], fleet)
+            except Exception:  # an ask then derives, and says what it meets: never a build lost to the find
+                log.warning("rows: the find's index could not be made", exc_info=True)
+        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots(), "find": found}
+        made["records"] = mail_records(fleet)
         return {**everyone, "people": people, **made}
 
     async def person_rows(
@@ -2577,6 +2610,13 @@ class Readings:
         if rows is not None:  # a read that fails leaves the forge table as it was (§4.10, TD-2428)
             rendermod.set_forges(rows)
         return roots
+
+    async def mail_records(self) -> list[dict[str, Any]]:
+        """The records a mail fold and the Focus Inbox panel draw an entry with (`mail_records`): where the rows are
+        kept, the last build's, so neither read asks `list`, every record there is (§4.5 *Page loads*, TD-3962);
+        where none is kept, `list`'s."""
+        kept = self.rows.records() if self.rows is not None and rows_mod.KEEP else None
+        return kept if kept is not None else await self.call("list")
 
     async def repo_facts(self) -> tuple[dict[str, Any], dict[str, Any]]:
         """The home's repo facts and doing log (§4.4 *Repo facts*, TD-176), each `{}` when the agent
@@ -3539,6 +3579,7 @@ def create_app() -> FastAPI:
         repo_facts=repo_facts,
         repos=rd.repos,  # the `repos` reading, once per request (TD-739)
         repo_roots=rd.repo_roots,  # its `{name: root}`, a question's asker's repo (TD-1509)
+        mail_records=rd.mail_records,  # the records a mail fold and the Focus Inbox panel draw with (TD-3962)
         with_lanes=rd.with_lanes,  # what a team with no record holds, its card's note (TD-781)
         identity_info=identity_info,
         person_states=person_states,
@@ -3556,6 +3597,8 @@ def create_app() -> FastAPI:
         inbox_rev=lambda: rd.rows.inbox_rev if rd.rows is not None else None,  # its revision now (TD-3262)
         looking=rd.looking,  # the person inbox's `watching` read, its answer set aside (TD-3262)
         mine=rd.mine,  # …and the person's view of them: the cards' mail (TD-3217)
+        found=rd.found,  # the find's index as the last build made it (TD-3942)
+        rows_down=lambda: rd.rows.down if rd.rows is not None else None,
         team_spend=rd.team_spend,  # each team card's *spend* figure (TD-832)
         failed_ops=rd.failed_ops,  # a page's failed presses, laid over the Repo page's For you rows (TD-3193)
         needs_cache=needs_cache,  # the Inbox's needs rows for the Org's *asked you* lines (TD-354)
@@ -6212,7 +6255,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return await _sent_read(sid, request)
         repos_omit(REPOS_OMIT_INBOX)
         # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
-        got, fleet, roots = await asyncio.gather(call("inbox", id=sid), call("list"), h.repo_roots())
+        got, fleet, roots = await asyncio.gather(call("inbox", id=sid), h.mail_records(), h.repo_roots())
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         records = {o.get("id"): o for o in fleet}
         origin = page_origin(request)
@@ -6229,7 +6272,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def _sent_read(sid: str, request: Request) -> dict[str, Any]:
         repos_omit(REPOS_OMIT_INBOX)
         got, mine, fleet, roots = await asyncio.gather(
-            call("inbox", id=sid, sent=True), call("inbox", id=sid), call("list"), h.repo_roots()
+            call("inbox", id=sid, sent=True), call("inbox", id=sid), h.mail_records(), h.repo_roots()
         )
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         name = lambda who: "person" if who == "person" else names.get(who, who)  # noqa: E731
@@ -6600,18 +6643,43 @@ async def card_mail(
     else:
         sections, later = await mail_reading(h, fleet, index, choices)
     with timing.step("render"):  # each attached row drawn by the Inbox's own renderer
-        by_id = {str(c.get("id")): c for c in cards if isinstance(c, dict)}
-        mail = attach(
-            sections,
-            lambda e, sec: drawn(e, sec, choices) if drawn else "",
-            later,
-            (lambda c, item, on_row: item_start(by_id[c], item, fleet, on_row) if c in by_id else {})
-            if by_id and starts
-            else None,
-            (lambda c, item: _with_you(by_id.get(c), item)) if by_id else None,
-            raw=raw,
-        )
+        row = (lambda e, sec: drawn(e, sec, choices)) if drawn else (lambda e, sec: "")
+        mail = attach_cards(sections, later, fleet, cards, row, raw=raw, starts=starts)
     return sections, mail
+
+
+def attach_cards(
+    sections: Mapping[str, Any],
+    later: Any,
+    fleet: list[dict[str, Any]],
+    cards: Any,
+    drawn: Callable[[Any, str], Any],
+    raw: bool,
+    starts: bool,
+) -> dict[str, Any]:
+    """`attach` over sections already derived, the cards of `cards` naming each item's *with you* and Start session."""
+    by_id = {str(c.get("id")): c for c in cards if isinstance(c, dict)}
+    return attach(
+        sections,
+        drawn,
+        later,
+        (lambda c, item, on_row: item_start(by_id[c], item, fleet, on_row) if c in by_id else {})
+        if by_id and starts
+        else None,
+        (lambda c, item: _with_you(by_id.get(c), item)) if by_id else None,
+        raw=raw,
+    )
+
+
+def find_index(
+    queue: Mapping[str, Any], sections: Mapping[str, Any], later: Any, fleet: list[dict[str, Any]]
+) -> cardfind.Index:
+    """What the Queue's find matches against (§4.5 screen 12 *The read*, TD-3942): the Queue's view over the `queue`
+    reading and the cards' mail read raw, and each card's and completed line's words by place. No Start session is
+    read, and no fleet names a session: the reading alone does."""
+    cards = [*(queue.get("cards") or ()), *(queue.get("completed") or ())]
+    mail = attach_cards(sections, later, fleet, cards, lambda e, sec: "", raw=True, starts=False)
+    return cardfind.index(queue_view(queue, datetime.now(UTC), mail))
 
 
 async def mail_reading(
@@ -6919,31 +6987,34 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def queue_find(q: str = "") -> JSONResponse:
         """§4.5 screen 12 *The find reads the card's page too* (TD-3760): the cards and completed lines whose page
         holds every word of `q`, each with where it says it matched, naming only what ids and titles do not pass. It
-        reads the `queue` reading and the kept rows as the page does, renders no template, and does its pass on a
-        worker thread. 503 with the host agent down, 502 from a home that serves no Queue."""
+        only matches, on a worker thread, against what the rows' build made (*The read*, TD-3942); where the process
+        keeps no rows it derives the same from the `queue` reading. 503 with the host agent down or the rows not yet
+        read, 502 from a home that serves no Queue."""
         steps, t0 = timing.begin(), time.perf_counter()
         words = " ".join(q.split())
-        try:
-            got = await call("queue")
-        except HTTPException as e:
-            return JSONResponse({"error": str(e.detail)}, status_code=503 if e.status_code == 503 else 502)
-        wait_for_queue(got)
-        repos_omit(REPOS_OMIT_INBOX)
-        fleet = await call("list")
-        with timing.step("mail"):
-            _, mail = await card_mail(
-                h,
-                fleet,
-                card_index(got),
-                None,
-                [*(got.get("cards") or ()), *(got.get("completed") or ())],
-                raw=True,
-                starts=False,  # no Start session is drawn, so none is read
-            )
-        with timing.step("views"):
-            view = queue_view(got, datetime.now(UTC), mail)  # no fleet: a session is named by the reading alone
+        if (down := h.rows_down()) is not None:
+            return JSONResponse({"error": f"host agent unreachable since {down}"}, status_code=503)
+        kept, loading = await h.found()
+        if loading:
+            return JSONResponse({"error": ROWS_LOADING_NOTE}, status_code=503)
+        if kept is None:
+            try:
+                got = await call("queue")
+            except HTTPException as e:
+                return JSONResponse({"error": str(e.detail)}, status_code=503 if e.status_code == 503 else 502)
+            wait_for_queue(got)
+            repos_omit(REPOS_OMIT_INBOX)
+            fleet = await call("list")
+            with timing.step("mail"):
+                mine = await h.mine()
+                if mine is not None:  # the kept sections, a reading with no `queue` in its build
+                    sections, later = mine["sections"], mine["later"]
+                else:
+                    sections, later = await mail_reading(h, fleet, card_index(got))
+            with timing.step("views"):
+                kept = find_index(got, sections, later, fleet)
         with timing.step("find"):
-            answer = await asyncio.to_thread(cardfind.find, view, words)
+            answer = await asyncio.to_thread(cardfind.match, kept, words)
         response = JSONResponse(answer)
         response.headers["Server-Timing"] = timing.finish(steps, "queue_find", (time.perf_counter() - t0) * 1000)
         return response
@@ -8370,11 +8441,11 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
             async def records() -> list[dict[str, Any]]:
                 with contextlib.suppress(HTTPException):
-                    return await call("list")
+                    return await h.mail_records()
                 return []
 
-            # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917)
-            got, fleet, roots = await asyncio.gather(call("inbox", id=PERSON), records(), h.repo_roots())
+            # asked at once, none waiting on another (§4.5 *Page loads*, TD-3917); the one entry drawn (TD-3962)
+            got, fleet, roots = await asyncio.gather(call("inbox", id=PERSON, only=mid), records(), h.repo_roots())
             # a row the person handed to a seat is the seat's entry, carried as `handed` (§4.10 *A look*)
             e = next((x for x in [*(got.get("entries") or ()), *(got.get("handed") or ())] if x.get("id") == mid), None)
             if e is not None:

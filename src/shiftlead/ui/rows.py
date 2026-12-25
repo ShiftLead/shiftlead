@@ -412,6 +412,11 @@ class RowsKeeper:
         self._moved = moved
         self._keep = keep
         self._blob: bytes | None = None  # the kept reading, pickled: every read is its own copy, never shared
+        # the build's find index (§4.5 screen 12 *The read*, TD-3942): outside the reading and its pickle, shared by
+        # every ask and never written
+        self._found: Any = None
+        # the build's records as a mail read draws with them (TD-3962): outside the reading, so none moves `rev`
+        self._records: list[dict[str, Any]] | None = None
         self._kept: dict[str, Any] | None = None  # …and as built, compared with the next build's
         self.counts: dict[str, Any] | None = None  # what the kept reading was made from (`made_from`)
         self.rev = 0
@@ -483,6 +488,19 @@ class RowsKeeper:
         waits for none, or for the one build it asks where it names counts or a press, and no longer."""
         if not KEEP:
             return None
+        await self._wait(at, wait, press)
+        return pickle.loads(self._blob) if self._blob is not None else None
+
+    async def found(
+        self, at: Mapping[str, Any] | None = None, wait: float | None = None, press: int = 0
+    ) -> tuple[Any, bool]:
+        """The kept build's find index, waited for as `get` waits, and whether any reading is kept: no copy is made."""
+        if not KEEP:
+            return None, False
+        await self._wait(at, wait, press)
+        return self._found, self._blob is not None
+
+    async def _wait(self, at: Mapping[str, Any] | None, wait: float | None, press: int) -> None:
         self.start()
         deadline = time.monotonic() + (WAIT if wait is None else wait)
         asked, ends = False, self._ends
@@ -498,7 +516,6 @@ class RowsKeeper:
             built = self._built
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(built.wait(), left)
-        return pickle.loads(self._blob) if self._blob is not None else None
 
     def stir(self) -> None:
         """An input moved that the keeper may not hear pushed — a press this process answered, the person's
@@ -525,6 +542,10 @@ class RowsKeeper:
     def peek(self) -> dict[str, Any] | None:
         """The kept reading as built, shared and never to be written: what a press's hold is read against."""
         return self._kept
+
+    def records(self) -> list[dict[str, Any]] | None:
+        """The last build's records (`ui.app.mail_records`), shared and never to be written; None before one."""
+        return self._records
 
     def held(self) -> Hold:
         """Every row a press holds out now."""
@@ -601,11 +622,11 @@ class RowsKeeper:
         try:
             got = await asyncio.shield(task)
             took = (time.perf_counter() - t0) * 1000
-            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work")}
+            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "find", "records")}
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts)
-            old = [self._kept, self._kept_parts]  # freed below: in the step it would hold the loop
+            old = [self._kept, self._kept_parts, self._found]  # freed below: in the step it would hold the loop
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
             task.cancel()
@@ -691,6 +712,8 @@ class RowsKeeper:
         self._kept_n, self.builds = facts["repos_n"], self.builds + 1
         timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": line["build_ms"]})
         self._kept, self._blob, self.counts = got, end.blob, facts["counts"]
+        self._found = facts.get("find")
+        self._records = facts.get("records")
         self._kept_parts, self._kept_press = end.parts, press
         # the events this reading meets are timed and dropped; one heard since the build began that it does not meet
         # has the next build run at once, and one it was begun after asks for no more (TD-3581)

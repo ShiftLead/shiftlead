@@ -38,6 +38,7 @@ from sessionorc import (
     homesweep,
     hosts,
     installread,
+    keptwork,
     link,
     logins,
     mail,
@@ -7466,15 +7467,16 @@ class TickMixin:
             return self._scratch_root()
         return seat if scratch_mod.has_reading(seat) else None
 
-    def _pressure_read(self) -> tuple[str | None, float | None]:
+    def _pressure_read(self) -> tuple[str | None, diskbook.Pool | None]:
         pool = self._pressure_pool()
-        return pool, diskbook.share_free(pool) if pool else None
+        return pool, diskbook.pool_reading(pool) if pool else None
 
     async def _pressure_pass(self, at: datetime) -> None:
         """One reading of the pool's share free, off the loop, and a reclaim where it is low (§4.6 *The pressure
         pass*, TD-2081); the records' snapshot is built here, on the loop. A detached task: a failure is logged."""
         try:
-            pool, share = await asyncio.to_thread(self._pressure_read)
+            pool, reading = await asyncio.to_thread(self._pressure_read)
+            share = None if reading is None else reading.share
             ran = False
             if pool is not None and share is not None and self._pressure_backoff.due(share, time.time()):
                 named = _scratch_named(list(self.sessions.values()), self.host, at)
@@ -7483,26 +7485,27 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
             log.exception("the pressure pass failed")
 
-    def _full_read(self) -> list[tuple[str, str, float | None]]:
-        """One full reading's `(pool, path, share free)`: first the pool the pressure pass reclaims from, then every
-        other pool told about, `shared` beside or without `seats` and `tmp` (§4.6 *A lasting record of full spells*,
-        TD-3854). In a thread."""
-        pool, share = self._pressure_read()
+    def _full_read(self) -> tuple[list[tuple[str, str, float | None]], bool]:
+        """One full reading's `(pool, path, share free)`, and whether the first pool is a disk: first the pool the
+        pressure pass reclaims from, then every other pool told about, `shared` beside or without `seats` and `tmp`
+        (§4.6 *A lasting record of full spells*, TD-3854). In a thread."""
+        pool, reading = self._pressure_read()
+        share, disk = (None, False) if reading is None else (reading.share, reading.disk)
         main = "seats" if self._seat_root() else "shared"
         readings = [(main, pool or "", share)]
         for name, path, _reclaims in self._low_pools()[0]:
             if name != main:
                 readings.append((name, path, diskbook.share_free(path)))
-        return readings
+        return readings, disk
 
     async def _full_pass(self) -> None:
         """One full reading, the spells of the pool the pressure pass reclaims from after it (§4.6 *A full pool stops
         every command*, TD-3460) and the lasting record of every watched pool's (TD-3854). A write that fails leaves
         both in memory, tried again at the next reading."""
         try:
-            (main, *others) = await asyncio.to_thread(self._full_read)
+            (main, *others), disk = await asyncio.to_thread(self._full_read)
             now = now_iso()
-            new = scratch_mod.step_full(self._full_spells, main[2], now)
+            new = scratch_mod.step_full(self._full_spells, main[2], now, disk)
             # the spell open before this reading too: one loaded from `full` that ends now is still logged
             held = scratch_mod.open_spell(self._full_spells) or scratch_mod.open_spell(new)
             readings = [(*main, held["since"] if held else None), *((*r, None) for r in others)]
@@ -7543,7 +7546,7 @@ class TickMixin:
         """One reading of each pool's *low* state, kept in `disk.json` so a restart neither ends nor repeats it; the
         walk naming the holders runs only as a pool turns low. In a thread."""
         pools, keep = self._low_pools()
-        readings = [(name, path, reclaims, diskbook.share_free(path)) for name, path, reclaims in pools]
+        readings = [(name, path, reclaims, diskbook.pool_reading(path)) for name, path, reclaims in pools]
         just = next((name for name, _path, reclaims in pools if reclaims), None) if reclaimed else None
         old = diskbook.low_state(paths.home())
         new = scratch_mod.step_low(old, readings, keep, just, scratch_mod.holders, now_iso())
@@ -7559,11 +7562,13 @@ class TickMixin:
         for name, one in diskbook.low_state(paths.home()).items():
             if name not in keep or not one.get("low"):
                 continue
-            live = diskbook.share_free(paths_of[name]) if name in paths_of else None
+            live = diskbook.pool_reading(paths_of[name]) if name in paths_of else None
+            short = one.get("free_bytes") if live is None else live.free_bytes
             out[name] = {
                 "since": one.get("since"),
-                "share_free": one.get("share_free") if live is None else live,
+                "share_free": one.get("share_free") if live is None else live.share,
                 "holders": one.get("holders") or [],
+                **({"free_bytes": short} if short is not None else {}),
             }
         return out
 
@@ -7751,6 +7756,13 @@ class TickMixin:
             self._host_rec.pop("seats_told", None)
         return True
 
+    def _work_saver(self, pressure: bool = False, dry: bool = False) -> keptwork.Saver | None:
+        """One pass's saver of ended runs' git work (§4.6, TD-3856), the default-path home's alone (`_work_scope` where
+        a test gives it): every home's agent walks the shared root, and a scratch home would take another's work with
+        it. None: a directory with git work is kept."""
+        scope = self._work_scope if self._work_scope is not None else cachesweep.default_home()
+        return keptwork.Saver(paths.home(), self.host, pressure=pressure, dry=dry) if scope else None
+
     def _reclaim(self, pool: str, start: float, named: dict[str, tuple[str, float | None]]) -> bool:
         """One reclaim, in a thread, under its own lock; its line in `disk.json`, weak passes folded. False where
         another holds the lock and none ran."""
@@ -7771,6 +7783,7 @@ class TickMixin:
                 lambda: diskbook.share_free(pool),
                 time.time(),
                 self._sweep_lock,
+                saver=self._work_saver(pressure=True),
             )
             end = diskbook.share_free(pool)
             weak = self._pressure_backoff.after(start, end, got["skipped"], time.time())
@@ -7890,6 +7903,8 @@ class TickMixin:
             out["no_memory"] = True
         else:
             out["memory"] = memory
+        if saved := keptwork.reading(paths.home()):  # §4.6 *Reading it back*, TD-3856
+            out["kept_work"] = saved
         out["left_behind"] = self._left_view()  # §4.6 *Told what finished sessions left running*, TD-2137
         out["full"] = list(self._full_spells)  # §4.6 *A full pool stops every command*, TD-3460: always carried
         if self._full_log:  # §4.6 *A lasting record of full spells*, TD-3854: the home keeps no copy
@@ -8061,6 +8076,7 @@ class TickMixin:
                     tallies["scratch"].unlisted = True
                     log.warning("scratch removal skipped: %s named no transcript roots", ", ".join(blind))
                 else:
+                    saver = self._work_saver(dry=dry)  # §4.6 *An ended run's git work is saved* (TD-3856)
                     for root in roots:
                         kept += scratch_mod.sweep(
                             root,
@@ -8073,6 +8089,7 @@ class TickMixin:
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
+                            saver=saver,
                         )
                     if croot := self._copies_root():  # §4.6 *A seat's copies lie on disk*: twins by their run's record
                         kept += scratch_mod.sweep(
@@ -8090,7 +8107,10 @@ class TickMixin:
                             dry=dry,
                             deadline=deadline,
                             size_live=True,  # `keep_alive` walks the pools alone, so a live twin is sized here
+                            saver=saver,
                         )
+                    if saver is not None:  # after every root, so the ones not tried yet go first
+                        kept += saver.flush(deadline=deadline)
                     for root in roots:  # §4.6 *A live seat's rebuildable copies*, part 3
                         kept += scratch_mod.release(
                             root, paths.home(), troots, time.time(), tallies["scratch"], dry=dry, deadline=deadline
@@ -8131,6 +8151,9 @@ class TickMixin:
                     deadline=deadline,
                     repos=lambda: list(self._repos.items()),
                     transcripts=None if blind else troots,
+                )
+                keptwork.expire(  # §4.6 *How long*: a rule of its own, which `runs_keep_days: 0` leaves on
+                    paths.home(), hosts.local_host().work_keep_days, now.timestamp(), tallies["home"], dry=dry
                 )
             except Exception:  # noqa: BLE001 — the home rule never stops the rest of the sweep
                 tallies["home"].unlisted = True
