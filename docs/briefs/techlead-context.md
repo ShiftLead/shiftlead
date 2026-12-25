@@ -82,6 +82,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   knows a tool: its hooks, its composer, its usage endpoint, its transcript.
 - **Profiles** (§4.2a): tool · account · model. One account has one usage window; a capped
   account caps every session on it.
+- **Alerts and notes** (§4.5d; designed, not built, TD-3501): the Inbox page goes; what needs the person and is on no
+  entry's card stands at the head of the Queue, and what needs nobody on a Notes page.
 - **The UI** (§4.5, `src/shiftlead/ui/`): Sessions, Focus, the Inbox (a queue — *Needs you*,
   *Steering*, *Waiting on them*, FYI; §4.10 *Nothing leaves the Inbox without an answer*; its filters are the rail and
   one entry opens as a page, §4.5 screen 6 *The rail* and *The message page*, TD-129; a message to
