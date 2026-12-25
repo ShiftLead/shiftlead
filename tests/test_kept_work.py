@@ -72,7 +72,8 @@ def root(tmp_path):
     r = tmp_path / "scr"
     r.mkdir()
     yield r
-    subprocess.run(["chmod", "-R", "u+rwX", str(r)], check=True)  # a failed test's mode 000 folder stops pytest's removal
+    # a failed test's folder of mode 000 would stop pytest removing its tree
+    subprocess.run(["chmod", "-R", "u+rwX", str(r)], check=True)
 
 
 @pytest.fixture
