@@ -516,6 +516,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     stuck_onto_handed,  # noqa: F401
     stuck_onto_holders,  # noqa: F401
     stuck_rows,
+    subject_is_lead,  # noqa: F401
     text_refs,  # noqa: F401
     unclosed_mark,  # noqa: F401
     with_standings,

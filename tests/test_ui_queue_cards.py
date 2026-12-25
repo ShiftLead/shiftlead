@@ -256,7 +256,16 @@ def _lean_rows(tmp_path, monkeypatch):
     board = board_rows(
         report(root, item(9, "pick a name. Due: 2026-09-20.", "2026-09-20", "2d overdue")), {str(root.resolve()): of}
     )
-    es = [entry("m-1", "ask", text="merge PR 9?", subject="merge PR 9?", answers=["merge it", "hold it"]), *board]
+    es = [
+        entry(
+            "m-1",
+            "ask",
+            text="merge PR 9? The checks are green.",
+            subject="merge PR 9?",
+            answers=["merge it", "hold it"],
+        ),
+        *board,
+    ]
     queue = "".join(templates.get_template("queue_mail.html").render(e=e, section="needs") for e in es)
     inbox = templates.get_template("inbox_rows.html").render(rows=es, section="needs")
     return queue, inbox

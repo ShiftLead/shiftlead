@@ -37,7 +37,7 @@ def test_the_row_draws_the_line_under_the_text_and_no_button(kind, section):
     line = html[html.index('class="st dflt notanswered"') :]
     line = line[: line.index("</div>")]
     assert "<button" not in line and "<a " not in line  # display only: the press is on the seat's own row
-    assert html.index('class="body md"') < html.index("notanswered")  # under the question's text
+    assert html.index('class="body md') < html.index("notanswered")  # under the question's text
 
 
 @pytest.mark.unit
