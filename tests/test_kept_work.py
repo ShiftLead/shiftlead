@@ -71,7 +71,8 @@ def _no_git_config(monkeypatch):
 def root(tmp_path):
     r = tmp_path / "scr"
     r.mkdir()
-    return r
+    yield r
+    subprocess.run(["chmod", "-R", "u+rwX", str(r)], check=True)  # a failed test's mode 000 folder stops pytest's removal
 
 
 @pytest.fixture
