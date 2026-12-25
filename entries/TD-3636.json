@@ -2,17 +2,18 @@
  "id": "TD-3636",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3636",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3636",
  "pr": 6981,
- "entered_at": "2026-12-25T18:59:51Z",
+ "entered_at": "2026-12-25T19:04:00Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "839eed6bd72ad8eb45e7953e582bfb165f512b78",
+   "head": "38a5db06ea853d9f300680242a30fa40257e99c0",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T18:59:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 38a5db06e. The five findings of the last round are fixed, each checked in the code and by its test. Two minor findings, neither blocking. 1. minor: a Fix it with a place alone on a part being read again (_intake_fix, src/sessionorc/agent_intake.py) leaves the sorter's marks on it, where the repo has no techlead and the part stays ready. Both effects were reproduced through the seat. (a) `fails` stays, so after one failed try the next Fix it with words ends at its first failed try, not its second. (b) The running fill still lists the part, so if the person then presses Fix it with new words before that fill answers, the old answer is taken for the new request: \"no, on a tablet\" was added, and the part came back ready reading \"the footer is wrong on a phone\", the new words read by no sorter. They stay in `added`, and the part still waits for approval, which is why this does not block. Clear `reader`, `after` and `fails` there as intake.done does, and take an answer only where the part's `reader` is still that fill's. 2. minor: find_quotes (src/sessionorc/sorting.py) normalises the whole note again for every quote, on the host agent's event loop and under the intake lock: 1.2 s for a 24 KB note with 100 quotes, measured on this machine while tests ran. Normalise each source once. Checked and sound: test_sorter_seat, test_sorting, test_builtinstore, test_identity and test_kill_guard pass at this head (218); cadence/precheck is green on it; it merges into main with no conflict; the screenshot matches its UI check lines. The live probe was not run again here.",
+   "by": "ao-shiftlead-review-td-3636",
+   "to": "protected-read",
+   "head": "38a5db06ea853d9f300680242a30fa40257e99c0",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3636",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T19:00:02Z",
+    "ended": "2026-12-25T19:04:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 609660,
+      "cache_write": 120630,
+      "input": 14,
+      "output": 9189,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2708
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 14343,
+      "cache_read": 881204,
+      "cache_write": 170016,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8233
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
+   },
+   "at": "2026-12-25T19:04:00Z"
   }
  ],
  "intent": null,
