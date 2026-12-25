@@ -9,6 +9,12 @@
   {% if teams %}<span class="meta">serviced by {% for t in teams %}<a href="/?team={{ t }}" data-team-link="{{ t }}">{{ t }}</a>{{ ', ' if not loop.last }}{% endfor %}</span>
   {% else %}<span class="meta">no team services this repo</span>{% endif %}
 </div>
+{# the repo's description (§4.5a *Repo page*, §4.9f *The accounts*, TD-3634): ✎ writes the person's own line #}
+<div class="row gap meta" id="repoabout">
+  <span class="{% if not r.about %}note{% endif %}">{{ r.about or "No description yet" }}</span>
+  <button class="btn sm ghost" type="button" data-about-edit data-own="{{ r.about_own or '' }}" title="Change the description" aria-label="Change the description">✎</button>
+  <span class="st err" data-about-err role="status"></span>
+</div>
 {# missing seams (§4.5a, TD-591, TD-1011): one line per warning of the repo's seams, display only #}
 {% if seams and seams.lines %}<div class="seams meta" id="seams">{% for parts in seams.lines %}<div class="seamline">{% for text, code in parts %}{% if code %}<code>{{ text }}</code>{% else %}{{ text }}{% endif %}{% endfor %}</div>{% endfor %}</div>{% endif %}
 </div>

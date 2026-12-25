@@ -12,6 +12,7 @@ git blob sha, which is what the record's `brief.sources` keeps and what the tick
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import subprocess
 from pathlib import Path
@@ -19,6 +20,8 @@ from typing import Any
 
 from sessionorc import paths
 from sessionorc.models import now_iso
+
+log = logging.getLogger(__name__)
 
 GIT_TIMEOUT = 10.0
 # origin's default branch as last fetched; the two usual names when `origin/HEAD` was never set
@@ -212,12 +215,14 @@ ORG_HEAD = "## The org's checkouts"
 ORG_NONE = "none registered on this host"
 
 
-def org_block(headings: Any, roots: list[str] | None = None) -> str:
+def org_block(headings: Any, roots: list[str] | None = None, defined: Any = None) -> str:
     """The Org block (§4.9b *The director seat*): every registered checkout on this host, from the repo registry
     (§5 *Repos*) — never from `projects:` — one line each, `<repo>: <path>`, named with its project heading where
-    `headings` (`{repo: heading}`, the repo by its checkout's directory name) gives one. `roots` stands in for the
-    registry where given; one that cannot be read is no checkouts, never a failed fill."""
-    from sessionorc import hosts  # read at the fill, as the registry stands then
+    `headings` (`{repo: heading}`, the repo by its checkout's directory name) gives one, and with its description and
+    teams from `repo_accounts()` (§4.9f *The accounts*, TD-3634), never its entries' titles; `defined` is `{repo:
+    [teams]}` from the definitions the start read. `roots` stands in for the registry where given; one that cannot be
+    read is no checkouts, never a failed fill, and accounts that cannot be read leave each line its name and path."""
+    from sessionorc import accounts, hosts  # read at the fill, as the registry stands then
 
     if roots is None:
         try:
@@ -225,11 +230,24 @@ def org_block(headings: Any, roots: list[str] | None = None) -> str:
         except (OSError, ValueError):
             roots = []
     named = headings if isinstance(headings, dict) else {}
+    try:
+        teams_said = defined if isinstance(defined, dict) else {}
+        told = {a["root"]: a for a in accounts.repo_accounts(roots, defined=teams_said)}
+    except Exception:  # noqa: BLE001 — a brief is filled without the accounts rather than not at all
+        log.exception("reading the accounts for the Org block failed")
+        told = {}
     lines = []
     for root in roots:
         repo = Path(root).name
         heading = named.get(repo)
-        lines.append(f"- {repo}: {root}" + (f" (project {heading})" if isinstance(heading, str) and heading else ""))
+        line = f"- {repo}: {root}" + (f" (project {heading})" if isinstance(heading, str) and heading else "")
+        account = told.get(root) or {}
+        if about := account.get("about"):
+            # a repo's words are no placeholder of this brief: a brace would be filled by a later slot
+            line += " — " + about.replace("{", "(").replace("}", ")")
+        if teams := account.get("teams"):
+            line += f" [teams: {', '.join(teams)}]"
+        lines.append(line)
     return "\n".join([ORG_HEAD, "", *(lines or [ORG_NONE])])
 
 
@@ -296,7 +314,7 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
             value, read_ = layered(spec["layers"])
             sources.extend(read_)
         elif isinstance(spec, dict) and isinstance(spec.get("checkouts"), dict):
-            value = org_block(spec["checkouts"].get("headings"))
+            value = org_block(spec["checkouts"].get("headings"), defined=spec["checkouts"].get("teams"))
         elif isinstance(spec, dict) and "own" in spec:
             value, read_ = own_file(spec["own"], spec.get("why"))
             sources.extend(read_)

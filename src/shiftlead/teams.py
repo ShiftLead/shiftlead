@@ -345,6 +345,10 @@ def director_create(org: orgmod.Org) -> dict[str, Any] | None:
     else:
         base = Path(orgmod.__file__).parent / "briefs" / "director.md"
     headings = {r: (h.title or h.name) for h in org.projects.values() for r in h.repos}
+    defined: dict[str, list[str]] = {}
+    for tname, team in org.teams.items():
+        if team.repo:
+            defined.setdefault(Path(str(team.repo)).name, []).append(tname)
     # the preferences' first two layers, filled at each fill (§4.9b *Its first read*, TD-662): the package's file, and
     # the person's own layer's `shiftlead/preferences.md`, *none written* where it is not there or no layer is set, and
     # the listing's words where the layers were not read (§4.8 *A listing that fails*); the seat carries the spec, so
@@ -353,7 +357,8 @@ def director_create(org: orgmod.Org) -> dict[str, Any] | None:
     prompt_from = {
         "base": str(base),
         "slots": {
-            "{org}": {"checkouts": {"headings": headings}},
+            # the definitions' teams; a switched team is read from the settings at each fill (§4.9f *The accounts*)
+            "{org}": {"checkouts": {"headings": headings, "teams": defined}},
             brief_mod.PREFS_SLOT: {"file": str(prefs.PACKAGE)},
             brief_mod.MY_PREFS_SLOT: mine,
         },

@@ -306,6 +306,7 @@ PERSON_ONLY = frozenset(
         "builtins_delete",
         "builtins_set",
         "repo_builtins",
+        "repo_about",
         "login_label",
         "account_label",
         "login_note",

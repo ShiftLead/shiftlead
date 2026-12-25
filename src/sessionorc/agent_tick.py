@@ -23,6 +23,7 @@ from pathlib import Path, PurePath
 from typing import Any
 
 from sessionorc import (
+    accounts,
     adapters,
     agent_common,
     branchsweep,
@@ -6862,6 +6863,9 @@ class TickMixin:
             return None
         v = self._applied(root, v)  # a press landing, laid over (§4.4 *A press is drawn as it lands*, TD-1508)
         v = {**v, "n": self._repos.n.get(root)}  # the reading's count (§4.4 *It is never behind a press*, TD-3217)
+        # the person's line over the repo's own, read now, so a press shows at once (§4.9f *The accounts*, TD-3634)
+        own = accounts.person_about(settings_mod.load(), str(v.get("name") or ""))
+        v = {**v, "about": own or str(v.get("about_repo") or ""), "about_own": own}
         if notices := (self.__dict__.get("_notices") or {}).get(root):
             v["notices"] = [dict(x) for x in notices]  # derived, never stored (§4.4b)
         marks = {
@@ -7142,6 +7146,7 @@ class TickMixin:
                     **({"seams": old["seams"]} if old.get("seams") is not None else {}),
                     **({"synopses": old["synopses"]} if old.get("synopses") is not None else {}),
                     **({"pdm_live": old["pdm_live"]} if old.get("pdm_live") is not None else {}),
+                    **({"about_repo": old["about_repo"]} if old.get("about_repo") is not None else {}),
                     "at": str(old.get("at") or stamp),
                 }
         return out
@@ -7256,6 +7261,13 @@ class TickMixin:
         if due:  # `director.merge_paths` read against this repo's own globs (§4.9b, §5, TD-1936)
             merge_bound = TickMixin._merge_bound(root)
         pdm_live = installread.pdm_live(root) if due else old.get("pdm_live")
+        about = old.get("about_repo")
+        if due or about is None:  # the repo's own line, on the reading's cadence (§4.9f *The accounts*, TD-3634)
+            try:
+                got = accounts.repo_about(root)
+                about = about if got is None else got
+            except Exception:  # noqa: BLE001 — a line that cannot be read keeps the last one
+                log.exception("reading the description of %s failed", root)
         reading = {
             "name": Path(root).name,
             "root": root,
@@ -7269,6 +7281,7 @@ class TickMixin:
             **({"merge_bound": merge_bound} if merge_bound else {}),
             # the worktrees whose `.pdm-python` names the live copy's Python (§4.7 **repos**, TD-3346)
             **({"pdm_live": pdm_live} if pdm_live is not None else {}),
+            **({"about_repo": about} if about is not None else {}),
             # what closed, and by which PR (§4.4 *Repo facts*, TD-604): the history's and the PRs' join
             "completed": ledger_mod.completed(led.get("recent"), (prs or {}).get("recent")),
             "at": at if due else str(old.get("at") or at),
