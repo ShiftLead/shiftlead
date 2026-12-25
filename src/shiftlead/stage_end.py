@@ -26,6 +26,7 @@ from typing import Any, NamedTuple, Protocol
 import yaml
 
 from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
+from sessionorc.held import REST_FILES_CAP
 from shiftlead import flow3, repoconfig, stage_question, stage_work
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
@@ -43,6 +44,7 @@ from shiftlead.stagerecord import (
 
 GIT_TIMEOUT = 30.0
 GH_TIMEOUT = 30.0
+LIST_TIMEOUT = 60.0  # the paged files list, and the fetch where that list is cut: longer reads than one call
 FILES_CAP = 100  # what `gh pr view --json files` returns at most
 NEEDS_NO_REASON = ("work-pushed", "ship")
 CHECK_WAITS_LIMIT = 3  # a live check's refused merges back to its stage, on the stage's one `refused` count
@@ -75,6 +77,24 @@ class PullRequest:
     base: str = "main"  # the branch it merges into, whose copy of the ledger a live check's blockers add to
     author: str = ""
     outside: str | None = None  # whose it is where not the org's own (`reports.outside`, §4.4, TD-3150)
+
+
+def _unlisted(number: int, limit: str, why: object) -> Refused:
+    """The one refusal where a long list of files cannot be read whole (§4.9c *A pull request's files are read
+    whole*): the limit, what failed, and who can act."""
+    said = str(why).removesuffix(": try again")
+    return Refused(
+        f"pull request #{number} changes {limit}, and they could not be listed ({said}): try again, and if it is "
+        "refused again the person merges it by hand"
+    )
+
+
+class PullState(NamedTuple):
+    """A pull request for an outcome that uses none of its files (`closed-unmerged`)."""
+
+    number: int
+    head: str
+    state: str
 
 
 def not_ours(pr: PullRequest) -> str | None:
@@ -112,6 +132,7 @@ class Facts(Protocol):
     def worktree_head(self) -> str | None: ...
     def fetched_head(self, branch: str) -> str | None: ...
     def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None: ...
+    def pull_state(self, branch: str | None, number: int | None) -> PullState | None: ...  # no files read
     def post_review(self, number: int, body: str) -> None: ...
     def text_at(self, path: str, ref: str) -> str | None: ...  # a file's text at `ref` on the forge, None if absent
     def names_at(self, path: str, ref: str) -> list[str]: ...  # the file names of a directory at `ref` on the forge
@@ -134,10 +155,10 @@ class ForgeFacts:
             raise Refused("the session's worktree could not be read: try again") from None
         return cp.stdout.strip() or None if cp.returncode == 0 else None
 
-    def _gh(self, *args: str) -> str:
+    def _gh(self, *args: str, timeout: float = GH_TIMEOUT) -> str:
         try:
             cp = subprocess.run(
-                ["gh", *args], capture_output=True, text=True, timeout=GH_TIMEOUT, cwd=self.directory, check=False
+                ["gh", *args], capture_output=True, text=True, timeout=timeout, cwd=self.directory, check=False
             )
         except (OSError, subprocess.TimeoutExpired):
             raise Refused("the forge could not be asked: try again") from None
@@ -174,8 +195,8 @@ class ForgeFacts:
                 out.setdefault(said[len("branch '") : cut], sha)
         return out
 
-    def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None:
-        fields = "number,headRefOid,headRefName,baseRefName,state,isCrossRepository,statusCheckRollup,files,author"
+    def _view(self, branch: str | None, number: int | None, fields: str) -> dict[str, Any] | None:
+        """The row of pull request `number`, or of the one open on this repo from `branch`; None where there is none."""
         if number is not None:
             rows = [json.loads(self._gh("pr", "view", str(number), "--json", fields))]
         elif branch:
@@ -183,9 +204,19 @@ class ForgeFacts:
             rows = [r for r in json.loads(listed) if not r.get("isCrossRepository")]
         else:
             return None
-        if len(rows) != 1:
+        return rows[0] if len(rows) == 1 else None
+
+    def pull_state(self, branch: str | None, number: int | None) -> PullState | None:
+        r = self._view(branch, number, "number,headRefOid,state,isCrossRepository")
+        if r is None:
             return None
-        r = rows[0]
+        return PullState(int(r["number"]), str(r.get("headRefOid") or ""), str(r.get("state") or "").upper())
+
+    def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None:
+        fields = "number,headRefOid,headRefName,baseRefName,state,isCrossRepository,statusCheckRollup,files,author"
+        r = self._view(branch, number, fields)
+        if r is None:
+            return None
         green = reports.at_done(r, [reports.PRECHECK_CONTEXT], precheck=True)["word"] == "green"
         author = r.get("author")
         author = str(author.get("login") or "") if isinstance(author, dict) else ""
@@ -204,11 +235,55 @@ class ForgeFacts:
         )
 
     def _files(self, row: dict[str, Any]) -> tuple[str, ...]:
-        """The pull request's files: the JSON field stops at 100, so a list that long is read from its diff."""
+        """The pull request's files (§4.9c *A pull request's files are read whole*). The JSON field stops at 100, so a
+        list that long is read from the REST files list, every page, and where that one is cut too, from git. Never
+        from the pull request's diff, which the forge refuses past a size."""
         files = tuple(str(f.get("path")) for f in row.get("files") or [])
         if len(files) < FILES_CAP:
             return files
-        return tuple(self._gh("pr", "diff", str(row["number"]), "--name-only").split("\n")[:-1])
+        number = int(row["number"])
+        path = f"repos/{{owner}}/{{repo}}/pulls/{number}/files?per_page=100"
+        try:
+            said = self._gh("api", path, "--paginate", "--jq", ".[].filename", timeout=LIST_TIMEOUT)
+        except Refused as e:
+            raise _unlisted(number, f"{FILES_CAP} files or more", e) from None
+        files = tuple(f for f in said.split("\n") if f)
+        if len(files) < REST_FILES_CAP:
+            return files
+        return self._files_from_git(number, str(row.get("headRefOid") or ""))
+
+    def _files_from_git(self, number: int, head: str, renames: str = "-M") -> tuple[str, ...]:
+        """The files between the merge base and the head, both fetched first; a renamed file's old name too under
+        `renames` `--no-renames`. The base's commit is read by REST: `gh pr
+        view` has no field for it (gh 2.46.0). `FETCH_HEAD` is left as it is: a review's check reads there what its
+        session fetched (`fetched_head`)."""
+        over = f"more files than the forge lists ({REST_FILES_CAP})"
+        try:
+            base = self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{number}", "--jq", ".base.sha").strip()
+        except Refused as e:
+            raise _unlisted(number, over, e) from None
+        fetch = ["fetch", "--quiet", "--no-write-fetch-head", "origin", base, head]
+        diff = ["diff", "--name-only", "-z", renames, "-l0", "--no-ext-diff", f"{base}...{head}", "--"]
+        out = ""
+        for args in (fetch, diff):
+            try:
+                cp = subprocess.run(
+                    ["git", "-C", self.directory, *args],
+                    capture_output=True,
+                    text=True,
+                    errors="surrogateescape",
+                    timeout=LIST_TIMEOUT,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as e:
+                why = type(e).__name__
+            else:
+                if cp.returncode == 0:
+                    out = cp.stdout
+                    continue
+                why = ((cp.stderr or "").strip().splitlines() or ["no reason given"])[-1][:200]
+            raise _unlisted(number, over, f"git {args[0]}: {why}")
+        return tuple(f for f in out.split("\0") if f)
 
     def _contents(self, path: str, ref: str, *, raw: bool) -> str | None:
         """The forge's contents API at `ref` (`gh api`, in this repo): None where it has no such path."""
@@ -279,6 +354,12 @@ class ForgeFacts:
     def files_of(self, number: int) -> list[str]:
         """Every file pull request `number` changes, a renamed one's old name too, or `Refused`."""
         files = held.paged_files(self.directory, number, GH_TIMEOUT)
+        if files == held.FILES_CUT:  # both names of a rename, as the forge's list gives them
+            try:
+                head = self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{number}", "--jq", ".head.sha").strip()
+            except Refused as e:
+                raise _unlisted(number, f"more files than the forge lists ({REST_FILES_CAP})", e) from None
+            return list(self._files_from_git(number, head, "--no-renames"))
         if isinstance(files, str):
             raise Refused(f"the files of pull request #{number} could not be read ({files}): try again")
         return files

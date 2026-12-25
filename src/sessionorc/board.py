@@ -1952,23 +1952,10 @@ def _ask_in_tree(
         _reset(t, want)
         raise QuestionRefused(f"{tid} already waits on {standing}: it is asked once at a time")
     day = datetime.now(UTC).date().isoformat()
-    blocked = f"{raw}, {gate}" if raw.strip() else gate
-    plan = _plan(
-        lb_ledger.plan_edit,
-        led,
-        "set",
-        tid,
-        fields={"Blocked by": blocked},
-        ask=ask,
-        context=context,
-        today=day,
-        refused=QuestionRefused,
-    )
-    out = plan.changes.get(path, text)
     declared = tuple(ledgerboard.declared(led.texts()[0])[0])
-    for name, words in (("Lifts", " | ".join(lifts)), ("Answers", " | ".join(answers))):
-        out = ledgerboard.edit_entry(out, "edit", section=name, words=words, today=day, declared_fields=declared)
-    out = ledgerboard.edit_entry(out, "note", words=mark, today=day)
+    # The shared writer of this entry, which the merge verdict recomputes (§4.9c *A move to the person*, TD-2110): it
+    # refuses any other form of decision still on the entry, as well as writing the gate, the question and the mark.
+    out = ledgerboard.ask_gate(text, person, ask, context, answers, lifts, nonce, day, declared)
     lb_ledger.gate(led, {path: out}, today=day)
     # reask 0: a question asked again soon after the last is this write's to file, never the sweep's to hold back
     swept = ledgerboard.sweep([out], [(url, root.name, b)], {}, day, today or date.today(), reask_days=0, repo=repo)
