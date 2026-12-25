@@ -2,18 +2,18 @@
  "id": "TD-3985",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3985",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3985",
  "pr": 6923,
- "entered_at": "2026-12-25T09:05:15Z",
+ "entered_at": "2026-12-25T09:12:55Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "78db2e0ed5595beea9c3cd5143ad463e2793692c",
+   "head": "823e7ce64cfa59d1ed8e311fc8a4f998cfd54161",
    "stage": "review",
    "outcome": "ship"
   },
@@ -199,6 +199,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:05:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "One minor finding; the work does what Done when asks. minor: a folder with no owner bits but some group or other bits (0o055, say), in a directory that is saved and then cannot be removed, has it saved again at every pass, a new file in kept-work each time. scratch._remove's retry sets the folder to 0700 (scratch.py, again()), _left_as records that state inside opened(), then opened() restores 0o055; _state masks only the owner bits, so the next pass reads 0755 against 0700, takes it for a change and saves anew. Seen by calling opened, _remove and _left_as in turn on a 0o055 folder with unlink refused. Design 4.6 Saved and not removed says an unchanged directory is not saved again. It needs both rare conditions and loses nothing. Recording the state after the modes are put back, or leaving a folder's permission bits out of _state, would close it. Checked at 823e7ce64: tests/test_kept_work.py and the scratch tests pass (138), ruff is clean, and 9 of the new cases fail on the old scratch.py and keptwork.py.",
+   "by": "ao-shiftlead-review-td-3985",
+   "to": "protected-read",
+   "head": "823e7ce64cfa59d1ed8e311fc8a4f998cfd54161",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3985",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:07:18Z",
+    "ended": "2026-12-25T09:12:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 419439,
+      "cache_write": 77919,
+      "input": 12,
+      "output": 8850,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8843
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 14,
+      "output": 8097,
+      "cache_read": 555393,
+      "cache_write": 92544,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0134
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:12:55Z"
   }
  ],
  "intent": null,
