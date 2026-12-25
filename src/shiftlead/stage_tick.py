@@ -280,6 +280,16 @@ def _reach(
     return dataclasses.replace(got, look=look) if look is not None else got
 
 
+def sorter_create(directory: Path) -> dict[str, Any]:
+    """The sorter's record as the home writes it (`stage_seats.sorter_create`), reached through this entry point."""
+    return stage_seats.sorter_create(directory)
+
+
+def sorter_brief() -> str:
+    """The sorter's brief (`stage_seats.sorter_brief`), read at each fill."""
+    return stage_seats.sorter_brief()
+
+
 def run(
     *,
     root: Path | str,

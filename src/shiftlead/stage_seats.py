@@ -43,7 +43,7 @@ from sessionorc import brief as brief_mod
 from sessionorc import teamstore
 from sessionorc.models import Session, is_ended
 from shiftlead import org as orgmod
-from shiftlead import prefs, repoconfig, stage_start, teamrun, teams
+from shiftlead import prefs, profiles, repoconfig, stage_start, teamrun, teams
 
 log = logging.getLogger(__name__)
 
@@ -57,6 +57,32 @@ PROMPTS = "prompts"  # the prompts seat's key, `builtinstore`'s; it runs in the 
 ORG_PLACEHOLDER = "{org}"
 COMPARED = (repoconfig.REPO_PLACEHOLDER, repoconfig.CONTEXT_PLACEHOLDER)
 REWRITTEN: dict[str, tuple[str, ...]] = {TECHLEAD: COMPARED, SWEEPER: COMPARED, PROMPTS: (ORG_PLACEHOLDER,)}
+
+
+def sorter_brief() -> str:
+    """The sorter's brief, the package's (design §4.9f *It can do nothing but propose*)."""
+    return (Path(orgmod.__file__).parent / "briefs" / "sorter.md").read_text(encoding="utf-8")
+
+
+def sorter_create(directory: Path) -> dict[str, Any]:
+    """The `create` arguments that write the sorter's record (§4.9d *A sixth, the sorter*): held, unattended and
+    supervised, on a `notes` trigger, in its own empty directory, holding no grant, no controller and no team. The
+    home writes it whether or not any team is started, and fills it (`sessionorc.agent_sorter`)."""
+    return {
+        "name": "sorter",
+        "dir": str(directory),
+        "adapter": profiles.DEFAULT_ADAPTER,
+        "profile": "",
+        "unattended": True,
+        "supervised": True,
+        "held": True,
+        "builtin": "sorter",
+        "seat": {"trigger": "notes"},
+        "prompt": sorter_brief(),
+        "capabilities": [],
+        "controllers": [],
+        "lane": [],
+    }
 
 
 def techlead_name(team: str) -> str:

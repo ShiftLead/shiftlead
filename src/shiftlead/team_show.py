@@ -394,10 +394,11 @@ def _set_home_words(
     order = list(entry.get("logins") or ())
     said = builtinstore.cannot_run(name, entry, on.rows, director=director)
     out: dict[str, dict[str, Any]] = {}
-    for key, _shown, words, _does, _for in builtinstore.SEATS:
+    for key, _shown, words, _does, _for in builtinstore.seats_of(name):
         line = next((c for c in said if c.startswith(f"{name} cannot run {words}:")), None)
         if line:
-            out[line] = cure.read(order, builtinstore.model(entry, key), on, node=False, elsewhere=elsewhere)
+            held = builtinstore.order_for(order, key)
+            out[line] = cure.read(held, builtinstore.model(entry, key), on, node=False, elsewhere=elsewhere)
     return out
 
 
@@ -472,7 +473,7 @@ def builtins_view(
     entry = every[name]
     order = list(entry["logins"])
     whys = teamstore.reasons(order, rows)
-    models = {builtinstore.model(entry, s[0]) for s in builtinstore.SEATS}
+    models = {builtinstore.model(entry, s[0]) for s in builtinstore.seats_of(name)}
     cut = teamstore.cut_over(doc)
     cures = _set_home_words(name, entry, own, has_director, elsewhere(here))
     cannot = list(cures)
@@ -480,11 +481,13 @@ def builtins_view(
     marks = (set_marks or {}).get(name)
     marks = marks if isinstance(marks, Mapping) else {}
     seats = []
-    for key, shown, words, does, acts_for in builtinstore.SEATS:
+    for key, shown, words, does, acts_for in builtinstore.seats_of(name):
         by_director = has_director and key == builtinstore.PROMPTS
         model = builtinstore.model(entry, key)
         line = next((c for c in cannot if c.startswith(f"{name} cannot run {words}:")), None)
-        on_nodes = {} if by_director else set_node_cannot_run(name, words, order, model, marks.get(key), on)
+        # the sorter is the home's alone and reads no node (§4.9f)
+        home_only = by_director or key == builtinstore.SORTER
+        on_nodes = {} if home_only else set_node_cannot_run(name, words, order, model, marks.get(key), on)
         seats.append(
             {
                 "key": key,
@@ -493,13 +496,17 @@ def builtins_view(
                 "for": acts_for,
                 "model": None if by_director else model,
                 "director": by_director,
-                "now": None if by_director else teamstore.pick(order, model, rows, unasked=key == builtinstore.PROMPTS),
+                "now": None
+                if by_director
+                else teamstore.pick(
+                    builtinstore.order_for(order, key), model, rows, unasked=key == builtinstore.PROMPTS
+                ),
                 "cannot_run": line,
                 "cure": cures.get(line) if line else None,
                 "node_cannot_run": on_nodes,
                 "node_cures": {h: cure.read(order, model, on[h], node=True, elsewhere=elsewhere(h)) for h in on_nodes},
                 "node_now": {}
-                if by_director
+                if home_only
                 else {h: n.pick(order, model, unasked=key == builtinstore.PROMPTS) for h, n in on.items()},
             }
         )
