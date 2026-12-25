@@ -2,17 +2,18 @@
  "id": "TD-3571",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3571",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3571",
  "pr": 6961,
- "entered_at": "2026-12-25T21:44:49Z",
+ "entered_at": "2026-12-25T21:47:58Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5ae8e1c72a26ca6ffb2a099b8fb3f0f3d5e36542",
+   "head": "3071d085999120826bb3054dd19ecb37defeb43f",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:44:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Six minor, none blocking, at 3071d0859. (1) 4.5a row 'What changed page' and the page line in 4.5f say a replacing press skips nothing without 4.5f's own condition (both briefs 'since the last one'): a waiting 'last 30 days' brief replaced by 'Since' is not covered by the new one. (2) The button's words: 4.5f takes the newest mark's read ('The last 7 days' only with no mark), 4.5a and TD-4034's test go by whether there was an earlier brief; marks are seeded by a first brief that never becomes whole, so the two differ. (3) TD-4034 is blocked by TD-4032 alone but its Done when draws why the director has not come, which TD-4033 supplies. (4) 6 rule 3: '(watch and groom are by words of the director's alone, beside prompt and asks)' omits brief, and the work-off close sentence after it reads as covering any director fill. (5) 4.5f 'Other changes' says 'merged commits' with no first-parent rule, so a merge-commit repo could list every branch commit; say first-parent. (6) 4.5f gives the 30-day bound's reason as the repo reading holding a month, but the gathering reads git, not that reading.",
+   "by": "ao-shiftlead-first-read-td-3571",
+   "to": "second-read",
+   "head": "3071d085999120826bb3054dd19ecb37defeb43f",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3571",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:45:37Z",
+    "ended": "2026-12-25T21:47:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 873249,
+      "cache_write": 108374,
+      "input": 20,
+      "output": 11108,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.632
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 42,
+      "output": 26554,
+      "cache_read": 1853556,
+      "cache_write": 210408,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2926
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:47:58Z"
   }
  ],
  "intent": null,
