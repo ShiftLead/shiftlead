@@ -3211,7 +3211,7 @@ class MailMixin:
         if director := self._director_to_pass_to(mine, self._addr(e.from_)):
             if asked:
                 raise RpcError(PASS_UP_TO_DIRECTOR)
-            return await self._pass_to_director(e, me.id, director, line, picks)
+            return await self._pass_to_director(e, me.id, director, line, picks, passer_repo)
         if not asked:
             raise RpcError(PASS_UP_QUESTION)
         if len(asked.encode()) > mail.TEXT_CAP:
@@ -3299,7 +3299,7 @@ class MailMixin:
             self.person_store.save(self.person_inbox)
 
     async def _pass_to_director(
-        self, e: MailEntry, by: str, director: str, line: str, picks: list[str]
+        self, e: MailEntry, by: str, director: str, line: str, picks: list[str], passer_repo: str | None
     ) -> dict[str, Any]:
         """A pass to the org's director seat (design §4.9b, TD-661): the asker's own entry in the director's
         inbox — never refused as full, since the question is already counted on the asker's side — which makes
@@ -3307,6 +3307,8 @@ class MailMixin:
         director answers it with `--source`, or passes it on to the person, its pass the last."""
         at = now_iso()
         rec = {"by": by, "text": line}
+        if passer_repo:
+            rec["repo"] = passer_repo  # as a pass to the person's (§4.10 *The text's own repo*)
         one = {"by": by, "at": at, "to": director, "recommend": rec}
         d = self._graph()[director]
         # the director's copy lands first, carrying the pass, built from the passer's own copy; only then are the

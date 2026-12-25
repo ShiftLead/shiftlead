@@ -378,14 +378,35 @@ def test_neither_find_reads_a_passers_words_by_the_askers_repo(lead, subject):
         text="About TD-3.",
         passed_up="2026-12-01T00:00:00Z",
         recommend={"by": "tl", "repo": "shiftlead", "text": "close TD-4", "question": f"{lead}\n\nSee TD-2."},
+        # as a pass stores them: the recommendation first
+        answers=["Close TD-4 — I'll archive TD-5", "Keep TD-6 — you say why in TD-7"],
     )
     e.update(repo="tools", **({"subject": subject} if subject else {}))
     text_repos([e], [], {"shiftlead": "/src/shiftlead", "tools": "/src/tools"})
-    theirs = {"shiftlead#td-001", "shiftlead#td-002", "shiftlead#td-004"}
-    wrong = {"tools#td-001", "tools#td-002", "tools#td-004"}
+    theirs = {f"shiftlead#td-00{n}" for n in (1, 2, 4, 5, 6, 7)}
+    wrong = {f"tools#td-00{n}" for n in (1, 2, 4, 5, 6, 7)}
     places = cardfind._item_places({"row": e}, "tools", False, False)
     for refs_ in (set(row_refs(e)), {ref for p in places for ref in p[3]}):
         assert theirs | {"tools#td-003"} <= refs_
         assert not wrong & refs_
     # found with a line to quote, not only as a leftover
     assert any("shiftlead#td-001" in p[3] and p[1] for p in places)
+
+
+def test_each_passers_line_reads_by_its_own_passes_repo():
+    """TD-3998: a question the techlead passed to the director and the director to the person."""
+    first = {"by": "tl", "repo": "shiftlead", "text": "close TD-4"}
+    last = {"by": "dir", "repo": "org", "text": "keep TD-5", "question": "Drop TD-1?"}
+    e = _mail(
+        "m-1",
+        kind="ask",
+        text="About TD-3.",
+        passed_up="2026-12-01T00:00:00Z",
+        recommend=last,
+        passes=[{"by": "tl", "recommend": first}, {"by": "dir", "recommend": last}],
+    )
+    e["repo"] = "tools"
+    text_repos([e], [], {n: f"/src/{n}" for n in ("shiftlead", "tools", "org")})
+    got = set(row_refs(e))
+    assert {"shiftlead#td-004", "org#td-005", "org#td-001", "tools#td-003"} <= got
+    assert not {"org#td-004", "tools#td-004", "tools#td-005"} & got

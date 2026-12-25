@@ -133,3 +133,27 @@ async def test_a_pass_to_the_person_stamps_the_passers_repo(agent, tmp_path, mon
         assert up.recommend["repo"] == "theirs" and up.repo == "askers"
         for sid in ids:
             await person.call("kill", id=sid)
+
+
+@pytest.mark.integration
+async def test_a_pass_to_the_director_stamps_the_passers_repo(agent, tmp_path, monkeypatch):
+    async def repo_of(r):
+        return "theirs" if r is not None and r.id.endswith("-tl") else "askers"
+
+    monkeypatch.setattr(agent, "_record_repo", repo_of)
+    shell = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"], "unattended": True, "team": "t"}
+    async with LocalClient() as person:
+        ids = []
+        for name in ("w", "tl", "dir"):
+            (tmp_path / name).mkdir()
+            ids.append((await person.call("create", **shell, name=name, dir=str(tmp_path / name)))["id"])
+        w, tl, director = ids
+        monkeypatch.setattr(agent, "_director_to_pass_to", lambda passer, asker: director)
+        async with LocalClient(caller=w) as wc, LocalClient(caller=tl) as tc:
+            q = (await wc.call("msg", to=tl, text="rename the flag?", kind="ask"))["entry"]["id"]
+            got = await tc.call("pass_up", id=q, recommend="Keep it — the flag stays")
+        assert got["id"] == director and got["recommend"]["repo"] == "theirs"
+        (up,) = [e for e in agent._graph()[director].inbox if e.id == q]
+        assert up.recommend["repo"] == "theirs" and up.passes[-1]["recommend"]["repo"] == "theirs"
+        for sid in ids:
+            await person.call("kill", id=sid)

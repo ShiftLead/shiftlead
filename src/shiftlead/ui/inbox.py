@@ -4148,14 +4148,14 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         if line := _s(e.get("early_line")):
             add(QUESTION, f"your answer acts {line}", _early_names(line))
 
-    def answers(raw: Any, cs: Any, rec: Any, chosen: bool) -> None:
+    def answers(raw: Any, cs: Any, rec: Any, chosen: bool, repo: str | None = None) -> None:
         raw = [a for a in (raw if isinstance(raw, list) else []) if isinstance(a, str) and a.strip()]
         cs = cs if isinstance(cs, list) and len(cs) == len(raw) else [""] * len(raw)
         own = set() if step else drawn_leads([rec] if isinstance(rec, int) else [], e.get("want"), len(raw))
         for i, (a, c) in enumerate(zip(raw, cs, strict=True)):
-            add(QUESTION, a)
+            add(QUESTION, a, repo=repo)
             if chosen and isinstance(c, str) and c.strip():
-                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c)
+                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c, repo=repo)
 
     def press(e: Mapping[str, Any]) -> None:
         o = e.get("outcome") or {}
@@ -4357,7 +4357,8 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         if e.get("want") != "answered":
             # an owed question's answers are drawn again as plain replies, with nothing beside them
             owed = e.get("owes") or e.get("outcome")
-            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True)
+            # a passed-up question's answers are the passer's, its recommendation first (§4.9b)
+            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True, theirs)
     return out
 
 
