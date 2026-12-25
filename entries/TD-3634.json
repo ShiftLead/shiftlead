@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3634",
+ "holder": null,
  "branch": "build-td-3634",
  "pr": 6960,
  "entered_at": "2026-12-25T15:12:02Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "811aed412a6f18746ff6a5de2105371b61b973df",
+   "head": "678b54bba6508a0394c867e233585f467fcf48dd",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +355,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T15:12:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Protected read, at 678b54bba. The blocking finding of my earlier read is fixed: the table rule no longer backtracks. A sweep of about 9,500 READMEs of repeated markdown tokens, 6000 characters each, took at most 0.17 s for one, and 200,000 characters of the slowest token 0.08 s. The inline tag, the list item's further paragraph and the file listed but not read are fixed too, each with a test. Read again and sound: the order of the three sources, the refusal to a session and in set_settings, the Org block (no titles, braces as parentheses), the design and its controls row, the history, and both screenshots against the UI check. Run at the head: test_accounts, test_person_only, test_director_seat_start, test_ui_repos_omit, test_builtinstore, test_ui_repo_page and test_cli_teams pass (254), ruff is clean, and it merges into today's main without conflict. I did not run page_widths.py again; no UI file changed since its line was written. Three minor findings, none blocks. 1. minor, confirmed, open from the last review: in src/sessionorc/accounts.py `readme_paragraph`, a fenced code block indented under a list item after a blank line is read inside out, so the prose after it is lost, and with a later code block in the README that block's code (\"code words\" in my run) becomes the description. Try `_FENCE` before the \"- \" rewrite, and add the case. 2. minor, confirmed, open from the last review: a README that starts with a byte order mark gives \"\\ufeff# Shop\" as its description. 3. minor, new: this repo's own line reads badly. Its README's first prose is the note on the project's names, so the Repo page and the director's brief will say \"The project is ShiftLead (shiftlead.dev), decided 2026-09-21; the command is ao. ...\" and not what it is. The code does as designed; the cure is an `about:` in .shiftlead.yml once the live copy carries this build, or the person's own line with the pencil. TD-4031, the live check, is the place to do it.",
+   "by": "ao-shiftlead-protected-read-td-3634",
+   "to": "merge",
+   "head": "678b54bba6508a0394c867e233585f467fcf48dd",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T15:12:57Z",
+    "ended": "2026-12-25T15:16:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 220162,
+      "cache_write": 85470,
+      "input": 8,
+      "output": 3962,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8071
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 9583,
+      "cache_read": 780862,
+      "cache_write": 101292,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1582
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T15:16:29Z"
   }
  ],
  "intent": null,
@@ -401,5 +454,10 @@
   }
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "678b54bba6508a0394c867e233585f467fcf48dd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
