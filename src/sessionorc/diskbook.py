@@ -443,8 +443,8 @@ def full_spells(old: dict[str, Any], answers: dict[str, Any], now: str) -> dict[
 
 
 def unfit_state(home: str | Path) -> dict[str, dict[str, Any]]:
-    """The git-work saves that did not finish (§4.6 *A save that did not fit is remembered*, TD-3856), by directory:
-    `{why, at, cut}`, an odd entry dropped."""
+    """The git-work saves that did not end in a removal (§4.6 *A save that did not fit is remembered*, TD-3856), by
+    directory: `{why, at, cut}`, with `file` and `state` where saved and not removed, an odd entry dropped."""
     got = _load(Path(home) / FILE).get("unfit")
     if not isinstance(got, dict):
         return {}

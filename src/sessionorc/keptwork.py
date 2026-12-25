@@ -54,6 +54,7 @@ IN_USE = "git work, in use"
 PROC_UNREAD = "git work, processes unreadable"
 WRITTEN = "git work, written during the save"
 FAILED = "git work, save failed"
+UNREMOVED = "could not be removed"
 
 _NETWORK = re.compile(r"(?:https?|ssh|git|git\+ssh|ssh\+git|ftps?)://(?:[^/@]*@)?(\[[^\]]*\]|[^/:]*)")
 _SCP = re.compile(r"(?:[^/@:]+@)?([^/:]{2,}|\[[^\]]*\]):(?!:)")
@@ -143,6 +144,7 @@ class _Store:
     at: Path | None = None  # the store itself, where git reads it
     tips: dict[str, str] = field(default_factory=dict)  # the refs its bundle must reach, by name
     excluded: list[str] = field(default_factory=list)  # tips its network remotes hold
+    shallow: Path | None = None  # its `shallow` file, where its history is cut: its bundle restores only beside it
 
 
 def _whole(path: Path, store: Path, deadline: float) -> list[tuple[str, Path]]:
@@ -294,6 +296,8 @@ def _read_store(n: int, kind: str, store: Path, path: Path, tmp: Path, deadline:
                 deadline,
                 store,
             )
+    cut = Path(_line([*top, "--git-path", "shallow"], deadline, store))
+    shallow = cut if cut.is_file() else None
     info = {
         "n": n,
         "path": os.path.relpath(store, path),
@@ -302,9 +306,10 @@ def _read_store(n: int, kind: str, store: Path, path: Path, tmp: Path, deadline:
         "head": head or None,
         "refs": tips,
         "needs": [],
+        "shallow": shallow is not None,
         "status": "\n".join(status),
     }
-    return _Store(n, info, None, b"", patch, files, store, tips, excluded)
+    return _Store(n, info, None, b"", patch, files, store, tips, excluded, shallow)
 
 
 def _store(n: int, kind: str, store: Path, path: Path, tmp: Path, deadline: float) -> _Store:
@@ -323,7 +328,8 @@ def _saved_whole(n: int, store: Path, path: Path, deadline: float, why: Exceptio
 def _bundled(s: _Store, earlier: list[str], path: Path, tmp: Path, deadline: float) -> _Store:
     """`s` with its bundle, which leaves out what its network remotes hold and what an earlier store's bundle holds
     (`earlier`, their tips): many clones of one repo would otherwise each carry its whole history. So a store's bundle
-    may need a lower-numbered one of the same file, never anything outside it and a network remote."""
+    may need a lower-numbered one of the same file, never anything outside it and a network remote. `earlier` holds the
+    tips of bundles that were made of an uncut history alone: a shallow store holds a commit without its parents."""
     if s.at is None or not s.tips:
         return s
     try:
@@ -407,6 +413,8 @@ def _write(part: Path, meta: dict[str, Any], stores: list[_Store], deadline: flo
                     w.path(f"{s.n}/commits.bundle", s.bundle)
                 if s.patch:
                     w.path(f"{s.n}/staged.patch", s.patch)
+                if s.bundle and s.shallow:
+                    w.path(f"{s.n}/shallow", s.shallow)
                 for name, at in s.files:
                     w.path(f"{s.n}/files/{name}", at)
         out.flush()
@@ -446,6 +454,11 @@ def _read_back(
         raise SaveFailed("a member is missing as read back")
 
 
+def _digest(entry: tuple[str, int, int, int, int]) -> int:
+    """One entry's part of a directory's state, the same in every process."""
+    return int.from_bytes(hashlib.blake2b(repr(entry).encode(), digest_size=8).digest())
+
+
 def _state(path: Path, deadline: float) -> tuple[int, int]:
     """A directory's state, to tell whether anything was written, made or removed under it between two readings."""
     n, total = 0, 0
@@ -456,11 +469,19 @@ def _state(path: Path, deadline: float) -> tuple[int, int]:
             for e in it:
                 st = e.stat(follow_symlinks=False)
                 n += 1
-                total = (total + hash((e.path, st.st_mtime_ns, st.st_size, st.st_mode, st.st_ino))) % (1 << 64)
+                total = (total + _digest((e.path, st.st_mtime_ns, st.st_size, st.st_mode, st.st_ino))) % (1 << 64)
                 if stat.S_ISDIR(st.st_mode):
                     todo.append(e.path)
     st = path.lstat()
     return n, (total + st.st_mtime_ns) % (1 << 64)
+
+
+def _left_as(path: Path, deadline: float) -> list[int] | None:
+    """`_state` as `disk.json` holds it, None where it cannot be read."""
+    try:
+        return list(_state(path, deadline))
+    except (OSError, Cut):
+        return None
 
 
 def _publish(part: Path, out: Path, stem: str) -> Path:
@@ -501,7 +522,7 @@ def save(
 
         def holding(store: tuple[str, Path]) -> bool:
             _left(deadline)
-            return scratch._store_holds(*store)
+            return scratch._store_holds(*store, merges=False)
 
         with ThreadPoolExecutor(WORK_SAVE_JOBS) as pool:
             held = [s for s, holds in zip(found, pool.map(holding, found), strict=True) if holds]
@@ -509,13 +530,12 @@ def save(
             stores = list(
                 pool.map(lambda got: _store(got[0], *got[1], path, tmp, deadline), list(enumerate(held, start=1)))
             )
-            earlier: list[list[str]] = []
-            seen: dict[str, None] = {}
-            for s in stores:
-                earlier.append(list(seen))
+        # one after another: a store leaves out only what a bundle already made holds
+        seen: dict[str, None] = {}
+        for i, s in enumerate(stores):
+            stores[i] = s = _bundled(s, list(seen), path, tmp, deadline)
+            if s.bundle and not s.shallow:
                 seen.update(dict.fromkeys(s.tips.values()))
-            pairs = zip(stores, earlier, strict=True)
-            stores = list(pool.map(lambda got: _bundled(*got, path, tmp, deadline), pairs))
         meta = {
             "record": record,
             "directory": str(path),
@@ -557,7 +577,8 @@ class _Candidate:
 class Saver:
     """One pass's saves: the scratch rule queues each directory whose only hold is git work (`add`), and `flush`
     saves and removes them, those not tried yet first, within the pass's budget. The hourly pass marks a save that did
-    not fit in `disk.json`; the pressure pass (`pressure`) marks nothing and has less time. `dry` saves and removes
+    not fit in `disk.json`; the pressure pass (`pressure`) has less time and marks only what it saved and could not
+    remove, as the hourly pass does. `dry` saves and removes
     nothing."""
 
     def __init__(self, home: str | Path, host: str, pressure: bool = False, dry: bool = False) -> None:
@@ -611,62 +632,74 @@ class Saver:
                 continue
             started = time.monotonic()
             limit = min(WORK_SAVE_S, self.budget - self.spent) if self.pressure else WORK_SAVE_S
-            why, cut = self._one(c, started + limit)
+            why, cut, left = self._one(c, started + limit, mark)
             self.spent += time.monotonic() - started
             if why is None:
                 marks.pop(str(c.path), None)
                 continue
             keep(c, why)
-            if not self.pressure and why.startswith((CUT, TOO_LARGE, FAILED)):
-                marks[str(c.path)] = {"why": why, "at": time.time(), "cut": cut}
+            # one saved and not removed is marked by either pass: unmarked, each would save it again
+            if left or (not self.pressure and why.startswith((CUT, TOO_LARGE, FAILED))):
+                marks[str(c.path)] = {"why": why, "at": time.time(), "cut": cut, **left}
         if not self.dry and marks != before:
             diskbook.set_unfit(self.home, self.host, marks)
         return kept
 
-    def _one(self, c: _Candidate, deadline: float) -> tuple[str | None, bool]:
-        """One directory's save and removal, in §4.6's order: (None, False) once it is gone, else why it stays and
-        whether a bound cut it."""
+    def _one(
+        self, c: _Candidate, deadline: float, mark: dict[str, Any] | None
+    ) -> tuple[str | None, bool, dict[str, Any]]:
+        """One directory's save and removal, in §4.6's order: (None, False, {}) once it is gone, else why it stays,
+        whether a bound cut it, and, where it is saved and could not be removed, the file and the state it was left in.
+        One marked so, its file there and nothing changed since, is only removed again."""
         held = scratch.held_paths()
         if held is None:
-            return PROC_UNREAD, False
+            return PROC_UNREAD, False, {}
         real = os.path.realpath(c.path)
         if any(p == real or p.startswith(real + os.sep) for p in held):
-            return IN_USE, False
-        try:
-            file, before = save(c.path, c.record, c.ended, self.home, deadline)
-        except Cut:
-            return CUT, True
-        except TooLarge:
-            return TOO_LARGE, True
-        except SaveFailed as e:
-            log.warning("could not save the git work of %s: %s", c.path, e)
-            return FAILED, False
-        except Exception:  # noqa: BLE001 — one directory's save never stops the others'
-            log.exception("could not save the git work of %s", c.path)
-            return FAILED, False
+            return IN_USE, False, {}
+        saved: Path | None = None
+        if mark and mark.get("why") == UNREMOVED and os.path.isfile(str(mark.get("file"))):
+            saved = Path(str(mark["file"])) if _left_as(c.path, deadline) == mark.get("state") else None
+        before: tuple[int, int] | None = None
+        if saved is None:
+            try:
+                file, before = save(c.path, c.record, c.ended, self.home, deadline)
+            except Cut:
+                return CUT, True, {}
+            except TooLarge:
+                return TOO_LARGE, True, {}
+            except SaveFailed as e:
+                log.warning("could not save the git work of %s: %s", c.path, e)
+                return FAILED, False, {}
+            except Exception:  # noqa: BLE001 — one directory's save never stops the others'
+                log.exception("could not save the git work of %s", c.path)
+                return FAILED, False, {}
+        else:
+            file = saved
         why = None
         if c.live_now(str(c.path)):
             why = "live record"
         elif any(scratch.overlaps(c.path, t) for t in c.transcripts):
             why = "transcripts"
-        elif not unchanged(c.path, before, deadline):
+        elif before is not None and not unchanged(c.path, before, deadline):
             why = WRITTEN
         if why is not None:
-            with contextlib.suppress(OSError):
-                file.unlink()
-            return why, False
+            if saved is None:  # an earlier pass's file holds what that pass may already have removed
+                with contextlib.suppress(OSError):
+                    file.unlink()
+            return why, False, {}
         mains = scratch._worktree_mains(c.path)
         size = c.tally.measure(c.path, deadline=diskbook.deadline()) if c.tally is not None else None
         try:
             scratch._remove(c.path)
         except OSError as e:  # part of it may be gone: the file stands
             log.warning("saved %s to %s but could not remove it: %s", c.path, file, e)
-            return "could not be removed", False
+            return UNREMOVED, False, {"file": str(file), "state": _left_as(c.path, deadline)}
         if c.tally is not None:
             c.tally.gone(c.path, size)
         log.info("removed scratch %s, its git work saved to %s", c.path, file)
         scratch.prune_worktrees(mains)
-        return None, False
+        return None, False, {}
 
 
 def reading(home: str | Path) -> dict[str, Any] | None:

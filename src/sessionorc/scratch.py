@@ -498,7 +498,7 @@ def _repo_root(d: Path) -> Path | None:
     return c.parent if c.name == ".git" else None
 
 
-def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Path | None) -> bool:
+def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Path | None, merges: bool = True) -> bool:
     """Whether one branch (or a detached `HEAD`, `branch` empty) holds work: not *landed* and commits only on this
     machine by §4.2's one measure, its `ahead` read against its upstream."""
     from sessionorc import gitinfo
@@ -511,14 +511,14 @@ def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Pa
         if out is None or not out.strip().isdigit():
             return True
         ahead = int(out.strip())
-    n, against = gitinfo._unpushed(d, branch or "(detached)", upstream, ahead, GIT_STEP, ref=ref)
+    n, against = gitinfo._unpushed(d, branch or "(detached)", upstream, ahead, GIT_STEP, ref=ref, merges=merges)
     return n > 0 or not against
 
 
-def _store_holds(kind: str, d: Path) -> bool:
+def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
     """Whether one store under scratch holds git work (§4.6): a clone over every local branch and its stash, a
     worktree over its own checked-out branch or detached `HEAD`; a work tree with modified or untracked files; or
-    a read that failed."""
+    a read that failed. `merges` false writes nothing in the store (`gitinfo._not_in_upstream`)."""
     from sessionorc import gitinfo
 
     root = _repo_root(d)
@@ -532,7 +532,7 @@ def _store_holds(kind: str, d: Path) -> bool:
     if kind == "worktree":
         branch = (gitinfo._git(d, "symbolic-ref", "-q", "--short", "HEAD", timeout=GIT_STEP) or "").strip()
         if not branch:
-            return _branch_holds(d, "HEAD", "", None, root)
+            return _branch_holds(d, "HEAD", "", None, root, merges)
         refs = [(branch, f"refs/heads/{branch}")]
     else:
         out = gitinfo._git(d, "for-each-ref", "--format=%(refname:short)", "refs/heads", timeout=GIT_STEP)
@@ -541,7 +541,7 @@ def _store_holds(kind: str, d: Path) -> bool:
         refs = [(b, f"refs/heads/{b}") for b in out.split()]
         head = (gitinfo._git(d, "symbolic-ref", "-q", "--short", "HEAD", timeout=GIT_STEP) or "").strip()
         has_head = gitinfo._git(d, "rev-parse", "--verify", "-q", "HEAD^{commit}", timeout=GIT_STEP) is not None
-        if not head and has_head and _branch_holds(d, "HEAD", "", None, root):
+        if not head and has_head and _branch_holds(d, "HEAD", "", None, root, merges):
             return True
         stash = gitinfo._git(d, "rev-parse", "--verify", "-q", "refs/stash", timeout=GIT_STEP)
         if stash is not None:
@@ -555,7 +555,7 @@ def _store_holds(kind: str, d: Path) -> bool:
         upstream = (up or "").strip() or None
         if upstream and gitinfo._git(d, "rev-parse", "--verify", "-q", upstream, timeout=GIT_STEP) is None:
             upstream = None  # an upstream gone: passed as none, so `<ref> --not --remotes` answers
-        if _branch_holds(d, ref, branch, upstream, root):
+        if _branch_holds(d, ref, branch, upstream, root, merges):
             return True
     return False
 

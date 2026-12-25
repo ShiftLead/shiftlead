@@ -353,6 +353,146 @@ def test_a_test_run_s_own_trees_are_neither_weighed_nor_saved(root, home, tmp_pa
     assert [s["path"] for s in meta["stores"]] == ["mine"]
 
 
+# -- what the review of #6861 found ------------------------------------------------------------------------------
+
+
+def test_a_tracking_branch_with_a_commit_of_its_own_is_saved(root, home, tmp_path):
+    """The weigh of such a branch merges it into its upstream, which writes objects: a save that wrote in the
+    store would then read *written during the save* on every pass."""
+    origin = repo(tmp_path / "origin")
+    commit(origin, "a.txt", "a\n")
+    d = made(root, home)
+    git(d, "clone", "-q", str(origin), "c")
+    c = d / "c"
+    git(c, "remote", "set-url", "origin", "https://example.invalid/r.git")
+    git(c, "checkout", "-q", "-b", "f", "origin/main")
+    mine = commit(c, "mine.txt", "mine\n")
+    age(d)
+    assert run(root, home) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    got = store(meta, "c")
+    assert show(restore(out, got, tmp_path / "back", base=origin), mine, "mine.txt") == "mine\n"
+
+
+def restore_alone(out: Path, got: dict, to: Path) -> Path:
+    """A store's commits in an empty repo, as *Reading it back* says: the lower-numbered bundles it may need, then
+    its `shallow` file where it has one, then its own bundle."""
+    to.mkdir(parents=True)
+    git(to, "init", "-q", "--bare")
+    for n in range(1, got["n"]):
+        if (earlier := out / str(n) / "commits.bundle").exists() and not (out / str(n) / "shallow").exists():
+            git(to, "fetch", "-q", str(earlier), f"refs/*:refs/earlier/{n}/*")
+    if (cut := out / str(got["n"]) / "shallow").exists():
+        shutil.copyfile(cut, to / "shallow")
+    git(to, "fetch", "-q", str(out / str(got["n"]) / "commits.bundle"), "refs/*:refs/kept/*")
+    git(to, "fsck", "--connectivity-only")
+    return to
+
+
+def _history(at: Path) -> list[str]:
+    repo(at)
+    return [commit(at, f"{i}.txt", f"{i}\n") for i in range(4)]
+
+
+def test_a_shallow_clone_restores_from_the_file_alone(root, home, tmp_path):
+    source = tmp_path / "source"
+    _history(source)
+    d = made(root, home)
+    git(d, "clone", "-q", "--depth", "1", f"file://{source}", "s")
+    mine = commit(d / "s", "mine.txt", "mine\n")
+    age(d)
+    assert run(root, home) == [] and not d.exists()
+    shutil.rmtree(source)
+    meta, out = unpack(home, tmp_path / "out")
+    back = restore_alone(out, store(meta, "s"), tmp_path / "back")
+    assert show(back, mine, "mine.txt") == "mine\n" and show(back, mine, "3.txt") == "3\n"
+
+
+@pytest.mark.parametrize("shallow", ["a-shallow", "c-shallow"])
+def test_a_shallow_clone_s_tips_are_left_out_of_no_other_bundle(shallow, root, home, tmp_path):
+    """The shallow store holds its tip without that commit's parents: before or after it, the full repo keeps
+    them all."""
+    d = made(root, home)
+    shas = _history(d / "b-full")
+    git(d, "clone", "-q", "--depth", "1", f"file://{d / 'b-full'}", shallow)
+    (d / shallow / "new.txt").write_text("n\n")
+    age(d)
+    assert run(root, home) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    back = restore_alone(out, store(meta, "b-full"), tmp_path / "back")
+    assert git(back, "rev-list", shas[-1]).split() == shas[::-1]
+    cut = store(meta, shallow)
+    if (out / str(cut["n"]) / "commits.bundle").exists():  # none where the full repo's bundle holds its tip
+        restore_alone(out, cut, tmp_path / "cut")
+
+
+@pytest.mark.parametrize("remote", ["local", "network"])
+def test_a_shallow_clone_s_own_commit_restores_on_what_it_needs(remote, root, home, tmp_path):
+    """On a full store's lower-numbered bundle, or in a clone of its network remote."""
+    d = made(root, home)
+    source = d / "b-full" if remote == "local" else tmp_path / "source"
+    _history(source)
+    git(d, "clone", "-q", "--depth", "1", f"file://{source}", "c-shallow")
+    if remote == "network":
+        git(d / "c-shallow", "remote", "set-url", "origin", "https://example.invalid/r.git")
+    mine = commit(d / "c-shallow", "mine.txt", "mine\n")
+    age(d)
+    assert run(root, home) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    got = store(meta, "c-shallow")
+    assert got["shallow"] and got["needs"]
+    if remote == "network":
+        back = restore(out, got, tmp_path / "back", base=source)
+    else:
+        back = restore_alone(out, got, tmp_path / "back")
+    assert show(back, mine, "mine.txt") == "mine\n" and show(back, mine, "3.txt") == "3\n"
+
+
+def test_a_store_saved_whole_at_its_bundle_leaves_nothing_out_of_the_others(root, home, tmp_path, monkeypatch):
+    d = made(root, home)
+    shas = _history(d / "b-full")
+    git(d, "clone", "-q", str(d / "b-full"), "a-first")
+    (d / "a-first" / "new.txt").write_text("n\n")
+    age(d)
+    real = keptwork._bundle
+
+    def broken(store, *a):
+        if store.name == "a-first":
+            raise keptwork._Unreadable("missing objects")
+        return real(store, *a)
+
+    monkeypatch.setattr(keptwork, "_bundle", broken)
+    assert run(root, home) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    assert store(meta, "a-first")["whole"]
+    back = restore_alone(out, store(meta, "b-full"), tmp_path / "back")
+    assert git(back, "rev-list", shas[-1]).split() == shas[::-1]
+
+
+@pytest.mark.parametrize("pressure", [False, True])
+def test_a_directory_saved_but_not_removed_is_not_saved_again(pressure, root, home, monkeypatch):
+    d = _dirty(root, home)
+    real = scratch._remove
+
+    def denied(*_a, **_k):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(scratch, "_remove", denied)
+    kept = [(str(d), keptwork.UNREMOVED)]
+    for _ in range(3):  # each pass reads the mark from disk.json, as a restarted host agent does
+        assert run(root, home, saver=keptwork.Saver(home, "h", pressure=pressure)) == kept
+    assert len(saved(home)) == 1 and d.exists()
+    (d / "repo" / "later.txt").write_text("later\n")
+    age(d)
+    assert run(root, home) == kept and len(saved(home)) == 2  # changed, so saved again
+    saved(home)[0].unlink()
+    saved(home)[0].unlink()
+    assert run(root, home) == kept and len(saved(home)) == 1  # its file gone, so saved again
+    monkeypatch.setattr(scratch, "_remove", real)
+    assert run(root, home) == [] and not d.exists() and len(saved(home)) == 1
+    assert diskbook.unfit_state(home) == {}
+
+
 # -- the directory stays whole ------------------------------------------------------------------------------------
 
 
