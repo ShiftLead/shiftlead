@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2110",
+ "holder": null,
  "branch": "build-td-2110",
  "pr": 6998,
  "entered_at": "2026-12-25T21:22:03Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "97b22c4401203784567dbadba7854058a2f82cc5",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "97b22c4401203784567dbadba7854058a2f82cc5",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:22:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 97b22c4401203784567dbadba7854058a2f82cc5; its precheck is green. Every Done-when line holds. tests/test_stagerecord.py passes there (77). With main's board.py put back, the three old-form cases and the ask_gate refusal case fail, so they test the change. I ran the old and the new entry writers side by side on nine Blocked by forms: an ordinary entry comes out byte-equal, the three old forms are now refused, and the one other difference in what is written is that an HTML comment on Blocked by is now kept. minor: src/sessionorc/board.py:1700 ASKED_MARK, and ASKED_RE under it, spell again the words of ledgerboard's ASK_NOTE, which ask_gate() now writes; the already-asked test (board.py:1943) and clear_question (board.py:2226) look for the home's copy, so a vendored rewording would break both. Take it from ledgerboard.ASK_NOTE. The Review stage raised the same one.",
+   "by": "ao-shiftlead-protected-read-td-2110",
+   "to": "merge",
+   "head": "97b22c4401203784567dbadba7854058a2f82cc5",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2110",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:24:00Z",
+    "ended": "2026-12-25T21:29:06Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 278602,
+      "cache_write": 76331,
+      "input": 10,
+      "output": 5078,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.768
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:29:06Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2110": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "97b22c4401203784567dbadba7854058a2f82cc5",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
