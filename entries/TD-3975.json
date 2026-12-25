@@ -2,18 +2,19 @@
  "id": "TD-3975",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3975",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3975",
  "pr": 6914,
- "entered_at": "2026-12-25T23:17:13Z",
+ "entered_at": "2026-12-25T23:20:16Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:17:13Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 162c0daff; precheck green; the four shots match the text and their figures add up (23 ahead = 11 entries + 9 other ready, 1 + 2 since). 2 minor, for the builds (TD-3987, TD-3988) to carry beside the first read's three. 1) \u00a74.5e The reading: went's commits is empty for a first run with no from, and the page's table of states has no line for it, so Went live last would draw a finished promote with an empty list, which reads as a promote that brought nothing. Say what is drawn then. 2) docs/synopses/TD-3975.md What it assumes leaves out one the design makes: that a close which touches documents alone brings nothing, by the repo's docs globs. If a repo's globs name files that change what runs, a real close leaves the count. Checked and held: pending, green, checks, promoted, last.json and completed's sha are as promote.py and ledger.py have them; the UI process already reads git in the checkout (cardpage.py); the synopsis is 35 non-blank lines in the README's shape; \u00a74.5a has a row for each new control; both builds name TD-3975 in Part of; TD-3975 stays open until Paul's own word on the layout.",
+   "by": "ao-shiftlead-second-read-td-3975",
+   "to": "fact-check",
+   "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3975",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:17:49Z",
+    "ended": "2026-12-25T23:20:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 310571,
+      "cache_write": 91518,
+      "input": 10,
+      "output": 1959,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6048
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:20:16Z"
   }
  ],
  "intent": null,
