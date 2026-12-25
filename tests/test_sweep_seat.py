@@ -66,6 +66,9 @@ def test_the_sweeper_preset_is_a_seat_whose_brief_holds_every_rule_of_what_it_ma
         "`escalate-overdue-days`",  # overdue work is ledgered
         "`ao td reserve`",
         "ALLOW_MAIN_PUSH=1 git push origin <sha>:<default>",  # the stamp-only push
+        "git push origin <sha>:<default>`",
+        "A push refused for any reason but that the default branch moved",  # the forge asks for a pull request
+        "`stranded/<date>-stamp`",
         "Never push your branch to the default branch",
         "redone on the new one",
         "a PR of its own",  # every other change
