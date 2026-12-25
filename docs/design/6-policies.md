@@ -1989,6 +1989,11 @@ is agent code and needs no grant; a session doing the same work does.
          a pull request may rest overnight as its author means, and a draft parks one for longer. The person's own
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
+     - **With several homes on one repo** (*designed, not built*, TD-2033; §4.4c *Stuck work another home has*) a
+       decided line or a pull request that another home has is not read here: one carried by a record of a team
+       another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
+       another home's to begin (TD-3958). A session here that holds one no record carries is still its actor. It is kept
+       in `stuck_open` with `asked` set, as one left to the person is.
      - **Acting.** `_stuck_pass` runs after rule 3's pass in the same tick, so `unfillable` holds this
        tick's words, and reads the repo readings (`_repos`) as the tick finds them — the detached repo pass's
        last readings, loaded from disk at a restart, stale but good — so a reading is absent only for a repo
