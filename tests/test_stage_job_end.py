@@ -6,6 +6,7 @@ person, its notice drawn from the record."""
 from __future__ import annotations
 
 import copy
+import json
 import threading
 from dataclasses import dataclass
 
@@ -73,6 +74,9 @@ class Fake:
     def pull_request(self, branch, number):
         self.asked = (branch, number)
         return self.pr
+
+    def pull_state(self, branch, number):
+        return self.pull_request(branch, number)
 
 
 def _pr(**kw) -> PullRequest:
@@ -453,6 +457,20 @@ def test_closed_unmerged_needs_a_reason_and_a_readable_pull_request():
         _end(_pr_job(), "closed-unmerged", ref="pr:41", facts=Fake(_pr(state="CLOSED")))
     with pytest.raises(Refused, match="could not be read"):
         _end(_pr_job(), "closed-unmerged", "closed it", ref="pr:41", facts=Fake(None))
+
+
+def test_closed_unmerged_ends_the_job_where_the_forge_refuses_the_diff(monkeypatch):
+    """TD-3531: it uses no file, so a closed pull request of any size ends its job."""
+    facts = stage_end.ForgeFacts("/nowhere")
+
+    def gh(*a, **_kw):
+        if a[:2] != ("pr", "view") or "files" in a[-1].split(","):
+            raise Refused("the forge did not answer (PullRequest.diff too_large): try again")
+        return json.dumps({"number": 41, "headRefOid": HEAD, "state": "CLOSED"})
+
+    monkeypatch.setattr(facts, "_gh", gh)
+    store = _pr_job()
+    assert _end(store, "closed-unmerged", "closed it", ref="pr:41", facts=facts)["went"] == "closed"
 
 
 def test_closed_unmerged_is_refused_from_a_board_answers_job():
