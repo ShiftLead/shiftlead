@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
  "entered_at": "2026-12-25T22:21:30Z",
@@ -17,13 +17,16 @@
  "moves": 11,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c4b22e308b73a83d9bea088f8e40974cc676544a",
+   "head": "7e0cb9e3f30eaac80aa2b84fe8e458a73a802be0",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -1404,9 +1407,107 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T22:21:30Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6874 at 7e0cb9e3 (design only). One finding, build-changing: a ledger gate that waits on a press can stop lifting once two homes work a repo. \u00a74.4c (Work that belongs to no team) and TD-3958 give the daily gate sweep and its event checks to the shared-work home alone. A 'host-log witnessed' check is answered from the running home's own witness log (\u00a74.4 'The home keeps a log of what it witnesses'), and a press is written only on the home where it was made (\u00a74.4 'The kinds', press). So a press on the other machine reads 'not yet' until the shared work moves there, and a 'times N' count is split between two logs. This ledger has such open gates: TD-292 (press send-to-reviewer), TD-1305 (press push-on) and TD-1004 (press host-rebuild contractmatch). Neither \u00a74.4c, its 'Not here', the builds nor the synopsis mentions the witness log. Say which: every home also answers 'host-log' gates from its own log and writes those lifts (with the builds' Done when testing a press on the home that does not do the shared work), or it is a limit named under 'Not here' and in the synopsis. precheck-fail records are less exposed, since each home reads them from the forge's statuses.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "person",
+   "head": "7e0cb9e3f30eaac80aa2b84fe8e458a73a802be0",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T22:23:20Z",
+    "ended": "2026-12-25T22:25:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1046436,
+      "cache_write": 112829,
+      "input": 24,
+      "output": 9061,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6466
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 360,
+      "output": 221977,
+      "cache_read": 19528235,
+      "cache_write": 1596921,
+      "turns": 180,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.561
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T22:25:53Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should the two-machine plan count a button press made on either machine, or just say that only the chores machine counts?",
+  "context": "Read #6874 at 7e0cb9e3 (design only). One finding, build-changing: a ledger gate that waits on a press can stop lifting once two homes work a repo. \u00a74.4c (Work that belongs to no team) and TD-3958 give the daily gate sweep and its event checks to the shared-work home alone. A 'host-log witnessed' check is answered from the running home's own witness log (\u00a74.4 'The home keeps a log of what it witnesses'), and a press is written only on the home where it was made (\u00a74.4 'The kinds', press). So a press on the other machine reads 'not yet' until the shared work moves there, and a 'times N' count is split between two logs. This ledger has such open gates: TD-292 (press send-to-reviewer), TD-1305 (press push-on) and TD-1004 (press host-rebuild contractmatch). Neither \u00a74.4c, its 'Not here', the builds nor the synopsis mentions the witness log. Say which: every home also answers 'host-log' gates from its own log and writes those lifts (with the builds' Done when testing a press on the home that does not do the shared work), or it is a limit named under 'Not here' and in the synopsis. precheck-fail records are less exposed, since each home reads them from the forge's statuses.",
+  "answers": {
+   "Say it is a limit \u2014 A designer session adds a sentence to the plan: a press counts only on the chores machine, so make it there. It is then read again.": {
+    "blocked": true
+   },
+   "Count presses on both \u2014 A designer session designs how each machine lifts the waits its own presses answer, and the builds test it. It is then read again.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Drop the work \u2014 The home archives the entry and closes the pull request, so two machines still cannot both run teams on one repo; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A plan for two machines, which reach each other only through the code host, to run ShiftLead on the same repo without doing the same work twice. Nothing is built yet.",
+   "rounds": [
+    "First read, 25 December: A machine already running a team could go unrecorded as the one doing the chores, leaving both to do them.",
+    "Fact check, 25 December: The merge check failed because the entry was still waiting on a question.",
+    "First read, 25 December: A session's pull request was invisible to the other machine until its work was handed in, so both could work it.",
+    "First read, 25 December: The plain-words summary did not say how long one machine leaves the other's work alone.",
+    "First read, 25 December: A waiting entry that needs a button press may never be released if the press is made on the machine not doing chores."
+   ],
+   "open": "Each machine keeps its own record of presses, but only the chores machine checks waiting entries. Nothing in the plan says what happens to a press made on the other machine.",
+   "links": [
+    "[Pull request #6874](https://github.com/ShiftLead/shiftlead/pull/6874)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/7e0cb9e3f30eaac80aa2b84fe8e458a73a802be0/docs/synopses/TD-2033.md)"
+   ],
+   "full": "Read #6874 at 7e0cb9e3 (design only). One finding, build-changing: a ledger gate that waits on a press can stop lifting once two homes work a repo. \u00a74.4c (Work that belongs to no team) and TD-3958 give the daily gate sweep and its event checks to the shared-work home alone. A 'host-log witnessed' check is answered from the running home's own witness log (\u00a74.4 'The home keeps a log of what it witnesses'), and a press is written only on the home where it was made (\u00a74.4 'The kinds', press). So a press on the other machine reads 'not yet' until the shared work moves there, and a 'times N' count is split between two logs. This ledger has such open gates: TD-292 (press send-to-reviewer), TD-1305 (press push-on) and TD-1004 (press host-rebuild contractmatch). Neither \u00a74.4c, its 'Not here', the builds nor the synopsis mentions the witness log. Say which: every home also answers 'host-log' gates from its own log and writes those lifts (with the builds' Done when testing a press on the home that does not do the shared work), or it is a limit named under 'Not here' and in the synopsis. precheck-fail records are less exposed, since each home reads them from the forge's statuses.",
+   "recommend": "Say it is a limit",
+   "because": "It is a small change that stops the plan promising more than it does, and only a few waiting entries depend on a press.",
+   "by": "ao-shiftlead-first-read-td-2033"
+  },
+  "at": "2026-12-25T22:25:53Z",
+  "nonce": "f6250229221f-adc633e77cb04c02",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-2033": {
