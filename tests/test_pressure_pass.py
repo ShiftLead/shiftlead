@@ -344,6 +344,7 @@ def test_the_tick_pass_reclaims_on_a_low_reading_alone(pool, monkeypatch, share,
     a.sessions, a.host = {}, "h"
     a._pressure_lock, a._sweep_lock = threading.Lock(), threading.Lock()
     a._pressure_backoff = scratch.Backoff()
+    a._work_scope = False
     asyncio.run(a._pressure_pass(datetime.now(UTC)))
     assert run.exists() is not taken
     assert (home / diskbook.FILE).exists() is taken
@@ -373,6 +374,7 @@ def test_the_tick_pass_removes_nothing_while_an_adapter_cannot_name_its_stores(p
     a.sessions, a.host = {}, "h"
     a._pressure_lock, a._sweep_lock = threading.Lock(), threading.Lock()
     a._pressure_backoff = scratch.Backoff()
+    a._work_scope = False
     asyncio.run(a._pressure_pass(datetime.now(UTC)))
     assert run.exists() is blind
 

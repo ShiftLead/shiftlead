@@ -24,6 +24,8 @@ local:
   seat_root: /aot          # unattended runs' scratch goes here instead (§4.6 Temporary space); unset: scratch_root
   copies_root: /var/tmp    # each run's twin on disk, its scratch's copies/ a link there (§4.6, TD-2626); '': off
   scratch_keep_hours: 24   # an ended record's scratch is removed this long after it ended (§4.6 The disk sweep)
+  work_keep_days: 30       # an ended run's saved git work, under the home's kept-work/, is removed this long after
+                           # it was saved; 0 keeps it for good (§4.6 An ended run's git work is saved)
   worktree_keep_days: 7    # a landed, clean, idle worktree untouched this long is removed, and a landed local
                            # branch unmoved this long is deleted (§4.6 The disk sweep)
   cache_keep_days: 14      # an agent-cadence tree no repo pins, fetched this long ago, is removed (§4.6)
@@ -72,6 +74,7 @@ DEFAULT_RUNS_KEEP_DAYS = 30
 # the disk sweep's bounds (design §4.6 *The disk sweep*, §5, TD-1945)
 DEFAULT_RUNS_KEEP_MB = 2000
 DEFAULT_SCRATCH_KEEP_HOURS = 24
+DEFAULT_WORK_KEEP_DAYS = 30  # §4.6 *An ended run's git work is saved* (TD-3856)
 DEFAULT_WORKTREE_KEEP_DAYS = 7
 DEFAULT_CACHE_KEEP_DAYS = 14
 DEFAULT_SCRATCH_ROOT = "/tmp"  # §4.6 *A session's scratch*: where each run's scratch directory is made
@@ -105,6 +108,7 @@ class Host:
     runs_keep_days: int = DEFAULT_RUNS_KEEP_DAYS
     runs_keep_mb: int = DEFAULT_RUNS_KEEP_MB  # §4.6 *The disk sweep* (TD-1945): 0 no bound
     scratch_keep_hours: int = DEFAULT_SCRATCH_KEEP_HOURS
+    work_keep_days: int = DEFAULT_WORK_KEEP_DAYS
     worktree_keep_days: int = DEFAULT_WORKTREE_KEEP_DAYS
     cache_keep_days: int = DEFAULT_CACHE_KEEP_DAYS
     # §4.6 *A session's scratch* (TD-1944): read at each create, so a test may patch the default
@@ -334,6 +338,7 @@ def _local_host() -> Host:
         seat_root=_seat_root(data.get("seat_root")),
         copies_root=_copies_root(data),
         scratch_keep_hours=_days(data.get("scratch_keep_hours"), DEFAULT_SCRATCH_KEEP_HOURS),
+        work_keep_days=_days(data.get("work_keep_days"), DEFAULT_WORK_KEEP_DAYS),
         worktree_keep_days=_days(data.get("worktree_keep_days"), DEFAULT_WORKTREE_KEEP_DAYS),
         cache_keep_days=_days(data.get("cache_keep_days"), DEFAULT_CACHE_KEEP_DAYS),
         identity=_identity(data.get("identity")),
