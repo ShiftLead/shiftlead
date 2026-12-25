@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3470",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
  "entered_at": "2026-12-25T04:04:52Z",
@@ -16,7 +16,7 @@
  },
  "moves": 13,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
+   "head": "03ecdc4b61e3abd4dbebb390e8d68895be2debf9",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1292,6 +1292,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T04:04:52Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6814 at 03ecdc4b6: nothing build-changing. Checked against main: the 29 partial classes, both TYPE_CHECKING uses with no no_type_check or pyright comment in src, pdm_build.py as the only Python outside src, tests, scripts and docs, docs/lint-types.json outside the documents-only globs, the pinned agent-cadence being older than its built type check while lint.py at agent-cadence's main behaves as the design says, the per-slice counts of None reports, and the builds' blockers. One minor finding, the same one both reads at this head raised: the synopsis leaves out that a new version of a typed package, not only of the checker, may write the record again with higher counts.",
+   "by": "ao-shiftlead-fact-check-td-3470",
+   "to": "merge",
+   "head": "03ecdc4b61e3abd4dbebb390e8d68895be2debf9",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T04:05:48Z",
+    "ended": "2026-12-25T04:07:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 292337,
+      "cache_write": 85877,
+      "input": 10,
+      "output": 3141,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4042
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 58,
+      "output": 24027,
+      "cache_read": 2527086,
+      "cache_write": 182627,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2236
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T04:07:32Z"
   }
  ],
  "intent": null,
@@ -1352,6 +1405,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "03ecdc4b61e3abd4dbebb390e8d68895be2debf9",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
