@@ -2,16 +2,17 @@
  "id": "TD-3503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3503",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3503",
  "pr": 6938,
- "entered_at": "2026-12-25T21:17:53Z",
+ "entered_at": "2026-12-25T21:21:55Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "aa1d4069fbd20b64526abe1e6bb20f5c4dfc52e0",
+   "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:17:53Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 76cc10c7: ready. Three minor points, none needing a re-read; carry them into the builds. (1) \u00a74.9g / TD-4000: a seat model equal to the package's has no 'untouched starter' rule, yet the switch-over (switchover.py:1116) and any first built-in set write (builtinstore._writable) store every seat's package model in builtins.default.models, so a first Share offers, ticked, model picks the person never made. (2) \u00a74.9c (4.9c-flows.md:2940) still says the layer's files are never written from a page; Share on the Settings page now writes shiftlead/setup/ in the layer, so the sentence needs narrowing to the role brief files. (3) The Ask/Context on TD-3503, its builds and the board item says page settings are taken by themselves and leaves out the topic reminder, which is a page setting that waits for Use here.",
+   "by": "ao-shiftlead-first-read-td-3503",
+   "to": "second-read",
+   "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:19:05Z",
+    "ended": "2026-12-25T21:21:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1808641,
+      "cache_write": 142802,
+      "input": 32,
+      "output": 14484,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8969
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 126,
+      "output": 94362,
+      "cache_read": 7784379,
+      "cache_write": 627209,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2312
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:21:55Z"
   }
  ],
  "intent": null,
