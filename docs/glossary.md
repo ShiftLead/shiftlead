@@ -457,7 +457,7 @@ not mix:
   composer, not sent). The page writes no file (design §4.9 *Add an entry to the ledger*).
   *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28*.
 - **Entries to review** — the Queue's section of what the person added and the **sorter** proposes a place for, each approved,
-  answered, fixed or dropped before any work starts (design §4.9f; *designed, not built*, TD-3639). *Not:* triage. —
+  answered, fixed or dropped before any work starts (design §4.9f; *built by TD-3639*). *Not:* triage. —
   **decided** 2026-12-21 (Paul).
 - **sorter** — the built-in seat that splits what the person added into entries and proposes where each goes. It runs with
   no tools, so it can only propose (design §4.9f *The sorting*; *Built by TD-3636*). A word for these docs and

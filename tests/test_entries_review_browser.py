@@ -124,9 +124,10 @@ with sync_playwright() as p:
                      ("login", "waiting on a login"), ("seen", "maybe done already")):
             out[k] = acts(pg, w)
         wide = []
-        for width, height, scheme, name in ((400, 800, "dark", "phone"), (1200, 900, "light", "desk")):
+        for width, height, scheme, name in ((400, 800, "dark", "phone-dark"), (400, 800, "light", "phone-light"),
+                                            (1200, 900, "dark", "desk-dark"), (1200, 900, "light", "desk-light")):
             pg.set_viewport_size({"width": width, "height": height})
-            pg.emulate_media(color_scheme=scheme)
+            pg.evaluate("s => document.documentElement.dataset.theme = s", scheme)  # the theme the page draws by
             pg.wait_for_timeout(200)
             wide.append(pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
             if shots:
@@ -221,6 +222,50 @@ with sync_playwright() as p:
         out["parts"] = [s["parts"] for s in sent if "parts" in s]
         out["lines"] = pg.locator(".qrvdone").all_inner_texts()
         out["refused"] = card(pg, "third ready one").locator(".qpnote.bad").all_inner_texts()
+    elif stage == "cancel":
+        pg.locator("[data-rv=approve-all]").click()
+        pg.locator("[data-rv=approve-no]").click()
+        # well inside the Queue's 30 s poll, which would draw it again whatever Cancel had done
+        pg.wait_for_selector("[data-rv=approve-all]", timeout=5000)
+        out["all"] = pg.locator("[data-rv=approve-all]").inner_text()
+        out["sent"] = len(sent)
+    elif stage == "late_read":
+        held = []
+        def late(route):
+            if held:
+                return route.continue_()
+            headers = {k: v for k, v in route.request.headers.items() if k != "if-none-match"}
+            held.append((route, route.fetch(headers=headers)))  # read now, and handed to the page after the answer
+        pg.route("**/queue/review*", late)
+        card(pg, "a question to drop").get_by_role("button", name="Drop it").first.click()
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        done(pg, "a question to drop").wait_for()
+        out["held_reads"] = len(held)
+        held[0][0].fulfill(response=held[0][1])
+        pg.wait_for_timeout(1500)
+        out["lines"] = done(pg, "a question to drop").count()
+        out["cards"] = card(pg, "a question to drop").count()
+    elif stage == "answers":
+        out["all"] = pg.locator("[data-rv=approve-all]").inner_text()
+        for words, label in (("goes to the other repo", "beta"), ("goes to this repo", "alpha"),
+                             ("file it as it is", "File it")):  # fmt: skip
+            card(pg, words).get_by_role("button", name=label, exact=True).click()
+        done(pg, "goes to this repo").wait_for()
+        done(pg, "file it as it is").wait_for()
+        card(pg, "goes to the other repo").locator(".qpq").wait_for(state="detached")
+        c = card(pg, "say it in words")
+        c.get_by_role("button", name="Answer…").click()
+        c.locator('[data-box=answer] textarea').fill("the list, on a phone")
+        c.locator('[data-box=answer]').get_by_role("button", name="Send").click()
+        card(pg, "say it in words").locator(".qpbusy").wait_for(timeout=10000)
+        c = card(pg, "fix it to the other repo")
+        c.get_by_role("button", name="Fix it").click()
+        c.locator('[data-f=place]').select_option("beta")
+        c.locator('[data-box=fix]').get_by_role("button", name="Send").click()
+        pg.wait_for_function("document.querySelector('[data-rv=approve-all]').textContent === 'Approve all 2'")
+        out["by_answer"] = acts(pg, "goes to the other repo")
+        out["by_fix"] = acts(pg, "fix it to the other repo")
+        out["approves"] = json.loads(pg.locator("[data-rv=approve-all]").get_attribute("data-parts"))
     elif stage == "sorted":
         # a press on a note sorted meanwhile says so and redraws
         card(pg, "waiting on a login").get_by_role("button", name="Drop it").click()
@@ -294,7 +339,7 @@ async def test_the_section_is_drawn_and_fits_a_phone(served, browser_python):
     assert got["failed"][0] == ["Sort again", True, False]
     assert got["login"][0] == ["Sort again", False, True] and not any(a[1] for a in got["login"])
     assert [a[0] for a in got["seen"]][:2] == ["Yes, drop it", "No, it is new"]
-    assert got["overflow"] == [0, 0]
+    assert got["overflow"] == [0, 0, 0, 0]
     assert got["grouped"] == 0  # the find does not read it, and a card is no mate in a move
 
 
@@ -345,6 +390,61 @@ async def test_approve_all_sends_what_was_drawn_and_leaves_a_refused_one_with_it
     assert got["parts"] == [["n-00000001.1", "n-00000001.2", "n-00000001.3"]]
     assert [ln.split(" ")[0] for ln in got["lines"]] == ["Sent", "Sent"]
     assert got["refused"] == ["Not handed over: nobody to take it just now."]
+    assert len(_asks(agent, seat)) == 2
+
+
+async def test_a_read_that_began_before_an_answer_was_written_does_not_take_its_line(served, browser_python):
+    url, _ = served
+    _seed()
+    assert await _drive(browser_python, url, "late_read") == {"held_reads": 1, "lines": 1, "cards": 0}
+
+
+async def test_cancel_on_approve_all_puts_the_button_back_and_sends_nothing(served, browser_python):
+    url, _ = served
+    _seed()
+    assert await _drive(browser_python, url, "cancel") == {"all": "Approve all 3", "sent": 0}
+    assert _part("n-00000001.1")["state"] == "ready"
+
+
+async def test_each_answer_kind_does_its_effect_and_a_repo_with_no_techlead_is_never_approved(
+    served, agent, browser_python
+):
+    url, seat = served
+    _write(
+        1,
+        [
+            {"words": "first ready one", "state": "ready", "place": "alpha"},
+            {"words": "second ready one", "state": "ready", "place": "alpha"},
+            {"words": "fix it to the other repo", "state": "ready", "place": "alpha"},
+        ],
+    )
+
+    def asked(words: str, label: str, kind: str, to: str = "", place: str = "alpha") -> dict:
+        answers = [{"label": label, "kind": kind, "place": to}]
+        return {"words": words, "state": "clarify", "place": place, "question": "Which?", "answers": answers}
+
+    _write(
+        2,
+        [
+            asked("goes to the other repo", "beta", "place", "beta", place=""),
+            asked("goes to this repo", "alpha", "place", "alpha", place=""),
+            asked("file it as it is", "File it", "as_is"),
+            asked("say it in words", "Answer…", "words"),
+        ],
+    )
+    got = await _drive(browser_python, url, "answers")
+    assert got["all"] == "Approve all 3"
+    for acts in (got["by_answer"], got["by_fix"]):
+        assert acts[0] == ["Start session", True, False] and "Approve" not in [a[0] for a in acts]
+    assert got["approves"] == ["n-00000001.1", "n-00000001.2"]
+    moved = [_part(p) for p in ("n-00000002.1", "n-00000001.3")]
+    assert [(p["place"], p["state"]) for p in moved] == [("beta", "ready")] * 2
+    there = _part("n-00000002.2")
+    assert (there["place"], there["state"]) == ("alpha", "sent")
+    as_is = _part("n-00000002.3")
+    assert (as_is["state"], as_is["still_open"]) == ("sent", "Which?")
+    said = _part("n-00000002.4")
+    assert (said["state"], said["added"]) == ("rereading", ["the list, on a phone"])
     assert len(_asks(agent, seat)) == 2
 
 

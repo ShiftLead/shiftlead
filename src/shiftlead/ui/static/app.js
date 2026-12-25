@@ -9479,7 +9479,7 @@
   AO.review = function (root) {
     const nothing = { read: () => {}, refresh: () => {} };
     if (!root) return nothing;
-    let tag = root.dataset.etag || "", reading = false, again = null;
+    let tag = root.dataset.etag || "", reading = false, again = null, reads = 0;  // `reads`: each one numbered
     const whys = {};  // part → why **Approve all** could not send it
     const earlierAsked = () => new URLSearchParams(location.search).has("earlier");
     const cardOf = (part) => root.querySelector(`.qcard[data-card="${CSS.escape(`intake:${part}`)}"]`);
@@ -9498,10 +9498,11 @@
       });
     }
     // the new reading put in, what the person holds and what is done kept in its place
-    function merge(html, clear) {
+    function merge(html, clear, nth) {
       const holder = document.createElement("div");
       holder.innerHTML = html;
       const active = document.activeElement, old = $("#qreviewsec", root), kept = [];
+      let stale = false;
       let next = $("#qreviewsec", holder);
       if (old && !clear) {
         $$(".qrvgroup", old).forEach((g) => {
@@ -9511,7 +9512,12 @@
             const there = next && next.querySelector(`[data-card="${CSS.escape(key)}"]`);
             // one the reading no longer holds and that could not be sent has nothing left to say it on: said once
             if (!there && !n.dataset.done && !sending(n) && n.querySelector(".qhold")) AO.reviewForget(key, true);
-            else if (n.dataset.done ? !there : holds(n)) kept.push({ n, key, group: g.dataset.rvgroup, after });
+            else if (n.dataset.done) {
+              // a read that began before the part was done may still hold its card: the line stands over it
+              const older = !!there && nth <= Number(n.dataset.reads);
+              if (older) stale = true;
+              if (!there || older) kept.push({ n, key, group: g.dataset.rvgroup, after });
+            } else if (holds(n)) kept.push({ n, key, group: g.dataset.rvgroup, after });
             after = key;
           });
         });
@@ -9539,7 +9545,7 @@
         if (f && open) f.open = true;
       }
       // a card kept as it was is not what this reading says: the next read draws it whatever its digest
-      if (kept.some((k) => !k.n.dataset.done)) tag = "";
+      if (stale || kept.some((k) => !k.n.dataset.done)) tag = "";
       root.replaceChildren(...holder.childNodes);
       paintWhys();
       if (active && active !== document.activeElement && root.contains(active)) active.focus({ preventScroll: true });
@@ -9547,13 +9553,14 @@
     async function read(how = {}) {
       if (reading) { again = { clear: !!(how.clear || (again && again.clear)) }; return; }
       reading = true;
+      const nth = ++reads;
       try {
         const res = await fetch(`/queue/review${earlierAsked() ? "?earlier=1" : ""}`,
           { cache: "no-store", headers: tag && !how.clear ? { "If-None-Match": tag } : {} });
         if (res.ok) {
           const html = await res.text();
           tag = res.headers.get("ETag") || "";
-          merge(html, how.clear);
+          merge(html, how.clear, nth);
         }
       } catch (e) { /* the next poll tries again; the lists' bar says the page is not live */ } finally {
         reading = false;
@@ -9565,7 +9572,7 @@
       const card = cardOf(part);
       if (!card) return;
       const line = document.createElement("div");
-      line.className = "qrvdone"; line.dataset.done = card.dataset.card;
+      line.className = "qrvdone"; line.dataset.done = card.dataset.card; line.dataset.reads = reads;
       const s = document.createElement("span"), t = document.createElement("b");
       s.textContent = said; t.textContent = card.querySelector(".qptitle").textContent;
       line.append(s, " ", t);
@@ -9645,8 +9652,8 @@
       } else if (rv === "approve-no") {
         b.closest(".qrvall").removeAttribute("data-asking");
         b.closest(".qrvall").textContent = "";
-        read({ clear: false });
-        tag = "";
+        tag = "";  // before the read, which sends the digest as it starts: the same one answers 304 and draws nothing
+        read({});
       } else if (rv === "approve-yes") {
         const all = b.closest(".qrvall"), parts = JSON.parse(b.dataset.parts);
         all.removeAttribute("data-asking");
