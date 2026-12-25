@@ -649,3 +649,26 @@ async def test_a_withdrawn_look_leaves_its_handed_entry_owing(agent, tmp_path):
         assert mine.closed_reason == "withdrawn" and mine.snoozed_for == h.id
         for sid in (builder, seat):
             await person.call("kill", id=sid)
+
+
+@pytest.mark.integration
+async def test_a_read_of_one_entry_answers_that_entry_alone(agent, tmp_path):
+    """`inbox {only}` (§4.5 *Page loads*, TD-3962): a mail fold's read, from `entries` or `handed`."""
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        sid = (
+            await person.call(
+                "create", name="w", dir=str(tmp_path), adapter="agentshell", argv=["bash", "--norc", "--noprofile"]
+            )
+        )["id"]
+        async with LocalClient(caller=sid) as w:
+            first = (await w.call("msg", to=PERSON, kind="ask", text="one?"))["entry"]["id"]
+            await w.call("msg", to=PERSON, kind="note", text="two")
+        handed = _handed(to=sid)
+        agent.sessions[sid].inbox.append(handed)
+        got = await person.call("inbox", id=PERSON, only=first)
+        assert [e["id"] for e in got["entries"]] == [first] and got["handed"] == []
+        assert "trail" not in got
+        got = await person.call("inbox", id=PERSON, only=handed.id)
+        assert got["entries"] == [] and [e["id"] for e in got["handed"]] == [handed.id]
+        assert len((await person.call("inbox", id=PERSON))["entries"]) == 2
