@@ -1069,6 +1069,7 @@ class HostAgent(
         self._disk_book = diskbook.Book()  # the sweep's sizes, in memory: a restart reads *partial* (TD-1945)
         self._disk_result: dict[str, Any] | None = None  # the last pass's result (§4.6 *The sweep's reading*)
         self._worktree_scope: bool | None = None
+        self._work_scope: bool | None = None  # the same for saving ended runs' git work (§4.6, TD-3856)
         self._sweep_loop: asyncio.AbstractEventLoop | None = None
         self._sweep_lock = threading.Lock()  # one pass, or a dry run, at a time (§4.6 *The disk sweep*, TD-1945)
         # the pressure pass (§4.6, TD-2081): its own lock and task; the first reading a `PRESSURE_EVERY` after start
