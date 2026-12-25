@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +16,7 @@ from conftest import park_ticks
 from test_room_on_a_host import SHELL, _plenty, _repo
 
 from sessionorc import diskbook, notify, roomwait, scratch
-from sessionorc.client import LocalClient
+from sessionorc.client import AgentError, LocalClient
 from shiftlead import cli
 
 GB = 1024**3
@@ -118,7 +119,7 @@ def disk(agent, tmp_path, monkeypatch):
     """The agent's pool on a stubbed 158 GB disk, its free GB set through `level`."""
     root = tmp_path / "p"
     root.mkdir()
-    level = {"free": 100.0, "fs": "ext4"}
+    level = {"free": 100.0, "fs": "ext4", "inodes": 900}
     monkeypatch.setattr(type(agent), "_scratch_root", staticmethod(lambda: str(root)))
     monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: ""))
     monkeypatch.setattr(diskbook, "fs_type", lambda *_a: level["fs"])
@@ -129,7 +130,7 @@ def disk(agent, tmp_path, monkeypatch):
             "path": str(p),
             "bytes_free": int(level["free"] * GB),
             "bytes_total": 158 * GB,
-            "inodes_free": 900,
+            "inodes_free": level["inodes"],
             "inodes_total": 1000,
         },
     )
@@ -139,13 +140,25 @@ def disk(agent, tmp_path, monkeypatch):
 @pytest.mark.integration
 async def test_a_low_disk_is_told_in_gigabytes(agent, disk):
     disk["free"] = 4.8
+    (Path(agent._scratch_root()) / "f").write_bytes(b"x")  # something to hold the pool
     await asyncio.to_thread(agent._low_step, True)
     await agent._disk_low_pass()
     entry = await asyncio.to_thread(agent._disk_here)
     assert entry["pressure"]["shared"]["free_bytes"] == int(4.8 * GB)
     spell = agent._host_rec["disk_low"][f"{agent.host}:shared"]
+    assert [(h["name"], "bytes" in h) for h in spell["holders"]] == [("f", True)], "walked by size"
     assert f"{agent.host} temporary space low (shared): 4.8 GB free" in notify.disk_low_text(spell)
     assert any("4.8 GB free" in line for line in cli.disk_lines({agent.host: entry}))
+
+
+@pytest.mark.integration
+async def test_a_disk_short_of_files_names_its_holders_by_files(agent, disk):
+    disk["inodes"] = 120
+    (Path(agent._scratch_root()) / "f").write_bytes(b"x")
+    await asyncio.to_thread(agent._low_step, True)
+    await agent._disk_low_pass()
+    spell = agent._host_rec["disk_low"][f"{agent.host}:shared"]
+    assert [(h["name"], "inodes" in h) for h in spell["holders"]] == [("f", True)] and "free_bytes" not in spell
 
 
 @pytest.mark.integration
@@ -161,8 +174,15 @@ async def test_a_full_spell_speaks_of_its_pool(agent, disk, tmp_path, monkeypatc
     _plenty(monkeypatch)
     disk.update(fs=fs, free=free)
     await agent._full_pass()
+    repo = _repo(tmp_path)
     async with LocalClient() as person:
-        got = await person.call("create", name="mine", dir=str(_repo(tmp_path)), **SHELL)
+        with pytest.raises(AgentError) as refused:  # a start that waits for room
+            await person.call("create", name="w", dir=str(repo), worktree="w", wait_for_room=True, **SHELL)
+        got = await person.call("create", name="mine", dir=str(repo), **SHELL)
+    words = f"{agent.host}'s temporary disk is full: {said}"
+    assert str(refused.value).startswith(f"no-room: {words} ")
+    assert refused.value.data["room"].get("free_bytes") == (int(free * GB) if fs == "ext4" else None)
+    assert f"disk full, {said}" in roomwait.why_text(refused.value.data["room"])
     room = got["room"]
     assert roomwait.room_words(room) == f"{agent.host}'s temporary disk is full: {said}"  # `ao new` and the form
     wait = {"room": room, "repos": {"r": {"refs": {"TD-1": {}}}}}

@@ -2,7 +2,7 @@
 
 The `host` record's `room_waits`, by host::
 
-    {<host>: {"since": iso, "last": iso, "room": {host, why, live, cap, share_free},
+    {<host>: {"since": iso, "last": iso, "room": {host, why, live, cap, share_free, free_bytes?},
               "repos": {<repo>: {"returned": iso, "refs": {<ref>: {"scope": str, "held": iso, "kept"?: iso}}}}}}
 
 `since` is the first refusal of the spell, `last` the latest, `room` the latest refusal's reading. Each repo keeps
@@ -228,8 +228,9 @@ def due(wait: Mapping[str, Any], now: datetime) -> bool:
 
 
 def room_words(room: Mapping[str, Any] | None) -> str:
-    """The person's own start over the host's limit (§4.7 `ao new`): *kmaster is full: 31 live of 30*, or *kmaster
-    is short of memory: 14% free*; empty where the host had room."""
+    """The person's own start over the host's limit (§4.7 `ao new`): *kmaster is full: 31 live of 30*, *kmaster is
+    short of memory: 14% free*, or *kmaster's temporary disk is full: 3% free* (*1.4 GB free* where a disk is short of
+    bytes); empty where the host had room."""
     room = room or {}
     host = room.get("host") or "the host"
     if room.get("why") == "full":

@@ -528,7 +528,8 @@ def _node_took(call: Any, team: str, got: StageLaunch) -> None:
 class NoRoom(Exception):  # noqa: N818 — a start held, not a failure: the name the design gives it
     """A start held for want of room on its host (§4.9 *Room on a host*, TD-2512): its create refused it as `no-room`,
     or an earlier start of the same pass was refused on that host (`room_out`). `room` is the refusal's
-    `{host, why, live, cap, share_free}`."""
+    `{host, why, live, cap, share_free}`, with `free_bytes` where a
+    full disk is short of bytes."""
 
     def __init__(self, room: Mapping[str, Any]):
         self.room = dict(room)
