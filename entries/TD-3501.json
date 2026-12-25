@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3501",
+ "holder": null,
  "branch": "design-td-3501",
  "pr": 6824,
  "entered_at": "2026-12-25T20:37:42Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "46bedd4c8f97927df20c76cec50f6fb9e117fcc6",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "46bedd4c8f97927df20c76cec50f6fb9e117fcc6",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T20:37:42Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ready at 46bedd4c8: six minor findings, none blocking. Carry into the builds: (1) docs/history/TD-3501.md has only a \u00a74.5d heading, though \u00a74.10's retention rule changes too; TD-3903 should add the \u00a74.10 line. (2) \u00a74.5d's opening says each other changed control names its build in its \u00a74.5a row, but the 'every page: keys' row and 'Settings page: You: board items shown' do not; TD-3904 rewrites both. (3) TD-3903: Put on the board on a merged question row dismisses the question's id alone (agent_inbox._board_add_one), so the result's note returns; take both. (4) TD-3903: Dismiss of a question whose blocked outcome was replaced should also take the outcome.was.by note. (5) TD-3902: ao inbox --counts also prints FYI, overdue and answered (cli.py _counts_line); \u00a74.5d gives only the need-you part, so say whether the rest stays. (6) TD-3902: the team badge on a message page goes to /inbox?team= (static/app.js AO.inboxEntry); \u00a74.5d 'The links move with the rows' leaves it out, so an alert's message page would lead to a page without the row until TD-3904; point it at /queue?team=.",
+   "by": "ao-shiftlead-fact-check-td-3501",
+   "to": "merge",
+   "head": "46bedd4c8f97927df20c76cec50f6fb9e117fcc6",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3501",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T20:38:13Z",
+    "ended": "2026-12-25T20:41:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1956216,
+      "cache_write": 149449,
+      "input": 34,
+      "output": 10754,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.901
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T20:41:42Z"
   }
  ],
  "intent": null,
@@ -607,6 +653,10 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "46bedd4c8f97927df20c76cec50f6fb9e117fcc6",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
