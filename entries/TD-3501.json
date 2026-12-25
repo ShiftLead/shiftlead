@@ -2,16 +2,17 @@
  "id": "TD-3501",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3501",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3501",
  "pr": 6824,
- "entered_at": "2026-12-25T20:24:59Z",
+ "entered_at": "2026-12-25T20:32:14Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "998d49e3ec375bb54b70a61e0da22dac76c0289f",
+   "head": "46bedd4c8f97927df20c76cec50f6fb9e117fcc6",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T20:24:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready, read at 46bedd4c8. Three minor findings, to carry into the builds: (1) TD-3903: Put on the board on the merged question-and-outcome row dismisses the question id alone (agent_inbox._board_add_one), and \u00a74.5d says only Dismiss and Dismiss all take the note with it, so the result comes back alone; it should take both. (2) TD-3903: a blocked outcome later replaced by done or dropped keeps its own note (outcome.was.by), hidden under the question today; Dismiss of \"the question and its note\" leaves it to come back as a stale row; take that note too. (3) TD-3902: \u00a74.7 still gives the line `ao inbox --counts` prints as n need you (inbox n \u00b7 queue n) \u00b7 FYI n \u00b7 overdue n \u00b7 answered n, with no designed-not-built pointer, and \u00a74.5d gives only the new need-you part, not whether FYI, overdue and answered stay.",
+   "by": "ao-shiftlead-first-read-td-3501",
+   "to": "second-read",
+   "head": "46bedd4c8f97927df20c76cec50f6fb9e117fcc6",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3501",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T20:27:23Z",
+    "ended": "2026-12-25T20:32:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 4047590,
+      "cache_write": 194160,
+      "input": 54,
+      "output": 23617,
+      "turns": 27,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4177
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 154,
+      "output": 86966,
+      "cache_read": 11996794,
+      "cache_write": 804015,
+      "turns": 77,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2857
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T20:32:14Z"
   }
  ],
  "intent": null,
