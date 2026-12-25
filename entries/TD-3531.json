@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3531",
+ "holder": null,
  "branch": "build-td-3531",
  "pr": 6993,
  "entered_at": "2026-12-25T21:15:59Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "9525c4b5d5bb64cd5124f164881d22094c49f9d0",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9525c4b5d5bb64cd5124f164881d22094c49f9d0",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:15:59Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9525c4b5d5bb64cd5124f164881d22094c49f9d0. 1. minor (the last review's, confirmed and still open): src/sessionorc/reports.py _held_flags, _ready_flags and _sync_flag skip a pull request whose list is cut without noting its head, so an open one of 3000 rows or more is read again at every repo reading, taking one of the five reads a pass (HELD_READS), oldest first. held.paged_files also asks without per_page=100, so each of those reads is about 100 pages, not 30. Note the head as read and cut, and ask for 100 a page; a later entry will do. Checked in the protected files (src/sessionorc): a cut list reads as a failed read for every caller of paged_files and director_merge.pr_files; ao pr held raises, files_at gives None so an only-when stage keeps its review, and the director's merge gets no file list to judge on. Run at this head: the 6 changed test files pass (429 tests); cadence/precheck is green. Read for real: pull_state and pull_request on #6481 (all 6516 files, 17 s), pull_request by branch on #6993 (20 files), paged_files on #6481 says the list is cut, read_pr on agent-cadence#485 gives 2308 names with diff null and diff_refused.",
+   "by": "ao-shiftlead-protected-read-td-3531",
+   "to": "merge",
+   "head": "9525c4b5d5bb64cd5124f164881d22094c49f9d0",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:17:15Z",
+    "ended": "2026-12-25T21:20:48Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 232054,
+      "cache_write": 80089,
+      "input": 8,
+      "output": 3519,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7575
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:20:48Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-3531": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9525c4b5d5bb64cd5124f164881d22094c49f9d0",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
