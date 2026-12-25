@@ -265,6 +265,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     page_origin,  # noqa: F401
     part_etag,
     passed_question,  # noqa: F401
+    passed_repo,  # noqa: F401
     paths_ctx,  # noqa: F401
     promote_reading,  # noqa: F401
     read_answer,  # noqa: F401

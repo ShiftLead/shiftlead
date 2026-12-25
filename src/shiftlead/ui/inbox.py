@@ -77,6 +77,7 @@ from .common import (
     host_name,
     not_answered,
     passed_question,
+    passed_repo,
     routed_around,
     said_text,
     short_date,
@@ -4089,7 +4090,13 @@ def row_refs(e: Mapping[str, Any], section: str = "") -> list[str]:
         sources += [e.get("id"), e.get("title")]
     elif kind != "board":  # any other row: the text it draws
         sources += [e.get(k) for k in ("title", "text", "how", "subject", "find")]
+    theirs: list[Any] = []
+    if not kind and (q := passed_question(e)):
+        # the passer's question is read by the passer's repo (§4.10 *The text's own repo*, TD-3998)
+        theirs = list(rendermod.paragraph_break(q) or (q,))
+        sources = [src for src in sources if src not in theirs]
     found = [ref for src in sources for ref in text_refs(src, repo)]
+    found += [ref for src in theirs for ref in text_refs(src, passed_repo(e) or "")]
     found += row_pr_refs(e, repo)
     if not kind and findrule.is_message(mid := _s(e.get("id")).lower()):
         found.append(mid)

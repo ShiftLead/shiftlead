@@ -1297,6 +1297,12 @@ class Registry:
             self._read[root] = None if led is None else (ids_in(led), _archived(arch))
         return self._read[root]
 
+    def holds(self, root: Path) -> set[str] | None:
+        """Every id the checkout at `root` holds, open or archived, as this class reads it; None where its ledger
+        cannot be read."""
+        got = self._repo(root)
+        return None if got is None else got[0] | set(got[1])
+
     def __call__(self, item: str) -> tuple[str, str] | dict[str, Any]:
         m = lb.XREPO_ITEM_RE.match(item)
         if m is None:

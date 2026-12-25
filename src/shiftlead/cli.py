@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dt_time
@@ -5745,6 +5745,82 @@ def _warn_message_ids(*texts: str | None) -> None:
         print(f"the person cannot open {found}: say what the message was", file=sys.stderr)
 
 
+def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
+    """One line for each bare reference in `texts`, a text of `repo`, that looks to be another repo's (design §4.10
+    *`ao msg` says where a bare reference looks to be another repo's*, TD-3998): the words before it name one, or it
+    is a `TD-n` that `repo` holds in neither ledger nor archive and another registered repo does."""
+    from shiftlead.ui.render import bare_refs
+
+    found = [r for t in texts for r in bare_refs(t)]
+    if not found:
+        return []
+    roots = [pathlib.Path(r) for r in hosts.local_host().repos()]
+    names = {r.name.lower(): r for r in roots}
+    own = names.get(repo.lower())
+    if own is None:
+        return []
+    registry = ledger_mod.Registry([str(r) for r in roots])
+    held: set[str] | None = None
+    lines: dict[str, str] = {}
+    for form, before in found:
+        named = next(
+            (
+                r
+                for n, r in names.items()
+                if r != own and re.search(rf"(?<![\w-]){re.escape(n)}(?:['’]s)? $", before, re.I)
+            ),
+            None,
+        )
+        if named is not None:
+            lines.setdefault(form, f"{form} links to {own.name}: write {named.name}#{form.lstrip('#')}")
+            continue
+        if not entryid.has_prefix(form):
+            continue
+        if held is None:
+            here = registry.holds(own)
+            if here is None:
+                raise AgentError(f"{own.name}'s ledger cannot be read")
+            held = here | _checkout_ids(own)
+        if form in held:
+            continue
+        theirs = [r.name for r in roots if r != own and form in (registry.holds(r) or set())]
+        if theirs:
+            write = " or ".join(f"{n}#{form}" for n in theirs)
+            lines.setdefault(form, f"{form} is no entry of {own.name}: write {write}")
+    return list(lines.values())
+
+
+def _checkout_ids(own: pathlib.Path) -> set[str]:
+    """The ids the sender's own checkout holds where it stands in a checkout of `own` (a worktree of it among
+    them): an entry filed on its branch is at no origin yet."""
+    got = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    lines = got.stdout.splitlines()
+    if got.returncode != 0 or len(lines) != 2 or pathlib.Path(lines[0]).parent.resolve() != own.resolve():
+        return set()
+    tree = pathlib.Path(lines[1])
+    rel = ledger_mod.ledger_path(tree)
+    _at, led, arch, _faults = ledger_mod.read_pair(rel, ledger_mod.fs_io(tree))
+    return ledger_mod.ids_in(led) | ledger_mod.ids_in(arch)
+
+
+def _warn_foreign_refs(repo: str | None, *texts: str | None) -> None:
+    """Prints `foreign_refs`' lines once the send has gone; a read that fails is said, never passed as clean."""
+    if not repo:
+        return
+    try:
+        lines = foreign_refs(repo, [t for t in texts if t])
+    except Exception as e:  # noqa: BLE001 — the send has gone: whatever the read raises is said, never raised
+        print(f"bare references were not checked: {e}", file=sys.stderr)
+        return
+    for line in lines:
+        print(line, file=sys.stderr)
+
+
 def _addressee(name: str) -> str:
     """An `ao msg` addressee resolved as `resolve` does, its *no session named* refusal pointing at
     the team and repo address (design §4.10 *A team or a repo as the address*, TD-1000)."""
@@ -5862,6 +5938,8 @@ def cmd_msg(args: argparse.Namespace) -> int:
             print(warn, file=sys.stderr)
     if "person" in (got.get("delivered") or ()) or args.source:  # a reply with no addressee lands there too
         _warn_message_ids(text, args.subject, *(args.answer or ()), args.default)
+    if "entry" in got:
+        _warn_foreign_refs(got["entry"].get("repo"), text, args.subject, *(args.answer or ()), args.default)
     for warn in got.get("warnings") or []:  # the home's own, said and never refused (§4.10)
         print(warn, file=sys.stderr)
 
@@ -6126,6 +6204,7 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
         print(warn, file=sys.stderr)
     if (got.get("id") or "person") == "person":  # it went to the person
         _warn_message_ids(args.question, args.recommend, *(args.answer or ()))
+    _warn_foreign_refs((got.get("recommend") or {}).get("repo"), args.question, args.recommend, *(args.answer or ()))
 
     def prose() -> None:
         if got.get("repeat"):  # design §4.10 *A move outside a send saves the side the mail lands on first* (TD-2688)

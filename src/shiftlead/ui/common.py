@@ -303,12 +303,22 @@ templates.env.globals["go_now"] = go_now
 
 def text_repos(entries: Collection[Any], fleet: Collection[Any], roots: Mapping[str, str] | None) -> None:
     """Each mail entry's `text_repo` (§4.10 *The text's own repo*, TD-2428): the repo its bare refs are read by,
-    `queue.asker_repos`' (`mail_repo`'s order), "" for one it leaves out, never None. The one place the UI stamps it."""
+    `queue.asker_repos`' (`mail_repo`'s order), "" for one it leaves out, never None. The one place the UI stamps it.
+    A question passed up with the passer's question also gets `passer_repo`, the repo that question is read by
+    (TD-3998): `recommend.repo`, else the passer's record's."""
     entries = list(entries)
     got = queue_mod.asker_repos(entries, fleet, roots)
     for e in entries:
         if isinstance(e, dict):
             e["text_repo"] = got.get(str(e.get("id") or ""), "")
+    passed = [e for e in entries if isinstance(e, dict) and passed_question(e)]
+    if passed:
+        asked = [
+            {"id": e.get("id"), "repo": e["recommend"].get("repo"), "from": e["recommend"].get("by")} for e in passed
+        ]
+        theirs = queue_mod.asker_repos(asked, fleet, roots)
+        for e in passed:
+            e["passer_repo"] = theirs.get(str(e.get("id") or ""), "")
 
 
 def _repo_of(repo: Any) -> str | None:
@@ -351,6 +361,12 @@ def passed_question(e: Any) -> str:
     TD-1845): `recommend.question`, which TD-1846's pass-up stores; "" on any other entry, and on a pass made
     before it, which is drawn as before. `mail.passed_question` on a mapping."""
     return mail.passed_question(e) if isinstance(e, Mapping) else ""
+
+
+def passed_repo(e: Any) -> str | None:
+    """The repo the passer's question of `e` is read by (§4.10 *The text's own repo*, TD-3998): its `passer_repo`,
+    as `text_repos` stamps it; its `text_repo` where nothing stamped one."""
+    return _repo_of(e.get("passer_repo", e.get("text_repo")))
 
 
 def _recommends_html(e: Mapping[str, Any]) -> str:
@@ -415,8 +431,14 @@ def card_shape(e: Any, origin: Any = None, card: bool = True, repo: Any = None) 
     if q := passed_question(e):
         lead, qrest = rendermod.paragraph_break(q) or (q, "")
         default = e.get("default") if card and e.get("kind") == "steer" else None
-        ctx = r(qrest) + _recommends_html(e) + _from_asker_html(e, t, o, default, repo)
-        return {"one": True, "sentence": Markup(r(lead)), "context": Markup(ctx)}
+        # the passer's words by the passer's repo, the asker's under them by the asker's (TD-3998)
+        theirs = passed_repo(e) if repo is not None else None
+
+        def p(part: str) -> str:
+            return rendermod.render(part, o, repo=theirs) if part.strip() else ""
+
+        ctx = p(qrest) + _recommends_html(e) + _from_asker_html(e, t, o, default, repo)
+        return {"one": True, "sentence": Markup(p(lead)), "context": Markup(ctx)}
     if e.get("routed") and not e.get("passed_up"):
         return {"one": False, "sentence": Markup(""), "context": Markup(_from_asker_html(e, t, o, repo=repo))}
     if not rendermod.one_sentence(t):
@@ -427,6 +449,7 @@ def card_shape(e: Any, origin: Any = None, card: bool = True, repo: Any = None) 
 
 templates.env.globals["card_shape"] = card_shape
 templates.env.globals["passed_question"] = passed_question
+templates.env.globals["passed_repo"] = passed_repo
 
 
 def card_whole(mode: Any, e: Any) -> bool:
