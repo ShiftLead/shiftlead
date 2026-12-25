@@ -2,22 +2,29 @@
  "id": "TD-4065",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4065",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4065",
  "pr": 7007,
- "entered_at": "2026-12-25T22:59:58Z",
+ "entered_at": "2026-12-25T23:03:50Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "6b849a6bf3ee9d6f6d55a0386282be0fecc3408b",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T22:59:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6b849a6bf. The main claims hold: in a scratch Ledgerboard 4 ledger, person_pr_verdict() passes a stage-shaped question with its In full: bullet and refuses it (person-bytes) once the home's mark is added. 1. build-changing: the mark's place is wrong for a question written again. \u00a74.4b says it comes \"right after the line that adds the gate\", and TD-4103 says it is dated \"as the gate added line before it\". A question rewritten on a standing gate (after Not clear, \u00a74.9c) logs `asked again: decision (p)` and no `gate added` line (_write_gate; run on the vendored 4.1). A verdict built to TD-4103's words could require `gate added`, and every rewritten question would then take review. Its fixtures and TD-4104's test only ask fresh questions, so neither would catch it. Say \"after the gate added or asked again line\" in \u00a74.4b and TD-4103, and add a rewritten marked question to TD-4103's fixtures and TD-4104's test. 2. minor: \u00a74.4b says a card folds In full: apart \"as it does an item's (\u00a74.5 screen 12 An item's shape)\". That section describes the fold for a board line only, and gives a ledger entry's item its Ask, Answers, Why and Fix; \u00a74.5a \"Inbox row: ledger entry\" likewise draws Why and Fix, not the Context. TD-3596's Done when tests that the entry holds In full:, not that a card draws the Context or the fold. Say in \u00a74.5 and that row what a moved repo's question card draws, or test it in TD-3595 or TD-3596.",
+   "by": "ao-shiftlead-first-read-td-4065",
+   "to": "design",
+   "head": "6b849a6bf3ee9d6f6d55a0386282be0fecc3408b",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4065",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:01:03Z",
+    "ended": "2026-12-25T23:03:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1562908,
+      "cache_write": 144635,
+      "input": 30,
+      "output": 15870,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8936
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:03:50Z"
   }
  ],
  "intent": null,
