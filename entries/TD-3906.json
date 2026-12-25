@@ -2,22 +2,29 @@
  "id": "TD-3906",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3906",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3906",
  "pr": 6909,
- "entered_at": "2026-12-25T06:22:00Z",
+ "entered_at": "2026-12-25T06:24:10Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "48b54a204b0c30f63b7f7e331309a778cf08e8f0",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T06:22:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 48b54a204. build-changing: \u00a74.4 \"A move between cards of one key\" breaks its own rule \"no two cards but the moved one change order\" when one repo PR fails. Case: X, Y (repo a) and Z (repo b) share key 0le, in that order; M is moved just after X. The flush gives M<Y<Z new keys; a lands, b fails. The reading is X, Z(0le), M, Y. The retry (\"derives again from the cards as they then are\") puts M after X, finds Z on the same key, and gives room to M and Z only, below Y. Result X, M, Z, Y: Y and Z stay swapped for good (checked with rank.order and ledgerboard midpoint). A move naming only next=Y also leaves Z above Y. Say how a retry keeps the order, e.g. the kept intent keeps every key the first flush computed, or a repo landing order that cannot reorder. Then make TD-3982 Done when check the order of every other card after the retry, not only that the retry lands it, and match the synopsis line \"nothing else changes order\".",
+   "by": "ao-shiftlead-first-read-td-3906",
+   "to": "design",
+   "head": "48b54a204b0c30f63b7f7e331309a778cf08e8f0",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3906",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T06:22:12Z",
+    "ended": "2026-12-25T06:24:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 196362,
+      "cache_write": 72471,
+      "input": 8,
+      "output": 4454,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3541
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T06:24:10Z"
   }
  ],
  "intent": null,
