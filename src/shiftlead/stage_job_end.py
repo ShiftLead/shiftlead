@@ -304,9 +304,10 @@ def _close_unmerged(
     own = record.get("pr")
     if record.get("kind") == stage_job.CARRY:
         numbers = [int(x["pr"]) for x in record.get("carries") or []] + ([int(own)] if own else [])
-        # one it opened and never ended with is on no record: the worktree's branch names it
-        if not own and (branch := facts.branch()) and (found := facts.pull_request(branch, None)) is not None:
-            numbers.append(found.number)
+        # one it opened and never ended with is on no record: the branch it was told to name, or the worktree's, has it
+        for branch in () if own else (f"carry-pr-{record.get('object')}", facts.branch()):
+            if branch and (found := facts.pull_request(branch, None)) is not None:
+                numbers.append(found.number)
     else:
         numbers = [int(own or str(record.get("object")))]
     for number in numbers:

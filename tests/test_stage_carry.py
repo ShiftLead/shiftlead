@@ -232,6 +232,9 @@ def test_closed_unmerged_needs_every_pull_request_closed_its_own_included():
     for record, states in ((carry(pr=7), {5: "CLOSED", 7: "OPEN"}), (carry(), {5: "CLOSED", 7: "OPEN"})):
         with pytest.raises(Refused, match="#7 is still open"):
             end(record, "closed-unmerged", Pulls(states))
+    # one opened on the branch it was told to name is found from any worktree branch
+    with pytest.raises(Refused, match="#7 is still open"):
+        end(carry(), "closed-unmerged", Pulls({5: "CLOSED", 7: "OPEN"}, on=None))
 
 
 def test_the_trigger_never_takes_the_jobs_own_pull_request():
