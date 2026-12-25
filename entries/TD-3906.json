@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3906",
+ "holder": null,
  "branch": "design-td-3906",
  "pr": 6909,
  "entered_at": "2026-12-25T07:41:23Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T07:41:23Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6909 at 4a79c277: ready, no new findings. Checked against the code: the drop on two equal keys, ao rank's and the Queue page's handling of a refusal, the subject lengths (26 four-digit ids make 256 characters), the 0le and 0le| pair having no key between them, and a clean merge with origin/main. The minor findings of the first and second reads still stand and go to the builds (TD-3982, TD-3983).",
+   "by": "ao-shiftlead-fact-check-td-3906",
+   "to": "merge",
+   "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3906",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T07:43:42Z",
+    "ended": "2026-12-25T07:45:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 489185,
+      "cache_write": 100298,
+      "input": 14,
+      "output": 9671,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5468
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T07:45:56Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3906": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
