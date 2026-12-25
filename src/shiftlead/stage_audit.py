@@ -289,6 +289,13 @@ def same_measure(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bo
     return bool(a) and bool(b) and all(a.get(k) == b.get(k) for k in keys)  # type: ignore[union-attr]
 
 
+def read_its_range(run: Mapping[str, Any]) -> bool:
+    """Whether the record's run ended in `READ`. Such a record holds no stop, though one ended by a copy older than
+    #6794's build still keeps its `PERSON_KEYS` (TD-3968)."""
+    ended = run.get("ended")
+    return isinstance(ended, Mapping) and ended.get("outcome") in READ
+
+
 def person_fields(run: Mapping[str, Any], reason: str, at: str) -> dict[str, Any]:
     """What an `other` of `reason` keeps on the record for its notice (§4.4b, TD-3040, TD-3599): a repeat of the same
     reason counts itself in `repeats` and keeps `person_since` and a Dismiss; another reason starts over, shown."""
@@ -303,7 +310,7 @@ def started(
 ) -> dict[str, Any]:
     """The run record a start writes: a fresh run, its clock and count from now and `base`, reading from `read_from`
     (§4.9c *The run reads from `read_from` to its base*, TD-3037). The last run's `handed` pull requests are carried, as
-    they still hold their ranges."""
+    they still hold their ranges. A `prior` whose run ended in `READ` holds no stop, whatever fields it kept."""
     out: dict[str, Any] = {"started_at": _stamp(now), "holder": holder, "base": base, "offers": 1, "ended": None}
     if read_from:
         out["read_from"] = read_from
@@ -311,7 +318,7 @@ def started(
         out["handed"] = list(prior["handed"])
     if prior and prior.get(FILING_MERGE):  # a filing the gate still holds is the gate's until it ends (TD-3038)
         out.update({k: prior[k] for k in ("filing", "filing_head", FILING_MERGE) if k in prior})
-    if prior and prior.get("person_reason"):  # its notice stands until a run ends another way (§4.4b)
+    if prior and prior.get("person_reason") and not read_its_range(prior):  # an unread stop stands (§4.4b)
         out.update({k: prior[k] for k in PERSON_KEYS if k in prior})
     return out
 
