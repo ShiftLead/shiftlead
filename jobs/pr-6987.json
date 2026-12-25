@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "lift/TD-4041/live",
  "pr": 6987,
- "entered_at": "2026-12-25T18:26:25Z",
+ "entered_at": "2026-12-25T18:27:30Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "33090b46780c718edd8e4884f9170398a6fa8a92",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "33090b46780c718edd8e4884f9170398a6fa8a92",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "33090b46780c718edd8e4884f9170398a6fa8a92",
    "at": "2026-12-25T18:26:25Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "33090b46780c718edd8e4884f9170398a6fa8a92",
+   "at": "2026-12-25T18:27:30Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "33090b46780c718edd8e4884f9170398a6fa8a92",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
