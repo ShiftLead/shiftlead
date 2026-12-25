@@ -2,17 +2,17 @@
  "id": "TD-3541",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3541",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3541",
  "pr": 6951,
- "entered_at": "2026-12-25T11:48:17Z",
+ "entered_at": "2026-12-25T12:14:56Z",
  "counts": {
-  "design:work-pushed": 2,
+  "design:work-pushed": 3,
   "first-read:changes-wanted": 2
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -205,6 +205,66 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T11:48:17Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3541",
+   "to": "first-read",
+   "head": "a5f2090ca391e6faffcad0884665ead24f38406a",
+   "run": {
+    "session": "ao-shiftlead-design-td-3541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T11:59:18Z",
+    "ended": "2026-12-25T12:14:56Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 4007,
+      "cache_write": 15747,
+      "input": 4,
+      "output": 2214,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0043
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 903598,
+      "cache_write": 88375,
+      "input": 22,
+      "output": 13138,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1505
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 72,
+      "output": 41252,
+      "cache_read": 4001470,
+      "cache_write": 273582,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8143
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:14:56Z"
   }
  ],
  "intent": null,
