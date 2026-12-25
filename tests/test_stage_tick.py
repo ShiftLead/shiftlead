@@ -12,8 +12,9 @@ import pytest
 from sessionorc import paths
 from shiftlead import flow3, stage_end, stage_merge, stage_pass, stage_size, stage_tick
 from shiftlead.stage_fetch import flow_doc_of
+from shiftlead.stage_pass import RepoPass
 from shiftlead.stage_tick import Kept, flow_now, run
-from shiftlead.stagerecord import StageStore, flow_version
+from shiftlead.stagerecord import StageStore, flow_version, new_record
 
 README = "# Ledger\n\nLedgerboard: 2\n"
 ENTRY = "## TD-7: Entry 7\n\n**Priority:** Low\n**Owner:** grinder\n**Kind:** build\n**Status:** Open\n\n**Why:** x.\n"
@@ -148,6 +149,39 @@ def test_a_pass_with_nothing_to_do_asks_origin_for_the_state_branch_once(
     got = a_pass(root, Kept(), **orders)
     assert got is not None and got.unread == ()
     assert len(asked) == 1
+
+
+@pytest.mark.integration
+def test_a_pass_returns_what_has_begun_from_the_records_as_its_sweeps_left_them(
+    root: Path, quiet: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """§4.4 *Work already begun is counted apart* (TD-3530): `taken` is read once every sweep is done, so a record a
+    sweep of this pass opens is marked on it and one it closes is not, and a pull request the offer waits on is."""
+    kept = Kept()
+    a_pass(root, kept)  # stores the team's flow
+    store = StageStore(root)
+
+    def put(tid: str, **over: Any) -> None:
+        record = {**new_record(tid, "build", "build", team="t"), **over}
+        store.put_entry(record, "test")
+
+    put("TD-2", holder="s1")
+
+    def repo_pass(*_a: Any, which: str, **_k: Any) -> RepoPass:
+        if which == "new":  # the last of the teams' sweeps: one record opens and one closes
+            put("TD-1", waits="merging")
+            put("TD-2", closed_at="2026-12-01T00:00:00Z")
+        return RepoPass()
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_pass", repo_pass)
+    head = {"head": "a" * 40, "filing": False, "filing_head": "a" * 40}
+    draft = {"number": 7, "branch": "td-7-work", "state": "open", "draft": True, **head}
+    got = a_pass(root, kept, prs={"open": [draft], "recent": []})
+    assert got is not None and got.taken is not None
+    assert {tid: (m["by"], m["why"]) for tid, m in got.taken.items()} == {
+        "TD-1": ("stage", "at Build, merging"),
+        "TD-7": ("pr", "#7 is a draft"),
+    }
 
 
 @pytest.mark.integration

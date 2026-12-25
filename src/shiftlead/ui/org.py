@@ -65,12 +65,13 @@ PRIORITY_BARS = (("high", "High"), ("medium", "Medium"), ("low", "Low"))
 
 class _KindBars:
     """`ledger.KIND_LABELS` as the legend and the rollup draw it: after the cut-over without *no lane*, which nothing is
-    marked then (§4.4 *An entry no lane takes is marked*, §4.9e, TD-2604). Read on each draw, so the marker's
-    write is drawn at the next render; the constant stays whole for its importers."""
+    marked then (§4.4 *An entry no lane takes is marked*, §4.9e, TD-2604), and before it without *under way*, which
+    nothing is marked before then (*Work already begun is counted apart*). Read on each draw, so the marker's write is
+    drawn at the next render; the constant stays whole for its importers."""
 
     def __iter__(self):
-        off = teamstore.first_shape_off()
-        return iter([b for b in ledger.KIND_LABELS if not (off and b[0] == ledger.NO_LANE_KIND)])
+        out = ledger.NO_LANE_KIND if teamstore.first_shape_off() else ledger.UNDER_WAY_KIND
+        return iter([b for b in ledger.KIND_LABELS if b[0] != out])
 
 
 templates.env.globals["kind_bars"] = _KindBars()  # the legend under the bar names them in its order
@@ -263,6 +264,25 @@ def held_titles(led: Mapping[str, Any]) -> dict[str, str]:
     return out
 
 
+UNDER_WAY_SHOWN = 10  # the ids the *under way* segment's hover names (§4.5a *team card: Repo facet*)
+
+
+def under_way_title(led: Mapping[str, Any]) -> str:
+    """The *under way* segment's hover (§4.5a *team card: Repo facet*, TD-3530): each entry counted so with its
+    `why`, in ledger order, ten at most — *3 under way: TD-312 at Review, a session on it · TD-320 #331 is a draft ·
+    TD-344 claimed by fix-login*; '' with none."""
+    got = [
+        f"{e.get('id')} {c['why']}".rstrip()
+        for e in led.get("entries") or ()
+        if isinstance(e, dict) and not e.get("work_order") and not e.get("no_lane")
+        if (c := ledger.classify(e))["counts"] == ledger.UNDER_WAY_KIND
+    ]
+    if not got:
+        return ""
+    more = f" · … and {len(got) - UNDER_WAY_SHOWN} more" if len(got) > UNDER_WAY_SHOWN else ""
+    return f"{len(got)} under way: " + " · ".join(got[:UNDER_WAY_SHOWN]) + more
+
+
 def no_lane_title(led: Mapping[str, Any]) -> str:
     """The *no lane* segment's hover (§4.5a *team card: Repo facet*, TD-1573, built by TD-1687): each id the
     reading marks with its `why`, in ledger order, one a line — from the reading's own `no_lane`, so a card
@@ -347,7 +367,11 @@ def repo_facet(
             # a work order, a decided board line among them, is in no kind's count (§4.4, TD-3487)
             "kind": _bars(led.get("by_kind") or {}, ledger.KIND_LABELS),
             # each segment's own hover where the lanes line gives none: *no lane*'s, the marks with their whys
-            "kind_titles": {**held_titles(led), "no-lane": no_lane_title(led)},
+            "kind_titles": {
+                **held_titles(led),
+                "no-lane": no_lane_title(led),
+                ledger.UNDER_WAY_KIND: under_way_title(led),
+            },
             "lanes": lanes,
             "windows": {w: _blocks((led.get("windows") or {}).get(w)) for w in WINDOWS} if led.get("windows") else None,
             # the *closed* block's hover, per window: what Recently completed lists (§4.5a, TD-604)
