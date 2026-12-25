@@ -85,10 +85,10 @@ not mix:
 - **replay** (of a design) — a past design designed again under the new shape, in a tree cut off from what came after it (its base, the overlay, no `ao`), its result scored against **the answer key**, the original's findings a better draft could have handled; three of them were the first half of TD-1722's trial, which ended at *Stop* on 2026-11-14 (design §4.9c *The trial of the new shape*); a word of that trial's record. *Not:* §4.9a's replay of a member, which restarts it. — *proposed* 2026-11-12.
 - **answer key** — a replayed design's original findings of origin `original` and a problem kind (unspecified, wrong mechanism, contradiction, false claim) not rejected, each of which the replay's scorers mark handled, silent, wrongly handled or not applicable (design §4.9c *The trial of the new shape*, TD-1722); a word of that trial's record, which ended at *Stop* on 2026-11-14. — *proposed* 2026-11-12.
 - **director** — **the director seat** (TD-636), the org's one seat of no team, which answers unattended members' permission prompts no rule of the person's answered, and the questions techleads pass up, from the person's **preferences** (TD-657), holding `permit` (design §4.9b); with `director.work` on it is to work for the person too, holding `work` (TD-1934; its Director filter TD-1935; its `merge` and act records TD-1936; its *File this?* questions TD-1937; Brief me and `direct` TD-1938).
-- **What changed**, **a brief on a period** — `/changed`: what changed, which issues were found and which were fixed in each registered repo, since the person last asked or over the last n days; the home gathers the facts, the director writes the words (design §4.5f; *designed, not built*, TD-3571). *Not:* **Brief me** (a conversation about what stands now), a role's **brief** (what a session is told), the director's **digest** (its own acts). — *proposed* 2026-12-25 (the designer).
   It holds no `control` and has no members: there is no session that coordinates managers (design §4.8
   *There is one director, and it is a seat*, TD-2648). *Not:* a manager of managers; conductor (decided and replaced the same
   day), orc-of-orcs, orchestrator of orchestrators, top orc. — **decided** 2026-09-16 (Paul).
+- **What changed**, **a brief on a period** — `/changed`: what changed, which issues were found and which were fixed in each registered repo, since the person last asked or over the last n days; the home gathers the facts, the director writes the words (design §4.5f; *designed, not built*, TD-3571). *Not:* **Brief me** (a conversation about what stands now), a role's **brief** (what a session is told), the director's **digest** (its own acts). — *proposed* 2026-12-25 (the designer).
 - **preferences** — what the person has written of what they would say, in layers the director reads
   in order, the most specific winning: the package's defaults, the person's own
   (`shiftlead/preferences.md` in their agent-cadence layer repo, private; TD-1009), a repo's (`.shiftlead/preferences.md`, checked in), and the
@@ -142,9 +142,9 @@ not mix:
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from (*designed, not built*, TD-3646). *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
-- **built-in seat** — one of the five seats that stand outside every flow's path: tech lead, the prompts seat
+- **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
-  sweeper. A sixth, the **sorter**, acts for no repo (*designed, not built*, TD-3636). No flow or team sets them. Called a *support seat* until 2026-11-22.
+  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **built-in set** — a name, a model for each **built-in seat** (the sorter's in `default` alone) and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
@@ -240,6 +240,13 @@ not mix:
 - **working on its own** — an `idle` session drawn with the green *working* pill because a subagent of its own is live (`subagents` above zero, one of its hooks within `STALL_AFTER`): *working · 2 subagents* (design §4.2 *Working on its own*, TD-734). The state stays `idle`. *Also:* a background shell task (`shells`, read from the process tree, *working · 1 shell*, TD-761). *Not:* an idle author with an open PR and nothing running. — *proposed* 2026-10-15.
 - **shell mark** — *1 shell for 2h 21m* beside the pill of an `idle` session whose background shell has run past two hours, when it no longer reads *working* (design §4.2 *A background shell task*, TD-3584; *designed, not built*, TD-3809). A mark, never a pill or a state. *Not:* *working · 1 shell*, a shell inside the two hours. — *proposed* 2026-12-23.
 - **own-lane count** — on a member's card, inside its state pill: what `lane_matches` takes for its own `lane`, among the entries nothing holds and the work orders, that no live record holds, `n/k` where `k` live records of the team carry the same set of lane words (design §4.4 *In a team's lanes*, §4.5a *card: compact*, TD-418). Rule 6's count, so it may differ from the kind bar. — *proposed* 2026-10-08.
+- **alert** — something that has stopped until the person acts and is on no entry's card: a row under **Alerts**, the first
+  section of the Queue. All a phone is told of is an alert or on a card (design §4.5d; *designed, not built*, TD-3902). *Not:* an entry's
+  question, which is on its card. — *proposed* 2026-12-24.
+- **Also for you** — the Queue's second section: what else needs the person and is on no entry's card, a red pull request
+  in a repo no team works among them (design §4.5d; *designed, not built*, TD-3902). — *proposed* 2026-12-24.
+- **Notes** (the page) — what needs nobody: notes, answers given for the person, what waits on a session, the home's own
+  record (design §4.5d; *designed, not built*, TD-3903). It holds the board's **notes** and more. — *proposed* 2026-12-24.
 - **snooze** — of an Inbox row or a board item: the date it comes back on, and nothing more — the row keeps every control its kind has in the Inbox's *Snoozed* fold, and a press there answers (design §4.10 *Snooze*, TD-371). *Not:* a hiding place; **Unsnooze**, retired 2026-10-07. — *decided* 2026-10-07 (Paul).
 - **in a team's lanes** — of an open entry: taken by §6 rule 6's `lane_matches` for the `lane` of some record of the team (design §4.4 *In a team's lanes*, TD-357). The Repo page's lanes line, the team card's lanes *i* (TD-418) and `ao repo`'s first line count it beside the repo's *pickable*, whose rest is counted by owner; *pickable* stays the repo's word, this the team's. — *proposed* 2026-10-06.
 - **over its line** — of a team: one of its balance lines is crossed (design §6 *Balance*, TD-177). On a switched team (design §4.9d *Holds new work*, TD-2540) the lines are two, more open pull requests than `n` or the oldest open longer than `d`, and the team is read while it is started, with or without a live session; while the mark stands the home offers it no entry that has no stage record yet, and an entry already in a stage carries on through its stages, its merge and its questions (its stage's session's claim on that entry is not refused; an unattended member's other new claim is, as §6 says). On the first shape a third line, the reader's queue past its bound, also crosses it, only a team with a live member is read, and its unattended members take no new claim until it clears. *Not:* the usage gate's line, which is a profile's and pauses. — *proposed* 2026-09-29.
@@ -452,12 +459,12 @@ not mix:
   answered, fixed or dropped before any work starts (design §4.9f; *designed, not built*, TD-3639). *Not:* triage. —
   **decided** 2026-12-21 (Paul).
 - **sorter** — the built-in seat that splits what the person added into entries and proposes where each goes. It runs with
-  no tools, so it can only propose (design §4.9f *The sorting*; *designed, not built*, TD-3636). A word for these docs and
+  no tools, so it can only propose (design §4.9f *The sorting*; *Built by TD-3636*). A word for these docs and
   the Built-in seats page. — *proposed* 2026-12-23.
 - **Personal** — the person's own private repo for what is no project's, whose ledger the home writes itself (design §4.9f
   *The Personal repo*; *designed, not built*, TD-3640). — **decided** 2026-12-21 (Paul).
 - **intake** — the home's store of what was added and not yet sent: each **note**, as typed, and its **parts**, one for each
-  entry to be (design §4.9f; *designed, not built*, TD-3635). On no screen. — *proposed* 2026-12-23.
+  entry to be (design §4.9f). On no screen. — *proposed* 2026-12-23.
 - **rollup** — the list under the Sessions page's title: one row per team and per repo with no team (the repo's debt by kind, the members by state, the last work, the needs-you number), then a totals line of Agents, PRs and Needs you; Agents and *answer needed* over every session the page draws, *asked you* over every team's line, PRs over the live teams (design §4.5 screen 1, TD-924, TD-1203). — *proposed 2026-09-26*.
 - **summary (team card)** — the three facets between a team's header and its members: the Repo facet, TDs in motion, Answer needed / Doing; the repo's line draws the Repo facet's two-row compact form only while no card of the repo shows the facet (design §4.5 screen 1, §4.9 *The Sessions page*). *Not:* dashboard. — *proposed 2026-09-26*; two facets **decided** 2026-10-15 (Paul, TD-722); three, the Repo facet first, **decided** 2026-10-28 (Paul, TD-1189).
 - **TDs in motion** — the ledger entries a team's members hold, each with its **stage chip**: the stage of the team's current flow the claim is in — its holder's stage, or the review stage whose reader has its PR's unanswered ask — in that stage's name and colour, or a grey chip (the role's label, or *you*) where no stage applies (design §4.9c *A claim's chip is its stage*, TD-704); derived from the records, never declared. — *proposed 2026-09-26*.

@@ -154,9 +154,9 @@ is agent code and needs no grant; a session doing the same work does.
   (§4.9 *A member started from the form*) — by `ao new --supervised`, by any start given a time (`ao new --unattended
   --at`, the New session form's **At** field: *Start time*, above), **and by the home on every session and seat
   record it makes itself**: a stage's, an audit's and a job's session (§4.9c *The home acts only where no session
-  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it:
-  the New session form offers no tick for it (not built), so a session a person starts there on no member line and
-  with no time is not supervised. From `ao team start` or `--supervised` it says
+  will*), the three built-in seats' records, the director's (§4.9d *How each one runs*) and the sorter's (§4.9f *The
+  sorting*). Nothing else sets it: the New session form offers no tick for it (not built), so a session a person starts
+  there on no member line and with no time is not supervised. From `ao team start` or `--supervised` it says
   *someone chose to keep this session running*, which is the whole of what the rules act on; on a timed start it is
   there because the tick starts the session by a replay of its launch record, and it stays once the session runs, so
   that session is read as any other so marked. **On a session the home
@@ -180,14 +180,15 @@ is agent code and needs no grant; a session doing the same work does.
   **A restart is not a start.** The rules here start nothing *new*. What does is the home's stage pass, for a
   switched team: it starts a stage's, an audit's and a job's session and writes the built-in seats' records, only
   while a team of the repo is started (§4.9c *The home acts only where no session will*, §4.9d *When it runs*,
-  *When they run*) — the person's standing word, given by a Start or a schedule — and it writes the director's record
-  wherever `org.yml` has a `director:`. Under the first shape the host agent starts nothing new by itself, and what it
-  starts again without a press at the time is a person's standing word — a schedule, or rule 8's
-  `on_work: start`, which starts the team, or one member of a team that runs on, or a team's `max`
-  (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`, Apply's *starts*) already wrote held under a `max` not
-  written `off`, as a Start writes a manager on call; a schedule is a person's to turn on and is off by default,
-  and a `max` is on by default only for a team defined after td-max lands (§4.9 *On by default*). A restart re-creates a session the person or
-  `ao team start` already chose to run, or fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
+  *When they run*; the sorter's record it writes whether or not any team is started, §4.9d) — the person's standing
+  word, given by a Start or a schedule — and it writes the director's record wherever `org.yml` has a `director:`. Under
+  the first shape the host agent starts nothing new by itself, and what it starts again without a press at the time is a
+  person's standing word — a schedule, or rule 8's `on_work: start`, which starts the team, or one member of a team that
+  runs on, or a team's `max` (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`,
+  Apply's *starts*) already wrote held under a `max` not written `off`, as a Start writes a manager on call; a schedule
+  is a person's to turn on and is off by default, and a `max` is on by default only for a team defined after td-max
+  lands (§4.9 *On by default*). A restart re-creates a session the person or `ao team start` already chose to run, or
+  fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
   role, badges and `controllers` — and supersedes its record in place (§4.1), so a restart
   puts nothing on the Sessions page that was not there before it; what the home puts there itself is the stage
   pass's, above. It replays the session's **launch record**: at every
@@ -249,7 +250,7 @@ is agent code and needs no grant; a session doing the same work does.
      rule 11 — lands on a thread the new record holds; `why` is `crash`, `wanted` or `fill` (and
      `start`, `schedule`, rule 7's `brief` and rule 8's `work`, each named where it is written),
      and a replay that failed keeps its `why` and adds `error` (the text), so a failed entry still
-     says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *designed, not built*, TD-3636); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
+     says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *Built by TD-3636*); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
      2 h* as an ending (§4.5 row 5 (b)) and the Inbox lists it under *Needs you* (§4.5a **Inbox
      row: restart**). The host agent writes no board line of its own (§4.4's write-back acts at a person's
@@ -341,7 +342,7 @@ is agent code and needs no grant; a session doing the same work does.
      words**: *its restart row's Restart, or `ao restart <id>`* is what it writes beside a member it
      puts on the board, and the press is the person's. Restart, not *Resume with changes…*, is a
      supervised member's way back into its team's run (§4.9a *One member back, today*).
-  3. **Seats.** (After the cut-over this rule fills three built-in seats and the director alone, their records written by the home, no manager among them, and `TECHLEAD_FILL_CEILING` (25) bounding a tech lead's fills where `FILL_CEILING` (25 too, since TD-2256) bounds the others'; the sorter, *designed, not built*, TD-3636, is refused past it with no mark and no Inbox row, §4.9f *Its fills have the ceiling*: §4.9d *How each one runs*, §4.9e *What decides which shape runs*.) `ao team start` writes each seat's trigger on its record as **`seat: {trigger}`**
+  3. **Seats.** (After the cut-over this rule fills three built-in seats and the director alone, their records written by the home, no manager among them, and `TECHLEAD_FILL_CEILING` (25) bounding a tech lead's fills where `FILL_CEILING` (25 too, since TD-2256) bounds the others'; the sorter, *Built by TD-3636*, is refused past it with no mark and no Inbox row, §4.9f *Its fills have the ceiling*: §4.9d *How each one runs*, §4.9e *What decides which shape runs*.) `ao team start` writes each seat's trigger on its record as **`seat: {trigger}`**
      (home-owned, set at create like `review`, §4.9b) — each member of a pool as a seat of its own, its `seat`
      also carrying `pool` and `rank` (§4.9b *A seat as an ordered pool*, TD-1476), so this rule fills a member
      only when mail waits on it — and the tick computes **`seat_due: {at,
@@ -4069,7 +4070,7 @@ teams:
   later login in its team's list, or for a built-in seat its repo's built-in set's, is usable for its model**: one whose login reaches its line is moved to the
   next usable login below it in the list first, and pauses, as above, only where there is none, even while an earlier login is usable
   (a running session never moves back up, §4.9e *A session moves down the list*). The sorter is neither moved nor
-  paused: it is closed, and filled afresh on the next usable login (§4.9f; *designed, not built*, TD-3636).
+  paused: it is closed, and filled afresh on the next usable login (§4.9f; *Built by TD-3636*).
 
   **A tool with no usage reading** (TD-3522) gives the gate no number for a
   subscription, so the gate never pauses a session on one; a metered login is still paused at its amount, where it has

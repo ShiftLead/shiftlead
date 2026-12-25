@@ -315,6 +315,11 @@ def now_iso() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+# the sorter's record mark, and what each of its `sends` reads in a view (design §4.9f, TD-3636)
+SORTER_MARK = "sorter"
+SORTER_SENT = "notes to sort"
+
+
 @dataclass
 class Pending:
     """What a `needs-you` or `limited` session is waiting on."""
@@ -613,7 +618,7 @@ class MailEntry:
     draft: str | None = None
     # Passed up (design §4.9b *Passing up keeps the thread and the asker*, TD-075 step 3): when the
     # addressee of an open `ask` or `steer` handed it to the person — once — with its own
-    # recommendation. `passed_up` is the time, written on every copy; `recommend` is `{by, text, question}`,
+    # recommendation. `passed_up` is the time, written on every copy; `recommend` is `{by, text, question, repo}`,
     # the passer's one line, drawn as text and labelled as the passer's, never the asker's, and its
     # question restated for the person (`question`, TD-1846; absent on a pass made before it). The
     # person-inbox copy carries the passer's suggested answers as its `answers`, the recommendation
@@ -1835,7 +1840,35 @@ class Session:
         # the session sent that the outbox keeps, and its questions still waiting for their answer
         d["sent"] = len(self.outbox)
         d["sent_open"] = self.sent_open()
+        if self.builtin == SORTER_MARK:
+            self._unsaid(d)
         return d
+
+    def _unsaid(self, d: dict[str, Any]) -> None:
+        """The sorter's view holds no word of what it reads (design §4.9f *No view of its record holds a word of it*):
+        nothing read from its screen or its transcript, nor typed to it, which holds every note and every repo's open
+        titles. It goes from the view and not the record, whose `tail` the screen rules read."""
+        d["tail"], d["prompts"], d["links"], d["title"] = [], [], [], None
+        d.pop("first_said", None)
+        d["sends"] = [{**x, "text": SORTER_SENT} for x in d["sends"]]
+        d["start_context"] = d["start_parts"] = None
+        if d.get("first_prompt_error"):
+            d["first_prompt_error"] = "the sorter's composer did not take its prompt"
+
+        def plain(p: dict[str, Any] | None) -> dict[str, Any] | None:
+            if not p:
+                return p
+            if p.get("kind") == "limit":
+                text = "the sorter is at its limit"
+                text += f", until {self.limited_reset}" if self.limited_reset else ""
+            else:
+                text = "the sorter is waiting on an answer in its terminal"
+            return {**p, "text": text, "subagent_name": None}
+
+        d["pending"] = plain(d.get("pending"))
+        d["pendings"] = [plain(p) for p in d.get("pendings") or []]
+        if isinstance(d.get("kept"), dict):
+            d["kept"] = {**d["kept"], "pending": plain(d["kept"].get("pending"))}
 
     def sent_open(self) -> int:
         """The `ask`s and `steer`s this session sent that are still open — the Sent card's *m waiting*."""

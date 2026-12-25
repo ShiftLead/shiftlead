@@ -306,12 +306,12 @@ def _close_unmerged(
         numbers = [int(x["pr"]) for x in record.get("carries") or []] + ([int(own)] if own else [])
         # one it opened and never ended with is on no record: the branch it was told to name, or the worktree's, has it
         for branch in () if own else (f"carry-pr-{record.get('object')}", facts.branch()):
-            if branch and (found := facts.pull_request(branch, None)) is not None:
+            if branch and (found := facts.pull_state(branch, None)) is not None:
                 numbers.append(found.number)
     else:
         numbers = [int(own or str(record.get("object")))]
     for number in numbers:
-        pr = facts.pull_request(None, number)
+        pr = facts.pull_state(None, number)
         if pr is None:
             raise Refused(f"pull request #{number} could not be read on the forge: try again")
         if pr.state != "CLOSED":

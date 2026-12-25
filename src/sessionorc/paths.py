@@ -50,6 +50,11 @@ def rounds_log(key: str) -> Path:
     return runs_dir() / f"{key}.rounds.log"
 
 
+def sorter_dir() -> Path:
+    """The sorter's own directory, empty and outside every repo (design §4.9f *It can do nothing but propose*)."""
+    return home() / "sorter"
+
+
 def attachments_dir() -> Path:
     return home() / "attachments"
 

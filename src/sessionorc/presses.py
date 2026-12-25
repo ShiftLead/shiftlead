@@ -102,4 +102,10 @@ def target_of(kind: str, params: dict[str, Any]) -> str:
         return f"mail:{params.get('msg') or ''}"
     if kind in ("notice_offer", "notice_dismiss"):
         return f"notice:{params.get('key') or ''}"
+    if kind == "intake_add":
+        return "intake:new"
+    if kind == "intake_act":
+        return f"intake:{params.get('part') or ''}"
+    if kind == "intake_approve":
+        return "intake:all"
     return f"session:{params.get('id') or params.get('name') or 'new'}"

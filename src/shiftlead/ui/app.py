@@ -265,6 +265,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     page_origin,  # noqa: F401
     part_etag,
     passed_question,  # noqa: F401
+    passed_repo,  # noqa: F401
     paths_ctx,  # noqa: F401
     promote_reading,  # noqa: F401
     read_answer,  # noqa: F401
@@ -515,6 +516,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     stuck_onto_handed,  # noqa: F401
     stuck_onto_holders,  # noqa: F401
     stuck_rows,
+    subject_is_lead,  # noqa: F401
     text_refs,  # noqa: F401
     unclosed_mark,  # noqa: F401
     with_standings,
@@ -694,6 +696,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     repo_window,
     seat_names,  # noqa: F401
     send_folds,
+    size_line,
     stale_defs,
     strip_group,  # noqa: F401
     team_groups,
@@ -2197,6 +2200,7 @@ WAITS = frozenset(
         "/api/teams/new",
         "/api/teams/{name}/delete",
         "/api/director/brief",
+        "/api/repos/{name}/about",
         "/api/settings/person",
         *(
             f"/api/settings/{k}"
@@ -3813,6 +3817,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             },
         )
 
+    SIZE_READ_WAIT = 2.0  # seconds the Repo page waits on its size line (TD-3676)
     SHOT_READ_WAIT = 10.0  # seconds one image from another host may take (TD-300): a hung node is a 404
 
     @app.get("/repo/{name}/shot/{shot}")
@@ -3906,16 +3911,26 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # an older agent or a node's link down: the headers lose their notes, and the kind lists stand
         info: dict[str, Any] = {} if isinstance(first[1], Exception) else dict(first[1])
         queue: dict[str, Any] | None = None if isinstance(first[5], Exception) else first[5]
+
         # each part of the route's own work is a step of its own, so the steps cover it (§4.5 *Responsiveness*, *The
         # Repo page's own time* item 1, TD-3361)
+        async def size_read() -> dict[str, Any] | None:
+            # an origin slow to answer costs the line, never the page (§4.5 *Page loads*)
+            try:
+                return await asyncio.wait_for(call("repo_size", repo=name), SIZE_READ_WAIT)
+            except (HTTPException, ValueError, TimeoutError) as e:
+                log.warning("the code's size of %s could not be read: %s", name, e)
+                return None
+
         with timing.step("people"):  # the cards' second gather, its RPCs within it
-            icons, seats, flows, spend, defs, failed = await asyncio.gather(
+            icons, seats, flows, spend, defs, failed, sized = await asyncio.gather(
                 role_icons(sessions),
                 seats_of(sessions),
                 flow_views(sessions, org),
                 h.team_spend(),
                 h.defs(),
                 h.failed_ops(),
+                size_read(),
             )
         with timing.step("views"):
             vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
@@ -4122,6 +4137,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "ledger_editor": ledger_link(ledger_file) if ledger_file else None,
             # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
             "seams": missing_seams(r),
+            "size_line": size_line(sized),
             "host": host_name(),
             "active": "",
             "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
@@ -6302,6 +6318,8 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             e["closed_words"] = mail.closed_words(e, sent=True, replier=e["answered_by"] or "")
             s = shaped(e.get("text"), origin, e["text_repo"])
             e["lead_html"], e["rest_html"] = str(s["lead"]), str(s["rest"])
+            # the card draws the entry's own subject, so that is the line compared (§4.5a **subject**, TD-4043)
+            e["subject_is_lead"] = subject_is_lead(e, str(e.get("subject") or ""))
         return got
 
     @app.get("/api/sessions")
@@ -7614,6 +7632,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """§4.5a *Built-in seats page: + New set* (TD-2066): `{name, label?}`, the person's own act."""
         body = await body_of(request)
         return await call("builtins_new", **{k: body[k] for k in ("name", "label") if k in body})
+
+    @app.post("/api/repos/{name}/about")
+    async def repo_about(name: str, request: Request):
+        """§4.5a *Repo page: the description* (§4.9f *The accounts*, TD-3634): `{about}`, the person's own act."""
+        body = await body_of(request)
+        return await call("repo_about", repo=name, about=str(body.get("about") or ""))
 
     @app.post("/api/builtins/repo")
     async def repo_builtins(request: Request):

@@ -55,3 +55,10 @@ audits:
     touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
     batch: {by: cause, max: 5}
     brief: tests
+  - name: Code audit
+    model: sonnet
+    every: 40 merged-pull-requests
+    touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
+    batch: {by: cause, max: 5}
+    brief: code
+    size: {source: ["!docs/**", "!**/vendor/**", "!**/node_modules/**"], tests: ["**/tests/**", "**/test_*", "**/*.test.*"]}

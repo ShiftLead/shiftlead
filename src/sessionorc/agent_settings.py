@@ -947,7 +947,8 @@ class SettingsMixin:
         now = datetime.now(UTC)
         for key, value, parse, known in (
             ("teams", teams, settings_mod.parse_team, settings_mod.TEAM_KEYS),
-            ("repos", repos, settings_mod.parse_repo, settings_mod.REPO_KEYS),
+            # `about` is `repo_about`'s key alone (§5 `settings.yml`, *Its writers*)
+            ("repos", repos, settings_mod.parse_repo, tuple(k for k in settings_mod.REPO_KEYS if k != "about")),
         ):
             if value is None:
                 continue
@@ -1615,6 +1616,32 @@ class SettingsMixin:
         got = await self._builtins_write(lambda doc: builtinstore.pick(doc, name, str(set or ""), version))
         return {"repo": name, "set": set, **got}
 
+    async def rpc_repo_about(self, repo: str = "", about: str = "", caller: Any = None) -> dict[str, Any]:
+        """The Repo page's **✎** (§4.5a *Repo page*, §4.9f *The accounts*, TD-3634): the person's own line on a
+        registered repo, `repos.<repo>.about`; an empty one gives the repo's own back. A person's own act."""
+        agent_common.person_only(caller, "change a repo's description", "§4.9f *The accounts*", self._graph())
+        name = str(repo or "")
+        roots = {Path(r).expanduser().name: r for r in hosts.local_host().repos()}
+        if name not in roots:
+            raise RpcError(f"{name!r} is not a registered checkout here")
+        line = " ".join(str(about or "").split())
+        if len(line) > settings_mod.ABOUT_MAX:
+            raise RpcError(f"a description is at most {settings_mod.ABOUT_MAX} characters, and this is {len(line)}")
+        if settings_mod.settings_file().exists() and settings_mod.read() is None:
+            raise RpcError("settings.yml cannot be read, so nothing is written over it (design §5)")
+        doc = settings_mod.load()
+        before = copy.deepcopy(doc)
+        doc["repos"] = settings_mod.merge(doc.get("repos"), {name: {"about": line or None}})
+        if not doc["repos"]:
+            doc.pop("repos")
+        if doc != before:
+            await self._team_store_saved(before, doc)
+            for root, reading in list(self._repos.items()):
+                if reading.get("name") == name:
+                    self._repos.bump(root)
+                    await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
+        return {"repo": name, "about": line}
+
     async def rpc_builtins_show(
         self,
         set: str = "",  # noqa: A002
@@ -1746,6 +1773,13 @@ class SettingsMixin:
             unserved=seams_mod.unserved(
                 seams_mod.reading_named(self._repos, str(((doc.get("teams") or {}).get(name) or {}).get("repo") or ""))  # type: ignore[attr-defined]
             ),
+        )
+
+    async def rpc_repo_size(self, repo: str = "", caller: Any = None) -> dict[str, Any]:
+        """The newest figures of a repo's code size that an audit's record holds, for the Repo page's size line
+        (design §4.5 screen 11 *The size line*, TD-3676): read only, the body `shiftlead.team_show`."""
+        return await asyncio.to_thread(
+            home_call(TEAM).repo_size, repo=str(repo or ""), roots=hosts.local_host().repos()
         )
 
     async def rpc_team_node_cannot(

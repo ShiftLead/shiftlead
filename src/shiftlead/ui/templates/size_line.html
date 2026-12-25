@@ -1,0 +1,6 @@
+{# The Repo page's size line (design §4.5 screen 11 *The size line*, §4.5a *Repo page: size line*, TD-3676):
+   display only, under the repo's line and its facet. Always drawn, hidden where there is none, so the page's
+   re-read has a place to swap (`AO.repo`); a delta's redraw of the repo's line carries it over (`syncGroups`).
+   The last part, the day it was read, never breaks at its hyphen. #}
+{% set cut = size_line.text.rsplit(' · ', 1) if size_line else [''] %}
+<div class="sizeline meta" id="sizeline"{% if size_line %} title="{{ size_line.title }}"{% else %} hidden{% endif %}>{{ cut[0] }}{% if cut[1:] %} · <span class="szlast">{{ cut[1] }}</span>{% endif %}</div>

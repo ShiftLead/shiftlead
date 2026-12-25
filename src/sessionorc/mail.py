@@ -44,6 +44,8 @@ from sessionorc.models import (
 # -- bounds (design §4.10 "The bounds are part of the design"); numbers are TD-052 step 6's --------
 RECIPIENT_CAP = 5  # addressees the *sender* names; automatic copies are exempt
 TEXT_CAP = 4096  # bytes of `text`; an `ask` to two cites `sends` by id rather than quoting them
+# an ask keyed `intake:<part id>`, the person's words handed to a techlead (§4.9f *The hand-off*): 64 KB in place
+HANDED_TEXT_CAP = 64 * 1024
 THREAD_BOUND: int | None = 40  # entries per thread before a send is refused; measured: no thread past 2
 PAIR_BOUND: int | None = 300  # reply-less entries between one pair inside PAIR_WINDOW; measured: 48 in 8 h
 PAIR_WINDOW = timedelta(hours=24)  # the rolling window a reply-less pair is counted in
@@ -274,6 +276,10 @@ PERSON_ONLY = frozenset(
         "ledger_decide",
         "ledger_lift_reply",
         "entry_add",
+        "intake",
+        "intake_add",
+        "intake_act",
+        "intake_approve",
         "settings",
         "set_settings",
         "set_reach",
@@ -306,6 +312,7 @@ PERSON_ONLY = frozenset(
         "builtins_delete",
         "builtins_set",
         "repo_builtins",
+        "repo_about",
         "login_label",
         "account_label",
         "login_note",

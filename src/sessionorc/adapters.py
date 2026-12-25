@@ -147,6 +147,11 @@ class Adapter(Protocol):
     #                                                      names no `unattended_args`: a login whose
     #                                                      `unattended_args` lack them leaves its prompts on
     #                                                      (§4.3, §4.9e, TD-2071); unset, it is not read
+    #   no_tools_args: list[str] | None                   the launch arguments that start the tool with no tools at
+    #                                                      all (§4.3, §4.9f, TD-3636), in place of the skip and asking
+    #                                                      arguments and of the login's `extra_args` and
+    #                                                      `unattended_args`; `launch(no_tools=True)` passes them.
+    #                                                      None or unset: a login of the tool runs no sorter
     #   instructions_file: str                            the file the tool reads the person's own standing
     #                                                      instructions from in its home, named in the New session
     #                                                      form's note on a login with its own setup (design
@@ -417,6 +422,7 @@ FACT_MEMBERS = (
     "make_home",
     "metered_spend",
     "model_arg",
+    "no_tools_args",
     "own_home",
     "prompt_strings",
     "rule_problem",
