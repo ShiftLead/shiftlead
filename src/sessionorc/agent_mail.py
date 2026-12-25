@@ -328,7 +328,7 @@ def _form_reply(replied: MailEntry, text: str, answer: Any, form: Any) -> str:
     return text
 
 
-def handed_list(graph: Mapping[str, Any]) -> list[dict[str, Any]]:
+def handed_list(graph: Mapping[str, Any], only: str | None = None) -> list[dict[str, Any]]:
     """Work the person handed a session (§4.10 *An entry handed to a seat*, TD-218 slice 3), as the person's `inbox`
     read lists it beside the inbox — each holder's copy while it owes its outcome or came back `blocked`, with its
     `holder`, `holder_name` and `holder_state` — and the Queue's reading takes it for the handed cover (§4.5 screen
@@ -337,7 +337,7 @@ def handed_list(graph: Mapping[str, Any]) -> list[dict[str, Any]]:
         {**e.to_dict(), "holder": addr, "holder_name": r.name, "holder_state": r.state}
         for addr, r in graph.items()
         for e in r.inbox
-        if e.handed_entry and (e.owes or (e.outcome or {}).get("state") == "blocked")
+        if e.handed_entry and (not only or e.id == only) and (e.owes or (e.outcome or {}).get("state") == "blocked")
     ]
 
 
@@ -3370,6 +3370,7 @@ class MailMixin:
         watching: bool = False,
         person_questions: bool = False,
         hold: bool = False,
+        only: str | None = None,
     ) -> dict[str, Any]:
         """`ao inbox [--unread]` (design §4.10): a session reads its own inbox and nobody else's;
         that read — and nothing else — sets `read_at` (lifecycle stage 2: delivered into a turn).
@@ -3389,7 +3390,10 @@ class MailMixin:
 
         `watching` (§4.10 *Told on Telegram*, *Looking*; TD-319): the person's read from a page whose
         document is visible, which the home keeps the time of — a row whose hold ends soon after is
-        not told. A session's read never says so."""
+        not told. A session's read never says so.
+
+        `only` (§4.5 *Page loads*, TD-3962) is a mail fold's read of the person inbox: the one entry of that id,
+        from `entries` or `handed`, and no other part of the read. A session's inbox is read whole."""
         # the person's own shell names `person` and reads the person inbox as the person does, marking
         # nothing (§4.8 *The person's own shell is the person*, TD-2536): a UI run in it reads `id=person`
         person_box = id == PERSON and mail.as_person(caller, self._graph())
@@ -3401,7 +3405,7 @@ class MailMixin:
             return self._sent(id, caller)
         if mail.is_person(caller) or person_box:
             if not id or id == PERSON:
-                held = [e for e in self.person_inbox if not (unread and e.read_at)]
+                held = [e for e in self.person_inbox if not (unread and e.read_at) and (not only or e.id == only)]
                 # a handed entry still owed → its addressee, whose own open question on the thread
                 # the person's reply would close and so refill the seat
                 handed = {e.id: s.id for s in self.sessions.values() for e in s.inbox if e.handed_entry and e.owes}
@@ -3421,7 +3425,7 @@ class MailMixin:
                     if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
                         live.add(e.id)
                 review = settings_mod.director(settings_mod.load())["review"]
-                return {
+                box = {
                     "id": PERSON,
                     "entries": [
                         {
@@ -3458,6 +3462,11 @@ class MailMixin:
                         }
                         for e in held
                     ],
+                }
+                if only:
+                    return {**box, "handed": handed_list(self._graph(), only)}
+                return {
+                    **box,
                     # work the person handed a session (§4.10 *An entry handed to a seat*, TD-218 slice 3):
                     # its one copy is the holder's, so the person's read lists it beside the inbox —
                     # while it owes its outcome, or came back `blocked` — for the row under *Waiting on

@@ -415,6 +415,8 @@ class RowsKeeper:
         # the build's find index (§4.5 screen 12 *The read*, TD-3942): outside the reading and its pickle, shared by
         # every ask and never written
         self._found: Any = None
+        # the build's records as a mail read draws with them (TD-3962): outside the reading, so none moves `rev`
+        self._records: list[dict[str, Any]] | None = None
         self._kept: dict[str, Any] | None = None  # …and as built, compared with the next build's
         self.counts: dict[str, Any] | None = None  # what the kept reading was made from (`made_from`)
         self.rev = 0
@@ -541,6 +543,10 @@ class RowsKeeper:
         """The kept reading as built, shared and never to be written: what a press's hold is read against."""
         return self._kept
 
+    def records(self) -> list[dict[str, Any]] | None:
+        """The last build's records (`ui.app.mail_records`), shared and never to be written; None before one."""
+        return self._records
+
     def held(self) -> Hold:
         """Every row a press holds out now."""
         return frozenset(k for serial, keys in self._holds if serial > self._kept_press for k in keys)
@@ -616,7 +622,7 @@ class RowsKeeper:
         try:
             got = await asyncio.shield(task)
             took = (time.perf_counter() - t0) * 1000
-            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "find")}
+            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "find", "records")}
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts)
@@ -707,6 +713,7 @@ class RowsKeeper:
         timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": line["build_ms"]})
         self._kept, self._blob, self.counts = got, end.blob, facts["counts"]
         self._found = facts.get("find")
+        self._records = facts.get("records")
         self._kept_parts, self._kept_press = end.parts, press
         # the events this reading meets are timed and dropped; one heard since the build began that it does not meet
         # has the next build run at once, and one it was begun after asks for no more (TD-3581)
