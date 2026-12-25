@@ -1748,6 +1748,13 @@ class SettingsMixin:
             ),
         )
 
+    async def rpc_repo_size(self, repo: str = "", caller: Any = None) -> dict[str, Any]:
+        """The newest figures of a repo's code size that an audit's record holds, for the Repo page's size line
+        (design §4.5 screen 11 *The size line*, TD-3676): read only, the body `shiftlead.team_show`."""
+        return await asyncio.to_thread(
+            home_call(TEAM).repo_size, repo=str(repo or ""), roots=hosts.local_host().repos()
+        )
+
     async def rpc_team_node_cannot(
         self,
         team: str = "",

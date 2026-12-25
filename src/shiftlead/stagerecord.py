@@ -374,6 +374,10 @@ class StageStore:
             self._held = _shared(self.root)
         return self._held
 
+    def has_origin(self) -> bool:
+        """Whether the checkout has an `origin` to keep the branch on."""
+        return not _origin_of(self.root).startswith("path:")
+
     @contextmanager
     def locked(self) -> Iterator[None]:
         """A span of the repo's lock, for a caller that reads a record and writes it back as one step (§4.9c: one repo's

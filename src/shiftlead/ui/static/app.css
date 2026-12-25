@@ -1187,6 +1187,9 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .bseg.phase { border-radius: 2px; }
 /* the Repo page (design §4.5 screen 11, TD-176 slice 5) */
 .repopage #repohead > .rhead { margin-bottom: 14px; align-items: baseline; }
+/* TD-3676: read whole at every width, over the narrow widths' one-line `.meta` */
+.repopage .sizeline.meta { white-space: normal; overflow-wrap: anywhere; } .repopage .sizeline[hidden] { display: none; }
+.repopage .sizeline .szlast { white-space: nowrap; }
 .repopage .seams { margin: -8px 0 12px; display: grid; gap: 2px; }  /* missing seams (§4.5a, TD-591) */
 .repopage .rsec { margin-top: 22px; }
 .repopage .rsh { align-items: center; margin-bottom: 8px; }

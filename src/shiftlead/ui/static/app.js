@@ -5110,6 +5110,8 @@
         const tpl = document.createElement("template"); tpl.innerHTML = g.html.trim();
         const fresh = tpl.content.firstElementChild, old = lines.find((l) => l.dataset.key === g.key);
         const ringBack = !!old && old.contains(document.activeElement);  // a ringed line keeps the ring
+        // the Repo page's size line (TD-3676) is not in a delta's render: the page's own goes to the new line
+        const size = old && $(".sizeline", old); if (size) fresh.appendChild(size);
         if (old) old.remove();
         const fsum = $(".tsum", fresh); if (fsum) showSummary(fsum);
         AO.placeAt(box, fresh, at++); kept.push(fresh);
@@ -10849,6 +10851,9 @@
           // the title line and the seams come with the lists (`part=1`): swapped in place, above the cards
           const head = $("#repohead", lists), was = $("#repohead", box);
           if (head && was && was !== head) was.replaceWith(head);
+          // the size line comes the same way, into the repo's line
+          const size = $("#sizeline", lists), had = $("#sizeline", groups);
+          if (size && had) had.replaceWith(size); else if (size) size.remove();
           AO.restoreDenyWhys(lists, kept);
           AO.reopenFolds(lists);  // the board's *not shown* fold, opened for this page view (TD-220)
           open.forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = false; });

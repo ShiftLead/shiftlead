@@ -34,6 +34,23 @@ def _root(repo: str, roots: Iterable[str | Path]) -> Path | None:
     return next((p for p in (Path(r).expanduser() for r in roots) if p.name == repo), None)
 
 
+def repo_size(repo: str, roots: Iterable[str | Path]) -> dict[str, Any]:
+    """The newest `size` among the run records of `repo`'s audits, whichever team's, with `error` saying why none
+    could be read (design §4.5 screen 11 *The size line*, TD-3676). Nothing is counted here: a record's figures are
+    what an audit's start read (§4.9c, `code_size`). A repo with no checkout or no origin here has no records."""
+    root = _root(repo, roots)
+    if root is None:
+        return {"size": None}
+    try:
+        store = StageStore(root)
+        records = store.audits() if store.has_origin() else {}
+    except UNREADABLE as e:
+        return {"size": None, "error": str(e) or type(e).__name__}
+    held = [run for run in records.values() if isinstance(run.get("size"), Mapping)]
+    newest = max(held, key=lambda r: (str(r["size"].get("day") or ""), str(r.get("started_at") or "")), default=None)
+    return {"size": dict(newest["size"]) if newest else None}
+
+
 def _as_set(rows: Iterable[Mapping[str, Any]], repo: str, roots: Iterable[str | Path]) -> list[Mapping[str, Any]]:
     """`rows` of flows with each built-in as `repo` sets its audits at origin's default branch (§4.9c *A repo sets a
     built-in flow's audits without copying it*, TD-3160): its text, its document and its problems, a wrong setting's
