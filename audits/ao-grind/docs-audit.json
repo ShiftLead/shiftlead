@@ -1,12 +1,6 @@
 {
- "base": "5ae1db7906ac70d6c3c4f9e868738684611e50de",
- "ended": {
-  "at": "2026-12-25T11:10:46Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "wording only: four design files; no code finding"
- },
- "fix_pr": 6950,
+ "base": "9543e948a3e664cff8146212d16d4ca12201f142",
+ "ended": null,
  "handed": [
   {
    "pr": 5909,
@@ -17,8 +11,8 @@
    "read_from": "bd91b9fee5015d7e45835d10340a7a75f7d964a5"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "5ae1db7906ac70d6c3c4f9e868738684611e50de",
- "started_at": "2026-12-25T11:03:15Z"
+ "started_at": "2026-12-25T20:25:29Z"
 }
