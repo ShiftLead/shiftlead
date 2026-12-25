@@ -2,17 +2,18 @@
  "id": "TD-3985",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3985",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3985",
  "pr": 6923,
- "entered_at": "2026-12-25T08:36:07Z",
+ "entered_at": "2026-12-25T08:45:08Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "78db2e0ed5595beea9c3cd5143ad463e2793692c",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "78db2e0ed5595beea9c3cd5143ad463e2793692c",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T08:36:07Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 78db2e0ed. The change itself holds: tests/test_kept_work.py and tests/test_scratch*.py pass at the head (129), 8 of the new test cases fail on the old source, and a removal gets through folders of every owner mode on Python 3.12 and 3.13. 1. build-changing: it no longer fits main. #6912 (TD-3984, dfa985a56) merged after this branch's base 0e768aaf9, which is also the base the green precheck ran on. The two merge with no text conflict, but in the merged tree (main b3a34c711) tests/test_kept_work.py has 2 failures of 71: test_a_git_directory_that_cannot_be_listed_keeps_the_directory[.git/refs/heads] and [.git/logs]. They expect 'git work, save failed' with the directory kept; scratch.opened now opens those folders, so the directory is saved and removed. The merged design \u00a74.6 contradicts itself the same way: *A repo git reads in part* says 'A directory in it that cannot be listed fails the save', while *A folder that cannot be listed* says one of this uid is opened and saved. Fix: rebase on main; make that sentence say a folder of this uid is opened and only one that still cannot be listed fails the save; change the test to expect the work saved (check the bundle holds the branch's and the stash's commits) and the directory gone, keeping a case for a folder that cannot be opened. Then precheck again on the new base. 2. minor (raised at the review stage, still open): TD-3989's Why and Fix name the copies and reclaim rules only, but tool temp also calls git_work without scratch.opened (src/sessionorc/tempsweep.py:175), so it keeps such a folder too.",
+   "by": "ao-shiftlead-protected-read-td-3985",
+   "to": "build",
+   "head": "78db2e0ed5595beea9c3cd5143ad463e2793692c",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3985",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T08:39:17Z",
+    "ended": "2026-12-25T08:45:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 679690,
+      "cache_write": 102060,
+      "input": 16,
+      "output": 6918,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0908
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T08:45:08Z"
   }
  ],
  "intent": null,
