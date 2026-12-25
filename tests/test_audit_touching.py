@@ -472,7 +472,8 @@ def test_the_flows_page_draws_an_audits_batch_fixes_and_coverage_on_one_read_onl
     run = subprocess.run([node, str(probe), str(js)], capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stderr
     got = json.loads(run.stdout)
-    want = ["batches by cause, at most 5 · fixes docs/design/** · coverage: 1 tool", None, "fixes a/**, b.md · one list, at most 5"]
+    both = "batches by cause, at most 5 · fixes docs/design/** · coverage: 1 tool"
+    want = [both, None, "fixes a/**, b.md · one list, at most 5"]
     assert got["own_inputs"] and not got["ro_inputs"]
     assert got["own"] == want and got["ro"] == want
     a, n, h = got["saved"]
