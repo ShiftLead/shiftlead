@@ -528,7 +528,8 @@ def _node_took(call: Any, team: str, got: StageLaunch) -> None:
 class NoRoom(Exception):  # noqa: N818 — a start held, not a failure: the name the design gives it
     """A start held for want of room on its host (§4.9 *Room on a host*, TD-2512): its create refused it as `no-room`,
     or an earlier start of the same pass was refused on that host (`room_out`). `room` is the refusal's
-    `{host, why, live, cap, share_free}`."""
+    `{host, why, live, cap, share_free}`, with `free_bytes` where a
+    full disk is short of bytes."""
 
     def __init__(self, room: Mapping[str, Any]):
         self.room = dict(room)
@@ -720,7 +721,7 @@ def nudge_line(kind: NudgeKind, ref: str, minutes: int, stage: str | None = None
     if disk:
         named = f"`{ref}`, stage `{stage}`" if kind == "stage" else f"`{ref}`"
         return (
-            "[shiftlead] this machine's temporary disk was full and has space again, so commands start. Carry on from "
+            "[shiftlead] this machine's temporary disk was full or nearly full and has space again. Carry on from "
             f"where you stopped with {named}, and run `ao stage end` when its work is done."
         )
     what = {

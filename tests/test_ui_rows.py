@@ -111,7 +111,7 @@ def test_the_kept_rows_are_the_rows_a_request_derived(tmp_path, monkeypatch):
     }
     assert mine["ledger"]["n"] >= 1 and set(kept) == {
         *("board", "lists", "people", "roots"),
-        *("counts", "whole", "read_ms", "repos_n", "work"),  # what the keeper takes off
+        *("counts", "whole", "read_ms", "repos_n", "work", "find"),  # what the keeper takes off
     }
 
 

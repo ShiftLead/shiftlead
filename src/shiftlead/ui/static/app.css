@@ -1433,6 +1433,9 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .transcript .tcompact, .transcript .tearlier { text-align: center; padding: 8px; }
 /* the find's matched words (TD-280): a highlight that reads in both themes, the text's own colour */
 mark.findmark { background: var(--alarm-bg); color: inherit; border-radius: 2px; padding: 0 1px; }
+::highlight(cardfind) { background-color: var(--alarm-bg); }  /* a card page's found words (TD-3761) */
+.qmatch a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+@media (pointer: coarse) { .qmatch a { display: block; min-height: 40px; } }  /* a touch window's 40 px press */
 /* The Queue's cards (design §4.5 screen 12 *A card*, TD-770), drawn on the Repo page and the Queue page:
    the header the top entry, the rows two letters in a level. Amber is spent on what needs the person
    alone; In progress carries a green stripe; every other state is a word with a small mark, *stalled*
