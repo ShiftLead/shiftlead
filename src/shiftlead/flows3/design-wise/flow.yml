@@ -28,6 +28,7 @@ stages:
     model: sonnet
     takes: other
     work-pushed: review
+    design-needs-changing: {to: design, limit: 3}
   - name: Review
     does: review
     model: opus

@@ -25,7 +25,7 @@ from typing import Any, NamedTuple, Protocol
 
 import yaml
 
-from sessionorc import board, entryid, ledger, ledgerboard, reports, workorders
+from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
 from shiftlead import flow3, repoconfig, stage_question, stage_work
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
@@ -250,6 +250,39 @@ class ForgeFacts:
         except Refused as e:
             log.warning("pull request #%s is closed but its branch %s was not deleted: %s", number, branch, e)
 
+    def open_pull_requests(self) -> list[dict[str, Any]]:
+        """The repo's open pull requests as the forge lists them now, every page: `number`, `branch`, `head`, `author`,
+        `fork`, `draft`, `state` and `outside` (`whose`). `Refused` on a failed or partial answer, never a short
+        list."""
+        said = self._gh(
+            "api",
+            "--paginate",
+            "repos/{owner}/{repo}/pulls?state=open&per_page=100",
+            "--jq",
+            ".[] | {number, branch: .head.ref, head: .head.sha, author: .user.login, draft,"
+            " fork: (.head.repo.full_name != .base.repo.full_name)}",
+        )
+        rows: list[dict[str, Any]] = []
+        for line in said.splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                row["number"] = int(row["number"])
+            except (ValueError, TypeError, KeyError):
+                raise Refused("the forge's list of open pull requests could not be read: try again") from None
+            row["state"] = "open"
+            row["outside"] = self.whose({"number": row["number"], "author": row.get("author"), "fork": row.get("fork")})
+            rows.append(row)
+        return rows
+
+    def files_of(self, number: int) -> list[str]:
+        """Every file pull request `number` changes, a renamed one's old name too, or `Refused`."""
+        files = held.paged_files(self.directory, number, GH_TIMEOUT)
+        if isinstance(files, str):
+            raise Refused(f"the files of pull request #{number} could not be read ({files}): try again")
+        return files
+
     def post_review(self, number: int, body: str) -> None:
         said = json.loads(self._gh("pr", "view", str(number), "--json", "comments"))
         reviews = [
@@ -425,6 +458,16 @@ def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], re
     return out
 
 
+def _refuse_live_check(facts: Facts, records: Records, tid: str, ref: str) -> None:
+    """A live check's design is never the check's to change (§4.9c *A design begun after a build starts clean*)."""
+    entry = _entry_at(facts, records, tid, ref)
+    if entry is not None and ledgerboard.first_word(entry["fields"].get("kind")) == "live-check":
+        raise Refused(
+            f"{tid} is a live check, which takes no design-needs-changing: file a new entry, `design-first` where it "
+            f"needs a design, block the check by it, and end with `{CHECK_WAITS}`"
+        )
+
+
 def _check_waits(record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records) -> PullRequest:
     """`check-waits`'s fact (§4.9c *A live check under a flow*): a live check's pull request of ledger and board files
     alone, unread by any review stage, that leaves the entry open behind a blocker it adds and that holds."""
@@ -480,6 +523,45 @@ def _flow_answers(where: Mapping[str, Any]) -> dict[str, Any]:
     return {f"{label} — a session takes it to {flow3.key_of(to)}": flow3.key_of(to) for label, to in offered}
 
 
+def _kind_of_stage(doc: Mapping[str, Any], key: str, design: bool) -> str:
+    """What the stage `key` of `doc` does; one the flow no longer has counts by the entry's `Kind:`."""
+    for st in doc.get("stages") or []:
+        if isinstance(st, Mapping) and flow3.key_of(st.get("name")) == key:
+            return str(st.get("does"))
+    return "design" if design else "build"
+
+
+def sets_aside(
+    record: Mapping[str, Any], doc: Mapping[str, Any], to: str, *, design: bool = False, live_check: bool = False
+) -> bool:
+    """Whether a move of `record`, at its stage now, to the stage `to` sets its build's work aside (§4.9c *A design
+    begun after a build starts clean*): `to` is a design stage whose design merges by itself, and the last design or
+    build stage the entry was in, this one and then each its history was moved from, was a build. A live check is
+    never one."""
+    if live_check or not flow3.merges_alone(doc, to):
+        return False
+    rows = [r.get("from") for r in reversed(record.get("history") or []) if isinstance(r, Mapping)]
+    for key in (record.get("stage"), *rows):
+        kind = _kind_of_stage(doc, str(key), design)
+        if kind in flow3.WRITES:
+            return kind == "build"
+    return False
+
+
+def aside_stages(
+    record: Mapping[str, Any], doc: Mapping[str, Any], *, design: bool = False, live_check: bool = False
+) -> frozenset[str]:
+    """The stages a move to which would set an open pull request of `record`'s aside."""
+    keys = (flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping))
+    return frozenset(k for k in keys if sets_aside(record, doc, k, design=design, live_check=live_check))
+
+
+def set_aside_mark(stage: str, reason: str) -> dict[str, Any]:
+    """The mark the write of a move into a design leaves for the tick's act (§4.9c *The mark*): the stage left, why,
+    and the numbers of the pull requests the act has closed."""
+    return {"stage": stage, "reason": " ".join(str(reason or "").split()), "closed": []}
+
+
 def goes(
     record: Mapping[str, Any], doc: Mapping[str, Any], key: str, outcome: str, where: Mapping[str, Any]
 ) -> tuple[str, dict[str, Any] | None]:
@@ -514,6 +596,7 @@ def _answers(stage: dict[str, Any], key: str, outcome: str, where: dict[str, Any
 def _to_person(
     store: StageStore,
     record: dict[str, Any],
+    doc: Mapping[str, Any],
     stage: dict[str, Any],
     key: str,
     outcome: str,
@@ -543,7 +626,12 @@ def _to_person(
     ask = ask_words(key, outcome)
     if blocked is not None:
         where = {"to": "person"}
-    answers = with_closing(_answers(stage, key, outcome, where, blocked is not None), record.get("pr"))
+    answers = with_closing(
+        _answers(stage, key, outcome, where, blocked is not None),
+        record.get("pr"),
+        aside=aside_stages(record, doc),
+        stopped=str(blocked["to"]) if blocked else None,
+    )
     said = " ".join(reason.split())
     facts = f"The session in {stage_words(key)} ended it as {outcome.replace('-', ' ')}."
     parts = store.fallback(record, facts, said or facts, head=head)
@@ -566,6 +654,8 @@ def _apply(
     findings: tuple[int, int] | None = None,
     pushed: str | None = None,
     question: stage_question.Question | None = None,
+    live_check: bool = False,
+    design: bool = False,
 ) -> str:
     """Write the move: returns where the entry went. `run` is what the row keeps of the holder's run, `findings` a
     review's counts (§4.9c). A question to the person links what the read `head` holds, else what `pushed` (the
@@ -576,6 +666,8 @@ def _apply(
     record["answer"] = None
     went, blocked = goes(record, doc, key, outcome, where)
     if went not in flow3.FIXED:
+        if sets_aside(record, doc, went, design=design, live_check=live_check):
+            record["set_aside_from"] = set_aside_mark(key, reason)
         counts = record.setdefault("counts", {})
         counts[count] = int(counts.get(count, 0)) + 1
         record["moves"] = int(record.get("moves") or 0) + 1
@@ -595,7 +687,8 @@ def _apply(
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
         store.put_entry(record, f"{outcome}: merging")
     elif went == "person":
-        _to_person(store, record, stage, key, outcome, reason, where, person, blocked, head or pushed, question, by)
+        args = (store, record, doc, stage, key, outcome, reason, where, person, blocked)
+        _to_person(*args, head or pushed, question, by)
     else:
         store.put_entry(record, f"{outcome}: to {went}")
     return went
@@ -628,7 +721,8 @@ def _question(
         return None
     row = {"from": key, "outcome": outcome, "reason": reason, "at": _now()}
     ended = {**record, "history": [*(record.get("history") or []), row]}  # the end being made is a round as any other
-    asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where))
+    aside = aside_stages(record, doc)
+    asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where), aside)
     if question is None:
         raise Refused(stage_question.refusal(asks))
     got, problems = stage_question.read(question, asks)
@@ -691,6 +785,8 @@ def end(
             raise Refused(f"{outcome} is not an outcome of a {kind} stage: its outcomes are {listed}")
         if outcome not in NEEDS_NO_REASON and not said:
             raise Refused(f"{outcome} needs --reason")
+        if outcome == "design-needs-changing":
+            _refuse_live_check(facts, records or Records(), tid, default)
         where = destination(stage, outcome)
         head: str | None = None
         found: tuple[int, int] | None = None  # a review's counts, on its row alone

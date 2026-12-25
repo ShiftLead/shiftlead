@@ -229,6 +229,7 @@ def _reach(
     doc: Mapping[str, Any],
     look: Callable[[str | None], str | None] | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
+    whose: stage_end.Whose | None = None,
 ) -> Reach:
     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
@@ -239,6 +240,7 @@ def _reach(
     if kept.gate_land is None:
         kept.gate_land = stage_merge.gate_and_land(root)
     gate, land = kept.gate_land
+    forge = stage_end.ForgeFacts(root, whose)
     read = org()
     teamdef = read.teams.get(team) if read is not None else None
     if teamdef is None:
@@ -252,6 +254,7 @@ def _reach(
             head=stage_merge.head_of(root),
             close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
             nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
+            forge=forge,
         )
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))
@@ -265,6 +268,7 @@ def _reach(
         land,
         head=stage_merge.head_of(root),
         room_out=room_out,
+        forge=forge,
         host=host,
         here=local,
         place=place,
@@ -293,6 +297,7 @@ def run(
     registries: Mapping[str, Collection[str]] | None = None,
     unserved: Collection[str] = (),
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+    whose: stage_end.Whose | None = None,
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
@@ -402,7 +407,7 @@ def run(
             if team in flows
             else None
         )
-        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out)
+        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out, whose)
 
     store = StageStore(root)
     try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)

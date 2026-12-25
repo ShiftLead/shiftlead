@@ -171,6 +171,9 @@ class Reading:
     pickable: bool = False
     work: EntryWork = EntryWork("none")
     carried_open: bool = False  # a moved entry's carried work is still live, and it was not archived since the move
+    # a record marked `set_aside_from`: a live session of a build stage of this entry remains, or a node that may hold
+    # one is unread (§4.9c *The build's session has gone first*)
+    build_live: bool = False
 
 
 @dataclass(frozen=True)
@@ -258,6 +261,10 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
         if intent.get("refused") and s.landing_rests:  # a refused landing is tried again no sooner than an hour
             return _SETTLED
         return "land-intent"
+    if record.get("set_aside_from"):  # ahead of every case below: nothing is offered or passed while it stands
+        if s.pr_state == "merged" and record.get("pr"):
+            return "unset-aside"
+        return _SETTLED if s.build_live else "set-aside"
     settled = False
     # a design released to its parts by the person's Go on a gate it adopted names no merged pull request (TD-3029)
     parts_wait = waits == "parts" and s.design and not record.get("pr")
