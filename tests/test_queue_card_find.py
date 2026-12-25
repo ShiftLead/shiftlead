@@ -331,6 +331,10 @@ def test_a_cards_own_words_search_only_what_they_name():
     assert cardfind._wait_names("blocked: no lane takes it") == ""
 
 
+def _answer(view, q):
+    return cardfind.match(cardfind.index(view), q)
+
+
 def test_a_completed_line_has_one_place():
     line = {
         "kind": "card",
@@ -339,9 +343,9 @@ def test_a_completed_line_has_one_place():
         "find": "td-1 title",
         "entries": [{"resolved": "Fixed the mongoose.", "pr": 12, "who": [[{"t": "closed by seal"}]]}],
     }
-    got = cardfind.find({"completed": {"lines": [line]}}, "mongoose seal")
+    got = _answer({"completed": {"lines": [line]}}, "mongoose seal")
     assert got["lines"]["card:TD-1"]["label"] == "in what was done"
-    assert cardfind.find({"completed": {"lines": [line]}}, "closed")["lines"] == {}
+    assert _answer({"completed": {"lines": [line]}}, "closed")["lines"] == {}
 
 
 def test_the_read_on_the_seeded_home(tmp_path, monkeypatch):

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
-from conftest import kill_private_server, scratch_dir, wait_for
+from conftest import kill_private_server, link_home_root, wait_for
 from test_link import Home, node_agent, until
 
 from sessionorc import logins, teamstore
@@ -43,9 +43,9 @@ SETTINGS = {
 
 
 @pytest.fixture
-async def home():
+async def home(_homes_root):
     """The home, cut over, before it starts: its team `t` runs on `laptop` with the node's three logins as its list."""
-    h = Home(scratch_dir("nw"), ["laptop"])
+    h = Home(link_home_root(_homes_root), ["laptop"])
     (h.dir / "settings.yml").write_text(yaml.safe_dump(SETTINGS))
     try:
         await h.start()

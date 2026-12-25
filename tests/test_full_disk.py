@@ -110,7 +110,7 @@ def level(agent, tmp_path, monkeypatch):
     level = {"share": 0.5}
     monkeypatch.setattr(type(agent), "_scratch_root", staticmethod(lambda: str(root)))
     monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: ""))
-    monkeypatch.setattr(diskbook, "share_free", lambda _p, *_a: level["share"])
+    monkeypatch.setattr(diskbook, "pool_reading", lambda _p, *_a: diskbook.Pool(level["share"]))
     return level
 
 
@@ -304,7 +304,7 @@ async def test_tmp_on_a_file_system_of_its_own_turns_low_and_logs_a_spell_and_ho
     tmp.mkdir()
     monkeypatch.setattr(scratch, "TMP_ROOT", str(tmp))
     monkeypatch.setattr(scratch, "same_fs", lambda a, _b: str(a) != str(tmp))
-    monkeypatch.setattr(diskbook, "share_free", lambda p, *_a: 0.01 if str(p) == str(tmp) else 0.5)
+    monkeypatch.setattr(diskbook, "pool_reading", lambda p, *_a: diskbook.Pool(0.01 if str(p) == str(tmp) else 0.5))
     await agent._full_pass()
     await asyncio.to_thread(agent._low_step, False)
     assert [(s["pool"], s["path"]) for s in _record()["spells"]] == [("tmp", str(tmp))]

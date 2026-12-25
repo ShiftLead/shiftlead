@@ -66,7 +66,7 @@ def test_it_serves_the_org_with_fixture_sessions_and_leaves_nothing(tmp_path):
         m = re.match(r"look home: (http://127\.0\.0\.1:\d+/)\s+\(SHIFTLEAD_HOME=(\S+), tmux -L (\S+)\)", line)
         assert m, f"no URL printed: {line!r}\n{(tmp_path / 'stderr').read_text()}"
         url, home, sock = m.group(1), Path(m.group(2)), m.group(3)
-        assert home.is_relative_to("/tmp") and (home / "agent.sock").exists()
+        assert home.is_relative_to(env.get("SHIFTLEAD_SCRATCH") or "/tmp") and (home / "agent.sock").exists()
         assert sock.startswith("ao-look-")
         page = urllib.request.urlopen(url, timeout=20).read().decode()
         assert "look-shell-1" in page and "look-shell-2" in page and "look-shell-3" not in page

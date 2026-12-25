@@ -227,13 +227,14 @@ def test_permission_prompts_ask_and_all_launch_without_the_skip_flag(tmp_path, m
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "claude"))
     (tmp_path / "home").mkdir()
+    cc = tmp_path / "cc-grind"
     (tmp_path / "home" / "profiles.yml").write_text(
         "default: grind\nprofiles:\n"
-        "  grind: {account: grind, config_dir: /tmp/cc-grind}\n"
-        "  watched: {account: grind, config_dir: /tmp/cc-grind, permission_prompts: ask}\n"
-        "  extra: {account: grind, config_dir: /tmp/cc-grind, permission_prompts: ask,\n"
+        f"  grind: {{account: grind, config_dir: {cc}}}\n"
+        f"  watched: {{account: grind, config_dir: {cc}, permission_prompts: ask}}\n"
+        f"  extra: {{account: grind, config_dir: {cc}, permission_prompts: ask,\n"
         "          unattended_args: [--dangerously-skip-permissions, --verbose]}\n"
-        "  close: {account: grind, config_dir: /tmp/cc-grind, permission_prompts: all}\n"
+        f"  close: {{account: grind, config_dir: {cc}, permission_prompts: all}}\n"
     )
     ad = ClaudeCodeAdapter(binary="claude")
 

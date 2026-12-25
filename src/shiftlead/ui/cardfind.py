@@ -10,7 +10,7 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Any, NamedTuple
 
 from shiftlead.ui import cardpage, findrule, ticket
 from shiftlead.ui import render as rendermod
@@ -273,8 +273,8 @@ def _snippet(line: str, w: str) -> str:
 def where(words: list[str], find: str, places: Iterable[Place]) -> dict[str, Any] | None:
     """Whether every word is in `find` (ids and titles) or a place, and where to say it matched: None where one is in
     neither, or where `find` alone holds them all (the browser shows the card anyway); `{}` where the card draws the
-    match; else `{label, text, more}` of the place holding the most of the words only the page has, the first in the
-    page's order where two are level."""
+    match; else `{place, label, text, more}` of the place holding the most of the words only the page has, the first in
+    the page's order where two are level."""
     places = list(places)
     missing = [w for w in words if not _finds(w, find)]
     if not missing or not all(any(_in_place(w, p) for p in places) for w in missing):
@@ -293,31 +293,51 @@ def where(words: list[str], find: str, places: Iterable[Place]) -> dict[str, Any
     word = next(w for w in hidden if w in held[place])
     line = next(p[1] for p in places if p[0] == place and _in_place(word, p))
     label = place[len(ENTRY) :] if place.startswith(ENTRY) else LABEL.get(place, "in the card's page")
-    return {"label": label, "text": _snippet(line, word), "more": len(held) - 1}
+    return {"place": place, "label": label, "text": _snippet(line, word), "more": len(held) - 1}
 
 
-def find(view: Mapping[str, Any], q: str) -> dict[str, Any]:
-    """`GET /api/queue/find`'s answer from `queue_view`'s view, its items read raw: `{q, cards, lines}`, each `{key:
-    where}`, naming only what ids and titles alone do not pass, over every open, kept and loose card and every
-    completed line of the month, whatever the chips and the switch are."""
-    words = [_find_word(w) for w in q.split()]
-    out: dict[str, Any] = {"q": q, "cards": {}, "lines": {}}
-    if not words:
-        return out
+Found = tuple[str, str, list[Place]]  # (a card's id or a line's key, its ids and titles, its places)
+
+
+class Index(NamedTuple):
+    """What an ask matches its words against: every card and completed line with its places."""
+
+    cards: list[Found]
+    lines: list[Found]
+
+
+def index(view: Mapping[str, Any]) -> Index:
+    """`queue_view`'s view, its items read raw, as an ask needs it: every open, kept and loose card and every completed
+    line of the month, whatever the chips and the switch are. Made by the rows' build, ahead of any ask (§4.5 screen 12
+    *The read*, TD-3942)."""
     steps = {
         str(x["c"]["id"])
         for d in ticket.kept_drawn(view.get("kept") or ())
         if "steps" in d
         for x in d["steps"]["lines"]
     }
+    cards: list[Found] = []
     for group in ("in_progress", "waiting", "up_next", "kept", "loose"):
         for c in view.get(group) or ():
             cid = str(c.get("id") or "")
-            got = where(words, str(c.get("find") or ""), card_places(c, step=cid in steps))
+            cards.append((cid, str(c.get("find") or ""), card_places(c, step=cid in steps)))
+    lines = [
+        (f"{ln.get('kind')}:{ln.get('show')}", str(ln.get("find") or ""), line_places(ln))
+        for ln in (view.get("completed") or {}).get("lines") or ()
+    ]
+    return Index(cards, lines)
+
+
+def match(kept: Index, q: str) -> dict[str, Any]:
+    """`GET /api/queue/find`'s answer: `{q, cards, lines}`, each `{key: where}`, naming only what ids and titles alone
+    do not pass. It only matches."""
+    words = [_find_word(w) for w in q.split()]
+    out: dict[str, Any] = {"q": q, "cards": {}, "lines": {}}
+    if not words:
+        return out
+    for name, found in (("cards", kept.cards), ("lines", kept.lines)):
+        for key, find_text, places in found:
+            got = where(words, find_text, places)
             if got is not None:
-                out["cards"][cid] = got
-    for ln in (view.get("completed") or {}).get("lines") or ():
-        got = where(words, str(ln.get("find") or ""), line_places(ln))
-        if got is not None:
-            out["lines"][f"{ln.get('kind')}:{ln.get('show')}"] = got
+                out[name][key] = got
     return out
