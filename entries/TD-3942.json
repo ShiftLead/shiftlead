@@ -2,17 +2,18 @@
  "id": "TD-3942",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3942",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3942",
  "pr": 6858,
- "entered_at": "2026-12-25T01:11:07Z",
+ "entered_at": "2026-12-25T01:24:13Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "897af4e80094f83e20d6d2672f3ee8f8849765a7",
+   "head": "05ab0cac92e058ed8535cb62d2b52b544dac87f1",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T01:11:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 05ab0cac. The four findings of the last round are fixed, and the change does what the Done when asks: with the rows read, an ask builds no view and makes no places, and five of the six new tests in test_queue_card_find_kept.py fail on the merge base (the 502 case holds on both). The new file, test_queue_card_find, test_queue_card_find_drawn, test_rows_replay, test_ui_rows, test_ui_inbox_kept and test_queue_card_find_browser pass at the head; the browser file crashed the interpreter once (segmentation fault, load about 45) and passed when run again; the cause was not traced. The times in the body were not measured again. 1. minor: where the ask derives for itself (rows not kept, builds failing with none kept, no `queue` in the build), its places are now made on the event loop. `queue_find` (src/shiftlead/ui/app.py:6994) calls `find_index(...)` directly, and that runs `cardfind.index`, whose `card_places` can read a synopsis with `git show` (5 s timeout each). Before this change that pass was inside `asyncio.to_thread(cardfind.find, ...)`. A probe with rows.KEEP off saw `card_places` on a worker thread at the merge base and on the loop at the head. cardfind.py says to run it off the event loop, and design \u00a74.5 *The read* says the pass is on a worker thread. The live path is not affected: the build makes the index through `timing.off`. Fix: `kept = await asyncio.to_thread(find_index, got, sections, later, fleet)`.",
+   "by": "ao-shiftlead-review-td-3942",
+   "to": "protected-read",
+   "head": "05ab0cac92e058ed8535cb62d2b52b544dac87f1",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3942",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T01:13:03Z",
+    "ended": "2026-12-25T01:24:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 836995,
+      "cache_write": 123997,
+      "input": 18,
+      "output": 9284,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3451
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 32,
+      "output": 15393,
+      "cache_read": 2068984,
+      "cache_write": 161476,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0136
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T01:24:13Z"
   }
  ],
  "intent": null,
