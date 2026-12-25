@@ -3613,7 +3613,7 @@ is agent code and needs no grant; a session doing the same work does.
   ([the figures](../decisions/2026-12-24-what-a-type-checker-finds.md)).
   - **The tool is basedpyright at its basic level**, agent-cadence's choice (agent-cadence#TD-317), at one exact version in the `dev` group.
     `pyrightconfig.json` at the root holds its settings: `include` is `src`, `exclude` is the vendored code, `tests`, `scripts`, `docs` and `pdm_build.py`, `basic`, Python 3.12, Linux, `enableTypeIgnoreComments` false, `failOnWarnings` true, and
-    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment` and `reportUnreachable` as errors. Everything outside `src` that holds Python is excluded by name, since
+    `reportIgnoreCommentWithoutRule`, `reportUnnecessaryTypeIgnoreComment`, `reportUnreachable`, `reportUnnecessaryIsInstance` and `reportUnnecessaryComparison` as errors. Everything outside `src` that holds Python is excluded by name, since
     `include` does not keep out a file that is given to the checker by name, where `exclude` does. The record is `docs/lint-types.json`, and the config does not name it (`baselineFile`), since a path there wins over the one a run is given and the check below gives its
     own.
   - **A script of this repo's own runs it** (`scripts/check_types.py`, below), and does so until this repo takes agent-cadence's lint set, which is work of its own (TD-3898) and no part of this design. agent-cadence's
@@ -3637,12 +3637,15 @@ is agent code and needs no grant; a session doing the same work does.
     file's errors to it in their order. So code that only shifts up or down as lines come and go above it keeps its record, code that is moved past another recorded error or to another indentation may not (next), and an edited
     line may have to be cured. For the same reason one error cured and another made, of the same rule at the same columns of the same file, passes as the old one. That is accepted:
     it is rare, and the count does not grow.
-  - **The record is written again only where code moved, and no rule's count grows by it.** Code has moved where its lines say what they said and only their place is another: another file, as in a slice of a divided file
+  - **The record is written again only where code moved, and no rule's count grows by it**, or where the checker's version changes (next). Code has moved where its lines say what they said and only their place is another: another file, as in a slice of a divided file
     (§4.4 *How a slice lands*); another place in the same file; or another indentation, as when part of a function becomes one of its own (*No function in this repo's code is over a complexity of ten*, above). The check can then call an old
     error new, and the shrink cannot help, since it adds none. That pull request runs
     `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule over the whole record, main's and its own: none is higher. An error in a line whose words were
     edited, and one the move itself made (a value whose test stayed behind in the old function), is cured and not recorded. The check's message on a new error says both ways out. No test sees a record
-    written again to pass a new error, so `docs/briefs/reviewer.md` lists two findings: a rule's count that is higher, and a record written again where no code moved.
+    written again to pass a new error, so `docs/briefs/reviewer.md` lists two findings: a rule's count that is higher, and a record written again where no code moved, a version's change apart.
+  - **A new version of the checker, or of a package whose types it reads**, may report errors in lines nobody edited. It comes in a pull request that changes that version, `pdm.lock` and what the new version needs, and no other code. That one
+    may run `pdm run types-record`, and there a rule's count may be higher: its body gives each rule's count before and after, and the reviewer reads that nothing else in it could have made an error. The new ones are recorded and not
+    cured there, so a version's change is never held up by old code. Where any is about a value that may be `None` (*The values that may be `None` are all read*, below), that pull request files one build entry that reads them, listed by file and line.
   - **A conflict in the record** is resolved by taking main's copy and running `pdm run types-shrink`, never by hand. Where the pull request moved code and the check still names a new error on main's copy, as it
     does for every error of code now in another file, the shrink cannot add it, so it runs `pdm run types-record` again instead, and gives the count for each rule again, against main's copy. Two pull requests that each pass can together leave
     a new or a gone error on main, which the precheck on main finds, as it finds a test's.
@@ -3653,20 +3656,30 @@ is agent code and needs no grant; a session doing the same work does.
   - **An ignore names its rule and says why**: `# pyright: ignore[<rule>]  # <reason>`, for a limit of the checker alone. It excuses that rule on its line and no other.
     A `type: ignore` excuses nothing: with the checker's default it would pass any error on its line whatever rule it names, and a whole file from the first line, so the config turns
     it off. The old ones go when the check is turned on; what they hid is recorded like the rest.
-  - **What would hide an error with no ignore is refused.** Three things no setting stops, so `tests/test_type_silence.py` (TD-3892) reads `src`, the vendored code left out, and fails on each, naming the line:
+  - **What would hide an error with no ignore is refused.** Four things no setting stops, so `tests/test_type_silence.py` (TD-3892) reads `src`, the vendored code left out, and fails on each, naming the line:
     - *a comment the checker obeys that is not that ignore*. `# pyright: reportArgumentType=false` turns a rule off for a whole file, and it is obeyed with no space after the `#`, with more than one
       before the word, and on any line of its own. So a comment that holds `pyright:`, whatever its spacing, is the ignore above written exactly, and nothing else; and no comment is a `type: ignore`. Comments are found with
       `tokenize`, so a string that holds the words is not one.
     - *`no_type_check`*, the decorator of `typing` that passes a function's whole body. The name is not in `src` at all, imported, renamed or read off a module.
     - *a branch on `TYPE_CHECKING` that the checker never reads*: the name stands only as the whole test of an `if` with no `else` or `elif`, and is only ever imported from `typing`, never set.
-  - **Code the checker takes for unreachable is an error** (`reportUnreachable`), because it reads nothing there: a branch for another platform or Python version, the lines after a `raise`, or a check of a value
-    whose type says it cannot fail. `src` has seven, recorded like the rest; those read were checks of raw input. A new one is cured by giving the value the type it can really arrive with (`object`, for raw input),
-    or by taking the dead code out; a branch that must stay has the ignore above, and its reason.
+    - *a test inside an expression whose answer is fixed before the program runs*: `f(x) if sys.platform == "win32" else None`, `True or f(x)`. The tests read are that of a conditional expression, each `if` of a comprehension, and each
+      side of an `and` or `or` but the last. Taken apart at every `and`, `or` and `not`, no piece of one is a constant or a tuple, list, dict or set written out (one with a `*` or `**` in it may be empty, and passes), and none holds `sys.platform`,
+      `sys.version_info` or `os.name`, by whatever name the module is imported. The cure is an `if` statement, which *Code the checker takes for unreachable is an error* covers. `src` has none.
+  - **Code the checker takes for unreachable is an error** (`reportUnreachable`), because it reads nothing there: a branch for another platform or Python version, the lines after a `raise`, or the body of an `if` on a value
+    whose type says it cannot be so. `src` has seven, recorded like the rest; those read were checks of raw input. A new one is cured by giving the value the type it can really arrive with (`object`, for raw input),
+    or by taking the dead code out; a branch that must stay has the ignore above, and its reason. The rule sees statements alone (next).
+  - **A test the types say has one answer is an error** (`reportUnnecessaryIsInstance`, `reportUnnecessaryComparison`). Inside an expression the checker also reads nothing in a part it takes as never reached, and `reportUnreachable` does not say so: the arm of
+    `x if isinstance(x, dict) else f(y)`, or the right side of `x is None and f(y)`, where the type of `x` leaves one answer. That is this code's own habit, so these two rules name the test itself, in a statement too. They report 202 places in `src` (159 and 43), counted before the shared base and
+    recorded like the rest; TD-3891 changes the number, since the base says which values may be `None`. A new one is cured by the truth: a value that comes from outside (a file, another program, a message) is typed `object` where it comes in, and its test stays; where only this code sets the value,
+    the test goes; where the type is wrong, the type is put right. A test is never taken out only because the checker says so.
+  - **What is still not read is accepted.** Neither rule names a test that a narrower type settles: a value whose type is one word or one member of an enum (`k == "a"`), an object that can never be false (`x.y if x else f(z)` with `x` never `None`), `callable`, `type(x) is C`,
+    the right side of a call that never returns, and the message of an `assert` the types say always holds. A wrong type in such a part passes, and the part is one the types say never runs. A trial that marked every arm, right side, comprehension and `assert` message in `src`, 37,517 of them, found eight
+    the checker does not read, all eight behind an `isinstance` the first rule reports. Running that trial in every check would double its time, and is not done.
   - **The values that may be `None` are all read** (TD-3893 to TD-3897, TD-3952, TD-3953). The checker reports them under many rules: 248 of the 452 left after TD-3893 are *used* as if never `None` (the `reportOptional*` rules), and the rest
     are mostly *passed*, *returned* or *compared* where `None` does not fit, under `reportArgumentType` and others. So what is read is told by the message and not by the rule: every error whose message holds `None`, and the two that
     give no type, `Expected mapping for dictionary unpack operator` and `No overloads for`. A few more than the values themselves are caught so (a message may name `None` only in the type that was wanted), and they are cured as well.
     `pdm run types-none [<file or folder> …]` (`scripts/types_none.py`, TD-3893) lists them: it runs the checker over an empty record in a temporary file, since the record keeps no message, prints those under the paths given, or all, and exits 1
-    while there is one. The last of the six slices to land takes it out: from then on a new one is a new error.
+    while there is one. It leaves out the two rules on a test with one answer (above), whose messages name `None` where a value never is it. The last of the six slices to land takes it out: from then on a new one is a new error.
     Each ends as one of these, never as an ignore, a `cast` or an `Any`:
     - *it can be `None` there*: a fault. A test that fails without the cure comes first, then the cure.
     - *it was read twice*: `x.get("k") if isinstance(x.get("k"), dict) else {}` is 130 of the places and the cause of two reports in five. Three helpers in `sessionorc/narrow.py`, `as_dict`, `as_mapping` and
@@ -3676,7 +3689,7 @@ is agent code and needs no grant; a session doing the same work does.
     - *something elsewhere makes sure of it*: an `assert` whose message says what does. It is the last choice, since it stops the program where it is wrong.
   - **Six slices read them**, each of a size a session can finish: the host agent's modules (TD-3894), the rest of `sessionorc` but the tick's parts (TD-3952), `shiftlead` outside its pages (TD-3895), the pages' modules (TD-3953), and the two largest files.
     **Those two are read after they are divided**: what comes out of `ui/app.py` after TD-3688 (TD-3896), of `agent_tick.py` after TD-3697 (TD-3897).
-  - **The other recorded errors**, about 210, have no slices of their own. Those met in edited lines are cured there, and the rest stay in the record, which cannot grow by them. If this repo takes
+  - **The other recorded errors**, about 210 and the 200 or so tests with one answer, have no slices of their own. Those met in edited lines are cured there, and the rest stay in the record, which cannot grow by them. If this repo takes
     agent-cadence's script, its clean-up takes them in pieces (TD-3898).
   - **`tests` is not checked.** It would add 5,890 reports, mostly a stand-in passed for the real thing and a value a test knows is there, and more than double the time. A test that is wrong about a type
     fails when it runs, and a test runs every time; a line of `src` may wait months.

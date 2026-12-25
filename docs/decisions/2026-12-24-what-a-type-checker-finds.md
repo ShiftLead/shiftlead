@@ -89,6 +89,20 @@ the whole file, whatever the config says, from any line of its own, and so do `#
 **What else can silence**, each tried on the same wrong argument. `@typing.no_type_check` on a function passes its whole body, under another name too; on a class it does not. The checker reads
 nothing under `if not TYPE_CHECKING:` or in the `else` of `if TYPE_CHECKING:`, and a name `TYPE_CHECKING` the file sets itself counts as the real one. It reads nothing either in a branch for another platform or Python
 version, after a call that never returns, under `if False:`, or behind an `isinstance` the types say cannot fail; `reportUnreachable` makes an error of each of these last, and of none under a plain `TYPE_CHECKING`.
-Over the whole of `src` that rule reports seven places. `src` has no `no_type_check` and no `# pyright:` comment, and both its uses of `TYPE_CHECKING` are an `if` with no `else`.
+Over the whole of `src` that rule reports seven places, and it sees statements alone (below). `src` has no `no_type_check` and no `# pyright:` comment, and both its uses of `TYPE_CHECKING` are an `if` with no `else`.
+
+**Inside an expression** the checker skips a part it takes as never reached, and `reportUnreachable` does not say so: an arm of a conditional expression, the right side of `and` or `or`, what a comprehension's `if` lets through, and an
+`assert`'s message. Each form below was tried in a function of its own, on a wrong argument, with the design's settings.
+
+| the test | what tells of it |
+|---|---|
+| `isinstance(v, int)`, `issubclass(c, int)`, with a type that says so | `reportUnnecessaryIsInstance` |
+| `v is None`, `v is not None`, `n == 5 and n == 6`, a function used as a truth value | `reportUnnecessaryComparison` |
+| `sys.platform`, `sys.version_info` or `os.name` compared (`import sys as system` too; `from sys import platform` is read), `TYPE_CHECKING`, a constant, a tuple, list or dict written out, and any of these under `not`, `and`, `or` | no setting |
+| a `Literal` of one word, all of an enum's members, all kinds of a tagged `TypedDict`, an object that is never false, `callable`, `type(o) is O`, a call that never returns on the left, an `assert` the types say holds | no setting |
+
+**How many there are in `src`**, over 6a01d4629, without the shared base. The two rules report 202 places in 58 files: 159 of `isinstance` and 43 of a comparison, 38 of those with `None`, many of them a task or a time
+that one partial class sets and another tests, whose type the shared base will say. Then every part that could be skipped was marked, in a copy, with a numbered `reveal_type`, and the numbers that did not come back were listed: 8 of 37,517, all of them the
+`else` of an `isinstance` that the first rule reports. The same marking found every silent form of the table in the small files. A reading of the syntax for the third row's tests found none in `src`. The marked copy took 50 s to check, beside 47 s for `src` itself.
 
 **The install** is 275 MB, 202 of them its own copy of Node.
