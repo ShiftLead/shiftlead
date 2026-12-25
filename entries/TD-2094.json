@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-2094",
+ "holder": null,
  "branch": "build-td-2094",
  "pr": 6995,
  "entered_at": "2026-12-25T20:20:04Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "f0b2742ea15900d37f824d0380c22440f8f8d049",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "f0b2742ea15900d37f824d0380c22440f8f8d049",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T20:20:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at f0b2742ea. The clear removes Ask, Answers, Lifts and Context; with the loop cut back to the Ask alone, both cases of the new test fail. The three vendored files are byte for byte ledgerboard v4.1's and the ones at the agent-cadence pin b3b31d30. Only the person's presses pass own_words; a delegated answer is still held to the item's offers, by the home's check and the writer's. v4.1's new link rewriting on a close touches board files alone here, which the landing commits whole. The questions the home writes are one line, so their digest still matches. The clear, vendored-copy, seams, ledger and question tests pass here, and the precheck is green on this head. minor: src/sessionorc/board.py:1724, question_digest's docstring still says an Ask only wrapped afresh is the same question; an Ask wrapped onto a second line now reads short and gives another digest, as design 4.9c and the changed test say (the Review stage raised it too).",
+   "by": "ao-shiftlead-protected-read-td-2094",
+   "to": "merge",
+   "head": "f0b2742ea15900d37f824d0380c22440f8f8d049",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-2094",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T20:20:38Z",
+    "ended": "2026-12-25T20:24:54Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 389968,
+      "cache_write": 89771,
+      "input": 12,
+      "output": 4058,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8774
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T20:24:54Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-2094": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f0b2742ea15900d37f824d0380c22440f8f8d049",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
