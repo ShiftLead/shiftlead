@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3990",
+ "holder": null,
  "branch": "build-td-3990",
  "pr": 6955,
  "entered_at": "2026-12-25T13:11:09Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "bcc0c9794c3bc64f9a99984739ff3bd758375fdf",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "bcc0c9794c3bc64f9a99984739ff3bd758375fdf",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -125,6 +130,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T13:11:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at bcc0c9794. The five Grok prices, Fast's and 4.20's included, match xAI's pricing page today; the tool's model cache names grok-4.7-build-fast as Grok 4.7 Fast. Every priced turn in captured/spend comes to the tool's figure, the spawning turn is weighed and its child counted once, and the 6 new test cases fail with the Grok weights removed. The history's account of the older transcripts captures is accurate. Not a finding: docs/design/5-configuration.md conflicts with main since #6953 in the spend.weights paragraph; keep both sides on the rebase.",
+   "by": "ao-shiftlead-protected-read-td-3990",
+   "to": "merge",
+   "head": "bcc0c9794c3bc64f9a99984739ff3bd758375fdf",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3990",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T13:11:51Z",
+    "ended": "2026-12-25T13:14:09Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 71972,
+      "cache_write": 50305,
+      "input": 4,
+      "output": 1200,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4409
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T13:14:09Z"
   }
  ],
  "intent": null,
@@ -135,5 +181,10 @@
   "ao-shiftlead-protected-read-td-3990": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bcc0c9794c3bc64f9a99984739ff3bd758375fdf",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
