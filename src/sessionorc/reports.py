@@ -15,7 +15,7 @@ import os
 import re
 import subprocess
 from collections.abc import Callable, Collection, Iterable, Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
@@ -418,12 +418,17 @@ SYNC_BRANCH = "cadence-sync-"
 SYNC_LOCK = cadence.LOCK
 SYNC_PIN = cadence.PIN
 # a PR the gate sweep opens (design §4.4 *A PR the gate sweep opens is the team's at once*, TD-1437, TD-1854): a
-# lift PR's head, `lift/TD-n/<g>` as `gatesweep.lift_branch` writes it, and a sweep PR's, its own board's or another
+# lift PR's head, `lift/TD-n/<g>` as the sweep wrote one before TD-3632, and a sweep PR's, its own board's or another
 # repo's board's — each matched whole, the dates calendar dates (`_calendar`)
-LIFT_PREFIX = "lift/"  # every lift PR's head branch: lift/TD-n/<event name> | until-<date> (`gatesweep.LIFT_BRANCH`)
+LIFT_PREFIX = "lift/"  # a single lift's head, lift/TD-n/<event name> | until-<date>: an old one still open
 SWEEP_PREFIX = "sweep/"  # the gate sweep's PR on its own repo's board: sweep/<UTC date>
 NOTICES_PREFIX = "notices/"  # its PR on another repo's board: notices/<slug>-sweep-<UTC date>
 RECORD_PREFIX = "record/"  # its PR of designs' Go on their review records: record/<UTC date> (TD-2222)
+LIFTS_PREFIX = "lifts/"  # a pass's lifts in one PR: lifts/<YYYY-MM-DDTHHMMZ> (`gatesweep.lifts_branch`, TD-3509)
+LIFTS_HEAD_RE = re.compile(r"lifts/(\d{4}-\d\d-\d\d)T([01]\d|2[0-3])[0-5]\dZ")
+# a lifts PR body's line for each lift it holds: `- lift: TD-n <gate> — <evidence, or date reached>`
+LIFT_LINE = re.compile(rf"^- lift: ({entryid.ID}) (until [0-9-]+|until|event \([a-z0-9-]+\)) — ", re.M)
+LIFTS_ORDER_AFTER = timedelta(hours=1)  # a lifts PR is a session's after this (`agent_common.ORPHAN_AFTER`, §4.4)
 LIFT_RE = re.compile(rf"lift/({entryid.ID})/([a-z0-9-]+)")
 LIVE_GATE_RE = re.compile(entryid.LIVE_GATE)  # the names §4.9b reserves to a live check
 UNTIL_RE = re.compile(r"until-(\d{4}-\d\d-\d\d)")
@@ -442,7 +447,7 @@ def _calendar(day: str) -> bool:
 
 def lift_of(branch: str | None) -> tuple[str, str, bool] | None:
     """A lift PR's entry, gate and whether the gate is a live check's, `("TD-n", "until 2026-11-20", False)`,
-    read from its head branch as `gatesweep.lift_branch` writes it (§4.4 *A PR the gate sweep opens is the team's
+    read from the head branch the sweep wrote for one lift before TD-3632 (§4.4 *A PR the gate sweep opens is the team's
     at once*, TD-1854): `until-<a calendar date>` the gate `until <date>`, a legacy dateless `until` the gate
     `until`, any other name the gate `event (<name>)` (`until-<not a date>` among them), live only for `live`,
     `live-<digits>` and `live-td<digits>`. None for a `decision-…` head and any other branch."""
@@ -477,10 +482,16 @@ def sweep_of(branch: str | None) -> str | None:
     return None
 
 
+def lifts_of(branch: str | None) -> bool:
+    """Whether the head is a pass's lifts head, `lifts/<YYYY-MM-DDTHHMMZ>` with a real time, matched whole."""
+    m = LIFTS_HEAD_RE.fullmatch(branch or "")
+    return bool(m) and _calendar(m[1])
+
+
 def gate_head(branch: str | None) -> bool:
-    """The one predicate (§4.4 *One predicate decides*): a head the gate sweep opens a PR on — `lift_of` or
-    `sweep_of` reads it. Such a PR is that rule's alone, never a red or filing order."""
-    return lift_of(branch) is not None or sweep_of(branch) is not None
+    """The one predicate (§4.4 *One predicate decides*): a head the gate sweep opens a PR on — `lift_of`,
+    `lifts_of` or `sweep_of` reads it. Such a PR is that rule's alone, never a red or filing order."""
+    return lift_of(branch) is not None or lifts_of(branch) or sweep_of(branch) is not None
 
 
 JOB_URL = re.compile(r"/actions/runs/(\d+)/job/(\d+)")  # an Actions job's check run (`detailsUrl`, TD-686)
@@ -908,6 +919,30 @@ def _sync_flag(directory: Path | str, p: dict[str, Any], was: dict[str, Any], ti
         p["sync"], p["sync_head"] = was["sync"], was.get("sync_head")
 
 
+def _lifts_stamp(directory: Path | str, p: dict[str, Any], was: dict[str, Any], now: datetime, timeout: float) -> None:
+    """On an open PR on a `lifts/` head (§4.4 *One left open is a session's after an hour*): `lifts`, the `{id,
+    gate}` of each `- lift:` line of its body, read once a head into `lifts_head` (a read that failed keeps the last
+    word, and the next reading asks again), and, from the first reading `LIFTS_ORDER_AFTER` after it opened,
+    `lifts_since`, the time it opened."""
+    if isinstance(was.get("lifts"), list):
+        p["lifts"], p["lifts_head"] = was["lifts"], was.get("lifts_head")
+    if not isinstance(p.get("lifts"), list) or p.get("lifts_head") != p["head"]:
+        try:
+            cp = subprocess.run(
+                ["gh", "pr", "view", str(p["number"]), "--json", "body", "--jq", ".body"],
+                capture_output=True, text=True, timeout=timeout, cwd=str(directory),
+            )  # fmt: skip
+        except (OSError, subprocess.TimeoutExpired):
+            cp = None
+        if cp is not None and cp.returncode == 0:
+            p["lifts"] = [{"id": m[1], "gate": m[2]} for m in LIFT_LINE.finditer(cp.stdout.replace("\r", ""))]
+            p["lifts_head"] = p["head"]
+    opened = instant(p.get("created"))
+    due = opened is not None and now - opened >= LIFTS_ORDER_AFTER
+    if stamp := was.get("lifts_since") or (p["created"] if due else None):
+        p["lifts_since"] = stamp
+
+
 def _held_flags(
     directory: Path | str,
     prs: list[dict[str, Any]],
@@ -1249,7 +1284,8 @@ def pr_reading(
     (`_sync_flag`), and for one `sync_since`, the first reading that saw it open, kept as `red_since`
     is (TD-684); on a lift head (`lift_of`) `lift` and `lift_since`, kept the same way (TD-1450, TD-1854) — an
     `until-<date>` head's `lift_since` stamped from the first reading on or after its UTC day — and on a sweep
-    head (`sweep_of`) `sweep` (its kind) and `sweep_since`, kept the same way (TD-1854). In a repo whose
+    head (`sweep_of`) `sweep` (its kind) and `sweep_since`, kept the same way (TD-1854); on a lifts head
+    (`lifts_of`) `lifts` and `lifts_since` (`_lifts_stamp`, TD-3509). In a repo whose
     `origin` is GitHub, a red PR whose failing items all are Actions jobs
     that never started reads `checks: not_run` with `not_run: {reason, kind, runs}`, and every red one
     keeps its jobs' verdicts as `jobs` (`classify_failing`, TD-686). `held` is the repo's held key
@@ -1313,6 +1349,8 @@ def pr_reading(
             due = not on or now.date().isoformat() >= on  # an `until-<date>` head is no order before its day
             if stamp := was.get("lift_since") or (now.isoformat() if due else None):
                 p["lift_since"] = stamp
+        elif lifts_of(p["branch"]):
+            _lifts_stamp(directory, p, was, now, timeout)
         elif kind := sweep_of(p["branch"]):
             p["sweep"], p["sweep_since"] = kind, was.get("sweep_since") or now.isoformat()
     _held_flags(directory, open_, olds, held, timeout, filing)

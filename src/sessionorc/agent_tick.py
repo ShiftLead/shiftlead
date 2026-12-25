@@ -3023,8 +3023,9 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — a detached task: log it, and tomorrow's pass tries again
             log.exception("the gate sweep pass failed")
 
-    async def _sweep_root(self, root: str, roots: list[str], today: date, by: str) -> None:
-        """One root's run of the event runner (`_sweep_pass`)."""
+    async def _sweep_root(self, root: str, roots: list[str], today: date, by: str, *, again: bool = False) -> None:
+        """One root's run of the event runner (`_sweep_pass`), or the one that writes a closed lifts PR again
+        (`again`, §4.4 *What stops it*)."""
         ok, why = await asyncio.to_thread(gatesweep_mod.eligible, root)
         if not ok:
             if (root, str(why)) not in self._sweep_quiet:
@@ -3038,6 +3039,7 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — one root's bad origin is that root's host-log `error`, not the pass's
             log.warning("the host-log arguments for %s could not be read", root, exc_info=True)
             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
+        lifts = await self._lift_sweep_args(root, again)
         got, why = await asyncio.to_thread(
             lambda r=root, o=others, h=host: gatesweep_mod.sweep(
                 r,
@@ -3046,8 +3048,10 @@ class TickMixin:
                 today_local=date.today(),  # noqa: DTZ011 — a board's date is the person's
                 by=by,
                 host=h,
+                **lifts,
             )
         )
+        await self._lift_pass_ended(root, got is not None)
         if got is None:
             log.warning("%s: the gate sweep gave no reading — %s", root, why)
             return
@@ -6369,6 +6373,9 @@ class TickMixin:
                 # and the sync pass's outcomes are the pass's (§6 *Sync*, TD-685)
                 if (so := (self._repos.get(r) or {}).get("sync")) is not None:
                     v.setdefault("sync", so)
+                # and the lifts PRs' entries are the sweep's and the lifts pass's (§4.4, TD-3632)
+                if (lf := (self._repos.get(r) or {}).get("lifts")) is not None:
+                    v.setdefault("lifts", lf)
                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:
@@ -6613,6 +6620,7 @@ class TickMixin:
                 prs = sync_mod.mark(
                     prs, r.get("sync") or {}, self._sync_covers(root, sync_on.get(Path(root).name, True), at)
                 )
+                prs = workorders.mark_lifts(prs, r.get("lifts") or {})  # why a lifts PR is still open (TD-3632)
                 old = r.get("pr_orders") or {}
                 mine = [x for x in records if x.repo == root]
                 key, pr_reads = keys.get(root) or [], fresh.get(root) or {}
@@ -6631,7 +6639,7 @@ class TickMixin:
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
                     }
-                    person = [o for o in got if o.get("lift") or o.get("sweep")]
+                    person = [o for o in got if o.get("lift") or o.get("lifts") or o.get("sweep")]
                     told = {n: v for n, v in told_was.items() if n not in gates}
                     told |= {n: v for n, v in got_told.items() if n in gates}
                     notes = [(sid, p) for sid, p in got_notes if str(p["number"]) in gates]

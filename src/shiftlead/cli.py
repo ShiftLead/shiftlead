@@ -2692,12 +2692,13 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         syncs = [e for e in reds if e.get("sync")]  # a sync PR's order, counted apart (TD-684)
         # the gate sweep's lift and sweep PRs, counted apart, an unserved repo's the person's (TD-1450, TD-1854)
         gates = [*reds, *teamrun.person_pr_orders(r)]
-        lifts = [e for e in gates if e.get("lift")]
+        lifts = [e for e in gates if e.get("lift") or e.get("lifts")]
         sweeps = [e for e in gates if e.get("sweep") and e.get("sweep") != "record"]
         records = [e for e in gates if e.get("sweep") == "record"]  # the sweep's record PRs, counted apart (TD-2225)
         filings = [e for e in reds if e.get("filing")]  # and a filing PR's, apart from the red ones (TD-1811)
         handed = [e for e in reds if e.get("handed")]  # one the person handed over, green or red, apart too (TD-3162)
-        n = len([e for e in reds if not any(e.get(k) for k in ("sync", "lift", "sweep", "handed", "filing"))])
+        kinds = ("sync", "lift", "lifts", "sweep", "handed", "filing")
+        n = len([e for e in reds if not any(e.get(k) for k in kinds)])
         decided += f", {len(syncs)} sync PR{'' if len(syncs) == 1 else 's'} to land" if syncs else ""
         decided += f", {len(lifts)} lift PR{'' if len(lifts) == 1 else 's'} to take" if lifts else ""
         decided += f", {len(sweeps)} sweep PR{'' if len(sweeps) == 1 else 's'} to take" if sweeps else ""
@@ -3141,6 +3142,10 @@ def cmd_repo(args: argparse.Namespace) -> int:
                     continue
                 why = ", ".join(e.get("failing") or []) or ("conflicting" if e.get("conflicting") else "red")
                 said = f" · red since {e.get('red_since') or '?'}: {why}"
+                if e.get("lifts"):  # a pass's lifts PR left open (§4.4, TD-3509)
+                    n_, why_ = len(e["lifts"]), e.get("lifts_why")
+                    gates_ = f"{n_} gate{'' if n_ == 1 else 's'}"
+                    said = f" · lifts since {e.get('lifts_since') or '?'}: lifts {gates_} · {why_}"
                 if e.get("lift"):  # a lift PR, at its entry's priority (§4.4, TD-1450, TD-1854)
                     said = f" · lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
                 if e.get("sweep"):  # the gate sweep's board PR or its record PR (§4.4, TD-1854, TD-2225)
@@ -3155,6 +3160,8 @@ def cmd_repo(args: argparse.Namespace) -> int:
             # an unserved repo's gate sweep PRs are the person's, never a lane's (§4.7, §5 *The seams*, TD-1854)
             for e in teamrun.person_pr_orders(r):
                 said = f"lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
+                if e.get("lifts"):
+                    said = f"lifts since {e.get('lifts_since') or '?'}: {len(e['lifts'])} gates · {e.get('lifts_why')}"
                 if e.get("sweep"):
                     word, what = workorders.sweep_words(e)
                     said = f"{word} since {e.get('sweep_since') or '?'}: {what}"

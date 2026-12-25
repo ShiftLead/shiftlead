@@ -33,6 +33,7 @@ from sessionorc.queue import (  # noqa: F401 — the home's
     KEPT,
     LOOSE,
     PERSON,
+    RANK,
     SYNOPSIS_KEY,
     TD_REF,
     _key_sort,
@@ -168,6 +169,18 @@ def item_home(
     return home
 
 
+def lifts_home(held_up: Iterable[str], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]) -> dict[str, Any]:
+    """Where a lifts PR's item is drawn (§4.4 *In a repo no team services… it shows on the Queue, once*): the card,
+    among those of the entries it holds up, first by its key; no mention on any other row. `inbox` where no such
+    entry is on a card, a row the page then drops."""
+    placed = [q for q in held_up if q in index]
+    if not placed:
+        return inbox
+    first = min(placed, key=lambda q: index.get(RANK + index[q][0], ("~", ""))[0])
+    card, row = index[first][:2]
+    return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "lifts", "ref": first}}
+
+
 def mail_then_yours(
     e: Mapping[str, Any], askers: Mapping[str, str] | None, entries: Mapping[str, Mapping[str, Any]] | None
 ) -> tuple[str, list[str]] | None:
@@ -268,6 +281,8 @@ def _item_home(
             entry = pr_entry(index, name, pr)
             refs = [entry] if entry and entry in index else []
     elif kind == "red_pr":
+        if (held_up := e.get("lifts_held")) is not None:
+            return lifts_home(held_up, index, inbox)
         if e.get("sweep"):
             return inbox  # the gate sweep's board PR stays on the Inbox tab, never a card by its title (TD-1854)
         refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "pr"

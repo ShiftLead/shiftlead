@@ -1061,6 +1061,14 @@ def red_pr_rows(
                 # a sync PR the home did not merge, green or red, its reason in place of the checks (TD-684)
                 since = str(e.get("sync_since") or "")
                 said = ["sync", str(e.get("reason") or "")]
+            elif e.get("lifts"):
+                # a pass's lifts PR left open an hour (§4.4, TD-3509): the Queue's one item, on the card of the first
+                # entry it holds up, and no Inbox row; with none, nothing
+                held_up = lifts_held_up(r, e["lifts"])
+                if not held_up:
+                    continue
+                since = str(e.get("lifts_since") or "")
+                said = [stood("lifts", since, at), str(e.get("lifts_why") or "")]
             elif e.get("lift"):
                 # a lift PR, an order whatever its checks: the gate it lifts in their place (TD-1578, TD-1854)
                 since = str(e.get("lift_since") or "")
@@ -1102,9 +1110,58 @@ def red_pr_rows(
                     "named": _pr_named(e, n),
                     "find": " ".join(x for x in (repo, f"#{n}", "red PR", str(e.get("title") or ""), text) if x),
                     **({"sweep": e["sweep"]} if e.get("sweep") else {}),  # the mark's value, never True (TD-2225)
+                    # the entries a lifts PR holds up, which home its item (`queue.lifts_home`, `lifts_homed`)
+                    **({"lifts_held": [queue_mod.qid(repo, i) for i in held_up]} if e.get("lifts") else {}),
                 }
             )
     return out
+
+
+def lifts_held_up(r: Mapping[str, Any], lifts: Iterable[Mapping[str, Any]]) -> list[str]:
+    """The ids of the entries a lifts PR holds up (§4.4 *The sweep's lifts land together*, TD-3509): those of its
+    body's `- lift:` lines that are open on main and still carry the gate named."""
+    entries = {str(x.get("id")): x for x in (r.get("ledger") or {}).get("entries") or () if isinstance(x, Mapping)}
+    out = []
+    for lift in lifts:
+        gates = (entries.get(str(lift.get("id"))) or {}).get("gates") or {}
+        gate = str(lift.get("gate") or "")
+        dates = {f"until {d}" for d in gates.get("until") or ()}
+        events = {f"event ({x.get('name')})" for x in gates.get("events") or ()}
+        if gate in dates | events:
+            out.append(str(lift["id"]))
+    return list(dict.fromkeys(out))
+
+
+def lifts_homed(sections: Mapping[str, list[dict[str, Any]]]) -> None:
+    """A lifts PR's rows after their homing, in place (§4.4 *In a repo no team services… it shows on the Queue,
+    once*): one no card holds is dropped before any section or count, so never an Inbox row; a homed one names the
+    other entries it holds up; and a stuck row for that PR is drawn on its card too (§6 rule 13 *its entry*)."""
+    homed: dict[tuple[str, int], dict[str, Any]] = {}
+    for rows in sections.values():
+        kept = []
+        for e in rows:
+            if (held_up := e.get("lifts_held")) is not None:
+                if e.get("home") != "queue":
+                    continue
+                if others := [q.partition("#")[2] for q in held_up if q != e.get("on_row")]:
+                    also = f"holds up {', '.join(others)}"
+                    e = {
+                        **e,
+                        "text": f"{e['text']} · {also}",
+                        "parts": [*e["parts"], " · ", also],
+                        "named": [*e["named"], *others],
+                        "find": f"{e['find']} {also}",
+                    }
+                homed[(str(e.get("repo")), int(e["pr"]))] = e
+            kept.append(e)
+        rows[:] = kept
+    for rows in sections.values():
+        for i, e in enumerate(rows):
+            w = e.get("work") if e.get("row") == "stuck" and isinstance(e.get("work"), Mapping) else None
+            if not w or not isinstance(w.get("pr"), int):
+                continue
+            if at := homed.get((str(w.get("repo") or ""), w["pr"])):
+                rows[i] = {**e, **{k: at[k] for k in ("home", "on_card", "on_row")}}
 
 
 def fork_pr_rows(
@@ -2125,6 +2182,8 @@ def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
     named = [f"#{n}", str(e.get("author") or "")]
     if e.get("sync") or e.get("handed"):
         named.append(_reason_named(e.get("reason")))
+    elif e.get("lifts"):
+        named.append(str(e.get("lifts_why") or ""))
     elif e.get("lift"):
         named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
     elif e.get("sweep"):
@@ -3842,6 +3901,7 @@ def inbox_sections(
             }
             for e in rows
         ]
+    lifts_homed(out)  # a lifts PR's item: on its one card or nowhere, never the Inbox's (§4.4, TD-3632)
     # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
     director_joins(out)
     # each act a digest lists, linked to its card, else to its PR (§4.9b *How the person sees the acts*, TD-1936)

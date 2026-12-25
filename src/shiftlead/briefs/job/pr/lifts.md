@@ -1,0 +1,7 @@
+**A lifts pull request** (its head `lifts/<time>`, one commit opened by the home's gate sweep, its body a line `- lift: TD-n <gate> — <evidence, or date reached>` for each gate it lifts) is yours because the home could not land it. Your order says why it is open; read that and mend it. Run its precheck and review it as any doc-only pull request (the cadence's fact-check, the reading below its evidence).
+
+- **On a conflict**, take main's copy of each entry and write its lift again: `agent-cadence run ledger.py lift TD-n --gate "<gate>" --by <the --by its Log line names>` (an event's with `--evidence "<its Log line's>"`).
+- **Take out every lift main no longer carries** (the gate gone from the entry's `**Blocked by:**`: main's copy kept), and every one whose check, run again from a worktree at `origin/<default>` (`agent-cadence run event_checks.py --json`, the entry's own row for that gate, never the exit code), does not read *passed*. A `host-log` gate you cannot run stays in, for the review to judge on its evidence. Each lift taken out is out of the body too, its `- lift:` line deleted and the title's count lowered (`gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`).
+- **For a lift that should not land**, give the entry a new gate in this pull request: closing it alone brings the lift back the next day.
+
+End `work-pushed`, or, with no lift left, close it unmerged with a comment saying what changed and end `closed-unmerged`. The flow's reviews read what you pushed.

@@ -13,6 +13,7 @@ the home's own failure (a fetch, git), which is no reading."""
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 import subprocess
@@ -31,6 +32,8 @@ from sessionorc.workorders import _git as _git_bytes
 from sessionorc.workorders import default_branch
 
 LOCK = "docs/cadence-sync.lock"  # agent-cadence's old lock (`sync.sh`), read by the seams and `ao repo add`
+log = logging.getLogger("shiftlead.agent")
+
 GIT_TIMEOUT = 60.0
 FETCH_TIMEOUT = 120.0
 FILE_LINE = re.compile(r"^file:\s+(\S+)\s+([0-9a-f]{64})\s+([0-7]{3,6})\s*$")
@@ -403,6 +406,32 @@ def compose(root: Path | str, number: int, gate_dir: Path | str, *, merged_by: s
     return None
 
 
+def reviewed(root: Path | str, number: int) -> bool | None:
+    """Whether a reader has begun on PR `number`: it carries a `cadence-review:` comment, whatever it says; any
+    other, the person's among them, does not count. None when the comments were not read."""
+    why, text = _gh(root, ["pr", "view", str(number), "--json", "comments"])
+    if why:
+        return None
+    try:
+        comments = json.loads(text).get("comments") or []
+    except (ValueError, AttributeError):
+        return None
+    if not isinstance(comments, list):
+        return None
+    return any(review_line.read(str(c.get("body") or "")) is not None for c in comments if isinstance(c, dict))
+
+
+def close(root: Path | str, number: int, branch: str) -> str | None:
+    """Close PR `number` and delete its `branch` on origin, for a lifts PR written again (§4.4 *What stops it*);
+    None when the PR is closed, whether or not the branch went, else why it is not."""
+    if why := _gh(root, ["pr", "close", str(number)])[0]:
+        return f"not closed: {why}"
+    gone = _git(root, "push", "-q", "origin", "--delete", branch, timeout=FETCH_TIMEOUT)
+    if gone.returncode != 0:
+        log.warning("%s: %s is left on origin after its PR closed", root, branch)
+    return None
+
+
 def held_globs(root: Path | str) -> list[str] | None:
     """The repo's `held:` from its `.shiftlead.yml` (§4.9c *What is the repo's*): what every review stage
     holds, so a sync PR touching one is the team's: the list, or the union of its named sets (§4.9c *What is the repo's:
@@ -558,13 +587,21 @@ def precheck_blocked(root: Path | str, repo: str) -> str | None:
     return checkout_why(root)
 
 
-def tend_precheck(root: Path | str, repo: str, prs: list[dict[str, Any]], sync: dict[str, Any], at: str) -> str | None:
+def tend_precheck(
+    root: Path | str,
+    repo: str,
+    prs: list[dict[str, Any]],
+    sync: dict[str, Any],
+    at: str,
+    lifts: dict[str, Any] | None = None,
+) -> str | None:
     """The life of `precheck-pr.json`, once a pass under the promote lock, before the candidates (§6 *Sync*
     step 4): a `pid: null` file is dropped, uncounted; a PR no longer open, or a head that moved, kills a
     live run and drops the file; a run gone with no status on its head counts one pass with no reading
     toward `SYNC_TRIES`, once (`counted`), after which a later pass may start a new one; a status on the
     head ends it, whatever the exit. Changes `sync` in place; returns the PR it counted, which this pass
-    leaves waiting. The bound is judged first, as the readings' pass judges it."""
+    leaves waiting. The bound is judged first, as the readings' pass judges it. A lifts PR's run counts in its own
+    entry of `lifts`, by branch (§4.4 *The home lands it*); with `lifts` None it is the lifts pass's to count."""
     promote.precheck_pr_bound(root, repo, must(at))
     f = promote.precheck_pr_run(repo)
     if not f:
@@ -583,11 +620,16 @@ def tend_precheck(root: Path | str, repo: str, prs: list[dict[str, Any]], sync: 
     if not unprechecked(pr):
         promote.clear(repo, "precheck-pr")  # its status is the gate's to read
         return None
-    if f.get("counted") or settled(sync.get(n), sha):
+    book, key = sync, n
+    if reports.lifts_of(pr.get("branch")):
+        book, key = lifts, str(pr.get("branch"))
+        if book is None or (book.get(key) or {}).get("head") != sha:
+            return None
+    if f.get("counted") or settled(book.get(key), sha):
         return None
-    e = sync.get(n) if (sync.get(n) or {}).get("head") == sha else {"head": sha, "tries": 0}
+    e = book.get(key) if (book.get(key) or {}).get("head") == sha else {"head": sha, "tries": 0}
     why = f"precheck on {sha[:7]} ended and recorded nothing" + (f" ({f['why']})" if f.get("why") else "")
-    sync[n] = {**_no_reading(dict(e), why, at), "waiting_since": e.get("waiting_since") or at}
+    book[key] = {**_no_reading(dict(e), why, at), "waiting_since": e.get("waiting_since") or at}
     promote._write(promote.repo_dir(repo) / "precheck-pr.json", {**f, "counted": True})
     return n
 
