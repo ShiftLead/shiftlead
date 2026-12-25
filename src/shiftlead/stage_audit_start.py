@@ -15,7 +15,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from shiftlead import audit_globs, coverage, flow3, repoconfig, teams
+from sessionorc import ledger as ledger_mod
+from shiftlead import audit_globs, code_size, coverage, flow3, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_audit import fix_branch, fixes_of, lease_ref
 from shiftlead.stage_start import StageLaunch, brief_for
@@ -46,12 +47,16 @@ def told(
     read_from: str | None = None,
     measured: Mapping[str, Any] | None = None,
     branch: str | None = None,
+    size: Mapping[str, Any] | None = None,
+    ledger: str = "",
 ) -> str:
     """How the run is taken and ended: the `{flow}` of its session's prompt. Its range is said as both commits and the
     audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037). Under `coverage:` the
     figures the home measured, the result file's path and `--waive <file>` among the end's options (§4.9c *Coverage*,
     TD-3040). An audit with `fixes:` is told the run's fix branch `branch` (`stage_audit.fix_branch`), the paths it may
-    change there, and `--fix-pr` (§4.9c *An audit may fix the docs itself*, TD-3039)."""
+    change there, and `--fix-pr` (§4.9c *An audit may fix the docs itself*, TD-3039). Under `size:` the code's size as
+    the home read it (`size`, or why it could not be read) and what is to be done with it, `ledger` the repo's
+    `ledger:` (*The home measures the code's size*, TD-3675)."""
     cap = flow3.batch_of(audit)
     cfg = coverage.config_of(audit)
     fixes = fixes_of(audit) if branch else None
@@ -92,6 +97,8 @@ def told(
         lines.append(f"It came back to you because the run's last session was {came}.")
     if cfg is not None:
         lines.extend(_coverage(cfg, measured))
+    if code_size.config_of(audit) is not None:
+        lines.extend(_size(size, ledger))
     lines.append(
         f'A question goes to your team\'s tech lead: `ao msg --kind ask --team {team} "…"`. Nobody controls you.'
     )
@@ -181,6 +188,83 @@ def _coverage(cfg: coverage.Config, measured: Mapping[str, Any] | None) -> list[
     return out
 
 
+def _size(size: Mapping[str, Any] | None, ledger: str) -> list[str]:
+    """What a run under `size:` is told: the figures, or why there are none, and what is to be done with them (§4.9c
+    *The home measures the code's size before an audit that asks for it*, TD-3675)."""
+    if not size:
+        out = ["The home reads the code's size before this audit's session starts, and its figures were not given."]
+    elif "unread" in size:
+        out = [f"The size figures could not be read: {size['unread']}"]
+    else:
+        out = _figures(size)
+    # the rules count entries in the ledger's directory; a one-file ledger, or none named, is no directory
+    ledger = ledger_mod.LEDGER_DIR_REL if not ledger or ledger.endswith(".md") else ledger.rstrip("/")
+    out.extend(
+        [
+            "What to do with the size figures (they block nothing):",
+            "- Growth a feature needs is no finding, and length alone is none. What may be filed is a copy, code "
+            "nothing calls, an old path left beside its replacement, tests that repeat each other, and a file that "
+            "holds several jobs. The entry names what to remove, or the jobs and which one leaves first, and into "
+            "what. A file is divided by job, never cut at a line count.",
+            "- The complex and often changed come first: a file on the *most touched* list before one that is only "
+            "large.",
+            "- At most two entries a run, and at most two open at once. Such an entry's Why opens with the words *From "
+            "the size figures:* and gives the file's lines that day. Count the open entries whose Why line opens with "
+            f"them, and file only up to two: `grep -l '^\\*\\*Why:\\*\\* From the size figures:' {ledger}/*.md`. The "
+            "cap is on what the figures led to: a finding in your own range's merges is your brief's, and has none.",
+            "- Nothing twice. Three kinds of open entry stop a new one: one on the same file that opens *From the size "
+            "figures:*; one that is to divide the file, which stops another division of it; and one that already asks "
+            "for the same code to go. Any other open entry that names the file stops nothing. An archived entry stops "
+            "only its own ask, and only where it was closed with that not done (dropped, or resolved as not worth "
+            f"doing): grep `{ledger}/archive/` for the file's name with the code's or the job's before you file. Such "
+            "an ask is filed again only where the reason it was closed for no longer holds, and the new entry names "
+            "the old one and says what changed. An entry that was done stops nothing.",
+            "- The fact-check of your filing pull request is told the same: give the reader these rules, to read each "
+            "such entry against the cap, the open entries, the archived asks and the code it names.",
+        ]
+    )
+    return out
+
+
+def _figures(size: Mapping[str, Any]) -> list[str]:
+    since = size.get("since")
+    then = (
+        f"{code_size.DAYS} days before (`{since[:12]}`)"
+        if since
+        else f"the empty tree, the repo being younger than {code_size.DAYS} days"
+    )
+    out = [f"The code's size, counted by the home at your base on {size.get('day')}, against {then}:"]
+    run = size.get("run")
+    for kind, word in (("source", "Source"), ("tests", "Tests")):
+        k = size[kind]
+        line = (
+            f"- {word}: {k['now']:,} lines, {k['then']:,} at the start; {k['added']:,} added and "
+            f"{k['removed']:,} removed between"
+        )
+        if run:
+            line += f"; in your own range {run[kind]['added']:,} added and {run[kind]['removed']:,} removed"
+        out.append(line + ".")
+    if not run:
+        out.append("Where your range begins could not be read, so it has no figures of its own.")
+
+    def listed(title: str, rows: list[Mapping[str, Any]], row: Any) -> None:
+        out.append(f"{title}:" if rows else f"{title}: no file.")
+        out.extend(f"- `{r['path']}` {row(r)}" for r in rows)
+
+    listed(
+        "Source files that grew most",
+        size["grew"],
+        lambda r: f"+{r['by']:,}, now {r['lines']:,} lines" + (", new" if r["new"] else ""),
+    )
+    listed("Largest source files", size["largest"], lambda r: f"{r['lines']:,} lines")
+    listed(
+        "Source files the most merges touched",
+        size["touched"],
+        lambda r: f"{r['merges']} merges, {r['lines']:,} lines",
+    )
+    return out
+
+
 def _range(audit: Mapping[str, Any], base: str, read_from: str | None) -> list[str]:
     """The pull requests the run reads, as a command its session runs: the first-parent commits after `read_from` up
     to its base that its `touching:` counts, each squash one pull request."""
@@ -214,6 +298,7 @@ def launch(
     read_from: str | None = None,
     measured: Mapping[str, Any] | None = None,
     started_at: str | None = None,
+    size: Mapping[str, Any] | None = None,
     place: str = "package",
     flow_dir: Path | None = None,
     files: teams.Files | None = None,
@@ -235,7 +320,17 @@ def launch(
     line = next((m for m in team.members if m.role == role.name), None)
     person, unlisted = teams._person(org, team.repo, role, here, where)
     under = repoconfig.UnderFlow(
-        told(audit, team=team.name, base=base, came=came, read_from=read_from, measured=measured, branch=branch),
+        told(
+            audit,
+            team=team.name,
+            base=base,
+            came=came,
+            read_from=read_from,
+            measured=measured,
+            branch=branch,
+            size=size,
+            ledger=str(cfg.ledger or ""),
+        ),
         brief=brief_for(audit, place, flow_dir, read),
     )
     try:
