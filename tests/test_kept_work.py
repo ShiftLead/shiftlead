@@ -624,6 +624,69 @@ def test_a_record_live_again_keeps_it(root, home, monkeypatch):
     _whole(d, home)
 
 
+@pytest.mark.parametrize("how", ["branch", "only-work", "bare", "stash-log", "broken-ref"])
+def test_a_repo_git_reads_in_part_is_saved_whole(how, root, home, tmp_path):
+    d = made(root, home)
+    r = repo(d / "r")
+    commit(r, "a", "a\n")
+    git(r, "switch", "-qc", "other")
+    lost = commit(r, "a", "other\n")
+    git(r, "switch", "-q", "main")
+    if how == "only-work":  # main is pushed, so nothing but the skipped branch is work
+        git(tmp_path, "clone", "-q", "--bare", "--single-branch", "--branch", "main", str(r), str(tmp_path / "up.git"))
+        git(r, "remote", "add", "origin", str(tmp_path / "up.git"))
+        git(r, "fetch", "-q", "origin")
+        git(r, "branch", "-q", "--set-upstream-to=origin/main", "main")
+    at = r / ".git" / "refs" / "heads" / "other"
+    if how == "stash-log":
+        for text in ("one\n", "two\n"):
+            (r / "a").write_text(text)
+            git(r, "stash", "-q")
+        at = r / ".git" / "logs" / "refs" / "stash"
+        lost = git(r, "rev-parse", "stash@{1}").strip()
+    kept = r
+    if how == "bare":
+        kept = d / "b.git"
+        git(d, "clone", "-q", "--bare", str(r), str(kept))
+        shutil.rmtree(r)
+        at = kept / "refs" / "heads" / "other"
+        if not at.exists():  # a local clone packs its refs
+            at.parent.mkdir(parents=True, exist_ok=True)
+            at.write_text(lost + "\n")
+    if how == "broken-ref":
+        at.write_text("")
+    else:
+        os.chmod(at, 0)
+    age(d)
+    assert run(root, home) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    got = store(meta, str(kept.relative_to(d)))
+    assert got["whole"]
+    files = out / str(got["n"]) / "files"
+    back = files / ".git" if how != "bare" else files
+    assert git(back, "cat-file", "-t", lost).strip() == "commit"
+    if how != "broken-ref":
+        saved_at = files / at.relative_to(kept)
+        assert stat.S_IMODE(saved_at.stat().st_mode) == 0
+        saved_at.chmod(0o600)
+        ref = "stash@{1}" if how == "stash-log" else "other"
+        assert git(back, "rev-parse", ref).strip() == lost
+
+
+@pytest.mark.parametrize("name", [".git/refs/heads", ".git/logs"])
+def test_a_git_directory_that_cannot_be_listed_keeps_the_directory(name, root, home):
+    d = _dirty(root, home)
+    commit(d / "repo", "a", "a\n")
+    at = d / "repo" / name
+    mode = stat.S_IMODE(at.stat().st_mode)
+    age(d)
+    os.chmod(at, 0)
+    try:
+        assert _ended(root, home, d) == [(str(d), keptwork.FAILED)] and d.exists() and not saved(home)
+    finally:
+        os.chmod(at, mode)
+
+
 @pytest.mark.parametrize("how", ["clone", "whole"])
 def test_a_file_with_no_read_permission_is_saved_with_its_mode_and_the_directory_goes(how, root, home, tmp_path):
     d = made(root, home)

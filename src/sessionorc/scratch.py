@@ -545,12 +545,44 @@ def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Pa
     return n > 0 or not against
 
 
+def unread_git(d: Path) -> bool:
+    """Whether git could not read part of a clone's or a bare repo's own git directory (§4.6 *A repo git reads in
+    part*): an entry this process may not read, or a ref git skips as broken. Git skips such a ref, or a stash's
+    reflog, and exits 0, so no exit code tells."""
+    from sessionorc import gitinfo
+
+    git_dir = d / ".git" if os.path.isdir(d / ".git") else d
+    todo = [git_dir]
+    try:
+        while todo:
+            with os.scandir(todo.pop()) as it:
+                for e in it:
+                    if e.is_symlink():
+                        continue
+                    if e.is_dir(follow_symlinks=False):
+                        todo.append(Path(e.path))  # one that cannot be listed raises as it is walked
+                    elif not os.access(e.path, os.R_OK):
+                        return True
+        cp = subprocess.run(
+            [*gitinfo.GIT, "-C", str(d), "for-each-ref", "--format=%(refname)"],
+            capture_output=True,
+            timeout=GIT_STEP,
+            env={**gitinfo.read_only_env(), "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return cp.returncode != 0 or b"ignoring broken ref" in cp.stderr
+
+
 def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
     """Whether one store under scratch holds git work (§4.6): a clone over every local branch and its stash, a
     worktree over its own checked-out branch or detached `HEAD`; a work tree with modified or untracked files; or
-    a read that failed. `merges` false writes nothing in the store (`gitinfo._not_in_upstream`)."""
+    a read that failed, or a clone git reads in part (`unread_git`). `merges` false writes nothing in the store
+    (`gitinfo._not_in_upstream`)."""
     from sessionorc import gitinfo
 
+    if kind == "clone" and unread_git(d):
+        return True
     root = _repo_root(d)
     bare = gitinfo._git(d, "rev-parse", "--is-bare-repository", timeout=GIT_STEP)
     if bare is None:

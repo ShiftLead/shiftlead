@@ -211,6 +211,8 @@ def _needs(bundle: Path) -> list[str]:
 
 
 def _read_store(n: int, kind: str, store: Path, path: Path, tmp: Path, deadline: float) -> _Store:
+    if kind == "clone" and scratch.unread_git(store):
+        raise _Unreadable("git reads it in part")
     top = ["rev-parse", "--path-format=absolute"]
     bare = _line(["rev-parse", "--is-bare-repository"], deadline, store) == "true"
     git_dir = Path(_line([*top, "--git-dir"], deadline, store))
