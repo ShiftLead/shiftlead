@@ -2,22 +2,29 @@
  "id": "TD-3453",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3453",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3453",
  "pr": 6929,
- "entered_at": "2026-12-25T09:00:15Z",
+ "entered_at": "2026-12-25T09:03:58Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "0682f20a9fb28cda8b48e8418c13f77e7066450f",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:00:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3453 design, #6929, read at 0682f20a9. The design meets the entry's five points; three things must change before the builds. Checked against agent-cadence's lint.py at 2fc9f19 (the version the design says it tried) and this repo's code. BUILD-CHANGING 1. The type checker is turned on from figures that never ran it (\u00a74.7 The measure, The figures, The words). With --no-checker, lint.py still sets recommend.type_checker to \"on\" when 80% of functions have their hints (advise_checker), and the measure then has no checker counts and no checker pieces. Run on this repo at origin/main: type_checker \"on\", no `checker` key, 48 entries. So the filled entry tells the builder to turn basedpyright on and record errors the person was never shown, and \"about N entries, one open at a time\" (and the synopsis's \"about 115 in all\") leaves out every checker piece. Cure: say what the figures and the words do about the checker (leave it off in the words, or say plainly that type errors are not counted and add to the clean-up). 2. A repo where nothing is measured has no words for the line, the dialog or the entry (\u00a74.7 A language it does not cover, \u00a74.5 The code checks line, \u00a74.5a code checks). A JavaScript or TypeScript repo with an ESLint config gets languages = {measured: false} and no tiers, since --repo-config is never given. It is neither \"no language found\" nor, plainly, \"the rules cover no code\", so the line as specified reads \"0 likely bugs and 0 other faults, measured <day>\", with both choices and empty <the figures>. A failure to count reads as a clean repo. A Python and JavaScript repo's line also counts Python alone without saying so. Say what each shows, and add it to TD-3993's and TD-3995's Done when. 3. \"One build entry, one pull request\" is wrong for such a repo (\u00a74.7 The words). agent-cadence's lint.py --help (JavaScript and TypeScript, TD-334) says the package's install goes into precheck in a pull request before the one that takes the set. The entry's words must allow two there, or a builder following them opens a pull request whose precheck cannot run ESLint. MINOR 4. \u00a74.7 says set = \"none\" makes the line go; \u00a74.5 says that with a table there the line says the lacks alone. A \"none\" repo with no precheck gets opposite answers. 5. --take is given no refusal for a repo that already has a [lint] table, is unserved, or has no code the rules cover: the page hides the choices there, the terminal would file the entry. 6. recommend.entries also holds one \"Turn the <tier> tier on\" line for each tier left off with faults (style, format). The clean-up never files those, and tiers = recommend.tiers records none of them, yet \u00a74.7 counts them in \"about N entries, one open at a time\" and lists their faults among what the choice records. 7. \"No test files\" comes only from a measure (code.measure.tests), and a repo with a [lint] table is not measured at an add, so its line and `ao repo add` cannot say it until someone measures; with such a table the design does not say the line offers Measure. 8. Synopsis: \"counting them would run a program of the repo's own\" is not the reason for a JavaScript repo with no ESLint config (lint.py says it tracks none).",
+   "by": "ao-shiftlead-first-read-td-3453",
+   "to": "design",
+   "head": "0682f20a9fb28cda8b48e8418c13f77e7066450f",
+   "findings": {
+    "all": 8,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:00:54Z",
+    "ended": "2026-12-25T09:03:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1123139,
+      "cache_write": 143804,
+      "input": 24,
+      "output": 10766,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7952
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:03:58Z"
   }
  ],
  "intent": null,
