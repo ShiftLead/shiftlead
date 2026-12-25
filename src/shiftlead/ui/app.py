@@ -78,6 +78,7 @@ from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead import profiles as profiles_mod
 from shiftlead import review as reviewmod
+from shiftlead import unattended as unattended_mod
 from shiftlead.cli import stop_time as clistop
 
 from . import cardfind, cardpage, phone, repo_board, timing, uiconf
@@ -1531,6 +1532,18 @@ def gauges_once(parts: list[dict[str, Any]]) -> None:
                     acct["gauge_under"] = under
 
 
+def unattended_once(parts: list[dict[str, Any]], home: str) -> None:
+    """A tool's line for what it lacks for unattended work is drawn once, in the first part that draws it — `parts` as
+    the page orders them, the home's first — since the OK is the tool's on every host (§4.2b *The page*)."""
+    drawn: set[str] = set()
+    for t in parts:
+        for c in t.get("tools") or []:
+            tool = str(c.get("adapter"))
+            if tool not in drawn and (line := unattended_mod.page_line(c.get("unattended"), home)):
+                c["ok_line"] = line
+                drawn.add(tool)
+
+
 async def node_tools(call: Any) -> list[tuple[str, dict[str, Any] | HTTPException]]:
     """The home's `tools {host}` read of each node of its `hosts.yml`, by name (§4.2b *A node's logins*); none at a
     node, whose page is its own host's. A read that is refused is handed back in its node's place."""
@@ -2051,6 +2064,7 @@ NO_WAIT = frozenset(
         "/api/tools/login/{verb}",
         "/api/tools/add",
         "/api/tools/account/label",
+        "/api/tools/unattended",
         "/api/builtins/new",
         "/api/builtins/repo",
         "/api/builtins/{name}/set",
@@ -7302,7 +7316,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             tools_part(got, str(Path.home()), weights)
             got["read_ago"] = _age(got.get("read_at"), datetime.now(UTC)) or "0s"
             nodes = [node_part(name, r, weights) for name, r in of_nodes]
-            gauges_once([got, *(n["t"] for n in nodes if "t" in n)])
+            drawn_parts = [got, *(n["t"] for n in nodes if "t" in n)]
+            gauges_once(drawn_parts)
+            unattended_once(drawn_parts, str(got.get("host") or host_name()))
         return templates.TemplateResponse(
             request,
             "tools.html",
@@ -7470,6 +7486,17 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 saved.append(k)
             return {"saved": saved}
         raise HTTPException(404, f"no login control {verb!r}")
+
+    @app.post("/api/tools/unattended")
+    async def tools_unattended(request: Request):
+        """§4.5a *Tools page: Allow, Withdraw* (TD-3613): `{tool, lacks}` → `set_settings {unattended_ok}`, the
+        person's own act — `lacks` all the tool lacks as the page read it, empty to withdraw. A refusal is the host
+        agent's words."""
+        body = await body_of(request)
+        lacks = body.get("lacks")
+        if not isinstance(lacks, list):
+            raise HTTPException(400, "lacks is a list")
+        return await call("set_settings", unattended_ok={"tool": str(body.get("tool") or ""), "lacks": lacks})
 
     @app.post("/api/tools/add")
     async def tools_add(request: Request):

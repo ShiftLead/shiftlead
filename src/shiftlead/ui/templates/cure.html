@@ -11,6 +11,6 @@
   {%- elif x.kind == "no_tool" %} <span class="mono">{{ x.tool }}</span> is not installed here: <a href="/tools#tool-{{ x.tool | urlencode }}">Install</a>
   {%- elif x.kind == "absent" %} {{ named(x) }} is not on <span class="mono">{{ c.node }}</span>: <a href="/tools#node-{{ c.node | urlencode }}">add it there on Tools</a>
   {%- endif %}
-  {%- if x.allow %}{% if x.kind == "allow" %} {{ named(x) }} is{% else %}, and it is{% endif %} on {{ x.allow }}, which needs your OK to run unattended: <a href="/tools">Allow it on Tools</a>{% endif %}{% endfor %}
+  {%- if x.allow %}{% if x.kind == "allow" %} {{ named(x) }} is{% else %}, and it is{% endif %} on {{ x.allow }}, which needs your OK to run unattended: <a href="/tools#unattended-{{ x.tool | urlencode }}">Allow it on Tools</a>{% endif %}{% endfor %}
 {%- if c.add %} <a href="{{ add }}">add a login</a>{% if c.add == "model" %} whose account offers {{ c.model }} · <a href="/tools">Tools</a>{% endif %}{% endif %}
 {%- for x in c.others %} · or add {{ named(x) }}, which offers {{ c.model }}{% if x.why %} ({{ x.why }}){% endif %} · {% if add.startswith("#") %}{{ press("add", x, none, "Add") }}{% else %}<a href="{{ add }}">Add</a>{% endif %}{% endfor %}</span>{% endif %}{% endmacro %}

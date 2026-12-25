@@ -25,10 +25,10 @@ from urllib.parse import quote
 
 from markupsafe import Markup
 
+from sessionorc import adapters, entryid, hosts, ledgerboard, roomwait
 from sessionorc import balance as balance_mod
 from sessionorc import board as board_mod
 from sessionorc import cadence as cadence_mod
-from sessionorc import entryid, hosts, ledgerboard, roomwait
 from sessionorc import held as held_mod
 from sessionorc import killed as killed_mod
 from sessionorc import ledger as ledger_mod
@@ -1690,6 +1690,8 @@ def _stuck_team_words(reason: Mapping[str, Any], at: datetime) -> str:
         return f"{team} waits for the tmux server's unit to run"
     if why == "adapter":
         return f"{team} waits for the {held.get('adapter')} adapter on {held.get('host')}"
+    if why == "ok":
+        return f"{team} waits for your OK for {adapters.tool_label(str(held.get('adapter') or ''))} on Tools"
     if why == "nothing":
         return f"{team} has no record left to start"
     if why == "wound_down":
@@ -2216,6 +2218,8 @@ def work_held_said(held: Any, now: datetime) -> list[str | dict[str, str]]:
         return ["the tmux server's unit is not running"]
     if why == "adapter":  # a member's tool, in the card's own words (§4.3, TD-3443)
         return [f"no {held.get('adapter')} adapter on {held.get('host')}"]
+    if why == "ok":  # a member's tool needs the person's OK (§4.3, TD-3522)
+        return [f"{adapters.tool_label(str(held.get('adapter') or ''))} needs your OK on Tools"]
     if why == "nothing":
         return ["no record to start"]
     if why == "balance":
