@@ -2,19 +2,19 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3470",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T02:07:01Z",
+ "entered_at": "2026-12-25T02:11:54Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
+   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -720,6 +720,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T02:07:01Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #6814 at 849e8c83: ready. The design does what the entry's Fix asks in all six points and what Paul answered (our own script stays; taking the shared lint set is TD-3898, a design of its own). Checked for myself: the pinned lint.py fails with no [lint] set and returns with nothing checked on set = \"none\", and its type-checker is off (agent-cadence#TD-333 open); the seven None counts sum to 452 and match each slice's entry; 437 + 15 names = 452; 13 double reads left to the two large files = 4 + 9; nine UI slices before the tick's first; docs/lint-types.json is outside [precheck-paths], so a record-only pull request runs the whole precheck; src has two TYPE_CHECKING uses, both a bare if, and no no_type_check or pyright comment; the synopsis is 38 lines in shape; the primer has its line; history sits under \u00a76 and \u00a74.4. Five findings, all minor: 1. minor: synopsis, What it assumes, leaves out one the design makes: that the ways found to switch the checker off (the comments, no_type_check, the unread TYPE_CHECKING branch, unreachable code) are all there are. If another exists, a new error passes with no ignore and no test sees it. 2. minor: \u00a76 says an edited line may have to be cured, and that the record is redone only for code moved to another file. The complexity cuts (TD-3449's builds) move code within a file to new columns, so each must cure every recorded error in what it moves, since types-shrink adds none. Only TD-3894 after TD-3711 is ordered for it; \u00a76 or the builder's brief (TD-3892 item 4) should say this case by name. 3. minor: the entry's Fix item 2 says what is learned goes to agent-cadence. agent-cadence#TD-333 holds the trial's first four lessons; what later reads found (no_type_check, the else of TYPE_CHECKING, unreachable code unread, a warning exiting 0 without failOnWarnings, lock mode with threads exiting 0) is not there, and nothing here says it was sent. 4. minor: docs/decisions/2026-12-24-what-a-type-checker-finds.md says 4,130 errors recorded over the whole of src, which is neither of its tables' figures for the same commit (3,870; 4,008 with the design's settings) and is not explained. 5. minor: docs/history/TD-3470.md's first \u00a76 line still says the builds are TD-3891 to TD-3898 and that the script that will run the check is held behind two other builds; the head has nine builds without TD-3898 and a script of this repo's own. The last line corrects it under the same date.",
+   "by": "ao-shiftlead-second-read-td-3470",
+   "to": "fact-check",
+   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T02:07:42Z",
+    "ended": "2026-12-25T02:11:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 511629,
+      "cache_write": 106751,
+      "input": 14,
+      "output": 18198,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5384
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 10324,
+      "cache_read": 896300,
+      "cache_write": 90603,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.042
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:11:54Z"
   }
  ],
  "intent": null,
