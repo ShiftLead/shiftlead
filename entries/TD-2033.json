@@ -2,20 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T21:29:48Z",
+ "entered_at": "2026-12-25T21:34:13Z",
  "counts": {
   "design:work-pushed": 11,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "head": "1bdf618cb1ccb2d7b0f8b523493ded7dacb27b4e",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
@@ -1200,6 +1200,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:29:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1bdf618cb. One finding. 1. build-changing: a builder's pull request is invisible to the other home until its stage ends, so the shared-work home can start a second session on it. \u00a74.4c \"A claim no team made\" publishes `claims` and `branches` only for sessions that hold no stage, job or audit, because \"A stage's session needs nothing: its record says it\". The record does not say it during a first build: `branch` and `pr` are written by `ao stage end work-pushed` or `check-waits` (src/shiftlead/stage_end.py:889-894), and a first offer's record carries neither. On one home the open pull request is held meanwhile by the live session's checked-out branch (`workorders.holds_pr`). The other home has neither. If the pull request is red or conflicting for an hour (a long fix, or a builder stopped at a usage limit), it is unheld there, `stage_job.pr_objects` finds no record naming its number, and `entries_work` skips the entry because it has an open record. \"Stuck work another home has\" 4 then gives it to the shared-work home on purpose: \"one whose entry no session can take now ... since a job is what would work it\". The line in \"A team belongs to one home\", \"its pull request is nobody's work order here\", cannot apply to a number the record does not hold; TD-3956 and TD-3959 build and test only a pull request a record carries or a non-stage session's branch. Two sessions then work one branch, which this design exists to prevent. To fix: say how the other home knows such a pull request is taken (for example, `branches` lists the checked-out branch of a stage, job or audit session too, or a pull request whose branch names an entry with another home's open record is held), and have the build that does it test a builder's red pull request before its stage ends. The same sentence also leaves unpublished a second entry or branch such a session takes, and a job's pull request after the shared work moves; one rule over every live session's branches and declared claims would cover all three.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "1bdf618cb1ccb2d7b0f8b523493ded7dacb27b4e",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:31:16Z",
+    "ended": "2026-12-25T21:34:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1990651,
+      "cache_write": 122283,
+      "input": 38,
+      "output": 16096,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8493
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 286,
+      "output": 188642,
+      "cache_read": 15701268,
+      "cache_write": 1355556,
+      "turns": 143,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.8793
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:34:13Z"
   }
  ],
  "intent": null,
