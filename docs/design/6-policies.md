@@ -154,7 +154,8 @@ is agent code and needs no grant; a session doing the same work does.
   (§4.9 *A member started from the form*) — by `ao new --supervised`, by any start given a time (`ao new --unattended
   --at`, the New session form's **At** field: *Start time*, above), **and by the home on every session and seat
   record it makes itself**: a stage's, an audit's and a job's session (§4.9c *The home acts only where no session
-  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it:
+  will*), the three built-in seats' records, the director's (§4.9d *How each one runs*) and the sorter's (§4.9f *The
+  sorting*). Nothing else sets it:
   the New session form offers no tick for it (not built), so a session a person starts there on no member line and
   with no time is not supervised. From `ao team start` or `--supervised` it says
   *someone chose to keep this session running*, which is the whole of what the rules act on; on a timed start it is
@@ -180,7 +181,8 @@ is agent code and needs no grant; a session doing the same work does.
   **A restart is not a start.** The rules here start nothing *new*. What does is the home's stage pass, for a
   switched team: it starts a stage's, an audit's and a job's session and writes the built-in seats' records, only
   while a team of the repo is started (§4.9c *The home acts only where no session will*, §4.9d *When it runs*,
-  *When they run*) — the person's standing word, given by a Start or a schedule — and it writes the director's record
+  *When they run*; the sorter's record it writes whether or not any team is started, §4.9d) — the person's standing
+  word, given by a Start or a schedule — and it writes the director's record
   wherever `org.yml` has a `director:`. Under the first shape the host agent starts nothing new by itself, and what it
   starts again without a press at the time is a person's standing word — a schedule, or rule 8's
   `on_work: start`, which starts the team, or one member of a team that runs on, or a team's `max`
