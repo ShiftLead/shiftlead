@@ -2090,6 +2090,83 @@ CLEAR_BODY = (
     "gate and Ask, and the board item covering them (design §4.9c, reconcile)."
 )
 MOVED_WHY = "its entry moved to another team"
+DESIGN_AGAIN_BODY = (
+    "shiftlead makes an entry whose build found its design wrong a design again, through the ledger's writer (design "
+    "§4.9c *A design begun after a build starts clean*)."
+)
+REASON_CAP = 300  # characters of a reason the entry's Log line keeps
+
+
+def design_again(root: str | Path, tid: str, left: str, reason: str, prs: Sequence[int]) -> dict[str, Any]:
+    """**An entry goes back to design** (design §4.9c *A design begun after a build starts clean*, TD-3852): on origin's
+    head, `tid` gains `Kind: design-first`, `Owner: designer` and a Log line saying it left the stage `left` for
+    `reason`, naming the pull requests `prs` the home closed, landed as one pull request of the host agent's own.
+    Returns the landing's `{commit, message, pr}`, or `{"nothing": True}` where the entry reads so already and its Log
+    names every one of `prs` (none was closed, or a call after a crash), or `{"gone": True}` for an entry archived or
+    missing."""
+    root = Path(root)
+    with tree_lock(root):
+        clock = _Clock()
+        if shutil.which("gh") is None:
+            raise unreachable("gh is not installed")
+        return _twice(lambda: _design_again(root, tid, left, reason, list(prs), clock))
+
+
+def _design_again(root: Path, tid: str, left: str, reason: str, prs: list[int], clock: _Clock) -> dict[str, Any]:
+    t, want = _tree(root, clock)
+    try:
+        led = lb_ledger.Ledger.open(str(t / ledger_mod.ledger_path(t)))
+        try:
+            path, archived = led.entry_file(tid)
+        except ledgerboard.Refused:
+            archived, path = True, ""
+        if archived:
+            _reset(t, want)
+            return {"gone": True}
+        text = led.read(path) or ""
+        entry = next((e for e in ledgerboard.entries(text) if entryid.number(e["id"]) == entryid.number(tid)), None)
+        if entry is None:
+            _reset(t, want)
+            return {"gone": True}
+        fields = entry["fields"]
+        reads_so = (
+            ledgerboard.first_word(fields.get("kind")) == "design-first"
+            and ledgerboard.first_word(fields.get("owner")) == "designer"
+        )
+        log_text = "\n".join(str(ln) for ln in ledgerboard.log_lines(text))
+        if reads_so and all(re.search(rf"#{n}\b", log_text) for n in prs):
+            _reset(t, want)
+            return {"nothing": True}
+        said = " ".join(reason.split())
+        said = said if len(said) <= REASON_CAP else said[:REASON_CAP].rstrip() + "…"
+        words = f"back to design from {left}: {said}"
+        if prs:
+            listed = " and ".join(f"#{n}" for n in prs)
+            what = "pull request" if len(prs) == 1 else "pull requests"
+            verb = "is closed and keeps" if len(prs) == 1 else "are closed and keep"
+            words += f"; {what} {listed} {verb} what the build wrote"
+        plan = _plan(lb_ledger.plan_edit, led, "set", tid, fields={"Kind": "design-first", "Owner": "designer"})
+        lb_ledger.write(plan.changes)
+        led = lb_ledger.Ledger.open(str(t / ledger_mod.ledger_path(t)))
+        noted = _plan(lb_ledger.plan_edit, led, "note", tid, words=words)
+        lb_ledger.write(noted.changes)
+        changes = {**plan.changes, **noted.changes}
+        entry_rel = os.path.relpath(path, t)
+        return _land(
+            root,
+            t,
+            want,
+            f"{TOOL}: {tid} goes back to design (session n/a)",
+            clock,
+            lambda: _git(t, "cat-file", "-e", f"origin/{want}:{entry_rel}").returncode == 0,
+            body=DESIGN_AGAIN_BODY,
+            also=[os.path.relpath(p, t) for p in changes],
+        )
+    except (Refused, ledgerboard.Refused, OSError) as e:
+        _reset(t, want)
+        if isinstance(e, Refused):
+            raise
+        raise Refused(f"the entry could not be made a design, and the ledger is as it was: {e}") from None
 
 
 def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str = MOVED_WHY) -> dict[str, Any]:

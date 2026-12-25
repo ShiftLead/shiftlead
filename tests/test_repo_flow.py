@@ -39,6 +39,9 @@ def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
     got, copy = as_set(), yaml.safe_load(FILE.read_text(encoding="utf-8"))
     assert got.pop(flow3.REPO_SET) == {"docs-audit": ["touching", "fixes"], "tests-audit": ["touching", "coverage"]}
     assert (got.pop("name"), copy.pop("name")) == (BUILTIN, FILE.parent.name)
+    # the copy is not edited, being removed (TD-3180): the built-in alone sends a build back to Design (TD-3852)
+    build = next(st for st in got["stages"] if st["name"] == "Build")
+    assert build.pop("design-needs-changing") == {"to": "design", "limit": 3}
     assert got == copy
 
 

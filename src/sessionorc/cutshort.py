@@ -49,6 +49,7 @@ _BODIES = frozenset(
         board_mod.ASK_BODY,
         board_mod.ARCHIVE_BODY,
         board_mod.UNAPPLIED_BODY,
+        board_mod.DESIGN_AGAIN_BODY,
     )
 )
 _ENDS = tuple(

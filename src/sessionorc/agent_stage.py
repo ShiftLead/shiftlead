@@ -491,6 +491,8 @@ class StageMixin:
                     "registries": registries,
                     "host_teams": host_teams,
                     "disk_full": disk_full,
+                    # whose a pull request read by the act that sets a build's work aside is (§4.9c, TD-3150)
+                    "whose": functools.partial(self._outside, root),  # type: ignore[attr-defined]
                     "local": self.host,  # type: ignore[attr-defined]
                     "call": call,
                     "kept": kept.setdefault(root, calls.Kept()),
