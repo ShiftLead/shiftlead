@@ -125,7 +125,8 @@
     by the host agent's tick under §6 *Keeping a team running* rule 2, never inferred by the core.
 15. The org's **graph, intent and mail have one writer, the home host agent**; a session's
     **observed state has one writer, its node** (§4.4a). Where several homes work one repo, each is this for its own
-    org, and a stage record on the repo's branch has one writer too, its team's home (§4.4c, *designed, not built*,
+    org, and a stage record on the repo's branch has one writer too, its team's home (but for the tidy
+    of closed records and a person's take-over; §4.4c, *designed, not built*,
     TD-2033). `controllers`, grants, team,
     `unattended`, `supervised` and the supervision marks (§6), stop time, reports, inboxes, `sends`,
     tallies, wake budgets and `suspended` (§4.8a) change only at the home, and every gate reads them there; `state`, pane, exit code,
