@@ -4,7 +4,8 @@ records a pull request against the bare origin the working directory's `origin` 
 state, `pr list` lists them (`--head`, and a `--search` of one quoted phrase in the body, narrow it),
 and `pr close` closes it. `FAKE_GH_FAIL=create|merge` makes that step fail; `merge-after` merges and
 fails the reply, and `merge-after-moved` also changes origin's board elsewhere right after;
-`FAKE_GH_VIEW_FAIL` makes `pr view` fail. State lives beside the bare origin, with every call's argv in
+`FAKE_GH_VIEW_FAIL` makes `pr view` fail; `api -X POST …/statuses/<sha>` records the status in `statuses`, and
+`FAKE_GH_STATUS=fail|hang` fails it or never answers. State lives beside the bare origin, with every call's argv in
 `calls`.
 
 **One call at a time** (TD-1472): every call reads the state, changes it and writes it back, and the agent's
@@ -21,6 +22,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 
@@ -64,6 +66,17 @@ def _call(argv: list[str], origin: str, state_file: Path) -> int:
         }
         _write(state_file, state)
         print(f"https://github.com/o/r/pull/{n}")
+        return 0
+    if argv[:3] == ["api", "-X", "POST"] and "/statuses/" in argv[3]:
+        mode = os.environ.get("FAKE_GH_STATUS", "")
+        if mode == "hang":
+            time.sleep(60)
+        if mode == "fail":
+            print("gh: Resource not accessible (HTTP 403)", file=sys.stderr)
+            return 1
+        fields = dict(a.split("=", 1) for a in argv[5::2])
+        state.setdefault("statuses", []).append({"sha": argv[3].rsplit("/", 1)[1], **fields})
+        _write(state_file, state)
         return 0
     if argv[:2] == ["pr", "merge"]:
         pr = state["prs"][argv[2]]
