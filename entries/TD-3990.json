@@ -2,18 +2,18 @@
  "id": "TD-3990",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3990",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3990",
  "pr": 6955,
- "entered_at": "2026-12-25T14:09:12Z",
+ "entered_at": "2026-12-25T14:14:59Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "bcc0c9794c3bc64f9a99984739ff3bd758375fdf",
+   "head": "1b41f731fb79ad699f68af793028e273e18495dd",
    "stage": "review",
    "outcome": "ship"
   },
@@ -252,6 +252,81 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T14:09:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-review-td-3990",
+   "to": "protected-read",
+   "head": "1b41f731fb79ad699f68af793028e273e18495dd",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3990",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T14:10:23Z",
+    "ended": "2026-12-25T14:14:59Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 306399,
+      "cache_write": 76980,
+      "input": 10,
+      "output": 3975,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7567
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 6,
+      "output": 2528,
+      "cache_read": 10550,
+      "cache_write": 11655,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0037
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 14,
+      "output": 4916,
+      "cache_read": 525919,
+      "cache_write": 82311,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.862
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:14:59Z"
   }
  ],
  "intent": null,
