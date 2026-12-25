@@ -2,22 +2,29 @@
  "id": "TD-3969",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3969",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3969",
  "pr": 6941,
- "entered_at": "2026-12-25T10:11:07Z",
+ "entered_at": "2026-12-25T10:13:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "75f0d90c652d6ab3a160b36fff2dd71319cc02ee",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T10:11:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "The live check holds; I re-read it at head 75f0d90. minor: the entry's Log and the PR body say the restart was 'sampled about once a second', but the kept samples are 3.6 s apart on average (median 3 s), about 2 s apart while the home was down. There is also a 20 s gap from 02:59:04 to 02:59:24, when the recorder stopped because ao was missing mid-promote. The result stands: 7 before, no number while the home was down, 7 in every read from 03:00:47 to 03:04:45.",
+   "by": "ao-shiftlead-review-td-3969",
+   "to": "protected-read",
+   "head": "75f0d90c652d6ab3a160b36fff2dd71319cc02ee",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3969",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T10:11:39Z",
+    "ended": "2026-12-25T10:13:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 133323,
+      "cache_write": 60795,
+      "input": 6,
+      "output": 2165,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5563
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T10:13:11Z"
   }
  ],
  "intent": null,
