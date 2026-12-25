@@ -2,17 +2,18 @@
  "id": "TD-3975",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3975",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3975",
  "pr": 6914,
- "entered_at": "2026-12-25T23:13:43Z",
+ "entered_at": "2026-12-25T23:17:13Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ca9dae8a57968cfe8c4148f464a24cfb9def10c1",
+   "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:13:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 162c0daff; all 3 minor, for the builds (TD-3987, TD-3988) to carry. 1) \u00a74.5e The page bounds the two entry sections at thirty, but gives Other changes and Went live last no bound (pending runs to 1000), though the page mockup cuts Other changes with '+3 more'. 2) \u00a74.5e The reading assumes the closed-entry list is as fresh as the waiting changes. It is read with the ledger history every 5 minutes (REPOS_EVERY), and is empty where the history was never read (history_error). Such closes then count as other changes and the title undercounts or says none, against 'nothing leaves the count by a failed read'. Say what is drawn then. 3) \u00a74.5e takes [precheck-paths] globs as documents. Cadence \u00a74.12.8 lets that table name code with a narrower test command, so in such a repo a code close would read 'Documents only' and leave the count.",
+   "by": "ao-shiftlead-first-read-td-3975",
+   "to": "second-read",
+   "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3975",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:14:21Z",
+    "ended": "2026-12-25T23:17:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1537868,
+      "cache_write": 130131,
+      "input": 30,
+      "output": 13393,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8083
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 90,
+      "output": 50068,
+      "cache_read": 4469093,
+      "cache_write": 410077,
+      "turns": 42,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5881
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:17:13Z"
   }
  ],
  "intent": null,
