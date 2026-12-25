@@ -203,10 +203,16 @@ async def test_a_live_seats_twin_stays_over_the_hourly_pass_and_an_ended_one_goe
         ended = Path(scratch.make(seat, "ao-gone-2", paths.home()))
         assert scratch.link_copies(ended, new, "ao-gone-2", paths.home())
         ended_twin = scratch.twin_of(ended, new)
-        for p in (twin, ended_twin, ended):
+        late = Path(scratch.make(seat, "ao-late-3", paths.home()))
+        assert scratch.link_copies(late, new, "ao-late-3", paths.home())
+        late_twin = scratch.twin_of(late, new)
+        for p in (twin, ended_twin, ended, late_twin):
             _old(p, DAY)
         named = {str(path): (one["id"], None), str(ended): ("ao-gone-2", time.time() - 25 * HOUR)}
-        agent._prune_runs(datetime.now(UTC), set(), set(), {one["id"]: str(path)}, named)
+        named[str(late)] = ("ao-late-3", time.time() - 2 * HOUR)
+        got = agent._prune_runs(datetime.now(UTC), set(), set(), {one["id"]: str(path)}, named)["scratch"]
+        assert late_twin.is_dir()  # within `scratch_keep_hours` of its run's end, however long quiet
+        assert not [k for k in got["kept"] if k["path"] == str(twin)]  # named by its record, so never weighed
         assert twin.is_dir() and (path / scratch.COPIES_DIR).is_dir()
         assert not ended.exists() and not ended_twin.exists()
     finally:
@@ -218,17 +224,19 @@ def test_a_reclaim_of_the_new_root_keeps_a_live_former_runs_twin_and_takes_an_en
     new, old, home = world
     live, twin = _former(old, new, home, "ao-l")
     gone, gone_twin = _former(old, new, home, "ao-g")
+    late, late_twin = _former(old, new, home, "ao-r")
     for name, make in (("quiet", Path.mkdir), ("held", _git_work)):
         make(twin / scratch.COPIES_DIR / name)
     (twin / "loose").write_text("x")  # not a copy: rule 4 leaves it
     _old(twin, DAY)
     _old(gone_twin, DAY)
+    _old(late_twin, DAY)
     now = time.time() + 3 * DAY
-    named = {str(live): ("ao-l", None), str(gone): ("ao-g", now - 2 * HOUR)}
+    named = {str(live): ("ao-l", None), str(gone): ("ao-g", now - 2 * HOUR), str(late): ("ao-r", now - 60)}
     agent = HostAgent.__new__(HostAgent)
     agent.sessions = {}
     scratch.reclaim(new, home, named, lambda _p: False, [], lambda: 0.1, now, threading.Lock())
-    assert not gone_twin.exists()
+    assert not gone_twin.exists() and late_twin.is_dir()  # ended a minute ago: quiet for a day, not yet due
     assert twin.is_dir() and (twin / "loose").is_file()
     assert sorted(p.name for p in (twin / scratch.COPIES_DIR).iterdir()) == ["held"]
 
