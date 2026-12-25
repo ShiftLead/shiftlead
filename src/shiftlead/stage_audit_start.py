@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from sessionorc import ledger as ledger_mod
 from shiftlead import audit_globs, code_size, coverage, flow3, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_audit import fix_branch, fixes_of, lease_ref
@@ -47,15 +48,15 @@ def told(
     measured: Mapping[str, Any] | None = None,
     branch: str | None = None,
     size: Mapping[str, Any] | None = None,
-    ledger: str = "docs/ledger",
+    ledger: str = "",
 ) -> str:
     """How the run is taken and ended: the `{flow}` of its session's prompt. Its range is said as both commits and the
     audit's `touching:` pathspecs (§4.9c *The run reads from `read_from` to its base*, TD-3037). Under `coverage:` the
     figures the home measured, the result file's path and `--waive <file>` among the end's options (§4.9c *Coverage*,
     TD-3040). An audit with `fixes:` is told the run's fix branch `branch` (`stage_audit.fix_branch`), the paths it may
     change there, and `--fix-pr` (§4.9c *An audit may fix the docs itself*, TD-3039). Under `size:` the code's size as
-    the home read it (`size`, or why it could not be read) and what is to be done with it, `ledger` the repo's ledger
-    directory (*The home measures the code's size*, TD-3675)."""
+    the home read it (`size`, or why it could not be read) and what is to be done with it, `ledger` the repo's
+    `ledger:` (*The home measures the code's size*, TD-3675)."""
     cap = flow3.batch_of(audit)
     cfg = coverage.config_of(audit)
     fixes = fixes_of(audit) if branch else None
@@ -196,7 +197,8 @@ def _size(size: Mapping[str, Any] | None, ledger: str) -> list[str]:
         out = [f"The size figures could not be read: {size['unread']}"]
     else:
         out = _figures(size)
-    ledger = ledger.rstrip("/")
+    # the rules count entries in the ledger's directory; a one-file ledger, or none named, is no directory
+    ledger = ledger_mod.LEDGER_DIR_REL if not ledger or ledger.endswith(".md") else ledger.rstrip("/")
     out.extend(
         [
             "What to do with the size figures (they block nothing):",
@@ -327,8 +329,7 @@ def launch(
             measured=measured,
             branch=branch,
             size=size,
-            # the size rules count entries in the ledger's directory; a one-file ledger is no directory
-            ledger="docs/ledger" if str(cfg.ledger).endswith(".md") else str(cfg.ledger),
+            ledger=str(cfg.ledger or ""),
         ),
         brief=brief_for(audit, place, flow_dir, read),
     )
