@@ -2,22 +2,29 @@
  "id": "TD-3501",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3501",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3501",
  "pr": 6824,
- "entered_at": "2026-12-25T03:49:54Z",
+ "entered_at": "2026-12-25T03:54:13Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "ca88424114e6329187b534bbf32d10ba82cae585",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T03:49:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3501 first read of #6824 at ca884241. Design files are under docs/design/. 1. [build-changing] TD-3902 alone breaks every link to an off-card row until TD-3904 lands. 4.5d \"Between this build and TD-3904\" empties the Inbox's Needs you and Steering to one line (TD-3902's Fix says the same), but phone/push links, the Sessions rollup, the team card's \"asked you\" and the build chip move only with TD-3904 (4.5d \"The page goes\"; 4.10's new note). A tapped alert then opens /inbox?row=<key>, finds no row, and reads \"that row is gone \u2014 it was answered\" (4.10 What is told) while the thing is still stopped. TD-3904 waits on TD-3903, so this state can be promoted. Move the links, or an /inbox?row= redirect, into TD-3902. 2. [build-changing] The FYI promote rows cannot go to \"the promote line\" as written. 4.5d's table puts them there, one a repo, \"with the row's words and controls\". The 4.5a row \"Queue page, Recently completed: promote line\" (not changed here) says the line is drawn only for a reading with `green`, never carries the auto clause, has only Promote <sha7>, is a mirror, and hides with the folded group; 4.5 screen 6 \"One place\" and screen 12 say the same. The row's controls include Snooze \u25be (auto, retry, installed-by-hand rows), while 4.5d says Snooze stays in Alerts and Also for you alone. And with no Queue served or no ledger, only the two new sections are promised, so an in-flight promote may be drawn nowhere. Say what the line draws (words, buttons, Snooze, folded, no cards, a green line beside an Also for you row) and change the 4.5a row. 3. [build-changing] \"Stuck work that names no entry ... at *waiting*, Notes\" (4.5d table) has no section: none of the six in 4.5d \"Notes\" holds a state row at waiting (Waiting on a session lists an answered question or board item and a handed entry; Settled the trail and closed questions). TD-3903's one test a line cannot be written for it. 4. [build-changing] Notes' controls contradict themselves. The new 4.5a row \"Notes page\" says each row's controls are its Inbox row's of today. The 4.5d table gives Settled and From shiftlead itself Dismiss alone, and From the boards Done and Reply. Today Put on the board is on closed questions and trail rows too (4.5a \"Inbox row: FYI\", \"the one door from mail to a board\"), and board rows have Snooze \u25be. Either list them or say they are dropped. 5. [minor] Also for you sorts \"what is on a clock\" first and draws three, so uncounted running steers (in no number) take the visible places and push counted needs (a red PR, a board item, a paused steer) behind +n more, while the amber number counts them. Counted rows first would avoid it.",
+   "by": "ao-shiftlead-first-read-td-3501",
+   "to": "design",
+   "head": "ca88424114e6329187b534bbf32d10ba82cae585",
+   "findings": {
+    "all": 5,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3501",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T03:51:34Z",
+    "ended": "2026-12-25T03:54:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 725184,
+      "cache_write": 128632,
+      "input": 18,
+      "output": 7333,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6604
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T03:54:13Z"
   }
  ],
  "intent": null,
