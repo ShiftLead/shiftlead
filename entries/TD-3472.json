@@ -2,17 +2,17 @@
  "id": "TD-3472",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3472",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
- "entered_at": "2026-12-25T01:16:44Z",
+ "entered_at": "2026-12-25T01:20:36Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "88124a8e83c352f0837396ce338ef46f4c75ee40",
+   "head": "e914480f590a1ec248b50476c452a1268accd172",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -309,6 +309,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T01:16:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e914480f. Changes wanted: two fixes, both small. The trial's counts add up (69, 65, 51, 34, 27), and TD-3920 lists the 30. 1. BLOCKING. A tool can report an earlier run's results (\u00a74.9c \"The home changes the code...\", bullets \"What is kept\" / \"It never ends the run\"; TD-3918). The design says a tool that fails, times out or is refused for memory, or was running at a host agent restart, has \"the report it has written so far\" read where it parses. Nothing says earlier <tool>.mutation.report files are removed first. They persist beside the tree. Coverage unlinks its report only just before it runs a tool (stage_audit_measure._measure), so a build that copies that leaves last run's file in place for a tool refused for memory, or not yet reached at a restart. Its survivors and counts would be read as this run's, from an older base. Fix: every tool's report (and mutation.json) is removed when the step begins, before any memory wait; add that to TD-3918's Done when. 2. BLOCKING (false statement to the person). docs/synopses/TD-3472.md, \"What it assumes\": \"Only their size in memory was measured\". No memory was measured on ui/app.py, ui/inbox.py or cli.py. The history and TD-3472's Log give the size of the written source (0.9 to 2.1 MB), with no tests run. Say that the size of the changed file was measured, not the memory or time of running it. \"which keeps even the biggest small in memory\" in the choices is likewise inferred. 3. minor. \u00a74.9c \"Its bounds\": \"so an overrun ends that tool and no session\" does not hold where no scope can be made. ownscope.command then runs the argv in the host agent's own cgroup with no limit, which coverage's text says and this does not. Say what mutation does there (run unbounded, or go without). 4. minor. \u00a74.9c \"What is tried\": comment and docstring lines count as changed lines, so a comment-only edit under a hit statement asks for that unchanged statement, and they weigh in the file order and the max split. Over main's last 80 merges they are about a quarter of changed lines under src/ (822 of 3,154 summed over eight 10-merge windows). They changed none of the three-file picks in those windows. 5. minor. \u00a74.9c \"What is tried\": a file's last listed line has no \"next listed line\", so what it stands for is not said. A multi-line last statement could be built as one line. Say \"or to the end of the file\".",
+   "by": "ao-shiftlead-first-read-td-3472",
+   "to": "design",
+   "head": "e914480f590a1ec248b50476c452a1268accd172",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T01:17:18Z",
+    "ended": "2026-12-25T01:20:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 394881,
+      "cache_write": 92592,
+      "input": 12,
+      "output": 8571,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4955
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 48,
+      "output": 30001,
+      "cache_read": 2169975,
+      "cache_write": 240838,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4805
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T01:20:36Z"
   }
  ],
  "intent": null,
