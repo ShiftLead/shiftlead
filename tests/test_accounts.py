@@ -137,6 +137,14 @@ def test_each_source_wins_over_the_next_and_is_read_at_origins_default_branch(tm
     assert accounts.repo_accounts([root], readings, {})[0]["about"] == "The yml's line"
 
 
+def test_this_repo_says_what_it_is_in_its_own_yml():
+    """TD-4045: without `about:` ShiftLead's line is its README's naming note."""
+    root = Path(__file__).resolve().parents[1]
+    about = repoconfig.load_text((root / ".shiftlead.yml").read_text(encoding="utf-8"), root).about
+    assert about.startswith("A self-hosted web dashboard")
+    assert settings_mod.clip_about(about) == about
+
+
 def test_the_readme_stands_in_and_a_repo_with_neither_has_its_name_alone(tmp_path):
     with_readme = checkout(tmp_path, "docs", {".shiftlead.yml": "ledger: docs/ledger\n", "README.md": README})
     bare = checkout(tmp_path, "empty", {})

@@ -1,3 +1,7 @@
+# What this repo is, for the person's Repo page and the seats that work across repos (design §4.9f *The accounts*;
+# TD-4045). Without it the line is the README's first paragraph of prose, which tells how the project was named.
+about: A self-hosted web dashboard that runs and watches AI coding-agent sessions and plain shells across hosts.
+
 # shiftlead's own answer to how `main` becomes what is running (design §5 `promote:`, §6 *Promote*;
 # TD-132 slice 4). The home runs `check` in this checkout, and `run` and `smoke` in a detached worktree
 # at main's head (§6 *How it reaches `run`*, TD-2314). `run` is docs/promote.md's promote pair: it rebuilds
