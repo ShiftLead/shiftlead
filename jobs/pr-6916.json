@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "lift/TD-3806/live-3",
  "pr": 6916,
- "entered_at": "2026-12-25T08:18:14Z",
+ "entered_at": "2026-12-25T08:18:24Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
    "at": "2026-12-25T08:18:14Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
+   "at": "2026-12-25T08:18:24Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "664279e4edfda3342c32675e823d96bd2d44bb64",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
