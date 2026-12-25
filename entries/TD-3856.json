@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3856",
+ "holder": null,
  "branch": "build-td-3856",
  "pr": 6861,
  "entered_at": "2026-12-25T03:18:17Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "025a941421389f62822a211169d91104f615dbaa",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "025a941421389f62822a211169d91104f615dbaa",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T03:18:17Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 025a94142. The tests of the files it touches pass here (160), the Settings screenshot matches its line, and the precheck is green. On real repos I also tried a branch tracking a local branch, a rebase stopped on a conflict and a clone with a separate git dir: all were saved and the directory removed. Four findings, all minor; the first three are worth one follow-up entry. 1. minor: work in a submodule can go unsaved. The earlier review tried a stash; I tried that and the case it had only read: an unpushed commit on a submodule branch that is not checked out, the submodule's HEAD clean and pushed, one untracked file in the outer repo. The saved file holds only that untracked file and the directory is gone. scratch._store_holds weighs any `.git` file as a linked worktree, by its HEAD alone. That measure is older than this change and already let such a directory go when nothing else lay in it, so I do not block on it, but *What is lost* does not name it. Weigh a store whose git dir is its own common dir as a clone, or name the loss. 2. minor: keptwork._one takes a mark whose `state` is null as unchanged when the state cannot be read now either (None == None), and removes the directory. Reproduced with _left_as made to return None: a file written after the save was removed unsaved. It needs a failed removal and two readings cut short. Require a state that is not None. 3. minor: WORK_SAVE_MAX is read only as the tar is written, after every store's bundle has been made whole under the home's kept-work/. With the bound at 100 kB, a 3 MB bundle was already on the home's disk before *too large to save*. So a store of many gigabytes can fill the home's disk for up to ten minutes, in the pressure pass too. The bundle is removed after. Bound the bundles as they are made, or say so in *Bounds*. 4. minor, still open from the earlier review: design \u00a74.6 *A seat's copies lie on disk* says a twin's git work \"keeps it as a scratch's would\", and the whys listed in *The sweep's reading* lack the new ones (could not be removed; git work: in use, processes unreadable, written during the save, save failed, save cut short, too large to save).",
+   "by": "ao-shiftlead-protected-read-td-3856",
+   "to": "merge",
+   "head": "025a941421389f62822a211169d91104f615dbaa",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3856",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T03:19:04Z",
+    "ended": "2026-12-25T03:24:48Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 219570,
+      "cache_write": 84716,
+      "input": 8,
+      "output": 9211,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9059
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T03:24:48Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-3856": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "025a941421389f62822a211169d91104f615dbaa",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
