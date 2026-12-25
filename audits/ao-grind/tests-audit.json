@@ -29,10 +29,10 @@
    "read_from": "35805d1af66ea83d29b98386a069ab23e5308862"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
  "measure": "done",
  "measure_by": "2026-12-25T07:37:43Z",
- "offers": 0,
+ "offers": 1,
  "read_from": "bd91b9fee5015d7e45835d10340a7a75f7d964a5",
  "slot_at": "2026-12-25T07:51:39Z",
  "started_at": "2026-12-25T07:46:40Z"
