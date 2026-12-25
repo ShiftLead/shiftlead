@@ -19,7 +19,7 @@ import threading
 import time
 from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from sessionorc import (
@@ -129,6 +129,7 @@ from sessionorc.agent_common import (
 from sessionorc.agent_ids import given_of, settle_key
 from sessionorc.agent_mail import handed_list
 from sessionorc.agent_spend import SEAT_EVERY, _metered_of
+from sessionorc.agent_stage import switched_teams
 from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN
 from sessionorc.gitinfo import changed_files, clean_and_pushed, git_info, work_left
 from sessionorc.instants import instant
@@ -6396,6 +6397,58 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — the `repos` events go out either way
             log.exception("the Queue's pass before the repos events failed")
 
+    def _mark_taken(self, root: str, reading: dict[str, Any]) -> None:
+        """The `taken` mark on a repo reading's entries (design §4.4 *Work already begun is counted apart*): the stage
+        pass's answer for the repo (`_taken`), and on an entry it does not name a live session's claim
+        (`_live_claims`), worked out from the records as they stand. Until the first answer since the home's start the
+        `stage` and `pr` marks of the stored reading are carried. A repo no switched team names has none, and before the
+        cut-over no pass runs, so nothing is marked."""
+        led = reading.get("ledger")
+        if not isinstance(led, dict) or not isinstance(led.get("entries"), list):
+            return
+        name = PurePath(root).name
+        taken: dict[str, dict[str, Any]] = {}
+        if self._first_shape_off and name in self._switched_repos():
+            if (answer := self._taken.get(name)) is None:
+                was = ((self._repos.get(root) or {}).get("ledger") or {}).get("entries") or []
+                answer = {
+                    str(e.get("id")): e["taken"]
+                    for e in was
+                    if isinstance(e, dict) and (e.get("taken") or {}).get("by") in ("stage", "pr")
+                }
+            ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
+            for o, ref, _at in self._live_claims():
+                if ref in ids:
+                    taken.setdefault(ref, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
+            taken.update(answer)
+        reading["ledger"] = ledger_mod.mark_taken(led, taken)
+
+    def _switched_repos(self) -> set[str]:
+        """The repos some switched team names (§4.4 *What the stage passes tell it*): the stage pass's last reading of
+        `settings.yml`, read here before its first."""
+        teams = self.__dict__.get("_stage_teams")
+        if teams is None:
+            try:
+                teams = switched_teams(settings_mod.load())
+            except Exception:  # noqa: BLE001 — a settings file that cannot be read names no repo until it can
+                log.exception("reading the switched teams failed")
+                return set()
+        return set(teams.values())
+
+    async def _retake(self, root: str) -> None:
+        """A stored reading's marks worked out again (design §4.4 *Work already begun is counted apart*): where they
+        differ from those it carries, it is marked again, saved and pushed as a `repos` event."""
+        cur = self._repos.get(root)
+        if cur is None or not isinstance(cur.get("ledger"), dict):
+            return
+        marked = dict(cur)
+        self._mark_lanes(root, marked)
+        if marked["ledger"] == cur["ledger"]:
+            return
+        self._repos[root] = marked
+        self.repos_store.save(self._repos)
+        await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
+
     def _repo_lanes(self, root: str) -> list[tuple[list[str], str]]:
         """The repo's lanes (design §4.4 *An entry no lane takes is marked*): `(lane words, team)` of every record
         the home holds whose `repo` resolves to the checkout and that carries a lane — live or ended, never one
@@ -6451,11 +6504,13 @@ class TickMixin:
             log.warning("the no-lane clocks could not be kept: %s", e)
 
     def _mark_lanes(self, root: str, reading: dict[str, Any]) -> None:
-        """The no-lane mark on a repo reading about to be compared and stored (design §4.4 *An entry no lane takes
-        is marked*, TD-1573): its `ledger` replaced by `ledger.mark_no_lane`'s copy, from the records as they stand;
+        """The marks on a repo reading about to be compared and stored: the work already begun (`_mark_taken`), then
+        the no-lane mark (design §4.4 *An entry no lane takes is marked*, TD-1573): its `ledger` replaced by
+        `ledger.mark_no_lane`'s copy, from the records as they stand;
         an unserved repo marks nothing, and a reading with `error` is left as it is. After the cut-over (§4.9e,
         TD-1573's re-read, TD-2604) no lane is passed, so nothing is marked, and no note is sent: the copy, the drop
         and the rebuild alone."""
+        self._mark_taken(root, reading)
         led = reading.get("ledger")
         if isinstance(led, dict) and self._first_shape_off:
             reading["ledger"] = ledger_mod.mark_no_lane(led, [])

@@ -448,7 +448,8 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
     entries = [e for e in ((r.get("ledger") or {}).get("entries") or []) if isinstance(e, dict)]
     lists = []
     for key, label in LEDGER_LISTS:
-        if off and key == ledger.NO_LANE_KIND:
+        # *under way* is no list: such an entry keeps its page kind's, and so its stage's column (§4.5 screen 11)
+        if (off and key == ledger.NO_LANE_KIND) or key == ledger.UNDER_WAY_KIND:
             continue
         rows = sorted(
             (
