@@ -2,17 +2,17 @@
  "id": "TD-3453",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3453",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3453",
  "pr": 6929,
- "entered_at": "2026-12-25T09:27:25Z",
+ "entered_at": "2026-12-25T09:30:46Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0682f20a9fb28cda8b48e8418c13f77e7066450f",
+   "head": "708b55215f7dcaa6e5782bfda6076966e7eb4453",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:27:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 708b55215. One finding must be fixed; two are minor. 1. build-changing: a JavaScript or TypeScript repo with no ESLint config (and no Python) comes out of the adoption with a LIVE [lint] table, so the design never offers it the rules. agent-cadence's adopt (launcher/words.py, _lint_measure and the block after it, at 2fc9f19/origin main) counts code only as a tracked ESLint config or a language it measured. With neither, it keeps the seed's [lint] table live: set \"2027-02\", tiers \"all\", type-checker \"on\". I ran lint.py --measure --json --no-checker on such a repo: javascript measured:false, \"git tracks no ESLint config\", so that branch is taken. Under 4.4 and 4.7 the repo then reads code.lint = taken: `ao repo add` prints the offer and \"Choose once the repo is served\", but after the merge the line has no Look..., measure_code is refused, `--take` says \"has a [lint] table already: there is nothing to take\", and `ao repo checks` says \"lint rules: taken\", though no file is read and precheck is unset. The words' eslint.config.mjs step is then out of reach for that repo, and the synopsis's \"The rules can still be turned on for them\" is false for it. Settle in the design what such a table means (e.g. not taken while it reads no code the repo has, or an agent-cadence change the builds wait on) and give TD-3993/TD-3994 a test on the repo as adopted, not only before. 2. minor: the synopsis (and the board item) do not say that a repo already added is measured only after its agent-cadence pin is bumped to one whose lint.py has --no-checker. This repo's pin 44af03e has no such flag, so \"Repos you added before get the same line\" would today read \"not measured ... bump the pin\" on Measure. 3. minor: measure_code \"answers when the measure is done\" and the measure has 300 s, but a client call is bounded at CALL_TIMEOUT = 120 s (src/sessionorc/client.py:78). TD-3994 should say the call passes its own bound, or a slow measure reads as a stuck host agent.",
+   "by": "ao-shiftlead-first-read-td-3453",
+   "to": "design",
+   "head": "708b55215f7dcaa6e5782bfda6076966e7eb4453",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3453",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:28:18Z",
+    "ended": "2026-12-25T09:30:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1741740,
+      "cache_write": 120141,
+      "input": 34,
+      "output": 13829,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7931
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 16235,
+      "cache_read": 1454445,
+      "cache_write": 154402,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9255
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:30:46Z"
   }
  ],
  "intent": null,
