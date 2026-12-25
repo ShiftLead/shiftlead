@@ -2,22 +2,29 @@
  "id": "TD-3639",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3639",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3639",
  "pr": 7003,
- "entered_at": "2026-12-25T22:21:11Z",
+ "entered_at": "2026-12-25T22:28:26Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c40e14ee3f379cab670df1cbd564f78bfe414a81",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T22:21:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c40e14ee3. The section, its records, holds and hand-offs do what \u00a74.9f says where I drove them in a browser (place, as_is and words answers, Fix it to a repo with no techlead, a refused press and its Not sent line). Four findings, three blocking. 1. build-changing: Cancel on Approve all takes the Approve all button away for up to 30 seconds. src/shiftlead/ui/static/app.js, the `approve-no` branch in AO.review: it empties `.qrvall`, calls `read({ clear: false })`, and only then sets `tag = \"\"`. read() builds its If-None-Match header synchronously, so it sends the old digest, gets 304 and draws nothing; the button is back only at the next poll or intake event. Seen in a browser with three ready parts: the button was gone 4 s after Cancel, the re-read answered 304, and it was back at the 30 s poll. Fix: set `tag = \"\"` before the read, as the other presses do, and add a browser check that Cancel puts \"Approve all n\" back and sends nothing. 2. build-changing: the Done when asks for browser tests that are not there, and the entry is archived as Resolved. \"Each answer kind does its effect\": tests/test_entries_review_browser.py presses only a drop answer; no place, as_is or sent words answer is pressed (Answer\u2026 is typed in and cancelled). \"A part in a repo with no techlead, placed by an answer or by Fix it, has Start session filled and no Approve, and is in no Approve all n\": the browser test's Fix it goes to alpha, which has a techlead, and no answer places a part in beta; only the sorter-placed case is covered. I drove all of these by hand and the behaviour is right, so only the tests are missing. 3. build-changing: docs/glossary.md:460 still says Entries to review is \"designed, not built, TD-3639\". This pull request makes that false. 4. minor: none of the three screenshots shows Approve or Approve all, the section's main controls, because the scratch home's repos have no techlead. They are desk light and phone dark only, where the Done when asks for both widths and both themes. Add a shot with a repo that has a techlead.",
+   "by": "ao-shiftlead-review-td-3639",
+   "to": "build",
+   "head": "c40e14ee3f379cab670df1cbd564f78bfe414a81",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3639",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T22:21:22Z",
+    "ended": "2026-12-25T22:28:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 976534,
+      "cache_write": 161452,
+      "input": 18,
+      "output": 13461,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7562
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T22:28:26Z"
   }
  ],
  "intent": null,
