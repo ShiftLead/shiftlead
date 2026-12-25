@@ -276,6 +276,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     launch_params,  # noqa: F401
     limit_is_modal,  # noqa: F401
     log,  # noqa: F401
+    mint_draft,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
     own_question,  # noqa: F401
