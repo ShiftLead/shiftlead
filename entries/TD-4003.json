@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-4003",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-4003",
+ "pr": 6966,
  "entered_at": "2026-12-25T14:14:51Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No real case yet: no carry job on any repo's state branch and no build pull request closed unmerged since #6940 went in, so TD-4003 waits until 2027-01-01 (#6966, ledger only).",
+   "by": "ao-shiftlead-build-td-4003",
+   "to": "merge",
+   "head": "4998a88c06240aae9a70171ac6a8cef1c19c4313",
+   "run": {
+    "session": "ao-shiftlead-build-td-4003",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T14:14:49Z",
+    "ended": "2026-12-25T14:22:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2092556,
+      "cache_write": 170725,
+      "input": 60,
+      "output": 15986,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0521
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:22:00Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-4003": {}
  },
- "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+ "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
+ "check_waits": 6966,
+ "merging": {
+  "head": "4998a88c06240aae9a70171ac6a8cef1c19c4313",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
