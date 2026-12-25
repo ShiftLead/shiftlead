@@ -2,17 +2,17 @@
  "id": "TD-3541",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3541",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3541",
  "pr": 6951,
- "entered_at": "2026-12-25T12:14:56Z",
+ "entered_at": "2026-12-25T12:18:37Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e74514a0d6427b45f13cdf2da34414f0c017b3ad",
+   "head": "a5f2090ca391e6faffcad0884665ead24f38406a",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -265,6 +265,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T12:14:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at a5f2090ca. 1 (build-changing). docs/design/4.4a, 'What a refusal says': the supervisor's error is one 'which the home's log and the doctor's line give whole'. The doctor's line does not: 4.7 'The error is its first line, cut at 200 characters with \u2026; --json has it whole', and nothing in this PR exempts this one. The design's own example refusal is about 270 characters, so the cut drops the cure, the .dockerignore path to add a line to. The card's text and the Inbox row name no path either, so a builder of TD-4028/4029 has two rules to choose between and, by 4.7's, the person sees the path only in the log, --json or by running ao host up. Fix: either drop 'and the doctor's line' and say where the path is read, or state the exception in 4.7 and in TD-4029's Done when. 2 (minor). TD-4028 'Done when' lists the unreadable-size cases but leaves out one the design names, a base image docker gives no size for on ao host rebuild (it makes the need smaller and refuses nothing by itself), so no test would hold it.",
+   "by": "ao-shiftlead-first-read-td-3541",
+   "to": "design",
+   "head": "a5f2090ca391e6faffcad0884665ead24f38406a",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T12:15:15Z",
+    "ended": "2026-12-25T12:18:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 633807,
+      "cache_write": 103968,
+      "input": 16,
+      "output": 10292,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5822
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 28698,
+      "cache_read": 1404891,
+      "cache_write": 217729,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2985
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:18:37Z"
   }
  ],
  "intent": null,
