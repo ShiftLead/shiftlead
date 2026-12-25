@@ -13,6 +13,7 @@ nothing else. You cannot see pictures; a file's name in brackets, `[shelf.png]`,
 - **Quote the words.** `quotes` holds the words of each part, copied exactly (spacing and case may differ). Every word
   of the item is in some part's quotes, save fillers (*a, an, the, and, also, but, or, so, then, plus, oh, um, uh, er,
   ok, okay, well, yeah, anyway, next, please, thanks*). A lead-in (*for the shop, ...*) is quoted with what it leads to.
+  Words that stand twice are quoted twice, each time they stand.
 - **A title** in plain words, one short line, no code, id or internal label, and no file name.
 - **The place**: the repo's name exactly as **The accounts** heads it, or `personal` for what is no project's. Where
   you cannot tell, leave `place` empty, give your best guess in `maybe`, and ask.

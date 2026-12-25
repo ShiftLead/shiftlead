@@ -335,8 +335,8 @@ class SorterMixin:
     def _sorter_end(self, w: Waiting, why: str) -> None:
         if w.reread:
             p = w.part
-            p.pop("reader", None)
-            p.pop("after", None)
+            for k in ("reader", "after", "fails"):  # its tries end with it: a later *Fix it* has two of its own
+                p.pop(k, None)
             p["state"], p["why"] = p.pop("was", "ready"), f"Your change could not be read: {why}"
         elif w.personal:
             self._sorter_put(w, sorting.whole_personal(w.item))

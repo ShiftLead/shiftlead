@@ -216,20 +216,42 @@ def _norm(text: str) -> tuple[str, list[int]]:
     return "".join(out).rstrip(" "), at
 
 
-def find_quote(source: str, quote: str) -> tuple[int, int] | None:
-    """The `[start, end)` of `quote` in `source`, letter for letter but for case and spacing; a file named `[x]` in
-    the quote is the mark in the source. None where it is not there."""
+def _occurrences(source: str, quote: str) -> list[tuple[bool, int, int]]:
+    """Every place `quote` stands in `source`, letter for letter but for case and spacing, as `(inside a longer word,
+    start, end)`; a file named `[x]` in the quote is the mark in the source."""
     src, at = _norm(intake.drawn(source))
-    want, _ = _norm(quote)
-    want = want.strip()
-    if not want:
-        return None
-    i = src.find(want)
-    if i < 0:
-        return None
-    # indices are into the drawn text: map them back through the marks
-    start, end = at[i], at[i + len(want) - 1] + 1
-    return _back(source, start), _back(source, end)
+    want = _norm(quote)[0].strip()
+    out: list[tuple[bool, int, int]] = []
+    i = src.find(want) if want else -1
+    while i >= 0:
+        j = i + len(want)
+        inside = (i > 0 and src[i - 1].isalnum() and want[0].isalnum()) or (
+            j < len(src) and src[j].isalnum() and want[-1].isalnum()
+        )
+        # indices are into the drawn text: map them back through the marks
+        out.append((inside, _back(source, at[i]), _back(source, at[j - 1] + 1)))
+        i = src.find(want, i + 1)
+    return out
+
+
+def find_quotes(sources: Sequence[str], quotes: Sequence[str]) -> list[tuple[int, int, int] | None]:
+    """Where each quote of one item stands, `(source index, start, end)` in the order given; None where it is in no
+    source. A phrase that stands twice is covered twice by quoting it twice: each quote takes a place at word edges
+    before one inside a longer word, then one no quote covers yet, then the first. The longest quotes are placed
+    first, so that a short one takes what a longer one holding it left."""
+    out: list[tuple[int, int, int] | None] = [None] * len(quotes)
+    taken: list[tuple[int, int, int]] = []
+    for n in sorted(range(len(quotes)), key=lambda n: -len(_norm(quotes[n])[0].strip())):
+        found = [
+            (inside, any(t == i and a < end and start < b for t, a, b in taken), i, start, end)
+            for i, src in enumerate(sources)
+            for inside, start, end in _occurrences(src, quotes[n])
+        ]
+        if found:
+            *_rank, i, start, end = min(found)
+            out[n] = (i, start, end)
+            taken.append((i, start, end))
+    return out
 
 
 def _back(source: str, drawn_at: int) -> int:
@@ -295,6 +317,12 @@ class Checked:
         return not self.faults and not self.left and not self.lost_files
 
 
+def _quotes(part: Any) -> list[str]:
+    """A part's quotes; none where the part is no object or they are no list of strings."""
+    got = part.get("quotes") if isinstance(part, Mapping) else None
+    return got if isinstance(got, list) and all(isinstance(q, str) for q in got) else []
+
+
 def check_item(item: Item, answer: Any, places: Iterable[str], seen: Iterable[str]) -> Checked:
     """One item's answer (§4.9f *What the home checks*). `places` are the repos with a ledger; `seen` the `<repo>#<id>`
     the accounts listed."""
@@ -315,22 +343,23 @@ def check_item(item: Item, answer: Any, places: Iterable[str], seen: Iterable[st
     sources = [item.words, *item.added] if item.reread else [item.words]
     spans: list[list[tuple[int, int]]] = [[] for _ in sources]
     given: list[str] = []
+    # every part's quotes are placed together, since where one stands depends on what the others cover
+    placed = iter(find_quotes(sources, [q for p in raw for q in _quotes(p)]))
     for n, p in enumerate(raw, 1):
         who = f"part {n}"
         if not isinstance(p, Mapping):
             fail(f"{who} is no object")
             continue
-        quotes = p.get("quotes")
-        if not isinstance(quotes, list) or not quotes or not all(isinstance(q, str) for q in quotes):
+        quotes = _quotes(p)
+        if not quotes:
             fail(f"{who} has no quotes")
             continue
         cut: list[str] = []
         for q in quotes:
-            for i, src in enumerate(sources):
-                if span := find_quote(src, q):
-                    spans[i].append(span)
-                    cut.append(src[span[0] : span[1]].strip())
-                    break
+            if at := next(placed):
+                i, start, end = at
+                spans[i].append((start, end))
+                cut.append(sources[i][start:end].strip())
             else:
                 fail(f"{who} quotes {q[:80]!r}, which is not in the words")
         files = p.get("files") or []

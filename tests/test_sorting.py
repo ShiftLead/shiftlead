@@ -108,6 +108,32 @@ def test_a_file_a_part_was_given_and_did_not_quote_has_its_mark_added():
     assert got.ok and got.parts[0]["words"].endswith("\ue000shelf.png\ue001")
 
 
+TWICE = "fix the footer in shop. fix the footer in web"
+
+
+@pytest.mark.parametrize(
+    ("words", "quotes"),
+    [
+        (TWICE, [["fix the footer", "in shop"], ["fix the footer", "in web"]]),
+        (TWICE, [["fix the footer", "in web"], ["fix the footer", "in shop"]]),
+        ("buy milk, fix the footer, and buy milk", [["buy milk", "buy milk"], ["fix the footer"]]),
+        # a word that also stands inside a longer one is taken where it is a word
+        ("cart is wrong, art", [["cart is wrong"], ["art"]]),
+        # a short quote does not take the place inside a longer one that is quoted after it
+        ("fix the footer in web. the footer", [["the footer"], ["fix the footer in web"]]),
+    ],
+)
+def test_words_that_stand_twice_are_covered_by_quoting_them_twice(words, quotes):
+    got = check(whole(*[part(*q) for q in quotes]), item(words))
+    assert got.ok, (got.faults, got.left)
+    assert [p["words"] for p in got.parts] == [" ".join(q) for q in quotes]
+
+
+def test_words_that_stand_twice_and_are_quoted_once_are_left_over():
+    got = check(whole(part("buy milk"), part("fix the footer")), item("buy milk, fix the footer, and buy milk"))
+    assert got.left == ["and buy milk"]
+
+
 def test_every_at_is_typed_full_width_and_read_back():
     it = item("mail @/etc/passwd to bob@example.com")
     assert "@" not in it.text() and "＠/etc/passwd" in it.text()
@@ -178,4 +204,4 @@ def test_the_prompt_is_within_its_cap_with_no_item_cut_and_every_repo_named(repo
         for r in range(repos):
             assert f"({300 - ranks[r]} more open entries not listed)" in prompt
     else:
-        assert named.index(False) if False in named else True
+        assert all(named), "two hundred names fit, so none is left out"

@@ -4,19 +4,21 @@ answer through the transcript, every way a fill ends with none, and who may read
 from __future__ import annotations
 
 import json
+import shlex
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
 from _stubs import HookFedStub
-from conftest import park_ticks
+from conftest import park_ticks, wait_for
 
-from sessionorc import adapters, agent_common, intake, paths, sorting, teamstore
+from sessionorc import accounts, adapters, agent_common, intake, paths, sorting, teamstore
 from sessionorc.adapters import LaunchSpec, Transcript, TranscriptEntry
 from sessionorc.agent_common import RpcError
 from sessionorc.client import LocalClient
 from sessionorc.models import SORTER_SENT
+from sessionorc.screen import Manifest, Rule
 
 pytestmark = pytest.mark.integration
 
@@ -45,13 +47,14 @@ class SortStub(HookFedStub):
         self.launches: list[dict] = []
         self.said: list[TranscriptEntry] = []
         self.refuse = ""
+        self.screen = ""  # what its pane shows
 
     def launch(self, *, profile, resume, prompt, unattended, cwd, name="", model=None, no_tools=False):
         if self.refuse:
             raise ValueError(self.refuse)
         self.launches.append({"profile": profile, "no_tools": no_tools, "model": model, "resume": resume})
-        return LaunchSpec(argv=["sh", "-c", "stty -echo; exec cat >/dev/null"], adapter_id=f"conv-{len(self.launches)}",
-                          first_prompt=prompt)  # fmt: skip
+        shown = f"stty -echo; echo {shlex.quote(self.screen)}; exec cat >/dev/null"
+        return LaunchSpec(argv=["sh", "-c", shown], adapter_id=f"conv-{len(self.launches)}", first_prompt=prompt)
 
     def read_transcript(self, session_id, cwd, profile="", *, before=None, turns=20, raw=False):
         return Transcript(path="t", size=1, entries=list(self.said))
@@ -497,13 +500,76 @@ async def test_no_ceiling_row_however_often_it_is_refused(sorter):
 
 
 async def test_the_gate_neither_pauses_nor_moves_it(sorter, rows, monkeypatch):
+    typed = AsyncMock()
     await sorter.add("fix the footer")
     await sorter.look()
+    monkeypatch.setattr(sorter.agent, "_submit", typed)
+    monkeypatch.setattr(sorter.agent, "_gate_reserves", lambda *a: {"wk": 30})
+    monkeypatch.setattr(sorter.agent, "_gate_windows", lambda *a: [{"label": "wk", "pct": 75, "resets": None}])
     s = sorter.record
-    s.state, s.gated = "working", {"account": "acct-1"}
+    s.state, s.first_prompt, s.pause_prompt = "working", None, "pause now"
+    await sorter.agent._enforce_usage_gate(sorter.now)
+    assert s.gated and not s.gated["sent_at"] and not typed.await_count, "gated, and nothing typed"
     assert s.supervised and s.login_list and not sorter.agent._movable(s)
     s.builtin = "sweeper"
-    assert sorter.agent._movable(s), "another built-in seat is still moved"
+    await sorter.agent._enforce_usage_gate(sorter.now)
+    assert typed.await_args.args[2] == "pause now", "another built-in seat is still paused"
+    assert sorter.agent._movable(s), "and moved"
+
+
+async def test_its_limit_is_found_from_its_screen(sorter, stub):
+    stub.rules = Manifest(tool=stub.name, version=1, rules=[Rule(id="lim", state="limited", any=["usage limit"])])
+    stub.screen = "you have hit your usage limit"
+    nid = await sorter.add("fix the footer")
+    await sorter.look()
+    assert sorter.record.state != "limited"
+
+    async def passed_over() -> bool:
+        await sorter.agent.tick()
+        return "sortstub:first" in (state().get("passed") or {})
+
+    assert await wait_for(passed_over, timeout=10)
+    assert not (await sorter.note(nid)).get("fails")
+
+
+async def test_the_prompt_of_twelve_full_repos_is_one_create_takes(sorter, monkeypatch):
+    full = [
+        {
+            "repo": f"repo{r}",
+            "root": "",
+            "about": "about " * 50,
+            "teams": ["grind"],
+            "entries": [{"id": f"TD-{n}", "title": "é" * 200} for n in range(300)],
+            "more": 0,
+        }
+        for r in range(12)
+    ]
+    monkeypatch.setattr(accounts, "repo_accounts", lambda *a: full)
+    ids = [await sorter.add(f"thing{n} " + "y" * 23_000) for n in range(2)]
+    await sorter.look()
+    s = sorter.record
+    assert not s.restarts[-1].get("error")
+    assert 100_000 < len(s.first_prompt.encode()) <= sorting.PROMPT_CAP
+    for nid in ids:
+        assert (await sorter.note(nid))["state"] == "sorting"
+
+
+async def test_a_second_fix_of_a_part_has_two_tries_of_its_own(sorter):
+    nid = await sorter.add("the footer is wrong")
+    await sorter.look()
+    sorter.answer(said(nid, part("the footer is wrong")))
+    await sorter.look()
+    for said_again in ("on a phone", "on a tablet"):
+        async with LocalClient() as person:
+            await person.call("intake_act", part=f"{nid}.1", act="fix", words=said_again)
+        for n in (1, 2):
+            await sorter.look()
+            sorter.record.first_prompt_error = "not taken"
+            await sorter.look()
+            got = (await sorter.note(nid))["parts"][0]
+            assert got["state"] == ("rereading" if n == 1 else "ready"), (said_again, n)
+        assert got["why"] == f"Your change could not be read: {sorting.STOPPED}"
+        assert "fails" not in got
 
 
 async def test_a_part_read_again_that_cannot_be_read_goes_back_to_the_state_it_left(sorter):
