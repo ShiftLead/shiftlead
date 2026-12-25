@@ -2,17 +2,18 @@
  "id": "TD-3503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3503",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3503",
  "pr": 6938,
- "entered_at": "2026-12-25T21:21:55Z",
+ "entered_at": "2026-12-25T21:29:23Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:21:55Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at 76cc10c7: ready. Checked against the code: both open_in readers, the person keys, the logins fields, forge_visibility, the layer listing, the backup list, cadence 7.20, 9.18.11 and 4.8.20, the state table row by row, the mockup against its claims, the synopsis shape (39 lines). Four minor points of mine, none needing a re-read; carry them into the builds. (1) docs/history/TD-3503.md records the change to who pushes the layer under 4.9g alone, though the PR rewrites that rule's sentence in 4.9b (line 1752) and 4.9f, so scripts/history.py 4.9b or 4.9f does not find it. (2) 4.9g says no reader lists the hidden .setup file, but the home's definitions tree takes every file under flows/, roles/ and briefs/ (defs._expand, rglob), so .setup is committed there and comes back with a folder restored from that history; the older items then read changed here and are ticked for Share. TD-4000 should say whether .setup is kept out of that tree. (3) An untouched starter prompt removed on one machine never reaches another: with no base it counts as absent on both sides, so the other machine keeps its copy. Say so, or accept it, in TD-3999. (4) Synopsis, What it assumes: the second bullet (you want to press Share) restates a key choice above it, which the synopses README rules out. The first read's three points still stand at this head and I agree they are minor: builtinstore._writable stores every seat's package model so a first Share offers them ticked; 4.9c-flows.md:2940 needs narrowing to the role brief files; the Ask/Context, and the primer's new line too, leave the topic reminder out of what waits for Use here.",
+   "by": "ao-shiftlead-second-read-td-3503",
+   "to": "fact-check",
+   "head": "76cc10c7d6cb6d9f0cff5616bba69afbf78efbee",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:24:16Z",
+    "ended": "2026-12-25T21:29:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2001773,
+      "cache_write": 126113,
+      "input": 38,
+      "output": 20474,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2374
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:29:23Z"
   }
  ],
  "intent": null,
