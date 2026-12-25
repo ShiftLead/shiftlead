@@ -31,7 +31,7 @@ methods. Nothing was installed or run. The field changes weekly, so read this as
 | | Gas Town, now Gas City (Steve Yegge) | Its author says Gas Town *"effectively burned down"*: after a model update, agents kept working on the tool itself ([essay](https://yegge.ai/essays/the-shape-of-things-to-come/)) |
 | | Symphony (OpenAI), Vibe Kanban | Symphony is a published spec, not a maintained product. Vibe Kanban's company shut down |
 | In-house | [Stripe](https://stripe.dev/blog/minions-stripes-one-shot-end-to-end-coding-agents-part-2), [Spotify](https://engineering.atspotify.com/2025/12/feedback-loops-background-coding-agents-part-3) | Fixed checks between agent steps; Stripe allows at most two CI rounds. People review at Stripe |
-| | [Meta](https://arxiv.org/abs/2605.30208), Anthropic, [Photoroom](https://www.photoroom.com/inside-photoroom/the-good-the-bad-and-the-ugly-of-our-agentic-coding-factory) | Merge some changes with no human review. Meta and Anthropic choose them by risk; Photoroom lets code owners merge their own |
+| | [Meta](https://arxiv.org/abs/2605.30208), [Anthropic](https://www.infoq.com/news/2026/12/ai-code-review), [Photoroom](https://www.photoroom.com/inside-photoroom/the-good-the-bad-and-the-ugly-of-our-agentic-coding-factory) | Merge some changes with no second human. Meta and Anthropic choose them by risk; Photoroom lets code owners merge their own |
 
 **Andon calls itself *"a one-person software factory"*.** One developer builds it for their own use. Agents take issues
 from files through design, work in a worktree, a review by a model of another brand, a gate a program runs, and merge.
@@ -109,7 +109,7 @@ or who may act on whom. A build may change one, and that brings the *Protected r
 checked* and why.
 
 *Dropped:* acceptance checks the designer writes and the builder cannot change, as this ADR first proposed.
-[Factory's Missions](https://factory.com/news/missions-architecture), since deprecated, had a near thing: a list of
+[Factory's Missions](https://factory.com/news/missions-architecture), now being deprecated, has a near thing: a list of
 behaviours written before the work was split, and checked by a separate agent. A fixed target the builder
 can see invites contrived code, and SpecBench points the same way: agents pass the visible tests and miss the rest.
 
@@ -176,7 +176,7 @@ Not checked: any product running; Reddit; the other rows, which rest on the rese
 something was not found, a search found nothing; it was not proved absent.
 [A public list](https://github.com/varun1505/awesome-software-factories) names many more projects that nobody here has read.
 
-A Sonnet fact-check of the pull request then read most of the linked pages. Its fifteen findings are fixed in this text.
+A Sonnet fact-check of the pull request then read most of the linked pages. Its findings, fifteen and then two, are fixed in this text.
 
 ## What this ADR does not do
 
