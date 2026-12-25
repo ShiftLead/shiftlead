@@ -36,8 +36,8 @@
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
     `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
   - **`personal_set`** (*designed, not built*, TD-3640), the Settings page's *Personal repo* row, a person's own: `personal`,
-    after the checks of §4.9f *The Personal repo*. **`repo_about`** (*designed, not built*, TD-3634), the Repo page's **✎**, the
-    same: `repos.<repo>.about`.
+    after the checks of §4.9f *The Personal repo*. **`repo_about`** (TD-3634), the Repo page's **✎**, the
+    same: `repos.<repo>.about`, a line of at most 300 characters, emptied to remove the key; `set_settings` refuses it.
   - **`set_reach`**, through `ao connect` (§4.7): `reach`, which `set_settings` refuses.
   - **The team page's and the Built-in seats page's own calls** (`team_new`, `team_set`, `team_delete`,
     `team_switch`, `builtins_new`, `builtins_set`, `builtins_delete` and `repo_builtins`, §4.9d): the rest of
@@ -132,7 +132,7 @@ permissions:                                  # TD-636, §4.9b *The director sea
 scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per host, the most live sessions of every kind on it, past which no td-max extra starts and an idle extra seat is closed for a start that needs the room; absent, the machine's (half its memory at ~0.5 GB a session, capped at twice its cores); `scale.migrated: <date>`, home-owned, stamped by the one-time write of `max: off` for the teams defined before td-max, so it never runs twice; `scale.suites: {<host>: <n>}` (TD-2511, §6 *Suites at once*): per host, the most full test suites at a time, 1 or more; absent, the smaller of half the sessions' unit's memory limit over 3 GB and its cores over 4, never below one
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
 director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (saved, printed by `ao prefs` and drawn by the Director card; nothing acts on it until TD-663 builds the groom pass). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
-repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3500, designed, not built, TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
+repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
 personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 person:                                       # the person's own — nothing here reaches a policy
@@ -304,7 +304,7 @@ held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (
 
 about: Runs and watches coding-agent sessions   # what this repo is, in a line, for the seats that work across repos; one
                                       # line of text, cut at 300 characters; the person's `repos.<repo>.about` in
-                                      # settings.yml wins (§4.9f *The accounts*; designed, not built, TD-3634)
+                                      # settings.yml wins (§4.9f *The accounts*)
 settle: {design-first: 10m}           # §4.4 *A new entry settles*: wins over settings.yml's settle:, key by key
                                       # this repo's own flows and roles are directories in .shiftlead/, not keys (§4.9c)
 flows:                                # §4.9c *A repo sets a built-in flow's audits without copying it* (TD-3160):
@@ -339,7 +339,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
   audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644).
 
-  **`about:`** (*designed, not built*, TD-3634) is a string; any other value is refused by name. Unset, the README's first
+  **`about:`** (TD-3634) is a string, read as one line and cut at 300 characters; any other value is refused by name. Unset or empty, the README's first
   paragraph stands in (§4.9f *The accounts*). A live copy older than TD-3634 does not know the key and refuses the whole
   file, so a repo writes it only once the live copy that serves it carries that build, on its node as well as on the home.
 

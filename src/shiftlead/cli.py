@@ -3915,7 +3915,7 @@ WHERE = (
      "by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls"),
     ("<repo>/.shiftlead.yml", "a repo's roles, controllers, ledger, teams, promote",
      "by the clients on every use, and by the host agent's stage pass, Flows and team calls; "
-     "promote:, ledger:, board:, worktree_setup:, settle: and held: by the home's host agent itself, "
+     "promote:, ledger:, board:, worktree_setup:, settle:, held: and about: by the home's host agent itself, "
      "promote: at main's head every five minutes"),
     ("systemd units", "the UI's bind and port, PATH, the home", "at `ao service install`"),
 )  # fmt: skip

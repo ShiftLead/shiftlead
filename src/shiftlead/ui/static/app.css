@@ -1189,6 +1189,9 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .bseg.phase { border-radius: 2px; }
 /* the Repo page (design §4.5 screen 11, TD-176 slice 5) */
 .repopage #repohead > .rhead { margin-bottom: 14px; align-items: baseline; }
+/* the repo's description and its ✎ (§4.5a *Repo page*, TD-3634) */
+.repopage #repoabout { margin-bottom: 14px; }
+@media (pointer: coarse) { .repopage #repoabout .btn { min-width: 40px; min-height: 40px; } }
 .repopage .seams { margin: -8px 0 12px; display: grid; gap: 2px; }  /* missing seams (§4.5a, TD-591) */
 .repopage .rsec { margin-top: 22px; }
 .repopage .rsh { align-items: center; margin-bottom: 8px; }
