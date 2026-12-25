@@ -28,6 +28,7 @@ import yaml
 from sessionorc import cadence, paths, promote, reports, review_line, yamltext
 from sessionorc import held as held_mod
 from sessionorc.instants import must
+from sessionorc.reports import unprechecked
 from sessionorc.workorders import _git as _git_bytes
 from sessionorc.workorders import default_branch
 
@@ -240,12 +241,6 @@ SHA_RUN = re.compile(r"\b[0-9a-f]{7,40}\b")
 def settled(entry: dict[str, Any] | None, head: str) -> bool:
     """Whether the pass has a verdict for this head, so it is never checked again."""
     return bool(entry) and entry.get("head") == head and entry.get("verdict") in SETTLED
-
-
-def unprechecked(pr: dict[str, Any]) -> bool:
-    """A PR whose checks read *none* with no `cadence/precheck` on its head: in a repo that sets `precheck`,
-    step 4's precheck is what makes it green (§6 *Sync*, TD-1039)."""
-    return pr.get("checks") == "none" and not pr.get("prechecked")
 
 
 def candidates(
@@ -587,11 +582,24 @@ def precheck_blocked(root: Path | str, repo: str) -> str | None:
     return checkout_why(root)
 
 
+def uncounted(repo: str, prs: list[dict[str, Any]], sync: dict[str, Any]) -> bool:
+    """Whether `precheck-pr.json` holds a sync PR's run that ended with no status and that the sync pass has yet to
+    count (`tend_precheck`): a start now would write over it, and the pass with no reading would be lost."""
+    f = promote.precheck_pr_run(repo)
+    if not f or f.get("pid") is None or f.get("counted") or promote._going(f):
+        return False
+    n, sha = str(f.get("pr")), str(f.get("sha") or "")
+    pr = next((p for p in prs if str(p.get("number")) == n), None)
+    if pr is None or str(pr.get("head") or "") != sha or reports.lifts_of(pr.get("branch")):
+        return False
+    return unprechecked(pr) and not settled(sync.get(n), sha)
+
+
 def tend_precheck(
     root: Path | str,
     repo: str,
     prs: list[dict[str, Any]],
-    sync: dict[str, Any],
+    sync: dict[str, Any] | None,
     at: str,
     lifts: dict[str, Any] | None = None,
 ) -> str | None:
@@ -601,7 +609,8 @@ def tend_precheck(
     toward `SYNC_TRIES`, once (`counted`), after which a later pass may start a new one; a status on the
     head ends it, whatever the exit. Changes `sync` in place; returns the PR it counted, which this pass
     leaves waiting. The bound is judged first, as the readings' pass judges it. A lifts PR's run counts in its own
-    entry of `lifts`, by branch (§4.4 *The home lands it*); with `lifts` None it is the lifts pass's to count."""
+    entry of `lifts`, by branch (§4.4 *The home lands it*). The book a caller does not hold is None, and a run that
+    counts there is left as it is for the pass that holds it: `lifts` in the sync pass, `sync` in the lifts pass."""
     promote.precheck_pr_bound(root, repo, must(at))
     f = promote.precheck_pr_run(repo)
     if not f:
@@ -625,6 +634,8 @@ def tend_precheck(
         book, key = lifts, str(pr.get("branch"))
         if book is None or (book.get(key) or {}).get("head") != sha:
             return None
+    if book is None:
+        return None
     if f.get("counted") or settled(book.get(key), sha):
         return None
     e = book.get(key) if (book.get(key) or {}).get("head") == sha else {"head": sha, "tries": 0}

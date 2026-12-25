@@ -1123,7 +1123,7 @@ def mark_lifts(prs: list[dict[str, Any]], entries: Mapping[str, Any]) -> list[di
         if isinstance(e, Mapping) and e.get("head") == p.get("head") and e.get("why"):
             if e.get("verdict") == "refused":
                 word = "the merge check refused it"
-            elif e.get("verdict") == "error" or e.get("tries"):
+            elif e.get("verdict") == "error" or (e.get("tries") and not reports.unprechecked(p)):
                 word = "the merge check gave no answer"
             else:
                 word = "its precheck waits"

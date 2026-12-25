@@ -139,12 +139,12 @@ class LiftsMixin:
             held = {b: dict(e) for b, e in ((self._repos.get(root) or {}).get("lifts") or {}).items()}
             async with self._promote_lock:
                 counted = await asyncio.to_thread(
-                    sync_mod.tend_precheck, root, repo, prs_r.get("open") or [], {}, now_iso(), lifts=held
+                    sync_mod.tend_precheck, root, repo, prs_r.get("open") or [], None, now_iso(), lifts=held
                 )
             for branch, e in held.items():
                 await self._lift_put(root, branch, **e)
         for pr in mine:
-            await self._lift_land(root, pr, command, unread, pr.get("number") == counted)
+            await self._lift_land(root, pr, command, unread, str(pr.get("number")) == counted)
 
     async def _lift_hands(self, root: str, pr: dict[str, Any]) -> bool | None:
         """Whether a session or a reader has this PR (§4.4 *In nobody's hands*): a live record holds it, an open job
@@ -256,6 +256,8 @@ class LiftsMixin:
             return
         if await self._lift_hands(root, pr) is not False:
             return  # a reader has begun: the home runs nothing on it
+        if await self._lift_behind_sync(root, repo):
+            return  # a sync PR's ended run is counted first, later in this pass
         async with self._promote_lock:
             why = await asyncio.to_thread(sync_mod.precheck_blocked, root, repo)
             if not why:
@@ -267,6 +269,15 @@ class LiftsMixin:
                     why = ""
                     log.info("lifts: %s #%s: prechecking %s", repo, n, head[:7])
         await self._lift_put(root, branch, why=why or "")
+
+    async def _lift_behind_sync(self, root: str, repo: str) -> bool:
+        """Whether a sync PR's ended run waits for the sync pass to count it: only where `sync.auto` is on, since
+        nothing counts it otherwise."""
+        reading = self._repos.get(root) or {}
+        if not (await asyncio.to_thread(self._sync_on)).get(repo, True):
+            return False
+        prs = [p for p in (reading.get("prs") or {}).get("open") or () if isinstance(p, dict)]
+        return await asyncio.to_thread(sync_mod.uncounted, repo, prs, reading.get("sync") or {})
 
     async def _lift_rewrite(self, root: str, pr: dict[str, Any], branch: str) -> None:
         """A conflict, or the review row refusing alone, on one that is the home's to land, under an hour old and not

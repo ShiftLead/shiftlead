@@ -3001,7 +3001,8 @@ class TickMixin:
         """The event runner (design §4.4 *An entry says what it waits for*, TD-1376), detached: once a UTC day,
         each registered root the home can sweep (`gatesweep.eligible`: pinned, a split ledger, a tree that
         holds the scripts) is swept in a thread, one root at a time, every registered root's board read beside
-        its own (`gatesweep.sweep`). Its lifts and board items arrive as PRs the home opens and never merges;
+        its own (`gatesweep.sweep`). Its board items arrive as PRs the home opens and never merges, its lifts as one the
+        lifts pass lands (`agent_lifts`, §4.4 *The home lands it*);
         the reading is logged, never stored. A root is marked swept for the day whatever its run said, so a
         failing one is tried again tomorrow, not every tick; why a root is not swept is logged once while it
         lasts (`_sweep_quiet`)."""

@@ -706,6 +706,32 @@ async def test_a_failed_sweep_waits_for_the_next_day(agent, monkeypatch, caplog)
     assert ran == ["/r"] and "the gate sweep gave no reading — no origin/<default>" in caplog.text
 
 
+async def test_a_rewritten_lifts_pr_is_swept_again_and_the_new_heads_entry_says_again(agent, repo, monkeypatch):
+    root, _ = repo
+    passes: list[bool] = []
+    run = agent._sweep_root
+
+    async def sweep_root(*a, again=False):
+        passes.append(again)
+        await run(*a, again=again)
+
+    async def host_args(r):
+        return {"repo": "o/r", "visibility": "public", "host_file": Path("/store/host-log.toml")}
+
+    monkeypatch.setattr(agent, "_sweep_root", sweep_root)
+    monkeypatch.setattr(agent, "_host_log_args", host_args)
+    monkeypatch.setattr(agent, "_home_login", lambda remote: "me")
+    monkeypatch.setattr(gatesweep, "eligible", lambda r: (True, None))
+    old = "lifts/2026-11-04T0000Z"
+    entry = {"head": "a" * 40, "verdict": "rewritten", "closed": True}
+    agent._repos[str(root)] = {"remote": "git@github.com:o/r.git", "lifts": {old: entry}}
+    await agent._lift_resweep(str(root))
+    assert passes == [True] and not agent._sweeping
+    [(branch, got)] = agent._repos[str(root)]["lifts"].items()
+    assert branch != old and got["again"] is True and got["ended"] and got["verdict"] == ""
+    assert got["head"] == _git("--git-dir", str(root.parent / "r-origin.git"), "rev-parse", branch).strip()
+
+
 # ── host-log: the home runs agent-cadence's reader per gate (§4.4 *The check*, TD-1388) ─────────
 
 HOSTLOG = """## TD-9: Waits on a press

@@ -482,6 +482,12 @@ def sweep_of(branch: str | None) -> str | None:
     return None
 
 
+def unprechecked(pr: dict[str, Any]) -> bool:
+    """A PR whose checks read *none* with no `cadence/precheck` on its head: in a repo that sets `precheck`,
+    the home's precheck is what makes it green (§6 *Sync* step 4, TD-1039)."""
+    return pr.get("checks") == "none" and not pr.get("prechecked")
+
+
 def lifts_of(branch: str | None) -> bool:
     """Whether the head is a pass's lifts head, `lifts/<YYYY-MM-DDTHHMMZ>` with a real time, matched whole."""
     m = LIFTS_HEAD_RE.fullmatch(branch or "")

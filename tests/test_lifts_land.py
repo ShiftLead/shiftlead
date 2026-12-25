@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks
 
-from sessionorc import agent_lifts, cadence, promote, sync, witness, workorders
+from sessionorc import agent_lifts, cadence, promote, seams, sync, witness, workorders
 
 HEAD, BASE = "a" * 40, "b" * 40
 ROOT = "/r/shiftlead"
@@ -65,6 +65,7 @@ def out(agent, monkeypatch):
         "start": ({"pid": 1}, None),
         "fetch": True,
         "close": None,
+        "run": None,  # precheck-pr.json
         "calls": [],
     }
 
@@ -120,8 +121,14 @@ def out(agent, monkeypatch):
     monkeypatch.setattr(sync, "reviewed", lambda root, n: state["reviewed"])
     monkeypatch.setattr(sync, "close", close)
     monkeypatch.setattr(sync, "precheck_blocked", lambda root, repo: state["blocked"])
-    monkeypatch.setattr(sync, "tend_precheck", lambda *a, **k: None)
     monkeypatch.setattr(promote, "start_precheck_pr", start)
+    monkeypatch.setattr(promote, "precheck_pr_bound", lambda *a: None)
+    monkeypatch.setattr(promote, "precheck_pr_run", lambda repo: state["run"])
+    monkeypatch.setattr(promote, "precheck_run", lambda repo: None)
+    monkeypatch.setattr(promote, "_going", lambda f: False)
+    monkeypatch.setattr(promote, "_write", lambda path, f: state.update(run=f))
+    monkeypatch.setattr(promote, "clear", lambda repo, name: state.update(run=None))
+    monkeypatch.setattr(agent, "_sync_on", lambda: {})
     monkeypatch.setattr(workorders, "default_branch", lambda root: "main")
     monkeypatch.setattr(workorders, "fetch_origin", fetch)
     monkeypatch.setattr(agent, "_home_login", lambda remote: state["login"])
@@ -258,6 +265,52 @@ async def test_a_precheck_that_records_nothing_is_counted_in_the_lifts_entry(age
     assert lifts[BRANCH]["tries"] == 1 and "recorded nothing" in lifts[BRANCH]["why"] and not sync_book
     assert sync.tend_precheck(ROOT, "shiftlead", [pr], sync_book, at) is None, "the sync pass counts none of it"
     assert not sync_book
+
+
+def _ended(n: int) -> dict:
+    return {"pid": 1, "pr": n, "sha": HEAD}
+
+
+async def test_a_counted_run_leaves_its_lift_waiting_for_the_rest_of_the_pass(agent, out):
+    out["command"] = ("pytest", None)
+    out["run"] = _ended(7)
+    _set(agent, _pr(checks="none", prechecked=False))
+    await agent._lifts_repo(ROOT)
+    assert _kept(agent)["tries"] == 1 and "start" not in _names(out)
+    await agent._lifts_repo(ROOT)
+    assert "start" in _names(out), "a later pass starts a new one"
+
+
+@pytest.mark.parametrize("needs_precheck", [False, True], ids=["lift-judged", "lift-wants-a-precheck"])
+async def test_a_sync_prs_ended_run_is_left_to_the_sync_pass_and_counted_there(agent, out, monkeypatch, needs_precheck):
+    out["command"] = ("pytest", None)
+    out["run"] = _ended(9)
+    sync_pr = _pr(9, branch="cadence-sync/x", checks="none", prechecked=False, sync=True)
+    lift = _pr(checks="none", prechecked=False)
+    _set(agent, lift, _entry() if needs_precheck else _entry(verdict="refused", why="gates"))
+    agent._repos[ROOT]["prs"]["open"] = [lift, sync_pr]
+    monkeypatch.setattr(agent, "_sync_on", lambda: {"shiftlead": True})
+    monkeypatch.setattr(cadence, "gate", lambda root: "gate")
+    monkeypatch.setattr(seams, "unserved", lambda reading, **kw: [])
+    await agent._lifts_repo(ROOT)
+    assert "start" not in _names(out), "its count is not written over by a new run"
+    await agent._sync_repo(ROOT, True, [])
+    got = agent._repos[ROOT]["sync"]["9"]
+    assert got["tries"] == 1 and "recorded nothing" in got["why"]
+    out["calls"].clear()
+    await agent._lifts_repo(ROOT)
+    assert ("start", 7, HEAD) in out["calls"] if needs_precheck else "start" not in _names(out)
+
+
+async def test_with_sync_off_a_sync_prs_ended_run_holds_no_lift_back(agent, out, monkeypatch):
+    out["command"] = ("pytest", None)
+    out["run"] = _ended(9)
+    lift = _pr(checks="none", prechecked=False)
+    _set(agent, lift)
+    agent._repos[ROOT]["prs"]["open"] = [lift, _pr(9, branch="cadence-sync/x", checks="none", prechecked=False)]
+    monkeypatch.setattr(agent, "_sync_on", lambda: {"shiftlead": False})
+    await agent._lifts_repo(ROOT)
+    assert ("start", 7, HEAD) in out["calls"]
 
 
 @pytest.mark.parametrize(
