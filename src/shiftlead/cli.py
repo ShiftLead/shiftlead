@@ -4607,6 +4607,9 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
             )
             for kept in k.get("kept") or []:
                 out.append(f"    kept {kept.get('path')} — {kept.get('why')}")
+        if w := e.get("kept_work"):  # §4.6 *An ended run's git work is saved*, TD-3856: among *home files*
+            n = w.get("count", 0)
+            out.append(f"  saved work {n} file{'' if n == 1 else 's'}, {_bytes(w.get('bytes'))}, in {w.get('dir')}")
         if b := e.get("branches"):  # §4.6 *branches*, TD-2112: counts, not bytes
             out.append(f"  branches   deleted {b.get('deleted', 0)} last pass, {b.get('deleted_30d', 0)} in 30 days")
             for kept in b.get("kept") or []:

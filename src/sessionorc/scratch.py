@@ -449,6 +449,7 @@ def seat_note(spell: dict[str, Any]) -> str:
 UNNAMED_AFTER_S = 3600  # a directory no record names (or naming a gone home) goes an hour after its newest write
 FUTURE_AFTER_S = 86_400  # a modification time further than this past now says nothing of a write (§4.6, TD-2126)
 GIT_WORK = "git work"
+UNREMOVED = "could not be removed"
 GIT_STEP = 20.0  # each git read's own timeout
 
 
@@ -498,7 +499,7 @@ def _repo_root(d: Path) -> Path | None:
     return c.parent if c.name == ".git" else None
 
 
-def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Path | None) -> bool:
+def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Path | None, merges: bool = True) -> bool:
     """Whether one branch (or a detached `HEAD`, `branch` empty) holds work: not *landed* and commits only on this
     machine by §4.2's one measure, its `ahead` read against its upstream."""
     from sessionorc import gitinfo
@@ -511,14 +512,14 @@ def _branch_holds(d: Path, ref: str, branch: str, upstream: str | None, root: Pa
         if out is None or not out.strip().isdigit():
             return True
         ahead = int(out.strip())
-    n, against = gitinfo._unpushed(d, branch or "(detached)", upstream, ahead, GIT_STEP, ref=ref)
+    n, against = gitinfo._unpushed(d, branch or "(detached)", upstream, ahead, GIT_STEP, ref=ref, merges=merges)
     return n > 0 or not against
 
 
-def _store_holds(kind: str, d: Path) -> bool:
+def _store_holds(kind: str, d: Path, merges: bool = True) -> bool:
     """Whether one store under scratch holds git work (§4.6): a clone over every local branch and its stash, a
     worktree over its own checked-out branch or detached `HEAD`; a work tree with modified or untracked files; or
-    a read that failed."""
+    a read that failed. `merges` false writes nothing in the store (`gitinfo._not_in_upstream`)."""
     from sessionorc import gitinfo
 
     root = _repo_root(d)
@@ -532,7 +533,7 @@ def _store_holds(kind: str, d: Path) -> bool:
     if kind == "worktree":
         branch = (gitinfo._git(d, "symbolic-ref", "-q", "--short", "HEAD", timeout=GIT_STEP) or "").strip()
         if not branch:
-            return _branch_holds(d, "HEAD", "", None, root)
+            return _branch_holds(d, "HEAD", "", None, root, merges)
         refs = [(branch, f"refs/heads/{branch}")]
     else:
         out = gitinfo._git(d, "for-each-ref", "--format=%(refname:short)", "refs/heads", timeout=GIT_STEP)
@@ -541,7 +542,7 @@ def _store_holds(kind: str, d: Path) -> bool:
         refs = [(b, f"refs/heads/{b}") for b in out.split()]
         head = (gitinfo._git(d, "symbolic-ref", "-q", "--short", "HEAD", timeout=GIT_STEP) or "").strip()
         has_head = gitinfo._git(d, "rev-parse", "--verify", "-q", "HEAD^{commit}", timeout=GIT_STEP) is not None
-        if not head and has_head and _branch_holds(d, "HEAD", "", None, root):
+        if not head and has_head and _branch_holds(d, "HEAD", "", None, root, merges):
             return True
         stash = gitinfo._git(d, "rev-parse", "--verify", "-q", "refs/stash", timeout=GIT_STEP)
         if stash is not None:
@@ -555,15 +556,16 @@ def _store_holds(kind: str, d: Path) -> bool:
         upstream = (up or "").strip() or None
         if upstream and gitinfo._git(d, "rev-parse", "--verify", "-q", upstream, timeout=GIT_STEP) is None:
             upstream = None  # an upstream gone: passed as none, so `<ref> --not --remotes` answers
-        if _branch_holds(d, ref, branch, upstream, root):
+        if _branch_holds(d, ref, branch, upstream, root, merges):
             return True
     return False
 
 
-def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = None) -> bool:
+def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = None, merges: bool = True) -> bool:
     """Whether a scratch directory holds git work and is kept (*git work*, §4.6): any store under it that holds
     some, or a tree or store that cannot be read. `weigh_tests` false is the pressure pass's rule 2 alone. Past
-    `limit` (monotonic), read in the walk and between stores, it is held (§4.6 *tool temp*)."""
+    `limit` (monotonic), read in the walk and between stores, it is held (§4.6 *tool temp*). `merges` false writes
+    nothing in a store."""
     try:
         stores = _git_dirs(Path(path), weigh_tests, limit)
     except OSError:
@@ -571,7 +573,7 @@ def git_work(path: str | Path, weigh_tests: bool = True, limit: float | None = N
     for kind, d in stores:
         if limit is not None and time.monotonic() > limit:
             return True
-        if _store_holds(kind, d):
+        if _store_holds(kind, d, merges):
             return True
     return False
 
@@ -628,9 +630,20 @@ def _newest_write(path: Path, now: float) -> float:
     return newest
 
 
+def prune_worktrees(mains: list[Path]) -> None:
+    """`git worktree prune` in each repo a removed directory held a worktree of (`_worktree_mains`)."""
+    import shutil
+
+    for m in mains:
+        git = shutil.which("git") or "git"
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            subprocess.run([git, "-C", str(m), "worktree", "prune"], capture_output=True, timeout=GIT_STEP)
+
+
 def _remove(path: Path, floor: Path | None = None) -> None:
     """Remove a scratch directory whole, a symlink inside it as a link, read-only directories made writable. With
-    `floor`, the retry never makes `floor`'s parent writable, which for *tool temp* is `/tmp` or the tool's root."""
+    `floor`, the retry never makes `floor`'s parent writable, which for *tool temp* is `/tmp` or the tool's root.
+    Its `owner.json` goes last: a removal that fails part way leaves a directory the next pass still knows (§4.6)."""
     import shutil
 
     def again(fn, p, exc):
@@ -643,6 +656,22 @@ def _remove(path: Path, floor: Path | None = None) -> None:
                 os.chmod(p, 0o700)
         fn(p)
 
+    if not os.path.islink(path) and os.path.lexists(path / OWNER):
+        try:
+            entries = list(os.scandir(path))
+        except PermissionError:
+            os.chmod(path, 0o700)
+            entries = list(os.scandir(path))
+        for e in entries:
+            if e.name == OWNER:
+                continue
+            if e.is_dir(follow_symlinks=False):
+                shutil.rmtree(e.path, onexc=again)
+                continue
+            try:
+                os.unlink(e.path)
+            except OSError as err:
+                again(os.unlink, e.path, err)
     shutil.rmtree(path, onexc=again)
 
 
@@ -674,24 +703,27 @@ def sweep(
     deadline: float | None = None,
     stop: Callable[[], bool] | None = None,
     size_live: bool = False,
+    saver: Any = None,
 ) -> list[tuple[str, str]]:
     """The hourly sweep's scratch rule for directories no live record holds (§4.6 *The disk sweep*). `named` maps
     a directory to the record naming it in the snapshot and when that record ended (None: live). A directory
     straight under this host's `shiftlead-<uid>/` whose `owner.json` names this home goes once its record has
     been ended `keep_hours`, or, named by no record or naming a home that no longer exists, an hour after its
     newest write — unless `live_now(path)` (the records read again just before the removal) says a live record
-    holds it, or it holds git work or a transcript store. Never one naming another home that exists, nor one with
+    holds it, or it holds git work or a transcript store. A test run's own trees are not weighed as git work. With
+    `saver` (a `keptwork.Saver`, the default-path home's alone), a directory whose only hold is git work is queued on
+    it instead, and the caller's `flush` saves the work and removes it (*An ended run's git work is saved*). Never
+    one naming another home that exists, nor one with
     no readable `owner.json`. After a removal, `git worktree prune` runs in each repo a worktree under it named.
     Returns the kept directories with why, and logs each removal. `tally` (a `diskbook.Tally`) lists each directory
     this home holds, measures each one the pass removes or keeps and each it has no size for, and counts what goes;
     one naming another home that exists is kept *another home*, its bytes that home's. `dry` removes nothing, each
     directory it would remove counted as gone in `tally`; past `deadline` (monotonic) it stops, the tally *partial*
     (a dry run's, §4.6 *The sweep's reading*, TD-1946). `stop` is the pressure pass's rule 2 (§4.6 *The pressure
-    pass*): directories go longest-ended first, its answer is read before each, and a test run's fixture repos are
-    not weighed as git work. `size_live` measures a live record's directory each pass, where `keep_alive` walks none
+    pass*): directories go longest-ended first, and its answer is read before each. `size_live` measures a live
+    record's directory each pass, where `keep_alive` walks none
     (the twin sweep's, §4.6 *A seat's copies lie on disk*)."""
     import logging
-    import shutil
 
     log = logging.getLogger(__name__)
     p = parent(root)
@@ -755,8 +787,13 @@ def sweep(
             if any(overlaps(path, t) for t in transcript_roots):
                 _keep(kept, weigh, path, "transcripts")
                 continue
-            if git_work(path) if stop is None else git_work(path, weigh_tests=False):
-                _keep(kept, weigh, path, GIT_WORK)
+            # one saved and not removed is weighed writing nothing, so it still reads as it was left (TD-3856)
+            merges = saver is None or not saver.owes_removal(path)
+            if git_work(path, weigh_tests=False, merges=merges):
+                if saver is None:
+                    _keep(kept, weigh, path, GIT_WORK)
+                else:
+                    saver.add(path, rid or got.get("id") or "", ended, live_now, transcript_roots, tally)
                 continue
             mains = _worktree_mains(path)
             if live_now(str(path)):  # read again just before the removal: the weigh can take a while
@@ -769,14 +806,16 @@ def sweep(
                 if tally is not None:
                     tally.gone(path, size)
                 continue
-            _remove(path)
+            try:
+                _remove(path)
+            except OSError as err:  # tried again at the next pass
+                log.warning("could not remove scratch %s: %s", path, err)
+                _keep(kept, weigh, path, UNREMOVED)
+                continue
             if tally is not None:
                 tally.gone(path, size)
             log.info("removed scratch %s (%s)", path, f"ended {rid}" if rid else "named by no live record")
-            for m in mains:
-                git = shutil.which("git") or "git"
-                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-                    subprocess.run([git, "-C", str(m), "worktree", "prune"], capture_output=True, timeout=GIT_STEP)
+            prune_worktrees(mains)
         except OSError as err:
             log.warning("could not weigh or remove scratch %s: %s", path, err)
     return kept
@@ -1392,18 +1431,13 @@ def _gone_to(copies: Path, name: str) -> Path:
 
 def _drop_copy(path: Path, copies: Path) -> None:
     """Rename a copy to a free `.gone-*`, remove it, then `git worktree prune` where it carried a worktree."""
-    import shutil
-
     mains = _worktree_mains(path)
     gone = _gone_to(copies, path.name)
     os.rename(path, gone)
     try:
         _remove(gone)
     finally:  # a removal that failed leaves a .gone-* the next pass finishes, and the worktrees pruned now
-        for m in mains:
-            git = shutil.which("git") or "git"
-            with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-                subprocess.run([git, "-C", str(m), "worktree", "prune"], capture_output=True, timeout=GIT_STEP)
+        prune_worktrees(mains)
 
 
 def _finish_gone(copies: Path, transcript_roots: list[Path], log: Any) -> None:
@@ -1499,11 +1533,14 @@ def reclaim(
     share: Callable[[], float | None],
     now_s: float,
     sweep_lock: Any,
+    saver: Any = None,
 ) -> dict[str, Any]:
     """One reclaim of the pool at `root` (§4.6 *The pressure pass*): test runs, then ended runs' directories under
     `PRESSURE_KEEP_HOURS`, then build leftovers, then copies after `COPY_PRESSURE_S`, stopping once `share()` is back
     over `PRESSURE_CLEAR`. Rule 2 takes
-    `sweep_lock` without waiting and is `skipped` if it is held. No rule removes a path that overlaps a transcript
+    `sweep_lock` without waiting and is `skipped` if it is held; with `saver` (a `keptwork.Saver` of the pressure
+    pass's budget) it saves an ended run's git work and removes the directory, after the others. No rule removes a
+    path that overlaps a transcript
     store (§9 invariant 16), and with `transcript_roots` None (an adapter that cannot name its stores, so one could
     lie inside any candidate) nothing is removed. A test run kept past its ten minutes is logged with why.
     Returns the bytes `removed` and `skipped`."""
@@ -1550,7 +1587,11 @@ def reclaim(
     if sweep_lock.acquire(blocking=False):
         try:
             tally = diskbook.Tally()
-            sweep(root, home, named, PRESSURE_KEEP_HOURS, now_s, live_now, transcript_roots, tally, stop=done)
+            sweep(
+                root, home, named, PRESSURE_KEEP_HOURS, now_s, live_now, transcript_roots, tally, stop=done, saver=saver
+            )
+            if saver is not None:
+                saver.flush(stop=done)
             removed += tally.removed
         finally:
             sweep_lock.release()
