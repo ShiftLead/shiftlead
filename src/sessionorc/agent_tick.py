@@ -7770,15 +7770,12 @@ class TickMixin:
             return False
         try:
 
-            def live_now(path: str) -> bool:
-                return any(s.scratch == path and not is_ended(s) for s in list(self.sessions.values()))
-
             troots, blind = adapters.transcript_roots()
             got = scratch_mod.reclaim(
                 pool,
                 paths.home(),
                 named,
-                live_now,
+                self._live_scratch,
                 None if blind else troots,
                 lambda: diskbook.share_free(pool),
                 time.time(),
@@ -7856,25 +7853,37 @@ class TickMixin:
 
     @staticmethod
     def _scratch_root() -> str:
-        return getattr(hosts.local_host(), "scratch_root", None) or hosts.DEFAULT_SCRATCH_ROOT
+        return getattr(hosts.local_host(), "scratch_root", None) or hosts.default_scratch_root()
 
     @staticmethod
     def _seat_root() -> str:
         return getattr(hosts.local_host(), "seat_root", "") or ""
 
-    def _copies_root(self) -> str:
-        """This host's `copies_root` as the create reads it (§4.6 *A seat's copies lie on disk*, TD-2626): '' where
-        off; the sweep never makes its `shiftlead-<uid>/`."""
+    def _live_scratch(self, path: str) -> bool:
+        """Whether a live record holds the directory at `path`, its scratch or its twin (§4.6 *A twin among a root's
+        own directories*, TD-3857): read again from a list copy just before a removal."""
+        token = os.path.basename(path)
+        return any(
+            s.scratch and os.path.basename(s.scratch) == token and not is_ended(s) for s in list(self.sessions.values())
+        )
+
+    def _twin_root(self, walked: list[str]) -> str:
+        """The `copies_root` the hourly sweep walks for twins (§4.6, TD-2626), '' for none: off, too long to be
+        used, or a root already `walked`, which is walked once (TD-3857). Never made here."""
         copies = getattr(hosts.local_host(), "copies_root", "") or ""
-        if not copies or scratch_mod.copies_unusable(copies, [self._scratch_root(), self._seat_root()]):
+        if not copies or len(os.fsencode(copies)) > scratch_mod.MAX_ROOT:
             return ""
-        return copies
+        return "" if any(os.path.realpath(copies) == os.path.realpath(r) for r in walked) else copies
 
     def _scratch_pools(self) -> list[str]:
-        """The roots the hourly sweep walks (§4.6, TD-2082): `scratch_root`, and a `seat_root` that differs from it
-        and has a reading, so roots set equal are swept once and a missing mount is never made."""
+        """The roots the hourly sweep walks (§4.6, TD-2082): `scratch_root`, a `seat_root` that differs from it
+        and has a reading, so roots set equal are swept once and a missing mount is never made, and the former
+        default while a directory is there (*Scratch lies on disk*, TD-3857). The pressure pass reads none but
+        its pool."""
         root, seat = self._scratch_root(), self._seat_root()
-        return [root, seat] if seat and seat != root and scratch_mod.has_reading(seat) else [root]
+        pools = [root, seat] if seat and seat != root and scratch_mod.has_reading(seat) else [root]
+        former = scratch_mod.former_root(getattr(hosts.local_host(), "former_scratch_root", ""), root, seat)
+        return [*pools, former] if former else pools
 
     def _seat_free(self) -> dict[str, Any] | None:
         """`seat_root`'s free space, `not_mounted` where it has no reading; None where it is unset or is `scratch_root`,
@@ -8065,10 +8074,6 @@ class TickMixin:
                 tallies["scratch"].keep(scratch[rid], "large scratch")
                 log.warning("large scratch: %s holds more than %d stale files", rid, scratch_mod.SWEEP_TOUCH_FILES)
         if named is not None and not late("scratch"):
-
-            def live_now(path: str) -> bool:
-                return any(s.scratch == path and not is_ended(s) for s in list(self.sessions.values()))
-
             kept: list[tuple[str, str]] = []
             try:
                 troots, blind = adapters.transcript_roots()
@@ -8084,29 +8089,25 @@ class TickMixin:
                             named,
                             hosts.local_host().scratch_keep_hours,
                             time.time(),
-                            live_now,
+                            self._live_scratch,
                             troots,
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
                             saver=saver,
                         )
-                    if croot := self._copies_root():  # §4.6 *A seat's copies lie on disk*: twins by their run's record
+                    if croot := self._twin_root(roots):  # §4.6 *A seat's copies lie on disk*: twins by record
                         kept += scratch_mod.sweep(
                             croot,
                             paths.home(),
-                            scratch_mod.twin_named(named, croot),
+                            named,
                             hosts.local_host().scratch_keep_hours,
                             time.time(),
-                            lambda twin: any(
-                                s.scratch and str(scratch_mod.twin_of(s.scratch, croot)) == twin and not is_ended(s)
-                                for s in list(self.sessions.values())
-                            ),
+                            self._live_scratch,
                             troots,
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
-                            size_live=True,  # `keep_alive` walks the pools alone, so a live twin is sized here
                             saver=saver,
                         )
                     if saver is not None:  # after every root, so the ones not tried yet go first
@@ -8116,6 +8117,7 @@ class TickMixin:
                             root, paths.home(), troots, time.time(), tallies["scratch"], dry=dry, deadline=deadline
                         )
                     held = scratch_mod.held_once()  # part 4: a seat's copies/, `/proc` read once for every root
+                    seen: set[str] = set()
                     for root in roots:
                         kept += scratch_mod.release_copies(
                             root,
@@ -8126,6 +8128,7 @@ class TickMixin:
                             dry=dry,
                             deadline=deadline,
                             held=held,
+                            seen=seen,
                         )
             except Exception:  # noqa: BLE001 — the scratch rule never stops the rest of the sweep
                 tallies["scratch"].unlisted = True
