@@ -88,7 +88,6 @@ def repo(tmp_path, agent):
     home = paths.home()
     (home / "repos.txt").write_text(f"{root}\n")
     (home / "hosts.yml").write_text(f"local:\n  repos_registry: {home / 'repos.txt'}\n")
-    agent._repos[str(root)] = {"ledger": {"entries": []}}
     return root
 
 
@@ -96,6 +95,9 @@ def repo(tmp_path, agent):
 async def sorter(agent, stub, rows, repo):
     """The home cut over, its ticks parked: each look at the seat is one the test takes."""
     await park_ticks(agent)
+    if agent._repos_task is not None:
+        await agent._repos_task  # a tick's repo reading outlives its tick, and would drop the ledger planted here
+    agent._repos[str(repo)] = {"ledger": {"entries": []}}
     (paths.home() / "logins.yml").write_text(LOGINS)
     (paths.home() / "settings.yml").write_text(SETTINGS)
     agent._read_cut_over()
