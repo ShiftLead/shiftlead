@@ -677,17 +677,42 @@ def test_a_repo_git_reads_in_part_is_saved_whole(how, root, home, tmp_path):
 
 
 @pytest.mark.parametrize("name", [".git/refs/heads", ".git/logs"])
-def test_a_git_directory_that_cannot_be_listed_keeps_the_directory(name, root, home):
+def test_a_git_directory_that_cannot_be_listed_is_opened_and_its_work_saved(name, root, home, tmp_path):
+    d = _dirty(root, home)
+    r = d / "repo"
+    commit(r, "a", "a\n")
+    (r / "a").write_text("stashed\n")
+    git(r, "stash", "-q")
+    tip, stashed = (git(r, "rev-parse", ref).strip() for ref in ("HEAD", "stash@{0}"))
+    age(d)
+    os.chmod(r / name, 0)
+    assert _ended(root, home, d) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    back = restore(out, store(meta, "repo"), tmp_path / "back")
+    for sha in (tip, stashed):
+        assert git(back, "cat-file", "-t", sha).strip() == "commit"
+
+
+@pytest.mark.parametrize("name", [".git/refs/heads", ".git/logs"])
+def test_a_git_directory_that_cannot_be_opened_keeps_the_directory(name, root, home, monkeypatch):
     d = _dirty(root, home)
     commit(d / "repo", "a", "a\n")
     at = d / "repo" / name
     mode = stat.S_IMODE(at.stat().st_mode)
     age(d)
     os.chmod(at, 0)
+    real = os.chmod
+
+    def chmod(p, *a, **k):
+        if os.fspath(p) == str(at):
+            raise PermissionError(p)
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(os, "chmod", chmod)
     try:
         assert _ended(root, home, d) == [(str(d), keptwork.FAILED)] and d.exists() and not saved(home)
     finally:
-        os.chmod(at, mode)
+        real(at, mode)
 
 
 @pytest.mark.parametrize("how", ["clone", "whole"])
