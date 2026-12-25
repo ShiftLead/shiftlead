@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3825",
+ "holder": null,
  "branch": "build-td-3825",
  "pr": 6947,
  "entered_at": "2026-12-25T11:19:54Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "bb7fbee144ba34fb9bcc9c2866d685766b456547",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "bb7fbee144ba34fb9bcc9c2866d685766b456547",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T11:19:54Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at bb7fbee. The status is written on the pushed commit before gh pr create, only where the repo sets precheck at the head the tree was reset to, with five seconds at most, and a failure or hang is logged and the merge goes on; required_checks never names cadence/precheck; the sweeper brief names the pull request road. I ran test_own_status, test_sweep_seat, test_board and test_reports at the head: 126 pass; with src put back to the base, 8 tests of this change fail (seven in test_own_status, one in test_sweep_seat). Lint passes. minor (the same one the review stage raised, still there): docs/design/4.9c-flows.md, 'Nobody is let past it', says 'Two texts still say to push a sweep's stamp straight to main: ShiftLead's sweeper brief and ...' and then that the brief names the pull request road; reword it for the brief in the rebase. Not a finding: that one file conflicts with origin/main; the rebase keeps main's agent-cadence#TD-426 and #TD-427 and drops the TD-3825 marks.",
+   "by": "ao-shiftlead-protected-read-td-3825",
+   "to": "merge",
+   "head": "bb7fbee144ba34fb9bcc9c2866d685766b456547",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3825",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T11:20:13Z",
+    "ended": "2026-12-25T11:26:34Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 210911,
+      "cache_write": 71140,
+      "input": 8,
+      "output": 2738,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6661
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T11:26:34Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3825": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bb7fbee144ba34fb9bcc9c2866d685766b456547",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
