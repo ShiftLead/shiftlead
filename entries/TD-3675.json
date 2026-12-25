@@ -2,22 +2,29 @@
  "id": "TD-3675",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3675",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3675",
  "pr": 6965,
- "entered_at": "2026-12-25T13:53:45Z",
+ "entered_at": "2026-12-25T14:00:05Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "21650c41443f7c339f2c176506f9743ce210788a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T13:53:45Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 21650c414 against the Done when and design \u00a74.9c. The added and removed lines and the five most touched files match the 2026-12-23 trial at ac0125518, read in 4.8 s; the audit, flow3 and code_size tests I ran pass. Minor: code_size.reader keeps only a successful reading, and stage_audit_pass._offer reads before the start is known to have room, so a start held for room on its host whose read times out spends up to 60 s again at every pass; keeping the failure for the same commits for a while, or checking room first, would avoid it.",
+   "by": "ao-shiftlead-review-td-3675",
+   "to": "protected-read",
+   "head": "21650c41443f7c339f2c176506f9743ce210788a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3675",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T13:54:43Z",
+    "ended": "2026-12-25T14:00:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 437398,
+      "cache_write": 103438,
+      "input": 12,
+      "output": 8762,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0903
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:00:05Z"
   }
  ],
  "intent": null,
