@@ -2,16 +2,17 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T20:09:34Z",
+ "entered_at": "2026-12-25T20:12:49Z",
  "counts": {
-  "design:work-pushed": 9
+  "design:work-pushed": 9,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ced3346d13daeebe288dd144f7bc979afd7bb361",
+   "head": "a7cf867135622fae819666c837e4827dbfa4246c",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -891,6 +892,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T20:09:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read at a7cf8671. Two findings, one of which I would not ship. 1. build-changing: nothing writes `shared.json` for a repo whose team was already listed before the build that introduces the file. \u00a74.4c \"Work that belongs to no team\" (TD-3958's Fix says the same) has two writers in the ordinary course: \"The first home to list a team there writes itself in\", and a pass that takes it up \"where the home `shared.json` names has no file, or its file lists no started team\". An absent file names no home. TD-3956 lists this repo's running teams on the branch and writes no `shared.json`, and TD-3958 is blocked by TD-3956, so this is the path every existing home takes: the first listing is already past when TD-3958 goes live. Then \"where the branch or the file is absent, every home does as today\". When TD-3960 lets the second machine start a team (it is not the first to list one), both machines do every shared chore, and a repo whose live copy is one for all is deployed by both (TD-3971: \"yes ... with no `shared.json`\"). That is what the design is there to stop. The tests in TD-3958 and TD-3960 would pass, since they can begin on a fresh branch with all builds present. Say that the pass of a home with a started team writes itself in where the file is absent too, and give TD-3958's Done when a test that starts from a branch written by the TD-3956 build. 2. minor: docs/glossary.md \"shared work\" lists seven duties and leaves out two that \u00a74.4c's list has: placing an unlined entry in the rank file, and handing untagged entries to a tech lead.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "a7cf867135622fae819666c837e4827dbfa4246c",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T20:10:17Z",
+    "ended": "2026-12-25T20:12:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 538738,
+      "cache_write": 104729,
+      "input": 14,
+      "output": 9617,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.569
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 236,
+      "output": 155820,
+      "cache_read": 13148280,
+      "cache_write": 1101317,
+      "turns": 118,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.2788
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T20:12:49Z"
   }
  ],
  "intent": null,
