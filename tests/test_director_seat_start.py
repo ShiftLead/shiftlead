@@ -71,7 +71,7 @@ def test_the_fill_reads_the_registry_as_it_stands(tmp_path, monkeypatch):
     base.write_text("brief\n\n{org}\n")
     made = {"base": str(base), "slots": {"{org}": {"checkouts": {"headings": {"alpha": "Shift"}}}}}
     roots = ["/src/alpha"]
-    monkeypatch.setattr(brief, "org_block", lambda h, r=None, _f=brief.org_block: _f(h, list(roots)))
+    monkeypatch.setattr(brief, "org_block", lambda h, r=None, _f=brief.org_block, **kw: _f(h, list(roots), **kw))
     first, sources = brief.fill(made, merged=False)
     roots.append("/src/beta")
     second, _ = brief.fill(made, merged=False)
@@ -101,7 +101,7 @@ def test_the_director_is_a_held_seat_of_no_team_holding_permit(tmp_path, monkeyp
     assert p["prompt_from"]["base"].endswith("briefs/director.md")
     # the Org block, then the preferences' first two layers (TD-662): the package's, and the person's — none here
     assert p["prompt_from"]["slots"] == {
-        "{org}": {"checkouts": {"headings": {"alpha": "Shift"}}},
+        "{org}": {"checkouts": {"headings": {"alpha": "Shift"}, "teams": {"alpha": ["t"]}}},
         "{preferences}": {"file": str(Path(teams.__file__).parent / "briefs" / "preferences.md")},
         "{my_preferences}": {"own": None},
     }
