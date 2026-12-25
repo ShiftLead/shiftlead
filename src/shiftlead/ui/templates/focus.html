@@ -115,6 +115,9 @@
       {# design §4.5a **adapter not available** (§4.3, TD-3443): a mark, hidden until true, kept current as those are #}
       <span class="badge brief{% if not s.adapter_missing %} hidden{% endif %}" id="fnoadapter"
             title="{{ (s.adapter_missing or {}).full }}">{{ (s.adapter_missing or {}).text }}</span>
+      {# design §4.5a **needs your OK** (§4.3, TD-3613): an amber mark, hidden until true, kept current as those are #}
+      <span class="badge brief{% if not s.ok_line %} hidden{% endif %}" id="fneedsok"
+            title="{{ (s.ok_line or {}).full }}">{{ (s.ok_line or {}).text }}</span>
       {# design §4.5a **terminal mark** (§4.6 *Reconnect contract*, TD-480): what the terminal is doing,
          one of *reconnecting…*, *resized by another client*, *no output for Ns*; display only, drawn
          by the page (`AO.termMark`) and hidden until one holds #}

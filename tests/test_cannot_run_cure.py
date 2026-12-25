@@ -313,7 +313,7 @@ def test_a_list_waiting_on_your_ok_is_cannot_run_in_ao_team_show_and_on_the_page
     assert show["cannot_run"] and [x["kind"] for x in show["cure"]["logins"]] == ["allow"]
     words, _, html = _cures(_page(monkeypatch, "/teams/cm", show))[0]
     assert words == "— grind is on t, which needs your OK to run unattended: Allow it on Tools"
-    assert 'href="/tools"' in html
+    assert 'href="/tools#unattended-t"' in html
     cli._team_show_prose(show)
     assert "t:grind is on t, which needs your OK to run unattended: ao tools allow t" in capsys.readouterr().out
 

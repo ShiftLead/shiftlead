@@ -13,8 +13,8 @@ ROOT = Path(__file__).parents[1]
 
 def _running_the_suite() -> str:
     text = (ROOT / "docs/briefs/auditor.md").read_text(encoding="utf-8")
-    tests_audit = text[text.index("## If your run is the tests audit") :]
-    assert "\n## " not in tests_audit[1:], "the tests audit's part is the brief's last"
+    tests_audit = text[text.index("## If your run is the tests audit") : text.index("## If your run is the code audit")]
+    assert "\n## " not in tests_audit[1:], "the tests audit's part ends where the code audit's starts"
     return tests_audit[tests_audit.index("**Running the suite.**") :]
 
 

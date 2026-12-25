@@ -91,6 +91,9 @@ CONTEXT_WINDOWS = (
 )
 USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 SKIP_FLAG = "--dangerously-skip-permissions"  # added to an unattended launch under `permission_prompts: skip`
+# the launch with no tools at all (§4.3 *A launch with no tools*): no built-in tool, no MCP server, no skill, and no
+# project settings or files of the directory
+NO_TOOLS_ARGS = ["--restricted", "--tools", "", "--strict-mcp-config", "--disable-slash-commands"]
 # the mode that asks every permission, added under `permission_prompts: all` (§4.2a, §4.3 `asking_args`, TD-823):
 # the default, `auto`, lets its classifier allow a command before any hook sees a permission
 ASKING_ARGS = ["--permission-mode", "manual"]
@@ -702,6 +705,7 @@ class ClaudeCodeAdapter:
     permission_channel = True  # a pending permission is answered through the hook's decision (§4.3, §4.5a)
     asking_args = ASKING_ARGS  # added to an unattended launch under `permission_prompts: all` (§4.3, TD-823)
     skip_args = [SKIP_FLAG]  # an unattended launch's own, which skip its prompts (§4.3 `skip_args`, TD-2071)
+    no_tools_args = NO_TOOLS_ARGS  # the sorter's launch: nothing to act with (§4.3, §4.9f, TD-3636)
     instructions_file = "CLAUDE.md"  # in its home: what a login with its own folder does not load (§4.9e, TD-3418)
     cadence_hook_line = CADENCE_HOOK_LINE  # the repo's own SessionStart is compared with it (§5 *The seams*)
     cadence_hook_lines_past = CADENCE_HOOK_LINES_PAST  # the earlier seeds a repo may still carry (TD-1023)
@@ -744,6 +748,7 @@ class ClaudeCodeAdapter:
         keep_context: bool = False,
         model: str | None = None,
         permission_prompts: str | None = None,
+        no_tools: bool = False,
     ) -> LaunchSpec:
         prof = profiles_mod.get(profile or None)
         # a flow stage's word from the record, in the profile's place (§4.3 `launch(permission_prompts=…)`, TD-2973)
@@ -756,8 +761,14 @@ class ClaudeCodeAdapter:
             argv += ["--name", name]
         if model or prof.model:  # a launch on a login's model, else the profile's pin (§4.9e, TD-2068)
             argv += ["--model", model or prof.model]
-        argv += prof.extra_args
-        if unattended:
+        if no_tools:
+            # in place of the skip and asking arguments and of both the login's lists, any of which could hand a
+            # tool back (§4.3 *A launch with no tools*, TD-3636). The `--settings` layer above is kept: the hooks
+            # still report its state
+            argv += self.no_tools_args
+        else:
+            argv += prof.extra_args
+        if unattended and not no_tools:
             # the skip flag only under `permission_prompts: skip`, the default (§4.2a, TD-641): under
             # `ask` the tool's own mode stands, as the person's settings set it; under `all` the asking
             # mode is added, so every prompt meets the person's rules, the director seat and the person

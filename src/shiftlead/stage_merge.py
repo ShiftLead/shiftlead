@@ -156,7 +156,8 @@ def _to_person(
     """The merge gate's question to the person, its `ask` row's reason `case`; a `merging` record holds no holder, so
     the row carries no `run` (§4.9c *A question the home asks is a row*)."""
     ask = "The merge of this entry needs you, what next?"
-    return _ask(store, record, s, person, ask, context, {TRY_AGAIN: {"merge": True}, **_back(record, doc)}, case, None)
+    answers = {TRY_AGAIN: {"merge": True}, **_back(record, doc)}
+    return _ask(store, record, s, person, ask, context, answers, case, None, doc)
 
 
 def _no_reading(
@@ -216,9 +217,10 @@ def _refused(
             context = f"The merge was refused: {why}."
             ask = "The merge of this entry was refused, what next?"
             answers = _answers(stage, key, "refused", where, False)
-            return _ask(store, record, s, person, ask, context, answers, "merge-refused", None)
+            return _ask(store, record, s, person, ask, context, answers, "merge-refused", None, doc)
         record.update(waits=None, merging=None)
-        _apply(store, record, doc, stage, key, "refused", why, where, head, person, "home")
+        flags = {"live_check": s.live_check, "design": s.design}
+        _apply(store, record, doc, stage, key, "refused", why, where, head, person, "home", **flags)
         return Made(True)
 
 

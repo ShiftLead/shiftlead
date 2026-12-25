@@ -4,6 +4,7 @@ fails, a bound is passed or the home is not the default path."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import secrets
@@ -70,7 +71,9 @@ def _no_git_config(monkeypatch):
 def root(tmp_path):
     r = tmp_path / "scr"
     r.mkdir()
-    return r
+    yield r
+    # a failed test's folder of mode 000 would stop pytest removing its tree
+    subprocess.run(["chmod", "-R", "u+rwX", str(r)], check=True)
 
 
 @pytest.fixture
@@ -624,6 +627,94 @@ def test_a_record_live_again_keeps_it(root, home, monkeypatch):
     _whole(d, home)
 
 
+@pytest.mark.parametrize("how", ["branch", "only-work", "bare", "stash-log", "broken-ref"])
+def test_a_repo_git_reads_in_part_is_saved_whole(how, root, home, tmp_path):
+    d = made(root, home)
+    r = repo(d / "r")
+    commit(r, "a", "a\n")
+    git(r, "switch", "-qc", "other")
+    lost = commit(r, "a", "other\n")
+    git(r, "switch", "-q", "main")
+    if how == "only-work":  # main is pushed, so nothing but the skipped branch is work
+        git(tmp_path, "clone", "-q", "--bare", "--single-branch", "--branch", "main", str(r), str(tmp_path / "up.git"))
+        git(r, "remote", "add", "origin", str(tmp_path / "up.git"))
+        git(r, "fetch", "-q", "origin")
+        git(r, "branch", "-q", "--set-upstream-to=origin/main", "main")
+    at = r / ".git" / "refs" / "heads" / "other"
+    if how == "stash-log":
+        for text in ("one\n", "two\n"):
+            (r / "a").write_text(text)
+            git(r, "stash", "-q")
+        at = r / ".git" / "logs" / "refs" / "stash"
+        lost = git(r, "rev-parse", "stash@{1}").strip()
+    kept = r
+    if how == "bare":
+        kept = d / "b.git"
+        git(d, "clone", "-q", "--bare", str(r), str(kept))
+        shutil.rmtree(r)
+        at = kept / "refs" / "heads" / "other"
+        if not at.exists():  # a local clone packs its refs
+            at.parent.mkdir(parents=True, exist_ok=True)
+            at.write_text(lost + "\n")
+    if how == "broken-ref":
+        at.write_text("")
+    else:
+        os.chmod(at, 0)
+    age(d)
+    assert run(root, home) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    got = store(meta, str(kept.relative_to(d)))
+    assert got["whole"]
+    files = out / str(got["n"]) / "files"
+    back = files / ".git" if how != "bare" else files
+    assert git(back, "cat-file", "-t", lost).strip() == "commit"
+    if how != "broken-ref":
+        saved_at = files / at.relative_to(kept)
+        assert stat.S_IMODE(saved_at.stat().st_mode) == 0
+        saved_at.chmod(0o600)
+        ref = "stash@{1}" if how == "stash-log" else "other"
+        assert git(back, "rev-parse", ref).strip() == lost
+
+
+@pytest.mark.parametrize("name", [".git/refs/heads", ".git/logs"])
+def test_a_git_directory_that_cannot_be_listed_is_opened_and_its_work_saved(name, root, home, tmp_path):
+    d = _dirty(root, home)
+    r = d / "repo"
+    commit(r, "a", "a\n")
+    (r / "a").write_text("stashed\n")
+    git(r, "stash", "-q")
+    tip, stashed = (git(r, "rev-parse", ref).strip() for ref in ("HEAD", "stash@{0}"))
+    age(d)
+    os.chmod(r / name, 0)
+    assert _ended(root, home, d) == [] and not d.exists()
+    meta, out = unpack(home, tmp_path / "out")
+    back = restore(out, store(meta, "repo"), tmp_path / "back")
+    for sha in (tip, stashed):
+        assert git(back, "cat-file", "-t", sha).strip() == "commit"
+
+
+@pytest.mark.parametrize("name", [".git/refs/heads", ".git/logs"])
+def test_a_git_directory_that_cannot_be_opened_keeps_the_directory(name, root, home, monkeypatch):
+    d = _dirty(root, home)
+    commit(d / "repo", "a", "a\n")
+    at = d / "repo" / name
+    mode = stat.S_IMODE(at.stat().st_mode)
+    age(d)
+    os.chmod(at, 0)
+    real = os.chmod
+
+    def chmod(p, *a, **k):
+        if os.fspath(p) == str(at):
+            raise PermissionError(p)
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(os, "chmod", chmod)
+    try:
+        assert _ended(root, home, d) == [(str(d), keptwork.FAILED)] and d.exists() and not saved(home)
+    finally:
+        real(at, mode)
+
+
 @pytest.mark.parametrize("how", ["clone", "whole"])
 def test_a_file_with_no_read_permission_is_saved_with_its_mode_and_the_directory_goes(how, root, home, tmp_path):
     d = made(root, home)
@@ -860,3 +951,91 @@ async def test_only_the_default_home_saves_and_it_takes_a_gone_home_s(agent, mon
     agent._prune_runs(datetime.now(UTC), set(), set(), None, named)
     assert not mine.exists() and not gone.exists() and len(saved(paths.home())) == 2
     assert keptwork.reading(paths.home())["count"] == 2
+
+
+def _locked(d: Path) -> Path:
+    """A repo in `d` with an untracked folder of mode 000 holding a file, one level down too."""
+    r = repo(d / "r")
+    commit(r, "tracked", "committed\n")
+    (r / "locked" / "inner").mkdir(parents=True)
+    (r / "locked" / "f").write_text("f\n")
+    (r / "locked" / "inner" / "g").write_text("g\n")
+    os.chmod(r / "locked" / "inner", 0)
+    os.chmod(r / "locked", 0)
+    return r
+
+
+def _age_locked(d: Path) -> None:
+    with scratch.opened(d):  # `age` cannot walk a folder of mode 000
+        age(d)
+
+
+@pytest.mark.parametrize("how", ["clone", "whole", "pressure"])
+def test_a_folder_that_cannot_be_listed_is_saved_and_the_directory_goes(how, root, home):
+    d = made(root, home)
+    r = _locked(d)
+    if how == "whole":
+        (r / ".git" / "HEAD").write_text("not a ref\n")
+    _age_locked(d)
+    saver = keptwork.Saver(home, "h", pressure=how == "pressure")
+    assert run(root, home, saver=saver) == [] and not d.exists()
+    [file] = saved(home)
+    with tarfile.open(file) as tar:
+        for name, text in (("locked/f", b"f\n"), ("locked/inner/g", b"g\n")):
+            assert tar.extractfile(f"1/files/{name}").read() == text
+
+
+def test_a_folder_s_mode_is_put_back_where_the_directory_stays(root, home, monkeypatch):
+    d = made(root, home)
+    r = _locked(d)
+    _age_locked(d)
+    state = {"live": False}
+    real = keptwork._read_back
+
+    def resume(*a):
+        real(*a)
+        state["live"] = True
+
+    monkeypatch.setattr(keptwork, "_read_back", resume)
+    assert run(root, home, live=lambda _p: state["live"]) == [(str(d), "live record")]
+    assert stat.S_IMODE((r / "locked").stat().st_mode) == 0 and not saved(home)
+    os.chmod(r / "locked", 0o700)
+    assert stat.S_IMODE((r / "locked" / "inner").stat().st_mode) == 0
+    os.chmod(r / "locked" / "inner", 0o700)
+
+
+def test_a_folder_that_cannot_be_listed_saved_and_not_removed_is_not_saved_again(root, home, monkeypatch):
+    d = made(root, home)
+    r = _locked(d)
+    os.chmod(r / "locked", 0o700)
+    (r / "locked" / "stuck").write_text("s\n")
+    os.chmod(r / "locked", 0)
+    _age_locked(d)
+    release = _stuck(monkeypatch)
+    assert _ended(root, home, d) == [(str(d), keptwork.UNREMOVED)]
+    [file] = saved(home)
+    monkeypatch.setattr(keptwork, "save", lambda *_a: pytest.fail("saved again"))
+    assert _ended(root, home, d) == [(str(d), keptwork.UNREMOVED)]
+    release()
+    assert _ended(root, home, d) == [] and not d.exists() and saved(home) == [file]
+
+
+def test_a_folder_of_another_uid_that_cannot_be_listed_keeps_the_directory(root, home, monkeypatch):
+    d = made(root, home)
+    r = _locked(d)
+    _age_locked(d)
+    monkeypatch.setattr(scratch, "opened", lambda _p: contextlib.nullcontext())  # as where no bit is ours to give
+    assert _ended(root, home, d) == [(str(d), keptwork.FAILED)]
+    assert d.exists() and stat.S_IMODE((r / "locked").stat().st_mode) == 0 and not saved(home)
+    os.chmod(r / "locked", 0o700)
+    os.chmod(r / "locked" / "inner", 0o700)
+
+
+@pytest.mark.parametrize("owned", [True, False])
+def test_a_removal_gets_through_a_folder_that_cannot_be_listed(owned, root, home):
+    d = made(root, home)
+    _locked(d)
+    if not owned:
+        (d / scratch.OWNER).unlink()
+    scratch._remove(d)
+    assert not d.exists()

@@ -1,3 +1,7 @@
+# What this repo is, for the person's Repo page and the seats that work across repos (design §4.9f *The accounts*;
+# TD-4045). Without it the line is the README's first paragraph of prose, which tells how the project was named.
+about: A self-hosted web dashboard that runs and watches AI coding-agent sessions and plain shells across hosts.
+
 # shiftlead's own answer to how `main` becomes what is running (design §5 `promote:`, §6 *Promote*;
 # TD-132 slice 4). The home runs `check` in this checkout, and `run` and `smoke` in a detached worktree
 # at main's head (§6 *How it reaches `run`*, TD-2314). `run` is docs/promote.md's promote pair: it rebuilds
@@ -41,9 +45,9 @@ settle: {design-first: 10m}
 # and limits are the team page's, kept in `~/.shiftlead/settings.yml`. A `teams:` block here is not read
 # after the cut-over, so the first-shape definition that stood here is gone.
 
-# What this repo sets of the built-in flow `design-wise`'s two audits (design §4.9c *A repo sets a built-in flow's
+# What this repo sets of the built-in flow `design-wise`'s audits (design §4.9c *A repo sets a built-in flow's
 # audits without copying it*; TD-3179): the paths each reads, what the docs audit may fix and how the tests audit
-# measures coverage. Everything else of both audits, and every stage, is the built-in's. Read at origin's default
+# measures coverage. Everything else of each audit, and every stage, is the built-in's. Read at origin's default
 # branch; `ao flow check design-wise --repo .` checks it as it stands here.
 flows:
   design-wise:
@@ -86,6 +90,19 @@ flows:
           unlisted: ignore
           goal: {changed: 80, whole: 90}
           waive-max: 20
+      # Counts the merges that change the code (§4.9c *An audit reads the code for defects and for its own health*); the
+      # tests and the documents are the other two audits'. What only this repo knows of the code is in the code audit's
+      # part of docs/briefs/auditor.md, its size commands among it. The home counts the code's size before its session
+      # starts (*The home measures the code's size before an audit that asks for it*), the vendored files left out.
+      code-audit:
+        touching: [src/**]
+        size:
+          source:
+            - src/**
+            - "!src/shiftlead/ui/static/vendor/**"
+            - "!src/sessionorc/ledgerboard/**"
+            - "!src/sessionorc/agent_cadence.py"
+          tests: [tests/**]
 
 # The repo's part of each role's brief (design §4.8 `{repo}`, §4.9d *Where a switched team's repo rules are named*):
 # a session's *This repo's rules*, by the role it runs in. The designer's reaches a design stage's session and a

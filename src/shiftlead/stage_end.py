@@ -25,7 +25,8 @@ from typing import Any, NamedTuple, Protocol
 
 import yaml
 
-from sessionorc import board, entryid, ledger, ledgerboard, reports, workorders
+from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
+from sessionorc.held import REST_FILES_CAP
 from shiftlead import flow3, repoconfig, stage_question, stage_work
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
@@ -43,6 +44,7 @@ from shiftlead.stagerecord import (
 
 GIT_TIMEOUT = 30.0
 GH_TIMEOUT = 30.0
+LIST_TIMEOUT = 60.0  # the paged files list, and the fetch where that list is cut: longer reads than one call
 FILES_CAP = 100  # what `gh pr view --json files` returns at most
 NEEDS_NO_REASON = ("work-pushed", "ship")
 CHECK_WAITS_LIMIT = 3  # a live check's refused merges back to its stage, on the stage's one `refused` count
@@ -75,6 +77,24 @@ class PullRequest:
     base: str = "main"  # the branch it merges into, whose copy of the ledger a live check's blockers add to
     author: str = ""
     outside: str | None = None  # whose it is where not the org's own (`reports.outside`, §4.4, TD-3150)
+
+
+def _unlisted(number: int, limit: str, why: object) -> Refused:
+    """The one refusal where a long list of files cannot be read whole (§4.9c *A pull request's files are read
+    whole*): the limit, what failed, and who can act."""
+    said = str(why).removesuffix(": try again")
+    return Refused(
+        f"pull request #{number} changes {limit}, and they could not be listed ({said}): try again, and if it is "
+        "refused again the person merges it by hand"
+    )
+
+
+class PullState(NamedTuple):
+    """A pull request for an outcome that uses none of its files (`closed-unmerged`)."""
+
+    number: int
+    head: str
+    state: str
 
 
 def not_ours(pr: PullRequest) -> str | None:
@@ -112,6 +132,7 @@ class Facts(Protocol):
     def worktree_head(self) -> str | None: ...
     def fetched_head(self, branch: str) -> str | None: ...
     def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None: ...
+    def pull_state(self, branch: str | None, number: int | None) -> PullState | None: ...  # no files read
     def post_review(self, number: int, body: str) -> None: ...
     def text_at(self, path: str, ref: str) -> str | None: ...  # a file's text at `ref` on the forge, None if absent
     def names_at(self, path: str, ref: str) -> list[str]: ...  # the file names of a directory at `ref` on the forge
@@ -134,10 +155,10 @@ class ForgeFacts:
             raise Refused("the session's worktree could not be read: try again") from None
         return cp.stdout.strip() or None if cp.returncode == 0 else None
 
-    def _gh(self, *args: str) -> str:
+    def _gh(self, *args: str, timeout: float = GH_TIMEOUT) -> str:
         try:
             cp = subprocess.run(
-                ["gh", *args], capture_output=True, text=True, timeout=GH_TIMEOUT, cwd=self.directory, check=False
+                ["gh", *args], capture_output=True, text=True, timeout=timeout, cwd=self.directory, check=False
             )
         except (OSError, subprocess.TimeoutExpired):
             raise Refused("the forge could not be asked: try again") from None
@@ -174,8 +195,8 @@ class ForgeFacts:
                 out.setdefault(said[len("branch '") : cut], sha)
         return out
 
-    def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None:
-        fields = "number,headRefOid,headRefName,baseRefName,state,isCrossRepository,statusCheckRollup,files,author"
+    def _view(self, branch: str | None, number: int | None, fields: str) -> dict[str, Any] | None:
+        """The row of pull request `number`, or of the one open on this repo from `branch`; None where there is none."""
         if number is not None:
             rows = [json.loads(self._gh("pr", "view", str(number), "--json", fields))]
         elif branch:
@@ -183,9 +204,19 @@ class ForgeFacts:
             rows = [r for r in json.loads(listed) if not r.get("isCrossRepository")]
         else:
             return None
-        if len(rows) != 1:
+        return rows[0] if len(rows) == 1 else None
+
+    def pull_state(self, branch: str | None, number: int | None) -> PullState | None:
+        r = self._view(branch, number, "number,headRefOid,state,isCrossRepository")
+        if r is None:
             return None
-        r = rows[0]
+        return PullState(int(r["number"]), str(r.get("headRefOid") or ""), str(r.get("state") or "").upper())
+
+    def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None:
+        fields = "number,headRefOid,headRefName,baseRefName,state,isCrossRepository,statusCheckRollup,files,author"
+        r = self._view(branch, number, fields)
+        if r is None:
+            return None
         green = reports.at_done(r, [reports.PRECHECK_CONTEXT], precheck=True)["word"] == "green"
         author = r.get("author")
         author = str(author.get("login") or "") if isinstance(author, dict) else ""
@@ -204,11 +235,55 @@ class ForgeFacts:
         )
 
     def _files(self, row: dict[str, Any]) -> tuple[str, ...]:
-        """The pull request's files: the JSON field stops at 100, so a list that long is read from its diff."""
+        """The pull request's files (§4.9c *A pull request's files are read whole*). The JSON field stops at 100, so a
+        list that long is read from the REST files list, every page, and where that one is cut too, from git. Never
+        from the pull request's diff, which the forge refuses past a size."""
         files = tuple(str(f.get("path")) for f in row.get("files") or [])
         if len(files) < FILES_CAP:
             return files
-        return tuple(self._gh("pr", "diff", str(row["number"]), "--name-only").split("\n")[:-1])
+        number = int(row["number"])
+        path = f"repos/{{owner}}/{{repo}}/pulls/{number}/files?per_page=100"
+        try:
+            said = self._gh("api", path, "--paginate", "--jq", ".[].filename", timeout=LIST_TIMEOUT)
+        except Refused as e:
+            raise _unlisted(number, f"{FILES_CAP} files or more", e) from None
+        files = tuple(f for f in said.split("\n") if f)
+        if len(files) < REST_FILES_CAP:
+            return files
+        return self._files_from_git(number, str(row.get("headRefOid") or ""))
+
+    def _files_from_git(self, number: int, head: str, renames: str = "-M") -> tuple[str, ...]:
+        """The files between the merge base and the head, both fetched first; a renamed file's old name too under
+        `renames` `--no-renames`. The base's commit is read by REST: `gh pr
+        view` has no field for it (gh 2.46.0). `FETCH_HEAD` is left as it is: a review's check reads there what its
+        session fetched (`fetched_head`)."""
+        over = f"more files than the forge lists ({REST_FILES_CAP})"
+        try:
+            base = self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{number}", "--jq", ".base.sha").strip()
+        except Refused as e:
+            raise _unlisted(number, over, e) from None
+        fetch = ["fetch", "--quiet", "--no-write-fetch-head", "origin", base, head]
+        diff = ["diff", "--name-only", "-z", renames, "-l0", "--no-ext-diff", f"{base}...{head}", "--"]
+        out = ""
+        for args in (fetch, diff):
+            try:
+                cp = subprocess.run(
+                    ["git", "-C", self.directory, *args],
+                    capture_output=True,
+                    text=True,
+                    errors="surrogateescape",
+                    timeout=LIST_TIMEOUT,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as e:
+                why = type(e).__name__
+            else:
+                if cp.returncode == 0:
+                    out = cp.stdout
+                    continue
+                why = ((cp.stderr or "").strip().splitlines() or ["no reason given"])[-1][:200]
+            raise _unlisted(number, over, f"git {args[0]}: {why}")
+        return tuple(f for f in out.split("\0") if f)
 
     def _contents(self, path: str, ref: str, *, raw: bool) -> str | None:
         """The forge's contents API at `ref` (`gh api`, in this repo): None where it has no such path."""
@@ -249,6 +324,45 @@ class ForgeFacts:
             self._gh("api", "-X", "DELETE", f"repos/{{owner}}/{{repo}}/git/refs/heads/{ref}")
         except Refused as e:
             log.warning("pull request #%s is closed but its branch %s was not deleted: %s", number, branch, e)
+
+    def open_pull_requests(self) -> list[dict[str, Any]]:
+        """The repo's open pull requests as the forge lists them now, every page: `number`, `branch`, `head`, `author`,
+        `fork`, `draft`, `state` and `outside` (`whose`). `Refused` on a failed or partial answer, never a short
+        list."""
+        said = self._gh(
+            "api",
+            "--paginate",
+            "repos/{owner}/{repo}/pulls?state=open&per_page=100",
+            "--jq",
+            ".[] | {number, branch: .head.ref, head: .head.sha, author: .user.login, draft,"
+            " fork: (.head.repo.full_name != .base.repo.full_name)}",
+        )
+        rows: list[dict[str, Any]] = []
+        for line in said.splitlines():
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+                row["number"] = int(row["number"])
+            except (ValueError, TypeError, KeyError):
+                raise Refused("the forge's list of open pull requests could not be read: try again") from None
+            row["state"] = "open"
+            row["outside"] = self.whose({"number": row["number"], "author": row.get("author"), "fork": row.get("fork")})
+            rows.append(row)
+        return rows
+
+    def files_of(self, number: int) -> list[str]:
+        """Every file pull request `number` changes, a renamed one's old name too, or `Refused`."""
+        files = held.paged_files(self.directory, number, GH_TIMEOUT)
+        if files == held.FILES_CUT:  # both names of a rename, as the forge's list gives them
+            try:
+                head = self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{number}", "--jq", ".head.sha").strip()
+            except Refused as e:
+                raise _unlisted(number, f"more files than the forge lists ({REST_FILES_CAP})", e) from None
+            return list(self._files_from_git(number, head, "--no-renames"))
+        if isinstance(files, str):
+            raise Refused(f"the files of pull request #{number} could not be read ({files}): try again")
+        return files
 
     def post_review(self, number: int, body: str) -> None:
         said = json.loads(self._gh("pr", "view", str(number), "--json", "comments"))
@@ -425,6 +539,12 @@ def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], re
     return out
 
 
+def _kind_at(facts: Facts, records: Records, tid: str, ref: str) -> str:
+    """The entry's `Kind:` word as its file holds it at `ref`, "" where the file is not there."""
+    entry = _entry_at(facts, records, tid, ref)
+    return ledgerboard.first_word(entry["fields"].get("kind")) if entry is not None else ""
+
+
 def _check_waits(record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records) -> PullRequest:
     """`check-waits`'s fact (§4.9c *A live check under a flow*): a live check's pull request of ledger and board files
     alone, unread by any review stage, that leaves the entry open behind a blocker it adds and that holds."""
@@ -480,6 +600,45 @@ def _flow_answers(where: Mapping[str, Any]) -> dict[str, Any]:
     return {f"{label} — a session takes it to {flow3.key_of(to)}": flow3.key_of(to) for label, to in offered}
 
 
+def _kind_of_stage(doc: Mapping[str, Any], key: str, design: bool) -> str:
+    """What the stage `key` of `doc` does; one the flow no longer has counts by the entry's `Kind:`."""
+    for st in doc.get("stages") or []:
+        if isinstance(st, Mapping) and flow3.key_of(st.get("name")) == key:
+            return str(st.get("does"))
+    return "design" if design else "build"
+
+
+def sets_aside(
+    record: Mapping[str, Any], doc: Mapping[str, Any], to: str, *, design: bool = False, live_check: bool = False
+) -> bool:
+    """Whether a move of `record`, at its stage now, to the stage `to` sets its build's work aside (§4.9c *A design
+    begun after a build starts clean*): `to` is a design stage whose design merges by itself, and the last design or
+    build stage the entry was in, this one and then each its history was moved from, was a build. A live check is
+    never one."""
+    if live_check or not flow3.merges_alone(doc, to):
+        return False
+    rows = [r.get("from") for r in reversed(record.get("history") or []) if isinstance(r, Mapping)]
+    for key in (record.get("stage"), *rows):
+        kind = _kind_of_stage(doc, str(key), design)
+        if kind in flow3.WRITES:
+            return kind == "build"
+    return False
+
+
+def aside_stages(
+    record: Mapping[str, Any], doc: Mapping[str, Any], *, design: bool = False, live_check: bool = False
+) -> frozenset[str]:
+    """The stages a move to which would set an open pull request of `record`'s aside."""
+    keys = (flow3.key_of(st.get("name")) for st in doc.get("stages") or [] if isinstance(st, Mapping))
+    return frozenset(k for k in keys if sets_aside(record, doc, k, design=design, live_check=live_check))
+
+
+def set_aside_mark(stage: str, reason: str) -> dict[str, Any]:
+    """The mark the write of a move into a design leaves for the tick's act (§4.9c *The mark*): the stage left, why,
+    and the numbers of the pull requests the act has closed."""
+    return {"stage": stage, "reason": " ".join(str(reason or "").split()), "closed": []}
+
+
 def goes(
     record: Mapping[str, Any], doc: Mapping[str, Any], key: str, outcome: str, where: Mapping[str, Any]
 ) -> tuple[str, dict[str, Any] | None]:
@@ -514,6 +673,7 @@ def _answers(stage: dict[str, Any], key: str, outcome: str, where: dict[str, Any
 def _to_person(
     store: StageStore,
     record: dict[str, Any],
+    doc: Mapping[str, Any],
     stage: dict[str, Any],
     key: str,
     outcome: str,
@@ -524,6 +684,9 @@ def _to_person(
     head: str | None = None,
     question: stage_question.Question | None = None,
     by: str | None = None,
+    *,
+    design: bool = False,
+    live_check: bool = False,
 ) -> None:
     """The move's intent: the session's `question`, written by `by`, or with none the fallback (§4.9c)."""
     if question is not None:
@@ -543,7 +706,12 @@ def _to_person(
     ask = ask_words(key, outcome)
     if blocked is not None:
         where = {"to": "person"}
-    answers = with_closing(_answers(stage, key, outcome, where, blocked is not None), record.get("pr"))
+    answers = with_closing(
+        _answers(stage, key, outcome, where, blocked is not None),
+        record.get("pr"),
+        aside=aside_stages(record, doc, design=design, live_check=live_check),
+        stopped=str(blocked["to"]) if blocked else None,
+    )
     said = " ".join(reason.split())
     facts = f"The session in {stage_words(key)} ended it as {outcome.replace('-', ' ')}."
     parts = store.fallback(record, facts, said or facts, head=head)
@@ -566,6 +734,8 @@ def _apply(
     findings: tuple[int, int] | None = None,
     pushed: str | None = None,
     question: stage_question.Question | None = None,
+    live_check: bool = False,
+    design: bool = False,
 ) -> str:
     """Write the move: returns where the entry went. `run` is what the row keeps of the holder's run, `findings` a
     review's counts (§4.9c). A question to the person links what the read `head` holds, else what `pushed` (the
@@ -576,6 +746,8 @@ def _apply(
     record["answer"] = None
     went, blocked = goes(record, doc, key, outcome, where)
     if went not in flow3.FIXED:
+        if sets_aside(record, doc, went, design=design, live_check=live_check):
+            record["set_aside_from"] = set_aside_mark(key, reason)
         counts = record.setdefault("counts", {})
         counts[count] = int(counts.get(count, 0)) + 1
         record["moves"] = int(record.get("moves") or 0) + 1
@@ -595,7 +767,8 @@ def _apply(
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
         store.put_entry(record, f"{outcome}: merging")
     elif went == "person":
-        _to_person(store, record, stage, key, outcome, reason, where, person, blocked, head or pushed, question, by)
+        args = (store, record, doc, stage, key, outcome, reason, where, person, blocked)
+        _to_person(*args, head or pushed, question, by, design=design, live_check=live_check)
     else:
         store.put_entry(record, f"{outcome}: to {went}")
     return went
@@ -619,6 +792,9 @@ def _question(
     question: str | None,
     can_ask: bool,
     decided: Callable[[], bool],
+    *,
+    design: bool = False,
+    live_check: bool = False,
 ) -> stage_question.Question | None:
     """The question an end that goes to the person carries, checked (§4.9c *The stage's question*), or None: the end
     goes elsewhere, its client cannot send one, or the entry already carries the person's decision. `Refused`, with
@@ -628,7 +804,8 @@ def _question(
         return None
     row = {"from": key, "outcome": outcome, "reason": reason, "at": _now()}
     ended = {**record, "history": [*(record.get("history") or []), row]}  # the end being made is a round as any other
-    asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where))
+    aside = aside_stages(record, doc, design=design, live_check=live_check)
+    asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where), aside)
     if question is None:
         raise Refused(stage_question.refusal(asks))
     got, problems = stage_question.read(question, asks)
@@ -692,6 +869,19 @@ def end(
         if outcome not in NEEDS_NO_REASON and not said:
             raise Refused(f"{outcome} needs --reason")
         where = destination(stage, outcome)
+        # the entry's `Kind:`, read once and only where a move of this end could set its build's work aside (§4.9c
+        # *A design begun after a build starts clean*): a live check is never one
+        entry_kind = ""
+        aside = aside_stages(record, doc)
+        could = goes(record, doc, key, outcome, where)[0]
+        if outcome == "design-needs-changing" or (aside and (could == "person" or could in aside)):
+            entry_kind = _kind_at(facts, records or Records(), tid, default)
+        design, live_check = entry_kind == "design-first", entry_kind == "live-check"
+        if outcome == "design-needs-changing" and live_check:
+            raise Refused(
+                f"{tid} is a live check, which takes no design-needs-changing: file a new entry, `design-first` where "
+                f"it needs a design, block the check by it, and end with `{CHECK_WAITS}`"
+            )
         head: str | None = None
         found: tuple[int, int] | None = None  # a review's counts, on its row alone
         post: Callable[[], None] | None = None  # a review's comment, posted once nothing can refuse the end
@@ -719,6 +909,8 @@ def end(
             question,
             can_ask,
             lambda: _decided_by(facts, where_kept, tid, person, default),
+            design=design,
+            live_check=live_check,
         )
         if post is not None:
             post()
@@ -728,7 +920,23 @@ def end(
         run = run_of(record, caller, session, _reading(spent, tid))
         pushed = facts.fetched_head(str(record["branch"])) if head is None and record.get("branch") else None
         went = _apply(
-            store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found, pushed, asked
+            store,
+            record,
+            doc,
+            stage,
+            key,
+            outcome,
+            said,
+            where,
+            head,
+            person,
+            caller,
+            run,
+            found,
+            pushed,
+            asked,
+            live_check=live_check,
+            design=design,
         )
     return {"entry": tid, "outcome": outcome, "went": went, "repeat": False}
 
@@ -1101,6 +1309,7 @@ def _call(
             leased=leased,
             given=lambda: _given(Path(root)),
             ledger_dir=Records.of(root).ledger,
+            filing=workorders.filing_paths(root),
         )
     return end(
         store,

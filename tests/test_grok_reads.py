@@ -124,3 +124,124 @@ def test_a_summed_turn_no_update_sizes_is_past_no_mark(home):
     log.write_bytes((FIXTURES / "transcripts" / "summed.jsonl").read_bytes().splitlines(keepends=True)[-1])
     [turn] = grok.GrokAdapter().spend("t", {})["turns"]
     assert turn["context"] == 0
+
+
+# -- subagents and forks (TD-3649): a capture's own home, its sessions under one cwd ------------------------------
+
+FG, FG_CHILD = "01a2ac30-06de-74c2-b797-7bc311941a29", "01a2ac30-18ec-7b73-aa2d-1056ca02cdb3"
+BG, BG_CHILD = "01a2ac30-a035-70f2-ba83-291f8aa60b2d", "01a2ac30-d49f-7251-b843-f09853ac4bfd"
+FORK = "01a2ac32-9eed-7440-a44b-a79c5251035d"
+TWO, TWO_INSIDE = "01a2ac33-5d6a-74e2-ac88-8c95e9c21a01", "01a2ac33-7e91-7ef3-aebb-fd0474aa8fe5"
+TWO_LATE = "01a2ac34-a1fc-71d2-a14e-cbd20ce8750a"
+
+
+def _captured(home: Path, *ids: str) -> Path:
+    for sid in ids:
+        shutil.copytree(FIXTURES / "spend" / sid, home / "sessions" / "slug" / sid)
+    return home / "sessions" / "slug"
+
+
+def _ledger(sid: str) -> tuple[int, int]:
+    """A captured session's input tokens (uncached and cached) and output, over the turns of its own log."""
+    lines = (FIXTURES / "spend" / sid / "updates.jsonl").read_text().splitlines()
+    ups = [json.loads(line)["params"]["update"] for line in lines]
+    used = [u["usage"] for u in ups if u["sessionUpdate"] == "turn_completed"]
+    return sum(u["inputTokens"] for u in used), sum(u["outputTokens"] for u in used)
+
+
+def _total(turns: list[dict]) -> tuple[int, int]:
+    return sum(t["input"] + t["cache_read"] + t["cache_write"] for t in turns), sum(t["output"] for t in turns)
+
+
+def _spent(home: Path, cursors: dict | None = None) -> dict:
+    return grok.GrokAdapter().spend("t", cursors)
+
+
+def test_a_subagent_that_ends_inside_the_turn_is_counted_once(home):
+    _captured(home, FG, FG_CHILD)
+    turns = _spent(home)["turns"]
+    # the parent's one turn made three calls, one of them the child's (10862 input): nothing is added for it
+    assert _total(turns) == _ledger(FG) == (44400, 337)
+    assert _ledger(FG_CHILD)[0] == 10862 and not any(t["subagent"] for t in turns)
+
+
+def test_a_background_subagent_that_outlives_its_turn_is_counted_once_from_its_own_log(home):
+    _captured(home, BG, BG_CHILD)
+    turns = _spent(home)["turns"]
+    [late] = [t for t in turns if t["subagent"]]
+    assert _total([late]) == _ledger(BG_CHILD) == (22005, 227)
+    assert late["cost"] == pytest.approx(263640000 / 1e10) and late["conversation"] == BG
+    assert late["source"].endswith(f"{BG}/updates.jsonl") and late["context"] > 0
+    # with it the turns are the tool's own session total (`usage.json`'s 74363 input, 2013 + 227 output)
+    assert _total(turns)[0] == 74363 and len({t["id"] for t in turns}) == len(turns) == 3
+
+
+def test_of_two_background_subagents_only_the_one_that_outlived_its_turn_is_added(home):
+    _captured(home, TWO, TWO_INSIDE, TWO_LATE)
+    turns = _spent(home)["turns"]
+    [late] = [t for t in turns if t["subagent"]]
+    assert _total([late]) == _ledger(TWO_LATE)
+    assert _total(turns)[0] == _ledger(TWO)[0] + _ledger(TWO_LATE)[0] == 155430  # `usage.json`'s session total
+
+
+def test_a_late_subagent_is_counted_once_however_the_reads_fall(home):
+    log = _captured(home, BG, BG_CHILD) / BG / "updates.jsonl"
+    lines = log.read_bytes().splitlines(keepends=True)
+    log.write_bytes(b"")
+    cursors: dict = {}
+    seen: list[dict] = []
+    for line in lines:  # a read after every line: the spawn and the spawning turn are behind the cursor at the end
+        with log.open("ab") as f:
+            f.write(line)
+        got = _spent(home, cursors)
+        cursors = got["cursors"]
+        seen += got["turns"]
+    assert _total(seen)[0] == 74363 and len(seen) == 3
+
+
+def test_a_forks_copied_turns_are_counted_once(home):
+    _captured(home, BG, BG_CHILD, FORK)
+    turns = _spent(home)["turns"]
+    [own] = [t for t in turns if t["conversation"] == FORK]  # the fork's one turn; its two copied ones are none
+    assert _total([own]) == (19023, 34) and not own["subagent"]
+    assert own["context"] == 18186  # its own updates, not a copied one's
+    assert _total(turns)[0] == 93386  # the fork's `usage.json`: the source's three and its own, each once
+
+
+def test_the_turn_that_left_a_subagent_running_is_weighed_and_the_child_once(home):
+    """TD-3990: the tool puts no cost on the spawning turn, so the ledger weighs its tokens."""
+    _captured(home, BG, BG_CHILD)
+    result = _spent(home)
+    [spawning] = [t for t in result["turns"] if t["cost"] is None]
+    priced = [t for t in result["turns"] if t["cost"] is not None]
+    ledger: dict = {}
+    now = datetime.fromisoformat(spawning["at"].replace("Z", "+00:00"))
+    assert seats.take(ledger, "h", result, [], None, seats.WEIGHTS, now)
+    [day] = ledger["days"].values()
+    [m] = day[seats.OUTSIDE]["models"].values()
+    weight = seats.WEIGHTS["grok"]
+    worth = sum(spawning[k] * weight.get(k, weight["input"]) for k in seats.KINDS) / 1e6
+    assert worth > 0 and m.get("unweighed", 0) == 0
+    # the two priced turns (the wake and the child's own) keep the tool's figures; nothing else is added
+    assert m["figure"] == pytest.approx(sum(t["cost"] for t in priced) + worth, abs=1e-5)
+    assert m["turns"] == 3 and m["subagent"] == 1
+    assert sum(m[k] for k in ("input", "cache_read", "cache_write")) == 74363  # no token counted twice
+
+
+def test_the_shipped_grok_weights_are_the_tools_own_prices(home):
+    """Every captured turn the tool priced is what the weights would have made of it (1.0.116, under 200k)."""
+    _captured(home, FG, FG_CHILD, BG, BG_CHILD, TWO, TWO_INSIDE, TWO_LATE)
+    priced = [t for t in _spent(home)["turns"] if t["cost"] is not None]
+    assert len(priced) >= 5
+    for t in priced:
+        tokens = {k: t[k] for k in seats.KINDS}
+        fig, _billed = seats.figure_of(t | {"cost": None}, tokens, None, seats.WEIGHTS)
+        assert fig == pytest.approx(t["cost"], abs=1e-6), t["id"]
+
+
+@pytest.mark.parametrize(
+    "model, output",
+    [("grok-4.7-build", 6), ("grok-4.7-build-fast", 12), ("grok-4.6", 6), ("grok-4.20-0309-reasoning", 2.5)],
+)
+def test_each_grok_model_is_weighed_at_its_own_price(model, output):
+    assert seats.weight_for(model, seats.WEIGHTS)["output"] == output

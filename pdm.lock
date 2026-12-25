@@ -5,7 +5,7 @@
 groups = ["default", "dev", "ui"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.0"
-content_hash = "sha256:975731e21cd00b3f3e7577c65f71fb58cba2326844a927174eb6d04c823ec21c"
+content_hash = "sha256:2db2b096fa6050f909c05a5959a8cf8ca0bd26d23d071958f59b3231c1f8f186"
 
 [[metadata.targets]]
 requires_python = ">=3.12"
@@ -1734,6 +1734,20 @@ dependencies = [
 files = [
     {file = "uvicorn-0.52.4-py3-none-any.whl", hash = "sha256:f86e41a149d7d05a9969337e3946a9c171c06a5d42680896daaba624aeac8da1"},
     {file = "uvicorn-0.52.4.tar.gz", hash = "sha256:73acfee47a0b133c5de13d219492d62d8a31e935f4fe6e41a232451a15379f86"},
+]
+
+[[package]]
+name = "vulture"
+version = "2.16"
+requires_python = ">=3.9"
+summary = "Find dead code"
+groups = ["dev"]
+dependencies = [
+    "tomli>=1.1.0; python_version < \"3.11\"",
+]
+files = [
+    {file = "vulture-2.16-py3-none-any.whl", hash = "sha256:6e0f1c312cef1c87856957e5c2ca9608834a7c794c2180477f30bf0e4cc58eee"},
+    {file = "vulture-2.16.tar.gz", hash = "sha256:f8d9f6e2af03011664a3c6c240c9765b3f392917d3135fddca6d6a68d359f717"},
 ]
 
 [[package]]

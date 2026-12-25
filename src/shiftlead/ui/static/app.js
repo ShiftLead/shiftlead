@@ -4244,7 +4244,7 @@
   // escaped text, whole, as before.
   AO.foldBody = function (e) {
     if (typeof e.lead_html !== "string") return `<div class="body">${esc(e.text)}</div>`;
-    return `<div class="body md">${e.lead_html}</div>`
+    return `<div class="body md${e.subject_is_lead ? " headline" : ""}">${e.lead_html}</div>`
       + (e.rest_html ? `<details class="fold" data-fold="${esc(e.id)}"><summary>details</summary><div class="body md">${e.rest_html}</div></details>` : "");
   };
 
@@ -5110,6 +5110,8 @@
         const tpl = document.createElement("template"); tpl.innerHTML = g.html.trim();
         const fresh = tpl.content.firstElementChild, old = lines.find((l) => l.dataset.key === g.key);
         const ringBack = !!old && old.contains(document.activeElement);  // a ringed line keeps the ring
+        // the Repo page's size line (TD-3676) is not in a delta's render: the page's own goes to the new line
+        const size = old && $(".sizeline", old); if (size) fresh.appendChild(size);
         if (old) old.remove();
         const fsum = $(".tsum", fresh); if (fsum) showSummary(fsum);
         AO.placeAt(box, fresh, at++); kept.push(fresh);
@@ -9237,6 +9239,18 @@
       catch (e) { say(e.message, check); }
       check.disabled = false; check.textContent = "Check again";
     }));
+    // what a tool lacks for unattended work (§4.5a **Allow**, **Withdraw**, TD-3613): Allow sends all the tool lacks
+    // as the page read it, Withdraw none; neither asks twice, and a refusal is said under the line
+    $$(".toolokpress", page).forEach((b) => b.addEventListener("click", async () => {
+      const row = b.closest(".toolok"), why = $(".toolokwhy", row);
+      b.disabled = true; why.hidden = true;
+      try {
+        await post("/api/tools/unattended", { tool: row.dataset.tool, lacks: b.dataset.lacks ? b.dataset.lacks.split(",") : [] });
+        if (await AO.drawAgain(b, null)) return;
+        why.textContent = AGAIN;
+      } catch (e) { why.textContent = e.message; }
+      why.hidden = false; b.disabled = false;
+    }));
     $$(".toolinstall", page).forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { const s = await post("/api/tools/install", { tool: b.dataset.tool }); location.href = "/focus/" + encodeURIComponent(s.id); }
@@ -10837,6 +10851,9 @@
           // the title line and the seams come with the lists (`part=1`): swapped in place, above the cards
           const head = $("#repohead", lists), was = $("#repohead", box);
           if (head && was && was !== head) was.replaceWith(head);
+          // the size line comes the same way, into the repo's line
+          const size = $("#sizeline", lists), had = $("#sizeline", groups);
+          if (size && had) had.replaceWith(size); else if (size) size.remove();
           AO.restoreDenyWhys(lists, kept);
           AO.reopenFolds(lists);  // the board's *not shown* fold, opened for this page view (TD-220)
           open.forEach((id) => { const el = document.getElementById(id); if (el) el.hidden = false; });
@@ -10948,7 +10965,27 @@
       const b = e.target.closest(".badge.team[data-team]");
       if (b && b.dataset.team) { e.preventDefault(); location.href = "/?team=" + encodeURIComponent(b.dataset.team); }
     });
+    // the description's ✎ (§4.5a *Repo page*, TD-3634): the person's own line, emptied for the repo's own again
+    async function editAbout(btn) {
+      const now = prompt("What this repo is, in a line (empty gives the repo's own back)", btn.dataset.own);
+      if (now === null || now.trim() === btn.dataset.own) return;
+      const said = (why) => { const el = $("[data-about-err]", box); if (el) el.textContent = why; };
+      said("");
+      await AO.timePress("repo_about", async (clock) => {
+        try {
+          const r = await clock.fetch(`/api/repos/${encodeURIComponent(repo)}/about`, {
+            method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ about: now }),
+          });
+          if (r.ok) return await reread();
+          let why = r.statusText;
+          try { why = (await r.json()).detail || why; } catch (err) { /* the status line stands */ }
+          said(why);
+        } catch (err) { said("The host agent did not answer, so nothing was changed."); }
+      });
+    }
     box.addEventListener("click", (e) => {
+      const about = e.target.closest("[data-about-edit]");
+      if (about) return editAbout(about);
       // a facet's selector: `wireGroups` picked it; the window picker moves Recently completed too
       if (e.target.closest(".tsum .seg[data-pick] button")) return apply();
       // Merged's own picker, the page's one window (§4.5 screen 11 *Merged*, TD-903)
@@ -11580,7 +11617,8 @@
       + `<div class="row gap"><span class="ref" title="to ${esc((e.to || []).join(", "))}">to ${esc(to)}</span>`
       + `<span class="st kind">${esc(e.kind)}</span>${e.about ? `<span class="st">re ${esc(e.about)}</span>` : ""}`
       + `<span class="grow"></span><span class="st age" data-since="${esc(e.at || "")}">${fmtAge(e.at)}</span></div>`
-      + (e.subject ? `<div class="st subj">${esc(e.subject)}</div>` : "")
+      // one that is its own first paragraph is drawn once, as the body's headline (§4.5a **subject**, TD-4043)
+      + (e.subject && !e.subject_is_lead ? `<div class="st subj">${esc(e.subject)}</div>` : "")
       + AO.foldBody(e)
       + (e.waits && !e.closed_reason ? `<div class="st dflt routed">${esc(e.waits)}</div>` : "")
       + (st ? `<div class="row gap"><span class="st${st === "waiting" ? " waiting" : ""}">${esc(st)}</span></div>` : "")
@@ -12400,7 +12438,7 @@
   // over the terminal — one open at a time, the dim under it. A crossing relays the page out in place: the CSS
   // follows `html.phonefocus`, and `relaid` tells the page so it refits once. Drawn on a scheduled record too,
   // which has no terminal. `opened()` is what the grid reads: while a sheet is open none is sent.
-  const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#fbc", "#frestarted", "#fgated", "#fbrief"];
+  const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#fbc", "#frestarted", "#fgated", "#fbrief", "#fnoadapter", "#fneedsok"];
   AO.phoneFocus = function (s, popped) {
     const root = document.documentElement, body = document.body;
     const mq = window.matchMedia ? window.matchMedia(AO.NARROW_Q) : null;
@@ -13990,6 +14028,12 @@
         na.classList.toggle("hidden", !v.adapter_missing);
         na.title = (v.adapter_missing && v.adapter_missing.full) || "";
         na.textContent = (v.adapter_missing && v.adapter_missing.text) || "";
+      }
+      const ok = $("#fneedsok");  // …and its tool's OK for unattended work (§4.3, TD-3613)
+      if (ok) {
+        ok.classList.toggle("hidden", !v.ok_line);
+        ok.title = (v.ok_line && v.ok_line.full) || "";
+        ok.textContent = (v.ok_line && v.ok_line.text) || "";
       }
       const susp = $("#fsuspended");
       if (susp) {

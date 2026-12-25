@@ -78,6 +78,7 @@ from shiftlead import org as orgmod
 from shiftlead import prefs as prefs_mod
 from shiftlead import profiles as profiles_mod
 from shiftlead import review as reviewmod
+from shiftlead import unattended as unattended_mod
 from shiftlead.cli import stop_time as clistop
 
 from . import cardfind, cardpage, phone, repo_board, timing, uiconf
@@ -264,6 +265,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     page_origin,  # noqa: F401
     part_etag,
     passed_question,  # noqa: F401
+    passed_repo,  # noqa: F401
     paths_ctx,  # noqa: F401
     promote_reading,  # noqa: F401
     read_answer,  # noqa: F401
@@ -514,6 +516,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     stuck_onto_handed,  # noqa: F401
     stuck_onto_holders,  # noqa: F401
     stuck_rows,
+    subject_is_lead,  # noqa: F401
     text_refs,  # noqa: F401
     unclosed_mark,  # noqa: F401
     with_standings,
@@ -693,6 +696,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     repo_window,
     seat_names,  # noqa: F401
     send_folds,
+    size_line,
     stale_defs,
     strip_group,  # noqa: F401
     team_groups,
@@ -1531,6 +1535,18 @@ def gauges_once(parts: list[dict[str, Any]]) -> None:
                     acct["gauge_under"] = under
 
 
+def unattended_once(parts: list[dict[str, Any]], home: str) -> None:
+    """A tool's line for what it lacks for unattended work is drawn once, in the first part that draws it — `parts` as
+    the page orders them, the home's first — since the OK is the tool's on every host (§4.2b *The page*)."""
+    drawn: set[str] = set()
+    for t in parts:
+        for c in t.get("tools") or []:
+            tool = str(c.get("adapter"))
+            if tool not in drawn and (line := unattended_mod.page_line(c.get("unattended"), home)):
+                c["ok_line"] = line
+                drawn.add(tool)
+
+
 async def node_tools(call: Any) -> list[tuple[str, dict[str, Any] | HTTPException]]:
     """The home's `tools {host}` read of each node of its `hosts.yml`, by name (§4.2b *A node's logins*); none at a
     node, whose page is its own host's. A read that is refused is handed back in its node's place."""
@@ -2051,6 +2067,7 @@ NO_WAIT = frozenset(
         "/api/tools/login/{verb}",
         "/api/tools/add",
         "/api/tools/account/label",
+        "/api/tools/unattended",
         "/api/builtins/new",
         "/api/builtins/repo",
         "/api/builtins/{name}/set",
@@ -2183,6 +2200,7 @@ WAITS = frozenset(
         "/api/teams/new",
         "/api/teams/{name}/delete",
         "/api/director/brief",
+        "/api/repos/{name}/about",
         "/api/settings/person",
         *(
             f"/api/settings/{k}"
@@ -3799,6 +3817,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             },
         )
 
+    SIZE_READ_WAIT = 2.0  # seconds the Repo page waits on its size line (TD-3676)
     SHOT_READ_WAIT = 10.0  # seconds one image from another host may take (TD-300): a hung node is a 404
 
     @app.get("/repo/{name}/shot/{shot}")
@@ -3892,16 +3911,26 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # an older agent or a node's link down: the headers lose their notes, and the kind lists stand
         info: dict[str, Any] = {} if isinstance(first[1], Exception) else dict(first[1])
         queue: dict[str, Any] | None = None if isinstance(first[5], Exception) else first[5]
+
         # each part of the route's own work is a step of its own, so the steps cover it (§4.5 *Responsiveness*, *The
         # Repo page's own time* item 1, TD-3361)
+        async def size_read() -> dict[str, Any] | None:
+            # an origin slow to answer costs the line, never the page (§4.5 *Page loads*)
+            try:
+                return await asyncio.wait_for(call("repo_size", repo=name), SIZE_READ_WAIT)
+            except (HTTPException, ValueError, TimeoutError) as e:
+                log.warning("the code's size of %s could not be read: %s", name, e)
+                return None
+
         with timing.step("people"):  # the cards' second gather, its RPCs within it
-            icons, seats, flows, spend, defs, failed = await asyncio.gather(
+            icons, seats, flows, spend, defs, failed, sized = await asyncio.gather(
                 role_icons(sessions),
                 seats_of(sessions),
                 flow_views(sessions, org),
                 h.team_spend(),
                 h.defs(),
                 h.failed_ops(),
+                size_read(),
             )
         with timing.step("views"):
             vs = [view(s, sessions, icons=icons, seats=seats, repos=repos, waits=waits) for s in sessions]
@@ -4108,6 +4137,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "ledger_editor": ledger_link(ledger_file) if ledger_file else None,
             # the seams the repo leaves unset, and a ledger that is not there (§4.5a, TD-591)
             "seams": missing_seams(r),
+            "size_line": size_line(sized),
             "host": host_name(),
             "active": "",
             "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
@@ -6288,6 +6318,8 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             e["closed_words"] = mail.closed_words(e, sent=True, replier=e["answered_by"] or "")
             s = shaped(e.get("text"), origin, e["text_repo"])
             e["lead_html"], e["rest_html"] = str(s["lead"]), str(s["rest"])
+            # the card draws the entry's own subject, so that is the line compared (§4.5a **subject**, TD-4043)
+            e["subject_is_lead"] = subject_is_lead(e, str(e.get("subject") or ""))
         return got
 
     @app.get("/api/sessions")
@@ -7302,7 +7334,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             tools_part(got, str(Path.home()), weights)
             got["read_ago"] = _age(got.get("read_at"), datetime.now(UTC)) or "0s"
             nodes = [node_part(name, r, weights) for name, r in of_nodes]
-            gauges_once([got, *(n["t"] for n in nodes if "t" in n)])
+            drawn_parts = [got, *(n["t"] for n in nodes if "t" in n)]
+            gauges_once(drawn_parts)
+            unattended_once(drawn_parts, str(got.get("host") or host_name()))
         return templates.TemplateResponse(
             request,
             "tools.html",
@@ -7471,6 +7505,17 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return {"saved": saved}
         raise HTTPException(404, f"no login control {verb!r}")
 
+    @app.post("/api/tools/unattended")
+    async def tools_unattended(request: Request):
+        """§4.5a *Tools page: Allow, Withdraw* (TD-3613): `{tool, lacks}` → `set_settings {unattended_ok}`, the
+        person's own act — `lacks` all the tool lacks as the page read it, empty to withdraw. A refusal is the host
+        agent's words."""
+        body = await body_of(request)
+        lacks = body.get("lacks")
+        if not isinstance(lacks, list):
+            raise HTTPException(400, "lacks is a list")
+        return await call("set_settings", unattended_ok={"tool": str(body.get("tool") or ""), "lacks": lacks})
+
     @app.post("/api/tools/add")
     async def tools_add(request: Request):
         """§4.5a *Tools page: + Add login*, *Add on a found row* (TD-1974, TD-3822): `{tool, name, path, account,
@@ -7587,6 +7632,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """§4.5a *Built-in seats page: + New set* (TD-2066): `{name, label?}`, the person's own act."""
         body = await body_of(request)
         return await call("builtins_new", **{k: body[k] for k in ("name", "label") if k in body})
+
+    @app.post("/api/repos/{name}/about")
+    async def repo_about(name: str, request: Request):
+        """§4.5a *Repo page: the description* (§4.9f *The accounts*, TD-3634): `{about}`, the person's own act."""
+        body = await body_of(request)
+        return await call("repo_about", repo=name, about=str(body.get("about") or ""))
 
     @app.post("/api/builtins/repo")
     async def repo_builtins(request: Request):

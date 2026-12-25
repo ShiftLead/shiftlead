@@ -146,8 +146,8 @@ def test_another_tools_command_is_not_read(tmp_path, monkeypatch):
 RULE = "**Signal only a pid you started and still hold**"
 PACKAGE = Path(shiftlead.__file__).parent
 # the supplements, the opening texts (entry, work) and the director's preferences, filled into its brief (TD-662),
-# carry no never-list of their own
-NO_NEVER_LIST = {"entry.md", "grinder.stage.md", "preferences.md", "techlead.stage.md", "work.md"}
+# carry no never-list of their own; the sorter runs with no tools, so it can signal nothing (§4.9f, TD-3636)
+NO_NEVER_LIST = {"entry.md", "grinder.stage.md", "preferences.md", "sorter.md", "techlead.stage.md", "work.md"}
 
 
 def test_the_skill_carries_the_process_rule():

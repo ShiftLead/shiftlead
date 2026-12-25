@@ -310,12 +310,15 @@ def started(
 ) -> dict[str, Any]:
     """The run record a start writes: a fresh run, its clock and count from now and `base`, reading from `read_from`
     (§4.9c *The run reads from `read_from` to its base*, TD-3037). The last run's `handed` pull requests are carried, as
-    they still hold their ranges. A `prior` whose run ended in `READ` holds no stop, whatever fields it kept."""
+    they still hold their ranges, and the last figures read of the code's size (`size`, TD-3675).
+    A `prior` whose run ended in `READ` holds no stop, whatever fields it kept."""
     out: dict[str, Any] = {"started_at": _stamp(now), "holder": holder, "base": base, "offers": 1, "ended": None}
     if read_from:
         out["read_from"] = read_from
     if prior and prior.get("handed"):
         out["handed"] = list(prior["handed"])
+    if prior and prior.get("size"):
+        out["size"] = dict(prior["size"])
     if prior and prior.get(FILING_MERGE):  # a filing the gate still holds is the gate's until it ends (TD-3038)
         out.update({k: prior[k] for k in ("filing", "filing_head", FILING_MERGE) if k in prior})
     if prior and prior.get("person_reason") and not read_its_range(prior):  # an unread stop stands (§4.4b)

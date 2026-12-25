@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import socket
 import stat
 import struct
@@ -601,6 +602,15 @@ def person_only(
     but = "the person's own shell" + (" and a session the person started by hand" if session_ok else "")
     but += " and an own end of the person's" if own_end_ok else ""
     raise RpcError(f"{caller} cannot {act}: a person's own act, refused to every session but {but} (design {section})")
+
+
+def mint_draft() -> str:
+    """A new draft token (§4.4 *The Add entry form's draft*, TD-630): `draft-<8 hex>` whose folder
+    does not exist yet; the folder itself is made by the first file's write."""
+    while True:
+        token = f"draft-{secrets.token_hex(4)}"
+        if not (paths.attachments_dir() / token).exists():
+            return token
 
 
 def draft_folder(draft: Any, act: str) -> Path:

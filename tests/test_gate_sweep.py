@@ -1099,7 +1099,7 @@ def test_the_plan_asks_the_homes_question_again_with_its_context_nested_as_at_fi
             "**Context:** About it,\nwrapped.\n\n- One\n  wrapped.\n- Two.\n\n",
             ["About it, wrapped.", "One wrapped.", "Two."],
         ),
-        ("**Context**: About it.\n\n", ["About it."]),
+        ("**Context**: About it.\n\n", None),  # ledgerboard 4.0: a bold run with no colon inside it opens no section
         ("**Context:**\n\n- One.\n- Two.\n\n", ["One.", "Two."]),
     ],
 )

@@ -375,3 +375,32 @@ def test_every_model_the_adapters_families_name_has_a_weight():
             assert weight_for(model, WEIGHTS), f"{model} is unweighed"
     # a longer row wins over the shorter one that also opens its id
     assert weight_for("gemini-3.5-flash-lite", WEIGHTS)["output"] < weight_for("gemini-3.5-flash", WEIGHTS)["output"]
+
+
+# every model id Gemini CLI 0.74.1 offers (`VALID_GEMINI_MODELS`, `@google/gemini-cli-core`'s `config/models.js`)
+TOOL_MODELS = (
+    "gemini-3-pro-preview",
+    "gemini-3.1-pro-preview",
+    "gemini-3.1-pro-preview-customtools",
+    "gemini-3-flash-preview",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemma-4-31b-it",
+    "gemma-4-26b-a4b-it",
+)
+# offered, yet in no family and unweighed (TD-3744): Gemma is none of the three families, and Google's pricing page
+# of 2026-12-25 gives it a free tier only, so there is no list price to weigh it at
+NO_FAMILY_NO_PRICE = ("gemma-4-31b-it", "gemma-4-26b-a4b-it")
+
+
+def test_every_model_the_tool_offers_has_a_family_and_a_weight_or_is_named_as_without():
+    for model in TOOL_MODELS:
+        without = model in NO_FAMILY_NO_PRICE
+        assert (model_family(model) is None) == without, model
+        assert (weight_for(model, WEIGHTS) is None) == without, model

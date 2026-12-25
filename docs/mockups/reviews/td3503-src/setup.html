@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html data-theme="dark" lang="en"><head><meta charset="utf-8"><title>Your other machines: mockup (TD-3503)</title>
+<style>
+body{margin:0;background:#0f1216;color:#e6e9ee;font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;padding:24px}
+main{max-width:940px;margin:auto}h2{font-size:17px;margin:0 0 4px}h3{font-size:14px;margin:20px 0 6px;color:#929cab;font-weight:600}
+p{margin:0 0 10px;color:#929cab;font-size:14px}.card{background:#171b21;border:1px solid #2a313a;border-radius:10px;padding:16px 18px;margin-bottom:18px}
+.row{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid #2a313a}.row>div{flex:1}.row small{display:block;color:#929cab;font-size:13px}
+.b{border:1px solid #3a424d;border-radius:6px;padding:5px 11px;background:none;color:#e6e9ee;font:inherit;font-size:14px;white-space:nowrap}.go{background:#166534;border-color:#166534}
+.on{background:#166534;border-radius:20px;padding:2px 11px;font-size:13px;color:#fff}.top{display:flex;justify-content:space-between;align-items:center}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:12px;font:13px/1.6 ui-monospace,monospace}.cmp div{background:#0f1216;border:1px solid #2a313a;border-radius:6px;padding:9px 11px}
+.cmp b{display:block;font:600 13px system-ui;color:#929cab}.add{background:#14351f;display:block}.foot{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+</style></head><body><main>
+<div class="card"><div class="top"><h2>Your other machines</h2><span class="on">on</span></div>
+<p>Shared through your layer, ~/cadence-layer. Read 4 minutes ago.</p>
+<h3>From another machine, waiting for you</h3>
+<div class="row"><div>Permission rules: builder<small>Acts on sessions in the builder role. 1 rule added.</small></div><button class="b">Look</button><button class="b">Keep this machine's</button></div>
+<div class="row"><div>Flow: careful-build<small>New. No team here runs it.</small></div><button class="b">Look</button><button class="b">Keep this machine's</button></div>
+<h3>Changed here, not shared</h3>
+<div class="row"><input type="checkbox" checked><div>Prompt: Review a pull request<small>Only here.</small></div><button class="b">Look</button><button class="b">Keep this machine's</button></div>
+<div class="row"><input type="checkbox" checked><div>Pages: undo an answer for<small>5 seconds there, 10 here.</small></div><button class="b">Look</button><button class="b">Keep this machine's</button></div>
+<div class="row"><input type="checkbox"><div>Login: spare<small>Claude Code. Not on the shared list.</small></div><button class="b">Keep this machine's</button></div>
+<div class="row"><input type="checkbox"><div>Prompt: Old hand-over<small>Removed here: Share removes it for your other machines.</small></div><button class="b">Look</button><button class="b">Keep this machine's</button></div>
+<div class="foot"><button class="b go">Share 2</button></div>
+<h3>Different here and there</h3>
+<div class="row"><div>Login: main<small>Claude Code. Label: “Main” here, “Paul, main” on the list.</small></div><button class="b">Share mine</button><button class="b">Keep this machine's</button></div>
+<h3>▸ 1 kept different here &nbsp;·&nbsp; 14 in step</h3></div>
+<div class="card"><h2>Permission rules: builder</h2><p>Use here lets sessions in the builder role on this machine run what the marked line names, without asking you.</p>
+<div class="cmp"><div><b>This machine</b>allow:<br>- Bash(pdm run test:*)<br>deny:<br>- Bash(rm -rf:*)</div>
+<div><b>Your other machine</b>allow:<br>- Bash(pdm run test:*)<span class="add">+ - Bash(gh pr view:*)</span>deny:<br>- Bash(rm -rf:*)</div></div>
+<div class="foot"><button class="b">Close</button><button class="b">Keep this machine's</button><button class="b go">Use here</button></div></div>
+<div class="card"><h2>Tools page: Claude Code</h2><h3>On your other machines</h3>
+<div class="row"><div>work laptop<small>claude-paul · subscription · not signed in on this machine</small></div><button class="b go">Add here</button><button class="b">Not on this machine</button><button class="b">Take off the list</button></div></div>
+</main></body></html>

@@ -1304,6 +1304,7 @@ def test_the_inbox_panel_the_unread_chip_message_reply_and_delete(client, tmp_pa
     [out] = client.get(f"/api/sessions/{lead}/inbox?sent=1").json()["entries"]
     assert (out["id"], out["to"], out["to_names"], out["kind"]) == (ask, [worker], ["mworker"], "ask")
     assert out["answered_by"] is None and out["lead_html"] == "<p>are you done?</p>"
+    assert not out.get("subject") and out["subject_is_lead"] is False  # mail to a session stores none
 
     # **Message**: a note from the person, into this session's inbox
     assert client.post(f"/api/sessions/{worker}/message", json={"kind": "reply", "text": "x"}).status_code == 400

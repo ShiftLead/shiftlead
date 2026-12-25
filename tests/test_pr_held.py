@@ -56,8 +56,19 @@ def test_every_page_of_a_large_prs_files_is_read_renamed_files_old_names_beside_
     assert len(files) == 141 and files[-1] == "src/old.py"
     (argv,) = asked
     assert argv[:4] == ["gh", "api", "repos/{owner}/{repo}/pulls/7/files", "--paginate"]
-    assert argv[5] == ".[] | .filename, (.previous_filename // empty)"
+    assert argv[5] == '.[] | "", .filename, (.previous_filename // empty)'
     assert reviewmod.held_paths(files, {"reader": "t", "held": ["src/**"]}) == ["src/old.py"]
+
+
+def test_a_list_cut_at_the_forges_cap_is_counted_by_rows_and_said(monkeypatch):
+    """TD-3531: a renamed file is one row of two names, so 1500 renames are a whole list and 3000 rows are a cut one."""
+    out = ""
+    monkeypatch.setattr(reviewmod.subprocess, "run", lambda a, **_kw: subprocess.CompletedProcess(a, 0, out, ""))
+    out = "".join(f"\nnew{i}\nold{i}\n" for i in range(1500))
+    assert len(reviewmod.pr_files(7)) == 3000
+    out = "".join(f"\nf{i}\n" for i in range(3000))
+    with pytest.raises(RuntimeError, match="3000 files at most.*cut short"):
+        reviewmod.pr_files(7)
 
 
 def test_a_failed_read_is_said_never_taken_for_not_held(monkeypatch):

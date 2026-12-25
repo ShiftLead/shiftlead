@@ -111,10 +111,11 @@ async def test_the_repos_rpc_serves_each_reading_without_what_omit_names(agent, 
     await agent._refresh_repos()  # a pass between the set and the calls keeps it
     async with LocalClient() as c:
         served = await c.call("repos")
-        assert {root: {k: v for k, v in served[root].items() if k != "n"}} == {root: whole}  # no omit: whole, as ever
+        added = ("n", "about", "about_own")  # what the view lays over a reading (TD-3217, TD-3634)
+        assert {root: {k: v for k, v in served[root].items() if k not in added}} == {root: whole}  # no omit: whole
         assert served[root]["n"] == agent._repos.n[root]  # and its count (§4.4 *It is never behind a press*, TD-3217)
         got = await c.call("repos", omit=["ledger.recent", "prs.recent.head", "completed"])
-    assert set(got[root]) == set(whole) - {"completed"} | {"n"}
+    assert set(got[root]) == set(whole) - {"completed"} | set(added)
     assert "recent" not in got[root]["ledger"] and "head" not in got[root]["prs"]["recent"][0]
     assert got[root]["prs"]["recent"][0]["state"] == "merged"
     assert agent._repos[root]["ledger"]["recent"]  # the agent's own reading keeps every part

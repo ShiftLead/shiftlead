@@ -923,14 +923,22 @@ def parse_balance(value: Any, drop: bool = False) -> dict[str, Any]:
     return got
 
 
-REPO_KEYS = ("promote", "pull", "sync", "sweep", "director")
+REPO_KEYS = ("promote", "pull", "sync", "sweep", "director", "about")
+ABOUT_MAX = 300  # what a repo is, in a line (§4.9f *The accounts*), the person's own or the repo's
+
+
+def clip_about(text: str) -> str:
+    """`text` as one line, at most `ABOUT_MAX` characters, an ellipsis where it was cut."""
+    line = " ".join(text.split())
+    return line if len(line) <= ABOUT_MAX else line[: ABOUT_MAX - 1].rstrip() + "…"
 
 
 def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
     """One repo's settings: `promote: {auto: bool}` (§6 *Promote*; `run` and `check` stay in the
     repo's `.shiftlead.yml`), `pull: bool` (§6 *Pull*; absent is true) and `sync: {auto: bool}` (§6 *Sync*,
-    TD-685; absent is on), `sweep: bool` (§4.9b *The sweep*, TD-1091; absent is on) and `director: {level}` (§4.9b *A
-    level the person sets*, TD-662; absent is the org's level)."""
+    TD-685; absent is on), `sweep: bool` (§4.9b *The sweep*, TD-1091; absent is on), `director: {level}` (§4.9b *A
+    level the person sets*, TD-662; absent is the org's level) and `about:` (§4.9f *The accounts*, TD-3634: one line of
+    at most 300 characters; with `drop`, a longer one is cut)."""
 
     def promote(v: Any) -> dict[str, bool]:
         _fields(v, ("auto",), "promote")
@@ -958,8 +966,17 @@ def parse_repo(value: Any, drop: bool = False) -> dict[str, Any]:
         _fields(v, ("level",), "director")
         return {"level": parse_level(v.get("level"))}
 
+    def about(v: Any) -> str:
+        if not isinstance(v, str) or not v.strip():
+            raise ValueError(f"about is a line of text, not {v!r}")
+        line = " ".join(v.split())
+        if len(line) <= ABOUT_MAX or drop:
+            return clip_about(line)
+        raise ValueError(f"about is at most {ABOUT_MAX} characters, and this is {len(line)}")
+
     value = _fields(value, REPO_KEYS, "a repo's settings", drop)
-    return _each(value, {"promote": promote, "pull": pull, "sync": sync, "sweep": sweep, "director": director}, drop)
+    checks = {"promote": promote, "pull": pull, "sync": sync, "sweep": sweep, "director": director, "about": about}
+    return _each(value, checks, drop)
 
 
 # -- director: the level the director seat answers at, and its groom pass (§5, §4.9b, TD-657, TD-662) ---------------

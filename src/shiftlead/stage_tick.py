@@ -35,6 +35,7 @@ from sessionorc import board, builtinstore, gitinfo, ledger, paths, reports, tea
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
+    code_size,
     coverage,
     flow3,
     stage_audit_measure,
@@ -231,6 +232,7 @@ def _reach(
     doc: Mapping[str, Any],
     look: Callable[[str | None], str | None] | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
+    whose: stage_end.Whose | None = None,
 ) -> Reach:
     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
@@ -241,6 +243,7 @@ def _reach(
     if kept.gate_land is None:
         kept.gate_land = stage_merge.gate_and_land(root)
     gate, land = kept.gate_land
+    forge = stage_end.ForgeFacts(root, whose)
     read = org()
     teamdef = read.teams.get(team) if read is not None else None
     if teamdef is None:
@@ -254,6 +257,7 @@ def _reach(
             head=stage_merge.head_of(root),
             close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
             nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
+            forge=forge,
         )
     host = str(entry.get("host") or local)
     at = flow_file(root, str(entry.get("flow") or ""))
@@ -267,12 +271,23 @@ def _reach(
         land,
         head=stage_merge.head_of(root),
         room_out=room_out,
+        forge=forge,
         host=host,
         here=local,
         place=place,
         flow_dir=flow_dir,
     )
     return dataclasses.replace(got, look=look) if look is not None else got
+
+
+def sorter_create(directory: Path) -> dict[str, Any]:
+    """The sorter's record as the home writes it (`stage_seats.sorter_create`), reached through this entry point."""
+    return stage_seats.sorter_create(directory)
+
+
+def sorter_brief() -> str:
+    """The sorter's brief (`stage_seats.sorter_brief`), read at each fill."""
+    return stage_seats.sorter_brief()
 
 
 def run(
@@ -295,6 +310,7 @@ def run(
     registries: Mapping[str, Collection[str]] | None = None,
     unserved: Collection[str] = (),
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+    whose: stage_end.Whose | None = None,
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
@@ -404,7 +420,7 @@ def run(
             if team in flows
             else None
         )
-        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out)
+        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out, whose)
 
     store = StageStore(root)
     try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
@@ -1016,6 +1032,7 @@ def _audits(
         read_from: str | None = None,
         measured: Mapping[str, Any] | None = None,
         started_at: str | None = None,
+        size: Mapping[str, Any] | None = None,
     ) -> str | None:
         got_org = org()
         teamdef = got_org.teams.get(team) if got_org is not None else None
@@ -1037,6 +1054,7 @@ def _audits(
             read_from=read_from,
             measured=measured,
             started_at=started_at,
+            size=size,
             place=place,
             flow_dir=flow_dir,
         )
@@ -1070,6 +1088,7 @@ def _audits(
         measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
         other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
         close_fix=stage_audit_pass.close_fix(root),
+        size=code_size.reader(root),
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form

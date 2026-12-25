@@ -174,6 +174,19 @@ def _matches(run: str) -> list[re.Match[str]]:
     return out
 
 
+def bare_refs(text: str) -> list[tuple[str, str]]:
+    """Every reference of `text`'s plain runs written with no repo, as `(form, words before it in its run)`: what
+    `ao msg` reads to say one looks to be another repo's (§4.10, TD-3998). `form` is `TD-n` spelled, or `#n`/`!n`."""
+    out: list[tuple[str, str]] = []
+    for _at, run in _plain_runs((text or "").replace("\r\n", "\n").replace("\r", "\n")):
+        for m in _matches(run):
+            if m.group("erepo") or m.group("nrepo"):
+                continue
+            form = entryid.spell(m.group("n")) if m.group("n") is not None else m.group("mark") + m.group("num")
+            out.append((form, run[: m.start()]))
+    return out
+
+
 def _reference(m: re.Match[str], repo: str) -> _Ref | None:
     """What a match links to in a text of `repo` ("" for none), or None where it is characters."""
     if m.group("n") is not None:

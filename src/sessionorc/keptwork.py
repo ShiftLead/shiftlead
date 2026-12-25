@@ -6,7 +6,7 @@ flushes it: the hourly pass after every root, the pressure pass after its rule 2
 `<home>/kept-work/<date>-<record>-<token>.tar.gz`: `work.json`, and per store that holds work `<n>/commits.bundle`,
 `<n>/files/` and `<n>/staged.patch`. The directory is removed only once the file has been read back and nothing in
 the directory has changed since the save began. Nothing is written inside the directory being saved, but for a mode
-given and put back to read a file (`_open`): the bundle is
+given and put back to read a file (`_open`) or a folder (`scratch.opened`): the bundle is
 made in a throwaway repo beside the file, which reads the store's objects through `alternates`.
 
 Only the default-path home has a `Saver` (`cachesweep.default_home()`); any other keeps the directory, *git work*.
@@ -211,6 +211,8 @@ def _needs(bundle: Path) -> list[str]:
 
 
 def _read_store(n: int, kind: str, store: Path, path: Path, tmp: Path, deadline: float) -> _Store:
+    if kind == "clone" and scratch.unread_git(store):
+        raise _Unreadable("git reads it in part")
     top = ["rev-parse", "--path-format=absolute"]
     bare = _line(["rev-parse", "--is-bare-repository"], deadline, store) == "true"
     git_dir = Path(_line([*top, "--git-dir"], deadline, store))
@@ -360,7 +362,7 @@ class _Hashing(io.RawIOBase):
 def _open(at: Path, st: os.stat_result) -> int:
     """`at` open for reading. A file of this uid with no read permission is given it for the open alone and its mode put
     back at once, the descriptor reading on (§4.6 *A file with no read permission*): the only write a save makes in the
-    directory, and none that `_state` sees. Any other file that cannot be opened raises."""
+    directory beside `scratch.opened`'s, and none that `_state` sees. Any other file that cannot be opened raises."""
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
     try:
         return os.open(at, flags)
@@ -487,7 +489,9 @@ def _state(path: Path, deadline: float) -> tuple[int, int]:
             for e in it:
                 st = e.stat(follow_symlinks=False)
                 n += 1
-                total = (total + _digest((e.path, st.st_mtime_ns, st.st_size, st.st_mode, st.st_ino))) % (1 << 64)
+                # a folder's owner bits are left out: a save and a removal give them and put them back (§4.6)
+                mode = st.st_mode | 0o700 if stat.S_ISDIR(st.st_mode) else st.st_mode
+                total = (total + _digest((e.path, st.st_mtime_ns, st.st_size, mode, st.st_ino))) % (1 << 64)
                 if stat.S_ISDIR(st.st_mode):
                     todo.append(e.path)
     st = path.lstat()
@@ -680,6 +684,13 @@ class Saver:
         real = os.path.realpath(c.path)
         if any(p == real or p.startswith(real + os.sep) for p in held):
             return IN_USE, False, {}
+        with scratch.opened(c.path):
+            return self._save_and_remove(c, deadline, mark)
+
+    def _save_and_remove(
+        self, c: _Candidate, deadline: float, mark: dict[str, Any] | None
+    ) -> tuple[str | None, bool, dict[str, Any]]:
+        """`_one` past its holds, the directory's folders opened."""
         saved: Path | None = None
         if mark and mark.get("why") == UNREMOVED and os.path.isfile(str(mark.get("file"))):
             saved = Path(str(mark["file"])) if _left_as(c.path, deadline) == mark.get("state") else None

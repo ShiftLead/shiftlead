@@ -45,7 +45,7 @@ from sessionorc.models import (
     turn_stamp,
 )
 from sessionorc.reports import branch_ref
-from shiftlead import layers, repoconfig, teamrun
+from shiftlead import layers, repoconfig, teamrun, unattended
 from shiftlead import profiles as profiles_mod
 from shiftlead.ending import (
     NO_CLOSER,
@@ -699,6 +699,8 @@ def view(
     d["stop_held_line"] = stop_held_line(s, fleet or ())
     d["stop_held_title"] = stop_held_title(s, d["stop_held_line"])
     d["adapter_missing"] = adapter_missing(s)  # §4.5a **adapter not available** (TD-3443): a line, never the slot's
+    # §4.5a **needs your OK** line (§4.3, TD-3613): not beside *adapter not available*, which wins
+    d["ok_line"] = None if d["adapter_missing"] else unattended.card_line(s)
     d["brief_unsent"] = brief_unsent(s)  # §4.5a **brief not sent** (TD-339): the slot's and Focus's mark
     d["grants_all"] = list(GRANTS)
     # §4.3 *A record with no agent* (TD-665, built by TD-666): what is typed at it is a command line,
