@@ -428,7 +428,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   source is not the one its entry names, a deploy script the merge check would run on the home, and a git setting that could run the repo's code there (§4.4a *A sandbox node*, which
   has their words; *designed, not built*, TD-3886). No reader degrades silently and no slot has a
   sentence for agent-cadence's absence. An external tracker is mapped *into* the ledger by an importer,
-  never read in its place. The rest are keys of this file, each with a default:
+  never read in its place. What the code itself lacks (lint rules, a precheck, tests) leaves no repo unserved and is
+  said apart (§4.7 *The state of a repo's code*; *designed, not built*, TD-3993). The rest are keys of this file, each with a default:
   - **`board:`** — the person's board, relative to the repo. Unset, it has two defaults, agent-cadence's seeds:
     the file `docs/user_attention.md` (a ledgerboard v3 board's stub, or a v2 board file) where it is there,
     else the directory `docs/user_attention/` (ledgerboard v3.0, TD-1881) where only that is; the file wins
