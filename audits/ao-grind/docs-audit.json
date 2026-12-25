@@ -7,10 +7,12 @@
   "reason": "TD-3972, TD-3973, TD-3974"
  },
  "filing": 6890,
- "filing_head": "64ff8c1c8bdc14e4b852d8aa3431fe7441702781",
- "filing_merge": {
-  "since": "2026-12-25T04:08:54Z"
+ "filing_gate": {
+  "at": "2026-12-25T05:09:58Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "64ff8c1c8bdc14e4b852d8aa3431fe7441702781",
  "fix_pr": 6889,
  "handed": [
   {
