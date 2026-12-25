@@ -972,6 +972,16 @@ def _rebuilt(record: Mapping[str, Any], doc: Mapping[str, Any], key: str) -> boo
     return any(st is not None and st.get("does") == "build" for st in stages)
 
 
+def _design_read(record: Mapping[str, Any], doc: Mapping[str, Any]) -> bool:
+    """Whether the entry's latest `work-pushed` row is a design stage's, so a review stage now reads a design (§4.9c
+    *A design says what would make it not worth keeping*)."""
+    for row in reversed(record.get("history") or []):
+        if isinstance(row, Mapping) and row.get("outcome") == "work-pushed":
+            st = _stage_or_none(dict(doc), str(row.get("from")))
+            return st is not None and st.get("does") == "design"
+    return False
+
+
 def offer(
     store: StageStore,
     tid: str,
@@ -1024,9 +1034,11 @@ def offer(
         came, answer = _came(record, key) if record is not None and not first else (None, None)
         listed = () if first else tuple(x for x in (record or {}).get("set_aside") or [] if isinstance(x, Mapping))
         rebuilt = not first and _rebuilt(record or {}, doc, key)
+        design_read = not first and _design_read(record or {}, doc)
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
     try:
-        work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt)
+        work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt,
+                    design_read=design_read)  # fmt: skip
         holder = start(key, work)
     except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
