@@ -5,7 +5,11 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+import shutil
+import subprocess
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
@@ -18,6 +22,8 @@ from sessionorc import adapters, paths, settings, teamstore
 from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
 from shiftlead import cure, unattended
+
+UI = Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui"
 
 
 def _stub(monkeypatch: pytest.MonkeyPatch, **attrs) -> None:
@@ -677,3 +683,99 @@ def test_the_cure_links_to_the_tools_line_and_the_inbox_rows_have_words() -> Non
     assert inbox.work_held(held, datetime.now(UTC)) == "Gemini needs your OK on Tools"
     said = inbox._stuck_team_words({"team": "night", "held": held}, datetime.now(UTC))
     assert said == "night waits for your OK for Gemini on Tools"
+
+
+_NEEDS = {"adapter": "gemini", "host": "kmaster", "unattended": True, "needs_ok": ["usage"]}
+
+
+@pytest.mark.parametrize("compact", [False, True])
+def test_the_card_draws_the_needs_your_ok_line(tmp_path, monkeypatch: pytest.MonkeyPatch, compact: bool) -> None:
+    from shiftlead.ui.app import templates, view
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    base = {"id": "ao-x-y", "name": "y", "kind": "agent", "dir": str(tmp_path), "state": "idle", "confidence": "hook",
+            "since": "2026-12-24T00:00:00+00:00", "created": "2026-12-24T00:00:00+00:00", "pane": True, "tail": []}  # fmt: skip
+    card = templates.get_template("card.html")
+    got = card.render(s={**view({**base, **_NEEDS}), "compact": compact})
+    line = re.search(r'<div class="meta routed no-adapter needs-ok" title="([^"]*)">([^<]*)</div>', got)
+    assert line and line[2] == "Gemini needs your OK to run unattended" and "Allow on Tools" in line[1]
+    assert "needs-ok" not in card.render(s={**view({**base, **_NEEDS, "needs_ok": []}), "compact": compact})
+
+
+def test_the_focus_header_draws_the_mark_and_hides_it_without(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from shiftlead.ui.app import templates, view
+
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    base = {"id": "ao-x-y", "name": "y", "kind": "agent", "dir": str(tmp_path), "state": "idle", "confidence": "hook",
+            "since": "2026-12-24T00:00:00+00:00", "created": "2026-12-24T00:00:00+00:00", "pane": True, "tail": []}  # fmt: skip
+
+    def mark(rec: dict) -> tuple[str, str]:
+        s = {**view(rec), "grants_all": [], "ready": []}
+        html = templates.get_template("focus.html").render(s=s, host="h", active="Sessions", popped=False)
+        got = re.search(r'<span class="([^"]*)" id="fneedsok"\s+title="[^"]*">([^<]*)</span>', html)
+        assert got
+        return got[1], got[2]
+
+    assert mark({**base, **_NEEDS}) == ("badge brief", "Gemini needs your OK to run unattended")
+    assert mark({**base, **_NEEDS, "needs_ok": []}) == ("badge brief hidden", "")
+
+
+def test_a_phones_sheet_and_dot_carry_every_mark_of_the_identity_line() -> None:
+    """A phone hides the header: a mark left out of `SHEET_MARKS` is one it never shows (§4.5a *the sheet*)."""
+    html = (UI / "templates" / "focus.html").read_text()
+    head = html[html.index('id="fhead"') : html.index('id="facts"')]
+    marks = set(re.findall(r'<(?:span|button) class="badge[^>]*?\sid="(f\w+)"', head, re.S))
+    js = (UI / "static" / "app.js").read_text()
+    listed = js[js.index("const SHEET_MARKS = [") :]
+    listed = set(re.findall(r'"#(\w+)"', listed[: listed.index("];")]))
+    assert {"fneedsok", "fnoadapter"} <= marks
+    assert marks - listed == {"ftermmark"}  # the terminal's own mark, filed as its own entry
+
+
+def test_a_refused_allow_is_said_under_the_tools_line(tmp_path) -> None:
+    """§4.5a **Allow**: the host agent's words, in place. The line holds an alert of its own, and the press writes
+    the refusal into it and is enabled again; run in node, since the rule is JavaScript."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    said = {"text": "Not run unattended", "wanted": True, "lacks": ["usage"], "hover": ""}
+    from shiftlead.ui.common import templates
+
+    part = {"host": "kmaster", "switched": False, "not_ready": [], "tools": [
+        {"adapter": "gemini", "label": "Gemini", "found": [], "accounts": [], "logins": [], "ok_line": said}]}  # fmt: skip
+    html = templates.get_template("tools.html").render(t=part, nodes=[], agent_down=False, active="Tools", host="h")
+    row = html[html.index('<div class="toolok wanted"') :]
+    row = row[: row.index("</div></div>") + len("</div></div>")]
+    assert row.index('class="note tooloktext"') < row.index("toolokpress") < row.index("toolokwhy")
+    assert 'id="unattended-gemini"' in row and 'role="alert" hidden' in row
+    assert html.index('class="toolhead"') < html.index('id="unattended-gemini"')
+    probe = tmp_path / "allow_probe.js"
+    probe.write_text("""
+const fs = require("fs"); const noop = () => {};
+const el = () => ({ dataset: {}, style: {}, addEventListener: noop, appendChild: noop,
+  classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
+  querySelector: () => null, querySelectorAll: () => [], contains: () => false });
+const why = { hidden: true, textContent: "" };
+const row = { dataset: { tool: "gemini" }, querySelector: (s) => (s === ".toolokwhy" ? why : null) };
+let press; const sent = [];
+const button = { ...el(), dataset: { lacks: "usage" }, disabled: false, closest: (s) => (s === ".toolok" ? row : null),
+  addEventListener: (_, f) => { press = f; } };
+const page = { ...el(), querySelectorAll: (s) => (s === ".toolokpress" ? [button] : []) };
+global.window = {}; global.document = { documentElement: el(), body: el(),
+  querySelector: (s) => (s === "#toolspage" ? page : null), querySelectorAll: () => [], addEventListener: noop,
+  createElement: () => el(), getElementById: () => null };
+global.localStorage = { getItem: () => null, setItem: noop }; global.matchMedia = () => ({ matches: false });
+global.setInterval = noop; global.location = { pathname: "/tools", protocol: "http:", host: "x", search: "" };
+global.fetch = (url, init) => { sent.push([url, init.body]); return Promise.resolve(
+  { ok: false, statusText: "Conflict", json: () => Promise.resolve({ detail: "Gemini changed: reload" }) }); };
+eval(fs.readFileSync(process.argv[2], "utf8"));
+window.AO.tools();
+press().then(() => { console.log(JSON.stringify([why.textContent, why.hidden, button.disabled, sent])); process.exit(0); });
+""")
+    run = subprocess.run(
+        [node, str(probe), str(UI / "static" / "app.js")], capture_output=True, text=True, timeout=30
+    )
+    assert run.returncode == 0, run.stderr
+    text, hidden, disabled, sent = json.loads(run.stdout)
+    assert (text, hidden, disabled) == ("Gemini changed: reload", False, False)
+    assert sent == [["/api/tools/unattended", '{"tool":"gemini","lacks":["usage"]}']]

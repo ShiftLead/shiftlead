@@ -12412,7 +12412,7 @@
   // over the terminal — one open at a time, the dim under it. A crossing relays the page out in place: the CSS
   // follows `html.phonefocus`, and `relaid` tells the page so it refits once. Drawn on a scheduled record too,
   // which has no terminal. `opened()` is what the grid reads: while a sheet is open none is sent.
-  const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#fbc", "#frestarted", "#fgated", "#fbrief"];
+  const SHEET_MARKS = ["#fready", "#fsuspended", "#fstop", "#foow", "#fwait", "#frw", "#fbc", "#frestarted", "#fgated", "#fbrief", "#fnoadapter", "#fneedsok"];
   AO.phoneFocus = function (s, popped) {
     const root = document.documentElement, body = document.body;
     const mq = window.matchMedia ? window.matchMedia(AO.NARROW_Q) : null;
