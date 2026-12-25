@@ -2,20 +2,20 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3470",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T03:21:09Z",
+ "entered_at": "2026-12-25T03:26:49Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:ship": 4,
   "second-read:ship": 2,
   "fact-check:changes-wanted": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 2
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "6a01d46293b79b240f3148f9d2217318fc0c2bad",
+   "head": "8fdf1505bf8ed115b024cd6ca9f8543d3ad18cf1",
    "stage": "second-read",
    "outcome": "changes-wanted"
   },
@@ -1084,6 +1084,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T03:21:09Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #6814 at 8fdf1505b (docs). The figures agree across the design, the decision record, the nine entries, the synopsis and the board item (452 = 66+76+32+89+37+46+106; 29 partial classes; five rules; six slices; nine builds), the repo claims hold at the head (both `TYPE_CHECKING` uses are an `if` with no `else`, no `no_type_check`, no `# pyright:` comment, `docs/lint-types.json` is outside `[precheck-paths]`' globs so a record-only pull request takes the whole precheck), and the synopsis keeps its shape (36 lines). Four findings, one to fix before the Go. 1. build-changing \u2014 the design says agent-cadence's script is not built, and it is. agent-cadence#TD-333 merged as agent-cadence#480 at 19:53 on 24 December, 18 minutes before this head, and is archived Resolved: `lint.py` runs basedpyright where `type-checker = \"on\"`, from generation 2027-01, with its record in `docs/lint-types.json`. False at the head: \u00a76 *A script of this repo's own runs it* (\"is to run the same checker (agent-cadence#TD-333, not built)\"); \u00a76 Rejected, \"waiting for agent-cadence's script (it is not built, \u2026)\", a reason the person reads at the Go and which no longer holds (what holds is Paul's answer and that the script comes only with the lint set); TD-3898's Why (\"is to run\", \"will also refuse\") and its `Blocked by: agent-cadence#TD-333`, a resolved entry. What the design says the script does still holds (no `set` is not checked, `set = \"none\"` exits 0 with nothing checked, config and record in the same places). What changes: say it is built, from generation 2027-01, and that this repo's pin (44af03e) is older than it, so TD-3898 also needs the pin moved; drop the blocker. 2. minor \u2014 \u00a76 *The record is written again only where code moved* defines moved code as lines that \"say what they said\", and has an error on a line \"whose words were edited\" cured, never recorded. A tick slice rewrites how each line reaches what was `self` (\u00a74.4 *How a slice lands*), so its lines with a recorded error are edited lines by \u00a76, while \u00a74.4 *A slice and the check of types* tells the slice to carry those errors with `types-record`, and a slice may mend nothing. Say in \u00a76 that a slice's change of reach counts as moved. 3. minor \u2014 the `TYPE_CHECKING` rule and TD-3892's Done when have cases for the bare name only. `no_type_check` has \"read off `typing`\" as a case; `if not typing.TYPE_CHECKING:` and the same under `import typing as t` have none, and the checker's source treats that form as the real one (not run here). An `ast` test that looks for the name alone would pass it. Add the case. 4. minor \u2014 TD-3892 Fix 2 runs two test cases together: \"a cured error left in the record an unknown setting\" lacks its comma.",
+   "by": "ao-shiftlead-second-read-td-3470",
+   "to": "design",
+   "head": "8fdf1505bf8ed115b024cd6ca9f8543d3ad18cf1",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T03:22:06Z",
+    "ended": "2026-12-25T03:26:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 714050,
+      "cache_write": 101805,
+      "input": 18,
+      "output": 15423,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3888
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 64,
+      "output": 45553,
+      "cache_read": 2634849,
+      "cache_write": 296484,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0933
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T03:26:49Z"
   }
  ],
  "intent": null,
