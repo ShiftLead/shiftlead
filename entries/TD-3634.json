@@ -2,17 +2,18 @@
  "id": "TD-3634",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3634",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3634",
  "pr": 6960,
- "entered_at": "2026-12-25T14:22:09Z",
+ "entered_at": "2026-12-25T14:25:22Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "99300111f96c0336c82de28db7c3babe1f40c173",
+   "head": "811aed412a6f18746ff6a5de2105371b61b973df",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T14:22:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Second read, at 811aed412. The four findings of the first read are fixed: a list, table, quote or HTML block ends the README's paragraph, links and autolinks read as their words, one cut at 300 and one rule for the switched teams. Run at the head: test_accounts, test_person_only, test_director_seat_start, test_ui_repos_omit, test_builtinstore and the repo-file tests of test_cli_teams pass, ruff is clean, and the line reads as prose on the READMEs of the checkouts on this machine. Both screenshots show the description line and its \u270e. Two minor findings, neither blocks. 1. minor: src/sessionorc/accounts.py `repo_about` says it returns None where git could not be asked, so the caller keeps its last line, but that holds only for the tree listing. When the listing works and the `git cat-file` after it times out or fails, `git_io`'s read answers None as for an absent file, and `repo_about` returns \"\" (tried with cat-file made to time out): the page says *No description yet*, or shows the README in place of `about:`, until the next due reading. 2. minor: `readme_paragraph` takes a list item's second paragraph for prose: \"- item\\n\\n continued\\n\\nReal prose.\" gives \"continued\". Only a README with such a list before its first paragraph is affected.",
+   "by": "ao-shiftlead-review-td-3634",
+   "to": "protected-read",
+   "head": "811aed412a6f18746ff6a5de2105371b61b973df",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3634",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T14:22:30Z",
+    "ended": "2026-12-25T14:25:22Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 571597,
+      "cache_write": 107400,
+      "input": 14,
+      "output": 6131,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0962
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 9332,
+      "cache_read": 727830,
+      "cache_write": 116471,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.264
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:25:22Z"
   }
  ],
  "intent": null,
