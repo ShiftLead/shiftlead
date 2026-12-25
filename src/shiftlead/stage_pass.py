@@ -758,6 +758,9 @@ class RepoPass:
     # what each open pull request's work waits on, by its number as text, for rule 13 (`stage_job_tick.pr_waits`,
     # TD-3152), read once every sweep is done; None where the records or the pull requests were not read
     pr_waits: Mapping[str, Any] | None = None
+    # the entries whose work has begun, `{<id>: {by, …, why}}` (`stage_tick.run`, §4.4 *Work already begun is counted
+    # apart*), read once every sweep is done; None where the records or the pull requests were not read
+    taken: Mapping[str, Mapping[str, Any]] | None = None
     # what the job and audit records that wait on the person draw (`stage_notices.notices`, §4.4b, TD-3599); None
     # where they were not read
     notices: list[dict[str, Any]] | None = None

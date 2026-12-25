@@ -2708,11 +2708,11 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         # the page's seven kinds as the kind bar names them (§4.4 *Repo facts*, §4.7, TD-418), `by_kind` as it
         # stands: an entry each, and no work order among them (§4.4 *Whether a session can take an entry is one answer*)
         shares = {"pickable": picks, "design": designs, "live-check": checks}
-        # after the cut-over nothing is marked, and the line names the seven kinds alone (§4.7, §4.9e, TD-2604)
+        # after the cut-over nothing is marked *no lane* (§4.7, §4.9e, TD-2604), and only then is work *under way*
+        # (§4.4 *Work already begun is counted apart*)
+        left_out = ledger_mod.NO_LANE_KIND if off else ledger_mod.UNDER_WAY_KIND
         said = [
-            f"{k.get(key, 0)} {word}{shares.get(key, '')}"
-            for key, word in ledger_mod.KIND_LABELS
-            if not (off and key == ledger_mod.NO_LANE_KIND)
+            f"{k.get(key, 0)} {word}{shares.get(key, '')}" for key, word in ledger_mod.KIND_LABELS if key != left_out
         ]
         led_part = f"{len(led['entries'])} open entries{decided}: {', '.join(said)}"
         if led.get("error"):
@@ -3098,6 +3098,13 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 tag = r.get("tagging_seat") or {}
                 to = f" — handed to {tag['seat']}" if tag.get("seat") else f" — {tag['why']}" if tag.get("why") else ""
                 print(f"  needs a team: {', '.join(r['needs_team'])}{to}")
+            # work already begun, which no session is offered afresh, each with why (§4.7, TD-3530)
+            if begun := [
+                f"{e.get('id')} {e.get('why') or ''}".rstrip()
+                for e in (r.get("ledger") or {}).get("entries") or []
+                if isinstance(e, dict) and e.get("counts") == ledger_mod.UNDER_WAY_KIND and not e.get("no_lane")
+            ]:
+                print(f"  under way: {' · '.join(begun)}")
             # a draft is no order, and its line says so where it would be one (§4.4 *A draft is no work order*, TD-745)
             waits = {
                 x["number"]: x for x in teamrun.red_prs(r, [], datetime.now(UTC)) if x["whose"] == teamrun.DRAFT_WHOSE

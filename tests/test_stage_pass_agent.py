@@ -68,6 +68,11 @@ class _Agent(StageMixin):
         self.dispatched: list[dict] = []
         self.answer: dict[str, Any] = {"result": {"ok": True}}
         self.sessions: dict[str, Any] = {}
+        self._taken: dict[str, dict] = {}
+        self.retaken: list[str] = []  # each checkout whose marks a pass had worked out again (TD-3530)
+
+    async def _retake(self, root: str) -> None:
+        self.retaken.append(root)
 
     def _graph(self) -> dict[str, Any]:
         return {
