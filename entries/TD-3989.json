@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3989",
+ "holder": null,
  "branch": "build-td-3989",
  "pr": 6939,
  "entered_at": "2026-12-25T10:36:32Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "61cbfeb74b24406b400de5269a320e529970de88",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "61cbfeb74b24406b400de5269a320e529970de88",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T10:36:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 61cbfeb74. Done when is met: a quiet copy, test run or tool temp entry holding a mode-000 folder is released with modes put back on what stays, and one that cannot be opened is kept and named. 239 scratch, copies, pressure, release and tool temp tests pass on a clone at the head, precheck is green there, and it merges clean into main. I did not rerun the new tests on the old source; the review stage did. Three findings, all minor. (1) minor, new: src/sessionorc/scratch.py _quiet_walk reads any OSError as 'unreadable', a folder or entry that vanished during the walk included (probed with a FileNotFoundError at the scandir, and with a path already gone). Before, copies and tool temp dropped that reading silently; now a live copy or temp entry being deleted as the pass reads it can be listed as kept, unreadable, until the next pass. Nothing is wrongly removed. (2) minor, already raised at review and confirmed: docs/design/4.6-transport.md still says tool temp reads quiet by scratch._quiet(..., changed=True) and names a kept path only where the age alone would have taken it, and the disk reading's whys give 'unreadable' for a finished test run only. (3) minor, already raised and confirmed: _quiet and _quiet_reading have no caller left in src, yet both gained a give parameter.",
+   "by": "ao-shiftlead-protected-read-td-3989",
+   "to": "merge",
+   "head": "61cbfeb74b24406b400de5269a320e529970de88",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3989",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T10:36:46Z",
+    "ended": "2026-12-25T10:41:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 72230,
+      "cache_write": 52109,
+      "input": 4,
+      "output": 2445,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4802
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T10:41:41Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3989": {}
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "61cbfeb74b24406b400de5269a320e529970de88",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
