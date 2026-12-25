@@ -195,7 +195,7 @@ class LiftsMixin:
         if await self._lift_hands(root, pr) is not False:
             return
         body = home_call(LIFTS_MERGE)
-        gate, land = body.gate_and_land(root, host_config=witness.host_file())
+        gate, land = body.call(root, host_config=witness.host_file())
         try:
             got = await asyncio.to_thread(gate, n, head)
         except Exception as err:  # noqa: BLE001 — a gate that cannot run is no reading, whatever it raised

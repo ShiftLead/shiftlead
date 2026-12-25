@@ -185,7 +185,7 @@ def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
     bare: dict[str, set[str]] = {}
     origins = (reading or {}).get("origins") or {}
     open_cards = [c for c in (reading or {}).get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
-    ranked = sorted(open_cards, key=lambda c: _key_sort(str(c.get("key") or ""), str(c.get("id") or "")))
+    ranked = sorted(open_cards, key=lambda c: (lb.key_order(str(c.get("key") or "")), str(c.get("id") or "")))
     for i, c in enumerate(ranked):
         out[RANK + str(c["id"])] = (f"{i:06d}", "")
     for c in (reading or {}).get("cards") or []:

@@ -75,7 +75,7 @@ def out(agent, monkeypatch):
         conflicts = staticmethod(lambda why: "conflict" in (why or ""))
 
         @staticmethod
-        def gate_and_land(root, host_config=None):
+        def call(root, host_config=None):
             call("pair", host_config)
 
             def gate(pr, head):

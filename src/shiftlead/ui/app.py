@@ -468,6 +468,8 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     ledger_for_you,  # noqa: F401
     ledger_rows,  # noqa: F401
     left_behind_rows,
+    lifts_held_up,  # noqa: F401
+    lifts_homed,  # noqa: F401
     live_look,  # noqa: F401
     login_pr_rows,
     login_pr_said,  # noqa: F401

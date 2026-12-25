@@ -85,6 +85,12 @@ def conflicts(why: str | None) -> bool:
     return text.startswith(CONFLICT) or any(say in text for say in _CONFLICT_SAYS)
 
 
+def call(root: str, host_config: Path | None = None):
+    """The `shiftlead.home_calls` entry point's call, as every home call module has one: `gate_and_land`, for the
+    lifts pass (`sessionorc.agent_lifts`, TD-3632)."""
+    return gate_and_land(root, host_config=host_config)
+
+
 def gate_and_land(root: Path | str, host_config: Path | str | None = None) -> tuple[Gate, Land]:
     """The repo's real `Gate` and `Land`. The gate's script runs on the pull request then and there, and what it passed
     is kept for the merge: the head, and the trailers where the pinned tree composes the squash. `land` merges only a
