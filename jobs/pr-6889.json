@@ -6,22 +6,22 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6889",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261225T032759Z",
  "pr": 6889,
- "entered_at": "2026-12-25T04:29:01Z",
+ "entered_at": "2026-12-25T04:34:46Z",
  "counts": {
   "fact-check:changes-wanted": 1,
   "build:work-pushed": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "verdicts": {
   "fact-check": {
-   "head": "fcbc44166cd4b7cdd103e11fab11f156fc175c9c",
+   "head": "91bb2524cc0610f3c264d91ec9d68336581fd321",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -42,6 +42,15 @@
    "to": "fact-check",
    "head": "91bb2524cc0610f3c264d91ec9d68336581fd321",
    "at": "2026-12-25T04:29:01Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 91bb2524: every changed sentence matches the code, none would change what the code should do. One minor: \u00a74.6's look_home.py sentence (a killed run's scratch home is saved and removed once the run has ended) leaves out the in-use hold. A SIGKILL leaves the script's tmux server, whose fixture shells have their cwd inside that home, so keptwork.py keeps it 'git work, in use' until they are stopped. TD-3978's Fix repeats the wording.",
+   "by": "ao-shiftlead-fact-check-job-pr-6889",
+   "to": "merge",
+   "head": "91bb2524cc0610f3c264d91ec9d68336581fd321",
+   "at": "2026-12-25T04:34:46Z"
   }
  ],
  "closed_at": null,
@@ -51,5 +60,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-25T04:08:54Z"
+ "opened_at": "2026-12-25T04:08:54Z",
+ "merging": {
+  "head": "91bb2524cc0610f3c264d91ec9d68336581fd321",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
