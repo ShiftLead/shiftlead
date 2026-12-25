@@ -338,6 +338,12 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   paragraph stands in (§4.9f *The accounts*). A live copy older than TD-3634 does not know the key and refuses the whole
   file, so a repo writes it only once the live copy that serves it carries that build, on its node as well as on the home.
 
+  **`promote.each_home`** (*designed, not built*: read from TD-3958, acted on from TD-3971) is `true` or `false`, any other
+  value refused by name. `true` says that `run` installs a copy of the home it runs on, so with several homes on the repo
+  each promotes its own; absent or `false`, the live copy is one for all of them and one home promotes it (§4.4c *Work that
+  belongs to no team*). With one home it changes nothing. A live copy older than TD-3958 does not know the key and refuses
+  the whole file, so a repo writes it only once the live copy that serves it carries that build. This repo's is `true`.
+
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
   systemd, skaffold or wrangler: this repo's `run` is the pip pair of `docs/promote.md` and its `check`
