@@ -2,17 +2,18 @@
  "id": "TD-3856",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3856",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3856",
  "pr": 6861,
- "entered_at": "2026-12-25T03:13:07Z",
+ "entered_at": "2026-12-25T03:18:17Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "6d50a2f9edeae1f5f97d70da1d51b0c4fb5b3c27",
+   "head": "025a941421389f62822a211169d91104f615dbaa",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T03:13:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 025a94142. The three findings of the last review are fixed: a removal takes owner.json last and is tried again, a marked directory is weighed without a trial merge, and the size and skip-worktree texts are right. tests/test_kept_work.py, test_pressure_pass.py, test_history.py, test_scratch*.py, test_seat_copies.py and test_disk_sweep.py pass (160). I also tried a submodule, a main repo beside its own worktree, and a renamed file with an odd name on real repos. Three findings, all minor. 1. minor: a stash in a submodule whose HEAD is clean and pushed is removed unsaved, also when other work in the directory is saved. scratch._store_holds reads any `.git` file as a linked worktree, so it looks at that HEAD alone, and keptwork.save leaves the store out. Tried: a clone with a submodule, network remotes, one stash in the submodule, one untracked file in the outer repo: the file holds only the outer repo's work and the directory is gone. By the code, an unpushed commit on a submodule branch that is not checked out goes the same way (not tried). The measure is older than this change, but until now other work beside it held the directory. Weigh such a store as a clone where its git dir is its own common dir, or name it in *What is lost*. 2. minor: keptwork._one takes a mark whose `state` is null as unchanged when the directory cannot be read now either (None == None), and then removes it with no check. _left_as gives None at the deadline, so this needs two readings cut short. Tried with _left_as made to return None: a file written after the save was removed unsaved. Require a state that is not None. 3. minor: two places in design \u00a74.6 are behind the change. *A seat's copies lie on disk* still says a twin's git work \"keeps it as a scratch's would\", and the list of whys in *The sweep's reading* lacks the new ones (could not be removed, and the git work ones: in use, save cut short, and so on).",
+   "by": "ao-shiftlead-review-td-3856",
+   "to": "protected-read",
+   "head": "025a941421389f62822a211169d91104f615dbaa",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3856",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T03:13:54Z",
+    "ended": "2026-12-25T03:18:17Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 574417,
+      "cache_write": 110645,
+      "input": 14,
+      "output": 9559,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1913
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 40,
+      "output": 32164,
+      "cache_read": 2000879,
+      "cache_write": 247786,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0259
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T03:18:17Z"
   }
  ],
  "intent": null,
