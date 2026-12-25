@@ -5,6 +5,7 @@ ready fields*, §6 rule 3 `watch` (the wake on a ready PR), §4.7 `ao pr show` a
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -669,6 +670,24 @@ async def test_the_act_record_closes_after_seven_days(agent, tmp_path):
         assert old not in left, "seven days old: closed"
         assert young in left, "six days old: open"
         await person.call("kill", id=d)
+
+
+@pytest.mark.parametrize(("said", "read"), [("PullRequest.diff too_large", True), ("HTTP 502: Bad Gateway", False)])
+def test_read_pr_reads_a_pull_request_whose_diff_the_forge_refuses_as_too_large(monkeypatch, said, read):
+    """TD-3531: read without its diff, which says so; any other failure of that read is still the whole read's."""
+
+    def gh(args, _cwd, _timeout):
+        if args[:2] == ["pr", "diff"]:
+            return said, ""
+        return None, json.dumps({"state": "OPEN", "headRefOid": HEAD}) if args[:2] == ["pr", "view"] else ""
+
+    monkeypatch.setattr(director_merge, "_gh", gh)
+    monkeypatch.setattr(director_merge, "pr_files", lambda n, *a, **kw: ["a", "b"])
+    got = director_merge.read_pr("o/r", 9)
+    if read:
+        assert (got["files"], got["diff"], got["diff_refused"], got["truncated"]) == (["a", "b"], None, said, False)
+    else:
+        assert got == said
 
 
 def test_ao_pr_parses_show_and_merge():
