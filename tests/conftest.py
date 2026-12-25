@@ -58,7 +58,7 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
 
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
-from sessionorc import paths
+from sessionorc import paths, scratch
 from sessionorc.agent import HostAgent
 from sessionorc.tmux import Tmux
 
@@ -82,6 +82,14 @@ def _no_node_holds(monkeypatch: pytest.MonkeyPatch) -> None:
     from sessionorc import teamstore
 
     monkeypatch.setattr(teamstore, "NODE_HOLDS", teamstore.NodeHolds())
+
+
+@pytest.fixture(autouse=True)
+def _no_tmp_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Design §4.6 *A lasting record of full spells* (TD-3854): the machine's `/tmp` is watched as a pool where it lies
+    on another file system than the scratch roots, which depends on where the run's `TMPDIR` is. A test watches none
+    unless it sets `scratch.TMP_ROOT` itself."""
+    monkeypatch.setattr(scratch, "TMP_ROOT", "")
 
 
 @pytest.fixture(autouse=True)

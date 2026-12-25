@@ -7483,16 +7483,34 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
             log.exception("the pressure pass failed")
 
+    def _full_read(self) -> list[tuple[str, str, float | None]]:
+        """One full reading's `(pool, path, share free)`: first the pool the pressure pass reclaims from, then every
+        other pool told about, `shared` beside or without `seats` and `tmp` (§4.6 *A lasting record of full spells*,
+        TD-3854). In a thread."""
+        pool, share = self._pressure_read()
+        main = "seats" if self._seat_root() else "shared"
+        readings = [(main, pool or "", share)]
+        for name, path, _reclaims in self._low_pools()[0]:
+            if name != main:
+                readings.append((name, path, diskbook.share_free(path)))
+        return readings
+
     async def _full_pass(self) -> None:
-        """One full reading of the pool the pressure pass reclaims from, and the spells after it (§4.6 *A full pool
-        stops every command*, TD-3460). A write that fails leaves them in memory, tried again at the next reading."""
+        """One full reading, the spells of the pool the pressure pass reclaims from after it (§4.6 *A full pool stops
+        every command*, TD-3460) and the lasting record of every watched pool's (TD-3854). A write that fails leaves
+        both in memory, tried again at the next reading."""
         try:
-            _pool, share = await asyncio.to_thread(self._pressure_read)
-            new = scratch_mod.step_full(self._full_spells, share, now_iso())
-            if new != self._full_spells:
-                self._full_spells, self._full_unwritten = new, True
+            (main, *others) = await asyncio.to_thread(self._full_read)
+            now = now_iso()
+            new = scratch_mod.step_full(self._full_spells, main[2], now)
+            # the spell open before this reading too: one loaded from `full` that ends now is still logged
+            held = scratch_mod.open_spell(self._full_spells) or scratch_mod.open_spell(new)
+            readings = [(*main, held["since"] if held else None), *((*r, None) for r in others)]
+            log_new = scratch_mod.step_log(self._full_log, readings, now)
+            if new != self._full_spells or log_new != self._full_log:
+                self._full_spells, self._full_log, self._full_unwritten = new, log_new, True
             if self._full_unwritten:
-                await asyncio.to_thread(diskbook.set_full, paths.home(), self.host, new)
+                await asyncio.to_thread(diskbook.set_full, paths.home(), self.host, new, log_new)
                 self._full_unwritten = False
         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
             log.exception("the full reading failed")
@@ -7501,7 +7519,17 @@ class TickMixin:
         """The pools told about (§4.6 *Told before the pool is full*), each `(name, path, reclaimed from)`, and the
         names whose state is kept. No `seat_root`: `shared`, reclaimed. One on `scratch_root`'s file system: `seats`
         alone. One on another: `seats`, and `shared` on the reading alone. One with no reading: the pass reclaims
-        nothing, so `scratch_root` is read as `shared`, low on the reading alone, and a `seats` state held is kept."""
+        nothing, so `scratch_root` is read as `shared`, low on the reading alone, and a `seats` state held is kept.
+        `/tmp` on a file system none of these is on is `tmp`, on the reading alone (TD-3854)."""
+        pools, keep = self._scratch_low_pools()
+        tmp = scratch_mod.TMP_ROOT
+        if tmp and not any(scratch_mod.same_fs(tmp, path) for _name, path, _reclaims in pools):
+            pools.append(("tmp", tmp, False))
+            keep.add("tmp")
+        return pools, keep
+
+    def _scratch_low_pools(self) -> tuple[list[tuple[str, str, bool]], set[str]]:
+        """`_low_pools`' pools where scratch lies."""
         root, seat = self._scratch_root(), self._seat_root()
         if not seat:
             return [("shared", root, True)], {"shared"}
@@ -7864,6 +7892,8 @@ class TickMixin:
             out["memory"] = memory
         out["left_behind"] = self._left_view()  # §4.6 *Told what finished sessions left running*, TD-2137
         out["full"] = list(self._full_spells)  # §4.6 *A full pool stops every command*, TD-3460: always carried
+        if self._full_log:  # §4.6 *A lasting record of full spells*, TD-3854: the home keeps no copy
+            out["full_log"] = self._full_log
         return out
 
     async def rpc_disk(self, host: str | None = None) -> dict[str, Any]:
