@@ -2,18 +2,19 @@
  "id": "TD-3906",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3906",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3906",
  "pr": 6909,
- "entered_at": "2026-12-25T07:34:47Z",
+ "entered_at": "2026-12-25T07:41:23Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T07:34:47Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6909 at 4a79c277: ready, 2 minor findings of my own; the first read's four minors still stand and go to the builds. Checked against the code: derive refuses equal keys and _pending_keys passes over it; the subject is the pull request's title; SUBJECT_MAX is 250; queue-edit compares no id between title and lines; the cut-short sweep matches RANK_BODY whole; four keys are shared by open cards today, one of them by a card of 28 entries. (1) minor: \u00a74.4 'What the subject names' says a forge's title holds 256 characters. That is GitHub's; GitLab's holds 255. The 250 limit fits both, so say the smaller figure, and have TD-3982's stub refuse past 255. (2) minor: the synopsis's 'What it assumes' leaves out that a move made by a session with ao rank is made with the person at that session: \u00a74.4 sends no mail for a move dropped at the flush on that ground, and the move that started TD-3906 was a session's. If sessions move cards with nobody watching, the drop should be mailed to the session.",
+   "by": "ao-shiftlead-second-read-td-3906",
+   "to": "fact-check",
+   "head": "4a79c277aba7f0cee2a8f77801a9ede71d021ac2",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3906",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T07:36:43Z",
+    "ended": "2026-12-25T07:41:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1148646,
+      "cache_write": 107101,
+      "input": 26,
+      "output": 16169,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5903
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T07:41:23Z"
   }
  ],
  "intent": null,
