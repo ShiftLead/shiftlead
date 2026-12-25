@@ -2,17 +2,18 @@
  "id": "TD-3912",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3912",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3912",
  "pr": 6913,
- "entered_at": "2026-12-25T09:11:32Z",
+ "entered_at": "2026-12-25T09:17:17Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "23b78c10687c4aa434628759be3f37e7ac84b2eb",
+   "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:11:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 0a1c39f8c; 3 minor, none blocking. (1) minor: docs/design/4.4b Who merges it says a repo that sets precheck always has a passing cadence/precheck on the head before the merge; on GitLab nothing is written, and a failed status write still merges where no ruleset asks (4.4 The home's own change says so), so the home's own can merge with none. (2) minor: TD-3600's Done when has no case of a number write with another file changed beside it; ledgerboard's person_pr_verdict does not judge a file left out of its trees, so a build passing ledger files alone would precheck that code and still pass the listed tests. Say every changed path goes into both trees, against the merge base. (3) minor: How the home lands one it finds open passes over no pull request that a live record or open job holds, unlike Sync step 5 and the sweep's lifts; say so, or that it is meant.",
+   "by": "ao-shiftlead-first-read-td-3912",
+   "to": "second-read",
+   "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3912",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:12:51Z",
+    "ended": "2026-12-25T09:17:17Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1085549,
+      "cache_write": 111001,
+      "input": 24,
+      "output": 5143,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.604
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 54,
+      "output": 24515,
+      "cache_read": 2542688,
+      "cache_write": 221964,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3874
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:17:17Z"
   }
  ],
  "intent": null,
