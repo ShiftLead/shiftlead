@@ -2,22 +2,29 @@
  "id": "TD-3975",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3975",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3975",
  "pr": 6914,
- "entered_at": "2026-12-25T19:51:38Z",
+ "entered_at": "2026-12-25T19:56:45Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "bd01b7a45cdfca5dbb0e42f8722e2980e0758096",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T19:51:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6914 at bd01b7a45. One thing to fix before it is ready; the rest is minor. BUILD-CHANGING 1. docs/design/4.5e-what-goes-live.md \"What a synopsis is\": a dropped or superseded entry gets no word on why. The table reads only the text after \"archived: Resolved \u2014\", then \"Resolved:\", then draws \"no word on what was done\". Such an entry's Log closes with \"archived: Dropped \u2014 <why>\" or \"archived: Superseded \u2014 <why>\". All 17 archived since 2026-12-15 have neither form the table reads (checked in docs/ledger/archive), so all would read \"no word\", though each Log says why. That contradicts \"with that word before its summary\" and \"Every row has one\", and a builder could as well read \"the closing words of its Log\" as including these. Fix: name the Dropped and Superseded closing lines in the table, and give TD-3987's test that case. MINOR 2. The closing words are often not what was done. Of 347 \"archived: Resolved \u2014\" lines since 2026-12-15, about 105 mention tests or what fails (keyword count), 16 read \"the person's answer: Archive the entry\", and some read only \"its last part merged\" (TD-3419). docs/history/TD-3975.md states they say what was done. The synopsis does list this as an assumption. 3. The mockup page heads the Why \"What was wrong\"; the design says \"What was asked\". TD-3987 builds beside the mockup. 4. \"The page\" says \"the repo's promote row ... with the row's own buttons\", and that row carries Snooze; the new \u00a74.5a row names only the promote buttons and says every other control writes nothing. Say whether Snooze is there. 5. \"On the Queue\": /live/<repo>?part=line&at=<sha> does not say what it answers when \"at\" is no longer in the kept reading's pending (live has moved past it). 6. The page's table of states has no row for live read at a run that did not finish (a failed smoke, no rollback): \"went\" is null, yet it is neither a rollback nor a hand install, so what \"Went live last\" says is open. 7. \u00a74.5a's rows for the controls that gain a link are unchanged: \"live divider\" still reads \"display only\" though \"not yet live (n)\" becomes a link, and \"Inbox row: promote\" does not list \"What is in it \u203a\". Only the new page row mentions them. 8. \"On the Queue\": \"Promote <sha7> always makes live the list above it\" \u2014 the list opens under the buttons. Not counted: the entry's \"Paul has agreed the layout\" rests on a lapsed default, which the PR says plainly. The merge with main is clean.",
+   "by": "ao-shiftlead-first-read-td-3975",
+   "to": "design",
+   "head": "bd01b7a45cdfca5dbb0e42f8722e2980e0758096",
+   "findings": {
+    "all": 8,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3975",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T19:53:50Z",
+    "ended": "2026-12-25T19:56:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1104429,
+      "cache_write": 128598,
+      "input": 26,
+      "output": 13807,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.763
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T19:56:45Z"
   }
  ],
  "intent": null,
