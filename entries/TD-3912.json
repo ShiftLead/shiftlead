@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3912",
+ "holder": null,
  "branch": "design-td-3912",
  "pr": 6913,
  "entered_at": "2026-12-25T09:20:45Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:20:45Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 0a1c39f8c; 5 minor, none blocking. \u00a74.4b, \u00a74.9c, \u00a74.4, \u00a76, TD-3600 and the primer agree on each numbering pull request's precheck; checked against sync.py, cadence.precheck_command, reports.outside, the pinned merge check's ci row and ledgerboard's person_pr_verdict; merges cleanly with main. (1) \u00a74.4b Who merges it says the head always carries a passing cadence/precheck where the repo sets precheck, but \u00a74.4 says nothing is written on GitLab. (2) TD-3600 Done when has no case of a number write with another file changed beside it; the verdict catches that only when every changed path is in both trees it is given, so say so in the Fix. (3) How the home lands one it finds open has no in-nobody's-hands test, unlike the lifts, so it can merge under a session holding it; say that is meant. (4) TD-3600's Fix names stage_merge.gate_and_land from the Sync pass without saying it is reached through a shiftlead.home_calls entry point, since sessionorc never imports shiftlead (TD-3632's Fix says it). (5) The synopsis leaves out that ShiftLead merges a found one even with the repo's automatic-merge setting off and no team, a choice the person would weigh.",
+   "by": "ao-shiftlead-fact-check-td-3912",
+   "to": "merge",
+   "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3912",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:21:08Z",
+    "ended": "2026-12-25T09:23:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1248549,
+      "cache_write": 123031,
+      "input": 28,
+      "output": 10494,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.722
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:23:33Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3912": {}
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0a1c39f8caddb09fba8a985e83e8d90a6f5161d4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
