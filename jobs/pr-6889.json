@@ -5,17 +5,35 @@
  "object": "6889",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6889",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261225T032759Z",
  "pr": 6889,
- "entered_at": "2026-12-25T04:08:54Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-25T04:12:55Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "fcbc44166cd4b7cdd103e11fab11f156fc175c9c",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at fcbc44166. 1 (blocking, a finding the code must answer): docs/design/4.5-ui.md, screen 12 'Start session ... on every Decide and Do item but ... a notice or a stuck row ... and in the card's header on a card with no such item, or with two or more', and the same in the 4.5a 'Queue card: Start session / Open session' row. With a notice now outside 'such item', both say a card whose only Decide/Do item is a notice draws the header's Start session. The code draws none at all: queue.py pr_row includes 'notice', so the item gets no button, but queue.items_n() does not exclude a notice, so it returns 1 and queue_card.html draws no header button when items_n == 1 (checked: a notice row's want is 'do', items_n is 1). The item-level half of each sentence is right. Take the added 'a notice' exception out of these two Start session sentences (the separate \u22ef sentences are right) and file the header gap as its own entry. 2 (minor): 4.4b and 4.5a say an audit's notice goes once a later run reads its range; it also goes when the flow no longer names the audit (stage_notices._audit_notice). 3 (minor): 4.6 now says the default home's sweep saves a look home's fixture work and removes the directory once the run ends; scripts/look_home.py's docstring (lines 16-18) still says the sweep keeps the home. Every other changed sentence matches the code.",
+   "by": "ao-shiftlead-fact-check-job-pr-6889",
+   "to": "build",
+   "head": "fcbc44166cd4b7cdd103e11fab11f156fc175c9c",
+   "at": "2026-12-25T04:12:55Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
