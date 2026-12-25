@@ -2,17 +2,18 @@
  "id": "TD-3855",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3855",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3855",
  "pr": 6864,
- "entered_at": "2026-12-25T00:23:04Z",
+ "entered_at": "2026-12-25T00:27:49Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "96ca9a9715dbdef2a82eb09baeb7492b1deb0398",
+   "head": "6ad896a02d78b7dab33a43058eb5e468aedfee63",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T00:23:04Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 6ad896a02. The last read's three findings are fixed: the glossary marker is gone, the by-size walk and the waiting start's refusal are asserted, the comments are updated. The readings, thresholds, disk mark and words match the entry and design 4.6; the 90 tests of the five touched test files pass here. 1. minor: the branch now conflicts with main (TD-3854, #6856) in agent_tick.py, diskbook.py, scratch.py, 4.5a and 4.7. Resolving it is more than taking both sides: main's _full_read hands shares to step_full and step_log, so it must carry pool_reading's disk through to step_full, or a spell on a disk loses its mark and ao disk says no command starts; and the low reading of main's new tmp pool must go through pool_reading too, so it speaks in GB on a disk. 4.5a's row should end with neither TD-3854 nor TD-3855 marked designed, not built. 2. minor: agent.py rpc_room's docstring still lists its reading without free_bytes.",
+   "by": "ao-shiftlead-review-td-3855",
+   "to": "protected-read",
+   "head": "6ad896a02d78b7dab33a43058eb5e468aedfee63",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3855",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T00:24:34Z",
+    "ended": "2026-12-25T00:27:49Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 515535,
+      "cache_write": 106482,
+      "input": 14,
+      "output": 4835,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0517
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 8048,
+      "cache_read": 742948,
+      "cache_write": 128860,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3405
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T00:27:49Z"
   }
  ],
  "intent": null,
