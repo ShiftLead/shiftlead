@@ -45,7 +45,6 @@
  "measure": "done",
  "measure_by": "2026-12-24T14:49:30Z",
  "offers": 1,
- "person_line": "7dcf20fe",
  "person_reason": "python's command failed (exit 1:     ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^)",
  "read_from": "bd91b9fee5015d7e45835d10340a7a75f7d964a5",
  "repeats": 0,
