@@ -2,17 +2,17 @@
  "id": "TD-3806",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3806",
+ "stage": "build",
+ "holder": null,
  "branch": "check-td-3806-live-5",
  "pr": 6932,
- "entered_at": "2026-12-25T09:34:26Z",
+ "entered_at": "2026-12-25T09:37:32Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "bf21359249e4b5b869323a77781570f468a70185",
+   "head": "dc6d7f1c7553144c07c3b81a2b38cce8f7b10283",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -164,6 +164,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:34:26Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dc6d7f1c7. One finding, build-changing, in docs/ledger/TD-3998.md, Fix: it says a passer's own words, '(`recommend.question`, its recommendation line)', are stamped with the asker's repo and should be read by the passer's. That is true of recommend.question (common.py card_shape renders it with the asker's repo), and false of the recommendation line, which is never read for references: common.py _recommends_html escapes it as plain text, as do inbox_row.html:605 and inbox_entry.html:34. The design says so on purpose: 4.10 'Where references are not drawn' lists a recommendation, and 4.5a 'Inbox row: passed up' has it 'labelled and drawn as text'. As written, a builder could start linking that line against the design, or look for a fault that is not there; the Done when's 'a passer's words on a passed-up question' is open to the same reading. Fix: drop 'its recommendation line' from the Fix and name the passer's question (recommend.question, its lead and its context) there and in the Done when; or, if linking the recommendation is wanted, say that it is a design change. Nothing else needs changing: the timing figures match TD-3967's Log, promote/live is 0e768aa and holds #6879, and the #6853, TD-3506 and TD-327 examples were seen again on the live copy by GETs. The TD-3868, TD-701, TD-080, TD-3782 and TD-449 examples were not on /inbox, /queue or their folds when read, and the Focus Inbox panels were not read again.",
+   "by": "ao-shiftlead-review-td-3806",
+   "to": "build",
+   "head": "dc6d7f1c7553144c07c3b81a2b38cce8f7b10283",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3806",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:35:35Z",
+    "ended": "2026-12-25T09:37:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 286802,
+      "cache_write": 61218,
+      "input": 10,
+      "output": 3975,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6266
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 11935,
+      "cache_read": 1062331,
+      "cache_write": 95375,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2143
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:37:32Z"
   }
  ],
  "intent": null,
