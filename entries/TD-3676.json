@@ -2,18 +2,18 @@
  "id": "TD-3676",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3676",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3676",
  "pr": 6969,
- "entered_at": "2026-12-25T16:31:33Z",
+ "entered_at": "2026-12-25T16:35:25Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "567ffb74d3a867dee8e5d694f265eb9cb06eefbc",
+   "head": "eb7fe7919f8b8b12ab6a352567632ef44c3b739a",
    "stage": "review",
    "outcome": "ship"
   },
@@ -208,6 +208,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T16:31:33Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at eb7fe7919. The size line does what the entry and design \u00a74.5 screen 11 say; nothing blocks. The three minor findings of the last read are dealt with: the 2 s bound and a refused call are tested, the re-read's swap is tested, and \u00a74.5 names the wait. 81 tests of the size line, the re-read, the Repo page, modes and code_size pass at this head, ruff is clean, and the three screenshots match the UI check. One finding. 1. minor: where the home refuses repo_size (a 400 with its reason, or the 503 that says it is unreachable), size_read in src/shiftlead/ui/app.py logs the reason and returns None, so size_line's hover always reads 'the home did not answer', which is untrue of a refusal; \u00a74.5 says the reason is the hover. Returning {'error': <the refusal's detail>} would cure it.",
+   "by": "ao-shiftlead-review-td-3676",
+   "to": "protected-read",
+   "head": "eb7fe7919f8b8b12ab6a352567632ef44c3b739a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3676",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T16:32:31Z",
+    "ended": "2026-12-25T16:35:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 408620,
+      "cache_write": 88014,
+      "input": 12,
+      "output": 4073,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8673
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 12012,
+      "cache_read": 1423857,
+      "cache_write": 135680,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6106
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T16:35:25Z"
   }
  ],
  "intent": null,
