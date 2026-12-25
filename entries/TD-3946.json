@@ -2,17 +2,18 @@
  "id": "TD-3946",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3946",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3946",
  "pr": 6894,
- "entered_at": "2026-12-25T04:22:58Z",
+ "entered_at": "2026-12-25T04:28:44Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "afec09fa972745f833b4099d2a120aff364c44a7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "afec09fa972745f833b4099d2a120aff364c44a7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T04:22:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at afec09fa9. \u00a74.4b's three passages agree with ledgerboard's SPEC on its main (Moving a repo; the move-log refusal) and with its code, both in v4.0; TD-3868's two items no longer use the old wording; history, review record and synopsis keep their shapes; no stale copy of the old rule elsewhere in the design. Two minor findings. (1) minor: docs/synopses/TD-3946.md, second key choice, says 'If one misses a loss, the other still stops it', which the design does not say: both places apply the same test, so what holds is that a move whose redo was skipped is still refused at the merge check. (2) minor: the pull request archives TD-3946 itself, where \u00a74.9c (Who archives the entry) has a design that files no builds go to the person with the Archive answer after its merge; the end state is the same, but the person is not asked whether anything is left to build.",
+   "by": "ao-shiftlead-second-read-td-3946",
+   "to": "fact-check",
+   "head": "afec09fa972745f833b4099d2a120aff364c44a7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3946",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T04:25:31Z",
+    "ended": "2026-12-25T04:28:44Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 858911,
+      "cache_write": 70047,
+      "input": 24,
+      "output": 5942,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5304
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T04:28:44Z"
   }
  ],
  "intent": null,
