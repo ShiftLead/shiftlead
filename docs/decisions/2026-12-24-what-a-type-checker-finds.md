@@ -59,16 +59,21 @@ one, the same errors from both. agent-cadence's trial had 32 s with four at a lo
 reported 4,351.
 
 **What the tool's exit says**, run with `--baselinemode=lock`, no `--outputjson` and no `--threads`: 0 when the errors are the recorded ones, moved
-lines included; 1 on a new one; 3 when a recorded one is gone, or the config holds a name it does not know. In `auto` it
+lines included where they keep their order and indentation (below); 1 on a new one; 3 when a recorded one is gone, or the config holds a name it does not know. In `auto` it
 takes the gone ones out of the record and never adds one, and writes nothing while a new error stands. `--writebaseline` records
 what stands, and exits 1 the time it does. An error cured and another of the same rule at the same columns of the same file
 passes as the recorded one. A file that was renamed or split loses its record, since the
 record is by file.
 
+**Code that moves inside its file** may lose its record too, since a file's errors are matched in their order, by rule and columns. Tried with four threads and `auto` on a copy: lines that shift down pass, and so does
+a function moved past code with no recorded error, or past one whose error is of the same rule at the same columns. A function moved past one whose error is of the same rule at other columns gives one new error, and so
+does a line that goes to another indentation as part of a function becomes one of its own. The copy is left as it was, so shrinking cannot cure it; `--writebaseline` then records the same count for each rule, and the next run passes.
+On the whole of `src` with the design's settings (4,008 errors recorded), moving `edit_members` above `pool_member_name` in `shiftlead/org.py` did the same.
+
 **With `--threads 4` the exit says less**: with a recorded error gone, `lock` prints *baselined errors changed* and exits 0.
 A new error still exits 1. So a gone error is found by comparing the record, tried with four threads, with `CI` set and unset: `auto` run on a
 copy left the copy byte for byte the same when nothing changed or lines moved, and changed it each time an error was cured.
-Over the whole of `src`, 4,130 errors recorded, the unchanged tree left it the same and one cured error changed it.
+Over the whole of `src`, the unchanged tree left it the same and one cured error changed it.
 A warning exits 0 unless the config sets `failOnWarnings`: then a new one exits 1, with threads and without, and `--writebaseline` records one as it does an
 error, after which it passes. `src` has none. A setting the tool does not know is said on stderr, and `auto` with threads exits 0. `--baselinefile` does nothing where the config has a `baselineFile`: the
 run then writes the config's, so the copy is not used.

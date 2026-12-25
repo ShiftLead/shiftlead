@@ -3590,7 +3590,8 @@ is agent code and needs no grant; a session doing the same work does.
   - **How a slice lands.** A slice is one entry and one pull request, over the functions whose marks name it. It changes no behaviour, and no test's expected value
     changes. Before a cut, the lines it moves are looked up in a coverage run of the module's own tests; a branch none of them runs gets its test first,
     in a commit before the cut, passing on the old code. A fault found on the way is an entry of its own, never mended in the slice. A name a test patches is
-    still read where the patch is set. Where main changed a function under the slice, it is cut again from main's text. The pull
+    still read where the patch is set. Where main changed a function under the slice, it is cut again from main's text. A cut can make a recorded type error look new, and *The record is written again only where
+    code moved* (below) is the way out. The pull
     request says how many were cut, how many stay whole and what was found.
   - **The order.** What is both complex and often changed comes first: mail, the Queue, the host agent's calls, the command line and the settings
     (TD-3711 to TD-3719). TD-3720 then looks at what they cost and gave. It asks the person whether the limit should be 15 only
@@ -3632,14 +3633,18 @@ is agent code and needs no grant; a session doing the same work does.
     is gone. `pdm run types-shrink` takes the gone ones out and can add none; while a new error stands it changes nothing. Both are `scripts/check_types.py`, which copies the record to a temporary file, runs
     `basedpyright --baselinefile <the copy> --baselinemode=auto --threads 4`, and fails, naming which, on anything on stderr (a setting the checker does not know is said there, and it then goes on without it), on an
     exit that is not 0 (a new error, or a new warning, which exits 0 without `failOnWarnings`; `src` has no warning today), or on a copy that is no longer the record byte for byte (a gone one: the checker took it out). The check writes nothing in the tree; the shrink puts the copy in the record's place.
-    The checker's own check of a gone error, `--baselinemode=lock`, is not used: with `--threads` it prints that the record changed and exits 0. The record keeps an error by its file, rule and columns, not its line, so code that moves within a file
-    keeps its record, and an edited line may have to be cured. For the same reason one error cured and another made, of the same rule at the same columns of the same file, passes as the old one. That is accepted:
+    The checker's own check of a gone error, `--baselinemode=lock`, is not used: with `--threads` it prints that the record changed and exits 0. The record keeps an error by its file, rule and columns, not its line, and the checker matches a
+    file's errors to it in their order. So code that only shifts up or down as lines come and go above it keeps its record, code that is moved past another recorded error or to another indentation may not (next), and an edited
+    line may have to be cured. For the same reason one error cured and another made, of the same rule at the same columns of the same file, passes as the old one. That is accepted:
     it is rare, and the count does not grow.
-  - **The record grows only where code moved to another file**, as a slice of a divided file does (§4.4 *How a slice lands*). That pull request runs
-    `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule before and after: none is higher. No test sees a record grown to pass a new error, so
-    `docs/briefs/reviewer.md` lists it as a finding.
-  - **A conflict in the record** is resolved by taking main's copy and running `pdm run types-shrink`, never by hand. Where the pull request moved code to another file, main's copy has none of the
-    new file's errors and the shrink cannot add them, so it runs `pdm run types-record` again instead, and gives the count for each rule again, against main's copy. Two pull requests that each pass can together leave
+  - **The record is written again only where code moved, and no rule's count grows by it.** Code has moved where its lines say what they said and only their place is another: another file, as in a slice of a divided file
+    (§4.4 *How a slice lands*); another place in the same file; or another indentation, as when part of a function becomes one of its own (*No function in this repo's code is over a complexity of ten*, above). The check can then call an old
+    error new, and the shrink cannot help, since it adds none. That pull request runs
+    `pdm run types-record` (`basedpyright --writebaseline --baselinefile docs/lint-types.json`), and its body gives the count for each rule over the whole record, main's and its own: none is higher. An error in a line whose words were
+    edited, and one the move itself made (a value whose test stayed behind in the old function), is cured and not recorded. The check's message on a new error says both ways out. No test sees a record
+    written again to pass a new error, so `docs/briefs/reviewer.md` lists two findings: a rule's count that is higher, and a record written again where no code moved.
+  - **A conflict in the record** is resolved by taking main's copy and running `pdm run types-shrink`, never by hand. Where the pull request moved code and the check still names a new error on main's copy, as it
+    does for every error of code now in another file, the shrink cannot add it, so it runs `pdm run types-record` again instead, and gives the count for each rule again, against main's copy. Two pull requests that each pass can together leave
     a new or a gone error on main, which the precheck on main finds, as it finds a test's.
   - **Where it runs**: in `docs/cadence.toml`'s `precheck`, after `pdm run lint` and before the suite, and in `ci.yml` in the same place. A documents-only pull request's narrower command
     leaves it out, since no document changes what it reads. It is not in `pdm run lint`, which is quick and is run at every commit.
