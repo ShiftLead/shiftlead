@@ -2,22 +2,29 @@
  "id": "TD-3635",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3635",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3635",
  "pr": 6964,
- "entered_at": "2026-12-25T13:51:43Z",
+ "entered_at": "2026-12-25T13:56:43Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c934cf1947069a420456adae9dfc4c1cd5a61c2d",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T13:51:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c934cf194. tests/test_intake.py, test_slow_home.py and test_person_only.py pass (62); the findings marked \"run\" were reproduced with probes in a scratch clone. Line numbers are at that head. BUILD-CHANGING 1. A blank team pick goes to a stopped team while another team is running (run). `_first_entry_seat` (agent_mail.py) picks by `able` alone, and a held seat stays able. Design 4.9b *A handed entry* says the first team whose techlead is able AND not held by its team's stop; `_seat_id_takes` (agent_inbox.py:592) is that rule and is what the older `teams` path uses. With alpha stopped by the person and beta running, `_seat_id_takes` gave False for alpha and True for beta, and the ask landed on alpha. This holds for every caller of `entry_add`, not only the intake. Pick by able and not held, else the first; test it with a stopped first team. 2. That ask can then never move to the other team (run). `_entry_send` fills `order`, and so `entry.teams`, only in its `else` branch. The `_question_seat` branch, the one a blank pick on two teams now reaches, leaves it empty, so the entry had `picked: False` and no `teams`, and `_move_handed` loops over an empty list. Design 4.10 says a blank pick among two or more teams with a seat keeps them in order as `entry.teams` for the tick's move. The Done-when's \"arrive whole again when that ask is moved to another seat\" is therefore not met on the real road: `test_a_named_repos_note_of_24_kb_arrives_whole_and_again_when_moved` writes `e.entry[\"teams\"]` by hand and calls `_move_handed` itself, so it passes without it. Store the ordered teams in this branch, and have the test send to two teams and move by the tick's own pass. MINOR 3. Fix it with only an owner, on a part that asks where it goes, throws the question away (run). `_intake_fix` clears `question`, `answers` and `seen` whenever there are no words. A `clarify` part with no place became `ready` with no place and no answers, and cannot be approved. Clear them only when the part has a place to go to. 4. A home stopped between writing the note and claiming its draft folder loses the picture (run, with the claim made to fail). Nothing claims the folder later, so the sweep takes it after an hour; every send of that part is then refused, \"a file of it cannot be copied: No such file or directory\". Claim it again in `_intake_resume`. 5. A file's path followed directly by `-`, `_`, a letter, or a dot and a letter or digit is not made a mark (run: `a.png--see it`, `a.png.Then`). The lookahead in `intake.to_marks` causes it. The note folder's path then leaves in the hand-off and the file is not copied, against 4.9f *A file in the words is a mark, never a path*. Longest name first already separates `a.png` from `a.png.bak`. 6. A part dropped while `rereading` and brought back is `rereading` with no `was` (run): `done` overwrites the state it left, which 4.9f says a rereading part keeps and returns to. 7. docs/glossary.md:459 still says the intake is *designed, not built*, TD-3635. 8. `_prune_drafts` logs `by[5:]`, which cuts `hand:`; a node session's claim now takes that branch too, so `ao-w@far` is logged as `@far` and called handed.",
+   "by": "ao-shiftlead-review-td-3635",
+   "to": "build",
+   "head": "c934cf1947069a420456adae9dfc4c1cd5a61c2d",
+   "findings": {
+    "all": 8,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3635",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T13:52:38Z",
+    "ended": "2026-12-25T13:56:43Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 876396,
+      "cache_write": 144788,
+      "input": 18,
+      "output": 14136,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6164
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T13:56:43Z"
   }
  ],
  "intent": null,
