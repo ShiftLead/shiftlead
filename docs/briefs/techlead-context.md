@@ -198,7 +198,7 @@ request for a press of the person's, two kinds are to merge with no read at all,
 the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509; designed,
 not built, TD-3632), and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
 whoever opened it (design §4.4b *Giving the number*, TD-3829; designed, not built, TD-3600); the home merges the one it
-has just written with no precheck, as it does a press, and prechecks one it finds open (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
+has just written with no precheck, as it does a press, and prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the
 person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
 flow*). None of this reading is your seat's;
