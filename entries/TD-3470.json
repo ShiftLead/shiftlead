@@ -2,24 +2,24 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3470",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T01:36:34Z",
+ "entered_at": "2026-12-25T02:03:17Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Keep our own script \u2014 A session revises the design: our script stays, and moving to the shared one waits until the style rules are adopted as separate work.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "d9c0332adb7406b3156ec0b5658121e92d40aca0",
@@ -618,6 +618,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-25T01:36:34Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3470",
+   "to": "first-read",
+   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
+   "run": {
+    "session": "ao-shiftlead-design-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T01:48:18Z",
+    "ended": "2026-12-25T02:03:17Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2014340,
+      "cache_write": 164106,
+      "input": 32,
+      "output": 19406,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1039
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 250,
+      "output": 125030,
+      "cache_read": 15615762,
+      "cache_write": 688862,
+      "turns": 114,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.1357
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:03:17Z"
   }
  ],
  "intent": null,
