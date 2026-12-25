@@ -2,22 +2,29 @@
  "id": "TD-3806",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3806",
+ "stage": "build",
+ "holder": null,
  "branch": "check-td-3806-live-5",
  "pr": 6932,
- "entered_at": "2026-12-25T09:13:59Z",
+ "entered_at": "2026-12-25T09:19:03Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bf21359249e4b5b869323a77781570f468a70185",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -67,6 +74,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T09:13:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at bf21359. The timings hold: TD-3967's figures are quoted correctly, 0e768aa is still live and holds #6845, #6846 and #6879. The links do not hold as the entry's Done when asks (\"name the right repo and forge ... anything else is filed\"). 1. build-changing: live links name the wrong repo, and the entry closes with \"links name their own repo\" and \"Nothing new to file\". By GETs on 127.0.0.1:8765 on 0e768aa, checking that each link's target exists in the repo it names: - /inbox, note from ao-agent-cadence-techlead-ac-grind (2026-12-24T21:49Z): \"#6853\" links to github.com/ShiftLead/agent-cadence/pull/6853. That is a 404 (agent-cadence's newest number is 492); #6853 is shiftlead's. - /inbox, note from ao-ledgerboard-techlead-lb-grind (2026-12-23T09:19Z): \"TD-3506\" links to /queue#ledgerboard%23TD-3506. The entry is shiftlead's; ledgerboard has none of that number. - Queue, the context fold of the passed-up ask on closing a finished request (asker ao-agent-cadence-td-317): TD-3782 and TD-701 link to agent-cadence. Both are shiftlead's. TD-3782 stands in the opening paragraph, which appears to be the words of the passer, shiftlead's lead, read by the asker's repo. Both notes are dated before the 2b6360c read. That read compared a link with its message's repo, which is the renderer's own rule, so it could not see these. The renderer follows design 4.10 \"The text's own repo\"; the first two look like writers leaving another repo's reference bare. That is still not \"the right repo\" for the person who presses it, and I found no open entry for it (TD-3506, TD-3604 and TD-3605 are about prefixes). To fix: file it (the bare cross-repo references, and a passer's words read by the asker's repo), name the entry in the Log, and correct the archive line and the PR body. No new timing run is needed. 2. minor: the closing Log line says #6879 \"changed neither\" the links nor the board and ledger folds. #6879 did change the records a mail fold and the Focus Inbox panel resolve a bare reference's repo from (app.py mail_records, in place of list). The links read on 2b6360c were those on /inbox and /queue; say that the fold's and panel's links were not read, or read them.",
+   "by": "ao-shiftlead-review-td-3806",
+   "to": "build",
+   "head": "bf21359249e4b5b869323a77781570f468a70185",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3806",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T09:14:49Z",
+    "ended": "2026-12-25T09:19:03Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 631222,
+      "cache_write": 82424,
+      "input": 18,
+      "output": 8886,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9634
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:19:03Z"
   }
  ],
  "intent": null,
