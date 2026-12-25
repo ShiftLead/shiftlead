@@ -2,19 +2,20 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3470",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T02:44:43Z",
+ "entered_at": "2026-12-25T02:49:01Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 3,
   "second-read:ship": 2,
-  "fact-check:changes-wanted": 2
+  "fact-check:changes-wanted": 2,
+  "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
+   "head": "6a01d46293b79b240f3148f9d2217318fc0c2bad",
    "stage": "second-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "fact-check": {
    "head": "849e8c83af2823dcc0adfb541996dd940741a168",
@@ -928,6 +929,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T02:44:43Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #6814 at 6a01d4629. One thing must change; the rest holds (figures re-added, the synopsis's shape, the precheck's document globs, the entries named, and the silencing names in src all agree with the text). 1. build-changing: the checker reads nothing in the arm of a conditional expression, or the right side of `and`/`or`, that it takes as never evaluated, and `reportUnreachable` says nothing of it. Design \u00a76 *Code the checker takes for unreachable is an error* says it does (\"a check of a value whose type says it cannot fail\"), and *What would hide an error with no ignore is refused* counts three ways where this is a fourth. Tried on basedpyright 1.40.2 with the design's settings, `f` taking an `int`: `y = 1 if isinstance(v, int) else f(\"x\")` with `v: int`, `y = 1 if v is not None else f(\"x\")`, `isinstance(v, int) or f(\"x\")`, `y = f(\"x\") if sys.version_info < (3, 0) else None`, `y = None if sys.platform == \"linux\" else f(\"x\")`, and `True or f(\"x\")` each pass with no error on the wrong argument and no unreachable report; the same test written as an `if` statement is reported. The first forms are this code's own habit (`x if isinstance(x, dict) else \u2026`), so they arise by accident wherever a value's type is narrower than what arrives, and TD-3892's builder would build no guard. Also tried: `reportUnnecessaryIsInstance` and `reportUnnecessaryComparison` as errors report the `isinstance` and `is not None` forms; no setting reports the platform, version or literal forms. The design should say which it takes (those two rules in the config, their count over src recorded and given; a case in tests/test_type_silence.py for the rest, or the rest accepted in words), and TD-3892, the decision record and the synopsis's line on unreachable code follow. 2. minor: the host agent has 29 partial classes at this head, not the 28 the synopsis and TD-3891's Why give (28 at a2e2c744a, where it was measured). The first read's minor finding, on what a bump of the checker or of a typed dependency does to the record, still stands unanswered; I agree with it and do not count it again.",
+   "by": "ao-shiftlead-second-read-td-3470",
+   "to": "design",
+   "head": "6a01d46293b79b240f3148f9d2217318fc0c2bad",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T02:45:46Z",
+    "ended": "2026-12-25T02:49:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 758545,
+      "cache_write": 83876,
+      "input": 20,
+      "output": 11202,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.942
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 40,
+      "output": 31913,
+      "cache_read": 1667798,
+      "cache_write": 208257,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9425
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:49:01Z"
   }
  ],
  "intent": null,
