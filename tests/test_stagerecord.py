@@ -235,17 +235,18 @@ def test_a_move_to_the_person_is_one_pull_request_with_the_gate_and_its_item(rep
     assert record["answers"]["Back to design"] == "design" and record["blocked"] == {"stage": "build"}
 
 
+def _tree(repo: Path, rev: str) -> dict[str, str]:
+    """`docs/` of `rev`, path to text: what a merge verdict reads."""
+    names = git(repo, "ls-tree", "-r", "--name-only", rev, "--", "docs").splitlines()
+    return {p: git(repo, "show", f"{rev}:{p}") + "\n" for p in names}
+
+
 def test_the_landed_question_passes_the_gates_coverage_and_tripwire(repo):
     store = StageStore(repo)
     _asked(store)
     store.land_intent("TD-190")
     git(repo, "fetch", "-q", "origin")
-
-    def tree(rev: str) -> dict[str, str]:
-        names = git(repo, "ls-tree", "-r", "--name-only", rev, "--", "docs").splitlines()
-        return {p: git(repo, "show", f"{rev}:{p}") + "\n" for p in names}
-
-    old, new = tree("origin/main~1"), tree("origin/main")
+    old, new = _tree(repo, "origin/main~1"), _tree(repo, "origin/main")
     subject = git(repo, "log", "-1", "--format=%s", "origin/main")
     assert ledgerboard.tripwire(old, new, subject, "repo") == []
     refusals, _flags = ledgerboard.uncovered_decisions(old, new, [], "repo")
@@ -322,6 +323,41 @@ def _ask(repo: Path) -> dict:
     )
 
 
+@pytest.mark.parametrize(
+    "standing",
+    ["decision (bob) — which of the two?", "decision (designer)", "hold"],
+    ids=["old-form", "retired-role", "retired-hold"],
+)
+def test_an_entry_held_in_an_old_form_is_refused_with_nothing_written(repo, standing):
+    """TD-2110: a second person is never added beside a hold written the old way."""
+    (repo / "docs/ledger/TD-190.md").write_text(ENTRY.format(n=190, blocked=f"**Blocked by:** {standing}\n"))
+    git(repo, "commit", "-aqm", "held")
+    git(repo, "push", "-q", "origin", "main")
+    head = git(repo, "rev-parse", "origin/main")
+    with pytest.raises(board.QuestionRefused, match="already holds a decision"):
+        _ask(repo)
+    git(repo, "fetch", "-q", "origin")
+    assert git(repo, "rev-parse", "origin/main") == head  # the ledger and the board as they were
+
+
+def test_a_landed_question_is_the_shared_writers_bytes_and_passes_its_verdict(repo):
+    """TD-2110: the entry lands as `ask_gate()` writes it, and the pull request carries the merge verdict."""
+    before = _on_main(repo, "TD-190") + "\n"
+    got = _ask(repo)
+    entry = _on_main(repo, "TD-190") + "\n"
+    today = entry.rstrip("\n").rpartition("\n")[2].removeprefix("- ").partition(":")[0]
+    answers = ["Try again — a session builds it again", "Back to design — a session designs it again"]
+    want = ledgerboard.ask_gate(
+        before, "paul", "What next?", "A reason.", answers, ["Try again", "Back to design"], "n1", today
+    )
+    assert entry == want
+    old, new = _tree(repo, "origin/main~1"), _tree(repo, "origin/main")
+    files = git(repo, "diff", "--name-only", "origin/main~1", "origin/main").splitlines()
+    subject = git(repo, "log", "-1", "--format=%s", "origin/main").rsplit(" (#", 1)[0]  # the forge's own suffix
+    verdict = ledgerboard.ask_pr_verdict(old, new, files, subject, 1, today, today, "origin")
+    assert got["id"] and verdict["review"] == [] and verdict["carve_out"]
+
+
 def _raises(exc: type[Exception]):
     def refuse(*_a, **_kw):
         raise exc("refused here")
@@ -332,9 +368,9 @@ def _raises(exc: type[Exception]):
 @pytest.mark.parametrize(
     "where",
     [
-        (ledgerboard.ledger.__name__, "plan_edit"),  # the `_plan` road
+        (ledgerboard.__name__, "ask_gate"),  # the shared entry writer's own refusal
         (ledgerboard.board.__name__, "plan_add"),  # the `_plan` road
-        (ledgerboard.__name__, "edit_entry"),  # the wrapped road
+        (ledgerboard.__name__, "edit_entry"),  # beneath the entry writer
     ],
 )
 def test_the_writer_refusing_the_question_is_a_question_refused(repo, monkeypatch, where):

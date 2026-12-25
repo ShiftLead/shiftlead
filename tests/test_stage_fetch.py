@@ -30,7 +30,7 @@ from shiftlead.stage_fetch import (
     team_flow,
     teams_on,
 )
-from shiftlead.stage_read import EntryForge, EntryLedger, forge_on
+from shiftlead.stage_read import EntryForge, EntryLedger, forge_on, nothing_to_read_on
 
 README = "# Ledger\n\nLedgerboard: 2\n"
 
@@ -177,6 +177,19 @@ def test_files_count_only_while_the_head_stands(
     monkeypatch.setattr(stage_fetch.held, "paged_files", lambda *_a, **_k: files)
     monkeypatch.setattr(stage_fetch.reports, "pr_state_row", lambda *_a, **_k: row)
     assert files_at(tmp_path, 5, "h1") == want
+
+
+@pytest.mark.parametrize(("rows", "passed"), [(2999, True), (3000, False)])
+def test_a_list_the_forge_cut_short_never_passes_an_only_when_stage(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, rows: int, passed: bool
+) -> None:
+    """TD-3531: the REST list stops at 3000 and says nothing, and a protected file may lie past the cut."""
+    out = "".join(f"\ndocs/{i}.md\n" for i in range(rows))
+    monkeypatch.setattr(stage_fetch.held.subprocess, "run", lambda a, **_k: subprocess.CompletedProcess(a, 0, out, ""))
+    monkeypatch.setattr(stage_fetch.reports, "pr_state_row", lambda *_a, **_k: {"state": "open", "head": "h1"})
+    record = {"stage": "read"}
+    files = files_at(tmp_path, 5, "h1")
+    assert nothing_to_read_on(record, FLOW, "h1", "h1", files, ["src/**"]) is passed
 
 
 def test_no_head_reads_no_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

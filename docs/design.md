@@ -36,6 +36,7 @@ grep the directory, read a section by its file.
 - **§4.5b** [Reachability: the person's own route, and the shape of a hosted service](design/4.5b-reachability.md) — how the person reaches the page from anywhere over a route of their own (Tailscale first), the route port that checks who they are, and a hosted relay's shape.
 - **§4.5c** [Product direction](design/4.5c-product-direction.md) — the two products this architecture serves, and who owns the host in each.
 - **§4.5d** [Alerts and notes: what is on no entry's card](design/4.5d-alerts-and-notes.md) — what needs the person and names no entry stands at the head of the Queue, what needs nobody is on a Notes page, and the Inbox page goes (designed, not built).
+- **§4.5f** [What changed: the director's brief on a period](design/4.5f-what-changed.md) — what changed, was found and was fixed in each repo since the person last asked, or over n days: the facts by code, the words by the director (designed, not built).
 - **§4.6** [Transport and terminal mechanics](design/4.6-transport.md) — the links between UI, host agents and panes; reconnects, backoff, `unreachable`.
 - **§4.7** [CLI](design/4.7-cli.md) — the `ao` command: its verbs, its JSON, what each one mutates.
 - **§4.8** [Capabilities, report channels, and role presets](design/4.8-capabilities-roles.md) — what a session may do to shiftlead: grants, controllers, report channels, role presets, briefs.
@@ -47,6 +48,7 @@ grep the directory, read a section by its file.
 - **§4.9d** [Teams: the flow a team runs, its logins and when it runs](design/4.9d-teams.md) — the team page (built by TD-1153's builds): a team as a repo, a flow and a list of logins; sessions at once, a flow switch, the settings area.
 - **§4.9e** [The switch-over: one window from profiles and members to logins and flows](design/4.9e-switch-over.md) — the switch-over (built by TD-1976's builds): three commands and an answers file, the window's steps, work in flight, going back, and the launch on a login.
 - **§4.9f** [Adding entries: in the person's own words, sorted, approved, filed](design/4.9f-adding-entries.md) — the Add entry form on every page, the sorter that splits a note and places it, the Queue's Entries to review, and the Personal repo (designed, not built).
+- **§4.9g** [Your setup: what follows the person to another machine](design/4.9g-your-setup.md) — which definitions and settings follow the person, by a shared copy in their cadence layer, what waits for their press, and the shared list of logins (designed, not built).
 - **§4.10** [Messages between sessions](design/4.10-messages.md) — mail between sessions and to the person: kinds, bounds, outcomes, threads, looks.
 - **§5** [Configuration](design/5-configuration.md) — the settings file, the repo's `.shiftlead.yml`, and where each setting lives.
 - **§6** [Policies (the tdgrind supervisor, generalized)](design/6-policies.md) — the tick's policies: usage gates, run windows, restarts, promote, balance.

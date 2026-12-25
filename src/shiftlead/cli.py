@@ -4222,6 +4222,11 @@ def _pr_show(args: argparse.Namespace) -> int:
         if got.get("body"):
             print("\n" + str(got["body"]).rstrip())
         print("\n" + str(got.get("diff") or "").rstrip())
+        if got.get("diff_refused"):
+            print(
+                f"(no diff: the forge refuses it as too large ({got['diff_refused']}): read it in a checkout, "
+                "`git diff <base>...<head>` after fetching both)"
+            )
         if got.get("truncated"):
             print("\n(the diff is cut at 200 KB: truncated)")
 

@@ -40,6 +40,7 @@ NOT_DOCS = (
 # a PR of this many files or more is never ready (§4.4 *The director's ready fields*: what one read lists)
 MANY_FILES = 100
 DIFF_CUT = 200_000  # `ao pr show`'s diff is cut here, `truncated: true` (§4.7)
+DIFF_TOO_LARGE = "too_large"  # in the forge's refusal of a diff past its limits, 300 files or 20,000 lines
 PASSED = ("SHIP", "FIXED")  # the review evidence a ready PR carries (§4.9b *Acting by delegation*)
 GH_TIMEOUT = 30.0
 _LEDGER_FILE = re.compile(r"(?:^|/)(?:archive/)?" + entryid.FILE_RE.pattern + "$")
@@ -241,9 +242,8 @@ def pr_files(n: int, repo: str | None = None, cwd: str | None = None, timeout: f
     if repo is None:
         return held.paged_files(cwd, n, timeout)
     host, path = _api_path(repo, f"pulls/{n}/files?per_page=100")
-    jq = ".[] | .filename, (.previous_filename // empty)"
-    why, out = _gh(["api", *host, path, "--paginate", "--jq", jq], None, timeout)
-    return why if why else [x.strip() for x in out.splitlines() if x.strip()]
+    why, out = _gh(["api", *host, path, "--paginate", "--jq", held.FILES_JQ], None, timeout)
+    return why if why else held.listed(out)
 
 
 VIEW_FIELDS = (
@@ -253,8 +253,9 @@ VIEW_FIELDS = (
 
 def read_pr(repo: str, n: int, timeout: float = GH_TIMEOUT) -> dict[str, Any] | str:
     """One PR read from the forge now, by `gh -R` (no checkout needed): `{state, title, body, head, branch, base, fork,
-    author, url, rollup, files, diff, truncated, comments}` — `state` `open`, `merged` or `closed`, `diff` cut at
-    `DIFF_CUT` — or why it could not be read."""
+    author, url, rollup, files, diff, diff_refused, truncated, comments}` — `state` `open`, `merged` or `closed`,
+    `diff` cut at `DIFF_CUT`, or None with `diff_refused` the forge's words where it refuses the diff as too large —
+    or why it could not be read."""
     why, out = _gh(["pr", "view", str(n), "-R", repo, "--json", VIEW_FIELDS], None, timeout)
     if why:
         return why
@@ -268,8 +269,9 @@ def read_pr(repo: str, n: int, timeout: float = GH_TIMEOUT) -> dict[str, Any] | 
     if isinstance(files, str):
         return files
     why, diff = _gh(["pr", "diff", str(n), "-R", repo], None, timeout)
-    if why:
+    if why and DIFF_TOO_LARGE not in why:
         return why
+    refused = why
     bodies = comment_bodies(n, repo, timeout=timeout)
     if isinstance(bodies, str):
         return bodies
@@ -286,8 +288,9 @@ def read_pr(repo: str, n: int, timeout: float = GH_TIMEOUT) -> dict[str, Any] | 
         "url": str(v.get("url") or ""),
         "rollup": v.get("statusCheckRollup") or [],
         "files": files,
-        "diff": diff[:DIFF_CUT],
-        "truncated": len(diff) > DIFF_CUT,
+        "diff": None if refused else diff[:DIFF_CUT],
+        "diff_refused": refused,
+        "truncated": not refused and len(diff) > DIFF_CUT,
         "comments": bodies,
     }
 

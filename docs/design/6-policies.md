@@ -154,9 +154,9 @@ is agent code and needs no grant; a session doing the same work does.
   (§4.9 *A member started from the form*) — by `ao new --supervised`, by any start given a time (`ao new --unattended
   --at`, the New session form's **At** field: *Start time*, above), **and by the home on every session and seat
   record it makes itself**: a stage's, an audit's and a job's session (§4.9c *The home acts only where no session
-  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it:
-  the New session form offers no tick for it (not built), so a session a person starts there on no member line and
-  with no time is not supervised. From `ao team start` or `--supervised` it says
+  will*), the three built-in seats' records, the director's (§4.9d *How each one runs*) and the sorter's (§4.9f *The
+  sorting*). Nothing else sets it: the New session form offers no tick for it (not built), so a session a person starts
+  there on no member line and with no time is not supervised. From `ao team start` or `--supervised` it says
   *someone chose to keep this session running*, which is the whole of what the rules act on; on a timed start it is
   there because the tick starts the session by a replay of its launch record, and it stays once the session runs, so
   that session is read as any other so marked. **On a session the home
@@ -180,14 +180,15 @@ is agent code and needs no grant; a session doing the same work does.
   **A restart is not a start.** The rules here start nothing *new*. What does is the home's stage pass, for a
   switched team: it starts a stage's, an audit's and a job's session and writes the built-in seats' records, only
   while a team of the repo is started (§4.9c *The home acts only where no session will*, §4.9d *When it runs*,
-  *When they run*) — the person's standing word, given by a Start or a schedule — and it writes the director's record
-  wherever `org.yml` has a `director:`. Under the first shape the host agent starts nothing new by itself, and what it
-  starts again without a press at the time is a person's standing word — a schedule, or rule 8's
-  `on_work: start`, which starts the team, or one member of a team that runs on, or a team's `max`
-  (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`, Apply's *starts*) already wrote held under a `max` not
-  written `off`, as a Start writes a manager on call; a schedule is a person's to turn on and is off by default,
-  and a `max` is on by default only for a team defined after td-max lands (§4.9 *On by default*). A restart re-creates a session the person or
-  `ao team start` already chose to run, or fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
+  *When they run*; the sorter's record it writes whether or not any team is started, §4.9d) — the person's standing
+  word, given by a Start or a schedule — and it writes the director's record wherever `org.yml` has a `director:`. Under
+  the first shape the host agent starts nothing new by itself, and what it starts again without a press at the time is a
+  person's standing word — a schedule, or rule 8's `on_work: start`, which starts the team, or one member of a team that
+  runs on, or a team's `max` (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`,
+  Apply's *starts*) already wrote held under a `max` not written `off`, as a Start writes a manager on call; a schedule
+  is a person's to turn on and is off by default, and a `max` is on by default only for a team defined after td-max
+  lands (§4.9 *On by default*). A restart re-creates a session the person or `ao team start` already chose to run, or
+  fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
   role, badges and `controllers` — and supersedes its record in place (§4.1), so a restart
   puts nothing on the Sessions page that was not there before it; what the home puts there itself is the stage
   pass's, above. It replays the session's **launch record**: at every
@@ -359,7 +360,9 @@ is agent code and needs no grant; a session doing the same work does.
      up to it is open in its inbox, and by **`groom`** (*designed, not built*, TD-663: no fill is raised by it yet) once `director.groom` has passed since its last
      groom pass concluded (with none concluded, at once) or at a press of **Groom now**, never while
      its proposal stands, §4.9b *The director answers what is passed
-     up to it*, TD-657; and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
+     up to it*, TD-657; by **`brief`** while a brief the person asked for is `writing` with a repo or its *In short* unwritten, the cause carrying the brief's id, whatever `director.work` is, after `prompt` and
+     `asks` and before `watch`, at most two fills for that brief at one press, never raised while the seat has used all but one of its fills in the hour
+     (§4.5f *The words*; *designed, not built*, TD-4033); and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
      last watch fill's close (`seat_filled.at`, as `swept`'s; with none, at once) and the `repos` or `boards`
      reading or its inbox has changed since (`watch_seen`, a digest over the fields §4.9b names, left as it
      was by a fill whose send to the person was refused for its depth; the cause carries `since`, the
