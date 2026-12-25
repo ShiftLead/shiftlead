@@ -2,17 +2,18 @@
  "id": "TD-3867",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3867",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3867",
  "pr": 6900,
- "entered_at": "2026-12-25T05:03:41Z",
+ "entered_at": "2026-12-25T05:07:47Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "b43607d2fc62e2e4e599fed34cf3dd14e3cd8b31",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b43607d2fc62e2e4e599fed34cf3dd14e3cd8b31",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T05:03:41Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at b43607d2f. Ready: six minor findings, none blocking. Three are new. (1) \u00a74.9c carry, 'The job's pull request is a new one': a session that judges nothing still holds opens no pull request and ends closed-unmerged, so that judgment is read by no review and shows no notice, only a comment on the closed pull request; a question for the person can be dropped on one session's word. The synopsis says the review checks each filing was carried or its absence explained, and leaves this case out. (2) Synopsis 'What it assumes' leaves out the assumption the design leans on most: that one session's judgment of what still holds is safe with nobody asked, checked only by the flow's reviews; its one bullet (the forge keeps a closed pull request's commits) stands. (3) A closed pull request in carries that is reopened while its carry job is open is not covered: the record already holds key pr-<n>, \u00a74.9d makes a reopened pull request a new job written over a closed record only, and closed-unmerged's fact (every one in carries is closed) would then refuse. I checked and agree with the first read's three: (4) where no review stage always runs, the job session's own independent review is not told the rows; (5) set_aside rows are listed again for a later archive once an earlier answer cleared the merged pull request from the record, costing one session that ends closed-unmerged; (6) older general statements are unqualified for carry: \u00a74.4b's notice rule, \u00a74.9d 'The session ends its job', and \u00a74.9c Ways in, which says a job's kind is written at its first offer while carry's is written by the archive act. Checked and sound: the archive branch of the move keeps a hand-closed pull request on the record as the design needs; every function and file TD-3979 names exists at this head; TD-3979 is Part of TD-3867 and blocked by TD-3852, still open as #6887; the synopsis meets its shape and writing rule; history and designed-not-built marks are in place; the primer needs no change.",
+   "by": "ao-shiftlead-second-read-td-3867",
+   "to": "fact-check",
+   "head": "b43607d2fc62e2e4e599fed34cf3dd14e3cd8b31",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3867",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:04:14Z",
+    "ended": "2026-12-25T05:07:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 546299,
+      "cache_write": 80339,
+      "input": 16,
+      "output": 8556,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7371
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:07:47Z"
   }
  ],
  "intent": null,
