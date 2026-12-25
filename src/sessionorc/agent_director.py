@@ -79,7 +79,8 @@ class DirectorMixin:
     async def rpc_pr_show(self, pr: str) -> dict[str, Any]:
         """`ao pr show <repo>#<n>` (design §4.7, §4.9b *Acting by delegation*, TD-1936): a plain read for any session,
         under no grant, of the PR from the forge now (`gh -R`, no checkout needed) — its state, title, body, head (the
-        full sha), files and diff (cut at 200 KB, `truncated`) — with its open row's `waits_merge`, `evidence`,
+        full sha), files and diff (cut at 200 KB, `truncated`; None with `diff_refused` saying why where the forge
+        refuses it as too large) — with its open row's `waits_merge`, `evidence`,
         `reader_pass` and `ready` and the `read_head` they were read at, all None where the PR is not open or `merge`
         is not delegated, and `ready` None where `read_head` is not the live head. Refused *unknown repo* and *not a
         GitHub repo*. The home's."""
@@ -105,6 +106,7 @@ class DirectorMixin:
             "fork": got["fork"],
             "files": got["files"],
             "diff": got["diff"],
+            "diff_refused": got.get("diff_refused"),
             "truncated": got["truncated"],
             **fields,
         }
