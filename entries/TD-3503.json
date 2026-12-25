@@ -2,17 +2,17 @@
  "id": "TD-3503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3503",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3503",
  "pr": 6938,
- "entered_at": "2026-12-25T10:24:47Z",
+ "entered_at": "2026-12-25T10:29:32Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3f2a439bbaa74e8e320dae2744adf3a645226de8",
+   "head": "69ab3bff1de8ae1083b93048e558aa20f0158f48",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T10:24:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 69ab3bff1. The design covers each point the entry asks to settle. One gap to close before merge; four smaller ones. 1. build-changing: Share mine on a login row is designed but not in \u00a74.5a. \u00a74.9g's logins table offers Share mine and Keep this machine's \"in the section\" for a login that differs from the list, but \u00a74.5a's rows give Share mine only inside the comparison (beside Use here, which a login refuses, and logins have no comparison). No build surely owns the row either: TD-4001's Fix and groups name no logins, and TD-4002 builds the section rows only \"where TD-4001 has landed it\" while blocked by TD-3999 alone, so if it lands first nobody draws them. Fix: add the login rows' controls to \u00a74.5a, and either block TD-4002 on TD-4001 or name the login rows in TD-4001. 2. minor: the synopsis says \"Share refuses a public repo\"; \u00a74.9g and the \u00a74.5a row refuse a public or internal one (the PR body says the synopsis says both, and it does not). 3. minor: person.doing_reminder is listed as a page setting taken by itself, but \u00a74.8 has the pane's host read it at each prompt to decide whether to hand an attended session a reminder line. It is not \"how pages look\", so \u00a74.9g's reason and the synopsis's \"page settings change only how pages look and behave for you\" do not hold for it. 4. minor: the lost-folder guard has no counterpart for settings.yml. A missing file, or one a hand broke and a later set_settings rewrote (\u00a75 says the hand's keys are lost), reads as every permission rule and page setting removed here; those rows are ticked for Share at first, and `ao setup share` with no item named sends them unlisted. Once shared, the other machine takes the page-setting removals by itself. 5. minor: a prompt that would not read is not taken, but no check is named for a page setting taken by itself (settings.save validates nothing), so a shared value this home's parse_person refuses would overwrite a good one with no press.",
+   "by": "ao-shiftlead-first-read-td-3503",
+   "to": "design",
+   "head": "69ab3bff1de8ae1083b93048e558aa20f0158f48",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T10:25:30Z",
+    "ended": "2026-12-25T10:29:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1384817,
+      "cache_write": 139485,
+      "input": 26,
+      "output": 24383,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9403
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 17899,
+      "cache_read": 1609711,
+      "cache_write": 153740,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.955
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T10:29:32Z"
   }
  ],
  "intent": null,
