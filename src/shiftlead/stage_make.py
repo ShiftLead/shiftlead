@@ -893,6 +893,17 @@ def _set_aside(
     return Made(True)
 
 
+def _rebuilt(record: Mapping[str, Any], doc: Mapping[str, Any], key: str) -> bool:
+    """Whether the entry, at the stage `key` now, has an earlier build stage in its history: one it was moved from
+    before the move that brought it here (§4.9c *A build that follows starts a new branch*)."""
+    rows = [r for r in record.get("history") or [] if isinstance(r, Mapping)]
+    into = [i for i, r in enumerate(rows) if r.get("to") == key and r.get("from") != key]
+    if not into:
+        return False
+    stages = [_stage_or_none(dict(doc), str(r.get("from"))) for r in rows[: into[-1] + 1]]
+    return any(st is not None and st.get("does") == "build" for st in stages)
+
+
 def offer(
     store: StageStore,
     tid: str,
@@ -943,9 +954,12 @@ def offer(
         if key is None or not name:
             return Made(False, "the flow has no stage that takes this entry")
         came, answer = _came(record, key) if record is not None and not first else (None, None)
+        listed = () if first else tuple(x for x in (record or {}).get("set_aside") or [] if isinstance(x, Mapping))
+        rebuilt = not first and _rebuilt(record or {}, doc, key)
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
     try:
-        holder = start(key, Work(tid, branch, pr, came, answer, live_check=s.live_check))
+        work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt)
+        holder = start(key, work)
     except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
