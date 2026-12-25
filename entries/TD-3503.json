@@ -2,17 +2,17 @@
  "id": "TD-3503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3503",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3503",
  "pr": 6938,
- "entered_at": "2026-12-25T10:55:08Z",
+ "entered_at": "2026-12-25T10:59:25Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "69ab3bff1de8ae1083b93048e558aa20f0158f48",
+   "head": "cbe53ead13d577a6eb96cde95a96e72adec8ceb4",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T10:55:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6938 at cbe53ead13d577a6eb96cde95a96e72adec8ceb4: one finding to fix, four minor. The state table, the builds and the mockup are otherwise consistent with each other. 1. build-changing. Design \u00a74.9g *What is compared* says a value this home's `parse_*` refuses is never taken, so a wrong value, or one a newer ShiftLead allows, \"never replaces a good one here\"; the synopsis says \"A value that is not valid is not taken\". False for `person.open_in`, which is taken by itself. `parse_open_in` in `src/sessionorc/settings.py` keeps any non-empty string and any `{label, url, file}` of strings. The page's own reader (`src/shiftlead/ui/uiconf.py` `parse_open_in`) is what refuses `cursor`, an unknown word, a template with no scheme and the `javascript`, `data`, `vbscript` and `file` schemes. TD-3999 built to `parse_*` would replace a good editor choice with one the page draws as an error. Say which reading holds `open_in` (the page's, or the key waits for Use here), in \u00a74.9g, TD-3999 and its Done when. 2. minor. \u00a74.9g *Logins* / *What leaves*: **Take off the list** is undone by default. A machine that still has the login reads it *not on the list*, which is ticked for **Share** at first, and `ao setup share` with no item named sends it too. A login retired on purpose comes back with the next shared prompt. Leave it unticked there, or say this is meant. 3. minor. \u00a74.9g *Turning it on*: \"what changed on either side meanwhile is asked about\". With no bases, an item absent here and present in the shared copy is *new from another machine*, so a prompt or page setting removed here while sharing was off comes back unasked. 4. minor. `docs/briefs/techlead-context.md` is not updated: it has nothing of \u00a74.9g, and its Settings bullet still says `settings.yml` is written only by `set_settings`, which `setup_use` and the taking now contradict. 5. minor. \u00a74.9g *Which layer* does not say that the layer is read only where an agent-cadence source checkout is in the home's roster (`layers.listing` with no repo, \u00a74.8). A person with a layer and no such checkout gets \"no agent-cadence to list the layers\" and no sharing; say so, or list under a pinned repo.",
+   "by": "ao-shiftlead-first-read-td-3503",
+   "to": "design",
+   "head": "cbe53ead13d577a6eb96cde95a96e72adec8ceb4",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T10:56:24Z",
+    "ended": "2026-12-25T10:59:25Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1145955,
+      "cache_write": 125709,
+      "input": 22,
+      "output": 13126,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7487
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 42625,
+      "cache_read": 3160829,
+      "cache_write": 297910,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9341
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T10:59:25Z"
   }
  ],
  "intent": null,
