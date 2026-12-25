@@ -2,22 +2,29 @@
  "id": "TD-3571",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3571",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3571",
  "pr": 6961,
- "entered_at": "2026-12-25T12:38:44Z",
+ "entered_at": "2026-12-25T12:41:27Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "822c1652b832f3f28b7322aabe07c28a9f9be5d7",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T12:38:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 822c1652. 5 findings, 1 blocking. 1. build-changing: a brief can stay `writing` with no way out, and then no new brief can be started. 4.5f \"The words\" reaches `partly` only after two fills END with a part unwritten. A director that is never filled (suspended or sat out, login at its weekly limit, or `director:` removed from org.yml after the press) ends no fill, so the state stays `writing`. \"The store and the calls\" makes `changed_start` start none while one is `gathering` or `writing`, and \"The page\" disables both asks. For days, or for good, the person cannot get a brief for any period, facts included, although with no director at the press they would get the facts. TD-4032 and TD-4033 have no test for it. Say what ends or replaces such a brief (for example: a new press replaces a `writing` one with no live fill, or it goes to `partly`/`facts` when the seat cannot be filled), and add it to TD-4033's Done when. 2. minor: 4.5f \"The page\" says /changed is reached by the Settings page's Director card, \"drawn whether or not `work` is on\", and shows a no-director page. The card is drawn only when org.yml defines `director:` (4.5a, Director card row), so with none, which the synopsis says is this home's state, the Queue heading is the only way in. The synopsis says it is linked on the Director card. 3. minor: per-repo marks leave cases open in 4.5f \"The period\". A repo unread for many briefs keeps a mark older than 30 days while the last brief is recent, and the 30-day cap is stated only for the last brief's age. A repo never yet read has no `to` to start from and is not \"added since\". With twenty briefs kept, a repo's last `to` can be removed with its brief. 4. minor: /changed is a new page with no entry in 4.5's list of screens (docs/design/4.5-ui.md is not touched). Also, \"The facts\" counts set-aside entries and features asked for, but \"The page\" and the 4.5a row name no place for them (the numbers line and the fold's \"finished, found and other changes\" omit both). 5. minor: the synopsis leaves out a choice the person would weigh: a brief of the last n days also moves the \"since the last one\" marks, so after \"last 1 day\" the next \"since\" brief skips what came before it.",
+   "by": "ao-shiftlead-first-read-td-3571",
+   "to": "design",
+   "head": "822c1652b832f3f28b7322aabe07c28a9f9be5d7",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3571",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T12:39:15Z",
+    "ended": "2026-12-25T12:41:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 494153,
+      "cache_write": 92874,
+      "input": 14,
+      "output": 10115,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5221
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:41:27Z"
   }
  ],
  "intent": null,
