@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3571",
+ "holder": null,
  "branch": "design-td-3571",
  "pr": 6961,
  "entered_at": "2026-12-25T21:52:12Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "3071d085999120826bb3054dd19ecb37defeb43f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "3071d085999120826bb3054dd19ecb37defeb43f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:52:12Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 3071d0859: ship, one minor finding, new beside the earlier reads'. (1) 4.5f The facts defines Other changes as every merged commit that closed no entry, so ledger bookkeeping is in it: of shiftlead's 554 first-parent commits in the last 7 days, 387 archived no entry and 297 of those touched only the ledger, the board, history or review records (82 are queue rank commits). The 4 KB newest-first writer's share and the fold's first thirty would be mostly these, crowding out real changes, and a repo with only such commits is never quiet. Say that a commit touching only those files is not an other change; TD-4032 needs the same line and a test.",
+   "by": "ao-shiftlead-fact-check-td-3571",
+   "to": "merge",
+   "head": "3071d085999120826bb3054dd19ecb37defeb43f",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3571",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:53:43Z",
+    "ended": "2026-12-25T21:55:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 396830,
+      "cache_write": 97902,
+      "input": 12,
+      "output": 5388,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4852
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:55:50Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3571": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "3071d085999120826bb3054dd19ecb37defeb43f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
