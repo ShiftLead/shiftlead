@@ -45,7 +45,7 @@ from typing import Any
 
 from sessionorc import gitinfo
 from sessionorc.models import Session
-from shiftlead import audit_globs, coverage, flow3, stage_audit
+from shiftlead import audit_globs, code_size, coverage, flow3, stage_audit
 from shiftlead.stage_acts import cannot_nudge
 from shiftlead.stage_audit import AuditAct, AuditReading
 from shiftlead.stage_make import CREATE_MOVED, MOVED, Made
@@ -88,7 +88,8 @@ class AuditReach:
     line (§4.9c *Coverage*, TD-3040); `close_fix(branch, why)` closes the pull request open from a run's fix branch,
     with a comment `why`, and deletes the branch (§4.9c *A fix pull request its run does not hand on*, TD-3039). Each
     left out reads nothing. The start is given `started_at=` too, the run record's start, which names the run's fix
-    branch."""
+    branch. `size(base, read_from, cfg)` reads the code's size (§4.9c *The home measures the code's size*, TD-3675) and
+    raises where it cannot; a start under `size:` is given `size=`, the figures or `{"unread": <why>}`."""
 
     start: Callable[..., str | None]
     claim: Callable[[str, str], str | None]
@@ -105,6 +106,7 @@ class AuditReach:
     measure: Callable[[str, str, Mapping[str, Any], Mapping[str, Any]], Any] | None = None
     other: Callable[[str, str, Mapping[str, Any], str], Any] | None = None
     close_fix: Callable[[str, str], Any] | None = None
+    size: Callable[[str, str | None, code_size.Config], Mapping[str, Any]] | None = None
     nudge: Nudge | None = None  # a line to a holder at rest (§4.9c act 4, TD-3459); None: none
 
 
@@ -414,6 +416,33 @@ def _write_filing(
     return out
 
 
+def _size(
+    run: Mapping[str, Any] | None,
+    base: str | None,
+    read_from: str | None,
+    cfg: code_size.Config,
+    r: AuditReach,
+    now: datetime,
+) -> tuple[dict[str, Any] | None, dict[str, Any] | None]:
+    """What a session about to start is told of the code's size, and what its record then keeps (None: as it stands).
+    `run` is the record of a run offered again, whose figures are told where they were read for the same `read_from`
+    and base; else they are read now, and a read that fails holds nothing up."""
+    kept = (run or {}).get("size")
+    if isinstance(kept, Mapping) and kept.get("base") == base and kept.get("read_from") == read_from:
+        return dict(kept), None
+    if r.size is None:
+        return None, None
+    if not base:
+        return {"unread": "the run has no base"}, None
+    try:
+        got = r.size(base, read_from, cfg)
+    except Exception as e:  # noqa: BLE001 — figures not read are the session's to be told, never its start's failure
+        log.warning("the code's size at %s could not be read: %s", base, e)
+        return {"unread": str(e) or type(e).__name__}, None
+    record = {**got, "base": base, "read_from": read_from, "day": now.date().isoformat()}
+    return record, record
+
+
 def _offer(
     store: StageStore,
     team: str,
@@ -425,6 +454,7 @@ def _offer(
     was: Mapping[str, Any] | None,
     freed: bool = False,
     prior: Mapping[str, Any] | None = None,
+    audit: Mapping[str, Any] | None = None,
 ) -> Made:
     """A start or an offer again: a session holds the run, with its claim, and the record says so. Called with the
     repo's lock let go (§4.9c act 5): once the session is created and claimed, the lock is taken again and the run is
@@ -447,6 +477,9 @@ def _offer(
         started_at = str(run.get("started_at") or "") or None  # an offer again keeps the run's start, and its branch
     came = CAME.get(act.case) if act.name == "offer-again" else None
     measured = (run or {}).get("coverage") if not fresh else None
+    told = sized = None
+    if (cfg := code_size.config_of(audit)) is not None:
+        told, sized = _size(run if act.name == "offer-again" else None, base, read_from, cfg, r, f.now)
     try:
         holder = r.start(
             team,
@@ -457,6 +490,7 @@ def _offer(
             read_from=read_from,
             started_at=started_at,
             **({"measured": measured} if measured else {}),
+            **({"size": told} if told else {}),
         )
     except NoRoom as e:  # held for room: nothing written (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
@@ -478,6 +512,8 @@ def _offer(
                 if fresh
                 else stage_audit.again(run, holder, act, read_from=read_from)
             )
+            if sized is not None:  # else the record keeps the last figures read
+                record["size"] = sized
             store.put_audit(team, key, record)
     except StateMoved:  # no refusal: the started session is ended and the run chosen again (§4.9c)
         return Made(False, MOVED, end=holder, moved=True)
@@ -599,7 +635,8 @@ def make(
         was = deepcopy(run)
     # the lock is let go while the session is created (§4.9c act 5)
     start = act.name == "start"
-    return _offer(store, team, key, None if start else run, act, f, reach, was, freed, prior=run if start else None)
+    prior = run if start else None
+    return _offer(store, team, key, None if start else run, act, f, reach, was, freed, prior=prior, audit=audit)
 
 
 def step(

@@ -35,6 +35,7 @@ from sessionorc import board, builtinstore, gitinfo, ledger, paths, reports, tea
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
+    code_size,
     coverage,
     flow3,
     stage_audit_measure,
@@ -1021,6 +1022,7 @@ def _audits(
         read_from: str | None = None,
         measured: Mapping[str, Any] | None = None,
         started_at: str | None = None,
+        size: Mapping[str, Any] | None = None,
     ) -> str | None:
         got_org = org()
         teamdef = got_org.teams.get(team) if got_org is not None else None
@@ -1042,6 +1044,7 @@ def _audits(
             read_from=read_from,
             measured=measured,
             started_at=started_at,
+            size=size,
             place=place,
             flow_dir=flow_dir,
         )
@@ -1075,6 +1078,7 @@ def _audits(
         measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
         other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
         close_fix=stage_audit_pass.close_fix(root),
+        size=code_size.reader(root),
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
