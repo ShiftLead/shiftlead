@@ -2,17 +2,18 @@
  "id": "TD-3472",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3472",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
- "entered_at": "2026-12-25T05:29:09Z",
+ "entered_at": "2026-12-25T05:33:29Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -623,6 +629,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T05:29:09Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #6847 at 75256fc6e. Ready: the restart text (\u00a74.9c 'What is written, and when', 'After a restart it is finished, not begun again') can be built as written and agrees with the measure and pass code as they are: the pid file a mutation tool leaves is one end_earlier's glob already finds, the 7 GB ask is the tool's 4 GB plus one suite's 3, and coverage's reports are in memory to hand on. \u00a74.4, \u00a74.5a's row, \u00a75, \u00a76, the history, TD-3918's Done when and the synopsis (40 lines) agree with it; precheck green at this head. Two minor findings, both for TD-3918. (1) Carried from the first read: where mutation.json cannot be read the session starts, and nothing says a tool left running is ended; its timeout went with the old thread, so it runs on in the measuring tree until this audit's next measure. The build can end every *.run.json in the audit's directory before reading the file. (2) Step 2 does not say whether a tool's started_at is written before or after the tool is started. Written after, a write that fails leaves a tool running that 'no further tool is run' does not end. The build writes it first, or ends the tool where the write fails.",
+   "by": "ao-shiftlead-second-read-td-3472",
+   "to": "fact-check",
+   "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:30:19Z",
+    "ended": "2026-12-25T05:33:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 699309,
+      "cache_write": 79612,
+      "input": 20,
+      "output": 7156,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7001
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:33:29Z"
   }
  ],
  "intent": null,
