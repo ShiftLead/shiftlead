@@ -2,18 +2,19 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2033",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T21:05:42Z",
+ "entered_at": "2026-12-25T21:10:51Z",
  "counts": {
   "design:work-pushed": 10,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -1048,6 +1054,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:05:42Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at ceb349da7 (precheck green). Ready: 6 minor findings, none blocking; the first three are the first read's, checked again and still open. (1) minor: when 'Do the shared work here' is refused is told three ways: \u00a74.4c 'On the pages' and TD-3960 add a home that stands aside or is held back, \u00a74.5a's 'Repo page: other homes' row and \u00a74.7's --shared-work-here name only 'no started team'. Take TD-3960's wording in all. (2) minor: TD-3958 has workorders.serviced read 'a started team of any listed home' with no limit to several homes, while \u00a74.5a's red PR row begins 'With several homes on the repo'. Today (workorders.py serviced) any record carrying a team, live or ended, services the repo, so built as TD-3958 says a home alone with its team wound down starts drawing red PR rows; say which is meant. (3) minor: the branch conflicts with main in docs/design/4.5a-controls.md since #6824 (TD-3501); the row names \u00a74.4c cites are all still on main, so it is a merge of text only. (4) minor: a home with no team cannot take the shared work from a home that is gone. \u00a74.4c 'A home that is gone' refuses Take over with 'start a team on <repo> here first' where this home lists none, and 'Do the shared work here' is disabled with no started team, so on a repo whose only team home is retired the gate sweep, the live tag and a one-for-all promote (refused: '<name> promotes <repo>: press it there') stay stopped on the machine that is left until a team is started there. Say so in the text, or let a take-over that moves no records go through. (5) minor: \u00a74.4c 'What each home reads of the rest is as today' says 'Two homes on one account see one usage', but 'One account on the code host' has just fixed 'account' as the code host's; usage is read from the agent tool's login, so by the section's own word the sentence is false. Say 'on one login of a tool'. (6) minor: TD-3956's Context, which the person reads with the question, says 'One machine, which you pick, does the chores'; the design and the synopsis have the first home with a team take them by itself, movable by a press. The synopsis is otherwise in shape (40 lines, five sections) and says nothing the design does not; every section title \u00a74.4c cites exists; LEASE_TTL, the 40 s write bound, the two-minute read and the functions the builds name are as the text says.",
+   "by": "ao-shiftlead-second-read-td-2033",
+   "to": "fact-check",
+   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:06:23Z",
+    "ended": "2026-12-25T21:10:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2072480,
+      "cache_write": 112452,
+      "input": 42,
+      "output": 13801,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7661
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:10:51Z"
   }
  ],
  "intent": null,
