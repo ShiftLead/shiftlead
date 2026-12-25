@@ -2,22 +2,29 @@
  "id": "TD-3912",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3912",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3912",
  "pr": 6913,
- "entered_at": "2026-12-25T07:49:01Z",
+ "entered_at": "2026-12-25T07:53:12Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "7952b633c5addfd6177824860d9552c172134901",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T07:49:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7952b633c (#6913). The design's two roads agree across \u00a74.4b, \u00a74.9c, \u00a74.4 and \u00a76. Fix these: 1 (blocking) docs/ledger/TD-3600.md, Done when: 'where that status or that merge failed it stays open' is wrong for the status. \u00a74.4 'The home's own change says so in the status' says a status that cannot be written stops nothing and the merge is still asked for (TD-3825's Done when too: a failing status call still merges); it stays open only if the merge fails, e.g. because the forge requires the status. A builder testing this sentence would hold the pull request on a failed status write. Say: where the merge failed (a refusal for want of the status among them) it stays open. 2 (blocking) docs/synopses/TD-3912.md lines 14-15: says that for an already-open one, including ShiftLead's own that failed to merge, it 'runs the real tests first'. Normally false: that one already carries ShiftLead's written mark, and \u00a74.4b takes it as it is with no precheck (the synopsis's own fourth bullet). Say that tests run only where the found one has no passing result, and that its own failed one usually has its mark and is merged on it. The unqualified 'one that the home finds open is prechecked instead' in \u00a74.4 and 'prechecks one it finds open' in docs/briefs/techlead-context.md want the same 'where its head has no status'. 3 (minor) docs/synopses/TD-3912.md line 27: rules out ShiftLead merging one 'in a repo it does not look after'. \u00a74.4b limits only the found road to served repos (step 1); the one the home writes itself is merged at once with no such condition. Narrow the synopsis to one it finds, or say in \u00a74.4b that the home writes none in an unserved repo.",
+   "by": "ao-shiftlead-first-read-td-3912",
+   "to": "design",
+   "head": "7952b633c5addfd6177824860d9552c172134901",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3912",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T07:51:10Z",
+    "ended": "2026-12-25T07:53:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 621062,
+      "cache_write": 100851,
+      "input": 16,
+      "output": 8599,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5515
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T07:53:12Z"
   }
  ],
  "intent": null,
