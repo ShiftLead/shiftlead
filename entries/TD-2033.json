@@ -2,17 +2,18 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T21:02:01Z",
+ "entered_at": "2026-12-25T21:05:42Z",
  "counts": {
   "design:work-pushed": 10,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a7cf867135622fae819666c837e4827dbfa4246c",
+   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -994,6 +995,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:02:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at ceb349da7. Ready: the ninth read's two findings are answered; 3 minor findings, none blocking. (1) minor: when 'Do the shared work here' is refused is told differently: \u00a74.4c 'On the pages' says no started team there or standing aside; TD-3960 says no started team or held back from the repo (the ten minutes' wait and a higher format too); \u00a74.5a's 'Repo page: other homes' row and \u00a74.7's --shared-work-here name only the started team. Take TD-3960's wording in all. (2) minor: TD-3958 has workorders.serviced read 'a started team of any listed home' with no limit to several homes, while \u00a74.5a's red PR row starts that sentence 'With several homes on the repo'. Today any record carrying a team, live or ended, services the repo, so built as TD-3958 says, a home alone with its team wound down would start drawing red PR rows; say which is meant. (3) minor: the branch no longer merges cleanly: docs/design/4.5a-controls.md conflicts with main since #6824 (TD-3501), so main has to be merged in again before it can land.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "second-read",
+   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:02:46Z",
+    "ended": "2026-12-25T21:05:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1033521,
+      "cache_write": 116663,
+      "input": 22,
+      "output": 11391,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6839
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 258,
+      "output": 171527,
+      "cache_read": 14214951,
+      "cache_write": 1222695,
+      "turns": 129,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.0281
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:05:42Z"
   }
  ],
  "intent": null,
