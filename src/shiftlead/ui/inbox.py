@@ -4883,7 +4883,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 # a moved repo's (§4.4b): the line of an item put off, what was answered on one that came back, and
                 # whether a step is a look, whose *Works* is its Done
                 "put_off": off,
-                "answer_line": ledger_mod.answer_line(need),
+                "answer_line": ledger_mod.answer_line(need, now.astimezone(UTC).date()),
                 "look": need.get("kind") == "step" and bool(answers),
                 "step": need.get("kind") == "step",  # draws **Done** wherever its row is (§4.5a)
                 "default": answers[d] if ok and not heads[d] else "",

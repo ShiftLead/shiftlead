@@ -2056,7 +2056,7 @@ def reading(
             # an answer nobody holds yet reads so; a holder's or an open PR's word says more
             if moved and not needs and st == "ready" and (e.get("need") or {}).get("state") == "answered":
                 st = "your answer waits for a session"
-            said = ledger_mod.answer_line(e.get("need")) if moved and needs else ""
+            said = ledger_mod.answer_line(e.get("need"), now.astimezone(UTC).date()) if moved and needs else ""
             # the need rows' `with_you` mark is the person's own session on a row that waits on them (TD-1281); on
             # any other row it holds, its record is the holder alone and the row carries no mark (TD-1567)
             mine = hold if needs else None

@@ -12,7 +12,7 @@ from markupsafe import Markup
 from test_queue import NOW, _cards, _entry, _repo
 
 from sessionorc import ledger, settle
-from shiftlead import teamrun
+from shiftlead import cardtext, teamrun
 from shiftlead.ui import ticket
 from shiftlead.ui.app import ledger_for_you, templates
 from shiftlead.ui.common import short_date
@@ -112,7 +112,8 @@ def test_each_state_of_the_record_counts_and_draws_as_the_table_says(tmp_path):
     assert rows["ledger:m:TD-001"]["kind"] == "ledger · your decision"
     assert rows["ledger:m:TD-001"]["answers"] == ["Go", "Hold: <note>"]
     assert rows["ledger:m:TD-001"]["default"] == "Go" and rows["ledger:m:TD-001"]["ask"] == "Do it?"
-    assert rows["ledger:m:TD-005"]["answer_line"] == "you answered “Hold: not this week”, and nobody has acted on it"
+    said = "you answered “Hold: not this week” 3 days ago, and nobody has acted on it"
+    assert rows["ledger:m:TD-005"]["answer_line"] == said
     assert ledger_for_you({root: r}, [], {}, now=NOW)["n"] == 4, "the one put off is counted nowhere"
 
     v = _view({root: r})
@@ -121,7 +122,7 @@ def test_each_state_of_the_record_counts_and_draws_as_the_table_says(tmp_path):
     assert sorted(items) == ["m#TD-001", "m#TD-002", "m#TD-005", "m#TD-006"], "one item each"
     assert sum(c["wants"]["n"]["decide"] + c["wants"]["n"]["do"] for _g, c in cards.values()) == 4
     html = "".join(str(CARD(c)) for _g, c in cards.values())
-    assert "You answered “Hold: not this week”, and nobody has acted on it." in html
+    assert "You answered “Hold: not this week” 3 days ago, and nobody has acted on it." in html
     state = cards["m#TD-004"][1]["top"]["state"]
     assert state == "your answer waits for a session"
 
@@ -215,16 +216,17 @@ def test_an_answer_that_came_back_and_was_put_off_still_says_what_was_answered(t
     root, r = _moved(tmp_path, _q(1, "q", body=_ask(log=log), **{"Asks_again": _day(-9)}))
     assert _by_id(r)["TD-001"]["need"]["state"] == "waiting"
     row = _rows({root: r})["ledger:m:TD-001"]
-    assert row["answer_line"] == "you answered “Hold: not this week”"
+    assert row["answer_line"] == "you answered “Hold: not this week” 5 days ago"
     html = str(CARD(_cards_of(_view({root: r}))["m#TD-001"][1]))
-    said, later = html.index("You answered “Hold: not this week”."), html.index("You said not yet, asks again")
+    said = html.index("You answered “Hold: not this week” 5 days ago.")
+    later = html.index("You said not yet, asks again")
     assert said < later and "nobody has acted" not in html
     lf = ledger_for_you({root: r}, [], {}, now=NOW)
     assert lf["n"] == 0, "the one put off is counted nowhere"
     inbox = split_later(lf, [], {}, entries=lf["entries"])[0]  # as the Inbox builds its list, no card holding it
     page = str(templates.get_template("ledger_for_you.html").render(lf=inbox, origin=""))
     assert 'data-ref="TD-001"' in page, "it stays in its place though nothing counts"
-    assert "Hold: not this week”." in page and "waits on you, with no date" not in page
+    assert "Hold: not this week” 5 days ago." in page and "waits on you, with no date" not in page
     assert settle.wait_refusal(_by_id(r)["TD-001"]) is None, "an answer stands: a session may take it"
 
 
@@ -281,3 +283,24 @@ def test_a_repo_that_has_not_moved_reads_as_it_did_beside_one_that_has(tmp_path)
     html = lambda repos: str(templates.get_template("ledger_for_you.html").render(lf={"n": 1, "groups": [  # noqa: E731
         g for g in ledger_for_you(repos, [], {}, now=NOW)["groups"] if g["repo"] == "o"]}, origin=""))  # fmt: skip
     assert html({oroot: o}) == html({oroot: o, mroot: m})
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("day", "age"), [("2026-03-10", " today"), ("2026-03-09", " yesterday"), ("2026-03-06", " 4 days ago"), ("x", "")]
+)
+def test_an_answer_that_came_back_says_its_age(day, age):
+    need = {"state": "returned", "answered": {"words": "Go", "date": day, "delegate": "director"}}
+    got = ledger.answer_line(need, date(2026, 3, 10))
+    assert got == f"director answered “Go” for you{age}, and nobody has acted on it"
+
+
+@pytest.mark.unit
+def test_ao_card_says_what_was_answered_and_that_it_was_put_off(tmp_path):
+    kept = f'- {_day(1)}: kept waiting: decision (paul) — by paul; answer "Not yet"; asks again {_day(-9)}'
+    log = f"{_answered(5)}\n{kept}"
+    root, r = _moved(tmp_path, _q(1, "q", body=_ask(log=log), **{"Asks_again": _day(-9)}))
+    row = _rows({root: r})["ledger:m:TD-001"]
+    lines = cardtext._card_item_lines({"item": "m#TD-001", "row": row}, True)
+    said = lines.index("    You answered “Hold: not this week” 5 days ago.")
+    assert lines[said + 1] == f"    You said not yet, asks again {_day(-9)}."

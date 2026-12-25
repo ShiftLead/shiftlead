@@ -387,10 +387,20 @@ def person_need(entry: Mapping[str, Any]) -> str | None:
     return None if put_off(entry) else item_kind(entry)
 
 
-def answer_line(need: Mapping[str, Any] | None) -> str:
-    """What a moved item says above its controls of an answer that came back (§4.4b): *you answered "<words>", and
-    nobody has acted on it*, a delegate's *<delegate> answered "<words>" for you…*, and put off since, the answer
-    alone, since it still stands (*Not yet*); else ''."""
+def _answer_age(day: str, today: date) -> str:
+    """An answer's age in days, from the date its Log line carries to `today`, both UTC: *today*, *yesterday*, *5 days
+    ago*; '' for a date on no day of the calendar, which has no age."""
+    try:
+        n = (today - date.fromisoformat(day)).days
+    except ValueError:
+        return ""
+    return "today" if n <= 0 else "yesterday" if n == 1 else f"{n} days ago"
+
+
+def answer_line(need: Mapping[str, Any] | None, today: date | None = None) -> str:
+    """What a moved item says above its controls of an answer that came back (§4.4b): *you answered "<words>" <age>,
+    and nobody has acted on it*, a delegate's *<delegate> answered "<words>" for you <age>…*, and put off since, the
+    answer and its age alone, since it still stands (*Not yet*); else ''. `today` is the reader's UTC day."""
     state = (need or {}).get("state")
     got = (need or {}).get("answered")
     if state not in ("returned", "waiting") or not isinstance(got, Mapping):
@@ -398,6 +408,8 @@ def answer_line(need: Mapping[str, Any] | None) -> str:
     words = str(got.get("words") or "")
     who = str(got.get("delegate") or "").strip()
     said = f"{who} answered “{words}” for you" if who else f"you answered “{words}”"
+    if age := _answer_age(str(got.get("date") or ""), today or datetime.now(UTC).date()):
+        said = f"{said} {age}"
     return f"{said}, and nobody has acted on it" if state == "returned" else said
 
 
