@@ -2,19 +2,19 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3470",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T02:11:54Z",
+ "entered_at": "2026-12-25T02:22:51Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 2,
   "second-read:ship": 2,
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -32,7 +32,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "475fc059c458b68b7c418e512e27e87449ac82f9",
+   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -773,6 +773,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T02:11:54Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of #6814 at 849e8c83. 1. build-changing: design \u00a76 (Today's errors are recorded and a new one fails) says 'code that moves within a file keeps its record'. It does not always. basedpyright 1.40.2 matches a file's recorded errors in order, so moving untouched code past other recorded errors makes one new. Tried on src at a2e2c744a with the design's config: record written (4,008 errors); the function edit_members in src/shiftlead/org.py moved above pool_member_name, nothing else changed; 'basedpyright --baselinefile <copy> --baselinemode=auto --threads 4' exits 1 with 1 new error (org.py:236, reportArgumentType) and leaves the copy unchanged, so types-shrink cannot help. --writebaseline then gives the same counts (4,008; org.py 19). A two-function file does the same. The design allows types-record only for code moved to another file, so a builder who reorders or extracts within a file (TD-3449's complexity cuts, TD-3711) meets a failing check with no allowed cure. Cure: correct the sentence, and allow types-record for a move within a file too, with no rule's count higher; say the same in the conflict rule, TD-3892 (the script's cure message and the reviewer.md line) and the synopsis ('the record may grow only where code moves to another file'). Also reproduced and correct: the as-it-stands row under the design's settings (4,008 errors, 724 about None, 510 reportOptional, 7 unreachable). The minors of the second read stand at this same head and are not counted again here.",
+   "by": "ao-shiftlead-fact-check-td-3470",
+   "to": "design",
+   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T02:12:49Z",
+    "ended": "2026-12-25T02:22:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 726314,
+      "cache_write": 90885,
+      "input": 18,
+      "output": 7964,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5158
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 12408,
+      "cache_read": 1579872,
+      "cache_write": 87587,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6325
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:22:51Z"
   }
  ],
  "intent": null,
