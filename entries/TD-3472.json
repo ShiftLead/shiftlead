@@ -2,17 +2,17 @@
  "id": "TD-3472",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3472",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
- "entered_at": "2026-12-25T00:36:08Z",
+ "entered_at": "2026-12-25T00:41:10Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3870464edf04c9c8c8aa7ac074558d687f76e0b3",
+   "head": "88124a8e83c352f0837396ce338ef46f4c75ee40",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T00:36:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #6847 at 88124a8e83c352f0837396ce338ef46f4c75ee40: 7 findings, 1 to fix before it ships. 1 (blocking). Continuation lines of a multi-line statement are never tried, and coverage does not list them as uncovered either. \u00a74.9c \"What is tried\" takes \"the changed lines ... its reports list as hit\" and says a changed line no test runs is coverage's finding already. coverage.py lists only a statement's first line: run on a small module, a 5-line `return dict(x=a and b, y=a < b)` listed only the `return` line, not the lines holding `and` or `<`. A changed continuation line is therefore neither asked for nor uncovered, and a change the tool makes there is dropped as a stray (`coverage.py` cobertura/lcov and `measured` keep reported lines only). Over main's last 80 merges, changed lines in src/**/*.py: 1,819 code lines are listed and 309 are not (about 1 in 7; punctuation-only lines and docstrings left out). Say in \u00a74.9c how a listed line's statement span is taken (a hit first line stands for the statement's lines, as the home can or as the tool can), or that these lines are left out on purpose, and carry it into TD-3918's and TD-3919's Done when. 2 (minor). TD-3918 picks \"the files and lines from coverage's result\", but coverage.json holds only `uncovered`, never the hit lines: `_measure` parses the reports and keeps none of them (stage_audit_measure.py `_measure`, coverage.py `measured`). The entry should say the hit lines must be kept. 3 (minor). \u00a74.9c \"names no other: the rest are counted (`unasked`)\" reads as a count of files; \u00a74.4 and TD-3918 say `unasked` is lines. Files no tool takes are \"left out and counted\", and \u00a74.4's `mutation` has no count for them. 4 (minor). \"A tool that ends well with no change tried in any file it was asked for has failed\": changed module-level lines (imports, constants, dataclass defaults) are hit lines, and a tool such as mutmut changes only function bodies. A range of only those makes a healthy tool \"fail\", and twice in a row it is filed as broken. 5 (minor). The synopsis's \"What it assumes\" leaves out that the biggest modules can be tried at all inside their share of the time: only written sizes were measured, no tests were run on them (TD-3472 Log, 2026-12-25). 6 (minor). \u00a74.9c \"This repo's tool\" holds a dated measurement (\"Over main's 80 merges up to 2026-12-24, 50 drawn changes made ...\"); AGENTS.md puts dated facts in docs/history/TD-3472.md, which already has it. 7 (minor). TD-3919 adds `mutation:` to .shiftlead.yml and is blocked on TD-3918's merge alone. A live copy not yet promoted refuses the key (\"may not be set\"), so the team runs its last good flow and the person is told. The entry should wait for TD-3918 to be live.",
+   "by": "ao-shiftlead-first-read-td-3472",
+   "to": "design",
+   "head": "88124a8e83c352f0837396ce338ef46f4c75ee40",
+   "findings": {
+    "all": 7,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T00:36:53Z",
+    "ended": "2026-12-25T00:41:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 879124,
+      "cache_write": 114836,
+      "input": 22,
+      "output": 10417,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6515
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 16198,
+      "cache_read": 1017884,
+      "cache_write": 117578,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7341
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T00:41:10Z"
   }
  ],
  "intent": null,
