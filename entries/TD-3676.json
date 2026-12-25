@@ -2,22 +2,29 @@
  "id": "TD-3676",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3676",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3676",
  "pr": 6969,
- "entered_at": "2026-12-25T15:12:10Z",
+ "entered_at": "2026-12-25T15:22:27Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "567ffb74d3a867dee8e5d694f265eb9cb06eefbc",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T15:12:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 567ffb74d. The size line does what the entry and design \u00a74.5 screen 11 say; no finding blocks. Three findings, all minor. 1. minor: where origin cannot be read, no tip is held, so each Repo page load and each re-read asks again and waits up to 2 s (src/shiftlead/ui/app.py, SIZE_READ_WAIT; stagerecord._held_tip). \u00a74.5 \"The budget\" still says a first byte under 500 ms for this page and names no exception. In ordinary running the home's one-minute pass keeps the tip held, so the read is quick. 2. minor: no test holds the page's 2 s bound or a refused repo_size call. I tried both by hand: a 9 s read and a 502 each gave a 200 page reading \"could not look\". 3. minor: no test holds the swap of the line on the page's re-read (AO.repo's reread, app.js); only the live redraw's carry and the server's part=1 are tested. The UI check reports the swap read by eye. Not a finding: main moved (TD-3634) and the pull request now conflicts in one file, src/shiftlead/ui/static/app.css.",
+   "by": "ao-shiftlead-review-td-3676",
+   "to": "protected-read",
+   "head": "567ffb74d3a867dee8e5d694f265eb9cb06eefbc",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3676",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T15:13:05Z",
+    "ended": "2026-12-25T15:22:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1116440,
+      "cache_write": 134392,
+      "input": 22,
+      "output": 10952,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5176
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T15:22:27Z"
   }
  ],
  "intent": null,
