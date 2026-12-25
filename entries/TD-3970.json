@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3970",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3970",
+ "pr": 6948,
  "entered_at": "2026-12-25T10:56:54Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "No build has ended design-needs-changing since #6887 merged, in any of the five design-wise repos; TD-3970 waits until 2027-01-01.",
+   "by": "ao-shiftlead-build-td-3970",
+   "to": "merge",
+   "head": "98a9cbbf54866dfebcaf2c7146f9efbada7dd5a1",
+   "run": {
+    "session": "ao-shiftlead-build-td-3970",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T10:56:53Z",
+    "ended": "2026-12-25T11:06:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3144688,
+      "cache_write": 171100,
+      "input": 90,
+      "output": 19747,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1965
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T11:06:40Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3970": {}
  },
- "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+ "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
+ "check_waits": 6948,
+ "merging": {
+  "head": "98a9cbbf54866dfebcaf2c7146f9efbada7dd5a1",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
