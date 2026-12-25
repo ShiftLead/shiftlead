@@ -5745,6 +5745,10 @@ def _warn_message_ids(*texts: str | None) -> None:
         print(f"the person cannot open {found}: say what the message was", file=sys.stderr)
 
 
+#: The words that may stand between a repo's name and the reference it names.
+_BETWEEN = "(?: (?:entry|PR|pull request|MR|merge request))?"
+
+
 def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
     """One line for each bare reference in `texts`, a text of `repo`, that looks to be another repo's (design §4.10
     *`ao msg` says where a bare reference looks to be another repo's*, TD-3998): the words before it name one, or it
@@ -5767,7 +5771,7 @@ def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
             (
                 r
                 for n, r in names.items()
-                if r != own and re.search(rf"(?<![\w-]){re.escape(n)}(?:['’]s)? $", before, re.I)
+                if r != own and re.search(rf"(?<![\w-]){re.escape(n)}(?:['’]s)?{_BETWEEN} $", before, re.I)
             ),
             None,
         )

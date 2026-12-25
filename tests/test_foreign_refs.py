@@ -53,6 +53,13 @@ def test_words_naming_another_repo_are_read(two_repos):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("between", ["PR", "pull request", "MR", "merge request", "entry"])
+def test_a_word_for_the_thing_between_the_name_and_the_number_hides_nothing(two_repos, between):
+    got = cli.foreign_refs("own", [f"other's {between} #12"])
+    assert got == ["#12 reads as own's: write other#12"]
+
+
+@pytest.mark.unit
 def test_what_is_qualified_quoted_or_unjudged_is_left(two_repos):
     text = "other#TD-701, `TD-701`, a bare #12 and own TD-1\n```\nTD-701\n```"
     assert cli.foreign_refs("own", [text]) == []

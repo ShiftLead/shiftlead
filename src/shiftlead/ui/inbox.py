@@ -4059,7 +4059,8 @@ def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> l
 
 def row_repo(e: Mapping[str, Any]) -> str:
     """The one repo a row's bare references are of (§4.5 screen 6 *Find*, *A row's refs*): a mail row's `text_repo`, a
-    board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none."""
+    board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none. A passer's words on a passed-up
+    question are the exception, read by the passer's (§4.10 *A passer's question is read by the passer's repo*)."""
     key = {None: "text_repo", "": "text_repo", "board": "repo_name", "ledger": "name"}.get(e.get("row"), "repo")
     return _s(e.get(key))
 
