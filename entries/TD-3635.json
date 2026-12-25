@@ -2,17 +2,17 @@
  "id": "TD-3635",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3635",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3635",
  "pr": 6964,
- "entered_at": "2026-12-25T14:38:02Z",
+ "entered_at": "2026-12-25T14:42:37Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c934cf1947069a420456adae9dfc4c1cd5a61c2d",
+   "head": "dbb59b44e9b417d02191f44ba4b634aeb56ccc80",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T14:38:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dbb59b44e. The new tests (test_intake, test_person_only, test_slow_home) pass here. Findings 1, 3 and 4 were each reproduced with a probe test against this head. 1. build-changing: a Team picked at the Add follows the part to another repo, so Fix it can never hand it over. `_intake_hand` (src/sessionorc/agent_intake.py) sends `note[\"team\"]` whatever `p[\"place\"]` now is, and `_intake_fix` / `_intake_answer` leave it set when the place changes. Probe: `intake_add place=shop team=alpha` (shop has no techlead yet, so the part waits), then `intake_act fix place=catalog`, whose techlead is on team `cat`. It answers sent false, \"alpha has no seat record on catalog: the teams with one are cat\", and every later `approve` is refused the same way. Design \u00a74.9f says naming a place sends the part there. The team belongs to the repo it was picked for: use it only while the part's place is the note's `place`, with a test. 2. build-changing: docs/design/4.9f-adding-entries.md, *The hand-off*, still says \"Since the cut-over `entry_add` refuses such a call (*name one with --team*), against \u00a74.9 *Where there is no seat*\". This pull request makes that false (`_question_seat` with entry=True now calls `_first_entry_seat`) and corrected the same statement in \u00a74.10 only. Say what is true now; the dated fact is already in docs/history/TD-3635.md. 3. minor: a create on a node that names `intake_part` is not refused beside `start_at` or `held`, as the home's create is (\"an entry's session is started now\"). `_create_on_node_for_part` (agent_serve.py) pops `intake_part` before routing and does not make that check. Probe: `create host=far start_at=2027-01-01 intake_part=<id>` is routed and the call succeeds, after which the code marks the part `session` though nothing has started. 4. minor: on a `rereading` part, Fix it takes an owner alone and sends the part. \u00a74.9f *Entries to review* gives such a part \"Fix it with a place alone\"; `_intake_fix` refuses only added words there. Probe: fix with words, then fix with owner=you, hands over the original words, and what the person had just added is not in the ask.",
+   "by": "ao-shiftlead-review-td-3635",
+   "to": "build",
+   "head": "dbb59b44e9b417d02191f44ba4b634aeb56ccc80",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3635",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T14:38:59Z",
+    "ended": "2026-12-25T14:42:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 453412,
+      "cache_write": 131909,
+      "input": 12,
+      "output": 7474,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2955
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 16453,
+      "cache_read": 1207005,
+      "cache_write": 149567,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7671
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T14:42:37Z"
   }
  ],
  "intent": null,
