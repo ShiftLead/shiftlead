@@ -265,7 +265,7 @@ def test_the_files_read_is_the_paginated_list_with_renamed_files_old_names(tmp_p
 
     monkeypatch.setattr(reports.subprocess, "run", run)
     assert reports.pr_files(tmp_path, 4, 5.0) == ["docs/ledger/TD-1.md", "notes/td1.md"]
-    assert seen[0][4:] == ["--jq", ".[] | .filename, (.previous_filename // empty)"]
+    assert seen[0][4:] == ["--jq", '.[] | "", .filename, (.previous_filename // empty)']
 
 
 # ── asked and unasked ────────────────────────────────────────────────────────────────────────────
