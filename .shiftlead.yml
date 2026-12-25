@@ -92,9 +92,17 @@ flows:
           waive-max: 20
       # Counts the merges that change the code (§4.9c *An audit reads the code for defects and for its own health*); the
       # tests and the documents are the other two audits'. What only this repo knows of the code is in the code audit's
-      # part of docs/briefs/auditor.md.
+      # part of docs/briefs/auditor.md, its size commands among it. The home counts the code's size before its session
+      # starts (*The home measures the code's size before an audit that asks for it*), the vendored files left out.
       code-audit:
         touching: [src/**]
+        size:
+          source:
+            - src/**
+            - "!src/shiftlead/ui/static/vendor/**"
+            - "!src/sessionorc/ledgerboard/**"
+            - "!src/sessionorc/agent_cadence.py"
+          tests: [tests/**]
 
 # The repo's part of each role's brief (design §4.8 `{repo}`, §4.9d *Where a switched team's repo rules are named*):
 # a session's *This repo's rules*, by the role it runs in. The designer's reaches a design stage's session and a

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from shiftlead import audit_globs, cli, flow3
+from shiftlead import audit_globs, cli, code_size, flow3
 from shiftlead import coverage as cov
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +37,11 @@ def test_the_builtin_as_this_repo_sets_it_passes_ao_flow_check(capsys):
 
 def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
     got, copy = as_set(), yaml.safe_load(FILE.read_text(encoding="utf-8"))
-    sets = {"docs-audit": ["touching", "fixes"], "tests-audit": ["touching", "coverage"], "code-audit": ["touching"]}
+    sets = {
+        "docs-audit": ["touching", "fixes"],
+        "tests-audit": ["touching", "coverage"],
+        "code-audit": ["touching", "size"],
+    }
     assert got.pop(flow3.REPO_SET) == sets
     # the copy takes no new audit, being removed (TD-3180)
     got["audits"] = [a for a in got["audits"] if a["name"] != "Code audit"]
@@ -133,6 +137,10 @@ def test_the_builtin_carries_the_code_audit_after_the_tests_audit_and_passes_ao_
         "touching": EXCLUDED,
         "batch": {"by": "cause", "max": 5},
         "brief": "code",
+        "size": {
+            "source": ["!docs/**", "!**/vendor/**", "!**/node_modules/**"],
+            "tests": ["**/tests/**", "**/test_*", "**/*.test.*"],
+        },
     }
     assert cli.main(["flow", "check", BUILTIN]) == 0
     assert capsys.readouterr().out.rstrip().endswith("OK")
@@ -150,3 +158,23 @@ def test_a_repo_turns_the_code_audit_off(tmp_path, capsys):
     pin.parent.mkdir()
     pin.write_text((ROOT / "docs" / "cadence.toml").read_text(encoding="utf-8"))
     assert cli.main(["flow", "check", BUILTIN, "--repo", str(tmp_path)]) == 0, capsys.readouterr().out
+
+
+def test_the_code_audit_counts_this_repos_size_without_its_vendored_files():
+    """TD-3677: what the auditor's file names as vendored is not counted."""
+    c = code_size.config_of(audits()["Code audit"])
+    assert c is not None
+    assert code_size.kind_of("src/shiftlead/cli.py", c) == "source"
+    assert code_size.kind_of("tests/test_cli.py", c) == "tests"
+    for vendored in (
+        "src/shiftlead/ui/static/vendor/xterm.js",
+        "src/sessionorc/ledgerboard/ledger.py",
+        "src/sessionorc/agent_cadence.py",
+        "docs/mockups/gen.py",
+    ):
+        assert code_size.kind_of(vendored, c) is None, vendored
+
+
+def test_vulture_is_in_the_dev_group():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert any(d.startswith("vulture") for d in project["dependency-groups"]["dev"])

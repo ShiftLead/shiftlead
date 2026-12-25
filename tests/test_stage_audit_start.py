@@ -202,3 +202,14 @@ def test_the_code_audits_run_in_this_repo_has_the_brief_and_a_range_narrowed_to_
     p = made(world, "Code audit", doc=as_set(), base="c" * 40, read_from="b" * 40).launch.prompt
     assert code_brief() in p and "every 40 merged-pull-requests" in p
     assert f"`git log --first-parent --oneline {'b' * 40}..{'c' * 40} -- ':(glob)src/**'`" in p
+
+
+def test_the_code_audits_prompt_has_the_figures_part_in_the_builtin_and_in_this_repo(world):
+    """TD-3677: `size:` is on the *Code audit*, so its run is told the figures and what to do with them; an audit
+    without it is told nothing of size."""
+    size = {"unread": "the read passed its bound of 60 s"}
+    for doc in (wise(), as_set()):
+        p = made(world, "Code audit", doc=doc, base="c" * 40, size=size).launch.prompt
+        assert "The size figures could not be read: the read passed its bound of 60 s" in p
+        assert "What to do with the size figures" in p
+        assert "What to do with the size figures" not in made(world, "Docs audit", doc=doc, base="c" * 40).launch.prompt
