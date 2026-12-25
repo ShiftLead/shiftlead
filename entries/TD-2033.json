@@ -2,21 +2,21 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-2033",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T17:59:50Z",
+ "entered_at": "2026-12-25T20:09:34Z",
  "counts": {
-  "design:work-pushed": 8
+  "design:work-pushed": 9
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix and read again \u2014 A designer session fixes the gap and the small omission, then this first read runs again with its count started over.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "ced3346d13daeebe288dd144f7bc979afd7bb361",
@@ -842,6 +842,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-25T17:59:50Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-2033",
+   "to": "first-read",
+   "head": "a7cf867135622fae819666c837e4827dbfa4246c",
+   "run": {
+    "session": "ao-shiftlead-design-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T19:53:39Z",
+    "ended": "2026-12-25T20:09:34Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2572519,
+      "cache_write": 162615,
+      "input": 40,
+      "output": 25089,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3174
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 394,
+      "output": 239338,
+      "cache_read": 28158778,
+      "cache_write": 1453101,
+      "turns": 182,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 22.0449
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T20:09:34Z"
   }
  ],
  "intent": null,
