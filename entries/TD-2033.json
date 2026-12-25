@@ -2,20 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-25T21:56:06Z",
+ "entered_at": "2026-12-25T21:59:55Z",
  "counts": {
   "design:work-pushed": 12,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "1bdf618cb1ccb2d7b0f8b523493ded7dacb27b4e",
+   "head": "c4b22e308b73a83d9bea088f8e40974cc676544a",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -1302,6 +1302,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T21:56:06Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at c4b22e308. The last fix (every live session's hold is told to the other home) holds against the design and the code I checked. Two findings. 1. build-changing (a false statement): docs/synopses/TD-2033.md says what a session on one machine is working on, \"a pull request not yet handed in among it\", is left alone on the other \"for up to twelve hours\". The design (\u00a74.4c, A claim no team made) counts a home's branches for twelve hours from its file's `seen`, which a running home rewrites hourly, so a live session's branch and its pull request are left alone for as long as the session lives; an entry under a stage record never lapses. Twelve hours holds for a claim from its time, and for branches only after the machine goes quiet. The person reads this page to approve the design. Fix: say it is left alone while that session is live, and for up to twelve hours after its machine goes quiet (a claim: twelve hours from when it was made). The builds are right. 2. minor: TD-3959's title and Why still speak only of a session the person starts (\"An entry a person's session holds on one home looks free to another home\"), while its Fix and Done when now cover every live session, a stage's, a job's and an audit's among them.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "c4b22e308b73a83d9bea088f8e40974cc676544a",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T21:57:41Z",
+    "ended": "2026-12-25T21:59:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1130820,
+      "cache_write": 105133,
+      "input": 26,
+      "output": 11760,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6512
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 328,
+      "output": 207089,
+      "cache_read": 17996888,
+      "cache_write": 1486762,
+      "turns": 164,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.8183
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T21:59:55Z"
   }
  ],
  "intent": null,
