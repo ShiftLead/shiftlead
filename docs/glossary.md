@@ -63,7 +63,8 @@ not mix:
   permission prompt the director's or the **prompts seat**'s — a built-in seat, one per repo, written only
   where the org has no director. A **job** is what the two built-in seats *board answers* and *pull requests
   nobody holds* run: one decided board item or one pull request, with a record and a holder as an entry in a
-  stage has.
+  stage has. A **carry** job (design §4.9c; *designed, not built*, TD-3979) brings over the entries and board items a
+  closed pull request had filed, once the person's answer archived its entry.
 - **techlead** — the technical go-between of TD-075: a session that answers technical
   questions for a team's workers before they reach a person. Shown as *Tech Lead*. A team's
   optional `techlead:` seat; started per batch of questions, holds no grant (design §4.9b). —
