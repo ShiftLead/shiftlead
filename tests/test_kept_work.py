@@ -8,6 +8,7 @@ import json
 import os
 import secrets
 import shutil
+import stat
 import subprocess
 import tarfile
 import time
@@ -621,6 +622,80 @@ def test_a_record_live_again_keeps_it(root, home, monkeypatch):
     monkeypatch.setattr(keptwork, "_read_back", resume)
     assert run(root, home, live=lambda _p: state["live"]) == [(str(d), "live record")]
     _whole(d, home)
+
+
+@pytest.mark.parametrize("how", ["clone", "whole"])
+def test_a_file_with_no_read_permission_is_saved_with_its_mode_and_the_directory_goes(how, root, home, tmp_path):
+    d = made(root, home)
+    r = repo(d / "r")
+    commit(r, "tracked", "committed\n")
+    (r / "tracked").write_text("edited\n")
+    (r / "untracked").write_text("new\n")
+    if how == "whole":
+        (r / ".git" / "HEAD").write_text("not a ref\n")
+    for name in ("tracked", "untracked"):
+        os.chmod(r / name, 0)
+    age(d)
+    assert run(root, home) == [] and not d.exists()
+    [file] = saved(home)
+    with tarfile.open(file) as tar:
+        meta = json.load(tar.extractfile("work.json"))
+        assert bool(meta["stores"][0].get("whole")) == (how == "whole")
+        for name, text in (("tracked", b"edited\n"), ("untracked", b"new\n")):
+            member = tar.getmember(f"1/files/{name}")
+            assert member.mode == 0 and tar.extractfile(member).read() == text
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_file_s_mode_is_put_back_after_its_open(fails, root, home, monkeypatch):
+    d = _dirty(root, home)
+    at = d / "repo" / "locked"
+    at.write_text("x")
+    os.chmod(at, 0o020)
+    age(d)
+    real_open = os.open
+    if fails:  # the second open, after the mode is given, fails too
+
+        def refused(path, *a, **k):
+            if Path(path) == at:
+                raise PermissionError(13, "Permission denied")
+            return real_open(path, *a, **k)
+
+        monkeypatch.setattr(os, "open", refused)
+    seen: list[int] = []
+    real_unchanged = keptwork.unchanged
+
+    def look(*a):
+        seen.append(stat.S_IMODE(at.stat().st_mode))
+        return real_unchanged(*a)
+
+    monkeypatch.setattr(keptwork, "unchanged", look)
+    got = run(root, home)
+    if fails:
+        assert got == [(str(d), keptwork.FAILED)] and stat.S_IMODE(at.stat().st_mode) == 0o020
+    else:
+        assert got == [] and seen == [0o020]
+
+
+def test_an_unreadable_file_of_another_uid_still_fails_the_save(root, home, monkeypatch):
+    d = _dirty(root, home)
+    at = d / "repo" / "locked"
+    at.write_text("x")
+    os.chmod(at, 0)
+    age(d)
+    uid = os.getuid()
+    real = keptwork._open
+
+    def as_another(path, st):
+        monkeypatch.setattr(os, "getuid", lambda: uid + 1)
+        try:
+            return real(path, st)
+        finally:
+            monkeypatch.setattr(os, "getuid", lambda: uid)
+
+    monkeypatch.setattr(keptwork, "_open", as_another)
+    assert run(root, home) == [(str(d), keptwork.FAILED)]
+    assert d.exists() and stat.S_IMODE(at.stat().st_mode) == 0
 
 
 @pytest.mark.parametrize("how", ["no-room", "reads-back-wrong"])

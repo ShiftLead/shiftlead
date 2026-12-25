@@ -5,7 +5,8 @@ The scratch rule (`scratch.sweep`) queues on a `Saver` each directory whose only
 flushes it: the hourly pass after every root, the pressure pass after its rule 2. A save is
 `<home>/kept-work/<date>-<record>-<token>.tar.gz`: `work.json`, and per store that holds work `<n>/commits.bundle`,
 `<n>/files/` and `<n>/staged.patch`. The directory is removed only once the file has been read back and nothing in
-the directory has changed since the save began. Nothing is written inside the directory being saved: the bundle is
+the directory has changed since the save began. Nothing is written inside the directory being saved, but for a mode
+given and put back to read a file (`_open`): the bundle is
 made in a throwaway repo beside the file, which reads the store's objects through `alternates`.
 
 Only the default-path home has a `Saver` (`cachesweep.default_home()`); any other keeps the directory, *git work*.
@@ -356,6 +357,24 @@ class _Hashing(io.RawIOBase):
         return got
 
 
+def _open(at: Path, st: os.stat_result) -> int:
+    """`at` open for reading. A file of this uid with no read permission is given it for the open alone and its mode put
+    back at once, the descriptor reading on (§4.6 *A file with no read permission*): the only write a save makes in the
+    directory, and none that `_state` sees. Any other file that cannot be opened raises."""
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    try:
+        return os.open(at, flags)
+    except PermissionError:
+        mode = stat.S_IMODE(st.st_mode)
+        if st.st_uid != os.getuid() or mode & stat.S_IRUSR:
+            raise
+    os.chmod(at, mode | stat.S_IRUSR)
+    try:
+        return os.open(at, flags)
+    finally:
+        os.chmod(at, mode)
+
+
 class _Writer:
     """The tar being written, with what each member must read back as, and the size bound."""
 
@@ -392,8 +411,7 @@ class _Writer:
             self.tar.addfile(info)
             self.want[name] = ("dir", "")
         elif stat.S_ISREG(st.st_mode):
-            fd = os.open(at, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-            with os.fdopen(fd, "rb") as f:
+            with os.fdopen(_open(at, st), "rb") as f:
                 info.size = os.fstat(f.fileno()).st_size
                 self._count(info.size)
                 through = _Hashing(f, self.deadline)
