@@ -2,17 +2,17 @@
  "id": "TD-3975",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3975",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3975",
  "pr": 6914,
- "entered_at": "2026-12-25T22:40:46Z",
+ "entered_at": "2026-12-25T22:43:59Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d504477d3f6895708ada943bcd4323d7365d094f",
+   "head": "ca9dae8a57968cfe8c4148f464a24cfb9def10c1",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T22:40:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at ca9dae8a5. 1 (build-changing). \u00a74.5e On the Queue, the opened list's read: `at` is \"the running promote's, else the passed commit, else main's head\", and the answer lists \"the changes at or before `at` that still wait\", the later ones as finished since. With no passed commit, `at` is main's head, so every waiting change is in the ready list and none is finished since. What is listed says the opposite: with no passed commit, every change is \"Merged since, not ready yet\". A builder following the read would title an unchecked main \"n completed entries are ready to go live\". The case is reached once TD-3902 draws the line or the Also for you row with no `green` (prechecking, checks failed). Say what `at` and the answer are with no passed commit (or have the answer carry the passed commit apart from `at`), and give TD-3988's Done when a test for it. 2 (minor). \u00a74.5e \"The division is by what has passed, not by which button is drawn\" does not hold: the passed commit is main's head or the reading's `green`, and `green_of` (sessionorc/promote.py) gives no `green` while a run is in flight or a hold stands. A commit the precheck passed then reads \"not ready yet\". 3 (minor). \u00a74.5e's Design row names `Kind:` \"design-first or design\"; there is no `design` kind (docs/ledger/README.md: build, design-first, live-check, evaluation, decision). 4 (minor). docs/synopses/TD-3975.md names three sorts set apart (designs, live checks, dropped) as bringing nothing new. It leaves out superseded entries and any other close by documents alone, builds among them (44 of the 97 the history counts). A few of those builds had code merged in an earlier change, so this press does bring it though they are not counted. 5 (minor). The entry's Done when asks that Paul has agreed the layout; only the lapsed default stands, and the pictures changed since. The PR and the Log say so; TD-3975 should not close on this. Checked and held: the four shots match the design's page and line; the promote reading's fields, green, last.json and completed exist as described.",
+   "by": "ao-shiftlead-first-read-td-3975",
+   "to": "design",
+   "head": "ca9dae8a57968cfe8c4148f464a24cfb9def10c1",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3975",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T22:41:02Z",
+    "ended": "2026-12-25T22:43:59Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 940098,
+      "cache_write": 120895,
+      "input": 22,
+      "output": 10892,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6865
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 34241,
+      "cache_read": 3230774,
+      "cache_write": 281488,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7916
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T22:43:59Z"
   }
  ],
  "intent": null,
