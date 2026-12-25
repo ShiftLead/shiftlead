@@ -99,7 +99,10 @@ def filing_refusal(
             )
         return None
     if filing is not None and cap is None:
-        return "`--filing` is for an audit with `batch:`; this audit files as before, with no filing pull request"
+        return (
+            "`--filing` is for an audit with `batch:` or `list:`; this audit files as before, "
+            "with no filing pull request"
+        )
     if cap is None:
         return None
     if filing is not None and not filed:

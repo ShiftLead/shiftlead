@@ -31,7 +31,8 @@ no run holds the lease or is being measured, the record's `handed` pull requests
 An audit with `list:` has the repo's clock (§4.9c *An audit looks for work that earns too little*, TD-3645): a start
 is chosen from the record under its key, of any team, started last (`_listed`), waits while the repo's default branch is
 younger than the clock's span where there is none, and while that record's last list is open (`list_open`); it carries
-that record's `ends` on, less a list whose filing pull request closed unmerged.
+that record's `ends` on, less a list whose filing pull request closed unmerged. A run lost after another team's run
+of the audit has started is ended on its record, not offered again (`stage_audit.superseded`).
 
 A run's `findings-filed`, `nothing-found` and `other` are `ao stage end`'s (`stage_audit_end`). A run starts only while
 its team is started (`stage_start.team_started`, TD-2065).
@@ -729,9 +730,10 @@ def make(
             _close_fix(team, key, run, f"the run was {act.case or 'lost'} twice", reach)
             store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
             return Made(True)
-        if act.name == "drop":  # turned off (TD-3644): nothing takes the run, and its record holds nobody
-            _close_fix(team, key, run, "the audit is turned off", reach)
-            store.put_audit(team, key, stage_audit.dropped(run or {}, act, f.now))
+        if act.name == "drop":  # turned off or superseded: nothing takes the run, and its record holds nobody
+            ended = stage_audit.dropped(run or {}, act, f.now)
+            _close_fix(team, key, run, ended["ended"]["reason"], reach)
+            store.put_audit(team, key, ended)
             return Made(True)
         if act.name in ("measure", "measure-again"):
             return _queue(store, team, key, run, act, f, reach, audit)

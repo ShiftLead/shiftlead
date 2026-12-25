@@ -198,6 +198,23 @@ def test_another_teams_run_under_way_holds_the_clock_until_its_team_stops_and_it
     assert passed(store, w, facts("b"))[0].made.made, "stopped and gone: the run holds nothing"
 
 
+@pytest.mark.parametrize("state", [None, "exited"], ids=["gone", "exited"])
+def test_a_teams_own_lost_run_another_team_has_run_past_is_ended_and_not_offered_again(store, state):
+    store.put_audit("a", "docs", {**ended(200), "holder": "s-a"})
+    w = World(states={7: "OPEN"})
+    assert passed(store, w, facts("b"))[0].made.made, "a is stopped and its session over"
+    run = stage_audit.finished(store.audit("b", "docs"), "findings-filed", "TD-9", NOW, listed=True, entry="TD-9")
+    store.put_audit("b", "docs", {**run, "ends": [an_end()]})
+    sessions = {} if state is None else {"s-a": ap.session("s-a", state=state)}
+    got = passed(store, w, facts("a", "b", sessions=sessions))[0]
+    assert (got.act.name, got.act.case) == ("drop", stage_audit.SUPERSEDED) and got.made.made
+    mine = store.audit("a", "docs")
+    assert mine["holder"] is None and mine["ended"]["outcome"] == "lost"
+    assert mine["started_at"] == stamp(NOW - timedelta(days=200)), "b's record stays the one read"
+    assert [t for t, *_ in w.started] == ["b"]
+    assert [s.act for s in passed(store, w, facts("a", "b", now=NOW + timedelta(days=90)))] == [None, None]
+
+
 def test_born_and_entry_open_are_read_from_the_default_branch(root):
     born = stage_audit_pass.born(root, "main")()
     assert born is not None and born <= datetime.now(UTC)

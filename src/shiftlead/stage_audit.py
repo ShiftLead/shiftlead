@@ -51,6 +51,7 @@ QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again 
 STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
 PERSON_KEYS = ("person_reason", "person_since", "repeats", "dismissed")  # an `other`'s notice (§4.4b, TD-3040)
 LEASE_PREFIX = "audit:"
+SUPERSEDED = "superseded"  # a `drop` of a `list:` run another team's run came after (TD-3645)
 FIX_PREFIX = "audit-fix/"  # a run's fix branch (§4.9c *An audit may fix the docs itself*, TD-3039)
 
 
@@ -212,6 +213,8 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
         return None  # a clock the flow check would refuse starts nothing
     if every.off:
         return off_act(run, s)
+    if s.listed and run is not None and run.get("holder") and superseded(run, s.repo_run):
+        return drop_act(s, SUPERSEDED)  # offered again, it could bring a second list before the person (TD-3645)
     if s.listed and (run is None or (not run.get("holder") and not measuring(run))):
         if s.may_start and s.within_size and due_listed(every, s, now):
             return AuditAct("start", "first" if run is None else "")
@@ -249,6 +252,24 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
     return None
 
 
+def superseded(run: Mapping[str, Any], repo_run: Mapping[str, Any] | None) -> bool:
+    """Whether `repo_run`, the repo's newest record under a `list:` audit's key, started after `run`: another team's
+    run has come since (§4.9c *When it starts*, TD-3645)."""
+    return repo_run is not None and str(repo_run.get("started_at") or "") > str(run.get("started_at") or "")
+
+
+def drop_act(s: AuditReading, case: str = "") -> AuditAct | None:
+    """The act on a held run that is never offered again: it may end, nudged as any is, and one that would be offered
+    again is ended (`drop`), its case `case`, or how its session was lost."""
+    h = s.holder
+    if h is None or not s.may_start:
+        return None
+    if h.lost or h.silent or h.ended_by_stop or h.stuck:
+        lost = "lost" if h.lost else "silent" if h.silent else "stopped" if h.ended_by_stop else NEVER_TOOK
+        return AuditAct("drop", case or lost)
+    return AuditAct("nudge") if h.nudge_due else None
+
+
 def off_act(run: Mapping[str, Any] | None, s: AuditReading) -> AuditAct | None:
     """The act on an audit at `never` (§4.9c *`every: never` turns an audit off*, TD-3644): nothing starts, and a run
     under way may end, nudged as any is. One that would be offered again, or is being measured or waits for its
@@ -256,22 +277,18 @@ def off_act(run: Mapping[str, Any] | None, s: AuditReading) -> AuditAct | None:
     if run is None:
         return None
     if run.get("holder"):
-        h = s.holder
-        if h is None or not s.may_start:
-            return None
-        if h.lost or h.silent or h.ended_by_stop or h.stuck:
-            case = "lost" if h.lost else "silent" if h.silent else "stopped" if h.ended_by_stop else NEVER_TOOK
-            return AuditAct("drop", case)
-        return AuditAct("nudge") if h.nudge_due else None
+        return drop_act(s)
     if measuring(run) or (run.get("measure") == "done" and not run.get("ended")):
         return AuditAct("drop", "off")
     return None
 
 
 def dropped(run: Mapping[str, Any], act: AuditAct, now: datetime) -> dict[str, Any]:
-    """The run of an audit at `never` ended with nothing offered again: no holder and no measure, its start and base
-    standing, so an audit set going again counts from its last start (§4.9c, TD-3644)."""
-    why = "the audit is turned off" if act.case == "off" else f"{act.case}, and the audit is turned off"
+    """The run ended with nothing offered again, of an audit at `never` (TD-3644) or one another team's run came after
+    (`SUPERSEDED`, TD-3645): no holder and no measure, its start and base standing (§4.9c)."""
+    off = "the audit is turned off"
+    whys = {"off": off, SUPERSEDED: "another team's run of this audit started after it"}
+    why = whys.get(act.case) or f"{act.case}, and {off}"
     out = {k: v for k, v in run.items() if k not in ("measure", "measure_by", "slot_at", "coverage")}
     return {**out, "holder": None, "ended": {"outcome": "lost", "reason": why, "at": _stamp(now)}}
 
