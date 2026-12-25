@@ -101,27 +101,6 @@ def test_what_cannot_be_read_gives_no_answer(monkeypatch):
     assert taken(monkeypatch, prs=None) is None
 
 
-def test_what_a_pass_would_offer_afresh_is_exactly_what_counts_pickable(monkeypatch):
-    """The offer's own test of an entry with no open record (`stage_acts._first_offer`), its team's room aside."""
-    marked = ledger.mark_taken({"entries": ENTRIES}, taken(monkeypatch) or {})["entries"]
-    offered = set()
-    for e in marked:
-        rec = RECORDS.get(e["id"])
-        if rec and not rec["closed_at"]:
-            continue  # an entry already in a stage is carried on, never offered afresh
-        work = stage_work.entry_work(e["id"], PRS, held={7}, jobs={8})
-        reading = stage_read.Reading(
-            entry="open", pickable=stage_read.pickable_on(e, "grind"), work=work, may_start=True, within_size=True
-        )
-        if stage_acts.choose(rec, reading) is not None:
-            offered.add(e["id"])
-    counted = {e["id"]: ledger.classify(e)["counts"] for e in marked}
-    assert offered == {i for i, c in counted.items() if c in ("pickable", "design", "live-check")}
-    assert offered == {"TD-5", "TD-11", "TD-13"}
-    assert sorted(counted.values()).count("under-way") == len(ENTRIES) - 3
-    assert sum(ledger.counts(marked).values()) == len(ENTRIES)
-
-
 def test_an_entry_taken_and_also_held_counts_by_what_holds_it():
     mark = {"by": "stage", "why": "at Review, waiting on you"}
     assert ledger.classify(entry("TD-1", blocked_by=["decision (paul)"], taken=mark))["counts"] == "for-you"
@@ -240,6 +219,48 @@ async def test_the_home_marks_claims_and_keeps_the_passs_answer(agent, tmp_path,
     await agent._drop_taken()
     assert "r" not in agent._taken
     assert not any("taken" in e for e in agent._repos[root]["ledger"]["entries"])
+
+
+async def test_what_a_pass_would_offer_afresh_is_exactly_what_counts_pickable(agent, tmp_path, monkeypatch):
+    """§4.4 *The test*: the records and pull requests as the pass marks them and the claims as the home marks them,
+    held to the offer's own test of an entry with no open record (`stage_acts._first_offer`), its team's room aside,
+    and to the grant a session asking for the entry would get (`_lease_holder`)."""
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    agent._first_shape_off = True
+    agent._stage_teams = {"grind": "r"}
+    claimed = [
+        _claimer("live", "TD-14"),
+        _claimer("derived", "TD-15", source="derived"),
+        _claimer("lapsed", "TD-16", age=LEASE_TTL + timedelta(minutes=1)),
+        _claimer("gone", "TD-17", state="exited"),
+    ]
+    monkeypatch.setattr(agent, "_graph", lambda: {s.id: s for s in claimed})
+    entries = [*ENTRIES, *(entry(f"TD-{n}") for n in range(14, 18))]
+    agent._taken["r"] = taken(monkeypatch) or {}
+    reading = {"ledger": {"entries": entries}}
+    agent._mark_lanes(str(tmp_path / "r"), reading)
+    marked = reading["ledger"]["entries"]
+
+    asker = _claimer("asker", "TD-0")
+    offered = set()
+    for e in marked:
+        rec = RECORDS.get(e["id"])
+        if rec and not rec["closed_at"]:
+            continue  # an entry already in a stage is carried on, never offered afresh
+        work = stage_work.entry_work(e["id"], PRS, held={7}, jobs={8})
+        got = stage_read.Reading(
+            entry="open", pickable=stage_read.pickable_on(e, "grind"), work=work, may_start=True, within_size=True
+        )
+        claim = ProgressEntry(ref=e["id"], status="claimed", source="declared", at=NOW.isoformat())
+        if stage_acts.choose(rec, got) is not None and agent._lease_holder(asker, claim) is None:
+            offered.add(e["id"])
+    counted = {e["id"]: ledger.classify(e)["counts"] for e in marked}
+    assert offered == {i for i, c in counted.items() if c in ("pickable", "design", "live-check")}
+    assert offered == {"TD-5", "TD-11", "TD-13", "TD-15", "TD-16", "TD-17"}
+    assert sorted(counted.values()).count("under-way") == len(entries) - len(offered)
+    assert sum(ledger.counts(marked).values()) == len(entries)
 
 
 async def test_before_the_cut_over_nothing_is_marked(agent, tmp_path, monkeypatch):

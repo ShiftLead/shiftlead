@@ -1000,7 +1000,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 /* *no lane* (TD-1573, built by TD-1687): an entry no lane takes, in the warning amber, dashed */
 .bseg.k-no-lane, .legend .k-no-lane { background: var(--warn-bg); border: 1px dashed var(--warn-line); color: var(--warn-fg); box-sizing: border-box; }
 /* *under way* (TD-3530): work already begun, so the ground with a line, its number in the pickable blue */
-.bseg.k-under-way, .legend .k-under-way { background: var(--bg); border: 1px solid var(--k-pickable); color: var(--k-pickable); box-sizing: border-box; }
+.bseg.k-under-way, .legend .k-under-way { background: var(--bg); box-shadow: inset 0 0 0 1px var(--k-pickable); color: var(--k-pickable); }
 .bseg.k-blocked, .legend .k-blocked { background: repeating-linear-gradient(135deg, var(--k-blocked) 0 6px, var(--k-blocked-2) 6px 12px); }
 .rrow .flag { color: var(--needs-word); }  /* an *other* row's flag on the Repo page (TD-418) */
 .blk.opened { background: var(--blk-opened); } .blk.closed { background: var(--blk-closed); }
