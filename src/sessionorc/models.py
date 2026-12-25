@@ -613,7 +613,7 @@ class MailEntry:
     draft: str | None = None
     # Passed up (design §4.9b *Passing up keeps the thread and the asker*, TD-075 step 3): when the
     # addressee of an open `ask` or `steer` handed it to the person — once — with its own
-    # recommendation. `passed_up` is the time, written on every copy; `recommend` is `{by, text, question}`,
+    # recommendation. `passed_up` is the time, written on every copy; `recommend` is `{by, text, question, repo}`,
     # the passer's one line, drawn as text and labelled as the passer's, never the asker's, and its
     # question restated for the person (`question`, TD-1846; absent on a pass made before it). The
     # person-inbox copy carries the passer's suggested answers as its `answers`, the recommendation

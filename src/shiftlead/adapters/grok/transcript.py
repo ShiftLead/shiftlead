@@ -456,7 +456,8 @@ def _outlived(records: list[tuple[int, dict]], child: str) -> bool:
 def turns(path: Path, cursor: int, conversation: str, cwd: str) -> tuple[list[dict], int]:
     """The turns past byte `cursor` (`spend`, design §4.3 *Spend per turn*): one per model of each
     `turn_completed` that carries a `usage`, `input` the input less the cached and cache-creation tokens it
-    counts, `output` the output (the reasoning tokens are in it), `cost` the tool's own `costUsdTicks`, its id
+    counts, `output` the output (the reasoning tokens are in it), `cost` the tool's own `costUsdTicks` (None on a
+    turn that ended with a subagent still running: the ledger weighs its tokens), its id
     the turn's prompt id (with the model where a turn ran several). A turn sums a prompt's calls, so it carries
     `context`, the largest one call had (`_peak`), read from before the cursor too. A subagent that outlived the
     turn that spawned it (`_outlived`) adds its own log's turns where it finishes, marked `subagent`, under this

@@ -52,7 +52,7 @@ ROOT_GONE = ""  # a cursor's `root` when the `cwd`'s worktree could not be read:
 # model prefix (`weight_for`). A family's bare key is its current model's price and covers every model
 # no row names, a newer one too; each other row is an older model at a price of its own.
 WEIGHTS: dict[str, Any] = {
-    "as_of": "2026-12-23",
+    "as_of": "2026-12-25",
     "claude-fable": {"input": 8, "output": 40, "cache_read": 0.2, "cache_write": 16},
     "claude-opus": {"input": 4, "output": 20, "cache_read": 0.2, "cache_write": 8},
     "claude-sonnet": {"input": 2, "output": 10, "cache_read": 0.1, "cache_write": 4},
@@ -84,6 +84,13 @@ WEIGHTS: dict[str, Any] = {
     "gemini-2.5-pro": {"input": 0.75, "output": 3.75, "cache_read": 0.075},
     "gemini-2.5-flash": {"input": 0.3, "output": 2.5, "cache_read": 0.03},
     "gemini-2.5-flash-lite": {"input": 0.1, "output": 0.4, "cache_read": 0.01},
+    # xAI's, read 2026-12-25, the tier under 200k prompt tokens; Grok Build prices its own turns, so these weigh
+    # only a turn it put no cost on (§4.3 *What the log gives*)
+    "grok": {"input": 2, "output": 6, "cache_read": 0.5},
+    "grok-4.7-build-fast": {"input": 4, "output": 12, "cache_read": 1},
+    "grok-4.5": {"input": 2, "output": 6, "cache_read": 0.3},
+    "grok-4.3": {"input": 1.25, "output": 2.5, "cache_read": 0.2},
+    "grok-4.20": {"input": 1.25, "output": 2.5, "cache_read": 0.2},
 }
 
 
