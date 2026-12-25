@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import gitinfo
-from sessionorc.models import Session
+from sessionorc.models import Session, is_ended
 from shiftlead import audit_globs, code_size, coverage, flow3, stage_audit
 from shiftlead.stage_acts import cannot_nudge
 from shiftlead.stage_audit import AuditAct, AuditReading
@@ -365,7 +365,7 @@ def _listed(
     held = str(run.get("holder") or "")
     if held and owner != team and owner not in f.started:
         read, session = _session(f, held)
-        if read and (session is None or session.state in ("exited", "closed")):
+        if read and (session is None or is_ended(session.state)):
             run = {**run, "holder": None}
     s = replace(s, listed=True, repo_run=run)
     if not (s.may_start and s.within_size and not run.get("holder") and stage_audit.due(run, every, s, f.now)):
