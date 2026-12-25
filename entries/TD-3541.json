@@ -2,17 +2,18 @@
  "id": "TD-3541",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3541",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3541",
  "pr": 6951,
- "entered_at": "2026-12-25T12:50:25Z",
+ "entered_at": "2026-12-25T12:53:49Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a5f2090ca391e6faffcad0884665ead24f38406a",
+   "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -389,6 +390,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T12:50:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6951 at 5b8127a74. Two minor findings, for TD-4028's builder. (1) minor: \u00a74.4a 'A node's image build starts only where the disk has room for it' says a container that exists builds nothing, so nothing is asked for it. A container whose node has lost its generated definition is still built (containers.up: existing needs n.config.is_file(); the same section's 'What the stop holds' says so). The check belongs in build_base and covers that case; TD-4028's 'a container that exists is started with nothing measured' means one with its definition. (2) minor: on two file systems, when the home's state directory is the short place, its need is the copy alone, but the refusal's only words for it are 'the same again for the copy it is built from', which has no 'first' figure in that place's brackets, so the text for that case is left to the builder.",
+   "by": "ao-shiftlead-first-read-td-3541",
+   "to": "second-read",
+   "head": "5b8127a7425814a8acc76c3ebcc4bac72b54428b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T12:51:20Z",
+    "ended": "2026-12-25T12:53:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 386763,
+      "cache_write": 81199,
+      "input": 12,
+      "output": 6590,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4294
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 58,
+      "output": 46589,
+      "cache_read": 2444955,
+      "cache_write": 332824,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0418
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:53:49Z"
   }
  ],
  "intent": null,
