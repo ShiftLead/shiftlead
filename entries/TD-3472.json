@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3472",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
  "entered_at": "2026-12-25T05:33:29Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -670,6 +675,47 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T05:33:29Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #6847 at 75256fc6ecd1cfe574f6e27dd3f5d6945372c14f. Ready. The trial's counts add up (65 tried again, 14 caught, 51, 34 standing for 27 gaps). TD-3920's line references match the code at 5d3963d78 and it counts 27 plus 3. The design's claims about the coverage measure, the memory scope, the measure states and the suite rule match the code and design. TD-3919's two mutmut functions exist in 3.10.0 and do what it says. The merge with origin/main at f68709bf2 is clean and cadence/precheck is success. Two minor findings, both already raised by the second read, still in the text and not in TD-3918, so its builder should carry them. (1) minor: \u00a74.9c, where mutation.json cannot be read after a restart the session starts, and nothing says to end a tool left running; ending every *.run.json in the audit's directory first covers it. (2) minor: \u00a74.9c step 2 does not say whether started_at is written before or after the tool starts; written after, a failed write leaves a tool running that nothing ends.",
+   "by": "ao-shiftlead-fact-check-td-3472",
+   "to": "merge",
+   "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:34:32Z",
+    "ended": "2026-12-25T05:39:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2133078,
+      "cache_write": 130202,
+      "input": 38,
+      "output": 14614,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8803
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:39:28Z"
   }
  ],
  "intent": null,
@@ -717,6 +763,10 @@
  },
  "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
