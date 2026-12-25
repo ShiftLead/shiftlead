@@ -2,17 +2,18 @@
  "id": "TD-3852",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3852",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3852",
  "pr": 6887,
- "entered_at": "2026-12-25T08:45:27Z",
+ "entered_at": "2026-12-25T08:57:05Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "80e449f7ea868bfac796bbf040b69fd74275fbb4",
+   "head": "7dc608413c7b9ba404a463f38650df745d3e2dcb",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T08:45:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7dc608413. One minor finding, for a follow-up. src/shiftlead/stage_start.py, _set_aside_lines: at a build stage the function returns early where the record already names a branch or pull request, so a later build session that replaces a lost one, or comes back from a review, is told neither what the set-aside build filed (CARRY_FILED) nor to carry its changes to this entry's own file (CARRY_OWN). The entry and design 4.9c say both are told to a later build while the record lists them; only the start-a-new-branch text depends on the record naming no branch. Confirmed by calling told() with branch and set_aside given. It does not block: each review is still told the filed files and reports a missing one, though nothing checks the lines of the entry's own file. Cure: gate only EARLIER_BUILD on the branch, and add a test with a branch named. Checked: the new tests (49), the other stage and record tests, the flow3, repo-flow, room-wait and cutshort tests, and ruff all pass; a second return to design with another pull request writes its own Log line.",
+   "by": "ao-shiftlead-review-td-3852",
+   "to": "protected-read",
+   "head": "7dc608413c7b9ba404a463f38650df745d3e2dcb",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3852",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T08:47:28Z",
+    "ended": "2026-12-25T08:57:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 849770,
+      "cache_write": 149272,
+      "input": 16,
+      "output": 10944,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5831
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 14767,
+      "cache_read": 1490692,
+      "cache_write": 169019,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9457
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T08:57:05Z"
   }
  ],
  "intent": null,
