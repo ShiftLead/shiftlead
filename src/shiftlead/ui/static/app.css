@@ -375,7 +375,7 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 .inboxpage .mailrow .subj { font-size: var(--t-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 /* a question's first paragraph where it stands in place of the subject: passed up (§4.5a *Inbox row: passed up*),
    or its own subject (§4.5a **subject**) */
-.inboxpage .mailrow .body.headline { font-weight: 600; }
+.inboxpage .mailrow .body.headline, .sent .mail .body.headline { font-weight: 600; }
 /* the director's digest (§4.5a *Inbox row: the director's digest*, TD-1936): each act it lists, one line */
 .mailrow .digest-acts { margin: 4px 0 2px 1.25em; padding: 0; }
 .inboxpage:not(.msgpage) .mailrow[data-page] > .subj { cursor: pointer; }

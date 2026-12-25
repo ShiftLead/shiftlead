@@ -4244,7 +4244,7 @@
   // escaped text, whole, as before.
   AO.foldBody = function (e) {
     if (typeof e.lead_html !== "string") return `<div class="body">${esc(e.text)}</div>`;
-    return `<div class="body md">${e.lead_html}</div>`
+    return `<div class="body md${e.subject_is_lead ? " headline" : ""}">${e.lead_html}</div>`
       + (e.rest_html ? `<details class="fold" data-fold="${esc(e.id)}"><summary>details</summary><div class="body md">${e.rest_html}</div></details>` : "");
   };
 
@@ -11617,7 +11617,8 @@
       + `<div class="row gap"><span class="ref" title="to ${esc((e.to || []).join(", "))}">to ${esc(to)}</span>`
       + `<span class="st kind">${esc(e.kind)}</span>${e.about ? `<span class="st">re ${esc(e.about)}</span>` : ""}`
       + `<span class="grow"></span><span class="st age" data-since="${esc(e.at || "")}">${fmtAge(e.at)}</span></div>`
-      + (e.subject ? `<div class="st subj">${esc(e.subject)}</div>` : "")
+      // one that is its own first paragraph is drawn once, as the body's headline (§4.5a **subject**, TD-4043)
+      + (e.subject && !e.subject_is_lead ? `<div class="st subj">${esc(e.subject)}</div>` : "")
       + AO.foldBody(e)
       + (e.waits && !e.closed_reason ? `<div class="st dflt routed">${esc(e.waits)}</div>` : "")
       + (st ? `<div class="row gap"><span class="st${st === "waiting" ? " waiting" : ""}">${esc(st)}</span></div>` : "")
