@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3949",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3949",
+ "pr": 6931,
  "entered_at": "2026-12-25T08:46:27Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "TD-3949 read on kmaster: the saved work reads back and ao disk names it; the day's saved bytes need a day of passes, so it waits until 2026-12-27 (#6931)",
+   "by": "ao-shiftlead-build-td-3949",
+   "to": "merge",
+   "head": "62a28e7ccdce19184b4a55fb1c8f69f58c2203e7",
+   "run": {
+    "session": "ao-shiftlead-build-td-3949",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T08:46:25Z",
+    "ended": "2026-12-25T09:05:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 7088243,
+      "cache_write": 291245,
+      "input": 122,
+      "output": 39996,
+      "turns": 57,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.274
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T09:05:57Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3949": {}
  },
- "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+ "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502",
+ "check_waits": 6931,
+ "merging": {
+  "head": "62a28e7ccdce19184b4a55fb1c8f69f58c2203e7",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
