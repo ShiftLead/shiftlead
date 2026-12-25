@@ -79,6 +79,16 @@ class PullRequest:
     outside: str | None = None  # whose it is where not the org's own (`reports.outside`, §4.4, TD-3150)
 
 
+def _unlisted(number: int, limit: str, why: object) -> Refused:
+    """The one refusal where a long list of files cannot be read whole (§4.9c *A pull request's files are read
+    whole*): the limit, what failed, and who can act."""
+    said = str(why).removesuffix(": try again")
+    return Refused(
+        f"pull request #{number} changes {limit}, and they could not be listed ({said}): try again, and if it is "
+        "refused again the person merges it by hand"
+    )
+
+
 class PullState(NamedTuple):
     """A pull request for an outcome that uses none of its files (`closed-unmerged`)."""
 
@@ -203,8 +213,7 @@ class ForgeFacts:
         return PullState(int(r["number"]), str(r.get("headRefOid") or ""), str(r.get("state") or "").upper())
 
     def pull_request(self, branch: str | None, number: int | None) -> PullRequest | None:
-        fields = "number,headRefOid,headRefName,baseRefName,baseRefOid,state,isCrossRepository,statusCheckRollup"
-        fields += ",files,author"
+        fields = "number,headRefOid,headRefName,baseRefName,state,isCrossRepository,statusCheckRollup,files,author"
         r = self._view(branch, number, fields)
         if r is None:
             return None
@@ -234,15 +243,24 @@ class ForgeFacts:
             return files
         number = int(row["number"])
         path = f"repos/{{owner}}/{{repo}}/pulls/{number}/files?per_page=100"
-        said = self._gh("api", path, "--paginate", "--jq", ".[].filename", timeout=LIST_TIMEOUT)
+        try:
+            said = self._gh("api", path, "--paginate", "--jq", ".[].filename", timeout=LIST_TIMEOUT)
+        except Refused as e:
+            raise _unlisted(number, f"{FILES_CAP} files or more", e) from None
         files = tuple(f for f in said.split("\n") if f)
         if len(files) < REST_FILES_CAP:
             return files
-        return self._files_from_git(number, str(row.get("baseRefOid") or ""), str(row.get("headRefOid") or ""))
+        return self._files_from_git(number, str(row.get("headRefOid") or ""))
 
-    def _files_from_git(self, number: int, base: str, head: str) -> tuple[str, ...]:
-        """The files between the merge base and the head, both fetched first. `FETCH_HEAD` is left as it is: a review's
-        check reads there what its session fetched (`fetched_head`)."""
+    def _files_from_git(self, number: int, head: str) -> tuple[str, ...]:
+        """The files between the merge base and the head, both fetched first. The base's commit is read by REST: `gh pr
+        view` has no field for it (gh 2.46.0). `FETCH_HEAD` is left as it is: a review's check reads there what its
+        session fetched (`fetched_head`)."""
+        over = f"more files than the forge lists ({REST_FILES_CAP})"
+        try:
+            base = self._gh("api", f"repos/{{owner}}/{{repo}}/pulls/{number}", "--jq", ".base.sha").strip()
+        except Refused as e:
+            raise _unlisted(number, over, e) from None
         fetch = ["fetch", "--quiet", "--no-write-fetch-head", "origin", base, head]
         diff = ["diff", "--name-only", "-z", "-M", "-l0", "--no-ext-diff", f"{base}...{head}", "--"]
         out = ""
@@ -263,10 +281,7 @@ class ForgeFacts:
                     out = cp.stdout
                     continue
                 why = ((cp.stderr or "").strip().splitlines() or ["no reason given"])[-1][:200]
-            raise Refused(
-                f"pull request #{number} changes more files than the forge lists ({REST_FILES_CAP}), and git could not "
-                f"list them (git {args[0]}: {why}): try again, and if it is refused again the person merges it by hand"
-            )
+            raise _unlisted(number, over, f"git {args[0]}: {why}")
         return tuple(f for f in out.split("\0") if f)
 
     def _contents(self, path: str, ref: str, *, raw: bool) -> str | None:
