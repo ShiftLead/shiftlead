@@ -1461,7 +1461,9 @@ class HostAgent(
         # §4.6 *A session's scratch* (TD-1944): a `scratch_root` past 48 bytes, or a `shiftlead-<uid>/` that is a
         # symlink or another uid's, stops the start, as nothing a session puts there could be trusted; so does one
         # inside or holding a tool's transcript store (§9 invariant 16, TD-1945), which the disk sweep must never weigh
-        await asyncio.to_thread(_check_scratch_root, _scratch_root(), _seat_root(), hosts.local_host().copies_root)
+        host = hosts.local_host()
+        copies = host.copies_root if host.copies_root_named else ""  # an unnamed one is never warned of (TD-3857)
+        await asyncio.to_thread(_check_scratch_root, _scratch_root(), _seat_root(), copies)
         sock.parent.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(FileNotFoundError):
             sock.unlink()
@@ -3336,16 +3338,19 @@ class HostAgent(
         handed by a restart or carried by a Resume — kept where it lies under either root's `shiftlead-<uid>/`
         and its `owner.json` names `holder`'s record and this home (made again, empty, where it is gone);
         else a new one, an `unattended` run's under `seat_root` where set (*Temporary space is a pool of its
-        own*, TD-2082). A carried path in a pool that cannot be used fails only a run that belongs in that
-        pool; any other gets a new directory in its own. Either way it gets its `copies` link to a twin under
-        `copies_root`, the twin made again where it is gone and a link to another root dropped (*A seat's copies lie
-        on disk*, TD-2626), which never fails the run. Off the
-        loop: it touches the disk."""
+        own*, TD-2082). One under the former default is kept there too (*Scratch lies on disk*, TD-3857). A
+        carried path in a pool that cannot be used fails only a run that belongs in that
+        pool; any other gets a new directory in its own. Where a twin moves something (`scratch.run_copies_root`)
+        it gets its `copies` link to one, the twin made again where it is gone and a link to another root dropped
+        (*A seat's copies lie on disk*, TD-2626); else its `copies/` is a real directory. Neither fails the run. Off
+        the loop: it touches the disk."""
         root, seat, home = _scratch_root(), _seat_root(), paths.home()
+        host = hosts.local_host()
+        former = scratch_mod.former_root(getattr(host, "former_scratch_root", ""), root, seat)
         pool = seat if unattended and seat else root
         record = holder.id if isinstance(holder, Session) else ""
         try:
-            carried = scratch_mod.root_of(given, (root, seat)) if record else None
+            carried = scratch_mod.root_of(given, (root, seat, former)) if record else None
             path = None
             if carried:
                 try:
@@ -3356,7 +3361,15 @@ class HostAgent(
             path = path or scratch_mod.make(pool, record, home)
         except (scratch_mod.ScratchError, OSError) as e:
             raise RpcError(f"no scratch directory for the run: {e}") from None
-        copies = _copies_root()
+        copies = scratch_mod.run_copies_root(
+            path,
+            getattr(host, "copies_root", ""),
+            getattr(host, "copies_root_named", False),
+            bool(former) and Path(path).parent == scratch_mod.parent(former),
+        )
+        if copies is None:
+            scratch_mod.real_copies(path)
+            return path
         linked = scratch_mod.link_copies(path, copies, record, home)  # off: drops a link to a root left behind
         if copies and not linked and not os.path.lexists(os.path.join(path, scratch_mod.COPIES_DIR)):
             log.warning("no copies link for %s under copies_root %r", path, copies)
@@ -6689,8 +6702,8 @@ class HostAgent(
 
 def _check_scratch_root(root: str, seat: str = "", copies: str = "") -> None:
     """The start's scratch checks (§4.6): the root's length and transcript stores, then `shiftlead-<uid>/` made;
-    a `seat_root`'s length and overlaps, its directory left alone (TD-2082); a `copies_root` that will be read as off,
-    or overlaps a transcript store, is warned of and never refused (TD-2626)."""
+    a `seat_root`'s length and overlaps, its directory left alone (TD-2082); a named `copies_root` that will be read
+    as off for runs under one of the roots, or overlaps a transcript store, is warned of and never refused (TD-2626)."""
     scratch_mod.check_root(root)
     roots, blind = adapters.transcript_roots()
     if blind:
@@ -6699,7 +6712,7 @@ def _check_scratch_root(root: str, seat: str = "", copies: str = "") -> None:
     if seat:
         scratch_mod.check_seat_root(seat, root, roots)
     if copies and (why := scratch_mod.copies_unusable(copies, [root, seat])):
-        log.warning("%s: seats' copies stay in their scratch (design §4.6 A seat's copies lie on disk)", why)
+        log.warning("%s: its runs' copies stay in their scratch (design §4.6 A seat's copies lie on disk)", why)
     elif copies and any(scratch_mod.overlaps(copies, t) for t in roots):
         log.warning("copies_root %r overlaps a transcript store: the sweep leaves its twins alone", copies)
     scratch_mod.ensure_parent(root)
@@ -6707,22 +6720,12 @@ def _check_scratch_root(root: str, seat: str = "", copies: str = "") -> None:
 
 def _scratch_root() -> str:
     """This host's `scratch_root` (§4.6), the default where a reading of the host carries none."""
-    return getattr(hosts.local_host(), "scratch_root", None) or hosts.DEFAULT_SCRATCH_ROOT
+    return getattr(hosts.local_host(), "scratch_root", None) or hosts.default_scratch_root()
 
 
 def _seat_root() -> str:
     """This host's `seat_root` (§4.6, TD-2082), '' where unset or a reading of the host carries none."""
     return getattr(hosts.local_host(), "seat_root", "") or ""
-
-
-def _copies_root() -> str:
-    """This host's `copies_root` (§4.6 *A seat's copies lie on disk*, TD-2626), '' where off: unset, or read as off
-    since it cannot be used (`scratch.copies_unusable`)."""
-    host = hosts.local_host()
-    copies = getattr(host, "copies_root", "") or ""
-    if not copies or scratch_mod.copies_unusable(copies, [_scratch_root(), _seat_root()]):
-        return ""
-    return copies
 
 
 async def serve_until_signal(agent: HostAgent, sock: Path | None = None) -> None:

@@ -72,6 +72,34 @@ def copies_unusable(copies: str | Path, roots: list[str | Path]) -> str | None:
     return None
 
 
+def run_copies_root(run: str | Path, copies: str, named: bool, former: bool) -> str | None:
+    """The `copies_root` a run's twin goes under (§4.6 *Scratch lies on disk*, TD-3857): '' where it has none
+    because `copies_root` is off or overlaps the root the run's own directory lies in, and None where a twin would
+    move nothing: the host names no `copies_root` (`named`) and the run's scratch is on no `tmpfs`, so `copies/`
+    is a real directory there. A run carried under the `former` default keeps the twin it has, whatever
+    file system that is on."""
+    if not named and not former and diskbook.fs_type(run) != "tmpfs":
+        return None
+    if not copies or copies_unusable(copies, [Path(run).parent.parent]):
+        return ""
+    return copies
+
+
+def former_root(former: str, *roots: str) -> str:
+    """`former` where it is walked beside `roots` (§4.6 *Scratch lies on disk*, TD-3857), else '': its
+    `shiftlead-<uid>/` is a directory of this uid on another path than each root's, both resolved. Never made."""
+    if not former:
+        return ""
+    p = parent(former)
+    try:
+        st = p.lstat()
+    except OSError:
+        return ""
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        return ""
+    return "" if any(r and os.path.realpath(p) == os.path.realpath(parent(r)) for r in roots) else former
+
+
 def root_of(given: str | None, roots: tuple[str, ...]) -> str | None:
     """The root whose `shiftlead-<uid>/` holds `given` straight under it, of `roots`; None for neither (§4.6)."""
     if not given:
@@ -202,13 +230,14 @@ TOUCH_AFTER_S = 86_400  # a file not accessed for a day is touched (§4.6)
 def _touch(
     path: Path, now_ns: int, cap: int, size: list[int] | None = None, inodes: dict[str, int] | None = None
 ) -> bool:
-    """Move the access time of every file under `path` not accessed for a day to `now_ns`, its modification
-    time left true (§4.6): `systemd-tmpfiles` ages a file by its own times, so a seat that runs past its age
-    keeps what it wrote. A symlink is skipped, never touched through; a `.git` is descended into as any
-    directory. True where more than `cap` files wanted touching: the rest wait for the next pass. A walk that
-    reaches the end appends the bytes it saw to `size` (each entry's own size, the sweep's reading). `inodes`
-    gains, per entry directly under `path`, the entries the walk saw under it, itself included (§4.6 *A seat is
-    told instead*, TD-2133): a walk cut at `cap` leaves a lower bound."""
+    """Move the access time of every file under `path` not accessed for a day to `now_ns`, its modification time left
+    true (§4.6): `systemd-tmpfiles` ages a file by its own times, so a seat that runs past its age keeps what it
+    wrote. A symlink is skipped, never touched through; a `.git` is descended into as any directory. Nothing under
+    `path`'s `copies/` is touched, though it is counted and sized: a copy can be made again, and in a scratch on disk
+    it is left to age (§4.6 *A seat's copies lie on disk*, TD-3857). True where more than `cap` files wanted touching:
+    the rest wait for the next pass. A walk that reaches the end appends the bytes it saw to `size` (each entry's own
+    size, the sweep's reading). `inodes` gains, per entry directly under `path`, the entries the walk saw under it,
+    itself included (§4.6 *A seat is told instead*, TD-2133): a walk cut at `cap` leaves a lower bound."""
     stale = now_ns - TOUCH_AFTER_S * 1_000_000_000
     touched = 0
     total = 0
@@ -233,7 +262,7 @@ def _touch(
                     continue
                 if not e.is_file(follow_symlinks=False):
                     continue
-                if st.st_atime_ns >= stale:
+                if under == COPIES_DIR or st.st_atime_ns >= stale:  # a copy ages: it can be made again
                     continue
                 if touched >= cap:
                     return True
@@ -702,11 +731,11 @@ def sweep(
     dry: bool = False,
     deadline: float | None = None,
     stop: Callable[[], bool] | None = None,
-    size_live: bool = False,
     saver: Any = None,
 ) -> list[tuple[str, str]]:
     """The hourly sweep's scratch rule for directories no live record holds (§4.6 *The disk sweep*). `named` maps
-    a directory to the record naming it in the snapshot and when that record ended (None: live). A directory
+    a record's `scratch` to the record naming it in the snapshot and when that record ended (None: live); it names
+    the directory of that token under `root` too, the run's twin (`twin_named`, TD-3857). A directory
     straight under this host's `shiftlead-<uid>/` whose `owner.json` names this home goes once its record has
     been ended `keep_hours`, or, named by no record or naming a home that no longer exists, an hour after its
     newest write — unless `live_now(path)` (the records read again just before the removal) says a live record
@@ -720,13 +749,14 @@ def sweep(
     one naming another home that exists is kept *another home*, its bytes that home's. `dry` removes nothing, each
     directory it would remove counted as gone in `tally`; past `deadline` (monotonic) it stops, the tally *partial*
     (a dry run's, §4.6 *The sweep's reading*, TD-1946). `stop` is the pressure pass's rule 2 (§4.6 *The pressure
-    pass*): directories go longest-ended first, and its answer is read before each. `size_live` measures a live
-    record's directory each pass, where `keep_alive` walks none
-    (the twin sweep's, §4.6 *A seat's copies lie on disk*)."""
+    pass*): directories go longest-ended first, and its answer is read before each. A live run's twin is measured
+    each pass, since `keep_alive` walks a record's scratch alone."""
     import logging
 
     log = logging.getLogger(__name__)
     p = parent(root)
+    scratches = set(named)
+    named = twin_named(named, root)
     kept: list[tuple[str, str]] = []
     weigh = None if stop is not None else tally  # under pressure only what goes is measured
     try:
@@ -772,7 +802,7 @@ def sweep(
                 tally.list(path)
             if rid is not None:
                 if ended is None or now_s - ended < keep_hours * 3600:
-                    if ended is None and size_live:  # a twin: no `keep_alive` walk sizes it (TD-2626)
+                    if ended is None and str(path) not in scratches:  # a twin: no `keep_alive` walk sizes it
                         if weigh is not None:
                             weigh.measure(path, deadline=diskbook.deadline())
                     else:
@@ -1319,6 +1349,17 @@ def link_copies(scratch_path: str | Path, copies_root: str | Path, record: str, 
     return str(target)
 
 
+def real_copies(scratch_path: str | Path) -> None:
+    """Make a run's `copies/` a real directory in its scratch, dropping the host agent's own link (§4.6 *Scratch
+    lies on disk*, TD-3857). A directory or another's link already there is left, and a failure never fails the
+    run: the session makes its own."""
+    link = Path(scratch_path) / COPIES_DIR
+    with contextlib.suppress(OSError):
+        if _own_link(Path(scratch_path), link) is not None:
+            os.unlink(link)
+        link.mkdir(mode=0o700, exist_ok=False)
+
+
 def write_run_owner(scratch_path: str | Path, record: str, home: str | Path) -> None:
     """Write whose a run's scratch is, once its id is known, and the same into its twin's `owner.json` where its
     `copies` is the host agent's link (§4.6 *A seat's copies lie on disk*, TD-2626): the link is read before the
@@ -1330,12 +1371,17 @@ def write_run_owner(scratch_path: str | Path, record: str, home: str | Path) -> 
         write_owner(target.parent, record, home)
 
 
-def twin_named(
-    named: dict[str, tuple[str, float | None]], copies_root: str | Path
-) -> dict[str, tuple[str, float | None]]:
-    """The hourly sweep's `named`, keyed by each run's twin in place of its scratch directory, so the scratch rule
-    weighs a twin by its run's record (§4.6 *A seat's copies lie on disk*)."""
-    return {str(twin_of(path, copies_root)): got for path, got in named.items()}
+def twin_named(named: dict[str, tuple[str, float | None]], root: str | Path) -> dict[str, tuple[str, float | None]]:
+    """The scratch rule's `named` as it reads `root`: each record's directory there, the one with its scratch's
+    token, so a run's twin is weighed by its run's record (§4.6 *A twin among a root's own directories*,
+    TD-3857). A directory two records name is live while either is, else has the later end."""
+    out: dict[str, tuple[str, float | None]] = {}
+    for path, (rid, ended) in named.items():
+        key = str(twin_of(path, root))
+        prev = out.get(key)
+        if prev is None or (prev[1] is not None and (ended is None or ended > prev[1])):
+            out[key] = (rid, ended)
+    return out
 
 
 def _copy_dirs(copies: Path, gone: bool) -> list[Path]:
@@ -1472,22 +1518,26 @@ def release_copies(
     dry: bool = False,
     deadline: float | None = None,
     held: Callable[[], set[str] | None] | None = None,
+    seen: set[str] | None = None,
 ) -> list[tuple[str, str]]:
     """The hourly release of a seat's `copies/` (§4.6 *A live seat's rebuildable copies*, part 4), over the directories
     `_seats` returns: the `.gone-*` left behind are finished first, then each copy goes once nothing under it was
     written for `COPY_KEEP_S`, unless a process of this uid holds a path under it, it holds git work, or `/proc` cannot
     be read. A path overlapping a transcript store is skipped; past `deadline` the pass stops, its tally *partial*. A
     dry run counts what would go and removes nothing. `held` is the pass's one `/proc` reading (`held_once`), shared
-    by every root. Returns the copies kept, with why."""
+    by every root, and `seen` the `copies/` the pass has read, by resolved path: a twin under a root walked is
+    come to twice, by its run's link and as a directory there. Returns the copies kept, with why."""
     import logging
 
     log = logging.getLogger(__name__)
     kept: list[tuple[str, str]] = []
     held = held or held_once()
+    seen = set() if seen is None else seen
     for seat in _seats(root, home):
         copies = _copies(seat)
-        if copies is None:
+        if copies is None or os.path.realpath(copies) in seen:
             continue
+        seen.add(os.path.realpath(copies))
         if deadline is not None and time.monotonic() >= deadline:
             if tally is not None:
                 tally.unlisted = True

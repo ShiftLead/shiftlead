@@ -40,10 +40,11 @@ def test_the_docstring_names_every_local_key_with_its_default(tmp_path, monkeypa
     """TD-2917: the README sends a reader to this docstring for the file's full shape."""
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     shown = yamltext.load(hosts.__doc__.split("```yaml\n")[1].split("```")[0])["local"]
-    read = {f.name for f in dataclasses.fields(hosts.Host)} - {"repos_import"}  # derived, never a key of the file
+    derived = {"repos_import", "scratch_root_named", "copies_root_named"}  # derived, never a key of the file
+    read = {f.name for f in dataclasses.fields(hosts.Host)} - derived
     assert set(shown) == read
     # the suite's conftest patches these three defaults, so what is shown is checked against their own values
-    assert (shown["identity"], shown["scratch_root"], shown["copies_root"]) == ("observe", "/tmp", "/var/tmp")
+    assert (shown["identity"], shown["scratch_root"], shown["copies_root"]) == ("observe", "/var/tmp", "/var/tmp")
     patched = {"identity", "scratch_root", "copies_root"}
     no_single_value = {"name", "vscode_host", "repos_registry", "seat_root"}  # the comment says what unset means
     default = hosts.local_host()
