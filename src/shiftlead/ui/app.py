@@ -81,7 +81,7 @@ from shiftlead import review as reviewmod
 from shiftlead import unattended as unattended_mod
 from shiftlead.cli import stop_time as clistop
 
-from . import cardfind, cardpage, phone, repo_board, timing, uiconf
+from . import cardfind, cardpage, entries_review, phone, repo_board, timing, uiconf
 from . import cards as cards_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
@@ -2190,6 +2190,8 @@ WAITS = frozenset(
         "/api/entry/attach",
         "/api/entry/hand",
         "/api/entry/session",
+        "/api/intake/act",
+        "/api/intake/approve",
         "/api/rank/move",
         "/api/ledger/start",
         "/api/teams/{name}/flow/apply",
@@ -5589,6 +5591,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             **({"start_parts": told_parts} if told_parts else {}),
             **({"host": away} if away else {}),  # routed to the team's host, as New session's Host pick is
             **_draft_of(body),
+            # **Start session** on a part of *Entries to review* (§4.9f): the part is `session` once this lands
+            **({"intake_part": str(body["intake_part"])} if body.get("intake_part") else {}),
             **_press_args(body),
         )
         words = str(body.get("words") or "").strip()  # the composer is the person's (§4.5a **Open a session**)
@@ -7096,7 +7100,68 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "agent_down": rd.agent_down,
             "rows_loading": rd.loading,  # before the first build: still loading (TD-3217)
         }
-        return await part_page(request, rd, "queue_part.html", "queue.html", ctx)
+        if part:
+            return await part_page(request, rd, "queue_part.html", "queue.html", ctx)
+        review = await review_part(request, rd.got)
+        return await part_page(
+            request,
+            rd,
+            "queue_part.html",
+            "queue.html",
+            ctx,
+            review_html=lambda: Markup(review.body.decode()),
+            review_etag=lambda: review.headers["ETag"],
+        )
+
+    async def review_part(request: Request, queue: Any) -> Response:
+        """*Entries to review* drawn from the home's `intake` reading (§4.9f, TD-3639), its digest as `ETag`;
+        `304` where the request's `If-None-Match` is that digest. A home that cannot be read says so in the section's
+        place; the host agent down says nothing more than the lists do."""
+        got, why = None, ""
+        try:
+            got = await call("intake")
+        except HTTPException as e:
+            why = "" if e.status_code == 503 else str(e.detail)
+        ctx = {
+            "r": entries_review.view(got, datetime.now(UTC), entries_review.titles(queue)) if got else None,
+            "why": why,
+            "earlier": bool(request.query_params.get("earlier")),
+        }
+        answer = templates.TemplateResponse(request, "queue_review.html", ctx)
+        tag = part_etag(answer.body)
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers={"ETag": tag})
+        answer.headers["ETag"] = tag
+        return answer
+
+    @app.get("/queue/review", response_class=HTMLResponse)
+    async def queue_review(request: Request):
+        """*Entries to review* alone (§4.9f, TD-3639), which the Queue re-reads on the `intake` event and its poll."""
+        queue = None
+        with contextlib.suppress(HTTPException):  # its titles alone, for *Is this TD-214?*: the section draws without
+            queue = await call("queue", omit=["completed.entries"])
+        return await review_part(request, queue)
+
+    @app.post("/api/intake/act")
+    async def api_intake_act(request: Request):
+        """§4.5a *Queue page, Entries to review* (§4.9f *What each press does*; TD-3639): one press on one part, to
+        `intake_act`, an operation where the page names one."""
+        body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        if not isinstance(body, dict) or not body.get("part") or not body.get("act"):
+            raise HTTPException(400, "send {part, act}")
+        keys = ("part", "act", "choice", "pick", "words", "place", "owner", "priority")
+        got = await call("intake_act", **{k: body[k] for k in keys if k in body}, **_press_args(body))
+        return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
+
+    @app.post("/api/intake/approve")
+    async def api_intake_approve(request: Request):
+        """§4.9f **Approve all**: the parts drawn when it was pressed, and no later one (TD-3639)."""
+        body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        parts = body.get("parts") if isinstance(body, dict) else None
+        if not isinstance(parts, list) or not parts:
+            raise HTTPException(400, "send {parts}")
+        got = await call("intake_approve", parts=[str(p) for p in parts], **_press_args(body))
+        return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
 
     @app.get("/card/{cid:path}", response_class=HTMLResponse)
     async def card_page(request: Request, cid: str):
@@ -9474,6 +9539,9 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # the Queue's reading moved (§4.4 *Each reading has one owner*, TD-769): a page drawing cards
             # re-reads them (the Repo page, TD-770); the reading itself stays at the home, a page asks
             run.to_all(run.live, {"event": "queue"})
+        elif ev.get("event") == "intake":
+            # what the person added moved (§4.9f *Entries to review*): the Queue reads the section again
+            run.to_all(run.live, {"event": "intake"})
         elif ev.get("event") == "gone":
             # only a `gone` names a session; a `usage` event carries a profile, and popping on it
             # would one day evict a live session by coincidence
