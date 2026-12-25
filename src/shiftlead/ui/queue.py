@@ -458,7 +458,7 @@ def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
     """The director's notes drawn with what they are about (§4.5 screen 6 *One place for each thing that needs the
     person*, §4.9b *a recommendation*, TD-1934), over the homed rows of every section, in place: a `recommend` leaves
     its own section and is drawn under the question it `joins` — a seat's ask or steer by its mail id, a `decide`
-    line by its `board:<key>` — as that row's `director_recommends` (`{id, text}`, in order), wherever that row is
+    line by its `board:<key>` — as that row's `director_recommends` (`{id, text, repo}`, in order), wherever that row is
     drawn; and a note or ask whose first `--about` is a board key takes that line's home (its card, else the Inbox). One
     whose question or line is drawn nowhere keeps the home `director_home` gave it."""
     rows = [e for k, got in sections.items() if k != "snoozed" for e in got]
@@ -475,7 +475,9 @@ def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
                 continue
             joins = str(e.get("joins") or "")
             if shows == "recommend" and (q := by_id.get(joins) or by_key.get(joins)) is not None:
-                q.setdefault("director_recommends", []).append({"id": e.get("id"), "text": e.get("text") or ""})
+                # its repo goes with it: both Finds read its bare refs by the director's, never the row's (TD-4036)
+                one = {"id": e.get("id"), "text": e.get("text") or "", "repo": e.get("text_repo") or ""}
+                q.setdefault("director_recommends", []).append(one)
                 continue
             abouts = [str(a) for a in e.get("abouts") or ([e.get("about")] if e.get("about") else [])]
             line = by_key.get(abouts[0]) if abouts else None

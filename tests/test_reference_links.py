@@ -15,6 +15,7 @@ from shiftlead.ui import render as r
 from shiftlead.ui.app import forge_rows
 from shiftlead.ui.common import card_shape, md, shaped, templates, text_repos
 from shiftlead.ui.inbox import inbox_sections, row_refs
+from shiftlead.ui.queue import director_joins
 
 pytestmark = pytest.mark.unit
 
@@ -410,3 +411,24 @@ def test_each_passers_line_reads_by_its_own_passes_repo():
     got = set(row_refs(e))
     assert {"shiftlead#td-004", "org#td-005", "org#td-001", "tools#td-003"} <= got
     assert not {"org#td-004", "tools#td-004", "tools#td-005"} & got
+
+
+@pytest.mark.parametrize("row", ["mail", "board"])
+def test_a_directors_recommendation_is_found_by_the_directors_repo(row):
+    """TD-4036 (design §4.10 *A director's recommendation is read by the director's repo*): joined under a question
+    or a `decide` line, both Finds read its bare refs by the director note's repo, never the row's."""
+    note = _mail("m-2", kind="note", text="Close TD-4.", shows="recommend", joins="m-1", repo="org")
+    bare = _mail("m-3", kind="note", text="Keep TD-5.", shows="recommend", joins="m-1", **{"from": "gone"})
+    if row == "mail":
+        asked = _mail("m-1", kind="ask", text="Drop the flag?", repo="tools")
+    else:
+        asked = {"row": "board", "key": "board:k1", "repo_name": "tools", "text": "Drop the flag?"}
+        note["joins"] = bare["joins"] = "board:k1"
+    text_repos([note, bare] + ([asked] if row == "mail" else []), [], {n: f"/src/{n}" for n in ("tools", "org")})
+    sections = {"needs": [asked, note, bare]}
+    director_joins(sections)
+    assert sections["needs"] == [asked]
+    places = cardfind._item_places({"row": asked}, "tools", False, False)
+    for refs_ in (set(row_refs(asked)), {ref for p in places for ref in p[3]}):
+        assert {"org#td-004", "td-005"} <= refs_  # a note of no repo names its number as typed
+        assert not {"tools#td-004", "tools#td-005", "org#td-005"} & refs_
