@@ -1080,6 +1080,7 @@ class HostAgent(
         self._full_task: asyncio.Task[None] | None = None
         self._full_at = datetime.now(UTC)
         self._full_spells = diskbook.full_state(paths.home())
+        self._full_log = diskbook.full_log(paths.home())  # §4.6 *A lasting record of full spells*, TD-3854
         self._full_unwritten = False
         # the home's read of each host's low pools (§4.6 *Told before the pool is full*, TD-2083)
         self._disk_low_task: asyncio.Task[None] | None = None
