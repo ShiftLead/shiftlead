@@ -2,21 +2,21 @@
  "id": "TD-3472",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3472",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3472",
  "pr": 6847,
- "entered_at": "2026-12-25T04:57:40Z",
+ "entered_at": "2026-12-25T05:25:54Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it \u2014 a designer session writes down what is saved before and during the tool's run, fixes or notes the two small points, and the design is read again",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "025d179856d2a520182f511401be9aa98ac0a322",
@@ -498,6 +498,77 @@
    "to": "design",
    "head": null,
    "at": "2026-12-25T04:57:40Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3472",
+   "to": "first-read",
+   "head": "75256fc6ecd1cfe574f6e27dd3f5d6945372c14f",
+   "run": {
+    "session": "ao-shiftlead-design-td-3472",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:02:09Z",
+    "ended": "2026-12-25T05:25:54Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1725639,
+      "cache_write": 124721,
+      "input": 36,
+      "output": 18939,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7218
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 316,
+      "output": 135829,
+      "cache_read": 20202786,
+      "cache_write": 969956,
+      "turns": 135,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.5181
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 48,
+      "output": 9998,
+      "cache_read": 1020671,
+      "cache_write": 168893,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8777
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:25:54Z"
   }
  ],
  "intent": null,
