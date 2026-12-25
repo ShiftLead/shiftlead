@@ -25,6 +25,7 @@ from shiftlead.stagerecord import StageStore, StateMoved
 
 LOST_TWICE = "two job sessions in a row were lost or went silent"
 PR_CLOSED = "its pull request was closed unmerged, and its line is still decided"
+CARRY_PR_CLOSED = "its pull request was closed unmerged, and what it was to carry is on no branch"
 
 
 @dataclass(frozen=True)
@@ -168,7 +169,8 @@ def make(
         elif act.case == "object-gone":
             got = _gone(store, record)
         elif act.case == "pr-closed":
-            got = _to_person(store, record, PR_CLOSED)
+            carry = record.get("kind") == stage_job.CARRY
+            got = _to_person(store, record, CARRY_PR_CLOSED if carry else PR_CLOSED)
         elif act.case == "stage-gone":
             moved = {**stage_job.moved(record, str(record["team"])), "holder": None}  # its holder ended first
             store.put_job(moved, "its stage left the flow: offered afresh")

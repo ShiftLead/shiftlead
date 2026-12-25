@@ -29,7 +29,7 @@ from datetime import datetime
 from typing import Any
 
 from sessionorc import board, entryid, reports, workorders
-from shiftlead import flow3
+from shiftlead import flow3, stage_job
 from shiftlead.stage_acts import Act, Reading, choose, closed_expired
 from shiftlead.stage_end import (
     ARCHIVE,
@@ -500,7 +500,7 @@ def _adopted_answer(
     return _move(store, record, s, doc, person, run, label, None, label)
 
 
-def _close_pr(store: StageStore, record: dict[str, Any], words: str) -> str | None:
+def _close_pr(store: StageStore, record: Mapping[str, Any], words: str) -> str | None:
     """Close the record's open pull request before its entry is archived, with a comment naming the entry and the
     answer, its branch deleted on the forge (§4.9c *An answer that archives closes the entry's open pull request
     first*): None, or why it could not be."""
@@ -510,6 +510,76 @@ def _close_pr(store: StageStore, record: dict[str, Any], words: str) -> str | No
     except Refused as e:
         return str(e)
     return None
+
+
+def _archiving(record: Mapping[str, Any], s: Reading) -> str | None:
+    """The person's words where their lifted answer archives the entry, else None: `_answer`'s own order, so an answer
+    that moves nothing (a standing decision's, or one its pull request's merge overtook) is none."""
+    if (record.get("asked") or {}).get("adopted") or (s.pr_state == "merged" and not _knew_merge(dict(record))):
+        return None
+    move, words = answer_move(record.get("answers") or {}, str(s.lifted))
+    return answer_words(dict(record), words) if isinstance(move, dict) and move.get("archive") else None
+
+
+def _carried(forge: ForgeFacts, record: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """What the closed pull requests of an entry the person's answer archives had filed, a row `{pr, head, files}` each
+    (§4.9c *What that pull request filed is carried by a job*): the record's own where it reads closed unmerged, then
+    each set aside that filed any. None where the record's own merged, since that one carried them. `Refused` where
+    the forge did not say."""
+    tid, own = str(record["id"]), record.get("pr")
+    rows: list[dict[str, Any]] = []
+    if isinstance(own, int):
+        pr = forge.pull_request(None, own)
+        if pr is None:
+            raise Refused(f"pull request #{own} could not be read: try again")
+        if pr.state == "MERGED":
+            return []
+        if pr.state != "CLOSED":
+            raise Refused(f"pull request #{own} is still {pr.state.lower()}: try again")
+        if files := _filed(forge, tid, own):
+            rows.append({"pr": own, "head": pr.head, "files": files})
+    for x in record.get("set_aside") or []:
+        if isinstance(x, Mapping) and x.get("filed") and x.get("pr") != own:
+            rows.append({"pr": x["pr"], "head": x.get("head"), "files": list(x["filed"])})
+    return rows
+
+
+def _write_carry(store: StageStore, record: Mapping[str, Any], rows: list[dict[str, Any]]) -> str | None:
+    """Write the `carry` job of `rows`, in one commit: None, or why it must wait. One already there for the same pull
+    requests at the same heads, open or closed, is left as it is, so a later pass starts no second job."""
+    found = store.job(f"pr-{rows[0]['pr']}")
+    if found is not None and stage_job.same_carry(found, rows):
+        return None
+    if found is not None and not found.get("closed_at"):
+        return f"the job pr-{rows[0]['pr']} of its closed pull request has not closed yet"
+    job = stage_job.carry_job(rows, str(record.get("team") or ""), str(record["id"]), _now())
+    store.put_job(job, "what its closed pull requests filed is to be carried")
+    return None
+
+
+def _archive_on_answer(store: StageStore, tid: str, read: Mapping[str, Any], s: Reading, words: str) -> Made:
+    """The person's answer that archives the entry: its open pull request closed, what its closed ones filed handed to
+    a `carry` job, then the archive (§4.9c). **The repo's lock is not held over the calls to the forge**, as in
+    `set_aside`: the job and the archive are written only while the record reads as `read`."""
+    if s.pr_state == "open" and read.get("pr") and (why := _close_pr(store, read, words)):
+        return Made(False, f"its open pull request could not be closed, so nothing was archived: {why}")
+    rows: list[dict[str, Any]] = []
+    if s.pr_state != "merged":  # merged: that pull request carried what was filed
+        try:
+            rows = _carried(ForgeFacts(store.root), read)
+        except Refused as e:
+            return Made(False, f"what its closed pull request filed could not be read, so nothing was archived: {e}")
+    with store.locked():
+        record = store.entry(tid)
+        if record != read:
+            return Made(False, "the record moved since it was read")
+        if rows and (why := _write_carry(store, record, rows)):
+            return Made(False, f"nothing was archived: {why}")
+        try:
+            store.archive(tid, f"the person's answer: {words}")
+        except board.Refused as e:  # the record still waits, so the next pass tries again
+            return Made(False, f"the entry could not be archived: {e}")
+    return Made(True)  # the record closes when the ledger reads the entry archived
 
 
 def _move(
@@ -531,14 +601,6 @@ def _move(
     stopped = blocked.get("to")
     if move is None and stopped:
         move = {"blocked": True}
-    if isinstance(move, dict) and move.get("archive"):
-        if s.pr_state == "open" and record.get("pr") and (why := _close_pr(store, record, words)):
-            return Made(False, f"its open pull request could not be closed, so nothing was archived: {why}")
-        try:
-            store.archive(str(record["id"]), f"the person's answer: {words}")
-        except board.Refused as e:  # the record still waits, so the next pass tries again
-            return Made(False, f"the entry could not be archived: {e}")
-        return Made(True)  # the record closes when the ledger reads the entry archived
     if isinstance(move, dict):
         if not move.get("blocked") or not stopped:
             return Made(False, f"the answer {label!r} is a later slice's move")
@@ -669,9 +731,12 @@ def make(
             return Made(False, f"{tid} has no stage record")
         if choose(record, s) != act:
             return Made(False, "the record moved since it was read")
-        held = record.get("holder")
+        archiving = _archiving(record, s) if act.name == "answer" else None
+        held = None if archiving is not None else record.get("holder")
         run = run_of(record, held, session, _spent_now(spent, held, tid)) if held else None
-        if act.name == "answer":
+        if archiving is not None:
+            got = None  # made below: its calls to the forge are made with the lock let go
+        elif act.name == "answer":
             got = _answer(store, record, s, doc, person, run)
         elif act.name == "pass":
             got = _pass(store, record, s, doc, person)
@@ -683,7 +748,10 @@ def make(
             got = _RECONCILE[act.case](store, record, s, doc, run=run)
         else:
             return Made(False, f"{act.name} {act.case} is a later slice's")
-        return replace(got, end=held) if got.made and held and not record.get("holder") else got
+        if got is not None:
+            return replace(got, end=held) if got.made and held and not record.get("holder") else got
+        read = deepcopy(record)
+    return _archive_on_answer(store, tid, read, s, str(archiving))
 
 
 def _came(record: dict[str, Any], key: str) -> tuple[str | None, str | None]:

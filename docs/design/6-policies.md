@@ -1502,7 +1502,7 @@ is agent code and needs no grant; a session doing the same work does.
      the declaration does: where its base branch requires checks, it judges those and `cadence/precheck`
      alone, and a run nothing requires that failed is a note, not a *fail*. A base that requires
      `cadence/precheck` and nothing else counts here as one that requires no check (§4.9c *What the forge
-     itself refuses on main*; *designed, not built*: agent-cadence's to change, TD-3826, and in this repo with
+     itself refuses on main*; *designed, not built*: agent-cadence's to change, agent-cadence#TD-426, and in this repo with
      the pin, TD-3843; no base of the three repos requires it until then). A merged PR, and an open one
      whose base requires no check, is judged on every run on its head. With nothing required the
      declaration takes every run too and names no failure as not required, so only a merged PR can
@@ -2048,7 +2048,7 @@ is agent code and needs no grant; a session doing the same work does.
        start cap: <count> idle starts today*; `usage` *<team> is held by the usage gate on `<profile>`
        until <resets>* (with no `resets`, *until its usage reading resets*); `until` *<team> is held until <instant>*; `early` *<team> started at <last> and
        waits to start again*; `balance` *<team> is over its balance line on <repo>*; `link` *<team> waits
-       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
+       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `ok` *<team> waits for your OK for Grok on Tools*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
        `held` (`on_work: ask`) reads *<team> waits for your Start* — a held-only mark (`seats_held` and no
        lane ids, TD-1564) reads as no mark here, since it names no lane work; none at all (`on_work: off`, a
        team stopped), *<team> is not running*; none where the team wound down with the line in its
