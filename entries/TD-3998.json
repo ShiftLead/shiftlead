@@ -2,17 +2,17 @@
  "id": "TD-3998",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3998",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3998",
  "pr": 6949,
- "entered_at": "2026-12-25T11:55:23Z",
+ "entered_at": "2026-12-25T12:00:27Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5435bad5f20cb688a8ed1bffdaf55121d08eec65",
+   "head": "9215fec3153c73574526cd0f3f5d4ff30d809d9c",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T11:55:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9215fec31. The four findings of the last read are fixed for the lead, the context, the clipped heading and the recommends line; the drawn links are right; the two changed test files pass, lint passes and the precheck is green. `ao msg`'s check, run read-only on this machine's ledgers, names the entry's cases (TD-701 and TD-3506 from agent-cadence, `ledgerboard TD-449`). Two things are left, both run against this head. 1. build-changing: both finds still read the passer's answers by the asker's repo, the recommendation among them. `pass_up` stores the recommendation as the first of the copy's `answers` (`picks`, `src/sessionorc/agent_mail.py`), and `row_words` (`src/shiftlead/ui/inbox.py`, the last `answers(...)` call) adds those with no repo, so by `row_repo`, the asker's. With an asker in `tools`, a passer in `shiftlead`, the recommendation \"Close TD-4 \u2014 I'll archive it\" and a second answer \"Keep TD-5 \u2014 you say why\", the row's refs hold `shiftlead#td-004` and also `tools#td-004` and `tools#td-005`; the Queue card's question place holds the same two `tools` refs. Design 4.10 as changed says the recommends line is read by the passer's repo, \"never the asker's\", and the same words are read by the asker's one line on. `test_neither_find_reads_a_passers_words_by_the_askers_repo` passes only because its entry has no `answers`, which no real passed-up question lacks. Fix: read the answers and their consequences by the passer's repo where the entry carries the passer's question, name them in the design's list, and give the test's entry the answers a pass stores. 2. build-changing: a pass that goes to the director is not stamped. `_pass_to_director` (`src/sessionorc/agent_mail.py`) builds `rec = {\"by\", \"text\"}` with no `repo`, though `pass_up` has already read `passer_repo`; design 4.10 says \"the pass stamps `recommend.repo`\". Two effects. (a) `ao msg --pass-up` prints no bare-reference line there: `_pass_up` in `src/shiftlead/cli.py` reads `recommend.repo` and `_warn_foreign_refs` returns at once on none, so a bare foreign number in `--recommend` or `--answer` is not told, which the Done when asks. (b) Once the director passes it on, `row_words` falls back to the latest passer's repo for the first passer's line: with a passer in `shiftlead` and a director in `org`, \"tl recommends: Close TD-4\" gives `org#td-004`. Fix: pass `passer_repo` into `_pass_to_director` and stamp it; test the director pass's stamp and a two-pass entry's refs.",
+   "by": "ao-shiftlead-review-td-3998",
+   "to": "build",
+   "head": "9215fec3153c73574526cd0f3f5d4ff30d809d9c",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3998",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T11:57:33Z",
+    "ended": "2026-12-25T12:00:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 316170,
+      "cache_write": 82045,
+      "input": 10,
+      "output": 4938,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8184
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 8762,
+      "cache_read": 893024,
+      "cache_write": 103589,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1826
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T12:00:27Z"
   }
  ],
  "intent": null,
