@@ -2,17 +2,17 @@
  "id": "TD-3531",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3531",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3531",
  "pr": 6993,
- "entered_at": "2026-12-25T19:51:12Z",
+ "entered_at": "2026-12-25T19:58:13Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "68a5ce4ba4c102512eea21ac6148a273a99566b3",
+   "head": "8cccf356fcfdc144b63cfd50564235d7e70718ee",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
    },
    "at": "2026-12-25T19:51:12Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8cccf356fcfdc144b63cfd50564235d7e70718ee. The three findings of the last review are fixed. 1. build-changing: this change lets a pull request of more than 3000 files through its build, and the home can then pass the Protected read unread. The home judges an only-when: protected-files stage on held.paged_files (stage_fetch.py files_at, judged_files; then stage_read.py nothing_to_read_on), which takes the REST list as whole although it stops at 3000. A protected file past the cut is not in the list, so the stage is passed as \"nothing for this stage to read\" and the pull request can merge without the review design 4.9c (A review that runs only sometimes) promises. Read for real on #6481: paged_files gives 3002 names, ForgeFacts.pull_request gives 6516, and 3516 files are missed with no error. In #6481 those are all under tests/, so none was protected there; the list is in path order, so src/sessionorc/** is lost whenever 3000 files sort before it. Before this change such a pull request could not end its build (the diff was refused past 300 files), so the case is newly reachable through the flow. TD-4063 defers paged_files as Low and names ao pr held, carry jobs and ao pr show, not this skipped review. Fix here, small: have held.paged_files return its could-not-be-read string when the forge gave 3000 rows (count rows, not printed lines: a renamed file prints two names), so judged_files has no files and the stage keeps its review, as nothing_to_read_on already says for an unread list; or read the rest from git. Add a test that a cut list never passes an only-when stage, and narrow TD-4063 to what is left. Checked and good: the 9 test files that cover or fake these reads pass (480 tests), ruff is clean; ForgeFacts.pull_request on #6993 by number and by branch, and on #6481 (all 6516 files, about 22 s, inside the 120 s call limit); pull_state on #6481; read_pr on #6481 and agent-cadence#485 gives diff null with diff_refused.",
+   "by": "ao-shiftlead-review-td-3531",
+   "to": "build",
+   "head": "8cccf356fcfdc144b63cfd50564235d7e70718ee",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3531",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T19:51:46Z",
+    "ended": "2026-12-25T19:58:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 403938,
+      "cache_write": 78811,
+      "input": 12,
+      "output": 5113,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8135
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 6977,
+      "cache_read": 704172,
+      "cache_write": 102303,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0989
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T19:58:13Z"
   }
  ],
  "intent": null,
