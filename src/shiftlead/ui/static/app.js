@@ -10965,7 +10965,27 @@
       const b = e.target.closest(".badge.team[data-team]");
       if (b && b.dataset.team) { e.preventDefault(); location.href = "/?team=" + encodeURIComponent(b.dataset.team); }
     });
+    // the description's ✎ (§4.5a *Repo page*, TD-3634): the person's own line, emptied for the repo's own again
+    async function editAbout(btn) {
+      const now = prompt("What this repo is, in a line (empty gives the repo's own back)", btn.dataset.own);
+      if (now === null || now.trim() === btn.dataset.own) return;
+      const said = (why) => { const el = $("[data-about-err]", box); if (el) el.textContent = why; };
+      said("");
+      await AO.timePress("repo_about", async (clock) => {
+        try {
+          const r = await clock.fetch(`/api/repos/${encodeURIComponent(repo)}/about`, {
+            method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ about: now }),
+          });
+          if (r.ok) return await reread();
+          let why = r.statusText;
+          try { why = (await r.json()).detail || why; } catch (err) { /* the status line stands */ }
+          said(why);
+        } catch (err) { said("The host agent did not answer, so nothing was changed."); }
+      });
+    }
     box.addEventListener("click", (e) => {
+      const about = e.target.closest("[data-about-edit]");
+      if (about) return editAbout(about);
       // a facet's selector: `wireGroups` picked it; the window picker moves Recently completed too
       if (e.target.closest(".tsum .seg[data-pick] button")) return apply();
       // Merged's own picker, the page's one window (§4.5 screen 11 *Merged*, TD-903)

@@ -2199,6 +2199,7 @@ WAITS = frozenset(
         "/api/teams/new",
         "/api/teams/{name}/delete",
         "/api/director/brief",
+        "/api/repos/{name}/about",
         "/api/settings/person",
         *(
             f"/api/settings/{k}"
@@ -7628,6 +7629,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """§4.5a *Built-in seats page: + New set* (TD-2066): `{name, label?}`, the person's own act."""
         body = await body_of(request)
         return await call("builtins_new", **{k: body[k] for k in ("name", "label") if k in body})
+
+    @app.post("/api/repos/{name}/about")
+    async def repo_about(name: str, request: Request):
+        """§4.5a *Repo page: the description* (§4.9f *The accounts*, TD-3634): `{about}`, the person's own act."""
+        body = await body_of(request)
+        return await call("repo_about", repo=name, about=str(body.get("about") or ""))
 
     @app.post("/api/builtins/repo")
     async def repo_builtins(request: Request):

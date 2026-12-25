@@ -2921,6 +2921,27 @@ def test_a_question_passed_through_the_director_draws_both_recommendations_the_d
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "kind,first",
+    [
+        ("ask", "Should the flag be renamed?"),
+        ("steer", "Should the flag be renamed?"),
+        # past `SUBJECT_CHARS`, where the heading is this paragraph clipped
+        ("ask", "Should the flag be renamed before the next release, or kept under its old name until the one after?"),
+    ],
+)
+def test_a_passed_up_questions_first_sentence_is_drawn_once_on_its_row(kind, first):
+    """§4.5a *Inbox row: passed up* (TD-4035): the first paragraph of the passer's question is the row's heading,
+    drawn once, with no subject line above it."""
+    rec = {"by": "ao-tl", "text": "keep the old name", "question": f"{first}\n\nThe scripts read it."}
+    e = passed_up("m-1", kind, text="rename the flag?", subject="the flag", recommend=rec)
+    html = rows("steering" if kind == "steer" else "needs", [e])
+    seen = re.sub(r"<[^>]*>", " ", html)  # what the row shows, its attributes aside
+    assert seen.count(first[:40]) == 1
+    assert f'<div class="body md headline"><p>{first}</p></div>' in html and 'class="subj"' not in html
+
+
+@pytest.mark.unit
 def test_a_question_not_passed_up_has_no_recommendation_and_its_answers_are_the_senders():
     """The line keys on `passed_up` and a structured `recommend` together; an ordinary question —
     or one whose `recommend` is malformed — draws neither the line nor another name on its answers,

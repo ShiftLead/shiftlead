@@ -45,6 +45,7 @@ from sessionorc import brief as brief_mod
 from sessionorc import cadence, entryid, paths, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
+from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc.models import GRANTS, normalize_context, normalize_review, owner_word
 
@@ -983,6 +984,9 @@ class RepoConfig:
     # §5 `promote:` (§6 *Promote*, TD-120): `{run, check}`, accepted and checked now so writing the
     # designed block does not break `ao new` in that repo; `sessionorc.promote` runs it at the home (TD-132)
     promote: dict[str, str] | None = None
+    # §5 `about:` (§4.9f *The accounts*, TD-3634): what this repo is, in a line, cut at 300. None: unset. The home
+    # reads it at origin's default branch with the repo's facts (`sessionorc.accounts.repo_about`)
+    about: str | None = None
     # §5 *The seams*: keys accepted and read by nothing, which `ao org check` names — `gate:` (TD-1011)
     gone: list[str] = field(default_factory=list)
     # §5 *The seams* `worktree_setup:` (TD-589): the command run in each new worktree; `sessionorc.gitinfo`
@@ -1104,6 +1108,10 @@ def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{where} must be a non-empty string")
         cfg.ledger, cfg.ledger_set = value.strip().rstrip("/") or value.strip(), True
+    elif key == "about":
+        if not isinstance(value, str):
+            raise ValueError(f"{where} must be a line of text, what this repo is (design §5)")
+        cfg.about = settings_mod.clip_about(value) or None
     elif key == "unattended":
         if value is None:
             cfg.unattended = None

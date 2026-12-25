@@ -1634,6 +1634,7 @@ def test_the_recipes_list_of_repo_file_keys_is_the_loaders(tmp_path):
         "worktree_setup": "scripts/hydrate_worktree.sh",
         "board": "docs/user_attention.md",
         "held": ["src/sessionorc/**"],
+        "about": "What this repo is",
         "settle": {"design-first": "10m"},
         "flows": {"design-wise": {"audits": {"docs-audit": {"touching": ["src/**"]}}}},
     }

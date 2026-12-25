@@ -102,6 +102,7 @@ HOME_EDITS = frozenset(
         "builtins_delete",
         "builtins_set",
         "repo_builtins",
+        "repo_about",
     }
 )
 # The mailbox lives at the home (§4.4a: mail goes to one place). Reading it is refused with the
@@ -317,6 +318,7 @@ FORWARDED = frozenset(
         "builtins_delete",
         "builtins_set",
         "repo_builtins",
+        "repo_about",
         # ids, stages, the rank
         "td_next",
         "td_take",
