@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3975",
+ "holder": null,
  "branch": "design-td-3975",
  "pr": 6914,
  "entered_at": "2026-12-25T23:20:16Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:20:16Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 162c0daff. Nothing to fix before merge; 2 minor, beside the five the two earlier reads raised. 1) docs/history/TD-3975.md files every change under '## \u00a74.5e', but the PR also changes \u00a74.5d (the promote block's number turns from changes to completed entries with TD-3988): that fact belongs under '## \u00a74.5d' too, or reading \u00a74.5d's history misses it. 2) The same file's figures did not reproduce to the unit: with ledger.history at 405c5757b, closes since 2026-12-15, I get 397 closed, 380 resolved, 17 dropped or superseded, 281 closed with code and 99 by documents alone (44 builds, 29 designs, 26 live checks), 170 part of a design with a page, against 399/381/18/284/97 (44/29/24)/168. My method may differ; no conclusion turns on it. Checked and held: 'a few' of the documents-only closes had code merged earlier (1 of 44 builds by subject, plus spot reads); promote.py's pending, green, last.json and failed-run behaviour match the design's account.",
+   "by": "ao-shiftlead-fact-check-td-3975",
+   "to": "merge",
+   "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3975",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:20:31Z",
+    "ended": "2026-12-25T23:27:29Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2064723,
+      "cache_write": 128924,
+      "input": 38,
+      "output": 19324,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9155
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-25T23:27:29Z"
   }
  ],
  "intent": null,
@@ -492,5 +538,10 @@
   "ao-shiftlead-fact-check-td-3975": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "162c0daff1b4a77ba1a98fd173af5743d46cdea4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
