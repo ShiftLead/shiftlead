@@ -2,19 +2,19 @@
  "id": "TD-3470",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3470",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3470",
  "pr": 6814,
- "entered_at": "2026-12-25T02:39:46Z",
+ "entered_at": "2026-12-25T02:44:43Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:ship": 2,
   "fact-check:changes-wanted": 2
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "849e8c83af2823dcc0adfb541996dd940741a168",
+   "head": "6a01d46293b79b240f3148f9d2217318fc0c2bad",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -875,6 +875,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T02:39:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #6814 at 6a01d4629. Ready. Tried on basedpyright 1.40.2 in small trees: deleted and renamed files, cured errors, unreachable code, comment spellings and the shared-base method alias (a sibling class's method, a static, async and property) behaved as the design says. 1 minor finding: design \u00a76 says the record is written again only where code moved, and TD-3892 makes anything else a review finding. So a later bump of basedpyright (kept at one exact version) or of a typed dependency in pdm.lock, which raises new reports in lines nobody edited, may pass only by curing every one of them in that pull request. Neither the design nor the synopsis says whether that is meant.",
+   "by": "ao-shiftlead-first-read-td-3470",
+   "to": "second-read",
+   "head": "6a01d46293b79b240f3148f9d2217318fc0c2bad",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3470",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T02:40:41Z",
+    "ended": "2026-12-25T02:44:43Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1518600,
+      "cache_write": 105219,
+      "input": 32,
+      "output": 21918,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.792
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 214,
+      "output": 113397,
+      "cache_read": 11116639,
+      "cache_write": 680335,
+      "turns": 107,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.9674
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T02:44:43Z"
   }
  ],
  "intent": null,
