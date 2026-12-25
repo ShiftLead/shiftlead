@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3677",
+ "holder": null,
  "branch": "build-td-3677",
  "pr": 6994,
  "entered_at": "2026-12-25T19:31:58Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "818d3a83dd71d0485080c6ab293cd8abcf9c94c7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "818d3a83dd71d0485080c6ab293cd8abcf9c94c7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
    },
    "at": "2026-12-25T19:31:58Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 818d3a83dd71d0485080c6ab293cd8abcf9c94c7. In a clone of that commit: ao flow check design-wise --repo . ends OK; the three size commands, run from docs/briefs/auditor.md as written, print the 10, 10 and 26 lines the pull request shows; the three changed test modules pass (41). The home's own measure, run with this repo's size: globs, reads in 6 s of its 60 s bound, and none of the ten largest files it lists is vendored. The flow's size: is the design's list word for word, pdm.lock adds vulture alone, and the branch merges cleanly with main. Two findings, both minor and both the review stage's, confirmed here. 1. minor: docs/briefs/auditor.md, the vulture command prints the first 25 of 41 names in path order, 24 of them in src/sessionorc, so 16 names in src/shiftlead are never shown, and the text does not say how to see them. Cure: run it on each package in turn. 2. minor: the same command, where vulture is not installed, prints '0 names in all' and exits 0; only pdm's stderr says otherwise, though the text does say to sync first. Cure: say that a 'not found' line means the count is no answer.",
+   "by": "ao-shiftlead-protected-read-td-3677",
+   "to": "merge",
+   "head": "818d3a83dd71d0485080c6ab293cd8abcf9c94c7",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3677",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T19:32:48Z",
+    "ended": "2026-12-25T19:34:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 143988,
+      "cache_write": 64626,
+      "input": 6,
+      "output": 1993,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5857
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991"
+   },
+   "at": "2026-12-25T19:34:55Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3677": {}
  },
  "flow_hash": "499b511dfe6381f46adcdc8b7b75c1f362a3a65741e43b2ad8c856d497fb3991",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "818d3a83dd71d0485080c6ab293cd8abcf9c94c7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
