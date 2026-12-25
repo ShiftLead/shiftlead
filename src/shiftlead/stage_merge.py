@@ -219,7 +219,8 @@ def _refused(
             answers = _answers(stage, key, "refused", where, False)
             return _ask(store, record, s, person, ask, context, answers, "merge-refused", None, doc)
         record.update(waits=None, merging=None)
-        _apply(store, record, doc, stage, key, "refused", why, where, head, person, "home")
+        flags = {"live_check": s.live_check, "design": s.design}
+        _apply(store, record, doc, stage, key, "refused", why, where, head, person, "home", **flags)
         return Made(True)
 
 

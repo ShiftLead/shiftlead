@@ -4,8 +4,12 @@ sessions around it are told."""
 
 from __future__ import annotations
 
+import json
+import os
+from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -14,9 +18,9 @@ from test_stagerecord import _on_main, repo  # noqa: F401 — the scratch repo, 
 
 from sessionorc import board, reports
 from sessionorc.models import Session
-from shiftlead import flow3, stage_question
+from shiftlead import flow3, stage_make, stage_merge, stage_pass, stage_question
 from shiftlead.stage_acts import Act, Reading, choose
-from shiftlead.stage_end import PullRequest, Refused, aside_stages, end, sets_aside
+from shiftlead.stage_end import CARRY_ON, ForgeFacts, PullRequest, Refused, aside_stages, end, sets_aside
 from shiftlead.stage_fetch import RepoFacts, SessionsRead, build_live
 from shiftlead.stage_make import make, offer, set_aside
 from shiftlead.stage_read import EntryFacts, EntryLedger, reading_on
@@ -486,3 +490,207 @@ def test_a_crash_between_two_closes_loses_neither(repo):  # noqa: F811
     assert act(store, forge).made and [n for n, *_ in forge.closed] == [5, 6]
     assert [x["pr"] for x in store.entry(TID)["set_aside"]] == [5, 6]
     assert "#5 and #6" in _on_main(repo, TID)
+
+
+# -- a live check is never one, on any road through an end ----------------------------------------------------------
+
+
+def _naming_design() -> dict[str, Any]:
+    """`design-wise` with Build's `other` and a refused merge after Review naming the design stage."""
+    doc = deepcopy(WISE)
+    stages = {st["name"]: st for st in doc["stages"]}
+    stages["Build"]["other"] = "design"
+    stages["Review"]["ship"] = {"to": "merge", "refused": {"to": "design", "limit": 3}}
+    return doc
+
+
+@pytest.mark.parametrize(("kind", "marked_"), [("build", True), ("live-check #40", False)])
+def test_an_other_that_names_design_marks_a_build_and_never_a_live_check(kind, marked_):
+    store = Store({**record(pr=5, branch="b"), "holder": "me"})
+    end(store, TID, "me", "other", "r", _naming_design(), Facts(kind), "paul")
+    assert store.rec["stage"] == "design" and bool(store.rec.get("set_aside_from")) is marked_
+    assert (store.rec["pr"], store.rec["branch"]) == (5, "b")
+
+
+@pytest.mark.parametrize(("kind", "closes"), [("build", True), ("live-check #40", False)])
+def test_the_question_of_a_live_check_never_says_its_pull_request_closes(kind, closes):
+    rec = record(pr=5, branch="b")
+    with pytest.raises(Refused) as told_:  # the session's own question: what it is told a move to `design` does
+        end(Store({**rec, "holder": "me"}), TID, "me", "other", "r", WISE, Facts(kind), "paul", can_ask=True)
+    said = next(x for x in str(told_.value).splitlines() if x.startswith("- `design`:"))
+    assert ("#5 is closed too" in said) is closes  # archiving closes any entry's, so the design line alone is read
+    doc = _naming_design()  # the home's own answers, at a limit: the stopped move is to design
+    next(st for st in doc["stages"] if st["name"] == "Build")["other"] = {"to": "design", "limit": 1}
+    store = Store({**rec, "holder": "me", "counts": {"build:other": 1}})
+    end(store, TID, "me", "other", "r", doc, Facts(kind), "paul")
+    carry = next(a for a, move in store.asked[0][4].items() if move == {"blocked": True})
+    assert ("closed too" in carry) is closes
+
+
+@pytest.mark.parametrize(("live", "marked_"), [(False, True), (True, False)])
+def test_a_refused_merge_that_names_design_never_marks_a_live_check(repo, live, marked_):  # noqa: F811
+    store = StageStore(repo)
+    store.ensure_branch()
+    merging = {"head": "a" * 40, "stage": "review", "outcome": "ship"}
+    history = [{"from": "build", "to": "review"}]
+    store.put_entry(record(stage="review", pr=5, waits="merging", merging=merging, history=history), "test")
+    s = Reading(pr_state="open", head="a" * 40, live_check=live)
+    gate = {"verdict": "fail", "failed": ["ci"]}
+    args = (store, TID, stage_merge.MERGING, s, _naming_design(), "paul", lambda _p, _h: gate, lambda _p, _h: None)
+    assert stage_merge.run(*args, NOW).made
+    got = store.entry(TID)
+    assert got["stage"] == "design" and bool(got.get("set_aside_from")) is marked_
+
+
+# -- the person's answer, from each road to the question -----------------------------------------------------------
+
+DESIGN_IT = "Design it again — a session redesigns it"
+
+
+def _asked_from_build(store: StageStore) -> None:
+    store.put_entry(record(pr=5, branch="b", waits="person", answers={OTHER: None}), "test")
+
+
+def _asked_at_a_limit(store: StageStore) -> None:
+    rec = record(pr=5, branch="b", holder="me", counts={"build:design-needs-changing": 3})
+    store.put_entry(rec, "test")
+    end(store, TID, "me", "design-needs-changing", "a fourth time", WISE, Facts(), "paul")
+
+
+def _asked_after_a_refused_merge(store: StageStore) -> None:
+    merging = {"head": "a" * 40, "stage": "protected-read", "outcome": "ship"}
+    rec = record(stage="protected-read", pr=5, branch="b", waits="merging", merging=merging)
+    rec["history"] = [{"from": "build", "to": "review"}, {"from": "review", "to": "protected-read"}]
+    store.put_entry({**rec, "counts": {"protected-read:refused": 3}}, "test")
+    s = Reading(pr_state="open", head="a" * 40)
+    gate = {"verdict": "fail", "failed": ["ci"]}
+    args = (store, TID, stage_merge.MERGING, s, WISE, "paul", lambda _p, _h: gate, lambda _p, _h: None)
+    assert stage_merge.run(*args, NOW).made
+
+
+def _asked_after_a_second_loss(store: StageStore) -> None:
+    store.put_entry(record(pr=5, branch="b", holder="s9", offers=1), "test")
+    chosen = Act("offer-again", "to-person")
+    s = Reading(pr_state="open")
+    rec = store.entry(TID)
+    assert stage_make._offer_again(store, rec, chosen, s, WISE, "paul", None).made
+
+
+@pytest.mark.parametrize(
+    ("road", "pick", "by_hand"),
+    [
+        (_asked_from_build, DESIGN_IT, False),
+        (_asked_at_a_limit, CARRY_ON, False),
+        (_asked_after_a_refused_merge, DESIGN_IT, False),
+        (_asked_after_a_second_loss, DESIGN_IT, False),
+        (_asked_after_a_second_loss, DESIGN_IT, True),
+    ],
+    ids=["from-build", "at-a-limit", "after-a-refused-merge", "after-a-second-loss", "closed-by-hand"],
+)
+def test_the_persons_answer_naming_design_sets_the_build_aside(repo, road, pick, by_hand):  # noqa: F811
+    store = StageStore(repo)
+    store.ensure_branch()
+    road(store)
+    rec = store.entry(TID)
+    answers = dict((rec.get("intent") or {}).get("answers") or rec["answers"])
+    if pick == DESIGN_IT:  # the person's own word for a stage, as the map of an answer holds it
+        answers[DESIGN_IT] = "design"
+    label = next(a for a in answers if a.startswith(pick))
+    landed = {**rec, "intent": None, "holder": None, "waits": "person", "answers": answers}
+    store.put_entry({**landed, "asked": {"after_merge": False, "nonce": "n"}}, "test")
+    s = Reading(pr_state="closed" if by_hand else "open", lifted=label, lifted_for="n")
+    assert make(store, TID, choose(store.entry(TID), s), s, WISE, "paul").made
+    got = store.entry(TID)
+    assert got["stage"] == "design" and got["set_aside_from"] and got["pr"] == 5
+    forge = Forge(repo)
+    forge.add(5, state="CLOSED" if by_hand else "OPEN")
+    assert act(store, forge, Reading(pr_state=s.pr_state)).made
+    assert [n for n, *_ in forge.closed] == ([] if by_hand else [5])
+    assert [x["pr"] for x in store.entry(TID)["set_aside"]] == [5]
+    text = _on_main(repo, TID)
+    assert "**Kind:** design-first" in text and "#5" in text
+    work = _offered(store, Reading(may_start=True, within_size=True, design=True))
+    assert work.pr is None and "#5" in _told("design", work)
+
+
+# -- the real forge read --------------------------------------------------------------------------------------------
+
+FAKE_GH = """#!/usr/bin/env python3
+import json, os, subprocess, sys
+pages = json.loads(os.environ["FAKE_PAGES"])
+for page in pages:
+    jq = sys.argv[sys.argv.index("--jq") + 1]
+    subprocess.run(["jq", "-c", "-r", jq], input=json.dumps(page), text=True, check=True)
+sys.stdout.flush()
+print(os.environ.get("FAKE_TAIL", ""), end="")
+sys.exit(int(os.environ.get("FAKE_EXIT", "0")))
+"""
+
+
+@pytest.fixture
+def gh(tmp_path, monkeypatch):
+    """A `gh` on PATH that runs each page through the real `--jq` filter, then may cut the answer short or fail."""
+    (tmp_path / "gh").write_text(FAKE_GH, encoding="utf-8")
+    (tmp_path / "gh").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
+
+    def says(*pages: list[dict[str, Any]], tail: str = "", code: int = 0) -> None:
+        monkeypatch.setenv("FAKE_PAGES", json.dumps(list(pages)))
+        monkeypatch.setenv("FAKE_TAIL", tail)
+        monkeypatch.setenv("FAKE_EXIT", str(code))
+
+    return says
+
+
+def _pull(n: int, author: str, head_repo: str | None) -> dict[str, Any]:
+    repo_ = {"full_name": head_repo} if head_repo else None
+    head = {"ref": f"td-190-{n}", "sha": f"s{n}", "repo": repo_}
+    base = {"repo": {"full_name": "o/r"}}
+    return {"number": n, "head": head, "user": {"login": author}, "draft": False, "base": base}
+
+
+def test_the_open_pull_requests_are_parsed_across_pages_with_whose(gh, tmp_path):
+    gh([_pull(1, "me", "o/r"), _pull(2, "x", "x/r")], [_pull(3, "me", None)])  # 3: a deleted fork's null repo
+    facts = ForgeFacts(tmp_path, lambda pr: reports.outside(pr, "me"))
+    rows = facts.open_pull_requests()
+    assert [(r["number"], r["branch"], r["head"], r["fork"], r["state"]) for r in rows] == [
+        (1, "td-190-1", "s1", False, "open"),
+        (2, "td-190-2", "s2", True, "open"),
+        (3, "td-190-3", "s3", True, "open"),
+    ]
+    assert [r["outside"] for r in rows] == [None, reports.FORKED, reports.FORKED]
+    assert [a.standing for a in aside_work(TID, rows)] == ["close"]
+
+
+@pytest.mark.parametrize(("tail", "code"), [("", 1), ('{"number": 2, "bra', 0), ('{"branch": "b"}\n', 0)])
+def test_a_failed_or_cut_short_list_is_refused_never_a_short_list(gh, tmp_path, tail, code):
+    gh([_pull(1, "me", "o/r")], tail=tail, code=code)
+    with pytest.raises(Refused):
+        ForgeFacts(tmp_path).open_pull_requests()
+
+
+def test_files_of_reads_a_renamed_files_old_name_and_refuses_a_failed_read(gh, tmp_path):
+    gh([{"filename": "b", "previous_filename": "a"}])
+    forge = ForgeFacts(tmp_path)
+    assert forge.files_of(5) == ["b", "a"]
+    gh([], code=1)
+    with pytest.raises(Refused, match="files of pull request #5"):
+        forge.files_of(5)
+
+
+# -- the pass's wiring ----------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("holds", "jobs", "closed", "mark_stands"),
+    [(lambda _r: set(), (), [5], False), (lambda _r: {5}, (), [], True), (lambda _r: set(), {5}, [], False)],
+    ids=["free", "held", "an-open-jobs"],
+)
+def test_the_pass_hands_the_act_its_forge_holds_and_jobs(repo, holds, jobs, closed, mark_stands):  # noqa: F811
+    forge = Forge(repo)
+    forge.add(5)
+    store = marked(repo)
+    f = SimpleNamespace(tid=TID, doc=WISE, holds=holds, jobs=jobs)
+    made = stage_pass._make(store, Act("reconcile", "set-aside"), Reading(), f, SimpleNamespace(forge=forge))
+    assert made.made and [n for n, *_ in forge.closed] == closed
+    assert bool(store.entry(TID).get("set_aside_from")) is mark_stands

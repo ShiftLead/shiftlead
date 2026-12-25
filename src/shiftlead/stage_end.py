@@ -458,14 +458,10 @@ def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], re
     return out
 
 
-def _refuse_live_check(facts: Facts, records: Records, tid: str, ref: str) -> None:
-    """A live check's design is never the check's to change (§4.9c *A design begun after a build starts clean*)."""
+def _kind_at(facts: Facts, records: Records, tid: str, ref: str) -> str:
+    """The entry's `Kind:` word as its file holds it at `ref`, "" where the file is not there."""
     entry = _entry_at(facts, records, tid, ref)
-    if entry is not None and ledgerboard.first_word(entry["fields"].get("kind")) == "live-check":
-        raise Refused(
-            f"{tid} is a live check, which takes no design-needs-changing: file a new entry, `design-first` where it "
-            f"needs a design, block the check by it, and end with `{CHECK_WAITS}`"
-        )
+    return ledgerboard.first_word(entry["fields"].get("kind")) if entry is not None else ""
 
 
 def _check_waits(record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records) -> PullRequest:
@@ -607,6 +603,9 @@ def _to_person(
     head: str | None = None,
     question: stage_question.Question | None = None,
     by: str | None = None,
+    *,
+    design: bool = False,
+    live_check: bool = False,
 ) -> None:
     """The move's intent: the session's `question`, written by `by`, or with none the fallback (§4.9c)."""
     if question is not None:
@@ -629,7 +628,7 @@ def _to_person(
     answers = with_closing(
         _answers(stage, key, outcome, where, blocked is not None),
         record.get("pr"),
-        aside=aside_stages(record, doc),
+        aside=aside_stages(record, doc, design=design, live_check=live_check),
         stopped=str(blocked["to"]) if blocked else None,
     )
     said = " ".join(reason.split())
@@ -688,7 +687,7 @@ def _apply(
         store.put_entry(record, f"{outcome}: merging")
     elif went == "person":
         args = (store, record, doc, stage, key, outcome, reason, where, person, blocked)
-        _to_person(*args, head or pushed, question, by)
+        _to_person(*args, head or pushed, question, by, design=design, live_check=live_check)
     else:
         store.put_entry(record, f"{outcome}: to {went}")
     return went
@@ -712,6 +711,9 @@ def _question(
     question: str | None,
     can_ask: bool,
     decided: Callable[[], bool],
+    *,
+    design: bool = False,
+    live_check: bool = False,
 ) -> stage_question.Question | None:
     """The question an end that goes to the person carries, checked (§4.9c *The stage's question*), or None: the end
     goes elsewhere, its client cannot send one, or the entry already carries the person's decision. `Refused`, with
@@ -721,7 +723,7 @@ def _question(
         return None
     row = {"from": key, "outcome": outcome, "reason": reason, "at": _now()}
     ended = {**record, "history": [*(record.get("history") or []), row]}  # the end being made is a round as any other
-    aside = aside_stages(record, doc)
+    aside = aside_stages(record, doc, design=design, live_check=live_check)
     asks = stage_question.choice(ended, doc, key, outcome, where, blocked, _flow_answers(where), aside)
     if question is None:
         raise Refused(stage_question.refusal(asks))
@@ -785,9 +787,20 @@ def end(
             raise Refused(f"{outcome} is not an outcome of a {kind} stage: its outcomes are {listed}")
         if outcome not in NEEDS_NO_REASON and not said:
             raise Refused(f"{outcome} needs --reason")
-        if outcome == "design-needs-changing":
-            _refuse_live_check(facts, records or Records(), tid, default)
         where = destination(stage, outcome)
+        # the entry's `Kind:`, read once and only where a move of this end could set its build's work aside (§4.9c
+        # *A design begun after a build starts clean*): a live check is never one
+        entry_kind = ""
+        aside = aside_stages(record, doc)
+        could = goes(record, doc, key, outcome, where)[0]
+        if outcome == "design-needs-changing" or (aside and (could == "person" or could in aside)):
+            entry_kind = _kind_at(facts, records or Records(), tid, default)
+        design, live_check = entry_kind == "design-first", entry_kind == "live-check"
+        if outcome == "design-needs-changing" and live_check:
+            raise Refused(
+                f"{tid} is a live check, which takes no design-needs-changing: file a new entry, `design-first` where "
+                f"it needs a design, block the check by it, and end with `{CHECK_WAITS}`"
+            )
         head: str | None = None
         found: tuple[int, int] | None = None  # a review's counts, on its row alone
         post: Callable[[], None] | None = None  # a review's comment, posted once nothing can refuse the end
@@ -815,6 +828,8 @@ def end(
             question,
             can_ask,
             lambda: _decided_by(facts, where_kept, tid, person, default),
+            design=design,
+            live_check=live_check,
         )
         if post is not None:
             post()
@@ -824,7 +839,23 @@ def end(
         run = run_of(record, caller, session, _reading(spent, tid))
         pushed = facts.fetched_head(str(record["branch"])) if head is None and record.get("branch") else None
         went = _apply(
-            store, record, doc, stage, key, outcome, said, where, head, person, caller, run, found, pushed, asked
+            store,
+            record,
+            doc,
+            stage,
+            key,
+            outcome,
+            said,
+            where,
+            head,
+            person,
+            caller,
+            run,
+            found,
+            pushed,
+            asked,
+            live_check=live_check,
+            design=design,
         )
     return {"entry": tid, "outcome": outcome, "went": went, "repeat": False}
 
