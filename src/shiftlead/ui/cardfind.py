@@ -53,12 +53,10 @@ def _place(place: str, line: str, searched: str, repo: str, src: str | None = No
 
 
 @functools.lru_cache(maxsize=256)
-def _synopsis_words(root: str, sha: str, path: str, pr: str) -> tuple[tuple[str, str], ...]:
+def _synopsis_words(root: str, sha: str, path: str) -> tuple[tuple[str, str], ...]:
     """A synopsis's sections, each `(as drawn, its markdown)`, kept: a commit's file never changes."""
-    got = cardpage.synopsis({"root": root, "sha": sha, "path": path, "pr": pr})
-    if not got:
-        return ()
-    return tuple((" ".join(f"{h} {drawn_text(str(body))}".split()), f"{h}\n{body}") for h, body in got["sections"])
+    got = cardpage.sections({"root": root, "sha": sha, "path": path})
+    return tuple((" ".join(f"{h} {drawn_text(body)}".split()), f"{h}\n{body}") for h, body in got)
 
 
 def _strip_word(state: str) -> str:
@@ -201,7 +199,7 @@ def card_places(c: Mapping[str, Any], step: bool = False) -> list[Place]:
             by.setdefault(p[0], []).append(p)
         if isinstance(src := m.get("synopsis_src") or row.get("synopsis_src"), Mapping):
             pr = str(src.get("pr") or "")
-            key = (str(src.get("root") or ""), str(src.get("sha") or ""), str(src.get("path") or ""), pr)
+            key = (str(src.get("root") or ""), str(src.get("sha") or ""), str(src.get("path") or ""))
             for text, raw in _synopsis_words(*key):
                 syns.append(_place(SYNOPSIS, text, text, item_repo, raw))
             if pr:
