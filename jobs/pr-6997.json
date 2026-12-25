@@ -6,16 +6,32 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-6997",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261225T202529Z",
  "pr": 6997,
- "entered_at": "2026-12-25T21:26:59Z",
+ "entered_at": "2026-12-25T21:29:38Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "verdicts": {},
- "history": [],
+ "offers": 0,
+ "waits": "merging",
+ "verdicts": {
+  "fact-check": {
+   "head": "b896676b89bc8d55642338c538e3df9b24600f23",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at b896676b8. One minor finding: \u00a74.5a row 'subject' still says any one-sentence ask, steer or note sent with no --subject is drawn once; an --outcome note or a --thread follow-up takes its question's subject (agent_mail.py, on_thread), as a reply does, so it is drawn once only where that subject is its own first paragraph. The wording predates this PR, and the rule's opening clause is right. Every other changed sentence matches the code.",
+   "by": "ao-shiftlead-fact-check-job-pr-6997",
+   "to": "merge",
+   "head": "b896676b89bc8d55642338c538e3df9b24600f23",
+   "at": "2026-12-25T21:29:38Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -23,5 +39,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-25T21:26:59Z"
+ "opened_at": "2026-12-25T21:26:59Z",
+ "merging": {
+  "head": "b896676b89bc8d55642338c538e3df9b24600f23",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
