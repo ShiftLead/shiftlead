@@ -2,17 +2,17 @@
  "id": "TD-3501",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3501",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3501",
  "pr": 6824,
- "entered_at": "2026-12-25T05:01:17Z",
+ "entered_at": "2026-12-25T05:06:26Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ca88424114e6329187b534bbf32d10ba82cae585",
+   "head": "651586169c3dfe862baa328d3bf1a852c85b128c",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
    },
    "at": "2026-12-25T05:01:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3501, #6824, read at 651586169c3dfe862baa328d3bf1a852c85b128c. Three findings to fix, one minor. The mockup shots match the layout the text describes. 1. build-changing: the `stops` rule and the table in \u00a74.5d disagree on which rows are alerts. The rule: a row on no card is an alert when its key is in `_notify_rows`. (a) The table puts \"an identity alarm, a session's or the host's\" under Alerts, but `_notify_rows` (src/sessionorc/agent_notify.py:80) reads alarms only from `_attention`, which is keyed by session records (agent_attention.py:44-70). The host's own row (`alarm_host`, id `host:alarm`, inbox.py:552) is never in the list, so by the rule it lands in Also for you, which draws three rows. (b) `_notify_rows` skips a killed incident until `told` is set (up to 15 minutes, killed.py `ready`), while `killed_rows` draws it at once, so it would stand in Also for you and then jump to Alerts. (c) Likewise a new permission or question is drawn from the views before the next tick has put it in `_attention`. One builder special-cases these; another adds them to the told list, which changes what the phone gets. Say which rows are alerts whatever `stops` says, or what `stops` carries beyond the told rows. 2. build-changing: \u00a74.5d \"The promote line\" gives the line \"the row's whole sentence\" and the row's buttons. A retry row (a failed promote that `auto` will try again) is FYI, so it becomes a line. Its failure reason and log tail are not in the sentence: they are separate elements (templates/inbox_row.html promote_row, `e.failed`), as are \"live unknown: why\", \"checks: why\" and \"not now: \u2026\". With the FYI promote row gone, a builder who follows the text drops why the last promote failed. The buttons also disagree: the text says \"Promote now where auto will act\", but the retry row draws \"Promote\" (`auto_row` is false for it). Say where the failure and the three reasons are drawn, and which button a retry has. 3. build-changing: \u00a74.5d Notes says \"The controls are the table's and no others\" and \"One control is dropped: Snooze\". That is false. A session's note and a question under Waiting on them draw Open (to the session's Focus) in the row's head (inbox_row.html `head`), and Answered for you draws Open beside the answerer and the asker. The table lists none of these, TD-3903 builds \"no others\", and so Open would be removed unnoticed. Add it to those rows, or say it is dropped and why. 4. minor: \"The links move with the rows\" misses the Repo page's \"board \u2192\" on a decided line (templates/repo_part.html:9, `/inbox?repo=\u2026&kind=board`). That line is under Waiting on a session, and after TD-3904 the redirect keeps only `team=`, so the link lands on the Queue where the line is not.",
+   "by": "ao-shiftlead-first-read-td-3501",
+   "to": "design",
+   "head": "651586169c3dfe862baa328d3bf1a852c85b128c",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3501",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T05:02:17Z",
+    "ended": "2026-12-25T05:06:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2431733,
+      "cache_write": 209951,
+      "input": 34,
+      "output": 17340,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2564
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 15626,
+      "cache_read": 1352527,
+      "cache_write": 149271,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8887
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "2d321f23b64171ed69dca3e170c060ca4e9331ad61b0850fcda88adf519fe502"
+   },
+   "at": "2026-12-25T05:06:26Z"
   }
  ],
  "intent": null,
