@@ -90,7 +90,8 @@ ENTRY_ACT = (
 )
 # **Have a session do it**'s hand-off fields on `entry_add` (§4.5 screen 12, §4.10, TD-1660): the page's alone
 HAND_OFF_ONLY = "refs, key, doer and find_only are the page's hand-off alone"
-HAND_KEY_RE = re.compile(r"[^\s:]+:board:[0-9a-f]{8}")  # `<repo>:board:<8 hex>`, the stored key
+# `<repo>:board:<8 hex>`, a board line's stored key, or `intake:<part id>`, what the person added with **+ Entry**
+HAND_KEY_RE = re.compile(r"[^\s:]+:board:[0-9a-f]{8}|intake:n-[0-9a-f]{8}\.(?:0|[1-9][0-9]*)")
 
 
 def _blocked_unreplied(e: MailEntry) -> bool:
@@ -611,6 +612,8 @@ class InboxMixin(OpsMixin):
         key: str = "",
         doer: str = "",
         find_only: bool = False,
+        title: str = "",
+        owner: str = "",
         caller: Any = None,
     ) -> dict[str, Any]:
         """**Hand to the techlead** and `ao td add` (design §4.10 *An entry handed to a seat*, §4.9
@@ -644,10 +647,15 @@ class InboxMixin(OpsMixin):
         open or settled, whose `entry.key` it is, is answered as `{id, to, team, doer, existing: true}` and nothing
         is sent — the look and the send under one lock per key, so two calls with one key send once; `find_only`
         only looks (`{existing: false}` where none is), before every other check. A session's call carrying any of
-        the four is refused."""
+        the four is refused.
+
+        An `intake:<part id>` key is what the person added with **+ Entry** (§4.9f *The hand-off, and what comes
+        back*, TD-3635): its ask's subject is `title`, else its text's first line, its text may be `HANDED_TEXT_CAP`,
+        `type` may be empty (the words decide it), and `title` and `owner` (`person` where the entry is theirs) are
+        kept in `entry`."""
         me = self._entry_session(caller, repo, draft)
         if me is not None:
-            if refs or str(key or "").strip() or str(doer or "").strip() or find_only:
+            if refs or str(key or "").strip() or str(doer or "").strip() or find_only or title or owner:
                 raise RpcError(HAND_OFF_ONLY)
             return await self._entry_request(me, repo, type, text, team, priority)
         key = str(key or "").strip()
@@ -656,17 +664,23 @@ class InboxMixin(OpsMixin):
                 raise RpcError("find_only looks for a handed ask by its key: give key (design §4.10)")
             return self._handed_by_key(key) or {"existing": False}
         if key and not HAND_KEY_RE.fullmatch(key):
-            raise RpcError(f"{key!r} is not a hand-off's key: <repo>:board: and eight hex digits (design §4.10)")
+            raise RpcError(
+                f"{key!r} is not a hand-off's key: <repo>:board: and eight hex digits, or intake:<part id> "
+                "(design §4.10)"
+            )
+        if (title or owner) and not key.startswith("intake:"):
+            raise RpcError("title and owner are what an intake hand-off carries: its key is intake:<part id>")
         if refs is not None and not (isinstance(refs, list) and all(isinstance(r, str) for r in refs)):
             raise RpcError("refs is a list of entry refs, each <repo>#TD-n (design §4.10)")
         if not key:
             return await self._entry_send(repo, type, text, teams, draft, team, priority, refs, "", doer)
+        said = {"title": title, "owner": owner} if key.startswith("intake:") else {}
         locks = self.__dict__.setdefault("_hand_locks", {})
         async with locks.setdefault(key, asyncio.Lock()):
             found = self._handed_by_key(key)
             if found is not None:
                 return found
-            return await self._entry_send(repo, type, text, teams, draft, team, priority, refs, key, doer)
+            return await self._entry_send(repo, type, text, teams, draft, team, priority, refs, key, doer, **said)
 
     async def rpc_entry_approved(self, ask: str = "", caller: Any = None) -> dict[str, Any]:
         """`ao td add --approved <ask id>` (design §4.9b *A gap becomes a File this? question*, §4.7, TD-1937): the
@@ -799,6 +813,8 @@ class InboxMixin(OpsMixin):
         key: str,
         doer: str,
         approved: str = "",
+        title: str = "",
+        owner: str = "",
     ) -> dict[str, Any]:
         """`entry_add`'s send for the person (above): checked, the seat picked, the ask landed with its `entry`;
         `approved`, the director's *File this?* ask it files (`entry_approved`, TD-1937), kept as `entry.approved`."""
@@ -808,8 +824,9 @@ class InboxMixin(OpsMixin):
         if not found:
             raise RpcError(f"no registered repo is {want!r} (the home's repos registry lists {len(roots)})")
         name = Path(found[0]).name
+        intaken = key.startswith("intake:")
         kind = str(type or "").strip().lower()
-        if kind not in ENTRY_TYPES:
+        if kind not in ENTRY_TYPES and not (intaken and not kind):  # an intake part's words may decide it (§4.9f)
             raise RpcError(f"an entry is {' or '.join(ENTRY_TYPES)}, not {type!r} (cadence §2.11)")
         rank = str(priority or "").strip().lower() or "medium"
         if rank not in ENTRY_PRIORITIES:
@@ -861,8 +878,14 @@ class InboxMixin(OpsMixin):
             entry["doer"] = str(doer).strip()
         if approved:
             entry["approved"] = approved
+        if title:
+            entry["title"] = str(title)
+        if owner:
+            entry["owner"] = str(owner)
         # a hand-off's subject is the board line's own text, its second line, never the relay line (TD-1660)
-        own = words.split("\n", 2)[1].strip() if key and "\n" in words else ""
+        own = words.split("\n", 2)[1].strip() if key and not intaken and "\n" in words else ""
+        if intaken:  # its title, else its first line: never the second, which is the person's own words (§4.9f)
+            own = str(title or "").strip() or words.split("\n", 1)[0].strip()
         sent = await self._msg(
             PERSON,
             words,

@@ -58,6 +58,9 @@ PRESS_RPCS = frozenset(
         "inbox_not_clear",
         "close",
         "create",
+        "intake_add",
+        "intake_act",
+        "intake_approve",
         "notice_offer",
         "notice_dismiss",
     }

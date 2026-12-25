@@ -1500,17 +1500,7 @@ class MailMixin:
         if not want:
             raise RpcError("--team and --repo each name a team or a repo (design §4.10)")
         records, now = self._graph(), datetime.now(UTC)
-        seats = [
-            (a, r)
-            for a, r in records.items()
-            if mail.asks_seat(r)
-            and not r.superseded_by
-            and str(r.team or "").strip()
-            and _fillable(r)
-            and self._rules_reach(r)  # after the cut-over a built-in seat's record alone (§4.9e)
-            and pool_rank(r.seat) < 2  # a pool is one candidate, its first member (§4.9b, TD-1476)
-            and not r.scale  # an extra's seat stands for it, never the extra (§4.9 *Scaling with the work*)
-        ]
+        seats = self._asks_seats(records)
 
         def able(r: Session) -> bool:  # a pool's first member is able when any member is: no sender, no counts
             return seat_able(r, now, self.unfillable) or self._pool_next(r, records, now) is not None
@@ -1539,11 +1529,58 @@ class MailMixin:
                 raise RpcError(f"{team} has no seat record on {want}: the teams with one are {names} (design §4.10)")
             return self._one_seat(team, by_team[team], now, self.unfillable, able, entry)
         if len(by_team) > 1:
-            raise RpcError(
-                f"{want} is served by {', '.join(sorted(by_team))}: name one with --team <team> (design §4.10)"
-            )
+            if not entry:
+                raise RpcError(
+                    f"{want} is served by {', '.join(sorted(by_team))}: name one with --team <team> (design §4.10)"
+                )
+            # a ledger entry goes to the first whose techlead can answer, in the ledger's `Team` order (§4.9f)
+            return self._first_entry_seat(want, by_team, now, able)
         ((name, recs),) = by_team.items()
         return self._one_seat(name, recs, now, self.unfillable, able, entry)
+
+    def _asks_seats(self, records: dict[str, Session]) -> list[tuple[str, Session]]:
+        """The question seats' records among `records`, as `--team` and `--repo` read them (§4.10)."""
+        return [
+            (a, r)
+            for a, r in records.items()
+            if mail.asks_seat(r)
+            and not r.superseded_by
+            and str(r.team or "").strip()
+            and _fillable(r)
+            and self._rules_reach(r)  # after the cut-over a built-in seat's record alone (§4.9e)
+            and pool_rank(r.seat) < 2  # a pool is one candidate, its first member (§4.9b, TD-1476)
+            and not r.scale  # an extra's seat stands for it, never the extra (§4.9 *Scaling with the work*)
+        ]
+
+    def _has_techlead(self, repo: str) -> bool:
+        """Whether the repo of that name has a techlead: a techlead seat's record for it, which a team's first Start
+        writes and a Stop leaves, and a team never started has not (design §4.9f *The form*)."""
+        return any(
+            (r.seat or {}).get("tags") is True and r.repo and Path(r.repo).name == repo
+            for _a, r in self._asks_seats(self._graph())
+        )
+
+    def _first_entry_seat(
+        self,
+        repo: str,
+        by_team: dict[str, list[Session]],
+        now: datetime,
+        able: Callable[[Session], bool],
+    ) -> Session:
+        """The seat an entry with no team picked goes to where two teams service the repo: the first able one in the
+        order the ledger's `Team` vocabulary has (a team it leaves out after, by name), else the first."""
+        order: list[str] = []
+        for root, got in (getattr(self, "_repos", None) or {}).items():
+            if Path(root).name == repo:
+                order = [str(t).casefold() for t in (got.get("ledger") or {}).get("declared_teams") or []]
+                break
+
+        def place(team: str) -> tuple[int, str]:
+            folded = team.casefold()
+            return (order.index(folded) if folded in order else len(order), folded)
+
+        seats = [self._one_seat(t, by_team[t], now, self.unfillable, able, True) for t in sorted(by_team, key=place)]
+        return next((r for r in seats if able(r)), seats[0])
 
     @staticmethod
     def _one_seat(
@@ -1836,10 +1873,11 @@ class MailMixin:
             raise RpcError("a form is pressed on a reply: --reply-to <id> (design §4.10)")
         if not text and form is None:  # a form's empty fill is refused in its own words, below (TD-1698)
             raise RpcError("a message needs a body")
-        if len(text.encode()) > mail.TEXT_CAP:
-            raise RpcError(
-                f"message body over {mail.TEXT_CAP} bytes: cite a `sends` id or a reference instead (design §4.10)"
-            )
+        cap = mail.TEXT_CAP
+        if handed and str((entry or {}).get("key") or "").startswith("intake:"):
+            cap = mail.HANDED_TEXT_CAP  # a long note is handed over whole (§4.9f *The hand-off*, TD-3635)
+        if len(text.encode()) > cap:
+            raise RpcError(f"message body over {cap} bytes: cite a `sends` id or a reference instead (design §4.10)")
         if sender == SYSTEM:
             raise RpcError(
                 f"{SYSTEM!r} is the home's own name on a note about your message: no session sends as it (design §4.10)"

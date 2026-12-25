@@ -751,6 +751,25 @@ class ServeMixin:
                     resp["mail"]["cadence"] = failing
         return resp
 
+    async def _create_on_node_for_part(self, params: dict[str, Any], caller: Any, target: str) -> Any:
+        """A create on a node that names an intake part (design §4.9f *A mark becomes a path again*): the part and its
+        draft are the home's, so neither is in the create the node runs. Once it has landed the home claims the draft
+        by the session's id with its host, and marks the part; a refused create leaves both as they were."""
+        part = str(params.pop("intake_part"))
+        draft = str(params.pop("draft", "") or "")
+        agent_common.person_only(caller, "start on an entry", "§4.9f *The intake*", self._graph())
+        await self._intake_startable(part)
+        folder = await asyncio.to_thread(agent_common.draft_folder, draft, "create") if draft else None
+        got = await self._route_act("create", params, caller, target)
+        sid = naming.qualify(naming.split_address(str(got["id"]))[0] + f"@{target}", local=self.host)
+        if folder is not None:
+            try:
+                await asyncio.to_thread(agent_common.claim_draft, folder, sid, datetime.now(UTC))
+            except (OSError, RpcError) as e:  # the session exists: its create stands, the draft unclaimed
+                log.warning("create %s: could not claim %s: %s", sid, folder.name, e)
+        await self._intake_started(part, sid)
+        return got
+
     def _caller_address(self, caller: Any, link_host: str | None) -> str:
         """A request's identity comes from the channel it arrived on, never from a field it
         carries (design §4.4a): this socket is this host's, so any `@host` a client wrote is
@@ -814,6 +833,8 @@ class ServeMixin:
             if name == "create" and params.pop("team_start", False) is True and params.get("unattended"):
                 self._mark_team_start(str(params.get("team") or ""))  # §4.9a, TD-468: the home's, wherever it lands
             if (target := self._act_host(str(name), params)) is not None:
+                if name == "create" and params.get("intake_part"):
+                    return {"id": rid, "result": await self._create_on_node_for_part(params, caller, target)}
                 # Another host's record (design §4.4a, step 4a): gated above over the one graph,
                 # executed by that host's node, its verdict returned — or refused as unreachable.
                 if name in NODE_READS:

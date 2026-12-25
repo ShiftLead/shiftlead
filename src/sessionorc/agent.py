@@ -303,6 +303,7 @@ from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
 from sessionorc.agent_inbox import InboxMixin
+from sessionorc.agent_intake import IntakeMixin
 from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
@@ -561,15 +562,6 @@ def _write_attachment(where: Path, name: str, raw: bytes) -> Path:
     return _place_attachment(where, name, write)
 
 
-def _mint_draft() -> str:
-    """A new draft token (§4.4 *The Add entry form's draft*, TD-630): `draft-<8 hex>` whose folder
-    does not exist yet; the folder itself is made by the first file's write."""
-    while True:
-        token = f"draft-{secrets.token_hex(4)}"
-        if not (paths.attachments_dir() / token).exists():
-            return token
-
-
 def _start_part(part: Path, raw: bytes) -> None:
     """An upload's first piece as its new `0600` `.part` (§4.4 *Attachment drop*, TD-478), by `_open_new`."""
     with os.fdopen(_open_new(part), "wb") as f:
@@ -700,6 +692,7 @@ def _picked_later(params: Mapping[str, Any]) -> bool:
 class HostAgent(
     ServeMixin,
     TickMixin,
+    IntakeMixin,
     PromoteMixin,
     SyncMixin,
     SpendMixin,
@@ -1497,6 +1490,10 @@ class HostAgent(
         # the Tools page's read at start (§4.2b): in the background, as each tool's `--version` is bounded but slow
         if tools_mod.READ_AT_START:
             self._tools_task = asyncio.create_task(self._tools_start())
+        if self.mode == "home":  # a part left `sending` is sent again under its key (§4.9f)
+            resending = asyncio.create_task(self._intake_resume())
+            self._bg.add(resending)
+            resending.add_done_callback(self._bg.discard)
         ticker = self._ticker = asyncio.create_task(self._tick_loop())
         dialer = asyncio.create_task(self._dial_home()) if self.mode == "node" else None
         try:
@@ -2265,6 +2262,7 @@ class HostAgent(
         held: bool = False,
         team_start: bool = False,
         draft: str = "",
+        intake_part: str = "",
         succeeds: str | None = None,
         scratch: str | None = None,
         stage: bool | str = False,
@@ -2314,6 +2312,10 @@ class HostAgent(
         exists (`claimed.json` `{by: <its id>, at}`), so the folder then lives as that session's own
         attachments do. A person's own, as `attach` is; refused beside `start_at` or `held`, and
         before anything is made where the draft is not this host's, unclaimed.
+
+        `intake_part` (design §4.9f *A mark becomes a path again*): the intake part this session is started on, the
+        person's own, refused before anything is made where it cannot be; the part is `session` once the create has
+        landed. `draft` is then the copies `intake_act`'s `session` made.
 
         `team_start` marks a create that is part of `ao team start`: the dispatcher reads it at
         the home, before any routing, to keep the start's usage reading (`_mark_team_start`, §4.9a
@@ -2431,6 +2433,11 @@ class HostAgent(
             isinstance(seat, dict) and isinstance(seat.get("trigger"), str) and seat["trigger"]
         ):
             raise RpcError("seat is {trigger, after?}: the trigger its team definition gives it (design §4.9b)")
+        if intake_part:
+            agent_common.person_only(caller, "start on an entry", "§4.9f *The intake*", self._graph())
+            if starts or held:
+                raise RpcError("an entry's session is started now: not beside start_at or held (design §4.9f)")
+            await self._intake_startable(intake_part)
         draft_dir: Path | None = None
         if draft:
             agent_common.person_only(caller, "claim a draft", "§4.4 *The Add entry form's draft*", self._graph())
@@ -2846,6 +2853,8 @@ class HostAgent(
                     await asyncio.to_thread(agent_common.claim_draft, draft_dir, s.id, datetime.now(UTC))
                 except (OSError, RpcError) as e:  # the session exists: its create stands, the draft unclaimed
                     log.warning("create %s: could not claim %s: %s", s.id, draft_dir.name, e)
+            if intake_part:
+                await self._intake_started(intake_part, s.id)
             if isinstance(holder, Session):  # replaced in place, never forgotten
                 for held in {holder.adapter_id, holder.context_id} - {s.adapter_id, s.context_id}:
                     self._drop_context(held, holder)
@@ -5172,7 +5181,7 @@ class HostAgent(
             if draft == "":
                 if upload or cancel:
                     raise RpcError("attach: a later piece names its draft, as the first piece's answer gave it")
-                token = _mint_draft()
+                token = agent_common.mint_draft()
             else:
                 token = (await asyncio.to_thread(agent_common.draft_folder, draft, "attach")).name
             owner, said = token, {"draft": token}

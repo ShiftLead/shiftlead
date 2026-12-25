@@ -5648,6 +5648,49 @@ def _entry_prose(got: dict[str, Any], name: Any, verb: str = "asked") -> None:
         print(f"{got.get('to')}: {got['read_when']}")
 
 
+def cmd_entry_add(args: argparse.Namespace) -> int:
+    """`ao entry add [--to <repo>|personal] [--priority high|medium|low] [<words>|-]` (design §4.9f *The intake*,
+    §4.7, TD-3635): **+ Entry** from a terminal. With no place the sorter splits the words; with a repo named they go
+    to its techlead at once. The person's alone: a session's road to another repo is `ao td add`."""
+    if args.words == ["-"]:
+        args.words = []
+    got = call_sync(
+        "intake_add", words=_entry_words(args), place=args.to or "", priority=args.priority or "", source="cli"
+    )
+    return emit(args, got, lambda: _intake_added_prose(got))
+
+
+def _intake_added_prose(got: dict[str, Any]) -> None:
+    where = got.get("place") or ""
+    if not where:
+        print(f"{got['id']} added: it waits to be sorted")
+    elif got.get("handed"):
+        print(f"{got['id']} handed to {where}")
+    else:
+        why = f": {got['why']}" if got.get("why") else ""
+        print(f"{got['id']} added, not handed to {where}{why}; it waits in the Queue")
+
+
+def cmd_entry_list(args: argparse.Namespace) -> int:
+    """`ao entry list [--json]`: what waits to be reviewed, and what became of the last 14 days' (§4.9f)."""
+    got = call_sync("intake")
+    return emit(args, got, lambda: _intake_list_prose(got))
+
+
+def _intake_list_prose(got: dict[str, Any]) -> None:
+    for nid in got.get("unreadable") or ():
+        print(f"{nid}: its file cannot be read")
+    if not got["notes"] and not got.get("unreadable"):
+        print("nothing added in the last 14 days")
+    for note in got["notes"]:
+        for p in note["parts"]:
+            state = "not sorted" if p["state"] == "whole" else p["state"]
+            place = p["place"] or (f"maybe {p['maybe']}" if p["maybe"] else "no place")
+            became = p.get("ask") or p.get("entry") or p.get("session") or ""
+            line = f"{p['id']}  {state:<10}  {place}  {p['title']}"
+            print(line + (f"  → {became}" if became else "") + (f"  ({p['why']})" if p["why"] else ""))
+
+
 def cmd_finding(args: argparse.Namespace) -> int:
     """`ao finding <ref> [--priority …]` (design §4.8): a reference this session filed on the side."""
     sid = _own_session(args)
@@ -8157,6 +8200,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="{board, id, action, key, text, commit, message, branch}",
     )  # fmt: skip
     q.set_defaults(fn=cmd_board_edit)
+
+    p = add("entry", help="add something in your own words, for the sorting or a repo's techlead (design §4.9f)")
+    esub = p.add_subparsers(dest="action", required=True)
+    q = esub.add_parser("add", help="one thing or many; each becomes its own entry")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+    q.add_argument("--to", metavar="<repo>|personal", help="where it goes (default: it is sorted)")
+    q.add_argument("--priority", choices=orgmod.ENTRY_PRIORITIES, help="the entries' Priority (default: medium)")
+    q.add_argument("words", nargs="*", metavar='"words"|-', help="the words; standard input when there are none or -")
+    q.set_defaults(fn=cmd_entry_add)
+    q = esub.add_parser("list", help="what waits to be reviewed, and what became of the last 14 days'")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+    q.set_defaults(fn=cmd_entry_list)
 
     p = add("td", help="the ledger's entries: hand the techlead one, or reserve the next free id (design §4.7)")
     dsub = p.add_subparsers(dest="action", required=True)
