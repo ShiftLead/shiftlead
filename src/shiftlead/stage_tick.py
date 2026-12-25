@@ -50,6 +50,7 @@ from shiftlead import (
     stage_seats,
     stage_size,
     stage_start,
+    stage_work,
 )
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import (
@@ -57,6 +58,7 @@ from shiftlead.stage_fetch import (
     carries_branch,
     entry_on,
     flow_doc_of,
+    held_read,
     ledger_read,
     protected_at,
     pushed_branches,
@@ -67,7 +69,7 @@ from shiftlead.stage_fetch import (
     with_merging,
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
-from shiftlead.stagerecord import ANY, StageStore, StateError
+from shiftlead.stagerecord import ANY, StageStore, StateError, stage_words
 
 log = logging.getLogger(__name__)
 
@@ -486,6 +488,7 @@ def run(
     got = dataclasses.replace(got, **accounts(got, jobs, audits, visited))
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
         got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs))
+    got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local))
     if pr_orders is None:
         return got
     started = [t for t in teams if served and stage_start.team_started(host_teams, t)]
@@ -493,6 +496,60 @@ def run(
         store, root, teams, flows, pr_orders, prs, entries, sessions, local, call, now, started=started, held=got.held
     )
     return dataclasses.replace(got, pr_waits=waits_on)
+
+
+def _taken(
+    store: StageStore,
+    root: Path,
+    entries: Collection[Mapping[str, Any]],
+    prs: Mapping[str, Any] | None,
+    sessions: Any,
+    checkouts: Mapping[str, Collection[str]],
+    local: str,
+) -> dict[str, dict[str, Any]] | None:
+    """The entries whose work has begun, so no pass offers them afresh (design §4.4 *Work already begun is counted
+    apart*): one mark for each open stage record of any team, else one for each entry whose open pull request the
+    offer waits on (`stage_work.entry_work` reads `wait` or `unread`, with the held pull requests and the jobs' the
+    offer is called with). Where a node's sessions are unread no pull request reads as held, as no entry is offered
+    afresh then anyway. A claim is the home's to mark, from its own records. None where the records or the pull
+    requests cannot be read: the home keeps its last answer."""
+    rows = rows_of(prs, (), lambda _n: None)
+    if rows is None:
+        return None
+    try:
+        records, jobs, _audits_ = _records(store)
+        out: dict[str, dict[str, Any]] = {}
+        for tid, record in records.items():
+            if not record.get("closed_at"):
+                out[tid] = _record_mark(record)
+        held = held_read(rows, sessions, checkouts, local=local) or ()
+        named = stage_job.named_prs(jobs)
+        for entry in entries:
+            tid = str(entry.get("id") or "")
+            if not tid or tid in out:
+                continue
+            work = stage_work.entry_work(tid, rows, held=held, jobs=named)
+            if work.pr is not None and work.state in ("wait", "unread"):
+                out[tid] = {"by": "pr", "pr": work.pr["number"], "why": work.why}
+        return out
+    except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
+        log.exception("what work of %s has begun could not be read", root)
+        return None
+
+
+def _record_mark(record: Mapping[str, Any]) -> dict[str, Any]:
+    """An open stage record's `taken` mark, its words the design's: *at <stage>, …*."""
+    stage = str(record.get("stage") or "")
+    if record.get("waits") == "person":
+        how = "waiting on you"
+    elif record.get("holder"):
+        how = "a session on it"
+    elif record.get("waits") == "merging":
+        how = "merging"
+    else:
+        how = "its next session not started yet"
+    why = f"at {stage_words(stage)}, {how}"
+    return {"by": "stage", "team": str(record.get("team") or ""), "stage": stage, "why": why}
 
 
 def _retire_lines(store: StageStore, root: Path, boards: Mapping[str, Any] | None) -> None:

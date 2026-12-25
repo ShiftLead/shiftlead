@@ -301,11 +301,12 @@ def nothing_to_read_on(
 def pickable_on(entry: dict[str, Any], team: str) -> bool:
     """`Reading.pickable` of an entry from the repo's reading, for `team`: one nothing keeps a session from
     (`ledger.classify`, §4.4 *Whether a session can take an entry is one answer*, TD-3417), of this team where it
-    names one (`ledger.team_allows`). A live check whose gates have lifted is taken by the stage for `other`; a work
-    order is no entry."""
+    names one (`ledger.team_allows`). The `taken` mark is the count's alone and keeps nothing from an offer: the pass
+    finds the records and pull requests for itself. A live check whose gates have lifted is taken by the stage for
+    `other`; a work order is no entry."""
     if entry.get("work_order"):
         return False
-    return not ledger.classify(entry)["held"] and ledger.team_allows(entry, team)
+    return ledger.classify(entry)["held"] in ("", "taken") and ledger.team_allows(entry, team)
 
 
 def held_on(prs: Iterable[dict[str, Any]], records: Iterable[Any]) -> frozenset[int]:
