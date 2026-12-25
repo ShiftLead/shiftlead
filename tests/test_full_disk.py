@@ -202,3 +202,155 @@ async def test_in_an_open_spell_a_waiting_start_is_refused_and_the_persons_goes_
         await _read(agent, level, 0.5)
         later = await _start(person, tmp_path, "w2", wait_for_room=True)
         assert later in agent.sessions
+
+
+# -- the lasting record (§4.6 *A lasting record of full spells*, TD-3854) ----------------------------------------------
+
+
+def _log(shares, log=None, pool="tmp", start=T0):
+    for i, share in enumerate(shares):
+        log = scratch.step_log(log, [(pool, "/p", share, None)], _z(start + timedelta(minutes=i)))
+    return log
+
+
+@pytest.mark.unit
+def test_the_record_holds_a_spell_with_its_lowest_share_for_ninety_days_and_its_since():
+    log = _log([0.06, 0.04, 0.01, 0.08, 0.10])
+    spell = {"pool": "tmp", "path": "/p", "since": _z(T0 + timedelta(minutes=1)), "lowest": 0.01}
+    assert log["spells"] == [{**spell, "until": _z(T0 + timedelta(minutes=4))}] and log["since"] == _z(T0)
+    end = T0 + timedelta(minutes=4)
+    later = _log([0.5], log, start=end + timedelta(days=40))
+    assert later["spells"] == log["spells"] and later["since"] == _z(T0)
+    assert _log([0.5], log, start=end + timedelta(days=90, seconds=-1))["spells"]
+    assert _log([0.5], log, start=end + timedelta(days=90))["spells"] == []
+
+
+@pytest.mark.unit
+def test_no_reading_changes_nothing_and_a_pool_no_longer_watched_ends_its_open_spell():
+    empty = _log([None])
+    assert empty["spells"] == [] and empty["watched"] == {}, "a file system with no reading is not *not full*"
+    log = _log([0.01])
+    assert _log([None], log, start=T0 + timedelta(minutes=1)) == log
+    gone = _log([0.5], log, pool="shared", start=T0 + timedelta(minutes=1))
+    assert gone["spells"][0]["until"] == _z(T0 + timedelta(minutes=1)) and list(gone["watched"]) == ["shared"]
+
+
+@pytest.mark.unit
+def test_a_spell_full_already_holds_is_logged_from_its_start_though_it_ends_at_once():
+    log = scratch.step_log(None, [("shared", "/p", 0.5, _z(T0))], _z(T0 + timedelta(minutes=5)))
+    assert log["spells"] == [
+        {"pool": "shared", "path": "/p", "since": _z(T0), "until": _z(T0 + timedelta(minutes=5)), "lowest": 0.5}
+    ]
+
+
+@pytest.mark.unit
+def test_ao_disk_says_how_often_each_pool_was_full_and_since_when():
+    day = datetime(2026, 12, 24, 12, 0).astimezone()
+    at = _z(day.astimezone(UTC))
+    spell = lambda h, m: {  # noqa: E731
+        "pool": "tmp",
+        "since": _z(day.replace(hour=h, minute=m).astimezone(UTC)),
+        "until": _z(day.replace(hour=h, minute=m + 3).astimezone(UTC)),
+    }
+    log = {"since": at, "watched": {"tmp": at, "shared": at}, "spells": [spell(10, 0), spell(23, 11)]}
+    assert cli._full_log_lines(log, day) == [
+        "  shared: not full since 2026-12-24",
+        "  tmp: full 2 times since 2026-12-24, last 23:11 to 23:14",
+    ]
+    assert "  tmp: full 2 times since 2026-12-24, last 2026-12-24 23:11 to 23:14" in cli._full_log_lines(
+        log, day + timedelta(days=1)
+    )
+    log["spells"] = [{"pool": "tmp", "since": at}]
+    assert cli._full_log_lines(log, day)[1] == "  tmp: full 1 time since 2026-12-24, last 12:00 and still"
+    assert cli._full_log_lines(None, day) == []
+    entry = {"at": None, "kinds": {}, "full_log": log}
+    assert cli._full_log_lines(log, datetime.now().astimezone())[0] in cli.disk_lines({"h": entry})
+
+
+def _record() -> dict:
+    return diskbook.full_log(os.environ["SHIFTLEAD_HOME"])
+
+
+@pytest.mark.integration
+async def test_the_record_outlives_a_restart_and_the_hourly_rewrite_and_a_failed_write_is_tried_again(
+    agent, level, monkeypatch
+):
+    await park_ticks(agent)
+    real = diskbook.set_full
+
+    def full_disk(*_a):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(diskbook, "set_full", full_disk)
+    await _read(agent, level, 0.02)
+    assert _record() is None
+    monkeypatch.setattr(diskbook, "set_full", real)
+    await _read(agent, level, 0.03)
+    record = _record()
+    assert record["spells"][0]["lowest"] == 0.02 and "until" not in record["spells"][0]
+    assert type(agent)()._full_log == record
+    home = os.environ["SHIFTLEAD_HOME"]
+    diskbook.write(home, agent.host, {}, {}, agent.started_at, datetime.now(UTC))
+    assert _record() == record
+    assert (await asyncio.to_thread(agent._disk_here))["full_log"] == record
+
+
+@pytest.mark.integration
+async def test_tmp_on_a_file_system_of_its_own_turns_low_and_logs_a_spell_and_holds_nothing_back(
+    agent, level, tmp_path, monkeypatch
+):
+    await park_ticks(agent)
+    tmp = tmp_path / "tmpfs"
+    tmp.mkdir()
+    monkeypatch.setattr(scratch, "TMP_ROOT", str(tmp))
+    monkeypatch.setattr(scratch, "same_fs", lambda a, _b: str(a) != str(tmp))
+    monkeypatch.setattr(diskbook, "pool_reading", lambda p, *_a: diskbook.Pool(0.01 if str(p) == str(tmp) else 0.5))
+    await agent._full_pass()
+    await asyncio.to_thread(agent._low_step, False)
+    assert [(s["pool"], s["path"]) for s in _record()["spells"]] == [("tmp", str(tmp))]
+    assert sorted(_record()["watched"]) == ["shared", "tmp"]
+    assert list(diskbook.low_state(os.environ["SHIFTLEAD_HOME"])) == ["tmp"]
+    # what the stage pass, the room test and the Queue read
+    assert agent._full_spells == [] and _kept() == []
+    answer = await asyncio.to_thread(agent._disk_here)
+    assert answer["full"] == [] and list(answer["pressure"]) == ["tmp"]
+    await agent._disk_low_pass()
+    assert agent._host_rec.get("disk_full") in (None, {})
+
+
+@pytest.mark.integration
+async def test_no_tmp_pool_where_tmp_shares_a_pools_file_system(agent, level, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    monkeypatch.setattr(scratch, "TMP_ROOT", str(tmp_path))  # the pool lies under it
+    await _read(agent, level, 0.02)
+    assert [p for p, _path, _r in agent._low_pools()[0]] == ["shared"]
+    assert list(_record()["watched"]) == ["shared"]
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("mounted", [True, False])
+async def test_shared_is_recorded_beside_seats_and_without_a_seat_reading(agent, tmp_path, monkeypatch, mounted):
+    await park_ticks(agent)
+    seat, root = tmp_path / "seat", tmp_path / "root"
+    seat.mkdir()
+    root.mkdir()
+    monkeypatch.setattr(type(agent), "_seat_root", staticmethod(lambda: str(seat)))
+    monkeypatch.setattr(type(agent), "_scratch_root", staticmethod(lambda: str(root)))
+    monkeypatch.setattr(scratch, "same_fs", lambda _a, _b: False)
+    monkeypatch.setattr(scratch, "has_reading", lambda _p: mounted)
+    monkeypatch.setattr(diskbook, "share_free", lambda p, *_a: 0.01 if str(p) == str(root) else 0.5)
+    await agent._full_pass()
+    assert [(s["pool"], s["path"]) for s in _record()["spells"]] == [("shared", str(root))]
+    assert sorted(_record()["watched"]) == (["seats", "shared"] if mounted else ["shared"])
+    assert agent._full_spells == [], "`full` follows the reclaimed pool alone"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("still_watched", [True, False])
+def test_a_spell_open_as_the_reclaimed_pools_name_changes_is_not_logged_again(still_watched):
+    log = _log([0.01], pool="shared")
+    readings = [("seats", "/s", 0.5, _z(T0))]
+    if still_watched:
+        readings.append(("shared", "/p", 0.01, None))
+    log = scratch.step_log(log, readings, _z(T0 + timedelta(minutes=1)))
+    assert [(s["pool"], s["since"], "until" in s) for s in log["spells"]] == [("shared", _z(T0), not still_watched)]

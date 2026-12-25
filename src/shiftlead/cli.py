@@ -4652,6 +4652,7 @@ def disk_lines(by_host: dict[str, Any]) -> list[str]:
         for pool, one in (e.get("pressure") or {}).items():  # §4.6 *Told before the pool is full*, TD-2083
             words = notify_mod.disk_low_text({**one, "host": host, "pool": pool})
             out.append(f"  ⚠ {words} (since {one.get('since')})")
+        out += _full_log_lines(e.get("full_log"), datetime.now().astimezone())
         if e.get("no_memory"):  # §4.6 *Told when memory runs short*, TD-2136
             out.append("  no memory reading")
         memory = e.get("memory") if isinstance(e.get("memory"), dict) else {}
@@ -4708,6 +4709,37 @@ def _full_words(spells: Any) -> str:
         return ""
     what = "no new session" if spell.get("disk") else "no command"
     return f" — full since {since.astimezone():%H:%M}: {what} starts"
+
+
+def _full_log_lines(log: Any, now: datetime) -> list[str]:
+    """Per pool of a `disk` reading's `full_log` (§4.6 *A lasting record of full spells*, TD-3854), *full 6 times
+    since 2026-12-24, last 23:11 to 23:14* or *not full since 2026-12-24*, in local time; a last spell of another day
+    than `now`'s carries its date. The count's *since* is when the pool began to be watched, no further back than the
+    record keeps."""
+    if not isinstance(log, dict):
+        return []
+    spells = [s for s in log.get("spells") or [] if isinstance(s, dict)]
+    watched = log.get("watched") if isinstance(log.get("watched"), dict) else {}
+    floor = now - timedelta(seconds=scratch_mod.FULL_LOG_KEEP)
+    out = []
+    for pool in sorted({*watched, *(str(s.get("pool")) for s in spells)}):
+        mine = [s for s in spells if s.get("pool") == pool]
+        # a pool no longer watched is read from the record's own start
+        since = instant(watched.get(pool) or log.get("since"))
+        if since is None:
+            continue
+        day = f"{max(since, floor).astimezone():%Y-%m-%d}"
+        last = instant(mine[-1].get("since")) if mine else None
+        if last is None:
+            out.append(f"  {pool}: not full since {day}")
+            continue
+        start = last.astimezone()
+        when = f"{start:%H:%M}" if start.date() == now.date() else f"{start:%Y-%m-%d %H:%M}"
+        until = instant(mine[-1].get("until"))
+        end = f"to {until.astimezone():%H:%M}" if until else "and still"
+        n = len(mine)
+        out.append(f"  {pool}: full {n} time{'s' if n != 1 else ''} since {day}, last {when} {end}")
+    return out
 
 
 def cmd_disk(args: argparse.Namespace) -> int:

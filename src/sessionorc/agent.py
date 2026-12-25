@@ -1081,6 +1081,7 @@ class HostAgent(
         self._full_task: asyncio.Task[None] | None = None
         self._full_at = datetime.now(UTC)
         self._full_spells = diskbook.full_state(paths.home())
+        self._full_log = diskbook.full_log(paths.home())  # §4.6 *A lasting record of full spells*, TD-3854
         self._full_unwritten = False
         # the home's read of each host's low pools (§4.6 *Told before the pool is full*, TD-2083)
         self._disk_low_task: asyncio.Task[None] | None = None
@@ -2198,7 +2199,8 @@ class HostAgent(
 
     async def rpc_room(self) -> dict[str, Any]:
         """This host's room for one more session (§4.9 *Room on a host*, TD-2512): the test a waiting create makes,
-        without taking a slot — `{host, live, cap, share_free, room, why}`."""
+        without taking a slot — `{host, live, cap, share_free, room, why}`, with `free_bytes` where a full disk is short
+        of bytes."""
         async with self._evict_lock:
             reading, _ = await self._room_reading(self._live_cap(), frozenset(), None)
         return reading

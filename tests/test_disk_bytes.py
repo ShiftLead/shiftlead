@@ -152,6 +152,19 @@ async def test_a_low_disk_is_told_in_gigabytes(agent, disk):
 
 
 @pytest.mark.integration
+async def test_tmp_on_a_disk_is_told_in_gigabytes_too(agent, disk, tmp_path, monkeypatch):
+    tmp = tmp_path / "tmp"
+    tmp.mkdir()
+    monkeypatch.setattr(scratch, "TMP_ROOT", str(tmp))
+    monkeypatch.setattr(scratch, "same_fs", lambda a, _b: str(a) != str(tmp))
+    disk["free"] = 4.8
+    await asyncio.to_thread(agent._low_step, False)  # `tmp` is low on the reading alone
+    entry = await asyncio.to_thread(agent._disk_here)
+    assert entry["pressure"]["tmp"]["free_bytes"] == int(4.8 * GB)
+    assert any("4.8 GB free" in line and "tmp" in line for line in cli.disk_lines({agent.host: entry}))
+
+
+@pytest.mark.integration
 async def test_a_disk_short_of_files_names_its_holders_by_files(agent, disk):
     disk["inodes"] = 120
     (Path(agent._scratch_root()) / "f").write_bytes(b"x")
