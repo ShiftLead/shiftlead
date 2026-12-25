@@ -2,22 +2,29 @@
  "id": "TD-3541",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3541",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3541",
  "pr": 6951,
- "entered_at": "2026-12-25T11:15:01Z",
+ "entered_at": "2026-12-25T11:18:26Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f91186ceee32bb44f812921d4191430dcc5fdb9f",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T11:15:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f91186ce. Two to fix before merge, four minor. 1 [build-changing] The node's card has two texts, and one drops the free space. \u00a74.4a \"What a refusal says\": \"the supervisor's is the failed try's error, on the node's card\", i.e. the refusal with need and free. The next bullet, \"A refused try is held by the stop\", which begins the spell at that same try, ends: the overlay reads \"\u2026stopped, no room to build its image; tried again once 34.7 GB is free on /var/lib/docker\", with the need alone. TD-3541 asks for both numbers, for the supervisor, on the node's card; TD-4028 builds \"the overlay's words\" and no test says what the card holds. Say which the card shows, and put the free space in it. 2 [build-changing] Synopsis: \"A rebuild asks before it ends any session, so a refusal costs you nothing.\" Not so under --wind-down: \u00a74.4a asks again after the wind-down (\"which can take minutes\"), and TD-4028's Done-when tests a refusal at that second ask, when the sessions are already closed. Say a refusal at the start costs nothing and a later one can follow the wind-down. 3 [minor] The fixed words for a refused build miss two cases the refusal handles. \u00a74.4a: a build with no context \"has the first cure alone\", and \"at least\" stands before a need that is not whole. The \u00a74.5a row's second text and \u00a74.7's cure always offer \"make its build context smaller\", and the row says \"It needs <need>\"; the spell's fields record neither case, so neither surface could tell. 4 [minor] \u00a74.5a \"Inbox row: node out of disk\" still opens \"one row per container node whose tries the home has stopped because the disk ran out during one\", which is false for the refused row the same cell now adds. 5 [minor] Synopsis leaves out the choice to count the context once although the design measured a copied file as on the disk three times for a while, so a large context can pass and still fill the disk. It names only downloads, and \"What it assumes\" has no line for it. 6 [minor] \u00a74.4a: a refused try \"keeps the [spell] it is in\" and sets place, start, lowest and need, but not `unit`. A spell counted in inodes would keep unit inodes with a need in bytes; say unit is bytes.",
+   "by": "ao-shiftlead-first-read-td-3541",
+   "to": "design",
+   "head": "f91186ceee32bb44f812921d4191430dcc5fdb9f",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3541",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T11:16:17Z",
+    "ended": "2026-12-25T11:18:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 586990,
+      "cache_write": 99777,
+      "input": 16,
+      "output": 14157,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5994
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
+   },
+   "at": "2026-12-25T11:18:26Z"
   }
  ],
  "intent": null,
