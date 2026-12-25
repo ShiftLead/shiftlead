@@ -2,65 +2,21 @@
  "id": "TD-3503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-3503",
  "pr": 6938,
- "entered_at": "2026-12-25T11:28:47Z",
+ "entered_at": "2026-12-25T17:59:55Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix and carry on": {
-   "blocked": true
-  },
-  "Go to second read": "second-read",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "f85494ec2dc9-2c25df159b08815a",
-  "ask": "TD-3503's design has one wrong sentence left after four first reads; should a session fix it and carry on?",
-  "context": "Read at aa1d4069f. Three findings, one to fix before it ships. The rest of \u00a74.9g, the \u00a74.5a rows, the synopsis, the four builds and the mockup I checked turned up nothing else. 1. build-changing. \u00a74.9g \"What is compared\", \"Losing setup.json costs the bases alone: items that match are in step again at once, and the rest read differs\": false against the state table just above it. With no base, an item on one side only reads \"only here\" or \"new from another machine\", not \"differs\". So after a lost setup.json, a prompt or page setting removed here and not yet shared is taken back by itself, with no question, and an item only here is offered by Share. Say that. 2. minor. \u00a74.9g \"What arrives\": several items are taken in the order briefs, roles, flows, settings, and a removal is refused while something here names the item. For removals that order is backwards: using a flow's removal together with its brief's or role's refuses the brief and role first (the flow is still here), so it takes a second press. Say removals go in the reverse order (settings and flows before roles and briefs), and give TD-4000's Done-when that case. 3. minor. \u00a74.9g \"Privacy\": the publish check is said to flag lines naming \"a home directory, a machine, a repo or a person\". `cadence_layer.py --publish-check` flags this machine's name, repos on this machine's roster, names in publish-names and email addresses, so another machine's name in a shared file is not flagged. Say what it flags.",
-  "answers": {
-   "Fix and carry on \u2014 a session corrects the sentence and the two smaller points, and the design is read again.": {
-    "blocked": true
-   },
-   "Go to second read \u2014 a session gives the design its second read as it stands; the three points stay unless that read or a later build corrects them.": "second-read",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A design for letting your saved prompts, settings, rules, flows and list of logins follow you to another machine, through your private cadence layer. Nothing is built yet, and you asked to see the design before it is.",
-   "rounds": [
-    "First read, 25 December: A new or replaced layer could remove things, the login list had no clear states, and a lost prompts folder looked like removed prompts.",
-    "First read, 25 December: The controls list had no entry for a login's row in the new Settings section; four smaller gaps about values taken from another machine.",
-    "First read, 25 December: An editor link your pages refuse could be taken from another machine; four smaller points, among them a removed login coming back.",
-    "First read, 25 December: One sentence is wrong: after the machine's record of what was last shared is lost, a prompt or page setting you removed returns without asking."
-   ],
-   "open": "The design's own table is right and the sentence beside it is wrong. Two smaller points: removing a flow with its brief takes two presses, and the privacy check is said to catch more than it does.",
-   "links": [
-    "[Pull request #6938](https://github.com/ShiftLead/shiftlead/pull/6938)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/aa1d4069fbd20b64526abe1e6bb20f5c4dfc52e0/docs/synopses/TD-3503.md)"
-   ],
-   "full": "Read at aa1d4069f. Three findings, one to fix before it ships. The rest of \u00a74.9g, the \u00a74.5a rows, the synopsis, the four builds and the mockup I checked turned up nothing else. 1. build-changing. \u00a74.9g \"What is compared\", \"Losing setup.json costs the bases alone: items that match are in step again at once, and the rest read differs\": false against the state table just above it. With no base, an item on one side only reads \"only here\" or \"new from another machine\", not \"differs\". So after a lost setup.json, a prompt or page setting removed here and not yet shared is taken back by itself, with no question, and an item only here is offered by Share. Say that. 2. minor. \u00a74.9g \"What arrives\": several items are taken in the order briefs, roles, flows, settings, and a removal is refused while something here names the item. For removals that order is backwards: using a flow's removal together with its brief's or role's refuses the brief and role first (the flow is still here), so it takes a second press. Say removals go in the reverse order (settings and flows before roles and briefs), and give TD-4000's Done-when that case. 3. minor. \u00a74.9g \"Privacy\": the publish check is said to flag lines naming \"a home directory, a machine, a repo or a person\". `cadence_layer.py --publish-check` flags this machine's name, repos on this machine's roster, names in publish-names and email addresses, so another machine's name in a shared file is not flagged. Say what it flags.",
-   "recommend": "Fix and carry on",
-   "because": "The fixes are a few lines, and the wrong sentence says you would be asked about something that in fact happens without asking.",
-   "by": "ao-shiftlead-first-read-td-3503"
-  },
-  "at": "2026-12-25T11:36:07Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix and carry on \u2014 a session corrects the sentence and the two smaller points, and the design is read again.",
  "verdicts": {
   "first-read": {
    "head": "aa1d4069fbd20b64526abe1e6bb20f5c4dfc52e0",
@@ -456,6 +412,15 @@
     "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e"
    },
    "at": "2026-12-25T11:36:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix and carry on \u2014 a session corrects the sentence and the two smaller points, and the design is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-25T17:59:55Z"
   }
  ],
  "intent": null,
@@ -489,5 +454,7 @@
   }
  },
  "flow_hash": "0cffcbc4595e91f67a8b48726a61a62f6bb700b78e5823fd0a4a176c9c32056e",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
