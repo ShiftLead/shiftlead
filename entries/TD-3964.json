@@ -2,19 +2,20 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3964",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T08:25:20Z",
+ "entered_at": "2026-12-26T08:28:47Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -457,6 +463,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:25:20Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f. 1. build-changing: the Sonnet cost is wrong. Design 4.9b 'The cost' gives a mean of $0.41 a review over 992 Sonnet 5.5 build reviews, and $35 a run. Re-counted from shiftlead/state at e8c5b8bd (closed/ and entries/, history rows from 'review'): 997 Sonnet rows, 278 with no price, 249 of them with 'models': {} (median 0.5 min; some raised findings, so they spent tokens that were not recorded). $0.41 counts these as $0. The 719 priced rows average $0.58, so a run is about $49, 40% more, and all three about $359, not $345 (still about a seventh of 2,606). Mend the design, the history line (say what was left out) and the synopsis ($35), and TD-4137's '$35 for Sonnet'. Opus and Fable have few unpriced rows (priced-only: $1.10 and $2.77, against $1.09 and $2.60): recompute them the same way. 2. minor: the pull request conflicts with main in docs/ledger/TD-3964.md (TD-3963's #7026 added a Log section); keep its line and add this branch's with ledger.py note. Checked and holding: build-review reviews with Sonnet; the decision record's line on its models; 199 Sonnet send-backs; Opus p90 within 13 minutes; the named functions and files. The second read's three minors are unchanged at this head (the sheet reader's model; a command reaching the model service's web search; what the leave-one-origin-out test is for and which figures include it): apply them here or carry them into TD-4134 and TD-4136.",
+   "by": "ao-shiftlead-fact-check-td-3964",
+   "to": "design",
+   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:26:50Z",
+    "ended": "2026-12-26T08:28:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 484535,
+      "cache_write": 82428,
+      "input": 14,
+      "output": 5049,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4287
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:28:47Z"
   }
  ],
  "intent": null,
