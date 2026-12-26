@@ -2,20 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-26T04:37:25Z",
+ "entered_at": "2026-12-26T04:41:21Z",
  "counts": {
   "design:work-pushed": 15,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1,
   "first-read:changes-wanted": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f44a2ac22c649823cf6cb92ef5d0f5b9f970e8ea",
+   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
@@ -1621,6 +1621,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:37:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e57e8c69. Ship: five minor findings, none blocking. Carry them into the builds or a later edit. 1. TD-2033 *Worth keeping*, *Stores or adds*: \"up to 24 commits a day for each home\" drops a qualifier. \u00a74.4c *The homes' files* caps only a quiet home at 24, plus one per host-agent start; a busy home also writes on every change of claims, branches or teams. The line also leaves out two added steps: origin is read every two minutes for every registered repo with an origin, and `ao progress claim` waits on a push where a second home is listed. 2. \u00a74.9b's new pointer says a home offers a live check \"only where its own live copy has the build\". \u00a74.4c *Work that belongs to no team* and TD-3958 ask that only in a repo with `each_home`; where one live copy serves all, either home offers it. 3. \u00a75 `each_home` and TD-3971's last step: the step checks `promote/live`, which is the shared-work home's copy alone. A second home whose copy predates TD-3958 refuses the whole `.shiftlead.yml` (repoconfig.py:1213), so both homes' copies need to carry it. 4. \u00a74.4c *One account on the code host* and TD-3956: `login` is read \"as the PR pass reads it\", and `_home_login` reads it once and keeps it until the host agent restarts (agent_sync.py:35-41). An account switched under a running home is not written, told or refused until then; the design does not say so. 5. \u00a74.4c *Two machines with one id* and \u00a74.5a: a Start is one of the two ways to end standing aside, so **Start** must stay pressable there although its press is refused and begins the ten minutes. The Team page head and Sessions rows say only that it is drawn disabled during the ten minutes, and nothing says it is enabled while standing aside. *Worth keeping* has all three lines and stores nothing already stored elsewhere the other home can read. The synopsis is at the 40-line limit, within width.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "second-read",
+   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:38:11Z",
+    "ended": "2026-12-26T04:41:21Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1735306,
+      "cache_write": 166161,
+      "input": 30,
+      "output": 19813,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0363
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 428,
+      "output": 253293,
+      "cache_read": 23293476,
+      "cache_write": 1880933,
+      "turns": 214,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.3869
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:41:21Z"
   }
  ],
  "intent": null,
