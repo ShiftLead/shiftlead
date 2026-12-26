@@ -2,17 +2,17 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4155",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-26T13:43:30Z",
+ "entered_at": "2026-12-26T13:48:10Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "879b8db4683ddb8bcf8f0a2b45a282c1d9a2de51",
+   "head": "97634e055fef98ec0f4d420da9c09a85da8453ee",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T13:43:30Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 97634e055. 1. build-changing: the way to Build that hands-on promises for an entry that needs no design is in neither the home nor any filed build. \u00a74.9h (*An entry marked for a design is not built without one unasked*) says such an end goes to the person 'with its reason and an answer that sends the entry to Build'. \u00a74.9c 'The moves that must be offered' requires only carry-on at a limit, and archive plus the build stage for a build's not-needed; stage_question.choice requires nothing for no-design-needed, so the session may write no answer that goes to Build. The fallback (stage_end._answers) offers only 'Back to Design', and 'Something else' also returns to Design. TD-4284 to TD-4286 change neither: TD-4286's test 'reaches Build only on their answer' passes with no Build answer offered. Fix: state in \u00a74.9h and \u00a74.9c that a design stage's unlisted no-design-needed must offer the build stage, in the written question and in the fallback, and put that with a test in TD-4286 (stage_question.py, stage_end.py). 2. minor: the step's key differs between design-wise (your-approval) and hands-on (design-approval), so switching with a design waiting at the step falls under \u00a74.9h's 'the new one has no such step' row. After Go and the finishing session, the reviews run and the new flow's step asks again, which contradicts that row's 'nobody is asked twice'. Say in the row, or under hands-on, that here the person is asked again. 3. minor: the synopsis leaves out a choice the person would weigh: a team may narrow either step of hands-on, to far-reaching or to none, on its team page (\u00a74.9h *The team's pick on a build's step*). Checked and true: 1,488 builds and 135 designs with builds (median 2) in the window; the switch rule for the renamed build reviews; TD-4286's blockers; Worth keeping is answered.",
+   "by": "ao-shiftlead-first-read-td-4155",
+   "to": "design",
+   "head": "97634e055fef98ec0f4d420da9c09a85da8453ee",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T13:44:14Z",
+    "ended": "2026-12-26T13:48:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1547047,
+      "cache_write": 120242,
+      "input": 30,
+      "output": 15156,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7873
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 17924,
+      "cache_read": 1937196,
+      "cache_write": 158612,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0075
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T13:48:10Z"
   }
  ],
  "intent": null,
