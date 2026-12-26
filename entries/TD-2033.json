@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2033",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
  "entered_at": "2026-12-26T05:26:56Z",
@@ -16,7 +16,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
+   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -1944,6 +1944,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T05:26:56Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at b14f0f4e. The code names and behaviour checked bear the design out, and the \u00a74.4c headings it cites exist. Four minor findings, none blocking. (1) docs/design/4.5a-controls.md conflicts with main (Team page: the route map): keep both TD-4101's words and this design's 'run by <name>'. (2) \u00a74.4c 'The account is read again once an hour' and TD-3956 tie the re-read to the hourly write, which a busy home or one with nothing to list may never make: give it a clock of its own. (3) TD-2033's Worth keeping leaves out the told-once marks of the account and quiet-home notes, and TD-4141's kept list of lifts not written. (4) \u00a74.4c 'An audit goes on from its last run' does not settle list: audits against today's code (stage_audit_pass._listed): 'Two teams of one home each run their audit' is not so for them, which share one clock; another team's holder counts only while that team is started here or its session is seen, so TD-3958's 24-hour wait must reach it; and an unfiled list's end is dropped by writing the owner's record, which may be another home's.",
+   "by": "ao-shiftlead-fact-check-td-2033",
+   "to": "merge",
+   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:27:47Z",
+    "ended": "2026-12-26T05:30:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1920036,
+      "cache_write": 160401,
+      "input": 32,
+      "output": 17234,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.006
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 72,
+      "output": 27566,
+      "cache_read": 4144832,
+      "cache_write": 304807,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9095
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:30:46Z"
   }
  ],
  "intent": null,
@@ -2004,6 +2057,10 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
