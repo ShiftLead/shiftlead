@@ -314,6 +314,7 @@ def run(
     whose: stage_end.Whose | None = None,
     branch_of_homes: homes.Branch | None = None,
     home: str = "",
+    home_teams: Collection[str] = (),
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
@@ -326,9 +327,13 @@ def run(
     whose repo is unserved is not started*, TD-2936). `disk_full` is each host's full temporary disk spells, by host
     (§4.6, §4.9c act 4, TD-3461). `branch_of_homes` is the homes' files as the homes' step read them and `home` this
     home's id (§4.4c): the jobs' records of another home's team, or of one nobody lists, are left as they are; `teams`
-    holds this home's alone, which the caller has seen to."""
+    holds this home's alone, which the caller has seen to. A `Team:` line is then read against this home's teams
+    (`home_teams`) and every listed home's, and against the ledger's declared names where no homes' files were read."""
     root = Path(root)
     elsewhere = homes.not_mine(home, branch_of_homes, now)
+    moves_to = None
+    if branch_of_homes is not None:
+        moves_to = tuple(sorted({*teams, *home_teams, *homes.listed_teams(branch_of_homes, now)}))
     served = not unserved
     now = now or datetime.now(UTC)
     try:
@@ -401,6 +406,7 @@ def run(
             gates=served,
             jobs=jobs,
             disk_full=disk_full,
+            moves_to=moves_to,
         )
 
     held: list[orgmod.Org | None] = []

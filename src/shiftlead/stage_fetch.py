@@ -247,8 +247,9 @@ def with_merging(
 
 
 def teams_on(read: LedgerRead) -> tuple[str, ...]:
-    """`RepoFacts.teams`: the teams the repo's ledger declares on its `Fields:` line, which is what an entry's `Team:`
-    line is read against (design §4.9d). A repo with one team declares none, so no entry of it can read as moved."""
+    """The teams the repo's ledger declares on its `Fields:` line (design §4.9d): `RepoFacts.teams`, what an entry's
+    `Team:` line is read against, where no homes' files were read (§4.4c reads the homes' teams instead). A repo with
+    one team declares none, so no entry of it can read as moved."""
     return ledger.declared_teams(read.text)
 
 

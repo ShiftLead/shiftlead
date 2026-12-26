@@ -440,16 +440,19 @@ def step(
     first: bool = False,
 ) -> StepResult:
     """`_step` and, for the pages, why each of `set_up`'s teams that is not started may not be; a started one's head
-    says the newer home's words too."""
+    says the newer home's words too. A read that fails there leaves the step's result standing."""
     out = _step(store, me, state, save, repo=repo, marks=marks, set_up=set_up, now=now, first=first)
     newer = higher_format(out.branch) if out.branch is not None else None
-    for team in sorted(set_up or ()):
-        if newer:
-            out.refused[team] = held_words(newer, repo)
-        elif _marked((marks or {}).get(team)) != "started" and (
-            words := start_refusal(store, me, state, team=team, repo=repo, marks=marks, now=now)
-        ):
-            out.refused[team] = words
+    try:
+        for team in sorted(set_up or ()):
+            if newer:
+                out.refused[team] = held_words(newer, repo)
+            elif _marked((marks or {}).get(team)) != "started" and (
+                words := start_refusal(store, me, state, team=team, repo=repo, marks=marks, now=now)
+            ):
+                out.refused[team] = words
+    except StateError:  # a page draws **Start** enabled and the press says why
+        log.warning("why a team of %s may not start could not be read", repo, exc_info=True)
     return out
 
 
@@ -515,10 +518,10 @@ def _step(
                     write_file(
                         store, me.id, _bare(doc or _file(me, {})), state, save, now, f"shiftlead: home {me.name} checks"
                     )
-                except StateError:
+                except StateError:  # written again at the next pass; what the step decided stands
+                    log.warning("the home file of %s was not written; tried again next pass", repo, exc_info=True)
                     state.pop("waited", None)
                     save()
-                    raise
             return out
         if before != (bool(state.get("wait")), bool(state.get("aside"))):
             save()  # the wait, or the standing aside, ended
@@ -609,6 +612,8 @@ def _settle(
     except StateRefused:  # no right to push: tried again an hour later, and holds nothing else back
         state["refused"] = _iso(now)
         save()
+    except StateError:  # origin away between the read and the push: what the step decided stands (§4.4c)
+        log.warning("the home file of %s was not written; tried again next pass", repo, exc_info=True)
 
 
 # -- a Start, a Delete and the person's acts --------------------------------------------------------------
@@ -932,8 +937,6 @@ def call(
         return step(store, mine, state, save, **kw)
     if op == "start":
         return start(store, mine, state, save, **kw)
-    if op == "refusal":
-        return start_refusal(store, mine, state, **kw)
     if op == "delete":
         return delete_team(store, mine, state, save, **kw)
     if op == "take_over":

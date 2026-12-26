@@ -29,8 +29,8 @@ class NoHomes:
     async def _schedule_homes(self, team, repo):
         return None
 
-    async def _homes_refusal(self, team, repo):
-        return None
+    def _homes_page(self, team, repo):
+        return True, None
 
     async def _homes_whose(self, team, repo):
         return {"kind": "mine", "name": ""}

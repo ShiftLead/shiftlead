@@ -1128,9 +1128,12 @@ def _not_this_homes(store: StageStore, home: str, tid: str) -> str | None:
     """*TD-n is <team>'s on <name> now*, where the record of `tid` is another home's team's (§4.4c *A team belongs to
     one home*): the team is read before the holder, since two homes' sessions for one stage can have the same name."""
     kind, _, rest = tid.partition(":")
-    record = store.job(f"{kind}-{rest}") if rest else store.entry(tid)
-    team = str((record or {}).get("team") or "")
-    if not team or kind == "audit":
+    if kind == "audit":  # the lease is `audit:<team>/<audit>`
+        team = rest.partition("/")[0]
+    else:
+        record = store.job(f"{kind}-{rest}") if rest else store.entry(tid)
+        team = str((record or {}).get("team") or "")
+    if not team:
         return None
     got = homes.whose(team, home, homes.read(store), datetime.now(UTC))
     if got.kind == homes.MINE:

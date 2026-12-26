@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from test_stagerecord import _clone, repo  # noqa: F401 — the fixture
 
-from shiftlead import flow_save, homes, stage_end, stage_job, stage_read, stage_tick, teams
+from shiftlead import flow_save, homes, stage_end, stage_job, stage_tick, teams
 from shiftlead.stagerecord import StageStore, StateError, StateMoved, new_record
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
@@ -382,13 +382,44 @@ def _fail_write_once(monkeypatch) -> None:
     monkeypatch.setattr(StageStore, "write", write)
 
 
+def _origin_away(monkeypatch) -> None:
+    def write(self, changes, message):
+        raise StateError("origin is away")
+
+    monkeypatch.setattr(StageStore, "write", write)
+
+
+def test_a_home_that_finds_itself_taken_stops_though_its_own_push_fails(two, monkeypatch):
+    a, b = two
+    a.start("ao")
+    b.set_up, b.marks = ["ao"], {"ao": {"stopped": {"at": "x"}}}
+    got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=b.set_up, now=NOW)
+    assert got["teams"] == ["ao"]
+    _origin_away(monkeypatch)
+    out = a.step(NOW + timedelta(minutes=1), first=True)
+    assert out.stop == ["ao"] and out.end == ["ao"] and [n[0] for n in out.notes] == ["homes-taken:repo"]
+    assert out.branch is not None, "the new reading is kept"
+
+
+def test_a_started_team_another_lists_is_stopped_though_another_write_is_due_and_fails(two, monkeypatch):
+    a, b = two
+    a.start("ao")
+    b.set_up = ["ao", "old"]
+    b.marks = {"ao": {"started": {"since": "x"}}, "old": {"stopped": {"at": "x"}}}
+    b.store.write(
+        {f"homes/{b.me.id}.json": json.dumps({"name": "beta", "teams": {"old": {"stopped": "x"}}}) + "\n"}, "t"
+    )
+    _origin_away(monkeypatch)
+    out = b.step(NOW, first=True)
+    assert out.stop == ["ao"] and [n[0] for n in out.notes] == ["homes-listed:repo:alpha"]
+
+
 def test_a_write_that_failed_in_the_wait_leaves_the_first_mark_no_second_one(two, monkeypatch):
     a, _ = two
     a.start("ao")
     a.state = {}
     _fail_write_once(monkeypatch)
-    with pytest.raises(StateMoved):
-        a.step(NOW + timedelta(minutes=1))
+    assert a.step(NOW + timedelta(minutes=1)).held == homes.WAIT_WORDS
     got = a.step(NOW + timedelta(minutes=2))
     assert got.held == homes.WAIT_WORDS and not got.stop and not got.end and not got.notes
     assert a.step(NOW + timedelta(minutes=12)).held is None
@@ -404,8 +435,7 @@ def test_a_wait_whose_every_write_failed_ends_and_begins_no_second(two, monkeypa
         raise StateMoved()
 
     monkeypatch.setattr(StageStore, "write", refuse)
-    with pytest.raises(StateMoved):
-        a.step(NOW + timedelta(minutes=1))
+    assert a.step(NOW + timedelta(minutes=1)).held == homes.WAIT_WORDS
     monkeypatch.setattr(StageStore, "write", real)
     a.state.pop("waited", None)
     assert a.step(NOW + timedelta(minutes=12)).held is None
@@ -480,11 +510,44 @@ def test_a_red_first_build_of_another_home_is_elsewhere_and_no_job_is_offered(tw
     assert mine.get("5") != {"why": "elsewhere"}, "here it is read as today"
 
 
-def test_a_team_line_naming_the_others_team_moves_the_entry_there(two):
+@pytest.mark.parametrize(("named", "moves"), [("other", True), ("mine", True), ("gone", False)])
+def test_a_pass_moves_an_entry_to_a_team_some_home_has_and_to_no_other(two, named, moves):
+    """A `Team:` line is read against this home's teams and every listed one's (§4.4c): *gone* is declared by the
+    ledger and listed by no home, so its record stays."""
     a, b = two
     a.start("ao")
-    assert stage_read.team_moved_on("ao", "other", ("ao", "other")), "the ledger's teams, whichever home lists each"
-    assert homes.listed_teams(homes.read(b.store), NOW) == ["ao"]
+    a.store.write({f"homes/{b.me.id}.json": json.dumps({"name": "beta", "teams": {"other": {}}, "seen": "x"})}, "t")
+    record = {**new_record("TD-190", "build", "build", team="ao"), "branch": "build-td-190", "waits": "parts"}
+    a.store.put_entry(record, "t")
+    stage_tick.run(
+        root=a.root,
+        teams={"ao": {"repo": "repo", "flow": "build"}},
+        home_teams=("ao", "mine"),
+        entries=[{"id": "TD-190", "team": named}],
+        prs={"open": [], "recent": []},
+        graph={},
+        snapshotted=(),
+        checkouts={"here": [str(a.root)]},
+        host_teams={},
+        local="here",
+        call=lambda _method, **_params: {},
+        kept=stage_tick.Kept(),
+        now=NOW,
+        branch_of_homes=homes.read(a.store),
+        home=a.me.id,
+    )
+    got = a.store.entry("TD-190")
+    assert bool(got.get("closed_at")) is moves
+    if moves:
+        assert got["carried"] == {"branch": "build-td-190", "pr": None}
+
+
+def test_an_audits_end_is_refused_where_its_team_is_another_homes(two):
+    a, b = two
+    a.start("ao")
+    args = {"root": str(b.root), "directory": str(b.root), "team": "ao", "tid": "audit:ao/docs", "caller": "w",
+            "outcome": "not-needed", "reason": "x", "home": b.me.id}  # fmt: skip
+    assert stage_end.call(**args) == {"refused": "audit:ao/docs is ao's on alpha now"}
 
 
 def test_a_team_the_other_home_lists_is_no_stale_team(two):

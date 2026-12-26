@@ -13,7 +13,7 @@ import pytest
 from test_homes import two  # noqa: F401 — the fixture
 from test_stagerecord import repo  # noqa: F401 — the fixture `two` takes
 
-from sessionorc import agent_homes, hosts
+from sessionorc import agent_homes, agent_stage, hosts
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
 from sessionorc.agent_common import RpcError
@@ -139,7 +139,8 @@ def test_a_start_and_the_schedules_start_are_refused_in_the_designs_words(host):
     with pytest.raises(RpcError, match="already has a team ao"):
         asyncio.run(h._homes_start("ao", name))
     assert asyncio.run(h._schedule_homes("ao", name)) == words
-    assert asyncio.run(h._homes_refusal("ao", name)) == words
+    asyncio.run(h._homes_step(root))
+    assert h._homes_page("ao", name) == (False, words), "a page reads what the step left, and waits for no step"
     assert asyncio.run(h._homes_whose("ao", name)) == {"kind": "other", "name": "alpha"}
 
 
@@ -184,6 +185,84 @@ def test_a_held_repo_has_no_pass(host):
 
     asyncio.run(h._stage_repo(passed, root, {"teams": {"ao": {}}}))
     assert not ran
+
+
+def test_a_step_that_waits_behind_a_delete_reads_the_settings_it_left(host, monkeypatch):
+    a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    doc = _settings(root)
+    monkeypatch.setattr(settings_mod, "read", lambda: copy.deepcopy(doc))
+    h._host_rec.setdefault("teams", {})["ao"] = {"stopped": {"at": "x"}}
+
+    async def go() -> None:
+        await h._homes_step(root)
+
+        async def delete() -> None:
+            await h._homes_delete("ao", name)
+            doc["teams"] = {}  # as **Delete** writes the settings, before it yields
+
+        deleting = asyncio.create_task(delete())
+        while not h._homes_lock(name).locked():
+            await asyncio.sleep(0)
+        await asyncio.gather(deleting, h._homes_step(root))
+
+    asyncio.run(go())
+    assert "ao" not in homes.teams_of(homes.read(a.store).files.get(h._homes_id()))
+
+
+class _Passing(_Home, StageMixin):
+    """A home with one repo's homes read as `branch`, this home's id `me`."""
+
+    branch: homes.Branch
+    me = "bbbbbbbb"
+
+    async def _homes_step(self, root):
+        return homes.StepResult()
+
+    def _homes_predicate(self, _repo):
+        return self.branch, self.me
+
+    async def _retake(self, _root) -> None:
+        pass
+
+
+def _pass_over(host, theirs: list[str], teams: list[str]) -> tuple[list[dict[str, Any]], _Passing]:
+    """One `_stage_repo` of `teams` where another home lists `theirs`: what the pass was handed, and the home."""
+    _a, make, root = host
+    h = _Passing(make().host_store.path)
+    h.branch = homes.Branch(
+        {
+            "aaaaaaaa": {"name": "alpha", "teams": {t: {} for t in theirs}},
+            "bbbbbbbb": {"name": "beta", "teams": {t: {} for t in teams if t not in theirs}},
+        }
+    )
+    h._repos[root] = {"ledger": {"entries": []}, "prs": {"open": [], "recent": []}}
+    handed: list[dict[str, Any]] = []
+    calls = SimpleNamespace(
+        call=lambda **kw: handed.append(kw),
+        unteamed_waits=lambda *_a, **_kw: {"1234abcd": {"why": "elsewhere"}},
+        unteamed_pr_waits=lambda *_a, **_kw: {"7": {"why": "elsewhere"}},
+    )
+    asyncio.run(h._stage_repo(calls, root, {"root": root, "teams": {t: {} for t in teams}}))
+    return handed, h
+
+
+def test_a_pass_is_handed_this_homes_teams_alone(host):
+    handed, _h = _pass_over(host, theirs=["ao"], teams=["ao", "mine"])
+    assert [sorted(kw["teams"]) for kw in handed] == [["mine"]]
+
+
+def test_rule_13_is_still_read_where_every_team_of_the_repo_is_anothers(host, monkeypatch):
+    _a, _make, root = host
+    name = root.rsplit("/", 1)[-1]
+    monkeypatch.setattr(agent_stage, "board_orders", lambda _reading: [])
+    monkeypatch.setattr(agent_stage, "pr_readings", lambda _reading: {"prs": {}, "orders": []})
+    handed, h = _pass_over(host, theirs=["ao"], teams=["ao"])
+    assert handed == []
+    assert h._board_waits[name] == {"1234abcd": {"why": "elsewhere"}} and h._pr_waits[name] == {
+        "7": {"why": "elsewhere"}
+    }
 
 
 def test_the_acts_are_the_persons_own(host):

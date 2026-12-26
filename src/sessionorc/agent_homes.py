@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import time
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from pathlib import PurePath
 from typing import Any
 
@@ -77,11 +77,17 @@ class HomesMixin:
         login = await asyncio.to_thread(self._homes_login, remote) if remote else None
         return {"id": hid, "name": hosts.local_host().name, "login": login}
 
-    async def _homes(self, root: str, op: str, **kw: Any) -> Any:
-        """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn."""
+    async def _homes(
+        self, root: str, op: str, *, in_turn: Callable[[], Awaitable[dict[str, Any]]] | None = None, **kw: Any
+    ) -> Any:
+        """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn.
+        `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
+        a **Delete** reads them as the Delete left them."""
         repo = PurePath(root).name
         me = await self._homes_me(root)
         async with self._homes_lock(repo):
+            if in_turn is not None:
+                kw.update(await in_turn())
             loop = asyncio.get_running_loop()
             state = copy.deepcopy((self._homes_rec().get("repos") or {}).get(repo) or {})
 
@@ -103,17 +109,16 @@ class HomesMixin:
         nothing holds it."""
         repo = PurePath(root).name
         ran: set[str] = self.__dict__.setdefault("_homes_ran", set())
-        try:
+        doc: Mapping[str, Any] | None = None
+
+        async def own() -> dict[str, Any]:
+            nonlocal doc
             doc = await asyncio.to_thread(settings_mod.read)
             marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            got = await self._homes(
-                root,
-                "step",
-                repo=repo,
-                marks=marks,
-                set_up=self._homes_set_up(repo, doc),
-                first=root not in ran,
-            )
+            return {"marks": marks, "set_up": self._homes_set_up(repo, doc)}
+
+        try:
+            got = await self._homes(root, "step", in_turn=own, repo=repo, first=root not in ran)
         except Exception:  # noqa: BLE001 — one repo's read failing is a log line and the next pass's retry
             log.warning("the homes' step of %s failed", root, exc_info=True)
             if words := self._homes_held_now(repo):
@@ -255,18 +260,13 @@ class HomesMixin:
     def _homes_root(self, repo: str) -> str | None:
         return next((str(r) for r in hosts.local_host().repos() if PurePath(str(r)).name == repo), None)
 
-    async def _homes_refusal(self, team: str, repo: str) -> str | None:
-        """Why this team's Start would be refused, read without writing, for the pages; None where it would not be, or
-        the branch cannot be read."""
-        root = self._homes_root(repo)
-        if root is None:
-            return None
-        marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-        try:
-            return await self._homes(root, "refusal", team=team, repo=repo, marks=marks)
-        except Exception:  # noqa: BLE001 — a page draws Start enabled and the press says why
-            log.debug("the Start refusal of %s could not be read", team, exc_info=True)
-            return None
+    def _homes_page(self, team: str, repo: str) -> tuple[bool, str | None]:
+        """For a page: whether `team`'s name is this home's on `repo`, and why its **Start** would be refused, both as
+        the last homes' step left them, so a page waits for no step and asks origin nothing. Before a step has read the
+        repo the team is this home's and nothing is refused; the press says why."""
+        branch, me = self._homes_predicate(repo)
+        mine = branch is None or not home_call(HOMES).not_mine(me, branch)(team)
+        return mine, self.__dict__.get("_homes_refused", {}).get(team)
 
     async def rpc_repo_homes_act(
         self, repo: str = "", take_over: str = "", new_id: bool = False, caller: Any = None
