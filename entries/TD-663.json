@@ -2,17 +2,18 @@
  "id": "TD-663",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-663",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
- "entered_at": "2026-12-26T03:31:16Z",
+ "entered_at": "2026-12-26T03:41:23Z",
  "counts": {
   "build:work-pushed": 7,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e8d6b4867b7928c033b1f5839c61e9d2566b7ec4",
+   "head": "eb74161ef381afd5140cef7a1b7399f4838e674d",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -763,6 +764,81 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T03:31:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at eb74161ef. 3 findings, none blocking. The last review's blocking finding is fixed: with a pre-commit hook slower than the bound, Accept is refused, the file is back as it was, git status is clean and no index.lock is left; putting the old kill back fails its test. Its minor findings are fixed too. I ran test_prefs_groom, test_person_only, test_director_prompt_trigger, test_slow_home, test_director_work, test_director_merge, test_help, test_row_controls, test_modes, test_design_doc, test_director_preferences and four of the mail suites: all pass. The head's precheck is green, and the four screenshots match their lines. NOT BLOCKING 1. A failed fetch is refused with git's last line, which for an unreachable or refused remote is the tail of a sentence: 'could not fetch ~/cadence-layer: and the repository exists.' (reproduced with a remote that is not there; prefs_groom.commit_to_layer takes splitlines()[-1]). \u00a74.9b promises the why; git's 'fatal:' line says it. _step has the same habit: an ignored preferences.md is refused with 'hint: Disable this message with ...'. NOT BLOCKING 2. Where the layer's shiftlead/preferences.md is a symlink to another tracked file, Accept writes through the link, finds nothing staged for the link itself, and answers with the clone's old head as though it had committed, concluding the proposal; the real file is left with an uncommitted edit (reproduced). Refuse a symlink, or commit the file it resolves to. NOT BLOCKING 3. Interview starts in ~, under the one-agent-per-directory rule, so while an earlier interview or any other agent session is open there the press is refused with '... already has agent session ...; anchor rule (use a worktree)', advice that cannot be followed in a home directory (by reading: rpc_create and occupants in agent.py; not run). Say to close or go back to that session instead.",
+   "by": "ao-shiftlead-review-td-663",
+   "to": "protected-read",
+   "head": "eb74161ef381afd5140cef7a1b7399f4838e674d",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:32:27Z",
+    "ended": "2026-12-26T03:41:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 774453,
+      "cache_write": 133871,
+      "input": 16,
+      "output": 10042,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4268
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 46,
+      "output": 28739,
+      "cache_read": 2772015,
+      "cache_write": 329947,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7689
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 196,
+      "output": 89945,
+      "cache_read": 15581107,
+      "cache_write": 752817,
+      "turns": 98,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0273
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T03:41:23Z"
   }
  ],
  "intent": null,
