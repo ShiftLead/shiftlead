@@ -2,17 +2,17 @@
  "id": "TD-3604",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3604",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3604",
  "pr": 7049,
- "entered_at": "2026-12-26T14:28:37Z",
+ "entered_at": "2026-12-26T14:34:48Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "828d250aa25e1948264fc9647319f41f51a8b636",
+   "head": "afe91d2223d22874bbc495c3a2d85d2245f0d63b",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:28:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at afe91d222. The six findings of the last review are fixed where they pointed, the precheck is green, and I ran ten of the changed test files green. Six new findings, all blocking; I ran each of 1 to 5 as a small probe of the functions named. 1. A branch holding two short-name ids reads as naming one entry alone. `stage_work._named` (src/shiftlead/stage_work.py:51) passes `held=(tid,)`, so `entryid.held_as` drops every other `SL-` id: `_named(\"sl-4-sl-5\", \"SL-004\")` is {SL-004}, and for SL-005 it is {SL-005}, while `td-4-td-5` rightly gives both. So `entry_work` offers one pull request for both entries, and `aside_work(\"SL-004\", ...)` answers `close` for it, setting aside another entry's pull request; its TD twin answers nothing. `stage_end._pushed_pr` (line 486) has the same call, so its \"names <tid> alone\" check passes wrongly. Fix: look the branch's ids up in the repo's held ids, or count any id of the prefix that is not tid as another; test all three callers. 2. The home drops a board line's bare `SL-` reference after reading it. `workorders.read_boards` now gives `refs: [\"SL-004\"]`, but `queue._read_board_lines` (src/sessionorc/queue.py:1159) and `queue._line_qid` (line 878) call `refs(r)` with no repo, which reads TD alone: the line's refs become [] and `_line_qid(\"SL-004\", \"r\", {})` is None. `covers([\"SL-004\"], ...)` is the empty set where TD-003 gives its entry. So a board question or answer on an SL entry covers nothing in the Queue reading. The new board test stops at `read_boards`. These fields hold only ids: read them by shape or with the repo. Test `covers` and `_board_lines`. TD-4154, archived here, claims this is done \"wherever the home reads the line\". 3. A mail sent before the filing merge loses its entry after it. Design 4.4 (*A number the ledger does not hold yet*) says a sent mail is not rewritten and is matched by number. Only `work_settles` does so. `queue.held_refs(\"TD-006\", \"\", index, \"r\")`, with SL-006 on an open card, returns none, since `card_index` is keyed by the exact spelling; `first_ref` with `linked.get(ref)` in agent_inbox.py (about 1821) and `holds_row` (queue.py:1733) compare the same way. So the question leaves its card when the entry merges as SL-006. Fix: respell each read ref to the repo's held spelling before the lookup, with a test. 4. A repo with no `Prefix:` line does not behave as before, which the Done when asks for byte for byte. `entryid.same` compares any two ids by number alone, whatever their prefixes, and `models._upsert` and `mail.same_claim` now use it. Reports take any `ANY_ID` reference, so in a TD-only repo a claim on `PR-12` now holds `TD-012` (`lease_holders` returns it), and one record that reports both keeps only TD-012. On main both are kept and nothing is refused. Fix: compare by number only between prefixes the repo lists, with a test. 5. A session on a node gets no claim from its `sl-4-...` branch. The tick runs `reports.derive` on a node for its own sessions, with prefixes from `entryid.prefixes_of(s.repo)`, but only the home reads repos (`_due_repos` runs under `if home`), so a node never learns any and `branch_ref(\"sl-4-x\")` is None there; at the home it is SL-004. docs/promote.md in this pull request says promoting every node makes it read such ids. Fix: give the node the prefixes and held ids, or have the home read the branch; test it on a node. 6. The design now contradicts itself. docs/design/4.4-host-agent.md:5266, under *One place knows the form*, still says \"Until then every reader takes `TD` alone, the Queue's matching of a claim and a lifting ask's `about` among them\", until TD-3605. This pull request ends that for the home and `ao`. Fix: say which readers still take TD alone.",
+   "by": "ao-shiftlead-review-td-3604",
+   "to": "build",
+   "head": "afe91d2223d22874bbc495c3a2d85d2245f0d63b",
+   "findings": {
+    "all": 6,
+    "blocking": 6
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:30:01Z",
+    "ended": "2026-12-26T14:34:48Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1353177,
+      "cache_write": 162958,
+      "input": 22,
+      "output": 12934,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8331
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 12455,
+      "cache_read": 1345821,
+      "cache_write": 158342,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7851
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:34:48Z"
   }
  ],
  "intent": null,
