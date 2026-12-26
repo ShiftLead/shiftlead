@@ -2,22 +2,29 @@
  "id": "TD-4101",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4101",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4101",
  "pr": 7034,
- "entered_at": "2026-12-26T04:45:20Z",
+ "entered_at": "2026-12-26T04:49:37Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "a69004378831e076b75067423510dfff56076c3f",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:45:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at a69004378. The page reads a list: audit by the pass's own rules (repo_newest, list_open), and each hold in the Done when has a test; with the list: branch off, four tests fail, as the body says. Three minor findings, none blocking. (1) minor: src/shiftlead/team_show.py audit_rounds, the comment 'not read: another team's holder stands' is false for a holder written as a bare id: with no sessions given, a stopped team's holder 'ao-x' reads 'due now', since _session takes an id with no @node as read. The RPC always passes the graph, so the page is not affected. (2) minor: no test holds rpc_team_show handing over marks, graph and snapshotted (src/sessionorc/agent_settings.py): tests/test_teamstore.py only sets _intent_sent and asserts none of the three, and with them dropped before team_show.call, tests/test_team_show.py and tests/test_teamstore.py still pass. (3) minor: team_show.call works out the rounds with entries=False too, so a launch's login pick (stage_start) and ao org can now make a forge read for a due list: audit's filing pull request, which neither uses; a failed read is not cached, so it repeats.",
+   "by": "ao-shiftlead-review-td-4101",
+   "to": "protected-read",
+   "head": "a69004378831e076b75067423510dfff56076c3f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4101",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:46:26Z",
+    "ended": "2026-12-26T04:49:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 315642,
+      "cache_write": 105724,
+      "input": 10,
+      "output": 5856,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0261
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:49:37Z"
   }
  ],
  "intent": null,
