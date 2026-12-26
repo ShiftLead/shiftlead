@@ -178,7 +178,8 @@ def _sent_back(note: Mapping[str, Any], p: Mapping[str, Any]) -> str:
         return ""
     place = str(p.get("place") or "")
     said = f"it is {place}'s" if place and place not in (repo, intake.PERSONAL) else f"it is not {repo}'s"
-    return f"You sent this to {repo}. Its techlead says {said}."
+    why = str(back.get("why") or "").rstrip(".")
+    return f"You sent this to {repo}. Its techlead says {said}{f': {why}' if why else ''}."
 
 
 def _part(
