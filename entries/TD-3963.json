@@ -2,17 +2,17 @@
  "id": "TD-3963",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3963",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3963",
  "pr": 7026,
- "entered_at": "2026-12-26T05:05:08Z",
+ "entered_at": "2026-12-26T05:10:10Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "918b967c202b3152bb3e020c38cfb5f02ba3aae9",
+   "head": "c136671d341323e27476de1298ed2af1d6a21ca4",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T05:05:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at c136671d3. 1 to fix (build-changing: a false statement to the person). docs/synopses/TD-3963.md, last key choice: it says TD-3515 can ask whether Sonnet building with Opus reviewing catches as much as the pair before it. It cannot. The design (4.9c, It counts from the day the question is turned on) puts no pull request merged before the first day in any table, and --since only moves that day later. The pair before ended with TD-3514 on 2026-12-21, and the question is not on yet (TD-4132 is unbuilt), so none of that pair's pull requests is ever counted. Fix: say the tables compare only pairs that merge after the question is on, so TD-3515 gets no missed-defect figure for the pair before; TD-3515's new Log line should say the same, not only that the figure comes too late for 31 December. 1 minor: in the built-in build flow (no review stage, the builder's own independent review) no review stage row exists, so under A review passed it every such pull request is counted apart as no review passed, and its builders' misses appear in neither table. The section should say the build flow gets no figures, since the entry asks for misses read for each model and flow. No team here ran that flow in the stage records read.",
+   "by": "ao-shiftlead-first-read-td-3963",
+   "to": "design",
+   "head": "c136671d341323e27476de1298ed2af1d6a21ca4",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3963",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:07:24Z",
+    "ended": "2026-12-26T05:10:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 582178,
+      "cache_write": 93125,
+      "input": 16,
+      "output": 7730,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5081
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 72,
+      "output": 41351,
+      "cache_read": 3704793,
+      "cache_write": 244096,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7605
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:10:10Z"
   }
  ],
  "intent": null,
