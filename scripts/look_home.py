@@ -92,9 +92,15 @@ def moved_ledger(today: date) -> str:
         f'- {ago}: answered: decision (paul) — by paul; answer "Hold: after the move"\n'
     )
     mine = "decision (paul)"
+    said = (  # what a gate's writer puts on the entry, drawn in place of Why and Fix (§4.5 *An item's shape*)
+        "**Context:** The export still writes two columns nothing here reads.\n\n- round one: keep them\n"
+        "- **In full:** A script outside this repo may read them, and nothing here can tell.\n\n"
+        "**Recommended:** Go, since a kept column costs nothing to add back.\n\n"
+        "**Caveats:** A reader outside the repo would break.\n\n"
+    )
     return "# Technical debt\n\nLedgerboard: 4\nPeople: paul\n\n" + "".join(
         [
-            entry(1, "A moved repo's question", mine, ask.format(q="Should the export keep its old columns?")),
+            entry(1, "A moved repo's question", mine, ask.format(q="Should the export keep its old columns?") + said),
             entry(2, "A step only you can take", "step (paul)", "**Last step:** Rotate the deploy key.\n"),
             entry(
                 3,

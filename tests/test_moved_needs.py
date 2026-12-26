@@ -339,6 +339,7 @@ def test_a_questions_context_recommended_and_caveats_are_drawn_with_in_full_fold
     for name, html in (("queue card", queue), ("card page", whole), ("inbox row", inbox)):
         assert "Go, because it is cheap." in html and "Nothing is undone." in html, name
         assert "round one said no" in html and "Mend it." not in html, name
+        assert "The plan for the move.<ul><li>round one said no" in html, f"{name}: the list is nested under Context"
         # the card's page moves *context* to *About the question* and names its full fold as a board item's there
         said = "The reviewer’s full notes" if name == "card page" else "in full"
         assert re.search(rf'<details class="fold infull" data-fold="full:[^"]*"><summary>{said}</summary>', html), name

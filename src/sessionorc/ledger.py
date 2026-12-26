@@ -1004,6 +1004,7 @@ def _need_fields(e: dict[str, Any]) -> None:
 
 
 NEED_PARTS = (("context", "Context"), ("recommended", "Recommended"), ("caveats", "Caveats"))
+_LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 _BLOCK_START = re.compile(r"(?:[-*+]|\d+[.)])\s|```|~~~")
 
 
@@ -1018,6 +1019,15 @@ def need_detail(need: Mapping[str, Any]) -> list[str]:
         if not words:
             continue
         lines = words.split("\n")
+        # no blank line before a list item: the closed subset would end the bullet there and draw the list beside it
+        # (a stage writes its Context as `about`, a blank line, then the list)
+        kept: list[str] = []
+        for ln in lines:
+            if _LIST_ITEM.match(ln):
+                while kept and not kept[-1].strip():
+                    kept.pop()
+            kept.append(ln)
+        lines = kept
         first = "" if _BLOCK_START.match(lines[0]) else lines.pop(0)  # a list or a fence starts its own line
         out.append(f"- **{label}:** {first}".rstrip())
         out += [f"  {ln}".rstrip() for ln in lines]
