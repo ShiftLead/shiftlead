@@ -4,11 +4,13 @@ sweep that writes the PR is tested in `test_gate_sweep.py`; here `gh`, the gate 
 test reaches a forge."""
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from conftest import park_ticks
 
-from sessionorc import agent_lifts, cadence, promote, seams, sync, witness, workorders
+import shiftlead
+from sessionorc import agent_lifts, cadence, gatesweep, promote, seams, sync, witness, workorders
 
 HEAD, BASE = "a" * 40, "b" * 40
 ROOT = "/r/shiftlead"
@@ -386,22 +388,71 @@ async def test_the_sweeps_thread_saves_the_entry_and_a_pass_that_ends_stamps_it(
     save = agent._lift_saver(ROOT, True)
     await asyncio.to_thread(save, BRANCH, _entry())
     assert _kept(agent) == _entry(at=_kept(agent)["at"], again=True), "a new head's entry is whole"
-    await agent._lift_pass_ended(ROOT, True)
+    await agent._lift_pass_ended(ROOT, set())
     assert _kept(agent)["ended"]
 
 
 async def test_a_pass_that_ended_drops_the_rewritten_one_it_followed(agent):
     agent._repos[ROOT] = {"lifts": {BRANCH: _entry(verdict="rewritten", closed=True)}}
-    await agent._lift_pass_ended(ROOT, False)
+    await agent._lift_pass_ended(ROOT, set())
     assert _kept(agent), "a sweep that gave no reading is tried again"
-    await agent._lift_pass_ended(ROOT, True)
+    await agent._lift_pass_ended(ROOT, agent._lift_closed(ROOT))
     assert not _kept(agent)
 
 
-async def test_the_pass_runs_with_sync_off(agent, out, monkeypatch):
-    _set(agent, _pr())
-    monkeypatch.setattr(agent, "_sync_on", lambda: {"shiftlead": False})
-    monkeypatch.setattr(agent_lifts.hosts, "local_host", lambda: type("H", (), {"repos": staticmethod(list)})())
-    monkeypatch.setattr(cadence, "gate", lambda root: None)
-    await agent._sync_pass()
-    assert "land" in _names(out)
+async def test_one_closed_while_its_own_sweep_runs_waits_for_a_pass_of_its_own(agent, monkeypatch):
+    """The sweep's board items follow its lifts, so a conflict can close the PR before the sweep ends."""
+    agent._repos[ROOT] = {"lifts": {BRANCH: _entry()}}
+    closes = [True]  # during the first sweep alone
+
+    def sweep(*a, **kw):
+        if closes and closes.pop():
+            entry = agent._repos[ROOT]["lifts"][BRANCH]
+            agent._repos[ROOT]["lifts"] = {BRANCH: {**entry, "verdict": "rewritten", "closed": True}}
+        return {}, None
+
+    async def nothing(*a):
+        return {}
+
+    monkeypatch.setattr(gatesweep, "eligible", lambda root: (True, None))
+    monkeypatch.setattr(gatesweep, "sweep", sweep)
+    monkeypatch.setattr(gatesweep, "summary", lambda got: "")
+    monkeypatch.setattr(agent, "_lift_sweep_args", nothing)
+    monkeypatch.setattr(agent, "_host_log_args", nothing)
+    today = datetime.now(UTC).date()
+    await agent._sweep_root(ROOT, [], today, "host")
+    assert _kept(agent)["verdict"] == "rewritten", "the sweep that wrote it did not follow its close"
+    await agent._sweep_root(ROOT, [], today, "host", again=True)
+    assert not _kept(agent)
+
+
+async def test_the_daily_pass_leaves_a_root_a_rewrite_is_sweeping(agent, monkeypatch):
+    agent._repos = {ROOT: {}}
+    ran: list[str] = []
+
+    async def sweep_root(root, *a, **kw):
+        ran.append(root)
+
+    monkeypatch.setattr(agent, "_sweep_root", sweep_root)
+    agent._sweeping.add(ROOT)
+    await agent._sweep_pass(datetime.now(UTC).date())
+    assert ran == [] and ROOT in agent._sweeping and ROOT not in agent._swept_on
+    agent._sweep_done(ROOT)
+    await agent._sweep_pass(datetime.now(UTC).date())
+    assert ran == [ROOT]
+
+
+async def test_a_live_ref_that_moves_during_a_rewrite_makes_the_repo_due_again(agent, monkeypatch):
+    async def sweep_root(root, *a, **kw):
+        agent._live_ref_moved([root])
+
+    monkeypatch.setattr(agent, "_sweep_root", sweep_root)
+    agent._swept_on[ROOT] = datetime.now(UTC).date()
+    await agent._lift_resweep(ROOT)
+    assert ROOT not in agent._swept_on and ROOT not in agent._resweep
+
+
+def test_the_lifts_brief_keeps_a_taken_out_lifts_line():
+    """`gatesweep.held_by_open` knows a gate a session took out only by its `- lift:` line."""
+    brief = Path(shiftlead.__file__).parent / "briefs" / "job" / "pr" / "lifts.md"
+    assert "**Leave every `- lift:` line in the body**" in brief.read_text()

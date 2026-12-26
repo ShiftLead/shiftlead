@@ -82,7 +82,8 @@ def test_it_is_one_order_of_its_own_whatever_its_checks_never_a_red_or_filing_on
         ({"conflicting": True}, {"verdict": "refused", "why": "gates"}, "conflicting"),
         ({}, {"verdict": "refused", "why": "gates"}, "the merge check refused it: gates"),
         ({}, {"verdict": "error", "why": "boom", "tries": 3}, "the merge check gave no answer: boom"),
-        ({}, {"verdict": "", "why": "a precheck is running"}, "its precheck waits: a precheck is running"),
+        ({"checks": "green", "prechecked": True}, {"verdict": "", "why": "a precheck is running"},
+         "review and merge it"),  # a wait's words outlive the wait
         ({"checks": "none", "prechecked": False}, {"verdict": "", "why": "a precheck is running", "tries": 1},
          "its precheck waits: a precheck is running"),
         ({}, {"verdict": "", "why": "boom", "tries": 1}, "the merge check gave no answer: boom"),

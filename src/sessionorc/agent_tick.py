@@ -3010,19 +3010,23 @@ class TickMixin:
         try:
             roots = list(self._repos)
             for root in roots:
-                if not gatesweep_mod.due(self._swept_on.get(root), today):
-                    continue
+                if not gatesweep_mod.due(self._swept_on.get(root), today) or root in self._sweeping:
+                    continue  # one a lifts rewrite is sweeping is due again on the next tick
                 self._swept_on[root] = today
                 self._sweeping.add(root)
                 try:
                     await self._sweep_root(root, roots, today, by)
                 finally:
-                    self._sweeping.discard(root)
-                    if root in self._resweep:  # its live ref moved while it ran: due again on the next tick
-                        self._resweep.discard(root)
-                        self._swept_on.pop(root, None)
+                    self._sweep_done(root)
         except Exception:  # noqa: BLE001 — a detached task: log it, and tomorrow's pass tries again
             log.exception("the gate sweep pass failed")
+
+    def _sweep_done(self, root: str) -> None:
+        """A sweep of `root` is over; one whose live ref moved while it ran is due again on the next tick."""
+        self._sweeping.discard(root)
+        if root in self._resweep:
+            self._resweep.discard(root)
+            self._swept_on.pop(root, None)
 
     async def _sweep_root(self, root: str, roots: list[str], today: date, by: str, *, again: bool = False) -> None:
         """One root's run of the event runner (`_sweep_pass`), or the one that writes a closed lifts PR again
@@ -3040,6 +3044,7 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — one root's bad origin is that root's host-log `error`, not the pass's
             log.warning("the host-log arguments for %s could not be read", root, exc_info=True)
             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
+        followed = self._lift_closed(root)
         lifts = await self._lift_sweep_args(root, again)
         got, why = await asyncio.to_thread(
             lambda r=root, o=others, h=host: gatesweep_mod.sweep(
@@ -3052,7 +3057,7 @@ class TickMixin:
                 **lifts,
             )
         )
-        await self._lift_pass_ended(root, got is not None)
+        await self._lift_pass_ended(root, followed if got is not None else set())
         if got is None:
             log.warning("%s: the gate sweep gave no reading — %s", root, why)
             return

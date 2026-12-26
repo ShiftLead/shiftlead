@@ -80,15 +80,20 @@ class LiftsMixin:
         login = await asyncio.to_thread(self._home_login, remote)
         return {"login": login, "handed": set(self._handed(root, remote)), "save": self._lift_saver(root, again)}
 
-    async def _lift_pass_ended(self, root: str, read: bool) -> None:
-        """A sweep of `root` ended: each entry it wrote is stamped `ended`, and where it gave a reading a
-        *rewritten* one, whose following pass this was, goes."""
+    def _lift_closed(self, root: str) -> set[str]:
+        """The *rewritten* entries already closed, read as a sweep of `root` begins: the ones that pass follows."""
+        lifts = (self._repos.get(root) or {}).get("lifts") or {}
+        return {b for b, e in lifts.items() if e.get("verdict") == "rewritten" and e.get("closed")}
+
+    async def _lift_pass_ended(self, root: str, followed: set[str]) -> None:
+        """A sweep of `root` ended: each entry it wrote is stamped `ended`, and the `followed` ones go
+        (`_lift_closed` as it began; none where it gave no reading). One closed while it ran waits for the next."""
         lifts = (self._repos.get(root) or {}).get("lifts") or {}
         at = datetime.now(UTC).isoformat()
         out = {
             b: {**e, "ended": e.get("ended") or at}
             for b, e in lifts.items()
-            if not (read and e.get("verdict") == "rewritten" and e.get("closed"))
+            if not (b in followed and e.get("verdict") == "rewritten" and e.get("closed"))
         }
         await self._lifts_set(root, out)
 
@@ -318,4 +323,4 @@ class LiftsMixin:
         try:
             await self._sweep_root(root, hosts.local_host().repos(), datetime.now(UTC).date(), by, again=True)
         finally:
-            self._sweeping.discard(root)
+            self._sweep_done(root)
