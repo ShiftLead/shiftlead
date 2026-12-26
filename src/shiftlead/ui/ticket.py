@@ -252,6 +252,8 @@ def notices(c: Mapping[str, Any]) -> list[str]:
         out.append("The move has not landed yet, retrying")
     elif c.get("pending"):
         out.append("Moved, lands within a minute")
+    for r in c.get("start_refused") or ():
+        out.append(f"Start refused: {r['qid']} — {r['why']}")
     for f in c.get("passed_over") or ():
         out.append(f"Passed over by {f['name']}{': ' + str(f['why']) if f.get('why') else ''}")
     h = c.get("stalled_holder")

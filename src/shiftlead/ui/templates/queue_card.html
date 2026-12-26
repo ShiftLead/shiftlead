@@ -79,6 +79,7 @@
     {% if c.pending and not c.not_landed %}<div class="qnote">moved — lands within a minute</div>{% endif %}
     {% if c.not_landed %}<div class="qnote" title="{{ c.not_landed }}">not landed — retrying</div>{% endif %}
     {% for f in c.passed_over or [] %}<div class="qnote">passed over by {{ f.name }}{% if f.why %}: {{ f.why }}{% endif %}</div>{% endfor %}
+    {% for r in c.start_refused or [] %}<div class="qnote">start refused: {{ r.qid }} — {{ r.why }}</div>{% endfor %}
     {{ mentioned(t, True) }}
     {#- the card's Decide and Do are drawn in the header, so a folded card still shows them (§4.5 screen 12) #}
     {{ want(c, 'decide', True, own) }}{{ want(c, 'do', True, own) }}{{ with_you(c, True, own) }}

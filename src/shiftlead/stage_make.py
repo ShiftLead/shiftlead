@@ -73,6 +73,7 @@ class Made:
     # the start was held for want of room on its host (§4.9 *Room on a host*, TD-2512): the refusal's `room`, nothing
     # written, no refusal of the act; the next pass offers it again
     room: dict[str, Any] | None = None
+    claim_refused: str = ""  # an offer's new session's claim was refused, in the home's words (§4.9c act 5, TD-4130)
 
 
 MOVED = "the state branch moved under the offer; nothing was written, and it is chosen again"
@@ -1049,7 +1050,7 @@ def offer(
     sums = _spent_at_offer(spent, holder, tid)
     try:
         if refused := claim(holder, tid):
-            return Made(False, f"the claim was refused: {refused}", end=holder)
+            return Made(False, f"the claim was refused: {refused}", end=holder, claim_refused=refused)
         with store.locked():  # the second look: each reading has the content the offer read, else nothing is written
             if moved := _second_look(store, store.entry(tid) != was, team, copy, look):
                 return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)

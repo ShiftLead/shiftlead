@@ -3581,6 +3581,15 @@ class MailMixin:
                         boards[e.id] = name if root else ""
                     if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
                         live.add(e.id)
+                # the repo whose claims an orphaned question's answer reaches, as the press reads it (TD-4130): only
+                # where the stamp's path alone would name another
+                names = queue_mod.repo_roots(self._repos)
+                claims: dict[str, str] = {}
+                for e in held:
+                    if isinstance(e.orphaned, dict) and e.open:
+                        repo = boards.get(e.id) or mail.claim_repo(e.orphaned, names)
+                        if repo != mail.claim_repo(e.orphaned):
+                            claims[e.id] = repo
                 review = settings_mod.director(settings_mod.load())["review"]
                 box = {
                     "id": PERSON,
@@ -3611,9 +3620,10 @@ class MailMixin:
                                         **(e.orphaned or {}),
                                         **({"board": boards[e.id]} if e.id in boards else {}),
                                         **({"live_check": True} if e.id in live else {}),
+                                        **({"claim_repo": claims[e.id]} if e.id in claims else {}),
                                     }
                                 }
-                                if e.id in boards or e.id in live
+                                if e.id in boards or e.id in live or e.id in claims
                                 else {}
                             ),
                         }

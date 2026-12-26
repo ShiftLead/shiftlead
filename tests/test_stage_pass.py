@@ -405,6 +405,8 @@ def test_a_claim_is_written_on_the_holder_and_a_refusal_is_returned(monkeypatch:
     assert reach(monkeypatch, call).claim("a", "TD-7") is None
     assert call.seen == [("progress", {"id": "a", "ref": "TD-7", "status": "claimed"})]
     assert reach(monkeypatch, Calls(AgentError("over its line"))).claim("a", "TD-7") == "over its line"
+    with pytest.raises(AgentUnavailable):  # no answer is no refusal: nothing rests on it (TD-4130)
+        reach(monkeypatch, Calls(AgentUnavailable("no answer"))).claim("a", "TD-7")
 
 
 def test_an_end_closes_the_session_as_the_tick() -> None:
@@ -1545,3 +1547,66 @@ def test_an_offer_made_after_the_home_has_stopped_leaves_its_record_unchanged(st
     assert store.entry(TID) == before
     assert home.served == []
     assert store.tip() == tip
+
+
+def test_a_refused_claim_starts_no_new_session_for_an_hour_and_the_closed_record_says_it(store):
+    """TD-4130 (§4.9c act 5): the stage whose new session was refused its claim is not started on the next pass."""
+    why = "TD-7 is claimed by ao-x since 2026-11-23T11:00:00Z (a lease, design §4.8): pick another reference"
+    world = World(refused=why)
+    said: list[tuple[str, str]] = []
+    starts: list[str] = []
+    refusals: dict[str, tuple[datetime, str]] = {}
+    world.reach = replace(
+        world.reach,
+        start=lambda key, _work: starts.append(key) or "s2",
+        end_refused=lambda holder, words: said.append((holder, words)),
+        refusals=refusals,
+    )
+    record = put(store, holder=None)
+    open_ = {"may_start": True, "within_size": True}
+    first = step(store, record, facts(**open_), world.reach)
+    assert not first.made.made and starts == ["build"]
+    assert said == [("s2", stage_start.CLAIM_REFUSED + why)] and world.ended == []
+    again = step(store, record, facts(**open_, now=NOW + timedelta(minutes=1)), world.reach)
+    assert starts == ["build"] and len(said) == 1, "no session is made on the next pass"
+    assert (again.made.made, again.made.why) == (False, first.made.why), "the refusal stands, so the person is told"
+    state = stage_pass.RepoState()
+    stage_pass.note_refusals(state, "t", [first], NOW)
+    stage_pass.note_refusals(state, "t", [again], NOW + timedelta(minutes=1))
+    assert state.spells[("t", TID)].passes == 2
+    later = facts(**open_, now=NOW + stage_pass.CLAIM_RETRY)
+    world.refused = None
+    assert step(store, record, later, world.reach).made.made and starts == ["build", "build"]
+    assert refusals == {}
+    closer = {"by": "tick", "why": stage_start.CLAIM_REFUSED + why}
+    assert ending.closer_words({"closer": closer}) == (
+        "closed by the tick · its claim was refused: TD-7 is claimed by ao-x since 2026-11-23T11:00:00Z"
+    )
+
+
+@pytest.mark.parametrize("meanwhile", [{"within_size": False}, {"may_start": False}])
+def test_a_refused_claim_rests_its_hour_past_a_pass_that_could_start_nothing(store, meanwhile):
+    """TD-4130 (§4.9c act 5): another entry holding the stage's one place, or a team that starts nothing for a while,
+    says nothing of the refusal: the hour's rest is kept, and no second session is made inside it."""
+    world = World(refused="TD-7 is claimed by ao-x")
+    starts: list[str] = []
+    refusals: dict[str, tuple[datetime, str]] = {}
+    world.reach = replace(world.reach, start=lambda key, _work: starts.append(key) or "s2", refusals=refusals)
+    record = put(store, holder=None)
+    open_ = {"may_start": True, "within_size": True}
+    first = step(store, record, facts(**open_), world.reach)
+    shut = step(store, record, facts(**{**open_, **meanwhile}, now=NOW + timedelta(minutes=1)), world.reach)
+    again = step(store, record, facts(**open_, now=NOW + timedelta(minutes=2)), world.reach)
+    assert starts == ["build"], "no session is made inside the hour"
+    assert TID in refusals and (again.made.made, again.made.why) == (False, first.made.why)
+    if "within_size" in meanwhile:  # room alone hides the offer: the refusal is read as it was, so it comes to be told
+        assert (shut.made.made, shut.made.why) == (False, first.made.why)
+
+
+def test_a_remembered_refusal_is_forgotten_once_its_hour_is_over_with_no_room(store):
+    """TD-4130: a stage still full at the hour's end leaves nothing remembered."""
+    refusals = {TID: (NOW, "TD-7 is claimed by ao-x")}
+    world = World()
+    world.reach = replace(world.reach, refusals=refusals)
+    later = facts(may_start=True, within_size=False, now=NOW + stage_pass.CLAIM_RETRY)
+    assert step(store, put(store, holder=None), later, world.reach).act is None and refusals == {}

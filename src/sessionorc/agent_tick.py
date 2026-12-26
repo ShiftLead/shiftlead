@@ -6490,11 +6490,11 @@ class TickMixin:
                     if isinstance(e, dict) and (e.get("taken") or {}).get("by") in ("stage", "pr")
                 }
             ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
-            for o, ref, _at in self._live_claims():
+            for o, ref, _at in self._live_claims(repo=str(reading.get("name") or name)):
                 if ref in ids:
                     taken.setdefault(ref, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
             taken.update(answer)
-        reading["ledger"] = ledger_mod.mark_taken(led, taken)
+        reading["ledger"] = ledger_mod.mark_taken(led, taken, self._claims_refused.get(name))
 
     def _switched_repos(self) -> set[str]:
         """The repos some switched team names (§4.4 *What the stage passes tell it*): the stage pass's last reading of

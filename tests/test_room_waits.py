@@ -289,6 +289,7 @@ class _Agent(StageMixin):
         self.remote: dict[str, dict] = {}
         self.host_store = _Store()
         self._taken: dict[str, dict] = {}
+        self._claims_refused: dict[str, dict] = {}
 
     async def _retake(self, root: str) -> None:
         pass

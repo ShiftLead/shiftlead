@@ -1163,7 +1163,7 @@ class InboxMixin(OpsMixin):
         refused: list[str] = []
         seen: set[str] = set()
         for ref in board_refs(refs):
-            for addr in self._lease_holders(ref):
+            for addr in self._lease_holders(ref, repo):
                 if addr in seen:
                     continue
                 seen.add(addr)
@@ -1243,16 +1243,19 @@ class InboxMixin(OpsMixin):
         await self._push_changes()
         return out
 
-    def _lease_holders(self, ref: str) -> list[str]:
-        """Every live record with an unexpired declared lease on `ref` (design §4.8, `LEASE_TTL`),
-        by graph address — who still holds the work a question is about."""
+    def _lease_holders(self, ref: str, repo: str = "") -> list[str]:
+        """Every live record with an unexpired declared lease on `ref` of the repo `repo` (design §4.8, `LEASE_TTL`;
+        a bare `ref` with no `repo` is every repo's), by graph address — who still holds the work a question is
+        about."""
         now = datetime.now(UTC)
+        want = mail.claim_key(ref, repo)
         out = []
         for addr, r in self._graph().items():
             if r.state in ("exited", "closed", "scheduled"):
                 continue
+            theirs = self._claim_repo(r)
             for p in r.progress:
-                if p.ref == ref and p.status == "claimed" and p.source == "declared":
+                if p.status == "claimed" and p.source == "declared" and mail.same_claim(want, p.ref, theirs):
                     try:
                         fresh = now - _parse(p.at) < LEASE_TTL
                     except ValueError:
@@ -1379,7 +1382,8 @@ class InboxMixin(OpsMixin):
             raise RpcError(str(err)) from None
         log.info("board %s: %s", root, done["message"])
         await self._reread_board(root)  # read at once, as a press is (§4.4 *Every write the home lands*, TD-1508)
-        holders = self._lease_holders(ref) if ref else []
+        here = mail.claim_repo({"repo": str(root)}, queue_mod.repo_roots(self._repos))
+        holders = self._lease_holders(ref, here) if ref else []
         # the asker's own name is a holder too (TD-271): its closed record keeps the note for the
         # next create under the name. A forgotten one is gone, one a holder already is gets one, and
         # a superseded one was never orphaned (its questions moved with the conversation)
@@ -1955,7 +1959,7 @@ class InboxMixin(OpsMixin):
         try:
             async with self._applying_mark(root, f"ledger:{queue_mod.qid(name, id)}", LEDGER_ROADS[road], w):  # TD-1508
                 tell = (f"is closed by {who}" if road == "done" else "goes back to design") + (f" — {w}" if w else "")
-                told, readers, untold = await self._tell_holders(id, tell)
+                told, readers, untold = await self._tell_holders(id, tell, name)
                 if untold:
                     raise RpcError(
                         f"nothing was written: {'; '.join(untold)} — a worker would run on against "
