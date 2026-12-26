@@ -189,7 +189,7 @@ class LiftsMixin:
         repo = Path(root).name
         if sync_mod.unprechecked(pr):
             if unread:
-                await self._lift_put(root, branch, why=unread)
+                await self._lift_put(root, branch, why=unread, precheck_why=True)
                 return
             if command:
                 if not counted:
@@ -250,14 +250,14 @@ class LiftsMixin:
         e = ((self._repos.get(root) or {}).get("lifts") or {}).get(branch) or {}
         tries = int(e.get("tries") or 0) + 1
         verdict = "error" if tries >= sync_mod.SYNC_TRIES else ""
-        await self._lift_put(root, branch, tries=tries, why=why, verdict=verdict)
+        await self._lift_put(root, branch, tries=tries, why=why, verdict=verdict, precheck_why=False)
 
     async def _lift_precheck(self, root: str, pr: dict[str, Any], branch: str) -> None:
         """A head with no status gets the repo's `precheck.py --pr`, by the sync pass's road: one run of a repo at a
         time. A wait is uncounted, `why` its reason, and has no bound."""
         repo, head, n = Path(root).name, str(pr["head"]), int(pr["number"])
         if why := await asyncio.to_thread(sync_mod.precheck_blocked, root, repo):
-            await self._lift_put(root, branch, why=why)
+            await self._lift_put(root, branch, why=why, precheck_why=True)
             return
         if await self._lift_hands(root, pr) is not False:
             return  # a reader has begun: the home runs nothing on it
@@ -273,7 +273,7 @@ class LiftsMixin:
                 if started is not None:
                     why = ""
                     log.info("lifts: %s #%s: prechecking %s", repo, n, head[:7])
-        await self._lift_put(root, branch, why=why or "")
+        await self._lift_put(root, branch, why=why or "", precheck_why=True)
 
     async def _lift_behind_sync(self, root: str, repo: str) -> bool:
         """Whether a sync PR's ended run waits for the sync pass to count it: only where `sync.auto` is on, since

@@ -269,6 +269,30 @@ async def test_a_precheck_that_records_nothing_is_counted_in_the_lifts_entry(age
     assert not sync_book
 
 
+async def test_a_precheck_that_recorded_nothing_is_not_worded_as_the_gates_once_the_head_is_green(agent, out):
+    out["command"] = ("pytest", None)
+    out["run"] = _ended(7)
+    _set(agent, _pr(checks="none", prechecked=False))
+    await agent._lifts_repo(ROOT)  # counted
+    [row] = workorders.mark_lifts([_pr(checks="green")], agent._repos[ROOT]["lifts"])
+    assert workorders.lifts_why(row) == "review and merge it"
+    out["blocked"] = "a precheck of shiftlead is running"
+    await agent._lifts_repo(ROOT)  # waits, its one try kept
+    out["reviewed"] = True
+    _set(agent, _pr(checks="green"), _kept(agent))
+    await agent._lifts_repo(ROOT)
+    [row] = workorders.mark_lifts([_pr(checks="green")], agent._repos[ROOT]["lifts"])
+    assert _kept(agent)["tries"] == 1 and workorders.lifts_why(row) == "review and merge it"
+
+
+async def test_a_gate_with_no_answer_is_worded_as_one_after_a_precheck_waited(agent, out):
+    out["gate"] = None
+    _set(agent, _pr(), _entry(why="a precheck of shiftlead is running", precheck_why=True))
+    await agent._lifts_repo(ROOT)
+    [row] = workorders.mark_lifts([_pr()], agent._repos[ROOT]["lifts"])
+    assert workorders.lifts_why(row) == "the merge check gave no answer: the merge check gave no reading"
+
+
 def _ended(n: int) -> dict:
     return {"pid": 1, "pr": n, "sha": HEAD}
 
@@ -398,6 +422,15 @@ async def test_a_pass_that_ended_drops_the_rewritten_one_it_followed(agent):
     assert _kept(agent), "a sweep that gave no reading is tried again"
     await agent._lift_pass_ended(ROOT, agent._lift_closed(ROOT))
     assert not _kept(agent)
+
+
+async def test_the_pass_runs_with_sync_off(agent, out, monkeypatch):
+    _set(agent, _pr())
+    monkeypatch.setattr(agent, "_sync_on", lambda: {"shiftlead": False})
+    monkeypatch.setattr(agent_lifts.hosts, "local_host", lambda: type("H", (), {"repos": staticmethod(list)})())
+    monkeypatch.setattr(cadence, "gate", lambda root: None)
+    await agent._sync_pass()
+    assert "land" in _names(out)
 
 
 async def test_one_closed_while_its_own_sweep_runs_waits_for_a_pass_of_its_own(agent, monkeypatch):

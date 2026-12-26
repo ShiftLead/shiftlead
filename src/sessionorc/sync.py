@@ -641,6 +641,8 @@ def tend_precheck(
     e = book.get(key) if (book.get(key) or {}).get("head") == sha else {"head": sha, "tries": 0}
     why = f"precheck on {sha[:7]} ended and recorded nothing" + (f" ({f['why']})" if f.get("why") else "")
     book[key] = {**_no_reading(dict(e), why, at), "waiting_since": e.get("waiting_since") or at}
+    if book is lifts:
+        book[key]["precheck_why"] = True  # worded only while the head is unprechecked (`workorders.mark_lifts`)
     promote._write(promote.repo_dir(repo) / "precheck-pr.json", {**f, "counted": True})
     return n
 

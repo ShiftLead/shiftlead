@@ -1116,8 +1116,8 @@ def lifts_why(pr: dict[str, Any]) -> str:
 def mark_lifts(prs: list[dict[str, Any]], entries: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The open PRs with, on a lifts PR whose head is still its entry's (`entries`, the reading's `lifts` by branch),
     the home's word on it as `lifts_why`: *the merge check refused it: <rows>*, *the merge check gave no answer:
-    <why>* or *its precheck waits: <why>*, the last only while the head is unprechecked: a wait's `why` outlives
-    the wait."""
+    <why>* or *its precheck waits: <why>*. A `why` that is the precheck's (`precheck_why`) is worded only while the
+    head is unprechecked, whatever `tries` says: it outlives the wait."""
     out = []
     for p in prs:
         e = entries.get(p.get("branch")) if isinstance(p, dict) and p.get("branch") else None
@@ -1126,10 +1126,12 @@ def mark_lifts(prs: list[dict[str, Any]], entries: Mapping[str, Any]) -> list[di
             word = None
             if e.get("verdict") == "refused":
                 word = "the merge check refused it"
-            elif e.get("verdict") == "error" or (e.get("tries") and not waiting):
+            elif e.get("verdict") == "error":
                 word = "the merge check gave no answer"
             elif waiting:
                 word = "its precheck waits"
+            elif e.get("tries") and not e.get("precheck_why"):
+                word = "the merge check gave no answer"
             if word:
                 p = {**p, "lifts_why": f"{word}: {e['why']}"}
         out.append(p)
