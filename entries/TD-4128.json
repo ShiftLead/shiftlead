@@ -2,17 +2,17 @@
  "id": "TD-4128",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4128",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4128",
  "pr": 7061,
- "entered_at": "2026-12-26T09:15:09Z",
+ "entered_at": "2026-12-26T09:23:13Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "e4963e5431da65d78db4607fdb95f98398d874e4",
+   "head": "c38bad1b52dcae9cfc9d982db08e24c55864d728",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:15:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c38bad1b52dcae9cfc9d982db08e24c55864d728. The three findings of the last round are fixed for the cases they named; the menu, the Settings links, the phone sheet and the screenshots match their claims, and the 424 tests I ran (this PR's file, the reference-link, render, find, menu, phone Focus and Inbox files) pass. One form of the last round's first finding is still there. 1. build-changing: a text that names another repo by its origin path still links to the text's own repo's page. Run at the head, with alpha (o/alpha) and zeta (o/zeta) registered, in a text of alpha: \"Edit the line on the o/zeta Repo page\" and \"the `o/zeta` Repo page\" both link to /repo/alpha, as do \"the nosuch/zeta Repo page\" and \"the ~/w/zeta Repo page\"; \"the (zeta) Repo page\" does too. Cause, src/shiftlead/ui/render.py `_PAGE`: `before` admits no `/`, and the lookbehind refuses to start a name after one, so the optional name is dropped, `Repo page` matches alone, and `_page` takes that for no repo named. `_page` cannot tell \"no word before\" from \"a word I could not read\". Design 4.10 in this PR says `<repo>` is resolved against the forge table (which resolves origin paths: \"o/zeta#12\" links rightly) and that a word before that names no registered repo leaves the text characters; both are false here. \"Repo page of o/zeta\" draws no link, which is safe, but by the design should link to zeta. Fix: let a name be an origin path before and after the words (as `_REPO` does), and take the own-repo road only where the match is at the start of the shown text, after a sentence's end or after one of `_PAGE_WORDS`; any other thing directly before draws no link. Add the path forms, known and unknown, plain and in code, and the bracketed one to tests/test_ui_repo_way_in.py. 2. minor: the time to draw a paragraph grows with the square of its namings, since each run re-reads all the words around it: a 15,000 character text of 1,500 lines \"Repo page\" took 7.8 s and \"**x** Repo page \" 1,000 times took 4.0 s. No real text is near it (the slowest of the 274 ledger and board files that say \"Repo page\" drew in 0.012 s), but a mail's text is not bounded by that. Only the nearest few words on each side are needed, so cut `head` and `tail` to a short length. 3. minor: docs/design/4.5-ui.md, *The top bar is held*, still says only the + New menu being open holds the bar; `AO.holdBar` now also holds it for Repos, and the new 4.5a row cites that section for it. Name both there.",
+   "by": "ao-shiftlead-review-td-4128",
+   "to": "build",
+   "head": "c38bad1b52dcae9cfc9d982db08e24c55864d728",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4128",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:17:05Z",
+    "ended": "2026-12-26T09:23:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 517912,
+      "cache_write": 83656,
+      "input": 14,
+      "output": 7903,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.931
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 7195,
+      "cache_read": 625057,
+      "cache_write": 101971,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0847
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:23:13Z"
   }
  ],
  "intent": null,
