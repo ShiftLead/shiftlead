@@ -5659,9 +5659,10 @@ class TickMixin:
                     q = next((x for x in self.person_inbox if x.id == e.joins), None)
                     gone = q is None or not q.open
                 else:
-                    gone = (p := director_work.parse(e.joins)) is not None and director_work.ref_open(
-                        p, self._repos, sent
-                    ) is False
+                    p = director_work.parse(e.joins)
+                    entry = p is not None and p.kind == "entry"
+                    read = director_work.question_open if entry else director_work.ref_open
+                    gone = p is not None and read(p, self._repos, sent) is False
                 if gone:
                     closing.append((e.id, "question_closed"))
         for mid, reason in closing:
