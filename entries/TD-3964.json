@@ -2,24 +2,24 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3964",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T19:36:45Z",
+ "entered_at": "2026-12-26T23:10:28Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it and read again \u2014 A session adds a sentence to the design and a check to the build entry, mends three small points, and the design is read again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133",
@@ -618,6 +618,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-26T19:36:45Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "The first read's four findings are answered at b9803ebd6: today's code is an install of its own in the fence and no session gets a PYTHONPATH (tried on kmaster), TD-4134's Done when holds it, and the three minors are mended; precheck green",
+   "by": "ao-shiftlead-design-td-3964",
+   "to": "first-read",
+   "head": "b9803ebd621033d63683e8078754ee6d587b9851",
+   "run": {
+    "session": "ao-shiftlead-design-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T22:50:03Z",
+    "ended": "2026-12-26T23:10:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1781278,
+      "cache_write": 122118,
+      "input": 36,
+      "output": 18693,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7072
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 230,
+      "output": 128681,
+      "cache_read": 15028086,
+      "cache_write": 766588,
+      "turns": 108,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.7129
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:10:28Z"
   }
  ],
  "intent": null,
