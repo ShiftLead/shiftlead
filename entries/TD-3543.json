@@ -2,17 +2,17 @@
  "id": "TD-3543",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3543",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3543",
  "pr": 7092,
- "entered_at": "2026-12-26T18:05:59Z",
+ "entered_at": "2026-12-26T18:10:12Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "54e35793c913b8cff41ff8567ac3ac883a95d1dd",
+   "head": "e6a6a15748131fd5d9edabe9b05c621b943b0d78",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T18:05:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7092 at e6a6a1574: one finding to fix, three minor. 1 (build-changing). \u00a74.4a \"The node's user is read from its container\" states a false rule. It gives \"the devcontainer CLI's rule\" as last label remoteUser, else .Config.User, else root, with the generated definition never asked, and says `ao host up` takes \"the same rule with the variables resolved\". In CLI 0.89.0, for an existing container found by --id-label, the CURRENT definition's remoteUser is appended after the label's entries (function Yr picks remoteUser/userEnvProbe/remoteEnv from the --config file; ji takes the last one), so the definition wins; with no definition value, label then .Config.User. So where the two differ (a definition newer than the container, which the text itself gives as a case), `ao host up` (containers.py host_up, result[\"remoteUser\"]) and the supervisor start the agent as different users on one node. And a container made by hand with the node's label and no devcontainer.metadata, the very one the cut finds, gives .Config.User, often root, though the definition names a user; today's code gets that right. TD-4297 pins it (\"where it names another user\"); docs/history/TD-3543.md and the PR body repeat the claim. Fix: either follow the CLI (definition's remoteUser when it reads and names one, else label, else .Config.User, else root) and say so, or keep container-only, drop the two \"same rule\" claims, and say what `ao host up` does where they differ. 2 (minor). TD-4297 makes `running` raise where the user is not known. switchover_move._running_nodes loops it over every node, and agents_start calls it before it starts the home's unit: one unreadable label would leave the home's agent stopped, the failed-step-3 restart included. Say the window skips and names that node. 3 (minor). The synopsis says \"If you bring the container up yourself meanwhile\" and leaves out that `ao host up` cannot be that way: it is refused while the home builds. Only docker's or the devcontainer CLI's own commands, with the node's id label, reach the cut; the design says so and the person would weigh it. 4 (minor). `ao host rebuild --wind-down` holds the setup lock through the wind-down (TD-4299 step 2), so the supervisor cannot restart a node agent that dies then, which the wind-down needs, and the card says \"`ao host up` is running\" during a rebuild. Name both or narrow them.",
+   "by": "ao-shiftlead-first-read-td-3543",
+   "to": "design",
+   "head": "e6a6a15748131fd5d9edabe9b05c621b943b0d78",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3543",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T18:06:56Z",
+    "ended": "2026-12-26T18:10:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1160785,
+      "cache_write": 113629,
+      "input": 24,
+      "output": 10729,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.678
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 42,
+      "output": 24789,
+      "cache_read": 1771239,
+      "cache_write": 197884,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2166
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T18:10:12Z"
   }
  ],
  "intent": null,
