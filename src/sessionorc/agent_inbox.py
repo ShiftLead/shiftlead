@@ -1850,7 +1850,7 @@ class InboxMixin(OpsMixin):
                 tell = (f"is closed by {pressed}" if road == "done" else "goes back to design") + (
                     f" — {w}" if w else ""
                 )
-                told, readers, untold = await self._tell_holders(id, tell)
+                told, readers, untold = await self._tell_holders(id, tell, name)
                 if untold:
                     raise RpcError(
                         f"nothing was written: {'; '.join(untold)} — a worker would run on against "
