@@ -7,10 +7,12 @@
   "reason": "TD-4294: a docstring and a comment in the home's tick still name the single-lift order #7058 removed. Wording drift in the design and glossary is fixed in #7089."
  },
  "filing": 7090,
- "filing_head": "73abb2a6200d2e7ca6ff057fe11b3b0362c589e0",
- "filing_merge": {
-  "since": "2026-12-26T16:09:20Z"
+ "filing_gate": {
+  "at": "2026-12-26T17:09:41Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "73abb2a6200d2e7ca6ff057fe11b3b0362c589e0",
  "fix_pr": 7089,
  "handed": [
   {
