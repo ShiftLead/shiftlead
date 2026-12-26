@@ -7,10 +7,12 @@
   "reason": "TD-4143, TD-4144, TD-4145, TD-4146, TD-4147, TD-4148 filed; wording fixed in #7038. A few stale lines inside older open entries were not filed again."
  },
  "filing": 7039,
- "filing_head": "1f051b6ffa52d493e94b20534dfec756fca412ca",
- "filing_merge": {
-  "since": "2026-12-26T04:48:09Z"
+ "filing_gate": {
+  "at": "2026-12-26T05:50:15Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "1f051b6ffa52d493e94b20534dfec756fca412ca",
  "fix_pr": 7038,
  "handed": [
   {
