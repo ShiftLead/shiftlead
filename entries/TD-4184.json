@@ -2,22 +2,29 @@
  "id": "TD-4184",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4184",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4184",
  "pr": 7084,
- "entered_at": "2026-12-26T14:03:40Z",
+ "entered_at": "2026-12-26T14:07:14Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "fb924c84ff550a907b83cc6b3d7e3498e19bb2bc",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:03:40Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at fb924c84. The recount (91.39/94.66 vs 55.53/89.77, 4,931 of 8,067 lines, 33% vs 91%) and the 54 entries check out. One sentence must change. 1 (build-changing: false statement). docs/design/4.9c-flows.md, Code a repo copies in from another is not counted, Rejected: 'at 7ec810081, the merge of one ledgerboard release'. 7ec810081 is TD-4164's precheck change (#7070), not a ledgerboard release. The release is v4.1, 9543e948a (#6995), one of the 90 merges in d3cb9e7d9..7ec810081 and the only one there that changed vendored Python. Fix: e.g. 'in the run at 7ec810081, whose range held one ledgerboard release (#6995)'. 2 (minor). Same paragraph: the suite owes a vendored package a check that the copy is the release it says, but only the two Python copies have one. No test holds src/shiftlead/ui/static/vendor/ to its releases (its README records a by-hand SHA-256 match), and TD-4288 adds none. Say that the browser files are matched by hand, or file the test. 3 (minor). TD-4184 Worth keeping, Not worth keeping if: it counts faults 'in how this repo calls it' on unrun lines. Calling lines stay counted, so leaving vendored code out cannot hide those. Drop that clause, so only faults in vendored code count.",
+   "by": "ao-shiftlead-first-read-td-4184",
+   "to": "design",
+   "head": "fb924c84ff550a907b83cc6b3d7e3498e19bb2bc",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4184",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:05:13Z",
+    "ended": "2026-12-26T14:07:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 695538,
+      "cache_write": 92896,
+      "input": 18,
+      "output": 7822,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5194
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:07:14Z"
   }
  ],
  "intent": null,
