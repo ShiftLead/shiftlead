@@ -2,19 +2,20 @@
  "id": "TD-3951",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3951",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3951",
  "pr": 7066,
- "entered_at": "2026-12-26T10:06:06Z",
+ "entered_at": "2026-12-26T10:11:30Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "second-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "878d701fd340845311de07f633b619e6964198f8",
+   "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +356,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T10:06:06Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at c6639ba44. Done when is met: \u00a74.9c says when an unchanged, reviewed head goes straight to merge, which refusals that covers and what bounds the round, and the build is filed as TD-4166. Checked against the code: the refused row carries the commit the merge was to make, a move to merge counts nothing toward max-moves while each refusal does, a passed-over only-when stage is the one merging names, and the home's rows left out match the list the design already uses. Figures recomputed from both repos' state branches agree, guardians-devenv's being one round on (51 rounds, 93 readings, 4 sent back, 9 minutes in the middle case; no entry past three refusals). Worth keeping names the one new stored list and a countable test. Two minor findings, both still open from the first read. (1) docs/briefs/techlead-context.md, the review-stage sentence: the second 'one' reads as another stage but means a pull request; make it a sentence of its own. (2) docs/synopses/TD-3951.md, What it assumes: 'met the case twice in a month' counts a job's, which the rule does not cover, so ShiftLead's own work would have been saved once; and that one followed a merge refused for a moved head.",
+   "by": "ao-shiftlead-second-read-td-3951",
+   "to": "fact-check",
+   "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3951",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T10:06:45Z",
+    "ended": "2026-12-26T10:11:30Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1453246,
+      "cache_write": 95405,
+      "input": 34,
+      "output": 14742,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4071
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 38,
+      "output": 20048,
+      "cache_read": 1743130,
+      "cache_write": 101065,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7679
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T10:11:30Z"
   }
  ],
  "intent": null,
