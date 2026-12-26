@@ -126,7 +126,7 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   *Create adds the creator*, and a child's grants are a subset of its creator's.
 - **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
   badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a
-  team's own settings (§5 `teams.<team>`, the stop time and the reserve among them), and the `role` badge which of
+  team's own settings (§5 `teams.<team>`, the stop time among them), and the `role` badge which of
   the person's `permissions:` rules answers an unattended member's prompt (§5, §4.9b *The director seat*).
   Besides those, the host agent reads `role` in four places, each listed under the invariant's *What
   `role` is read for* and none a grant: an `ask` carrying a PR to a `fact-checker` is refused, a leftover
