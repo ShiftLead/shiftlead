@@ -2,17 +2,17 @@
  "id": "TD-3965",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3965",
+ "stage": "design",
+ "holder": null,
  "branch": "td3965-protected-tests",
  "pr": 7029,
- "entered_at": "2026-12-26T07:42:16Z",
+ "entered_at": "2026-12-26T07:44:58Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "eeb4670df79e2abd1b845ee23faeee9e3cc5dd30",
+   "head": "e780cc4d78cad784f95eca534c8db04b637ebf16",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T07:42:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e780cc4d78. 4 findings, 2 build-changing. The design's own rule (a protected test tries every way round the sentence in its header; a way left out is left out of the sentence) is not met by the starting set it names. 1 (build-changing) Merge gate (\u00a74.9c This repo's set; TD-4140 step 1): the three named tests in tests/test_stage_merge.py replace sync.merge, and none tries a head pushed after the gate passed (--match-head-commit, src/sessionorc/sync.py:360) or a squash composed for another head (stage_merge.py merge(); test_a_squash_composed_for_another_head_is_not_merged is not in the cut). I found no test under tests/ that holds the home's --match-head-commit. Built as written, the protected test passes with that pin removed, under a header saying the home merges no commit the gate has not passed. Name those ways in the entry (and in step 2's one-at-a-time list), or narrow the rule's sentence. 2 (build-changing) 'No session acts on a person's session': decide by a permit holder has its own checks (src/sessionorc/mail.py, the by_permit branch of _act_gate), and the cut test's method list has no decide. It is held only by tests/test_director_permit.py, and is not among the design's 'Three ways round are left to their ordinary tests'. Add it to the protected file (both checks out together) or leave it out of the sentence and say so. 3 (minor) TD-4140 keeps 'a few named acts' of what only the person may do, while the rule reads as all of them; PERSON_ONLY has 75 names, each refused in its own method. Have the header name the acts it holds. 4 (minor) The review stage's opening, 'Where this pull request touches a protected test, or the README beside one', leaves out a pull request that changes only .shiftlead.yml to take the directory off held:, which the design says Review alone catches. Widen the opening before TD-4139 copies it word for word.",
+   "by": "ao-shiftlead-first-read-td-3965",
+   "to": "design",
+   "head": "e780cc4d78cad784f95eca534c8db04b637ebf16",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3965",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T07:42:32Z",
+    "ended": "2026-12-26T07:44:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1373229,
+      "cache_write": 122604,
+      "input": 28,
+      "output": 12805,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7559
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 66,
+      "output": 26869,
+      "cache_read": 3491702,
+      "cache_write": 249335,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6153
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T07:44:58Z"
   }
  ],
  "intent": null,
