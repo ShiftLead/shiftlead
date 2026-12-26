@@ -311,6 +311,8 @@ class StageMixin:
         root, key = str(root), str(key)
         if not any(n.get("key") == key for n in (self.__dict__.get("_notices") or {}).get(root, ())):
             raise RpcError(f"no notice {key!r}: it has left")
+        if words := await self._homes_held_why(PurePath(root).name):  # type: ignore[attr-defined]
+            raise RpcError(words)  # a home held back writes nothing (§4.4c)
         calls = home_call(TICK)
         pool = await self._stage_end_pool(root)
         async with self._applying_mark(root, f"notice:{key}", action):  # type: ignore[attr-defined]
@@ -369,7 +371,7 @@ class StageMixin:
             leased=own_lease(s, tid),
             whose=functools.partial(self._outside, root),  # type: ignore[attr-defined]
             home=home,
-            held=self.__dict__.get("_homes_held", {}).get(repo),
+            held=self._homes_held_now(repo),  # type: ignore[attr-defined]
             **({"filing": filing} if filing is not None else {}),
             **({"waive": waive} if waive is not None else {}),
             **({"fix_pr": fix_pr} if fix_pr is not None else {}),
@@ -690,7 +692,6 @@ class StageMixin:
         homes = await self._homes_step(root)  # type: ignore[attr-defined] — before any act of this repo's pass (§4.4c)
         branch_of_homes, home = self._homes_predicate(repo)  # type: ignore[attr-defined]
         if homes is not None and homes.held:  # no pass at all: rule 13 keeps reading it, as held back
-            self.__dict__.setdefault("_stage_repo_skipped", set()).add(repo)
             return
         if branch_of_homes is not None:
             elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)

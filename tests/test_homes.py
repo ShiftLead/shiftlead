@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 from test_stagerecord import _clone, repo  # noqa: F401 — the fixture
 
-from shiftlead import homes, stage_job
-from shiftlead.stagerecord import StageStore, new_record
+from shiftlead import flow_save, homes, stage_end, stage_job, stage_read, stage_tick, teams
+from shiftlead.stagerecord import StageStore, StateError, StateMoved, new_record
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
 
@@ -294,6 +294,7 @@ def test_take_over_moves_the_others_teams_to_their_namesakes_and_the_other_stops
     a.set_up = ["ao"]
     stop = a.step(NOW + timedelta(minutes=1))
     assert stop.stop == ["ao"] and stop.end == ["ao"] and "taken over by beta" in stop.notes[0][1]
+    assert [fold for fold, _ in stop.notes] == ["homes-taken:repo"], "told once, not again that another lists it"
     assert a.file() is None, "its next write takes `taken` off"
     assert not a.step(NOW + timedelta(minutes=2)).notes, "told once"
     assert a.start("ao").startswith("repo already has a team ao")
@@ -362,3 +363,152 @@ def test_the_jobs_and_the_rule_13_readings_leave_another_homes_records_alone(two
         elsewhere=homes.listed_elsewhere(b.me.id, homes.read(b.store), NOW),
     )
     assert got == {"1234abcd": {"why": "elsewhere"}}
+    a.store.put_job(job, "again")
+    unteamed = stage_tick.unteamed_waits(
+        b.root, [{"id": "board:1234abcd"}], local="h", now=NOW, branch_of_homes=homes.read(b.store), home=b.me.id
+    )
+    assert unteamed == {"1234abcd": {"why": "elsewhere"}}
+
+
+def _fail_write_once(monkeypatch) -> None:
+    real, failed = StageStore.write, []
+
+    def write(self, changes, message):
+        if not failed:
+            failed.append(message)
+            raise StateMoved()
+        return real(self, changes, message)
+
+    monkeypatch.setattr(StageStore, "write", write)
+
+
+def test_a_write_that_failed_in_the_wait_leaves_the_first_mark_no_second_one(two, monkeypatch):
+    a, _ = two
+    a.start("ao")
+    a.state = {}
+    _fail_write_once(monkeypatch)
+    with pytest.raises(StateMoved):
+        a.step(NOW + timedelta(minutes=1))
+    got = a.step(NOW + timedelta(minutes=2))
+    assert got.held == homes.WAIT_WORDS and not got.stop and not got.end and not got.notes
+    assert a.step(NOW + timedelta(minutes=12)).held is None
+
+
+def test_a_wait_whose_every_write_failed_ends_and_begins_no_second(two, monkeypatch):
+    a, _ = two
+    a.start("ao")
+    a.state = {}
+    real = StageStore.write
+
+    def refuse(self, changes, message):
+        raise StateMoved()
+
+    monkeypatch.setattr(StageStore, "write", refuse)
+    with pytest.raises(StateMoved):
+        a.step(NOW + timedelta(minutes=1))
+    monkeypatch.setattr(StageStore, "write", real)
+    a.state.pop("waited", None)
+    assert a.step(NOW + timedelta(minutes=12)).held is None
+    assert a.step(NOW + timedelta(minutes=13)).held is None
+
+
+def test_a_push_that_landed_unanswered_is_still_this_homes_after_a_later_push_fails(two, monkeypatch):
+    a, _ = two
+    a.start("ao")
+    a.state["writing"], a.state["mark"] = a.file()["mark"], "an older one"
+    _fail_write_once(monkeypatch)
+    a.step(NOW + timedelta(minutes=1), first=True)  # its write fails, with a new mark kept as about to be written
+    got = a.step(NOW + timedelta(minutes=2))
+    assert got.held is None and "wait" not in a.state
+
+
+def test_a_start_before_the_step_saw_the_foreign_mark_does_not_stand_the_home_aside(two):
+    a, _ = two
+    a.start("ao")
+    a.state = {}
+    assert a.start("ao", NOW + timedelta(minutes=1)) == homes.WAIT_WORDS
+    got = a.step(NOW + timedelta(minutes=2))
+    assert got.held == homes.WAIT_WORDS and not got.stop and not got.notes
+
+
+def test_a_mark_read_after_a_starts_ten_minutes_leaves_start_enabled(two):
+    a, _ = two
+    a.start("ao")
+    a.state["aside"] = {"since": "2026-12-26T12:00:00Z"}
+    assert a.start("ao", NOW + timedelta(minutes=1)) == homes.WAIT_WORDS
+    doc = {**a.file(), "mark": "the other machine's"}  # written within the wait, read after it
+    a.store.write({f"homes/{a.me.id}.json": json.dumps(doc) + "\n"}, "other")
+    assert a.step(NOW + timedelta(minutes=12)).held == homes.aside_words("repo")
+    assert "wait" not in a.state
+    assert homes.start_refusal(a.store, a.me, a.state, team="ao", repo="repo", now=NOW) is None
+    assert a.start("ao", NOW + timedelta(days=1)) == homes.WAIT_WORDS
+    assert a.step(NOW + timedelta(days=1, minutes=11)).held is None
+
+
+def test_a_home_held_back_deletes_nothing_on_the_branch(two):
+    a, _ = two
+    a.start("ao")
+    a.store.put_flow("ao", "name: build\n")
+    a.state["aside"] = {"since": "2026-12-26T12:00:00Z"}
+    with pytest.raises(StateError, match="Another machine runs as this home"):
+        homes.delete_team(a.store, a.me, a.state, a.save, team="ao", now=NOW)
+    assert a.store.flow("ao") == "name: build\n" and "ao" in a.file()["teams"]
+
+
+def test_ao_stage_end_is_refused_on_another_homes_record_and_while_held_back(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "build", "build", team="ao", holder="w"), "t")
+    args = {"root": str(b.root), "directory": str(b.root), "team": "ao", "tid": "TD-190", "caller": "w",
+            "outcome": "not-needed", "reason": "x", "home": b.me.id}  # fmt: skip
+    assert stage_end.call(**args) == {"refused": "TD-190 is ao's on alpha now"}
+    held = stage_end.call(**{**args, "home": a.me.id, "held": homes.aside_words("repo")})
+    assert held == {"refused": homes.aside_words("repo")}
+
+
+def test_a_red_first_build_of_another_home_is_elsewhere_and_no_job_is_offered(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "build", "build", team="ao"), "t")
+    row = {"number": 5, "branch": "td-190", "state": "open", "head": "h", "filing": False, "filing_head": "h"}
+    prs = {"open": [row], "recent": []}
+    branch = homes.read(b.store)
+    got = stage_tick.unteamed_pr_waits(b.root, prs, [], local="h", now=NOW, branch_of_homes=branch, home=b.me.id)
+    assert got == {"5": {"why": "elsewhere"}}
+    assert stage_job.carried_prs(b.store.entries().values(), [row]) == {5}
+    mine = stage_tick.unteamed_pr_waits(a.root, prs, [], local="h", now=NOW, branch_of_homes=branch, home=a.me.id)
+    assert mine.get("5") != {"why": "elsewhere"}, "here it is read as today"
+
+
+def test_a_team_line_naming_the_others_team_moves_the_entry_there(two):
+    a, b = two
+    a.start("ao")
+    assert stage_read.team_moved_on("ao", "other", ("ao", "other")), "the ledger's teams, whichever home lists each"
+    assert homes.listed_teams(homes.read(b.store), NOW) == ["ao"]
+
+
+def test_a_team_the_other_home_lists_is_no_stale_team(two):
+    a, b = two
+    a.start("ao")
+    listed = homes.listed_teams(homes.read(b.store), NOW)
+    assert teams.stale_teams(["ao", "gone"], ["mine", *listed], [])[0]["team"] == "gone"
+    assert [s["team"] for s in teams.stale_teams(["ao"], listed, [])] == []
+
+
+def test_a_flow_save_that_would_rekey_a_held_repos_records_is_refused(two, monkeypatch, tmp_path):
+    a, _ = two
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "made", "build", team="ao"), "t")
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    flow = (
+        "format: 3\nname: made\nstages:\n  - name: Build\n    does: build\n    model: opus\n    takes: any\n"
+        "    work-pushed: merge\n"
+    )
+    words = homes.aside_words("repo")
+    saved = flow_save.save("made", flow, None, roots=[a.root], home=a.me.id)
+    renamed = flow.replace("name: Build", "name: Make")
+    with pytest.raises(flow_save.FlowError, match="Another machine runs"):
+        flow_save.save(
+            "made", renamed, saved["version"], {"build": "make"}, [a.root], home=a.me.id, blocked={"repo": words}
+        )
+    assert a.store.entry("TD-190")["stage"] == "build"

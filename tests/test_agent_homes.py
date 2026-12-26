@@ -1,0 +1,244 @@
+"""The host agent's half of several homes on one repo (design §4.4c, TD-3956, `sessionorc.agent_homes`): the step over a
+scratch repo and its bare origin, what it leaves the home to do, the account it goes by, what holds an act back, and the
+two RPCs."""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+from test_homes import two  # noqa: F401 — the fixture
+from test_stagerecord import repo  # noqa: F401 — the fixture `two` takes
+
+from sessionorc import agent_homes, hosts
+from sessionorc import settings as settings_mod
+from sessionorc import sync as sync_mod
+from sessionorc.agent_common import RpcError
+from sessionorc.agent_homes import LOGIN_EVERY, HomesMixin
+from sessionorc.agent_stage import StageMixin
+from sessionorc.store import HostStore
+from shiftlead import cli, homes
+
+pytestmark = pytest.mark.unit
+
+ASIDE = homes.aside_words("b")  # the scratch checkout's name
+
+
+class _Home(HomesMixin):
+    """One home's host agent: what `HomesMixin` reads of it, with the `host` record kept by the real store."""
+
+    host = "here"
+
+    def __init__(self, path, *, graph=None) -> None:
+        self.host_store = HostStore(path)
+        self._host_rec = self.host_store.load()
+        self._repos: dict[str, Any] = {}
+        self._logins: dict[tuple[str, str], str] = {}
+        self.graph = graph or {}
+        self.closed: list[str] = []
+        self.notes: list[str] = []
+
+    def _graph(self):
+        return self.graph
+
+    async def rpc_close(self, rid):
+        self.closed.append(rid)
+
+    def _system_note(self, _to, text, *, fold):
+        self.notes.append(fold)
+
+    async def _push_changes(self):
+        pass
+
+
+@pytest.fixture
+def host(two, tmp_path, monkeypatch):  # noqa: F811
+    """`(a, make)`: home a's `Home` of `test_homes`, and a maker of host agents over its checkout."""
+    a, b = two
+    root = str(b.root)
+    monkeypatch.setattr(agent_homes.hosts, "local_host", lambda: SimpleNamespace(name="beta", repos=lambda: [root]))
+    monkeypatch.setattr(hosts, "local_host", lambda: SimpleNamespace(name="beta", repos=lambda: [root]))
+    monkeypatch.setattr(sync_mod, "home_login", lambda *_a: "paul")
+    monkeypatch.setattr(sync_mod, "login_host", lambda _remote: ("github", "github.com"))
+    monkeypatch.setattr(settings_mod, "read", lambda: _settings(root))
+    monkeypatch.setattr(settings_mod, "load", lambda: _settings(root))
+    return a, lambda name="h.json", **kw: _Home(tmp_path / name, **kw), root
+
+
+def _settings(root: str) -> dict[str, Any]:
+    name = root.rsplit("/", 1)[-1]
+    return {"cut_over": "2026-12-01", "teams": {"ao": {"repo": name, "flow": "build", "logins": ["claude:a"]}}}
+
+
+def _started(h: _Home) -> None:
+    h._host_rec.setdefault("teams", {})["ao"] = {"started": {"since": "2026-12-26T12:00:00Z", "by": "person"}}
+
+
+def _session(team="ao", stage="build", at="", state="idle"):
+    return SimpleNamespace(team=team, stage=stage, repo=at, state=state)
+
+
+def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person_told_once(host):
+    a, make, root = host
+    a.start("ao")
+    name = root.rsplit("/", 1)[-1]
+    graph = {
+        "w1": _session(at=f"/n/{name}"),
+        "seat": _session(stage=None, at=f"/n/{name}"),
+        "other": _session(team="else", at=f"/n/{name}"),
+        "gone": _session(at=f"/n/{name}", state="exited"),
+        "away": _session(at="/n/elsewhere"),
+    }
+    h = make(graph=graph)
+    _started(h)
+    got = asyncio.run(h._homes_step(root))
+    assert got.stop == ["ao"] and h._host_rec["teams"]["ao"]["stopped"]["by"] == "taken"
+    assert h.closed == [], "a listed name stops the mark; only a take-over or standing aside ends sessions"
+    asyncio.run(h._homes_end(name, ["ao"]))
+    assert h.closed == ["w1"], "a stage's session, closed as any close, so unpushed work is kept"
+    assert len(h.notes) == 1
+    asyncio.run(h._homes_step(root))
+    assert len(h.notes) == 1
+
+
+def test_the_step_runs_with_no_settings_and_with_no_team_on_the_repo(host, monkeypatch):
+    a, make, root = host
+    a.start("ao")
+    for doc in (None, {"teams": {}}):
+        monkeypatch.setattr(settings_mod, "read", lambda doc=doc: doc)
+        h = make()
+        got = asyncio.run(h._homes_step(root))
+        assert got.branch is not None and homes.read(a.store).files[a.me.id]["teams"], "read, and nothing taken off"
+        assert not got.stop and h._homes_predicate(root.rsplit("/", 1)[-1])[0] is not None
+
+
+def test_the_account_is_asked_again_an_hour_after_it_was_last_asked(host, monkeypatch):
+    _a, make, _root = host
+    answers = ["paul", None, "heather"]
+    asked: list[int] = []
+    monkeypatch.setattr(sync_mod, "home_login", lambda *_a: asked.append(1) or answers[len(asked) - 1])
+    clock = [1000.0]
+    monkeypatch.setattr(agent_homes.time, "monotonic", lambda: clock[0])
+    h = make()
+    assert h._homes_login("x") == "paul" and h._homes_login("x") == "paul" and len(asked) == 1
+    clock[0] += LOGIN_EVERY
+    assert h._homes_login("x") == "paul" and len(asked) == 2, "an ask that fails keeps the last answer"
+    clock[0] += LOGIN_EVERY
+    assert h._homes_login("x") == "heather" and len(asked) == 3
+
+
+def test_a_start_and_the_schedules_start_are_refused_in_the_designs_words(host):
+    a, make, root = host
+    a.start("ao")
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    words = f"{name} already has a team ao, on alpha: make this one under another name"
+    with pytest.raises(RpcError, match="already has a team ao"):
+        asyncio.run(h._homes_start("ao", name))
+    assert asyncio.run(h._schedule_homes("ao", name)) == words
+    assert asyncio.run(h._homes_refusal("ao", name)) == words
+    assert asyncio.run(h._homes_whose("ao", name)) == {"kind": "other", "name": "alpha"}
+
+
+def test_the_wait_and_standing_aside_survive_a_restart_and_hold_a_failed_step(host, monkeypatch):
+    _a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    h._host_rec["homes"] = {"repos": {name: {"aside": {"since": "2026-12-26T12:00:00Z"}}}}
+    h.host_store.save(h._host_rec)
+    again = make()  # the record read from disk, as a host agent restarted
+    aside = homes.aside_words(name)
+    assert again._homes_held_now(name) == aside
+
+    def fail(**_kw):
+        raise OSError("origin away")
+
+    monkeypatch.setattr(homes, "step", lambda *a, **kw: fail())
+    got = asyncio.run(again._homes_step(root))
+    assert got is not None and got.held == aside, "a step that fails still holds the repo"
+    again._host_rec["homes"]["repos"][name] = {"wait": {"since": "2026-12-26T12:00:00Z"}}
+    assert asyncio.run(again._homes_step(root)).held == homes.WAIT_WORDS
+    again._host_rec["homes"]["repos"].clear()
+    again.__dict__.pop("_homes_held")
+    assert asyncio.run(again._homes_step(root)) is None
+
+
+def test_a_held_repo_has_no_pass(host):
+    _a, make, root = host
+    ran: list[str] = []
+
+    class Passing(_Home, StageMixin):
+        async def _homes_step(self, root):
+            return homes.StepResult(held=ASIDE)
+
+        async def _stage_end_pool(self, *_a):
+            ran.append("pass")
+
+    h = Passing(make().host_store.path)
+
+    def passed(**_kw):
+        ran.append("call")
+
+    asyncio.run(h._stage_repo(passed, root, {"teams": {"ao": {}}}))
+    assert not ran
+
+
+def test_the_acts_are_the_persons_own(host):
+    _a, make, _root = host
+    h = make(
+        graph={
+            "s1": SimpleNamespace(name="w", unattended=True, adapter="claude-code", controllers=[], host="", id="s1")
+        }
+    )
+    with pytest.raises(RpcError):
+        asyncio.run(h.rpc_repo_homes_act(new_id=True, caller="s1"))
+
+
+def test_the_repo_homes_read_and_the_new_id(host):
+    a, make, root = host
+    a.start("ao")
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    got = asyncio.run(h.rpc_repo_homes(name))
+    assert [x["name"] for x in got["repos"][0]["homes"]] == ["beta", "alpha"]
+    with pytest.raises(RpcError, match="not a registered checkout"):
+        asyncio.run(h.rpc_repo_homes("nope"))
+    had = h._homes_id()
+    change = asyncio.run(h.rpc_repo_homes_act(new_id=True))["change"]
+    assert h._homes_id() != had and h._homes_id() in change and copy.deepcopy(h._host_rec)["homes"]["id"]
+
+
+def test_a_take_over_through_the_rpc_moves_the_team_and_says_so(host):
+    a, make, root = host
+    a.start("ao")
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    got = asyncio.run(h.rpc_repo_homes_act(name, take_over="alpha"))
+    assert got["teams"] == ["ao"] and "took 0 entries" in got["change"]
+    with pytest.raises(RpcError, match="no one other home named nobody"):
+        asyncio.run(h.rpc_repo_homes_act(name, take_over="nobody"))
+
+
+def test_ao_repo_homes_prints_each_home_and_asks_before_a_take_over(host, monkeypatch, capsys):
+    a, make, root = host
+    a.start("ao")
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    calls: list[str] = []
+
+    def call(method, **kw):
+        calls.append(method)
+        return asyncio.run(getattr(h, f"rpc_{method}")(**kw))
+
+    monkeypatch.setattr(cli, "call_sync", call)
+    assert cli.main(["repo", "homes", name]) == 0
+    out = capsys.readouterr().out
+    assert "alpha: seen" in out and "teams ao" in out and "account paul" in out
+    monkeypatch.setattr("builtins.input", lambda _prompt: "no")
+    assert cli.main(["repo", "homes", name, "--take-over", "alpha"]) == 1
+    assert "repo_homes_act" not in calls, "nothing is written without a yes"
+    assert cli.main(["repo", "homes", name, "--take-over", "alpha", "--yes"]) == 0
+    assert "took 0 entries" in capsys.readouterr().out

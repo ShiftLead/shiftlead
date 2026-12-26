@@ -98,8 +98,9 @@ class HomesMixin:
 
     async def _homes_step(self, root: str) -> Any:
         """The homes' step of one registered checkout (§4.4c *The homes' files*), and what it leaves this home to do:
-        the started marks it clears, the sessions it ends and what the person is told. None where the branch could not
-        be read, which leaves the last reading standing."""
+        the started marks it clears, the sessions it ends and what the person is told. Where the step fails, the last
+        reading stands, and a home held back stays held: the result says so and does nothing else; None where
+        nothing holds it."""
         repo = PurePath(root).name
         ran: set[str] = self.__dict__.setdefault("_homes_ran", set())
         try:
@@ -114,7 +115,10 @@ class HomesMixin:
                 first=root not in ran,
             )
         except Exception:  # noqa: BLE001 — one repo's read failing is a log line and the next pass's retry
-            log.warning("the homes' step of %s could not read its branch", root, exc_info=True)
+            log.warning("the homes' step of %s failed", root, exc_info=True)
+            if words := self._homes_held_now(repo):
+                self.__dict__.setdefault("_homes_held", {})[repo] = words
+                return home_call(HOMES).StepResult(held=words)
             return None
         ran.add(root)
         read: dict[str, Any] = self.__dict__.setdefault("_homes_read", {})
@@ -137,6 +141,25 @@ class HomesMixin:
             except Exception:  # noqa: BLE001 — a note that cannot be written is a log line, never the step
                 log.exception("the homes' step of %s could not tell the person", repo)
         return got
+
+    def _homes_held_now(self, repo: str) -> str | None:
+        """Why this home does nothing on `repo`, without asking the branch: the wait or standing aside on the `host`
+        record, else what the last step read."""
+        state = (self._homes_rec().get("repos") or {}).get(repo) or {}
+        return home_call(HOMES).kept_held(state, repo) or self.__dict__.get("_homes_held", {}).get(repo)
+
+    async def _homes_held_why(self, repo: str) -> str | None:
+        """`_homes_held_now` with the branch read first, asked before an act that writes it (§4.4c): a foreign mark
+        the step has not seen yet holds too. A branch not read leaves the kept answer."""
+        root = self._homes_root(repo)
+        if root is None:
+            return None
+        try:
+            if words := (await self._homes(root, "read", repo=repo))["held"]:
+                return str(words)
+        except Exception:  # noqa: BLE001 — see above; the write's own read fails in its turn
+            log.debug("the homes' files of %s could not be read", repo, exc_info=True)
+        return self._homes_held_now(repo)
 
     async def _homes_stop(self, repo: str, teams: list[str]) -> None:
         """The started marks cleared (`stopped: {at, by: taken}`), which the schedule's start leaves alone."""

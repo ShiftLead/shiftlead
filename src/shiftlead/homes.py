@@ -261,6 +261,13 @@ def foreign_mark(doc: Mapping[str, Any] | None, state: Mapping[str, Any]) -> boo
     return mark is not None and mark not in (state.get("mark"), state.get("writing"))
 
 
+def confirm_writing(doc: Mapping[str, Any] | None, state: dict[str, Any]) -> None:
+    """A push that landed though its answer was lost, found in the file: it is the last written, so a later push that
+    fails, with its own mark about to be written, leaves it no foreign one."""
+    if doc and (mark := doc.get("mark")) is not None and mark == state.get("writing"):
+        state["mark"] = mark
+
+
 def higher_format(branch: Branch) -> str | None:
     """The name of a home whose file's `format` is higher than this build knows, or None."""
     for hid, doc in sorted(branch.files.items()):
@@ -268,6 +275,14 @@ def higher_format(branch: Branch) -> str | None:
         if isinstance(got, int) and got > FORMAT:
             return name_of(hid, branch.files)
     return None
+
+
+def kept_held(state: Mapping[str, Any], repo: str) -> str | None:
+    """`held_back` from what the `host` record alone holds, for when the branch is not read: the standing aside, or
+    the ten minutes' wait."""
+    if state.get("aside"):
+        return aside_words(repo)
+    return WAIT_WORDS if state.get("wait") else None
 
 
 def held_back(state: Mapping[str, Any], branch: Branch, repo: str, me: str) -> str | None:
@@ -301,8 +316,9 @@ class StepResult:
 
 
 def _start_wait(state: dict[str, Any], now: datetime, seen: Any = None) -> None:
-    """Begin the ten minutes. `seen` is the mark in the home's file then, where a home that stands aside begins them:
-    the other machine's last mark is no new foreign one, only a mark written during the wait is."""
+    """Begin the ten minutes. `seen` is the foreign mark in the home's file then (for a home that stands aside, the
+    other machine's last): it is what began the wait, so only another is a second one, though the file still holds it
+    because this home's own write did not land."""
     state["wait"] = {"since": _iso(now), **({"seen": seen} if seen else {})}
     state.pop("waited", None)
 
@@ -313,6 +329,7 @@ def _marks(state: dict[str, Any], branch: Branch, me: str, now: datetime) -> str
     another machine that is running: standing aside, returned `stands` once."""
     wait, aside = state.get("wait"), state.get("aside")
     doc = branch.files.get(me)
+    confirm_writing(doc, state)
     seen = wait.get("seen") if isinstance(wait, Mapping) else None
     foreign = foreign_mark(doc, state) and (doc or {}).get("mark") != seen
     since = instant(wait.get("since")) if isinstance(wait, Mapping) else None
@@ -327,17 +344,20 @@ def _marks(state: dict[str, Any], branch: Branch, me: str, now: datetime) -> str
             state.pop("wait", None)  # a Start's ten minutes found the other still running
             state.pop("waited", None)
             return "aside"
-        if aside:
+        if aside:  # read after the ten minutes: the other still runs, and a Start begins them again
+            state.pop("wait", None)
+            state.pop("waited", None)
             return "aside"
-        _start_wait(state, now)
+        _start_wait(state, now, (doc or {}).get("mark"))
         return "wait"
     if wait and not over:
         return "aside" if aside else "wait"
     state.pop("wait", None)
     state.pop("waited", None)
     if wait:
-        if state.pop("aside", None) is not None and seen:
-            state["mark"] = seen  # a Start's ten minutes passed clean: that mark is the other's last word
+        state.pop("aside", None)  # a Start's ten minutes passed clean
+        if seen and doc and doc.get("mark") == seen:
+            state["mark"] = seen  # that mark is the last word on the file, and begins no second wait
         return "ok"
     return "aside" if aside else "ok"
 
@@ -463,6 +483,8 @@ def _step(
         doc = branch.files.get(me.id)
         if doc and (taken := doc.get("taken")) and isinstance(taken, Mapping):
             doc = _taken(out, state, branch, repo, taken, marks, set_up, doc)
+            # the caller clears these marks: settled as stopped, so the person is not told a second time
+            marks = {**(marks or {}), **{t: {"stopped": {}} for t in out.stop}}
         if name := higher_format(branch):
             out.held = held_words(name, repo)
             out.teams = tuple(teams_of(doc))
@@ -660,8 +682,9 @@ def start(
                 store.ask()
                 store.ensure_branch()
                 branch = read(store)
+                confirm_writing(branch.files.get(me.id), state)
                 if foreign_mark(branch.files.get(me.id), state) and not state.get("aside") and not state.get("wait"):
-                    _start_wait(state, now)
+                    _start_wait(state, now, branch.files[me.id].get("mark"))
                     save()
                 if state.get("aside") and not state.get("wait") and not higher_format(branch):
                     # the press begins the ten minutes, standing aside still
@@ -700,12 +723,16 @@ def delete_team(
 ) -> None:
     """**Delete**'s write (§4.4c *Delete leaves no job behind under the name*): one commit removing the team's copy of
     its flow and its name from this home's list, and letting go of its open job records. A team that is another's or
-    nobody's touches nothing on the branch."""
+    nobody's touches nothing on the branch. A home held back from the repo writes nothing: `StateError`, in the
+    words."""
     now = now or datetime.now(UTC)
     with store.locked():
         branch = read(store)
         if not branch.present or whose(team, me.id, branch, now).kind != MINE:
             return
+        confirm_writing(branch.files.get(me.id), state)
+        if words := held_back(state, branch, store.root.name, me.id):
+            raise StateError(words)
         changes: dict[str, str | None] = {}
         if store.flow(team) is not None:
             changes[f"flows/{store._named('team', team)}.yml"] = None
@@ -755,6 +782,7 @@ def take_over(
         branch = read(store)
         if not branch.present:
             return {"refused": f"{repo} has no shiftlead/state branch, so no other home works it"}
+        confirm_writing(branch.files.get(me.id), state)
         if reason := held_back(state, branch, repo, me.id):
             return {"refused": reason}
         records, jobs = store.entries(), store.jobs()

@@ -580,3 +580,25 @@ def test_a_stopped_team_is_switched_and_no_session_is_ended(agent, on_store):
     assert a._team_live("t") == [], "an exited session of the team is not live"
     asyncio.run(a.rpc_team_switch(team="t", flow="lean", version=ts.version(settings_mod.load(), "t")))
     assert pushes == ["lean"] and settings_mod.load()["teams"]["t"]["flow"] == "lean" and not closed
+
+
+def test_a_home_held_back_refuses_a_switch_and_pushes_nothing(agent):
+    pushes = []
+    a = agent(_body(pushes))
+
+    async def held(_repo):
+        return "another machine runs as this home"
+
+    a._homes_held_why = held
+    before = settings_mod.load()
+    with pytest.raises(RpcError, match="not switched to lean: another machine runs as this home"):
+        asyncio.run(a.rpc_team_switch(team="t", flow="lean", version=ts.version(before, "t")))
+    assert not pushes and settings_mod.load() == before and a._host_rec.get("teams") == {}
+
+
+def test_a_flow_pick_on_a_name_another_home_lists_writes_the_setting_alone(on_store):
+    store, roots = on_store
+    args = {"team": "t", "flow": "lean", "doc": _doc(), "rows": ROWS, "here": "home", "roots": roots, "mine": False}
+    assert team_show.switch_push(**args) == ["build"] and store.puts == []
+    got = team_show.switch_preview(team="t", flow="lean", doc=_doc(), rows=ROWS, here="home", roots=roots, mine=False)
+    assert got["records"] == []

@@ -173,6 +173,7 @@ def save(
     renames: Mapping[str, str] | None = None,
     roots: Iterable[str | Path] = (),
     home: str = "",
+    blocked: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Write a flow of the person's. With no `version` it is new and may not exist; with one, the file must still be
     that version. Returns `{name, version, moved, renames}`, `moved` the records a rename re-keyed, `renames` the stage
@@ -197,11 +198,14 @@ def save(
     moves = _renames(renames, was, now)
     # only a stage that goes, moves or changes kind can strand an entry, so no other save depends on every repo's origin
     records = open_records(roots, name, home) if any(now.get(k) != v for k, v in was.items()) else []
-    held: dict[str, list[str]] = {}
+    stranded: dict[str, list[str]] = {}
     for _root, record in records:
-        held.setdefault(str(record.get("stage")), []).append(str(record.get("id")))
-    if refused := _refusals(held, was, now, moves):
+        stranded.setdefault(str(record.get("stage")), []).append(str(record.get("id")))
+    if refused := _refusals(stranded, was, now, moves):
         raise FlowError("; ".join(refused))
+    # a repo this home is held back from takes no write of it, so a save that would re-key a record there waits
+    if moves and (words := next((blocked[r.name] for r, _ in records if blocked and r.name in blocked), None)):
+        raise FlowError(words)
     moved = _write_records(records, name, moves, home) if moves else 0
     briefs._write(path, text)
     return {"name": name, "version": briefs.version_of(text), "moved": moved, "renames": moves}
@@ -364,6 +368,7 @@ def call(
     delete: bool,
     roots: Iterable[str | Path],
     home: str = "",
+    blocked: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """The `flow_save` RPC's body, in a thread of the host agent: a refusal is `{refused: <why>}`. A registered repo
     that cannot be read refuses what depends on it: a delete, or a save that removes, renames or re-kinds a stage."""
@@ -372,6 +377,6 @@ def call(
         with _SAVING:
             if delete:
                 return _delete(name, version, running(name, where), held(name, where))
-            return save(name, text, version, renames, where, home)
+            return save(name, text, version, renames, where, home, blocked)
     except (ValueError, StateError, yaml.YAMLError, OSError) as e:  # FlowError and a bad org file are ValueErrors
         return {"refused": str(e)}

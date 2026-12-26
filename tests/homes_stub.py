@@ -14,6 +14,12 @@ class NoHomes:
     async def _homes_step(self, root):
         return None
 
+    def _homes_held_now(self, repo):
+        return None
+
+    async def _homes_held_why(self, repo):
+        return None
+
     def _homes_predicate(self, repo):
         return None, ""
 

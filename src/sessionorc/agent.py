@@ -32,7 +32,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from sessionorc import (
@@ -5581,6 +5581,11 @@ class HostAgent(
             delete=delete,
             roots=hosts.local_host().repos(),
             home=self._homes_id(),  # a save re-keys this home's alone
+            blocked={  # and none on a repo it is held back from
+                p.name: words
+                for p in map(PurePath, hosts.local_host().repos())
+                if (words := self._homes_held_now(p.name))
+            },
         )
         if "refused" in got:
             raise RpcError(str(got["refused"]))

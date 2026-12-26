@@ -1256,6 +1256,9 @@ class SettingsMixin:
         body = home_call(TEAM)
         # a team that is not this home's has nothing on the branch: its records neither refuse the Delete nor change
         mine = (await self._homes_whose(name, repo))["kind"] == "mine"  # type: ignore[attr-defined]
+        # a home held back writes nothing, and may share its id with the machine whose team this is (§4.4c)
+        if mine and (words := await self._homes_held_why(repo)):  # type: ignore[attr-defined]
+            raise RpcError(f"{name} was not deleted: {words}")
         try:
             held = await asyncio.to_thread(body.open_records, name, repo, roots) if mine else []
         except Exception as e:  # noqa: BLE001 — a state branch not read refuses, and changes no setting
@@ -1516,6 +1519,10 @@ class SettingsMixin:
         body = home_call(TEAM)
         here, roots = hosts.local_host().name, hosts.local_host().repos()
         on_node = await self._on_node(body, name, doc, here, roots) if check else None
+        mine = await self._team_mine(name, doc)
+        repo = str(((doc.get("teams") or {}).get(name) or {}).get("repo") or "").strip()
+        if mine and (words := await self._homes_held_why(repo)):  # type: ignore[attr-defined]
+            raise RpcError(f"{name} was not switched to {want}: {words}")  # held back: no write (§4.4c)
         try:
             keys = await asyncio.to_thread(
                 body.switch_push,
@@ -1527,7 +1534,7 @@ class SettingsMixin:
                 roots=roots,
                 check=check,
                 on_node=on_node,
-                mine=await self._team_mine(name, doc),
+                mine=mine,
             )
         except Exception as e:  # noqa: BLE001 — a refused push, an unread branch or a flow it cannot run refuse alike
             raise RpcError(f"{name} was not switched to {want}: {e}") from None
