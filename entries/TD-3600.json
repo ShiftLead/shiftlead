@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3600",
+ "holder": null,
  "branch": "build-td-3600",
  "pr": 7077,
  "entered_at": "2026-12-26T15:34:05Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "81f888f8cffa8ee5a07da71920b900617db192dd",
+   "head": "57d5b4feee76e937b9f037de556c434131158561",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +355,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T15:34:05Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 57d5b4fee. The one finding of the last protected read is fixed: the verdict on a numbering head found open reads the change with -z and with modes, and fails any path that is not an ordinary file it can read. In a clone at this head I judged ten heads built from a real numbering commit. Refused: an edited ledger README, an edited docs/cadence.toml, that file turned into a link, a new link, code in a parent commit, an extra file in the ledger, a .gitattributes hiding a file, a changed id. Passed: the untouched commit, and the same commit after main had moved. One finding, minor: the verdict is asked of the head in the repo's reading, but the precheck is started as `precheck.py --pr <n>`, which fetches the pull request's head as it is then. A push to cadence/numbers under the org's login between the two is prechecked unjudged, so \u00a74.4b's \"runs no code that is not already on the default branch\" has that short gap. Nothing unjudged is merged, since the merge names the judged head. Closing it needs precheck.py to take the expected sha, which is agent-cadence's. Read again and agreed: the lock's four steps, the home's own merge with no gate, the sweep's build entries, the design, history and primer. test_numbers.py and test_gate_sweep.py: 100 passed; cadence/precheck on the head is green; it merges cleanly with main.",
+   "by": "ao-shiftlead-protected-read-td-3600",
+   "to": "merge",
+   "head": "57d5b4feee76e937b9f037de556c434131158561",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T15:34:50Z",
+    "ended": "2026-12-26T15:41:10Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 318602,
+      "cache_write": 90339,
+      "input": 10,
+      "output": 4399,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8744
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 10594,
+      "cache_read": 1298377,
+      "cache_write": 144704,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6293
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T15:41:10Z"
   }
  ],
  "intent": null,
@@ -401,5 +454,10 @@
   }
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "57d5b4feee76e937b9f037de556c434131158561",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
