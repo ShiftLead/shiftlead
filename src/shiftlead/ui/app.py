@@ -2231,7 +2231,7 @@ WAITS = frozenset(
         "/new",
         "/shell",
         "/api/entry/attach",
-        "/api/entry/hand",
+        "/api/entry/add",
         "/api/entry/session",
         "/api/intake/act",
         "/api/intake/approve",
@@ -4770,6 +4770,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # create names, and the draft folder that holds the copies of its files
         intake_part: str = "",
         draft: str = "",
+        # opened by **+ Session ▾** → *Agent* or `n` (§4.9f): its **Start session** opens the Focus in its own window
+        pop: str = "",
     ):
         profs, default = profiles_mod.load()
         # after the cut-over the Profile pick is a **Login** pick over the home's own host's logins (§4.9e *A session
@@ -4833,6 +4835,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "saved_count": saved_count,
                 "intake_part": intake_part,
                 "intake_draft": draft,
+                "pop": pop,
                 "host": host_name(),
                 "active": "Sessions",
                 "usage": await chip_usage(call, sessions_now),
@@ -5027,6 +5030,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     @app.post("/new")
     async def new_submit(
+        request: Request,
         name: str = Form(...),
         dir: str = Form(...),
         # the form sends none: Profile is the one tool pick (§4.5a New session **the form**, TD-284), and
@@ -5061,7 +5065,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # **member line** fill, §4.9 *A member started from the form*, TD-1167): `ao team add`'s road
             if intake_part:
                 raise HTTPException(400, "a team member is not started on an entry: leave the member line empty")
-            return await member_submit(team.strip(), line.strip(), keep == "on", name, prompt, lane, profile)
+            done = await member_submit(team.strip(), line.strip(), keep == "on", name, prompt, lane, profile)
+            if not wants_json(request):
+                return done
+            where_to = done.headers.get("location", "")
+            return JSONResponse({"id": where_to.removeprefix("/focus/") if where_to.startswith("/focus/") else ""})
         # the Host pick (TD-284 slice 3): sent only when it names another host — the home routes the
         # create there (§4.4a) — so a form on one host posts exactly what it always did (§4.4 skew rule)
         elsewhere = {"host": host.strip()} if host.strip() and host.strip() != host_name() else {}
@@ -5183,6 +5191,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if s.get("state") != "scheduled":  # a scheduled start starts nothing yet, so it is no press (§4.4)
             await witness_press("new-session", team.strip(), dir.strip())  # no team: the home names the repo
         # a scheduled record has no terminal yet: the Org shows its card with the *starts* note (§4.5a At)
+        if wants_json(request):  # the form **+ Session ▾** opened: the page puts the Focus in its own window
+            return JSONResponse({"id": "" if s.get("state") == "scheduled" else s["id"]})
         return RedirectResponse("/" if s.get("state") == "scheduled" else f"/focus/{s['id']}", status_code=303)
 
     async def witness_press(word: str, target: str, dir: str) -> None:
@@ -5230,9 +5240,15 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return RedirectResponse(f"/focus/{sid}" if sid else "/", status_code=303)
 
     @app.post("/shell")
-    async def shell(dir: str = Form(...), name: str = Form("")):  # unnamed: the agent names it (TD-030)
+    async def shell(request: Request, dir: str = Form(...), name: str = Form("")):  # unnamed: the agent names it
         s = await call("create", name=name, dir=dir, adapter="shell")
+        if wants_json(request):  # **+ Session ▾** → *Shell*: the page puts its Focus in a window of its own
+            return JSONResponse({"id": s["id"]})
         return RedirectResponse(f"/focus/{s['id']}", status_code=303)
+
+    def wants_json(request: Request) -> bool:
+        """A press that opens its own window asks for the id in place of the redirect (§4.9f, TD-3637)."""
+        return request.headers.get("accept", "").startswith("application/json")
 
     @app.get("/api/dir_check")
     async def api_dir_check(dir: str = "", host: str = ""):
@@ -5390,7 +5406,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         `{host, dir, why, role, ledger, default, name_why}`, and the repo config read on a machine node
         (None elsewhere: this host's and a container node's are the home's checkout, read as before).
         `why` is the host's refusal — the team's landing, no checkout there, the host silent — which
-        disables the session way and never fails the plan, so **Hand to the techlead** still reads it."""
+        disables the session way and never fails the plan, so the hand-off still reads it."""
         t = org.teams.get(team) if team else None
         here = host_name()
         away = (t.host or here) if t is not None else here
@@ -5468,7 +5484,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         `entry-<n>` free in the repo (`default`), the name the press takes — `name` as typed in the
         **Name** box, else the default — and `name_why`, why that name is not free (TD-677), the
         team's live manager, and the line under the button. `pick` is the form's **Team** pick
-        (TD-740): a servicing team's name puts it first among the teams **Hand to the techlead**
+        (TD-740): a servicing team's name puts it first among the teams the hand-off
         hands to; blank, or no team of the repo, leaves the first with a techlead seat, in the order
         of the ledger's `Team` vocabulary as the home's repo reading carries it, else definition order
         (§4.10 *An entry handed to a seat*, TD-764)."""
@@ -5488,15 +5504,13 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             raise HTTPException(400, str(e).strip('"')) from None
         role, default, name_why = place["role"], place["default"], place["name_why"]
         name = name if name.strip() else default
-        manager, records, attach = "", {}, ""
+        manager, records = "", {}
         with contextlib.suppress(HTTPException):  # no list: the hand line reads as a seat nobody fills
             records = {r["id"]: r for r in await call("list")}
         if team:
             t, here = org.teams[team], host_name()
             mid = teams.manager_id(org, t, t.host or here, here)
             manager = mid if mid in {s["id"] for s in teamrun.live(list(records.values()))} else ""
-            if (t.host or here) != here:  # **Attach** in the composer's words for a node's session (§4.5a, TD-630)
-                attach = f"{team} runs on {t.host}: this call does not cross the link"
         led = next(
             (
                 v.get("ledger") or {}
@@ -5514,7 +5528,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "root": root,
             "host": place["host"],  # the team's host where `place:` puts it on another, else "" (TD-1064)
             "dir": place["dir"],  # the repo's checkout there, which the create's `dir` and worktree base are
-            "why": place["why"],  # why the session way is refused on that host; Hand to the techlead is not
+            "why": place["why"],  # why the session way is refused on that host; Add is not
             "ledger": place["ledger"],
             "type": type_,
             "team": team,
@@ -5526,8 +5540,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "line": entry_line(role, place["host"]),
             "teams": servicing,  # what `entry_add` is handed (TD-218), the picked team first (TD-740)
             "picked": picked["team"] if picked else "",
-            "hand": entry_hand(servicing, records),  # **Hand to the techlead** (TD-219 slice 4)
-            "attach": attach,  # why **Attach** refuses, or "" (§4.5a *Add entry form: Attach / drop / paste*)
+            "hand": entry_hand(servicing, records),  # the hand-off (TD-219 slice 4)
         }, node_cfg
 
     h.entry_plan = entry_plan  # the Inbox's routes hand a live look's entry on by it (TD-3496)
@@ -5535,8 +5548,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
     @app.get("/api/entry/plan")
     async def api_entry_plan(repo: str = "", type: str = "debt", name: str = "", team: str = ""):
         """The Add entry form's line under **Open a session** (§4.5a), read as the Type changes, the
-        **Name** box's verdict as the person types (`name=`, TD-677), and **Hand to the techlead**'s seat
-        for the **Team** pick (`team=`, TD-740)."""
+        **Name** box's verdict as the person types (`name=`, TD-677), and the teams that service the repo
+        (`teams`, for the **Team** pick, TD-740)."""
         return await entry_plan(repo, type, name, team)
 
     @app.post("/api/entry/attach")
@@ -5554,43 +5567,47 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         (§4.4 *The Add entry form's draft*). Every answer carries `draft`; the path is final."""
         return JSONResponse(await attach_piece(call, {"draft": draft}, file, upload, offset, total, cancel))
 
-    @app.post("/api/entry/hand")
-    async def api_entry_hand(request: Request):
-        """§4.5a Add entry form → **Hand to the techlead** (TD-219 slice 4): `{repo, type, priority, words, team}`
-        goes to `entry_add` (TD-218) as the person's `ask` to the techlead seat of the team the **Team**
-        pick names (TD-740), carried as `entry.team` (TD-764) beside the **Priority** pick as `entry.priority`
-        (TD-851), else the repo's first servicing team with a
-        seat in the ledger's `Team` order, marked `handed`, with no
-        bound; the host agent refuses in words what the page disables (no team, no seat, no words).
-        Answers `{id, to, name, text, href}`: the toast's words, *handed to techlead-ao-1 · m-…*, and the
-        message's page in the Inbox."""
+    @app.get("/api/entry/form")
+    async def api_entry_form(draft: str = "", press: str = ""):
+        """§4.9f *The form* (TD-3637): what **Goes to** holds — every repo the home reads that has a ledger, in the
+        registry's order, each with whether it has a techlead (the line where it has none) and the machine its team runs
+        on where that is another — and whether **Personal** is one of them. With `draft`, the form's kept token, also
+        `draft_gone` (the home no longer holds its files) and `draft_used` (they went with something already); with
+        `press`, the id of an Add never seen to land, also `press`: what became of it."""
+        asked = {k: v for k, v in (("draft", draft), ("press", press)) if v}
+        reading = await call("intake", **asked)
+        roots = {Path(p).name: p for p in hosts.local_host().repos()}
+
+        def has_ledger(repo: str) -> bool:
+            root = Path(roots.get(repo, repo)).expanduser()
+            try:
+                return (root / repoconfig.discover(str(root)).ledger).exists()
+            except ValueError:  # a config that cannot be read is the Repo page's to say; the repo is still offered
+                return True
+
+        places = [p for p in reading.get("places") or () if await asyncio.to_thread(has_ledger, p["repo"])]
+        said = {k: reading[k] for k in ("draft_gone", "draft_used", "press") if k in reading}
+        return {"places": places, "personal": bool(reading.get("personal")), **said}
+
+    @app.post("/api/entry/add")
+    async def api_entry_add(request: Request):
+        """§4.5a **+ Entry** → **Add** (§4.9f *The form*, TD-3637): `{words, place, priority, team, draft}` to
+        `intake_add`, the person's own, an operation where the page names one, so one sent twice is one note. Answers
+        what the home did (`intake_add`'s `{id, place, handed, why, …}`), from which the page words its toast."""
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
         if not isinstance(body, dict):
-            raise HTTPException(400, "send {repo, type, words}")
-        plan = await entry_plan(
-            str(body.get("repo") or ""), str(body.get("type") or "debt"), pick=str(body.get("team") or "")
-        )
+            raise HTTPException(400, "send {words, place}")
+        keys = ("words", "place", "priority", "team")
         got = await call(
-            "entry_add",
-            repo=plan["root"],
-            type=plan["type"],
-            text=str(body.get("words") or ""),
-            teams=[{"team": t["team"], "seat": t["seat"]} for t in plan["teams"]],
-            # `entry.team`: the pick, empty when blank (§4.10, TD-764)
-            team=hand_team(plan, await asyncio.to_thread(teamstore.first_shape_off)),
-            priority=str(body.get("priority") or ""),  # `entry.priority`, `medium` when absent (TD-851)
+            "intake_add",
+            source="page",
+            **{k: str(body.get(k) or "") for k in keys},
             **_draft_of(body),
+            **_press_args(body),
         )
-        name = plan["hand"]["name"] if got.get("to") == plan["hand"]["to"] else got.get("to")
-        return {
-            "ok": True,
-            "id": got["id"],
-            "to": got.get("to"),
-            "name": name or got.get("to"),
-            "read_when": got.get("read_when") or "",
-            "text": f"handed to {name or got.get('to')} · {got['id']}",
-            "href": f"/inbox/{got['id']}",
-        }
+        if running := _still_running(got):
+            return {"ok": True, **running}
+        return {"ok": True, **(got if isinstance(got, dict) else {})}
 
     @app.post("/api/entry/session")
     async def api_entry_session(request: Request):
@@ -9068,7 +9085,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def hand_of(body: Mapping[str, Any]) -> dict[str, Any]:
         """A live look's **Not right** hands its entry on in the same press (§4.5 screen 12 *After an answer*, *What
         follows an answer*; TD-3496): the page sends `hand: {repo, head}`, and this adds the repo's teams, as the Add
-        entry form's **Hand to the techlead** does; where they cannot be read, the reason in its place."""
+        entry form's hand-off does; where they cannot be read, the reason in its place."""
         sent = body.get("hand")
         if not isinstance(sent, dict):
             return {}

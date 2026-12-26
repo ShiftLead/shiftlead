@@ -365,7 +365,7 @@ not mix:
   *proposed*.
 - **the person's own session** — a session the person started by hand (`by_person: true`: `ao new`
   or `ao shell` outside any pane or in the person's own shell, the New session form, Add entry's
-  **Open a session**, **Open shell here**, **+ New ▾ Shell**; never a supervised start or a Restart), still interactive and holding no seat, whoever leads it now. With no `controllers`, it may mail
+  **Open a session**, **Open shell here**, **+ Session ▾ Shell**; never a supervised start or a Restart), still interactive and holding no seat, whoever leads it now. With no `controllers`, it may mail
   any record with an agent in any kind, whatever its team or project, and be replied to, its mail
   marked `[person-session]` (an instruction on what to do or avoid binding like the person's own);
   with a controller, only another such session (design §4.10, TD-1042, TD-1116). *Not:* a session a session
@@ -479,11 +479,10 @@ not mix:
   *proposed* 2026-11-13 (the designer).
 - **ledger** — a v2 directory `docs/ledger/` of one `TD-NNN.md` per entry, as shiftlead's is since TD-1195, or a v1 file `docs/technical_debt.md` (design §4.4 *Either layout*, TD-1143): known issues and deferred work as `TD-NNN` entries. —
   *proposed*.
-- **Add entry** — the form by which the person puts an entry in a repo's ledger from a page: their
-  words and a Type, then **Hand to the techlead** (mail that fills the seat, which drafts the
-  entry and lands it by PR) or **Open a session** (an interactive session with the words in its
-  composer, not sent). The page writes no file (design §4.9 *Add an entry to the ledger*).
-  *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28*.
+- **Add entry** — the form, on every page, by which the person adds entries in their own words (**+ Entry**): with a repo
+  named the words go to its techlead, with none they are sorted and approved first, and *Talk it through instead* opens
+  an interactive session with the words in its composer, not sent. The page writes no file (design §4.9f *The form*).
+  *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28; built as written by TD-3637*.
 - **Entries to review** — the Queue's section of what the person added and the **sorter** proposes a place for, each approved,
   answered, fixed or dropped before any work starts (design §4.9f; *built by TD-3639*). *Not:* triage. —
   **decided** 2026-12-21 (Paul).

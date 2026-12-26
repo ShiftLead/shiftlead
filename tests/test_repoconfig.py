@@ -398,7 +398,10 @@ def test_entry_rules_are_written_once_and_read_both_ways():
     # the priority is the pick's (TD-851): written, and no longer among what the person is asked
     assert "`**Priority:**` followed by high" in filled and "Never ask the person a priority they picked" in filled
     assert "do not settle: which of two readings" in filled and "settle: a priority" not in filled
-    assert "`**Type:**` followed by feature" in filled and "open PR" in filled and "Summary row" not in filled
+    # the words decide the type, and win over the form's pick (TD-3637, §4.9f *The form*)
+    assert "the words decide it" in filled and "the words win over it" in filled
+    assert "The form's pick is feature" in filled
+    assert "`**Type:**`" in filled and "open PR" in filled and "Summary row" not in filled
     # a split ledger has no summary table; the entry is filed by the helper, never typed (§4.4, TD-1360)
     assert "ledger.py new --id TD-n" in filled and "ledger.py fmt" not in filled
     assert not any(slot in filled for slot in repoconfig.ENTRY_SLOTS)
@@ -413,7 +416,7 @@ def test_entry_rules_are_written_once_and_read_both_ways():
     handed = repoconfig.entry_text(*(repoconfig.HANDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
     assert "`**Priority:**` followed by the `priority` its `entry` carries" in handed
     added = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
-    assert "`**Type:**` followed by the Type in your first message's values" in added
+    assert "The form's pick is the Type in your first message's values" in added
     assert "it has no values block, or a value is missing or unreadable, ask the person" in added
     assert added.count("first message's values") >= 4 and not any(s in added for s in repoconfig.ENTRY_SLOTS)
     # a replay fills it after the repo's brief and the path's two slots (§4.9c)
