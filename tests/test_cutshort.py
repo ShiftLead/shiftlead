@@ -18,7 +18,7 @@ import pytest
 from _v3board import ref_of, write_board
 from conftest import park_ticks, served
 
-from sessionorc import board, cutshort, hosts
+from sessionorc import board, board_moved, cutshort, hosts
 
 ITEM = "2026-09-20 (session `grinder-ao-1` on kmaster) — **Merged, live check pending: the doorbell.** Look."
 BOARD_TEXT = f"# User attention\n\nFormat: `- [ ] …`\n\n## Needs the user\n\n- [ ] {ITEM}\n"
@@ -182,6 +182,8 @@ def test_every_write_back_s_body_is_known():
     assert {"PR_BODY", "ARCHIVE_BODY", "ARCHIVE_GATED_BODY", "CLEAR_BODY"} <= bodies.keys()
     for name, body in bodies.items():
         assert cutshort.write_back_body(body.format(why=board.MOVED_WHY, checks="TD-191, TD-192")), name
+    moved = {n: b for n, b in vars(board_moved).items() if n.endswith("_BODY")}  # a moved repo's presses and questions
+    assert moved.keys() >= {"ANSWER_BODY", "ASK_BODY"} and all(cutshort.write_back_body(b) for b in moved.values())
     assert not cutshort.write_back_body(board.CLEAR_BODY.format(why=""))
     assert not cutshort.write_back_body(board.ARCHIVE_GATED_BODY.format(checks=""))
     assert not cutshort.write_back_body("Fixes the doorbell.")

@@ -62,8 +62,8 @@ def _job_notice(
     if seat == "board-answers":
         order = orders.get(key)
         if order is None:
-            return None  # its line is closed or no longer decided: the object is gone
-        entry = workorders.design_of(dict(order))
+            return None  # its line is closed or no longer decided, or no answer stands: the object is gone
+        entry = obj if stage_job.is_answer(obj) else workorders.design_of(dict(order))
     elif record.get("kind") == stage_job.CARRY:  # its object is closed from the start: it goes when its own merges
         if pr is not None and str((rows.get(pr) or {}).get("state") or "") == "merged":
             return None
@@ -124,11 +124,7 @@ def notices(
     since, count}`, the oldest first. `rows` are the repo's pull requests (open and recently merged or closed), `orders`
     its board's open decided lines (`teamrun.work_orders`) and `docs` each team's flow."""
     by_number = {r["number"]: r for r in rows if isinstance(r.get("number"), int)}
-    by_key = {
-        f"board-{str(o['id'])[len(workorders.PREFIX) :]}": o
-        for o in orders
-        if str(o.get("id") or "").startswith(workorders.PREFIX)
-    }
+    by_key = {key: o for o in orders if (key := stage_job.order_key(o))}
     out = []
     for key, r in jobs.items():
         # one still naming a board line is `retire`'s first: drawn and written at once would say it twice

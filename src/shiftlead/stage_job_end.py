@@ -5,9 +5,10 @@ A job's session holds its work order's reference (`board:<8 hex>`, `pr:<n>`), no
 request the job was given read on the forge as closed and not merged, it closes the record as Reconcile closes one whose
 object is gone; from the session the record last named, after Reconcile closed it, it is answered as a repeat, *the
 job is closed*. `work-pushed` is checked as a build stage's is — the branch pushed, its pull request open on
-this repo at the worktree's head, its precheck green — except that no entry is archived, a job having none; and, for a
-board answer, that the pull request closes the decided line (it moves the line's file into the board's archive); for a
-pull request nobody holds, that it is the one the job was given. Accepted, the record stands in its team's flow as a
+this repo at the worktree's head, its precheck green — except that no entry need be archived; and, for a board answer,
+that the pull request closes the decided line (it moves the line's file into the board's archive); for a moved
+repo's answered entry, what `_check_answer` reads; for a pull request nobody holds, that it is the one the job was
+given. Accepted, the record stands in its team's flow as a
 record of the stage that takes `other` entries would: it takes that stage's `work-pushed` destination, counted against
 the flow's limits and its cap on moves as an entry's move is. A job goes only to that stage, to a review stage and to
 `merge`; any other destination, a limit or the cap reached, and `other` send the job to the person: the record keeps why
@@ -34,11 +35,12 @@ The tick offers a review stage's session on a job (`stage_job.choose`, `stage_jo
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from sessionorc import entryid, reports, workorders
+from sessionorc import entryid, ledgerboard, reports, workorders
 from shiftlead import audit_globs, flow3, stage_audit, stage_job
 from shiftlead.stage_end import (
     CLOSED_UNMERGED,
@@ -69,8 +71,27 @@ def is_ref(ref: str) -> bool:
     return bool(REF.fullmatch(ref or ""))
 
 
+def answer_ref(store: StageStore, ref: str, caller: str, leased: bool = False) -> bool:
+    """Whether `caller`'s reference `TD-n` is a moved repo's answer job's, not an entry's stage (§4.4b): the record
+    `answer-TD-n` names it as holder, took its last move or closed with it — or, `leased`, stands open with no holder,
+    which is an offer not yet recorded — and no entry record of `TD-n` names it. A job's session is named for its job
+    (`stage_job_start.name_of`, `review_name`), so no other caller's end reads the job's record."""
+    if not stage_job.is_answer(ref) or "-job-" not in caller:
+        return False
+    record = store.job(stage_job.key_of("board-answers", ref))
+    if record is None:
+        return False
+    last = (record.get("history") or [{}])[-1]
+    if record.get("holder") == caller or last.get("by") == caller or record.get("closed_holder") == caller:
+        return True
+    return leased and unheld(record) and (store.entry(ref) or {}).get("holder") != caller
+
+
 def key_of_ref(ref: str) -> str:
-    """The job's key from its session's reference: `board:1a2b3c4d` → `board-1a2b3c4d`, `pr:12` → `pr-12`."""
+    """The job's key from its session's reference: `board:1a2b3c4d` → `board-1a2b3c4d`, `TD-n` → `answer-TD-n`,
+    `pr:12` → `pr-12`."""
+    if stage_job.is_answer(ref):
+        return stage_job.key_of("board-answers", ref)
     if not is_ref(ref):
         raise Refused(f"{ref} is no job's reference")
     if ref.startswith(workorders.PREFIX):
@@ -103,8 +124,97 @@ def _stage(doc: Mapping[str, Any], key: str | None) -> dict[str, Any] | None:
     return None
 
 
-def _check_pushed(record: Mapping[str, Any], facts: Any, board: str, filing: Iterable[str] = ()) -> PullRequest:
-    """`work-pushed`'s fact for a job: a build stage's, no entry archived, and the job's own pull request."""
+def _gates(text: str) -> list[str]:
+    """The person's gates an entry's `Blocked by` holds, as `ledgerboard` writes them."""
+    read = ledgerboard.entries(text)
+    if not read:
+        return []
+    g = ledgerboard.parse_gates(read[0]["blocked_raw"], moved=True)
+    return [f"{kind} ({who})" for kind in ("decision", "step") for who in g[f"{kind}s"]]
+
+
+def _check_answer(pr: PullRequest, facts: Any, tid: str, ledger_dir: str) -> None:
+    """A moved repo's answer job's `work-pushed` beyond a build stage's facts (§4.4b): at the pull request's head the
+    entry is archived, or no gate of the person's on it holds an answer — it is gone, or asked again — and each part
+    the base's `Covers:` named that keeps a `decision` of the person's is still named by the entry that carries it."""
+    base_dir = ledger_dir.strip("/")
+    name = _file_name(pr, facts, base_dir, tid)
+    path, gone = f"{base_dir}/{name}.md", f"{base_dir}/archive/{name}.md"
+    if path not in pr.files and gone not in pr.files:
+        raise Refused(f"pull request #{pr.number} does not change {tid}: take what was answered off it, or ask again")
+    head, base = facts.text_at(path, pr.head), facts.text_at(path, pr.base)
+    if head is None and facts.text_at(gone, pr.head) is None:
+        raise Refused(f"pull request #{pr.number} holds no {path} and no {gone}: the entry is archived, never removed")
+    if head is not None:
+        readme = facts.text_at(f"{base_dir}/README.md", pr.head) or ""
+        not_answers = ledgerboard.ledger_not_answers(readme)
+        for gate in _gates(head):
+            if ledgerboard.answer_standing(head, gate, not_answers) is not None:
+                raise Refused(
+                    f"{tid} still holds the answered gate {gate} at pull request #{pr.number}'s head: take it off "
+                    "(`ledger.py applied`), ask again (`ledger.py ask` or `step`), or archive the entry"
+                )
+    _check_covers(pr, facts, tid, base_dir, head, base)
+
+
+def _file_name(pr: PullRequest, facts: Any, ledger_dir: str, tid: str) -> str:
+    """What the entry's file is named: its id as written, else padded to the ledger's width, as `stage_fetch.entry_on`
+    looks for it (`TD-42`'s file may be `TD-042.md`): the first the base holds or the pull request changes."""
+    for name in dict.fromkeys((tid, entryid.norm(tid))):
+        path = f"{ledger_dir}/{name}.md"
+        if path in pr.files or facts.text_at(path, pr.base) is not None:
+            return name
+    return tid
+
+
+def _check_covers(pr: PullRequest, facts: Any, tid: str, ledger_dir: str, head: str | None, base: str | None) -> None:
+    """A part the entry covered at the base, open at the head with that decision, is covered at the head, or was let
+    go and asked a question of its own (§4.4b), or is refused: nothing may be left holding a gate that no question
+    asks."""
+    if base is None or not (record := ledgerboard.entries(base)):
+        return
+    for person in ledgerboard.parse_gates(record[0]["blocked_raw"], moved=True)["decisions"]:
+        gate = f"decision ({person})"
+        for part in ledgerboard._gate_written(base, record[0], "decision")["covers"]:
+            text = facts.text_at(f"{ledger_dir}/{_file_name(pr, facts, ledger_dir, part)}.md", pr.head)
+            if ledgerboard._carried(text, gate, moved=True) is None:
+                continue
+            above = ledgerboard.entries(head)[0] if head is not None and ledgerboard.entries(head) else None
+            if above is not None and ledgerboard._covered(part, person, above, {above["id"]: head}):
+                continue
+            was = facts.text_at(f"{ledger_dir}/{_file_name(pr, facts, ledger_dir, part)}.md", pr.base)
+            if _asked_anew(was, text, gate):
+                continue
+            raise Refused(
+                f"{part} is left with {gate} at pull request #{pr.number}'s head and nothing covers it: "
+                f"`ledger.py applied {tid}` takes it off, or ask again with it in `Covers`"
+            )
+
+
+def _asked_anew(base: str | None, head: str, gate: str) -> bool:
+    """Whether the part's `gate` was let go and then written anew with a question of its own: the Log lines the pull
+    request adds hold a `gate applied` and after it a `gate added`, and the entry has its `**Ask:**`."""
+    old = Counter((x["date"], x["text"]) for x in ledgerboard.log_lines(base or ""))
+    let_go = False
+    for line in ledgerboard.log_lines(head):
+        if old[(line["date"], line["text"])]:
+            old[(line["date"], line["text"])] -= 1
+        elif line["kind"] == "gate-applied" and line["gate"].lower() == gate.lower():
+            let_go = True
+        elif line["kind"] == "gate-added" and line["gate"].lower() == gate.lower() and let_go:
+            return ledgerboard._gate_written(head, ledgerboard.entries(head)[0], "decision")["sentence"] is not None
+    return False
+
+
+def _check_pushed(
+    record: Mapping[str, Any],
+    facts: Any,
+    board: str,
+    filing: Iterable[str] = (),
+    ledger_dir: str = "docs/ledger",
+) -> PullRequest:
+    """`work-pushed`'s fact for a job: a build stage's, no entry's archive asked for, and the job's own pull request
+    or, for an answered entry, `_check_answer`'s."""
     seat, obj = str(record.get("seat")), str(record.get("object"))
     carry = record.get("kind") == stage_job.CARRY  # a pull request of its own: its object is closed
     given = int(obj) if seat == "unheld-pull-requests" and not carry else None
@@ -124,7 +234,9 @@ def _check_pushed(record: Mapping[str, Any], facts: Any, board: str, filing: Ite
         raise Refused(f"this worktree's head is not pull request #{pr.number}'s head: push your work")
     if not pr.precheck:
         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
-    if seat == "board-answers" and not closes_line(pr.files, obj, board):
+    if seat == "board-answers" and stage_job.is_answer(obj):
+        _check_answer(pr, facts, obj, ledger_dir)
+    elif seat == "board-answers" and not closes_line(pr.files, obj, board):
         raise Refused(f"pull request #{pr.number} does not close the board line {obj}: close it on the branch")
     if carry:  # none of the dropped code can merge by this road; a renamed file's old name counts
         paths = list(filing)
@@ -388,7 +500,7 @@ def end_job(
         head: str | None = None
         went, why = "person", said
         if outcome == "work-pushed":
-            pr = _check_pushed(record, facts, board, filing)
+            pr = _check_pushed(record, facts, board, filing, ledger_dir)
             if record.get("kind") == stage_job.FIX:
                 fix_files(record, pr, facts, caller, given, ledger_dir)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
