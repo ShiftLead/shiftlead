@@ -83,6 +83,7 @@ from shiftlead.cli import stop_time as clistop
 
 from . import cardfind, cardpage, entries_review, phone, repo_board, timing, uiconf
 from . import cards as cards_mod
+from . import find as find_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
 from . import ops as opsmod
@@ -1678,6 +1679,8 @@ HAND_UNCHECKED = "could not check whether this was handed: {words}"
 _NO_LINE_HEAD, _, _NO_LINE_TAIL = workorders.NO_LINE.partition("{ref}")
 CLOSED_LINE = f"^{re.escape(_NO_LINE_HEAD)}.*{re.escape(_NO_LINE_TAIL)}| was closed .*{re.escape(board_mod.MOVED)}"
 templates.env.globals["closed_line"] = CLOSED_LINE
+templates.env.globals["find_script_url"] = find_mod.script_url  # every settings page's find box (§4.5a, TD-4127)
+templates.env.globals["find_info"] = find_mod.INFO
 
 
 def _no_line(words: str) -> bool:
@@ -7399,6 +7402,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "build_chip": None if agent_down else await chip_build(call),
             },
         )
+
+    @app.get("/find-settings.js")
+    async def find_settings_js():
+        """The settings pages' find catalogue (§4.5a *Settings area: find*, TD-4127): fixed text in the source."""
+        return Response(find_mod.script(), media_type="text/javascript")
 
     @app.get("/tools", response_class=HTMLResponse)
     async def tools_page(request: Request):

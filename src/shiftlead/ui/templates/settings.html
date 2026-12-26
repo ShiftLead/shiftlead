@@ -63,7 +63,7 @@
   <div class="setband"><h2 class="setbandname">Set here</h2><span class="note">saved to <span class="mono" title="{{ files.settings or 'settings.yml' }}">settings.yml</span> by a card's Save, or at once by a switch</span></div>
 
   {# **Usage** (§4.5a *Settings page: Usage*) #}
-  {% set info_usage = "The reserves the usage gate pauses a profile's unattended sessions at: what you keep back of each window for your own work, per profile, per window as the tool names it. Grouped by account, since the reading is the account's. Each field takes what ao gate takes — 30, 10/day, empty to clear — and the line beside it is what the chip will show. A change applies on the next tick. Written to settings.yml through set_settings; never by hand while the agent runs." %}
+  {% set info_usage = find_info["usage"] %}
   {% if show_usage %}
   <section class="isec" id="sec-usage">
     <div class="row gap sechead"><h2 class="h2">Usage</h2>{{ imark("usage", "Usage", info_usage) }}<span class="grow"></span><a class="note" href="/tools" title="the Tools page: the coding tools on this host and on each node, their versions, and what is not ready to run there">tools on each host →</a></div>
@@ -151,7 +151,7 @@
   </section>
 
   {# **Teams** (§4.5a *Settings page: Teams*) #}
-  {% set info_teams = "Which flow each team follows: a pick of the team's flows, written to settings.yml's teams: on Save and nothing more — the running team moves on its card's Apply. What you move for a running team — when it starts and stops, what happens when work appears, its reserve priority and what holds new work — is on its team page. The team itself is org.yml's, by hand." %}
+  {% set info_teams = find_info["teams"] %}
   {%- if not cut_over %}{#- past the cut-over the org defines no team: no Teams section (§4.5 screen 16 *What moves*) #}
   <section class="isec" id="sec-teams">
     <div class="row gap sechead"><h2 class="h2">Teams</h2>{{ imark("teams", "Teams", info_teams) }}</div>
@@ -176,7 +176,7 @@
   {%- endif %}
 
   {# **Repos** (§4.5a *Settings page: Repos*) #}
-  {% set info_repos = "A row per registered checkout: its .shiftlead.yml values, read-only and folded under it, and for a repo whose .shiftlead.yml at main's head carries promote:, the one setting you flip — auto. That block is read at main's head, as the home reads it, so a branch checked out here hides no switch; its promote.run and promote.check lines are main's head's, the other values this checkout's. Off: the Inbox row offers the press when main is ahead of live. On: the home promotes ten minutes after main stops moving. On every row, pull: on, the home fast-forwards the checkout to origin when git allows and no session in it is mid-turn, and the last pass's reading sits beside it; off leaves the checkout to you. And sync: on, the home merges an agent-cadence sync PR it finds mechanical (its files are agent-cadence's, the gate passes), and the last verdict sits beside it; off, every sync PR is the team's. And swept: off, no sweeper seat reads its board. The switches write settings.yml's repos: through set_settings; the file itself changes by PR." %}
+  {% set info_repos = find_info["repos"] %}
   <section class="isec" id="sec-repos">
     <div class="row gap sechead"><h2 class="h2">Repos</h2>{{ imark("repos", "Repos", info_repos) }}<span class="note">{{ repos | length }} checkout{{ "" if repos | length == 1 else "s" }}</span></div>
     {{ panel("repos", info_repos) }}
@@ -191,7 +191,7 @@
     </form>
     {#- **keep ended sessions** (§4.5a *Settings page: keep ended sessions*, §4.4 *An ended unattended record goes by how
         it ended*, §5 `unattended_keep`; TD-3026): minutes, 5 to 1440, empty for the built-in 30, beside **settle** -#}
-    {% set info_keep = "How long an unattended session that ended badly is kept after its end, and until nothing names it: its card, Resume and its transcript stay readable that long. A clean end is forgotten at once. Your own sessions keep a day after their close." %}
+    {% set info_keep = find_info["keep"] %}
     <form class="card pad setcard" data-section="keep" id="setkeep">
       <label class="setrow"><span class="setlabel">keep ended sessions {{ imark("keep", "keep ended sessions", info_keep) }}</span>
         <span><input class="input setin setnum" name="unattended_keep" inputmode="numeric" value="{{ keep }}" placeholder="{{ keep_default }}" autocomplete="off" spellcheck="false"> minutes</span>
@@ -351,7 +351,7 @@
   {% endif %}
 
   {# **You** (§4.5a *Settings page: You*): two halves by write path #}
-  {% set info_you = "Yours everywhere: the editor button (open_in), what a file link sends (file_link) and the terminal's size and face, in settings.yml's person: through set_settings — every browser reads them. Telegram: whether the home tells you on Telegram what stops a session or a team while no page is open, in settings.yml's notify:. This browser: what this browser remembers — the theme and the folds — each set by its own control, and Reset this browser, which clears them all here and nothing anywhere else." %}
+  {% set info_you = find_info["you"] %}
   <section class="isec" id="sec-you">
     <div class="row gap sechead"><h2 class="h2">You</h2>{{ imark("you", "You", info_you) }}</div>
     {{ panel("you", info_you) }}
@@ -406,7 +406,7 @@
         <span class="note">Focus's prompt box: one bar under the terminal until you open it, or always open under it · read on the next Focus load</span></label>
       {#- **board items shown** (§4.5a *Settings page*, §4.5 screen 6 *The board's horizon*; TD-220 slice 4):
           a pick of four, the two numbers beside their choice, written to `person.inbox.board_show` -#}
-      {% set info_board = "which board items the Inbox shows before they are due; they are listed under \"Not due yet\" and are not counted; what this hides is under \"not shown\"" %}
+      {% set info_board = find_info["board"] %}
       <div class="setrow setboard" role="radiogroup" aria-label="board items shown"><span class="setlabel">board items shown {{ imark("boardshow", "board items shown", info_board) }}</span>
         <span class="setpicks">
           <label><input type="radio" name="board_show" value="next"{% if you.board_mode == "next" %} checked{% endif %}> the next <input class="input setin setnum" name="board_next" type="number" min="{{ you.board_next_bounds[0] }}" max="{{ you.board_next_bounds[1] }}" value="{{ you.board_next }}"> per repo</label>
@@ -487,7 +487,7 @@
   {# **Read from files**: **Hosts**, **Profiles**, **Org**, the settings file — read-only (§4.5a *read-only values and
      the i mark*); a file's values sit flat, a default marked *default* beside it (§4.5 screen 16 *Settings*) #}
   <div class="setband"><h2 class="setbandname">Read from files</h2><span class="note">edited by hand, each with its <b>Open file</b></span></div>
-  {% set info_hosts = "This host as hosts.yml sets it. name, home: and identity are read once, when the host agent starts — restart the host agent to apply a change to them; the rest are read on use. A value the file leaves out shows its default. Edited by hand. On the home's card, suites at once: the most full test suites the host runs at a time, saved to settings.yml and read by every suite's holder at once; empty is the host's own number, from the sessions' unit's memory and cores." %}
+  {% set info_hosts = find_info["hosts"] %}
   <section class="isec" id="sec-hosts">
     <div class="row gap sechead"><h2 class="h2">Hosts</h2>{{ imark("hosts", "Hosts", info_hosts) }}<span class="note mono">hosts.yml</span></div>
     {{ panel("hosts", info_hosts) }}
@@ -512,7 +512,7 @@
     </div>
   </section>
 
-  {% set info_profiles = "Each profile as profiles.yml declares it: the tool, the account whose quota it draws on, the model, its config directory and how it is billed. Read on every use; edited by hand." %}
+  {% set info_profiles = find_info["profiles"] %}
   {%- if not usage_moved %}{#- §4.9e's window removes profiles.yml on a switched host (§4.5 screen 16 *What moves*) #}
   <section class="isec" id="sec-profiles">
     <div class="row gap sechead"><h2 class="h2">Profiles</h2>{{ imark("profiles", "Profiles", info_profiles) }}<span class="note mono">profiles.yml</span></div>
@@ -527,7 +527,7 @@
   </section>
   {%- endif %}
 
-  {% if cut_over %}{% set info_org = "What org.yml holds: its projects with their titles, repos and checkouts, the roles: overlay on every role, place: (where a repo's team lands) and the director seat. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand. A definition is never written from this page." %}{% else %}{% set info_org = "What org.yml holds: its projects with their titles, repos and checkouts, the roles: overlay on every role, place: (where a repo's team lands), the director seat, and the teams it defines — their repo, manager, techlead seat, members and host. Read by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls; edited by hand, or with the team card's Members dialog. A definition is never written from this page." %}{% endif %}
+  {% set info_org = find_info["org_cut_over" if cut_over else "org"] %}
   <section class="isec" id="sec-org">
     <div class="row gap sechead"><h2 class="h2">Org</h2>{{ imark("org", "Org", info_org) }}<span class="note mono">org.yml</span></div>
     {{ panel("org", info_org) }}
@@ -540,7 +540,7 @@
     <div class="setflat setcard">{{ filefoot(files.org, reads.org[0], reads.org[1]) }}</div>
   </section>
 
-  {% set info_settings = "The home's settings.yml itself: everything above that you can change lives here, and it is written only through set_settings — this page, ao gate, ao team until, ao team reserve. Shown here for Open file; nobody edits it by hand while the agent runs." %}
+  {% set info_settings = find_info["settingsfile"] %}
   <section class="isec" id="sec-settingsfile">
     <div class="row gap sechead"><h2 class="h2">Settings file</h2>{{ imark("settingsfile", "settings.yml", info_settings) }}<span class="note mono">settings.yml</span></div>
     {{ panel("settingsfile", info_settings) }}

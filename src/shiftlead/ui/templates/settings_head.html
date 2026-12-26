@@ -6,4 +6,12 @@
   <div class="setheadtext"><h1 class="setname">{{ name }}{% if mono_name %} <span class="mono">{{ mono_name }}</span>{% endif %}</h1><p class="setsentence">{{ sentence }}</p></div>
   {%- if caller is defined %}<div class="setheadright">{{ caller() }}</div>{% endif %}
 </header>
+{#- design §4.5 screen 16 *Find a setting*, §4.5a *Settings area: find* (TD-4127): one box under the head of all six
+    pages, over the whole catalogue (`ui/find.py`), which the page carries; `AO.findSettings` answers as the person types -#}
+<div class="findset" role="search">
+  <input class="input findin" id="findin" type="search" placeholder="Find a setting" aria-label="Find a setting on the settings pages" aria-controls="findhits" autocomplete="off" spellcheck="false">
+  <div class="findhits" id="findhits" hidden></div>
+  <div class="note findsaid" id="findsaid" role="status" hidden></div>
+  <script src="{{ find_script_url() }}"></script>
+</div>
 {%- endmacro %}
