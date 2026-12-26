@@ -253,16 +253,23 @@ class LiftsMixin:
         await self._lift_put(root, branch, tries=tries, why=why, verdict=verdict, precheck_why=False)
 
     async def _lift_precheck(self, root: str, pr: dict[str, Any], branch: str) -> None:
-        """A head with no status gets the repo's `precheck.py --pr`, by the sync pass's road: one run of a repo at a
-        time. A wait is uncounted, `why` its reason, and has no bound."""
-        repo, head, n = Path(root).name, str(pr["head"]), int(pr["number"])
+        """A head with no status gets the repo's `precheck.py --pr` (`_start_precheck`). A wait is uncounted, `why`
+        its reason, and has no bound."""
+        repo = Path(root).name
         if why := await asyncio.to_thread(sync_mod.precheck_blocked, root, repo):
             await self._lift_put(root, branch, why=why, precheck_why=True)
             return
         if await self._lift_hands(root, pr) is not False:
             return  # a reader has begun: the home runs nothing on it
+        if (why := await self._start_precheck(root, pr, "lifts")) is not None:
+            await self._lift_put(root, branch, why=why, precheck_why=True)
+
+    async def _start_precheck(self, root: str, pr: dict[str, Any], what: str) -> str | None:
+        """Start the repo's `precheck.py --pr` on `pr` by the sync pass's road, one run of a repo at a time: `""`
+        started, else why it waits, or None where a sync PR's ended run is counted first."""
+        repo, head, n = Path(root).name, str(pr["head"]), int(pr["number"])
         if await self._lift_behind_sync(root, repo):
-            return  # a sync PR's ended run is counted first, later in this pass
+            return None  # a sync PR's ended run is counted first, later in this pass
         async with self._promote_lock:
             why = await asyncio.to_thread(sync_mod.precheck_blocked, root, repo)
             if not why:
@@ -272,8 +279,8 @@ class LiftsMixin:
                     started, why = None, f"precheck.py could not be started: {err}"
                 if started is not None:
                     why = ""
-                    log.info("lifts: %s #%s: prechecking %s", repo, n, head[:7])
-        await self._lift_put(root, branch, why=why or "", precheck_why=True)
+                    log.info("%s: %s #%s: prechecking %s", what, repo, n, head[:7])
+        return why or ""
 
     async def _lift_behind_sync(self, root: str, repo: str) -> bool:
         """Whether a sync PR's ended run waits for the sync pass to count it: only where `sync.auto` is on, since

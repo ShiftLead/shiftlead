@@ -94,6 +94,12 @@ def mark_waits(entries: list[dict[str, Any]], now: datetime) -> list[dict[str, A
     for e in entries:
         e.pop("waiting", None)
         g = e.get("gates")
+        need = e.get("need")
+        if isinstance(need, dict) and need.get("state") == "waiting" and ledger_mod.item_kind(e):
+            # a question the person put off is a member that waits on a date, as one with an `until` is (§4.4b)
+            until = str(need.get("asks_again") or "")  # `asks`: the day the person is asked again, never `until`
+            e["waiting"] = {"on": "until", "until": until, "name": "", "why": "", "asks": True}
+            continue
         if isinstance(g, dict) and ledger_mod.only_gated(e):
             until = sorted(d for d in g.get("until") or [] if str(d) > today)
             events = [x for x in g.get("events") or [] if isinstance(x, dict)]
@@ -120,8 +126,12 @@ def wait_refusal(entry: dict[str, Any] | None) -> str | None:
     gate."""
     if not isinstance(entry, dict) or not isinstance(entry.get("waiting"), dict):
         return None
+    if (entry.get("need") or {}).get("answered"):
+        return None  # an answer stands: a work order, which a session may take though *Not yet* put it off (§4.4b)
     i, w = str(entry.get("id") or ""), entry["waiting"]
-    if w.get("on") == "until" and w.get("until"):
+    if w.get("asks"):
+        said = f"{i} is waiting: you are asked again {w['until']}"
+    elif w.get("on") == "until" and w.get("until"):
         said = f"{i} waits until {w['until']}"
     else:
         said = f"{i} waits on event ({w.get('name') or '?'})"
@@ -132,8 +142,9 @@ def team_refusal(entry: dict[str, Any] | None, team: str, who: str = "") -> str 
     """Why a declared claim is refused by the entry's team (design §4.4 *An entry names its team*, TD-730),
     or None: on an entry marked `needs_team`, for every claimer, *TD-801 needs a team (untagged)*; on
     another team's entry, *TD-801 is db's: compliance-grinder-1 is compliance's*, never for a claimer with
-    no team (`team` ''). `who` is the claimer's name. `--force` passes both, as for a waiting entry."""
-    if not isinstance(entry, dict):
+    no team (`team` ''). `who` is the claimer's name. `--force` passes both, as for a waiting entry. An entry
+    on whose gate an answer stands is a work order, which any team's session may take (§4.4b)."""
+    if not isinstance(entry, dict) or (entry.get("need") or {}).get("answered"):
         return None
     i = str(entry.get("id") or "")
     tail = " (design §4.4 *An entry names its team*); claim it anyway with --force"

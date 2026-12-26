@@ -49,6 +49,12 @@
     <a class="tab{% if active == 'Sessions' %} on{% endif %}" href="/">Sessions</a>
     <a class="tab{% if active == 'Inbox' %} on{% endif %}" href="/inbox" id="personinbox">Inbox<span title="{{ topbar_titles.inbox }}" class="badge needs{% if not person_needs %} hidden{% endif %}" id="personneeds">{{ person_needs or '' }}</span><span class="badge fyin{% if not person_fyi %} hidden{% endif %}" id="personfyi" title="what is in FYI: notes, outcomes, the trail, closed questions. It is never added to the number beside it — that one is what needs you (design §4.10)">· {{ person_fyi or '' }}</span></a>
     <a class="tab{% if active == 'Queue' %} on{% endif %}" href="/queue" id="queuetab" title="one card per effort, in the order you rank them: what was done, what is in progress and what is up next">Queue<span title="{{ topbar_titles.queue }}" class="badge needs{% if not person_queue_n %} hidden{% endif %}" id="queueneeds">{{ person_queue_n or '' }}</span></a>
+    {# design §4.5a **top bar: Repos ▾** (TD-4128): the way to any repo's page from every page, one press to open,
+       one to go; lit on a Repo page #}
+    <details class="more repomenu" id="reposmenu">
+      <summary class="tab{% if active == 'Repos' %} on{% endif %}" title="every registered repo, each a link to its page">Repos ▾</summary>
+      <div class="menu">{% for n in repo_menu() %}<a href="/repo/{{ n | urlencode }}">{{ n }}</a>{% else %}<span class="note">no repo is registered on this host</span>{% endfor %}</div>
+    </details>
   </div>
   <div class="grow"></div>
   {# the readings and the tools wrap together onto a second row, right-aligned, when the bar does not fit its row #}

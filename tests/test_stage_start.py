@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-from sessionorc import teamstore
+from sessionorc import person_words, teamstore
 from sessionorc.client import AgentError
 from shiftlead import flow3, repoconfig, stage_audit_start, stage_start, teams
 
@@ -55,7 +55,9 @@ def test_each_kind_starts_in_its_role_on_its_stages_model_with_the_four_parts_in
     x = got.launch
     assert (x.role, x.lane, x.name) == (role, ["TD-7"], f"{key}-td-7")
     assert got.model == stage_start.stage_of(doc, key)["model"]
-    standard = (flow3.STANDARD_DIR / f"{stage_start.stage_of(doc, key)['does']}.md").read_text().strip()
+    standard = person_words.fill(
+        (flow3.STANDARD_DIR / f"{stage_start.stage_of(doc, key)['does']}.md").read_text().strip(), False
+    )
     marks = ["## Mechanics", "ao stage end <outcome>", "## This repo's rules", "## Your brief", standard]
     at = [x.prompt.index(m) for m in marks]
     assert at == sorted(at)
@@ -677,3 +679,18 @@ def test_a_create_refused_ends_nothing(world, monkeypatch):
     with pytest.raises(AgentError, match="bad params"):
         stage_start.start(call, org, team, got)
     assert "close" not in methods
+
+
+@pytest.mark.parametrize("moved", [False, True])
+def test_a_builds_session_is_told_of_a_last_step_in_a_moved_repo_alone(moved):
+    """TD-3598: the mechanics say when to leave a last step, and the `work-pushed` fact follows the repo."""
+    told = stage_start.told({"name": "B", "does": "build"}, "build", stage_start.Work("TD-7"), adds_review=False)
+    said = person_words.fill(told, moved)
+    assert ("--last-step" in said) is moved and ("leaves it open behind `step (<person>)`" in said) is moved
+    assert not person_words.named(said)
+
+
+def test_a_moved_repos_grinder_is_told_to_write_no_gate_for_a_live_check_that_waited():
+    text = (Path(stage_start.__file__).parent / "briefs" / "grinder.md").read_text(encoding="utf-8")
+    assert "live-td<m>)`, section and gate" not in person_words.fill(text, True)
+    assert "live-td<m>)`, section and gate" in person_words.fill(text, False)

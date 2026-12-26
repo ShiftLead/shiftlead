@@ -52,7 +52,7 @@ def _prs() -> dict:
     orders = [
         _order(1),
         _order(2, checks="green", conflicting=True),
-        _order(3, lift=True, lift_since=ago(hours=2), entry="TD-9", gate="until 2026-12-20"),
+        _order(3, sweep=True, sweep_since=ago(hours=2)),
         _order(4, handed=True, handed_since=ago(hours=5), reason="review and merge it"),
         _order(5, sync=True, sync_since=ago(hours=1), reason="conflicts"),
     ]

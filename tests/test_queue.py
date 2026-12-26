@@ -256,6 +256,13 @@ def test_a_worker_holding_a_lower_card_flags_the_card_it_passed_over(tmp_path):
     assert cards["r#TD-003"]["passed_over"] == []  # a settling entry never triggers it
 
 
+def test_a_card_says_the_start_of_an_entry_refused_its_claim(tmp_path):
+    root, r = _repo(tmp_path, "r", [_entry(1, "x", Priority="Low")])
+    r["ledger"]["entries"][0]["start_refused"] = "TD-001 is claimed by ao-x since now (a lease, design §4.8): pick"
+    cards = _by_id(_cards({root: r}, []))
+    assert cards["r#TD-001"]["start_refused"] == [{"qid": "r#TD-001", "why": "TD-001 is claimed by ao-x since now"}]
+
+
 def test_a_claim_on_no_open_entry_is_other_work(tmp_path):
     root, r = _repo(tmp_path, "r", [_entry(1, "x", Priority="Low")])
     q = _cards({root: r}, [_rec("w", root, "board:abc123")])

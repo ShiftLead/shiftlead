@@ -31,7 +31,7 @@ ROLE_OF = {"design": "designer", "build": "grinder", "review": "reviewer"}  # `g
 STAGE_TEMPLATE = Path(__file__).resolve().parent / "briefs" / "stage.md"
 FACTS = {
     "work-pushed": "the entry's branch is pushed and its pull request is open; its precheck is green unless the next "
-    "stage is another build; where a build's next is `merge` or a review, the pull request archives the entry",
+    "stage is another build; where a build's next is `merge` or a review, the pull request {archivefact}",
     "ship": "the pull request's head is the commit you read; give `--findings <n>`, every finding you raised, "
     "0 where it is omitted",
     "changes-wanted": "a reason is given, which is the review, with `--findings <n> --blocking <m>`: every finding "
@@ -46,24 +46,23 @@ CHECK_WAITS_FACT = (
     "a reason is given; the entry is a live check; its branch is pushed, its pull request open and its precheck green; "
     "the pull request changes only the ledger and the board and does not archive the entry; no review stage has given "
     "it a verdict; and at its head the entry's `Blocked by` adds at least one blocker that holds: an open entry's id, "
-    "an `until` after today, an `event (<name>)` whose section is in the entry, or a `decision (<person>)` with its "
-    "open `decide` item on the board"
+    "an `until` after today, an `event (<name>)` whose section is in the entry, or {waitsgate}"
 )
+LAST_STEP = "{laststep}"
 LIVE_CHECK = (
     "\n**This entry is a live check** (`Kind: live-check`): this replaces any building the brief below asks for. You "
     "write no code. You read the live copy and never press it: `ao status -v`, a record's fields, `ao promote status`, "
     "a transcript, a headless GET of a page; a check that needs a press is made on a scratch home (design §4.9b *What "
     "the grinder does*). A build you find not live takes a fresh `event` gate by §4.9b's naming rule (*A live check "
     "waits on a gate*), and the check waits on it. A new entry takes its id from `ao td reserve` and is filed with "
-    "`ledger.py new --id TD-n`; a note, a gate and an archive are `ledger.py note`, `set` and `archive`; the board's "
-    "`decide` item is `board_edit.py add`; a look is `ao msg` (§4.10 *A look*). The check ends one of four ways, each "
+    "`ledger.py new --id TD-n`; a note, a gate and an archive are `ledger.py note`, `set` and `archive`; "
+    "{livewrite}. The check ends one of four ways, each "
     "in a pull request of ledger and board files alone:\n"
     "- **It holds**: what you read is written on the entry and the entry is archived; end with `work-pushed`.\n"
     "- **It does not**: a new entry says what is wrong and the check is `Blocked by` it; end with `check-waits`.\n"
     "- **It waits for an event nobody can cause**, its build not being live among them: what you read is noted and the "
     "entry gains its `event` or `until` gate; end with `check-waits`.\n"
-    "- **It is the person's to judge**: send the look first; the entry gains `decision (<person>)`, its Ask naming the "
-    "look's mail id, with the board's `decide` item; end with `check-waits`.\n"
+    "- **It is the person's to judge**: {livejudge}\n"
     "`check-waits` goes to merge past any review stage, so before it run the cadence's fact-check of the pull request "
     "(a fresh subagent on the cadence's review model) and post its `cadence-review:` comment. A pull request a review "
     "stage has given a verdict is never merged past it: end that one with `other`. A later check of this entry starts "
@@ -234,6 +233,7 @@ class Work:
     set_aside: tuple[Mapping[str, Any], ...] = ()
     rebuilt: bool = False
     design_read: bool = False  # the entry's latest `work-pushed` row is a design stage's: a review here reads a design
+    job: bool = False  # a built-in seat's job's review, whose `entry` may be a moved repo's `TD-n` (§4.4b)
 
 
 @dataclass(frozen=True)
@@ -362,13 +362,15 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     if check:
         lines.append(f"- `{CHECK_WAITS}`: {CHECK_WAITS_FACT}")
         lines.append(LIVE_CHECK)
+    elif kind == "build":
+        lines[-1] += LAST_STEP  # nothing in a repo that has not moved (§4.4b *What finishes an entry's work …*)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
         lines.append(ANSWER_WORTH.format(words=_worth_keeping()))
     elif kind == "review" and work.design_read and not work.live_check:
         lines.append(CHECK_WORTH.format(words=_worth_keeping()))
     lines += _set_aside_lines(kind, work, aside, check)
-    if entryid.has_prefix(work.entry):  # a job's end goes to the person as a notice, and takes no question
+    if entryid.has_prefix(work.entry) and not work.job:  # a job's end to the person is a notice, and takes no question
         lines.append(TO_PERSON)
     if kind == "review":
         lines.append(REVIEW_LINE)
@@ -709,6 +711,7 @@ def start(
 
 
 UNANSWERED = "its create did not answer"
+CLAIM_REFUSED = "its claim was refused: "  # the closer of a session whose claim was refused begins so (`ending`)
 
 
 def _end_unanswered(call: Any, got: StageLaunch) -> None:
@@ -731,9 +734,12 @@ def holder_of(got: StageLaunch, created: dict[str, Any]) -> str:
 
 
 def claim(call: Any, holder: str, tid: str) -> str | None:
-    """Write the holder's claim on the entry (§4.9c act 5): None, or why it was refused."""
+    """Write the holder's claim on the entry (§4.9c act 5): None, or why it was refused. A home that did not answer
+    refused nothing: `AgentUnavailable` is raised, so no refused start rests on it (TD-4130)."""
     try:
         call("progress", id=holder, ref=tid, status="claimed")
+    except AgentUnavailable:
+        raise
     except AgentError as e:
         return str(e)
     return None

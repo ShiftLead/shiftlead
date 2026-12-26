@@ -33,6 +33,7 @@ from sessionorc import (
     logins,
     naming,
     paths,
+    person_words,
     prefs_groom,
     promote,
     reports,
@@ -2691,14 +2692,14 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         # a red PR nobody holds is a work order too (§4.4, TD-613), counted pickable as a decided line is
         reds = teamrun.pr_orders(r)
         syncs = [e for e in reds if e.get("sync")]  # a sync PR's order, counted apart (TD-684)
-        # the gate sweep's lift and sweep PRs, counted apart, an unserved repo's the person's (TD-1450, TD-1854)
+        # the gate sweep's lifts and sweep PRs, counted apart, an unserved repo's the person's (TD-1450, TD-1854)
         gates = [*reds, *teamrun.person_pr_orders(r)]
-        lifts = [e for e in gates if e.get("lift") or e.get("lifts")]
+        lifts = [e for e in gates if e.get("lifts")]
         sweeps = [e for e in gates if e.get("sweep") and e.get("sweep") != "record"]
         records = [e for e in gates if e.get("sweep") == "record"]  # the sweep's record PRs, counted apart (TD-2225)
         filings = [e for e in reds if e.get("filing")]  # and a filing PR's, apart from the red ones (TD-1811)
         handed = [e for e in reds if e.get("handed")]  # one the person handed over, green or red, apart too (TD-3162)
-        kinds = ("sync", "lift", "lifts", "sweep", "handed", "filing")
+        kinds = ("sync", "lifts", "sweep", "handed", "filing")
         n = len([e for e in reds if not any(e.get(k) for k in kinds)])
         decided += f", {len(syncs)} sync PR{'' if len(syncs) == 1 else 's'} to land" if syncs else ""
         decided += f", {len(lifts)} lift PR{'' if len(lifts) == 1 else 's'} to take" if lifts else ""
@@ -2792,13 +2793,33 @@ def _classified(r: dict[str, Any]) -> None:
             e["counts"], e["held"], e["why"] = got["counts"], got["held"], got["why"]
 
 
+def _granted(r: dict[str, Any], seat: str | None) -> None:
+    """A moved repo's questions, each with `granted` (§4.4b *A delegate's answer*, TD-3622): whether its ledger's
+    `Delegates:` line grants the director seat (`seat`) its `scope`, as `ao board list --json` says it of a line."""
+    led = r.get("ledger") or {}
+    if not led.get("moved"):
+        return
+    needs = [n for n in led.get("needs") or () if isinstance(n, dict)]
+    needs += [e["need"] for e in led.get("entries") or () if isinstance(e, dict) and isinstance(e.get("need"), dict)]
+    for n in needs:
+        n["granted"] = workorders.granted(led, seat, n.get("scope"))
+
+
+def _seat_name() -> str | None:
+    """The director seat's name as `ao status` lists it; None with no record read (nothing is granted then)."""
+    try:
+        return director_mod.seat_name(call_sync("list") or [])
+    except AgentError:
+        return None
+
+
 def _unserved_lanes(r: dict[str, Any]) -> None:
     """An unserved repo's lanes read empty (§5 *The seams*, TD-1011): no entry of `r`'s reading is
     pickable, design or a live check by its `for_page` — each is `for_page: unserved`, `pickable: no` — so a member
     reading its lane here finds nothing in it, and the first line's *unserved: <the lack>* is its lane note. The
     counts move by `counts`: what a session could take leaves its count for `unserved`, and every other keeps its
     own, so they add up to the open entries (§4.7, TD-3487). The PRs, the board and the doing log are read as in
-    any repo. The gate sweep's lift and sweep orders there are the person's, carried as `person_orders`, each
+    any repo. The gate sweep's lifts and sweep orders there are the person's, carried as `person_orders`, each
     `for_page: unserved` (TD-1854)."""
     led = r.get("ledger") or {}
     kinds = led.get("by_kind")
@@ -2813,7 +2834,7 @@ def _unserved_lanes(r: dict[str, Any]) -> None:
                 kinds["unserved"] = int(kinds.get("unserved") or 0) + 1
         if e.get("for_page") in UNSERVED_KINDS:
             e["for_page"], e["pickable"] = "unserved", "no"
-    # but for the gate sweep's lift and sweep orders, the person's there, never pickable (§4.7, TD-1854)
+    # but for the gate sweep's lifts and sweep orders, the person's there, never pickable (§4.7, TD-1854)
     r["person_orders"] = [{**e, "for_page": "unserved", "pickable": "no"} for e in teamrun.person_pr_orders(r)]
 
 
@@ -2832,25 +2853,10 @@ def _repo_list(e: dict[str, Any]) -> str:
     return "blocked" if ledger_mod.only_timed(e) else ""
 
 
-def _lifts(r: dict[str, Any]) -> dict[str, list[int]]:
-    """Each live check's open lift PRs (§4.7 `ao repo`, §4.9b, TD-1452), by entry id, from the repo reading's
-    open-PR list — the list the work orders read, no new forge call: a PR whose branch is
-    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or one outside the org's left out as the
-    orders leave them out."""
-    out: dict[str, list[int]] = {}
-    for p in (r.get("prs") or {}).get("open") or []:
-        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or workorders.theirs(p):
-            continue
-        if (got := reports.lift_of(p.get("branch"))) and got[2]:  # a live check's gate alone (TD-1854)
-            out.setdefault(got[0], []).append(int(p["number"]))
-    return {k: sorted(v) for k, v in out.items()}
-
-
-def _live_mark(e: dict[str, Any], lifts: list[int] | None = None) -> str:
+def _live_mark(e: dict[str, Any]) -> str:
     """The words before a live check's title (design §4.9b, TD-323, TD-1452): *live check* and the build's
     PRs from its `Kind:` line, so a pick says it is a read and not a build; *not live #n* while the
-    reading says its build is not live — words beside the gate, which alone holds — and *lift #n open*
-    (*lift #a #b open*) while an open PR lifts its gate."""
+    reading says its build is not live — words beside the gate, which alone holds."""
     if e.get("kind") != "live-check":
         return ""
     prs = " ".join(f"#{n}" for n in e.get("built") or [])
@@ -2859,8 +2865,6 @@ def _live_mark(e: dict[str, Any], lifts: list[int] | None = None) -> str:
         if e.get("live") == "yes"
         else f"live check, not live {prs or '(no PR on its Kind: line)'}"
     )
-    if lifts:
-        words += f", lift {' '.join(f'#{n}' for n in lifts)} open"
     return f"{words}: "
 
 
@@ -3011,7 +3015,9 @@ def cmd_repo(args: argparse.Namespace) -> int:
         picked = [r for r in got.values() if here and str(pathlib.Path(r.get("root") or "").resolve()) == here]
         if not picked:
             raise AgentError("this directory is not in a registered repo; name one, or ao repo --all")
+    seat = _seat_name() if any((r.get("ledger") or {}).get("moved") for r in picked) else None
     for r in picked:
+        _granted(r, seat)
         # whether the home serves it, as `--json` carries it (§4.7 `ao repo`, §5 *The seams*, TD-1011)
         r["serve"] = (r.get("seams") or {}).get("serve")
         _classified(r)
@@ -3145,8 +3151,6 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 said = f" · red since {e.get('red_since') or '?'}: {why}"
                 if e.get("lifts"):  # a pass's lifts PR left open (§4.4, TD-3509)
                     said = f" · lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
-                if e.get("lift"):  # a lift PR, at its entry's priority (§4.4, TD-1450, TD-1854)
-                    said = f" · lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
                 if e.get("sweep"):  # the gate sweep's board PR or its record PR (§4.4, TD-1854, TD-2225)
                     word, what = workorders.sweep_words(e)
                     said = f" · {word} since {e.get('sweep_since') or '?'}: {what}"
@@ -3158,14 +3162,12 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 print(f"  {'pickable':<12} {e['id']}  {prio:<6}  {'grinders':<11}  {e.get('title') or ''}{said}")
             # an unserved repo's gate sweep PRs are the person's, never a lane's (§4.7, §5 *The seams*, TD-1854)
             for e in teamrun.person_pr_orders(r):
-                said = f"lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
                 if e.get("lifts"):
                     said = f"lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
-                if e.get("sweep"):
+                else:
                     word, what = workorders.sweep_words(e)
                     said = f"{word} since {e.get('sweep_since') or '?'}: {what}"
                 print(f"  the person's · {e['id']}  {e.get('title') or ''} · {said}")
-            lifts = _lifts(r)
             for kind in ("pickable", "design", "blocked"):
                 ids = [e for e in (r.get("ledger") or {}).get("entries") or [] if _repo_list(e) == kind]
                 # the pick order is the rank (design §4.4 *The Queue*, §4.8 *Choosing in a free-pick lane*,
@@ -3190,7 +3192,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
                     at = f" · up next {e['place']}" if e.get("place") else ""
                     if at and e.get("lane_order_may_differ"):
                         at += " (lane order may differ)"
-                    mark = _live_mark(e, lifts.get(e["id"]))
+                    mark = _live_mark(e)
                     print(f"  {kind:<12} {e['id']}  {prio:<6}  {owner:<11}  {mark}{e['title']}{at}")
             for h in r.get("holds", []):
                 pr = f" → #{h['pr']}" if h.get("pr") else ""
@@ -4357,7 +4359,6 @@ def _pr_wait(args: argparse.Namespace) -> int:
     a `--head` that is no sha) with the why. A call of its own
     connection to the `pr_wait` RPC, which a Ctrl-C ends; the reading's refresh is the wake. A connection
     the home drops under it (a promote's restart) is remade for the time left, as `ao wait`'s is."""
-    from sessionorc import reports
 
     gone = reports.PR_WAIT_EXIT["gone"]
     if args.head and not re.fullmatch(r"[0-9a-fA-F]{7,40}", args.head):
@@ -4450,7 +4451,7 @@ def cmd_progress(args: argparse.Namespace) -> int:
         if args.action == "none":
             return emit(args, s, lambda: print(f"{s['id']}: out of work — {s['out_of_work']['why']}"))
         want = s["restart_wanted"]
-        early = " (early — your controller will put it on the board, not act on it)" if want.get("early") else ""
+        early = " (early — your controller will take it to the person, not act on it)" if want.get("early") else ""
         decided = f"\n  {s['decided']}" if s.get("decided") else ""  # what the record made of it (§4.9a)
         return emit(args, s, lambda: print(f"{s['id']}: restart wanted{early} — {want['why']}{decided}"))
     if not args.ref:
@@ -5099,11 +5100,7 @@ def cmd_board_list(args: argparse.Namespace) -> int:
         for r in (repos or {}).values()
     ):
         return fail(args, f"no registered repo is named {args.repo!r}", 1)
-    try:
-        seat = director_mod.seat_name(call_sync("list") or [])
-    except AgentError:
-        seat = None  # no records read: no line is granted (`granted` false with no director seat, TD-3131)
-    got = workorders.open_lines(repos, args.repo, seat)
+    got = workorders.open_lines(repos, args.repo, _seat_name())
 
     def prose() -> None:
         if not got:
@@ -5136,6 +5133,29 @@ def cmd_board_decide(args: argparse.Namespace) -> int:
     def prose() -> None:
         pr = f" · PR #{got['pr']}" if got.get("pr") else ""
         print(f"decided {got['repo']} {got['key']} ({got['id']}) for {got['person']}: {got['answer']}{pr}")
+        print(f"act record {got['act']}")
+
+    return emit(args, got, prose)
+
+
+def cmd_entry_decide(args: argparse.Namespace) -> int:
+    """`ao decide <repo>#TD-n --answer "<label>" --for person --why "<line>"` (design §4.4b *A delegate's answer*,
+    §4.7, TD-3622): the director seat's answer to a moved repo's question for the person, which the host agent writes
+    on the entry, lands as a press and records; a refusal names why."""
+    try:
+        got = call_sync(
+            "entry_decide",
+            ref=str(args.ref),
+            answer=str(args.answer or ""),
+            why=str(args.why or ""),
+            for_=str(args.for_ or ""),
+        )
+    except AgentError as e:
+        return fail(args, str(e), 1)
+
+    def prose() -> None:
+        pr = f" · PR #{got['pr']}" if got.get("pr") else ""
+        print(f"decided {got['repo']}#{got['id']} for {got['person']}: {got['answer']}{pr}")
         print(f"act record {got['act']}")
 
     return emit(args, got, prose)
@@ -5425,7 +5445,8 @@ def cmd_td_road(args: argparse.Namespace) -> int:
     tid = str(args.entry).strip().upper()
     words = " ".join(str(args.words or "").split())
     got = call_sync("ledger_decide", repo=root, id=tid, road=args.road, words=words)
-    lines = [f"{tid} done: its decided line is on the board" if args.road == "done" else f"{tid} sent back to design"]
+    done = f"{tid} closed" if got.get("moved") else f"{tid} done: its decided line is on the board"
+    lines = [done if args.road == "done" else f"{tid} sent back to design"]
     readers = set(got.get("readers") or ())
     for name in got.get("told") or ():
         lines.append(
@@ -5715,6 +5736,8 @@ def _approved_prose(got: dict[str, Any]) -> None:
     """`ao td add --approved`'s line: where the ask's gap went (TD-1937)."""
     if got.get("board"):
         print(f"{got['ask']} filed in {got['repo']}: an act line on its board, {got['board']} (no question seat)")
+    elif not got.get("to"):  # a moved repo's, with no question seat: nobody is handed it (§4.4b)
+        print(f"{got['ask']} filed in {got['repo']}: {got['filed']}, an entry with a step for you (no question seat)")
     else:
         print(f"{got['ask']} filed in {got['repo']}: {got['filed']} handed to {got.get('to')}, marked handed")
 
@@ -7468,7 +7491,8 @@ def cmd_ui(args: argparse.Namespace) -> int:
 def skill_text() -> str:
     """The `ao` skill (design §4.7, TD-019): front matter + rules, shipped with the package so it can
     be printed anywhere `ao` runs — `ao --skill > .claude/skills/ao/SKILL.md` installs it in a repo."""
-    return resources.files("shiftlead").joinpath("skill.md").read_text(encoding="utf-8")
+    # the skill belongs to no repo until it is asked for, so its passages say both roads (§4.4b)
+    return person_words.fill(resources.files("shiftlead").joinpath("skill.md").read_text(encoding="utf-8"), None)
 
 
 def team_skill_text() -> str:
@@ -8331,6 +8355,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--priority")
     p.add_argument("--id", help="the session to report for (default: your own, from SHIFTLEAD_SESSION)")
     p.set_defaults(fn=cmd_finding)
+
+    p = add("decide", help="the director's: answer a moved repo's question for the person where its ledger grants it")
+    p.add_argument("ref", metavar="<repo>#TD-n", help="the entry whose question it is")
+    p.add_argument("--answer", required=True, help="one of the entry's own answers, word for word")
+    p.add_argument(
+        "--for", dest="for_", required=True, choices=["person"], help="person, for whom the director answers"
+    )
+    p.add_argument("--why", required=True, help="the preference or decision that covers the answer, on the act record")
+    p.set_defaults(fn=cmd_entry_decide)
 
     p = add("board", help="a board line by its id (design §4.4 *A board line's id*, §4.7)")
     bsub = p.add_subparsers(dest="action", required=True)

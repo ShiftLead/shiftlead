@@ -115,8 +115,8 @@ def test_a_pull_request_whose_files_are_unread_at_its_head_decides_nothing(over)
 @pytest.mark.parametrize(
     "other",
     [
-        {"number": 9, "branch": "lift/TD-2051/until-2026-11-23", "filing": None, "filing_head": None},
-        {"number": 9, "branch": "lift/TD-2051/live", "filing": None, "filing_head": None},
+        {"number": 9, "branch": "lifts/2026-11-23T0607Z", "filing": None, "filing_head": None},
+        {"number": 9, "branch": "sweep/2026-11-23", "filing": None, "filing_head": None},
         {"number": 9, "branch": "td2051-sync", "sync": True, "filing": None, "filing_head": None},
     ],
 )

@@ -190,7 +190,7 @@ class IdsMixin:
         """A caller in words (`mail.presser_words`), read from the one graph now: the road's *closed by …*."""
         return mail.presser_words(by, self._graph())
 
-    async def _tell_holders(self, tid: str, tell: str) -> tuple[list[str], list[str], list[str]]:
+    async def _tell_holders(self, tid: str, tell: str, repo: str = "") -> tuple[list[str], list[str], list[str]]:
         """The tell, `_ledger_road`'s first step (design §4.4 *The tell*, TD-905, TD-1297): a `note` from the
         person, `about` the id, to each **unattended** live holder of a declared lease (`_lease_holders`),
         saying the entry `<tell>` (the road's words) and asking it to drop the entry with them as its
@@ -201,13 +201,15 @@ class IdsMixin:
         graph = self._graph()
         holders: list[str] = []
         prs: set[int] = set()
-        for addr in self._lease_holders(tid):
+        for addr in self._lease_holders(tid, repo):
             r = graph.get(addr)
             if r is None or not r.unattended:
                 continue  # an interactive holder is the person's own, and is told nothing
             holders.append(addr)
+            want, theirs = mail.claim_key(tid, repo), self._claim_repo(r)
             for p in r.progress:
-                if p.ref == tid and p.status == "claimed" and p.source == "declared" and (p.pr or p.review_pr):
+                mine = mail.same_claim(want, p.ref, theirs)
+                if mine and p.status == "claimed" and p.source == "declared" and (p.pr or p.review_pr):
                     prs.add(int(p.pr or p.review_pr))
         seats: dict[str, int] = {}
         for addr, r in graph.items():

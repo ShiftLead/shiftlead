@@ -94,6 +94,10 @@ def _pr(r: Mapping[str, Any]) -> str:
     return f"#{n}" if n else ""
 
 
+# a wait phrase that names a day: an `until` gate's, or a put-off question's (§4.4 *Waiting*, §4.4b *Not yet*)
+WAIT_DATED = re.compile(r"^(waits until|asks you again) ")
+
+
 def _line(text: str, href: str = "", title: str = "") -> dict[str, str]:
     return {"text": text, "href": href, "title": title}
 
@@ -155,13 +159,13 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:
         return {**out, "css": "review", "word": "In review", "lines": lines, "read": str(held.get("qid") or "")}
     if group == "waiting" and (w := c.get("wait")):
         column, phrase = str(w.get("column") or ""), str(w.get("phrase") or "")
-        dated = phrase.startswith("waits until ")
+        dated = WAIT_DATED.match(phrase)
         would = " · ".join(f"would be {x['n']} in {x['repo']}" for x in c.get("would_be") or ())
         return {
             **out,
             "css": "waiting",
             "word": column if dated else column[:1].upper() + column[1:],
-            "lines": [_line("waits until then" if dated else phrase)],
+            "lines": [_line(f"{dated[1]} then" if dated else phrase)],
             "title": would,
         }
     if group == "in_progress":
@@ -238,7 +242,7 @@ def rest_waits(c: Mapping[str, Any]) -> str:
         return ""
     phrase = str(c["wait"].get("phrase") or "")
     who = "It" if len(_open(c)) <= 1 else "The rest"
-    return f"{who} {phrase}" if phrase.startswith("waits") else f"{who} is {phrase}"
+    return f"{who} {phrase}" if phrase.startswith(("waits", "asks")) else f"{who} is {phrase}"
 
 
 def notices(c: Mapping[str, Any]) -> list[str]:
@@ -248,6 +252,8 @@ def notices(c: Mapping[str, Any]) -> list[str]:
         out.append("The move has not landed yet, retrying")
     elif c.get("pending"):
         out.append("Moved, lands within a minute")
+    for r in c.get("start_refused") or ():
+        out.append(f"Start refused: {r['qid']} — {r['why']}")
     for f in c.get("passed_over") or ():
         out.append(f"Passed over by {f['name']}{': ' + str(f['why']) if f.get('why') else ''}")
     h = c.get("stalled_holder")
@@ -291,7 +297,7 @@ def held_up(c: Mapping[str, Any]) -> str:
     wait = c.get("wait") if c.get("group") == "waiting" else None
     if wait:
         column, phrase = str(wait.get("column") or ""), str(wait.get("phrase") or "")
-        if phrase.startswith("waits until "):
+        if WAIT_DATED.match(phrase):
             others.append(f"a date, {column}")
         else:
             others.append({"event": "an event", "settling": "a settling time"}.get(column.lower(), "a blocked entry"))

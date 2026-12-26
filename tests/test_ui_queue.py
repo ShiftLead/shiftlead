@@ -552,7 +552,9 @@ def test_the_page_draws_the_question_on_its_card_and_the_inbox_does_not(tmp_path
     assert "mentioned in" not in html and ">mentioned in 1 item<" in c.get("/card/s%23TD-30").text
     assert '<span class="qbword">You</span>' in card20 and "decisions for you" not in card20  # the block says it
     css = c.get("/static/app.css").text
-    assert ".qmail details.more:not(.qdots) { display: none; }" in css  # no Snooze on the Queue; its ⋯ drawn
+    assert (
+        ".qmail details.more:not(.qdots):not([data-notyet]) { display: none; }" in css
+    )  # no Snooze on the Queue; its ⋯ drawn
     inbox = c.get("/inbox").text
     rows = inbox[inbox.index('id="rows-needs"') : inbox.index('id="sec-fyi"')]
     assert "which one?" not in rows and "TD-20 is the parent" not in rows

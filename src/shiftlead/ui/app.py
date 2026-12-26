@@ -33,6 +33,7 @@ from markupsafe import Markup
 
 from sessionorc import (
     adapters,
+    board_moved,
     briefs,
     gitinfo,
     hosts,
@@ -40,6 +41,7 @@ from sessionorc import (
     mail,
     naming,
     paths,
+    person_words,
     reports,
     roomwait,
     teamstore,
@@ -83,6 +85,7 @@ from shiftlead.cli import stop_time as clistop
 
 from . import cardfind, cardpage, entries_review, phone, repo_board, timing, uiconf
 from . import cards as cards_mod
+from . import find as find_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
 from . import ops as opsmod
@@ -171,9 +174,9 @@ from .cards import (  # re-exported: routes, templates and tests read these from
 from .common import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     _CLOCK_CLASSES,  # noqa: F401
     _CLOCKED_TAG,  # noqa: F401
+    _DATED_STATE,  # noqa: F401
     _DICT_NAMES,  # noqa: F401
     _MONTHS,  # noqa: F401
-    _WAITS_UNTIL,  # noqa: F401
     CLOCK_WORDS,  # noqa: F401
     GO_SHOWN,  # noqa: F401
     GRANT_NOTES,  # noqa: F401
@@ -269,6 +272,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     paths_ctx,  # noqa: F401
     promote_reading,  # noqa: F401
     read_answer,  # noqa: F401
+    repo_menu,  # noqa: F401
     repos_of,  # noqa: F401
     restart_note,  # noqa: F401
     role_icons,  # noqa: F401
@@ -326,6 +330,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     LOOK_KINDS,  # noqa: F401
     MAIL_LIKE,  # noqa: F401
     NEEDS_YOU_ROWS,  # noqa: F401
+    NOT_YET_ANSWERS,  # noqa: F401
     ORG_BILLING,  # noqa: F401
     OWING_CLOSES,  # noqa: F401
     OWING_KINDS,  # noqa: F401
@@ -361,6 +366,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _board_split,  # noqa: F401
     _civil,  # noqa: F401
     _decided,  # noqa: F401
+    _director_says,  # noqa: F401
     _early_names,  # noqa: F401
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
@@ -378,6 +384,8 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _ledger_stamp,  # noqa: F401
     _live_named,  # noqa: F401
     _login_named,  # noqa: F401
+    _moved_checkout,  # noqa: F401
+    _moved_fields,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
     _order_teams,  # noqa: F401
@@ -412,6 +420,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _subject_of,  # noqa: F401
     _team_wound,  # noqa: F401
     _trail_rows,  # noqa: F401
+    _uncounted,  # noqa: F401
     _waiting_names,  # noqa: F401
     _with_subject,  # noqa: F401
     _words_of,  # noqa: F401
@@ -778,6 +787,11 @@ def road_refusal(org: orgmod.Org, root: str, road: str, host: str) -> str:
         t for t in org.teams.values() if (p := org.checkout(t.repo, host)) and Path(p).expanduser().resolve() == want
     ]
     if not serving:
+        # a moved repo's **Done…** writes the entry itself: no session reads a line (§4.4b). A checkout that cannot
+        # be read is not known to have moved, so its press is refused as an old one's
+        with contextlib.suppress(board_mod.Refused):
+            if road == "done" and board_moved.moved_tree(root):
+                return ""
         return f"no team services {want.name}: nobody would read the line"
     if road not in ("design", "session"):
         return ""
@@ -1006,12 +1020,20 @@ PERSON_TERMINAL_SEND = "person: send {terminal: {copy_on_select: true|false}} or
 RESUME_CARRIES = ("name", "dir", "adapter", "profile", "repo", "role", "team", "project", "lane", "controllers")
 # The first prompt **Reopen and push** writes (§4.5a *Inbox row: state*, TD-081). Fixed text, in
 # the source: it is the page's sentence, never anything a session said (§4.2), and what comes of it
-# returns as an outcome (§4.10 *Outcomes*).
+# returns as an outcome (§4.10 *Outcomes*). `{nothingowed}` is filled for the record's repo (§4.4b, TD-3623).
 REOPEN_AND_PUSH = (
     "Push your branch and open or update its PR, then report the outcome with "
     '`ao msg person --outcome done|blocked|dropped "<one line>" --for <the question this answers>` '
-    "— or, if nothing is owed, say so on docs/user_attention.md."
+    "— or, if nothing is owed, {nothingowed}."
 )
+
+
+def reopen_prompt(rec: dict[str, Any]) -> str:
+    """`REOPEN_AND_PUSH` in the words of the record's repo, both roads where it cannot be read here: another host's
+    record, or a checkout that does not read (design §4.4b *What a session is told follows its repo*)."""
+    root = rec.get("repo") or rec.get("dir")
+    here = str(rec.get("host") or "") in ("", host_name())
+    return person_words.fill(REOPEN_AND_PUSH, ledger_mod.checkout_moved(root) if here and root else None)
 
 
 def resume_create(rec: dict[str, Any], *, prompt: str = "") -> dict[str, Any]:
@@ -1678,6 +1700,8 @@ HAND_UNCHECKED = "could not check whether this was handed: {words}"
 _NO_LINE_HEAD, _, _NO_LINE_TAIL = workorders.NO_LINE.partition("{ref}")
 CLOSED_LINE = f"^{re.escape(_NO_LINE_HEAD)}.*{re.escape(_NO_LINE_TAIL)}| was closed .*{re.escape(board_mod.MOVED)}"
 templates.env.globals["closed_line"] = CLOSED_LINE
+templates.env.globals["find_script_url"] = find_mod.script_url  # every settings page's find box (§4.5a, TD-4127)
+templates.env.globals["find_info"] = find_mod.INFO
 
 
 def _no_line(words: str) -> bool:
@@ -2798,7 +2822,9 @@ class Readings:
         `board_choices()`, read once by a route that passes it (§4.5 *Page loads*, TD-879)."""
         rows, note = await self.board_all()
         h = board_horizon(rows, uiconf.board_show())
-        h["line"] = board_line(h) if rows or (not note and (board_choices() if choices is None else choices)) else None
+        boards = not rows and not note and (board_choices() if choices is None else choices)
+        # a moved repo may carry none, and is in the choices for **Make it an entry** alone (§4.4b)
+        h["line"] = board_line(h) if rows or any(Path(c["board"]).exists() for c in boards or ()) else None
         return h, note
 
     @timing.timed("inbox")
@@ -2975,15 +3001,23 @@ class Readings:
         records = {o.get("id"): o for o in fleet}
         # §4.5a *Inbox row: FYI* → **Put on the board** (TD-140): the form's board is the sender's
         # repo's, when this host knows that repo and it carries one; else the person picks
-        boards_of = {c["root"]: c["board"] for c in (board_choices() if choices is None else choices)}
+        offered = board_choices() if choices is None else choices
+        boards_of = {c["root"]: c["board"] for c in offered}
+        moved_boards = {c["board"] for c in offered if c.get("moved")}
+        all_moved = bool(offered) and len(moved_boards) == len(offered)
 
         def board_of(sid: Any) -> str:
             repo = str((records.get(sid) or {}).get("repo") or "")
             return boards_of.get(str(Path(repo).expanduser().resolve()), "") if repo else ""
 
+        def board_default(row: dict[str, Any], sid: Any) -> None:
+            row["board_default"] = board_of(sid)
+            # **Make it an entry** (§4.4b): the row's repo has moved, or every repo the form could pick has
+            row["board_moved"] = row["board_default"] in moved_boards if row["board_default"] else all_moved
+
         for t in got.get("trail") or ():
             if isinstance(t, dict):
-                t["board_default"] = board_of(t.get("sid"))
+                board_default(t, t.get("sid"))
         at = datetime.now(UTC)
         here = host_name()
         handed_by = {str(h.get("id")): h for h in got.get("handed") or () if isinstance(h, dict) and h.get("id")}
@@ -2997,7 +3031,7 @@ class Readings:
             # but on a handed entry's thread, where it fills a seat on call as an ask does (TD-218)
             rw = (records.get(e["from"]) or {}).get("read_when") or {}
             e["reply_when"] = str((e.get("on_handed") and rw.get("refill")) or rw.get("note") or "")
-            e["board_default"] = board_of(e["from"])
+            board_default(e, e["from"])
             # §4.5a **Inbox row: a look** (§4.10 *A look*, TD-292 slice 3): its screenshots, served
             # from the sender's record's repo — read off the loop, as each is a git read once a minute
             # (TD-300: from the sender's own host where that is not this one, through the home)
@@ -3777,6 +3811,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += stuck_rows(None if agent_down else (info or {}).get("stuck"), records=sessions)
         h.needs_cache["rows"] = []  # the host agent down, or nothing waiting: no *asked you* line (TD-354)
         if entries or handed or vs or boards or promos:
+            # a recommendation drawn under a ledger row is no FYI of its own, as on the Inbox (TD-3622)
+            recommended: Collection[str] = ()
+            if any(e.get("shows") == "recommend" for e in entries):
+                recommended = (await h.ledger_view(sessions, entries, handed)).get("recommended") or ()
             secs = inbox_sections(
                 entries,
                 states=state_rows(
@@ -3791,6 +3829,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 handed=handed_rows(handed, {s.get("id"): s for s in sessions}, datetime.now(UTC)),
                 cards=await h.queue_cards(),
                 roots=await h.repo_roots(),
+                recommended=recommended,
             )
             # the rollup's *in the Inbox* is the Inbox tab's number (TD-932); *m overdue* still counts both homes
             tabs = tab_counts(secs)
@@ -4092,8 +4131,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             fy_rows = {
                 str(x.get("id") or ""): {**x, **design_link(x, fy_index)}
                 for x in ledger_rows(fy)
-                if str(x.get("id") or "") not in fy_covered
+                if not x.get("unnumbered") and str(x.get("id") or "") not in fy_covered
             }
+            # entries with no number yet have no id and no card, so the board takes their rows as they are
+            repo_board.add_loose(bd["foryou"], [x for x in ledger_rows(fy) if x.get("unnumbered")])
             fy_ids = {str(x["id"]) for g in bd["foryou"]["groups"] for x in g["rows"]} | {
                 str(x["id"]) for x in bd["foryou"]["claimed"]
             }
@@ -4167,7 +4208,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "seams": missing_seams(r),
             "size_line": size_line(sized),
             "host": host_name(),
-            "active": "",
+            "active": "Repos",
             "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
         }
         # only what is shown (§4.5 *Page loads*, TD-882): the counts read the lists whole first
@@ -5599,7 +5640,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # read at the home whatever host the session lands on; a listing that fails refuses the start by name
         # — and the record keeps the parts beside the joined text, so the *told at start* row heads each by its
         # source (§4.5a, TD-1017)
-        package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
+        try:  # the repo's own words on how a question is written (§4.4b), read as its config was, a node's too
+            moved = await asyncio.to_thread(repoconfig.moved_repo, cfg)
+        except OSError:
+            moved = None  # unreadable: both roads
+        package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), moved=moved)
         try:
             told, told_parts = await asyncio.to_thread(
                 lambda: layers.told(package, "entry.md", root, layers.roots_of(org_here()[0], host_name()))
@@ -5683,7 +5728,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         starts **beside** it (§4.5 screen 12 *Beside another holder*, TD-1984): its name, worktree and branch the
         first of `with-td-<n>`, `with-td-<n>-2` … `-9` that `entry_name_why` finds free (else the form, with the
         first's reason), no `lane`, and the prompt's holder sentence (`repoconfig.WORK_HELD`) naming the holder;
-        `why_key` is the entry's — *yours*, *decision*, else *card* — and the prompt reads *from the Queue*.
+        `why_key` is the entry's — *yours*, *step*, *decision*, else *card* — and the prompt reads *from the Queue*.
         Either way the prompt names the card's ids, waits on me — its Decide and Do items (`waits_on_me`) — and
         the rest (`card_entries`); an entry on no card is the one it names.
 
@@ -5857,12 +5902,16 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             type_ = type_ if type_ in orgmod.ENTRY_TYPES else orgmod.ENTRY_TYPES[0]
             if kept is not None:  # an archived entry: neither the person's nor held by their decision
                 why_key = "card"
-            elif ledger_mod.is_person_owner(entry.get("owner")):
-                why_key = "yours"
-            elif ledger_mod.decided_by(entry, ledger_mod.PERSON_OWNER) or not card_id:
-                why_key = "decision"
             else:
-                why_key = "card"
+                mine_kind = ledger_mod.item_kind(entry)  # an old repo's gate, a moved one's record (§4.4b)
+                if ledger_mod.is_person_owner(entry.get("owner")) and not (entry.get("moved") and mine_kind):
+                    why_key = "yours"
+                elif mine_kind == "owner":
+                    why_key = "step"
+                elif mine_kind == "decision" or not card_id:
+                    why_key = "decision"
+                else:
+                    why_key = "card"
             org, _notes = await asyncio.to_thread(org_here)
             # a switched team services its setting's repo with no file defining it (§4.9d, TD-2584): after the
             # cut-over the press starts on it, `plain` and with no controller where no definition names it
@@ -6006,7 +6055,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return JSONResponse({"ok": False, "form": resume_form_url(rec, why), "why": why})
         # *Reopen and push* is the same press with a first prompt **the page wrote** — fixed text
         # in the source, never anything a session said (§4.2, TD-071 item 8).
-        prompt = REOPEN_AND_PUSH if body.get("push") else ""
+        prompt = await asyncio.to_thread(reopen_prompt, rec) if body.get("push") else ""
         try:
             new = await call("create", **resume_create(rec, prompt=prompt), **_press_args(body))
         except HTTPException as e:
@@ -6809,6 +6858,7 @@ async def inbox_reading(
             cards=index,
             roots=roots,
             entries_open=lf.get("entries"),
+            recommended=lf.get("recommended") or (),
             archived_week=inbox.get("archived_week") or 0,
         )
     # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there (§4.5 screen 6
@@ -7399,6 +7449,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 "build_chip": None if agent_down else await chip_build(call),
             },
         )
+
+    @app.get("/find-settings.js")
+    async def find_settings_js():
+        """The settings pages' find catalogue (§4.5a *Settings area: find*, TD-4127): fixed text in the source."""
+        return Response(find_mod.script(), media_type="text/javascript")
 
     @app.get("/tools", response_class=HTMLResponse)
     async def tools_page(request: Request):
@@ -8540,6 +8595,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 cards=cards,
                 roots=roots,
                 entries_open=lf.get("entries"),
+                recommended=lf.get("recommended") or (),
                 archived_week=got.get("archived_week") or 0,
             )
             # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there
@@ -8913,6 +8969,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     cards=cards,
                     roots=roots,
                     entries_open=opened,
+                    recommended=lf.get("recommended") or (),
                     archived_week=got.get("archived_week") or 0,
                 )
             return poll_body(got, sections, hz, lf, board_note, has_director, build, origin, gz)
@@ -9231,6 +9288,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if body.get("go"):
                 more["go"] = True
+            elif body.get("until"):
+                # **Not yet** with a day of the person's picking (§4.4b): the home refuses a day not after today
+                more["until"], more["words"] = str(body["until"]).strip(), str(body.get("words") or "").strip()
             elif body.get("answer") is not None:
                 try:
                     more["answer"] = int(body["answer"])

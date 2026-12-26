@@ -148,6 +148,7 @@ from sessionorc.models import (
     RECENT_PROMPTS,
     SORTER_MARK,
     SYSTEM,
+    WRAPUP_PROMPT,
     Pending,
     ProgressEntry,
     Session,
@@ -1202,15 +1203,18 @@ class TickMixin:
                 for m, out in (("stuck", stuck_new), ("open", open_new)):
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and k not in closed})
                 continue
+            if not stuck_mod.ledger_read(reading):  # an answered entry's order is the ledger's: kept as stored
+                for m, out in (("stuck", stuck_new), ("open", open_new)):
+                    out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and "#" in k})
             if roster is not None and name not in roster:
                 continue
             teams = self._host_rec.get("teams") or {}
             peers = {a: r for a, r in graph.items() if r.repo == root}
             asked = stuck_mod.asked_refs(self.person_inbox, str(reading.get("root") or root), roots, now)
-            for o in stuck_mod.orders(reading):
-                key = o["id"]
-                held = stuck_mod.holders(key, peers, now)
-                held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], key))), default=None)
+            for o in stuck_mod.orders(reading, name):
+                key, ref = o["id"], o.get("ref") or o["id"]
+                held = stuck_mod.holders(ref, peers, now)
+                held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
                 muted = stuck_mod.asked_about(o, asked)
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
@@ -1305,7 +1309,8 @@ class TickMixin:
         the record's holder, or the seat's one running job session, read as an actor; else the job's own reason —
         `{state: job, why}` with `repo` for *no team started* and `words` for *cannot run* — read as a team's is,
         naming no actor."""
-        w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX))
+        # a line's by its eight hex digits, an answered entry's by its `TD-n` (§4.4b)
+        w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX).rpartition("#")[2])
         if not isinstance(w, Mapping) or w.get("why") in (None, "person"):
             return None
         why = str(w["why"])
@@ -1537,7 +1542,10 @@ class TickMixin:
                     continue
                 log.info("%s reached its run_until (%s); asking it to wrap up", s.id, s.run_until)
                 try:
-                    await self._submit(s.id, adapters.get(s.adapter), s.wrapup_prompt)
+                    text = s.wrapup_prompt
+                    if text == WRAPUP_PROMPT:
+                        text = await asyncio.to_thread(self._wrapup_for, s)  # in the words of its repo (§4.4b)
+                    await self._submit(s.id, adapters.get(s.adapter), text)
                 except Exception:  # noqa: BLE001 — a pane that will not take a prompt is killed below
                     log.warning("%s would not take the wrap-up prompt; it will be stopped anyway", s.id)
                 s.wrapup_sent_at = now_iso()
@@ -3072,6 +3080,7 @@ class TickMixin:
             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
         followed = self._lift_closed(root)
         lifts = await self._lift_sweep_args(root, again)
+        reserve = self._numbers_reserve(root)  # the ids of a moved repo's build entries (§4.4b, TD-3600)
         got, why = await asyncio.to_thread(
             lambda r=root, o=others, h=host: gatesweep_mod.sweep(
                 r,
@@ -3080,6 +3089,7 @@ class TickMixin:
                 today_local=date.today(),  # noqa: DTZ011 — a board's date is the person's
                 by=by,
                 host=h,
+                reserve=reserve,
                 **lifts,
             )
         )
@@ -5649,9 +5659,10 @@ class TickMixin:
                     q = next((x for x in self.person_inbox if x.id == e.joins), None)
                     gone = q is None or not q.open
                 else:
-                    gone = (p := director_work.parse(e.joins)) is not None and director_work.ref_open(
-                        p, self._repos, sent
-                    ) is False
+                    p = director_work.parse(e.joins)
+                    entry = p is not None and p.kind == "entry"
+                    read = director_work.question_open if entry else director_work.ref_open
+                    gone = p is not None and read(p, self._repos, sent) is False
                 if gone:
                     closing.append((e.id, "question_closed"))
         for mid, reason in closing:
@@ -6425,6 +6436,9 @@ class TickMixin:
                 # and the lifts PRs' entries are the sweep's and the lifts pass's (§4.4, TD-3632)
                 if (lf := (self._repos.get(r) or {}).get("lifts")) is not None:
                     v.setdefault("lifts", lf)
+                # and the numbers PR's entry is the numbers pass's (§4.4b, TD-3600)
+                if (nm := (self._repos.get(r) or {}).get("numbers")) is not None:
+                    v.setdefault("numbers", nm)
                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:
@@ -6490,11 +6504,11 @@ class TickMixin:
                     if isinstance(e, dict) and (e.get("taken") or {}).get("by") in ("stage", "pr")
                 }
             ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
-            for o, ref, _at in self._live_claims():
+            for o, ref, _at in self._live_claims(repo=str(reading.get("name") or name)):
                 if ref in ids:
                     taken.setdefault(ref, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
             taken.update(answer)
-        reading["ledger"] = ledger_mod.mark_taken(led, taken)
+        reading["ledger"] = ledger_mod.mark_taken(led, taken, self._claims_refused.get(name))
 
     def _switched_repos(self) -> set[str]:
         """The repos some switched team names (§4.4 *What the stage passes tell it*): the stage pass's last reading of
@@ -6688,7 +6702,7 @@ class TickMixin:
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
                     }
-                    person = [o for o in got if o.get("lift") or o.get("lifts") or o.get("sweep")]
+                    person = [o for o in got if o.get("lifts") or o.get("sweep")]
                     told = {n: v for n, v in told_was.items() if n not in gates}
                     told |= {n: v for n, v in got_told.items() if n in gates}
                     notes = [(sid, p) for sid, p in got_notes if str(p["number"]) in gates]

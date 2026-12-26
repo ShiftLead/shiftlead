@@ -76,6 +76,13 @@ def stage_teams(
     return out
 
 
+def _ledger_failed(reading: Mapping[str, Any]) -> bool:
+    """Whether the reading's last read of the ledger failed: an answer job read as *object gone* over a ledger nobody
+    read would be closed, so the last reading stands (§4.4b)."""
+    led = reading.get("ledger")
+    return isinstance(led, Mapping) and "error" in led
+
+
 def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
     """What the built-in seats' jobs read of a repo reading (§4.9c *Two of the five are not seats today*): its work
     orders (the board's open decided lines), its pull request orders and its boards, as copies for the pass's thread,
@@ -90,24 +97,32 @@ def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
     pos = reading.get("pr_orders", {})  # a repo never red has no key
     if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, pos, bds, prs)):
         return {}
+    if _ledger_failed(reading):  # a moved repo's answered entries are read from it (§4.4b)
+        return {}
 
     def orders(got: Mapping[str, Any]) -> list[dict[str, Any]]:
         return [copy.deepcopy(dict(o)) for o in got.get("orders") or () if isinstance(o, Mapping) and o.get("id")]
 
-    return {"orders": orders(wos), "pr_orders": orders(pos), "boards": copy.deepcopy(bds)}
+    return {
+        "orders": [*orders(wos), *copy.deepcopy(workorders.answer_orders(reading))],
+        "pr_orders": orders(pos),
+        "boards": copy.deepcopy(bds),
+    }
 
 
 def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
     """The open decided lines' work orders of a repo reading, as copies, for rule 13's reading of a repo no team names
     (§4.9e *Rule 13*, TD-2539): from its work orders alone, since that reading closes nothing and needs neither its pull
-    requests nor their orders (`job_readings` refuses a repo whose either fails). None for an unserved repo (§5 *The
-    seams*), whose lanes read no order, and for work orders or boards missing or failed: the last reading stands."""
+    requests nor their orders (`job_readings` refuses a repo whose either fails). A moved repo's answered entries are
+    among them (`workorders.answer_orders`). None for an unserved repo (§5 *The seams*), whose lanes read no order,
+    and for work orders, boards or a ledger missing or failed: the last reading stands."""
     if seams.unserved(reading):
         return None
     wos, bds = reading.get("work_orders"), reading.get("boards")
-    if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, bds)):
+    if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, bds)) or _ledger_failed(reading):
         return None
-    return [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
+    lines = [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
+    return [*lines, *copy.deepcopy(workorders.answer_orders(reading))]
 
 
 def pr_readings(reading: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -519,6 +534,8 @@ class StageMixin:
         named = set((self._stage_teams or {}).values())
         for name in [n for n in self._taken if n not in named]:  # type: ignore[attr-defined]
             del self._taken[name]  # type: ignore[attr-defined]
+        for name in [n for n in self._claims_refused if n not in named]:  # type: ignore[attr-defined]
+            del self._claims_refused[name]  # type: ignore[attr-defined]
         for root, reading in list(self._repos.items()):  # type: ignore[attr-defined]
             entries = (reading.get("ledger") or {}).get("entries") or []
             if PurePath(root).name not in named and any(isinstance(e, dict) and e.get("taken") for e in entries):
@@ -682,6 +699,9 @@ class StageMixin:
         repo = name or PurePath(root).name
         if isinstance(taken, Mapping):
             self._taken[repo] = {str(k): dict(v) for k, v in taken.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
+        refused = getattr(got, "start_refused", None)
+        if isinstance(refused, Mapping):
+            self._claims_refused[repo] = {str(k): str(v) for k, v in refused.items()}  # type: ignore[attr-defined]
         for r in [r for r in list(self._repos) if PurePath(r).name == repo]:  # type: ignore[attr-defined]
             await self._retake(r)  # type: ignore[attr-defined]
         self._room_taken(root, got, repo, args)

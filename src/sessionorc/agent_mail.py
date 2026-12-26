@@ -27,6 +27,7 @@ from sessionorc import (
     ledgerboard,
     mail,
     paths,
+    person_words,
     seat_send,
     unanswered,
     workorders,
@@ -730,7 +731,8 @@ class MailMixin:
 
     def _recommend_joins(self, first: str, reply_to: str | None) -> str:
         """A `recommend`'s question (§4.9b *a recommendation*): `--reply-to` a seat's open `ask` or `steer` in the
-        person inbox, else its first `--about` an open `decide` line in the boards reading; refused otherwise."""
+        person inbox, else its first `--about` an open `decide` line in the boards reading, or a moved repo's entry
+        whose `decision` is the person's to answer (§4.4b *A delegate's answer*, TD-3622); refused otherwise."""
         if reply_to:
             q = next((e for e in self.person_inbox if e.id == reply_to), None)
             if q is None or q.from_ == PERSON or q.kind not in ("ask", "steer") or not q.open:
@@ -741,9 +743,12 @@ class MailMixin:
             for line in workorders.open_lines(self._repos):
                 if line["key"] == first and line.get("kind") == "decide":
                     return first
+        if p is not None and p.kind == "entry" and director_work.question_open(p, self._repos) is True:
+            return first
         raise RpcError(
-            f"no open question: a recommend joins a seat's open question to the person (--reply-to <id>) or an "
-            f"open decide line (its first --about board:<key>), not {first} (design §4.9b)"
+            f"no open question: a recommend joins a seat's open question to the person (--reply-to <id>), an open "
+            f"decide line (its first --about board:<key>), or an entry's open question of yours in a moved repo "
+            f"(--about <repo>#TD-n), not {first} (design §4.9b)"
         )
 
     async def _refs_live(self, refs: list[str], parsed: list[director_work.Ref]) -> None:
@@ -3055,6 +3060,19 @@ class MailMixin:
                 open=e.id,
             )
 
+    def _repo_moved(self, s: Session | None) -> tuple[bool | None, bool | None]:
+        """(moved, keeps a board) of the repo of the session spoken to (§4.4b *What a session is told follows its
+        repo*): its `repo`, else its `dir`, as this host's disk holds it. (None, None) where the home cannot read
+        it: no session, one of another host, or a checkout that does not read."""
+        root = (s.repo or s.dir) if s is not None and (s.host or self.host) == self.host else None
+        if not root:
+            return None, None
+        moved = ledger_mod.checkout_moved(root)
+        return moved, None if moved is None else workorders.board_path(root)[0] != "absent"
+
+    def _wrapup_for(self, s: Session) -> str:
+        return person_words.wrapup(self._repo_moved(s)[0])
+
     def _check_person_depth(self, sender: str, *, question: bool) -> None:
         """The person inbox's depths (design §4.10 *The numbers*): it fills exactly when the person
         has been away, so the refusal is a redirect to the channel with a `Due:` date.
@@ -3078,9 +3096,10 @@ class MailMixin:
         elif per is not None and sum(1 for e in counted if e.from_ == sender) >= per:
             full = f"{mail.PERSON_FULL_LEAD} {per} {what} from {sender}"
         if full:
+            moved, board = self._repo_moved(self.sessions.get(sender))
             raise RpcError(
-                f"{full}: the person is away — write the line on user_attention.md with a Due: date, "
-                f"the channel that reaches an absent person (design §4.10)"
+                f"{full}: the person is away — {person_words.full_inbox(moved, question=question, board=board)} "
+                "(design §4.10)"
             )
 
     def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:
@@ -3581,6 +3600,15 @@ class MailMixin:
                         boards[e.id] = name if root else ""
                     if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
                         live.add(e.id)
+                # the repo whose claims an orphaned question's answer reaches, as the press reads it (TD-4130): only
+                # where the stamp's path alone would name another
+                names = queue_mod.repo_roots(self._repos)
+                claims: dict[str, str] = {}
+                for e in held:
+                    if isinstance(e.orphaned, dict) and e.open:
+                        repo = boards.get(e.id) or mail.claim_repo(e.orphaned, names)
+                        if repo != mail.claim_repo(e.orphaned):
+                            claims[e.id] = repo
                 review = settings_mod.director(settings_mod.load())["review"]
                 box = {
                     "id": PERSON,
@@ -3611,9 +3639,10 @@ class MailMixin:
                                         **(e.orphaned or {}),
                                         **({"board": boards[e.id]} if e.id in boards else {}),
                                         **({"live_check": True} if e.id in live else {}),
+                                        **({"claim_repo": claims[e.id]} if e.id in claims else {}),
                                     }
                                 }
-                                if e.id in boards or e.id in live
+                                if e.id in boards or e.id in live or e.id in claims
                                 else {}
                             ),
                         }
