@@ -9504,7 +9504,7 @@
       const active = document.activeElement, old = $("#qreviewsec", root), kept = [];
       let stale = false;
       let next = $("#qreviewsec", holder);
-      if (old && !clear) {
+      if (old) {
         $$(".qrvgroup", old).forEach((g) => {
           let after = "";
           [...g.querySelector(".qrvcards").children].forEach((n) => {
@@ -9513,6 +9513,7 @@
             // one the reading no longer holds and that could not be sent has nothing left to say it on: said once
             if (!there && !n.dataset.done && !sending(n) && n.querySelector(".qhold")) AO.reviewForget(key, true);
             else if (n.dataset.done) {
+              if (clear) return;  // **Refresh**, or the page left: a done part's line goes
               // a read that began before the part was done may still hold its card: the line stands over it
               const older = !!there && nth <= Number(n.dataset.reads);
               if (older) stale = true;
@@ -9561,6 +9562,15 @@
           const html = await res.text();
           tag = res.headers.get("ETag") || "";
           merge(html, how.clear, nth);
+        } else if (res.status !== 304) {
+          tag = "";  // the next good reading is drawn, and takes the line below with it
+          // a home that did not answer (503) is the lists' bar's to say; any other refusal is said here
+          if (res.status !== 503) {
+            let why = res.statusText; try { why = (await res.json()).detail || why; } catch (e) { /* the status says it */ }
+            let warn = root.querySelector(".qrvwhy");
+            if (!warn) { warn = document.createElement("div"); warn.className = "warn qrvwhy"; root.prepend(warn); }
+            warn.textContent = `Entries to review could not be read: ${why}`;
+          }
         }
       } catch (e) { /* the next poll tries again; the lists' bar says the page is not live */ } finally {
         reading = false;
@@ -9601,8 +9611,9 @@
       const priority = card.querySelector("select[data-rv=priority]").value;
       const got = await send(clock, "/api/intake/act", { part, act: "session" }, `intake:${part}`);
       if (!got.place || got.place === "personal") {  // no repo to start in: New session, the words in its prompt
-        try { sessionStorage.setItem("ao.newprompt", got.words); } catch (e) { /* the form opens empty */ }
-        clock.moving = true; location.href = "/new";
+        try { sessionStorage.setItem(`ao.newprompt:${part}`, got.words); } catch (e) { /* the form opens empty */ }
+        clock.moving = true;
+        location.href = `/new?${new URLSearchParams({ intake_part: part, draft: got.draft || "" })}`;
         return;
       }
       let s = await send(clock, "/api/entry/session", { repo: got.place, type: card.dataset.type, priority, words: got.words,
@@ -9683,7 +9694,14 @@
         tag = "";  // saved as it is changed; a refusal draws the card as the home has it
         AO.timePress("intake_priority", (clock) => send(clock, "/api/intake/act",
           { part: el.dataset.part, act: "priority", priority: el.value }, `intake:${el.dataset.part}`))
-          .then(() => read({}), (err) => { AO.toast(err.message); read({ clear: true }); });
+          .then(() => { [...el.options].forEach((o) => { o.defaultSelected = o.selected; }); read({}); }, (err) => {
+            AO.toast(err.message);
+            // back to what was saved, and let go of: the card is redrawn unless a box of it is open
+            [...el.options].forEach((o) => { o.selected = o.defaultSelected; });
+            el.blur();
+            tag = "";
+            read({});
+          });
       }
     });
     // a held answer that landed: a part that is done becomes its line, any other is read again
@@ -9704,8 +9722,11 @@
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("DOMContentLoaded", () => {
       if (typeof location === "undefined" || location.pathname !== "/new") return;
+      const part = new URLSearchParams(location.search).get("intake_part");
+      if (!part) return;
       let words = "";
-      try { words = sessionStorage.getItem("ao.newprompt") || ""; sessionStorage.removeItem("ao.newprompt"); } catch (e) { return; }
+      // kept for this tab: a reload keeps the words, as the address keeps the part
+      try { words = sessionStorage.getItem(`ao.newprompt:${part}`) || ""; } catch (e) { return; }
       const box = document.querySelector('textarea[name="prompt"]');
       if (words && box && !box.value) box.value = words;
     });

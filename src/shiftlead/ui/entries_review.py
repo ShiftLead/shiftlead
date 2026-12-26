@@ -17,7 +17,6 @@ EARLIER = timedelta(days=intake.KEEP_DAYS)
 NO_PERSONAL_Q = "No project fits this. Where should it be kept?"
 STILL_SORTING = "still being sorted"
 TYPE_WORDS = {"debt": "Bug", "feature": "Feature"}
-PRIORITY_WORDS = {"high": "High", "medium": "Medium", "low": "Low"}
 
 
 def view(reading: Mapping[str, Any], now: datetime, titles: Mapping[str, str] | None = None) -> dict[str, Any]:

@@ -10,11 +10,12 @@ import socket
 import subprocess
 import threading
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 import uvicorn
 from conftest import park_ticks
-from test_intake import _asks, _registry, _techlead
+from test_intake import _asks, _draft, _registry, _techlead
 
 from sessionorc import intake, paths
 from sessionorc.client import LocalClient
@@ -203,10 +204,69 @@ with sync_playwright() as p:
         pg.goto(url + "/queue?earlier=1", wait_until="load")
         out["earlier"] = pg.locator(".qrvline").all_inner_texts()
     elif stage == "noplace":
-        card(pg, "nobody knows where").get_by_role("button", name="Start session").click()
-        pg.wait_for_url("**/new")
+        card(pg, "look at").get_by_role("button", name="Start session").click()
+        pg.wait_for_url("**/new?*")
+        pg.wait_for_function("document.querySelector('textarea[name=prompt]').value !== ''")
+        pg.reload(wait_until="load")  # a reload keeps both the words and the part
         pg.wait_for_function("document.querySelector('textarea[name=prompt]').value !== ''")
         out["prompt"] = pg.input_value("textarea[name=prompt]")
+        # the person picks a shell, a directory and a name, and presses **Start**
+        pick = pg.locator("select#profile, select#login").first
+        pick.select_option(pick.locator("option[data-adapter=shell]").get_attribute("value"))
+        pg.select_option("#repo", value="")
+        pg.fill("input[name=name]", "w")
+        pg.fill("form[action='/new'] input[name=dir]", shots)
+        pg.check("input[name=where][value=here]")
+        pg.locator("form[action='/new'] button[type=submit]").click()
+        pg.wait_for_url("**/focus/**")
+        out["session"] = pg.url.rsplit("/", 1)[1]
+    elif stage == "home_down":
+        import pathlib
+        def step(name, wait):
+            pathlib.Path(f"{shots}.{name}").write_text("x")
+            while not pathlib.Path(f"{shots}.{wait}").exists():
+                pg.wait_for_timeout(50)
+        step("loaded", "down")
+        c = card(pg, "a question to drop")
+        c.get_by_role("button", name="Drop it").first.click()
+        c.locator(".qhold[data-state^=failed]").wait_for(timeout=15000)
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")  # and a poll's read
+        pg.wait_for_timeout(1500)
+        out["cards"] = pg.locator(".qplain").count()
+        out["line"] = c.locator(".qhold").inner_text()
+        out["kept"] = pg.evaluate("localStorage.getItem('ao.unsent')")
+        step("tried", "up")
+        c.get_by_role("button", name="Try again").click()
+        done(pg, "a question to drop").wait_for(timeout=15000)
+        out["ids"] = len({s.get("op") for s in sent})
+        out["sends"] = len(sent)
+    elif stage == "unread":
+        import pathlib
+        pathlib.Path(f"{shots}.loaded").write_text("x")
+        while not pathlib.Path(f"{shots}.broken").exists():
+            pg.wait_for_timeout(50)
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        pg.wait_for_selector(".qrvwhy")
+        out["why"] = pg.locator(".qrvwhy").inner_text()
+        out["cards"] = pg.locator(".qplain").count()
+    elif stage == "refused":
+        # a refused **Priority** redraws its own card, and no box on another loses its words
+        import pathlib
+        card(pg, "a question to answer").get_by_role("button", name="Answer…").click()
+        card(pg, "a question to answer").locator("[data-box=answer] textarea").fill("half typed")
+        pathlib.Path(f"{shots}.typed").write_text("x")
+        while not pathlib.Path(f"{shots}.sorted").exists():
+            pg.wait_for_timeout(50)
+        card(pg, "waiting on a login").locator("select[data-rv=priority]").select_option("high")
+        card(pg, "sorted meanwhile").wait_for(timeout=15000)
+        out["whole"] = card(pg, "waiting on a login").count()
+        out["box"] = card(pg, "a question to answer").locator("[data-box=answer] textarea").input_value()
+        # **Refresh** keeps the open box too, and takes a done part's line
+        card(pg, "a question to drop").get_by_role("button", name="Drop it").first.click()
+        done(pg, "a question to drop").wait_for()
+        pg.evaluate("document.querySelector('#qrefresh').click()")
+        done(pg, "a question to drop").wait_for(state="detached")
+        out["after_refresh"] = card(pg, "a question to answer").locator("[data-box=answer] textarea").input_value()
     elif stage == "leave":
         card(pg, "first ready one").get_by_role("button", name="Approve", exact=True).click()
         pg.goto(url + "/settings", wait_until="load")
@@ -483,12 +543,93 @@ async def test_what_is_added_arrives_on_the_open_page_and_earlier_is_reached_whe
     assert got["earlier"] and got["earlier"][0].startswith("Dropped added while you look")
 
 
-async def test_start_session_on_a_part_with_no_place_fills_the_new_session_form(served, browser_python):
+async def test_start_session_on_a_part_with_no_place_names_the_part_at_the_create(served, browser_python, tmp_path):
     url, _ = served
-    _write(1, [{"words": "nobody knows where", "state": "clarify", "question": "Whose?", "answers": []}])
-    got = await _drive(browser_python, url, "noplace")
-    assert got["prompt"] == "nobody knows where"
-    assert _part("n-00000001.1")["state"] == "clarify"  # nothing names the part: it still waits
+    async with LocalClient() as person:
+        draft, (path,) = await _draft(person, "shelf.png")
+        got = await person.call("intake_add", words=f"look at {path}", draft=draft)
+    note = intake.read_note(got["id"])
+    note["state"] = "unsorted"  # drawn under *Not sorted yet* at once
+    intake.write_note(note)
+    pid = f"{got['id']}.0"
+    there = tmp_path / "work"
+    there.mkdir()
+    drive = await _drive(browser_python, url, "noplace", str(there))
+    assert drive["prompt"].startswith(f"look at {paths.attachments_dir()}/") and drive["prompt"].endswith("shelf.png")
+    p = _part(pid)
+    assert p["state"] == "session" and p["session"] == drive["session"]
+    claimed = Path(drive["prompt"].removeprefix("look at ")).parent / paths.DRAFT_CLAIM
+    assert json.loads(claimed.read_text())["by"] == p["session"]  # the copies are the session's: no sweep takes them
+    async with LocalClient() as person:
+        await person.call("kill", id=p["session"])
+
+
+async def _until(path: Path) -> None:
+    while not path.exists():
+        await asyncio.sleep(0.05)
+
+
+async def test_a_home_that_does_not_answer_keeps_the_section_and_the_held_answer(served, browser_python, tmp_path):
+    url, _ = served
+    _seed()
+    mark = tmp_path / "m"
+    sock, away = paths.socket_path(), paths.socket_path().with_suffix(".away")
+
+    async def down_and_up() -> None:
+        await _until(Path(f"{mark}.loaded"))
+        sock.rename(away)
+        Path(f"{mark}.down").write_text("x")
+        await _until(Path(f"{mark}.tried"))
+        away.rename(sock)
+        Path(f"{mark}.up").write_text("x")
+
+    got, _ = await asyncio.gather(_drive(browser_python, url, "home_down", str(mark)), down_and_up())
+    assert got["cards"] == 9
+    assert got["line"].startswith("Not sent") and "did not respond" in got["line"] and "Try again" in got["line"]
+    assert "n-00000002.2" in got["kept"]
+    assert got["sends"] == 2 and got["ids"] == 1  # the same id sent again
+    assert _part("n-00000002.2")["state"] == "dropped"
+
+
+async def test_a_read_the_home_refuses_is_said_above_the_section_which_stays(
+    served, agent, browser_python, tmp_path, monkeypatch
+):
+    url, _ = served
+    _seed()
+    mark = tmp_path / "m"
+
+    async def refuse(*a, **k):
+        from sessionorc.agent_common import RpcError
+
+        raise RpcError("the intake folder is locked")
+
+    async def break_it() -> None:
+        await _until(Path(f"{mark}.loaded"))
+        monkeypatch.setattr(agent, "rpc_intake", refuse)
+        Path(f"{mark}.broken").write_text("x")
+
+    got, _ = await asyncio.gather(_drive(browser_python, url, "unread", str(mark)), break_it())
+    assert got["why"].startswith("Entries to review could not be read:") and "locked" in got["why"]
+    assert got["cards"] == 9
+
+
+async def test_a_refused_priority_redraws_its_card_alone_and_refresh_keeps_an_open_box(
+    served, browser_python, tmp_path
+):
+    url, _ = served
+    _seed()
+    mark = tmp_path / "m"
+
+    async def sort_it() -> None:
+        await _until(Path(f"{mark}.typed"))
+        nid = "n-00000004"
+        note = intake.read_note(nid)
+        intake.apply_answer(note, [intake.new_part(nid, 1, "sorted meanwhile", state="ready", place="alpha")])
+        intake.write_note(note)
+        Path(f"{mark}.sorted").write_text("x")
+
+    got, _ = await asyncio.gather(_drive(browser_python, url, "refused", str(mark)), sort_it())
+    assert got == {"whole": 0, "box": "half typed", "after_refresh": "half typed"}
 
 
 async def test_the_reading_says_why_a_place_takes_nothing_and_the_places(agent, tmp_path):
