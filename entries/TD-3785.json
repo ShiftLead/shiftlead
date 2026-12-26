@@ -2,18 +2,19 @@
  "id": "TD-3785",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3785",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3785",
  "pr": 7015,
- "entered_at": "2026-12-26T00:46:25Z",
+ "entered_at": "2026-12-26T00:50:25Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:46:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 27376f7e9057d670115c4629bd1fc60a1846f3fb. 8 findings, all minor: the first read's 5 still hold at this head (each checked again), and 3 are new. The Worth keeping answers hold against the code: the seven places, render.SHAPES, review.repo_web, review._github and org._https are there as named; the count in \"Not worth keeping if\" can be read from the reading's code_host.kind. The claims about agent-cadence hold at the pin (forge.py: the word is lower-cased and stripped, the setting wins over the address, gitea reads as a wrong setting; cadence_config KNOWN is auto, github, gitlab, none). card_index's tuple does carry sha fifth (sessionorc/queue.py:236). New: 6. minor. An ssh origin on ssh.github.com, altssh.gitlab.com or altssh.bitbucket.org: \"Which host\" says it is read as that host, but \"The repo's web page\" says web is https://<host>/<path> from the origin alone, which gives https://ssh.github.com/o/r, a dead link. Say web takes the public host's name there, and have TD-4114's Done when hold web for the three names, not the kind only. 7. minor. The machine file's place is written as $XDG_CONFIG_HOME, else ~/.config, then agent-cadence/cadence.toml. agent-cadence reads AGENT_CADENCE_REG_DIR first (cadence_config.machine_path), and this repo already holds that rule once, shiftlead/layers.py:83 machine_file(). sessionorc cannot import it, so as written the build makes a second copy without the variable, and tests/conftest.py:1176 sets that variable to keep the person's own file out of test runs. Name one place for the rule (moved to sessionorc, layers reading it) and include the variable. 8. minor. The Focus card gains data-pr-mark beside the data-pr-marks it already has (focus.html:408, the merged and closed words): one letter apart, dataset.prMark and dataset.prMarks. Pick another name in the design and TD-4115 item 6. First read's, confirmed: 1. minor. org._https has a caller TD-4115 item 1 does not name, ui/org.py:361 (the team's repo's web fact), so it outlives the build though Replaces says it goes. 2. minor. TD-4115's Done when tests addresses only; item 7 (the mark, the merge request hover) and item 4's host name could be skipped. ui/inbox.py:337 writes the # by hand and is not in Location. 3. minor. \u00a74.10 \"What stays characters\" (4.10-messages.md:1435) still says an ssh:// URL and a forge_of other host draw characters and carries no TD-4114 mark. 4. minor. The synopsis does not say a public site's address wins over the setting, unlike the cadence tool: a choice the person would weigh. 5. minor. \"Every address the home or a page makes on a code host comes from one module\": ui/inbox.py:1258-1259 makes GitHub billing addresses the table does not hold; nothing else in src does. Say pull request, issue, file and repo page.",
+   "by": "ao-shiftlead-second-read-td-3785",
+   "to": "fact-check",
+   "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3785",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:47:30Z",
+    "ended": "2026-12-26T00:50:25Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 881653,
+      "cache_write": 92588,
+      "input": 22,
+      "output": 8278,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.989
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:50:25Z"
   }
  ],
  "intent": null,
