@@ -2,17 +2,17 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-26T11:15:56Z",
+ "entered_at": "2026-12-26T11:19:24Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "34c67b46f499aad16778555fc8d7e7e491fd45dc",
+   "head": "935e18cae6351a5797fab247fb6850985cf964f3",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T11:15:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 935e18cae: 2 findings, 1 blocking. 1. build-changing: the tool's own default folder is not always read. docs/design/4.9b-techlead.md:1839-1841 (\u00a74.9b \"What is listed\") says each adapter is asked for its listed profiles \"and once for the tool's default (`\\\"\\\"`)\", and that together these name every directory with a conversation. `\"\"` is not the tool's default: `profiles.get(None)` returns the profile named by profiles.yml's `default:`, or the first declared one (src/shiftlead/profiles.py, `_load` and `get`). Run at this head with `default: work` and `work: config_dir: <dir>`: `\"\"` resolves to `work` at <dir>, the only profile listed, so `~/.claude` is never asked. A login named `default` takes the name the same way. Gemini CLI resolves `\"\"` to that same default profile, usually another tool's; Grok returns None for a profile with no config_dir, and no Grok profile may name ~/.grok (`own_home`). So the history from before ShiftLead, which the design relies on for a new user, can be missed with no word of it. TD-4175's test \"the tool's default all listed and read\" passes where no default profile is declared. Fix: design how a tool's default home is asked (through `default_home(env)`, for places and read_transcript) rather than `\"\"`, say what happens for Gemini and Grok, make TD-4175's test declare a default profile with its own folder, and check the synopsis line \"It lists every login's sessions here\". 2. minor: the \"Not worth keeping if\" measure counts a finding never asked as not confirmed. `confirmed:` is empty until answered, and `past_runs` keeps only {found, confirmed} (\u00a74.9b \"What it was worth, counted\", :1946). An interview closed early, or left past the 24 h at which past/ is deleted, adds to found and not to confirmed, so the \"under a third confirmed\" test can fail from unfinished interviews. Keeping a third number (asked), or counting only answered findings, would separate the two. Checked and fine: synopsis shape and length (39 lines), the three Worth keeping answers, the home-only refusals, mail.BRIEF_LINES / DOORBELL_LINE / START_HOOKS_LINE, the 32-character secret rule. No UI change, so no UI check is due.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "design",
+   "head": "935e18cae6351a5797fab247fb6850985cf964f3",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T11:16:36Z",
+    "ended": "2026-12-26T11:19:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 919164,
+      "cache_write": 122057,
+      "input": 20,
+      "output": 10954,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6897
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 48,
+      "output": 31530,
+      "cache_read": 2271054,
+      "cache_write": 228715,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4574
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T11:19:24Z"
   }
  ],
  "intent": null,
