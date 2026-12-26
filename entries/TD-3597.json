@@ -2,18 +2,19 @@
  "id": "TD-3597",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3597",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3597",
  "pr": 7099,
- "entered_at": "2026-12-26T20:05:57Z",
+ "entered_at": "2026-12-26T20:15:46Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "18019b43144b87c49e35a3c4c629137fff2b7fbe",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "18019b43144b87c49e35a3c4c629137fff2b7fbe",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:05:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 18019b431. The tests that touch this change pass here (1,115 across the answer job, stage, stuck, settle, work-order, record and cut-short files), as does ruff. One finding blocks; two are the last read's minors, still there. 1. build-changing: `work-pushed` refuses an end the design gives. Design \u00a74.4b (*A covered part's gate goes with the question*, \"A part let go can be taken by a session at once\") says: where the question is over and one part has a question left, `ledger.py ask TD-b` asks it on that part, in the same pull request after the write that let it go. `stage_job_end._check_covers` refuses any part the base covered that holds `decision (<person>)` at the head and is not in the covering entry's `Covers`, without looking at whether the part now asks for itself. Reproduced with the ledger's own writers on the test file's `covering` entries: `plan_applied` on TD-190, then `plan_ask` on TD-191; and `plan_ask` on TD-190 with `release=[\"TD-191\"]`, then `plan_ask` on TD-191. In both, TD-191 has its own Ask and `person_needs` gives it a record in state `now`, yet the end is refused: \"TD-191 is left with decision (paul) at pull request #41's head and nothing covers it\". The refusal's cure (`applied TD-190`, or cover it again) undoes the right write or cannot be run. Let a part pass where its gate was let go and written anew with its own question (its Log since the base has the `gate applied` and then a `gate added`), keep the refusal for a gate merely left, add a test for each of the two roads, and name this road in briefs/job/answer.md, which leaves it out. 2. minor: rule 13 compares an answered entry's id with the claim as written. For a ledger's TD-8, `stuck.orders` gives ref TD-8 while the claim is TD-008, so `stuck.holders` gives [] and `claim_at` None (run here), and the claim does not move the clock. Normalize `ref` in `stuck.orders`, or add this place to TD-4305, which names stage_read and stage_pass alone. 3. minor: three texts still say a job's `work-pushed` archives no entry, a job having none, which an answer job now may: docs/design/4.9d-teams.md line 851, and stage_job_end.py's module docstring (line 8) and `_check_pushed`'s (line 195).",
+   "by": "ao-shiftlead-protected-read-td-3597",
+   "to": "build",
+   "head": "18019b43144b87c49e35a3c4c629137fff2b7fbe",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3597",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:06:26Z",
+    "ended": "2026-12-26T20:15:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2164576,
+      "cache_write": 180150,
+      "input": 34,
+      "output": 12600,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1263
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:15:46Z"
   }
  ],
  "intent": null,
