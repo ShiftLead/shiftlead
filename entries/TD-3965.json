@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3965",
+ "holder": null,
  "branch": "td3965-protected-tests",
  "pr": 7029,
  "entered_at": "2026-12-26T23:21:49Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "cf81625da8e18ce3ff008f648b3edc494f5b5a08",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "cf81625da8e18ce3ff008f648b3edc494f5b5a08",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:21:49Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at cf81625da: the history figures, the named tests, gates, sweep and merge checks, the person-only calls, the grep and the synopsis shape agree with the repo. 1 minor: the glossary's 'protected test' says a change carries a line saying why, without the design's exception for a new way the person approved; TD-4139 step 3 only removes that entry's mark, so put the exception in TD-4139's Fix or in the glossary.",
+   "by": "ao-shiftlead-fact-check-td-3965",
+   "to": "merge",
+   "head": "cf81625da8e18ce3ff008f648b3edc494f5b5a08",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3965",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:22:52Z",
+    "ended": "2026-12-26T23:24:47Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1170713,
+      "cache_write": 105368,
+      "input": 26,
+      "output": 9877,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6374
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:24:47Z"
   }
  ],
  "intent": null,
@@ -607,6 +653,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "cf81625da8e18ce3ff008f648b3edc494f5b5a08",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
