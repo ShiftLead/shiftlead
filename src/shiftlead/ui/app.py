@@ -366,6 +366,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _board_split,  # noqa: F401
     _civil,  # noqa: F401
     _decided,  # noqa: F401
+    _director_says,  # noqa: F401
     _early_names,  # noqa: F401
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
@@ -6852,6 +6853,7 @@ async def inbox_reading(
             cards=index,
             roots=roots,
             entries_open=lf.get("entries"),
+            recommended=lf.get("recommended") or (),
             archived_week=inbox.get("archived_week") or 0,
         )
     # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there (§4.5 screen 6
@@ -8588,6 +8590,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 cards=cards,
                 roots=roots,
                 entries_open=lf.get("entries"),
+                recommended=lf.get("recommended") or (),
                 archived_week=got.get("archived_week") or 0,
             )
             # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there
@@ -8961,6 +8964,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     cards=cards,
                     roots=roots,
                     entries_open=opened,
+                    recommended=lf.get("recommended") or (),
                     archived_week=got.get("archived_week") or 0,
                 )
             return poll_body(got, sections, hz, lf, board_note, has_director, build, origin, gz)

@@ -320,7 +320,7 @@ CATALOGUE: tuple[Setting, ...] = (
         keywords="permission allow on my behalf merge for me answer board decisions automatically",
         words=(
             "merges in your merge line what waits on your merge; mails your seats about work you answered; "
-            "answers your board decisions where the board grants it"
+            "answers your questions where a board or a moved ledger grants it"
         ),
         when="Drawn while the director's work is on.",
     ),

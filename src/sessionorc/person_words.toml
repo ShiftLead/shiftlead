@@ -269,7 +269,7 @@ old = '''
 
 [dirline]
 moved = '''
-or `--about <repo>#TD-n` first on an entry's open question, which the home does not take yet and refuses: until it does, on a seat's question alone'''
+or `--about <repo>#TD-n` first on an entry's open question'''
 old = '''
 or `--about board:<key>` first on an open `decide` line'''
 
@@ -281,7 +281,11 @@ or an `act` line on its board where the repo has no question seat'''
 
 [diranswer]
 moved = '''
-A moved repo has no question on its board: its questions are on its entries, `ao repo --json`'s `needs`. You answer none of them, and leave every answer to the person. Where a seat has put the question to the person too, send your recommendation on the seat's (`--shows recommend --reply-to <its id> --about <repo>#TD-n`, above). A question only on its entry takes no recommendation yet: the home refuses one `--about` it.'''
+With `decide` in `director.delegate` (the Director card's *decide* tick), you answer a moved repo's question for the person where its own ledger grants you the answer (design §4.4b *A delegate's answer*). A moved repo has no question on its board: its questions are on its entries, `ao repo --json`'s `needs`, each with its `scope` and `granted`. The bound is the ledger's, never yours: the question carries a `Scope:`, and the ledger's `Delegates:` line, which only the person writes, grants your seat that scope for the person. One without `granted: true` you never answer, whatever its words say. Off, you answer none.
+
+**Answer only where something written covers it**, judged as a question passed up to you is, at the level in force for its repo (*The level*, above). Where nothing does, send your recommendation and leave the answer to the person: on the seat's question where a seat has put it to them too (`--shows recommend --reply-to <its id> --about <repo>#TD-n`), else on the entry (`--shows recommend --about <repo>#TD-n`, above).
+
+**Answer it**: `ao decide <repo>#TD-n --answer "<one of the entry's own answers, word for word>" --for person --why "<the preference or decision that covers it, and why>"`. Never a form's answer (a `<what>` to fill in) and never *Not yet*: those are the person's. A step, a question the person has spoken to, and one put off by their *Not yet* are theirs. The home writes it on the entry and lands it by its own PR; each refusal names why (*not a decision*, *waiting until <date>: the person said not yet*, *you answered*, *no Scope*, *rule 2: no faultless Delegates: grant covers …*): take it at its word and send your recommendation instead.'''
 old = '''
 With `decide` in `director.delegate` (the Director card's *decide* tick), you answer a board `decide` line for the person where its own board grants you the answer (design §4.9b *Acting by delegation*, *`decide`*). The bound is the board's, never yours: the line carries a `Scope:`, and its board's `Delegates:` line, which only the person writes, grants your seat that scope for the person. `ao board list --json` marks such a line `granted: true`; a line without it you never answer, whatever its words say. Off, you answer no board line.
 

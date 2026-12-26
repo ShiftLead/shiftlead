@@ -37,6 +37,7 @@ from sessionorc.ledgerboard import ledger as lb_ledger
 SUBJECT_TOOL = board.TOOL
 NOT_CLEAR = "Not clear"  # ledgerboard's answer that answers nothing (§4.9c)
 
+DELEGATE_BODY = "The director's delegated answer, written on the entry it answers (design §4.4b *A delegate's answer*)."
 ANSWER_BODY = "The person's answer, written on the entry it answers (design §4.4b), opened and merged by shiftlead."
 DONE_BODY = "**Done…**, pressed by the person: the entry is closed by hand and archived (design §4.4b)."
 DESIGN_BODY = "**Back to design…**, pressed by the person: the entry goes back to its design (design §4.4b)."
@@ -194,6 +195,38 @@ def answer(
         return planned
 
     return _press(root, tid, plan, "answer", ANSWER_BODY)
+
+
+def delegate_answer(root: str | Path, tid: str, words: str, delegate: str) -> dict[str, Any]:
+    """**A delegate's answer** (§4.4b, §4.9b *Acting by delegation*, TD-3622): `plan_answer` with the person as `by`
+    and the seat `delegate` as the delegate, so ledgerboard's own rules refuse it (*not a decision*, *you answered*,
+    *waiting until <date>*, *no Scope*, rule 2 or 3, a form or an answer not the entry's own). The person answered for
+    is the one the ledger's `Delegates:` line grants the seat for, and where it holds grants for several, the gate's.
+    Returns the landing's `{commit, message, pr, outcome, archived}` with `person`, `scope`, `answer` and `title`;
+    `{gone}` for an entry that is archived or missing."""
+    said = " ".join(str(words or "").split())
+    found: dict[str, Any] = {}
+
+    def plan(led: lb_ledger.Ledger, path: str, text: str) -> lb_ledger.Plan:
+        ledger_text = led.texts()[0]
+        read = ledgerboard.entries(text)[0]
+        holders = ledgerboard.parse_gates(read["blocked_raw"], moved=True)["decisions"]
+        if not holders:
+            raise Refused("not a decision")
+        granted = {
+            str(p).lower(): str(p)
+            for d, p, _ in ledgerboard.ledger_delegates(ledger_text) or []
+            if p is not None and d.lower() == delegate.lower()
+        }
+        person = next(iter(granted.values())) if len(granted) == 1 else holders[0]
+        planned = lb_ledger.plan_answer(led, tid, said, person, delegate=delegate)
+        needs = ledgerboard.person_needs([ledger_text, text], datetime.now(UTC).date())
+        scope = next((n["scope"] for n in needs), None)
+        found.update(person=person, scope=scope, answer=said, title=read["title"])
+        return planned
+
+    done = _press(root, tid, plan, "answer", DELEGATE_BODY, session=delegate)
+    return {**done, **found}
 
 
 def done(

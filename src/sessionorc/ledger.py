@@ -354,6 +354,21 @@ def is_moved(text: str) -> bool:
     return lb.format_major(text) >= lb.MOVED_MAJOR
 
 
+def delegates_of(text: str) -> list[dict[str, Any]]:
+    """A moved ledger's `Delegates:` grants as a reading keeps them (§4.4b *A delegate's answer*, TD-3622): each
+    `{delegate, person, scopes}` as written, and none where the line is faulty, since a faulty line grants nothing —
+    `workorders.delegates`' shape, judged as ledgerboard's own `_entry_delegate_problem()` judges it."""
+    try:
+        grants = lb.ledger_delegates(text)
+        faults = lb._delegates_problems(lb._ledger_preamble(text), False, lb.ledger_people(text))
+        if not grants or any(not why.startswith("ℹ") for _, why in faults):
+            return []
+    except Exception:  # noqa: BLE001 — a line ledgerboard cannot read grants nothing; the ledger still reads
+        log.warning("the ledger's Delegates: line could not be read", exc_info=True)
+        return []
+    return [{"delegate": d, "person": p, "scopes": list(sc)} for d, p, sc in grants if p is not None and sc]
+
+
 def checkout_moved(root: Path | str) -> bool | None:
     """Whether the checkout at `root` is a moved repo's, `is_moved` over its ledger as it stands on disk; False where
     it keeps none, and None where the checkout or its ledger cannot be read (§4.4b *What a session is told follows
@@ -2024,6 +2039,7 @@ def read(
         **(
             {
                 "moved": True,
+                "delegates": delegates_of(text),  # who may answer its questions (§4.4b *A delegate's answer*)
                 "needs": [e["need"] for e in got if e.get("need")],
                 "unnumbered": unnumbered(text, archive, day),
             }

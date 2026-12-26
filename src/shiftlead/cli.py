@@ -2793,6 +2793,26 @@ def _classified(r: dict[str, Any]) -> None:
             e["counts"], e["held"], e["why"] = got["counts"], got["held"], got["why"]
 
 
+def _granted(r: dict[str, Any], seat: str | None) -> None:
+    """A moved repo's questions, each with `granted` (§4.4b *A delegate's answer*, TD-3622): whether its ledger's
+    `Delegates:` line grants the director seat (`seat`) its `scope`, as `ao board list --json` says it of a line."""
+    led = r.get("ledger") or {}
+    if not led.get("moved"):
+        return
+    needs = [n for n in led.get("needs") or () if isinstance(n, dict)]
+    needs += [e["need"] for e in led.get("entries") or () if isinstance(e, dict) and isinstance(e.get("need"), dict)]
+    for n in needs:
+        n["granted"] = workorders.granted(led, seat, n.get("scope"))
+
+
+def _seat_name() -> str | None:
+    """The director seat's name as `ao status` lists it; None with no record read (nothing is granted then)."""
+    try:
+        return director_mod.seat_name(call_sync("list") or [])
+    except AgentError:
+        return None
+
+
 def _unserved_lanes(r: dict[str, Any]) -> None:
     """An unserved repo's lanes read empty (§5 *The seams*, TD-1011): no entry of `r`'s reading is
     pickable, design or a live check by its `for_page` — each is `for_page: unserved`, `pickable: no` — so a member
@@ -2995,7 +3015,9 @@ def cmd_repo(args: argparse.Namespace) -> int:
         picked = [r for r in got.values() if here and str(pathlib.Path(r.get("root") or "").resolve()) == here]
         if not picked:
             raise AgentError("this directory is not in a registered repo; name one, or ao repo --all")
+    seat = _seat_name() if any((r.get("ledger") or {}).get("moved") for r in picked) else None
     for r in picked:
+        _granted(r, seat)
         # whether the home serves it, as `--json` carries it (§4.7 `ao repo`, §5 *The seams*, TD-1011)
         r["serve"] = (r.get("seams") or {}).get("serve")
         _classified(r)
@@ -5078,11 +5100,7 @@ def cmd_board_list(args: argparse.Namespace) -> int:
         for r in (repos or {}).values()
     ):
         return fail(args, f"no registered repo is named {args.repo!r}", 1)
-    try:
-        seat = director_mod.seat_name(call_sync("list") or [])
-    except AgentError:
-        seat = None  # no records read: no line is granted (`granted` false with no director seat, TD-3131)
-    got = workorders.open_lines(repos, args.repo, seat)
+    got = workorders.open_lines(repos, args.repo, _seat_name())
 
     def prose() -> None:
         if not got:
@@ -5115,6 +5133,29 @@ def cmd_board_decide(args: argparse.Namespace) -> int:
     def prose() -> None:
         pr = f" · PR #{got['pr']}" if got.get("pr") else ""
         print(f"decided {got['repo']} {got['key']} ({got['id']}) for {got['person']}: {got['answer']}{pr}")
+        print(f"act record {got['act']}")
+
+    return emit(args, got, prose)
+
+
+def cmd_entry_decide(args: argparse.Namespace) -> int:
+    """`ao decide <repo>#TD-n --answer "<label>" --for person --why "<line>"` (design §4.4b *A delegate's answer*,
+    §4.7, TD-3622): the director seat's answer to a moved repo's question for the person, which the host agent writes
+    on the entry, lands as a press and records; a refusal names why."""
+    try:
+        got = call_sync(
+            "entry_decide",
+            ref=str(args.ref),
+            answer=str(args.answer or ""),
+            why=str(args.why or ""),
+            for_=str(args.for_ or ""),
+        )
+    except AgentError as e:
+        return fail(args, str(e), 1)
+
+    def prose() -> None:
+        pr = f" · PR #{got['pr']}" if got.get("pr") else ""
+        print(f"decided {got['repo']}#{got['id']} for {got['person']}: {got['answer']}{pr}")
         print(f"act record {got['act']}")
 
     return emit(args, got, prose)
@@ -8312,6 +8353,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--priority")
     p.add_argument("--id", help="the session to report for (default: your own, from SHIFTLEAD_SESSION)")
     p.set_defaults(fn=cmd_finding)
+
+    p = add("decide", help="the director's: answer a moved repo's question for the person where its ledger grants it")
+    p.add_argument("ref", metavar="<repo>#TD-n", help="the entry whose question it is")
+    p.add_argument("--answer", required=True, help="one of the entry's own answers, word for word")
+    p.add_argument(
+        "--for", dest="for_", required=True, choices=["person"], help="person, for whom the director answers"
+    )
+    p.add_argument("--why", required=True, help="the preference or decision that covers the answer, on the act record")
+    p.set_defaults(fn=cmd_entry_decide)
 
     p = add("board", help="a board line by its id (design §4.4 *A board line's id*, §4.7)")
     bsub = p.add_subparsers(dest="action", required=True)
