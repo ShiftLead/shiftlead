@@ -2,18 +2,19 @@
  "id": "TD-4149",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4149",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4149",
  "pr": 7055,
- "entered_at": "2026-12-26T09:10:22Z",
+ "entered_at": "2026-12-26T09:14:02Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:10:22Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at b1f4e78d; three findings, all minor. 1) docs/synopses/TD-4149.md says the first match may take up to a second longer: over the design's window the index took over 1 s in 16% of the builds that made it (90th percentile 1.1 s, 95th 1.3 s), and an ask can wait behind an older making too. 2) TD-4149's Worth keeping, Stores or adds, says the page process keeps the Queue answer but not why it must (the index is made from it after the build, with no second read); nothing is stored twice: no keeper holds that answer today and the Queue page reads it per request. 3) The synopsis's What it assumes leaves out that the live test asked five of the seven reads: settings, the longest wait (687 ms of the 2,034), and the person inbox were not asked together, and the design reasons that they gain the same. Checked: on the live rows file I get the wait 4.9 s, a build 3.4 s, reads 2.0 s, index 0.69 s, rest 578 ms, end 287 ms, settings 687/261/50 ms, list 332 ms and 470 builds an hour, over 4,377 builds against the design's 4,394. Against the code at the head: the seven reads in turn, the five asked in more than one place, the person inbox written into, the two-second wait after a press, and a visible Queue drawing whole only at the person's acts all hold; the controls row is marked designed, the synopsis keeps its shape (32 lines), and the precheck is green. Not reproduced: the replay's 1.5 to 2.1 s and the wait by load.",
+   "by": "ao-shiftlead-second-read-td-4149",
+   "to": "fact-check",
+   "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4149",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:11:09Z",
+    "ended": "2026-12-26T09:14:02Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 584176,
+      "cache_write": 84279,
+      "input": 16,
+      "output": 5232,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6747
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:14:02Z"
   }
  ],
  "intent": null,
