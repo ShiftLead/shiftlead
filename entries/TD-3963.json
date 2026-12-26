@@ -2,16 +2,17 @@
  "id": "TD-3963",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3963",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3963",
  "pr": 7026,
- "entered_at": "2026-12-26T07:13:45Z",
+ "entered_at": "2026-12-26T07:17:55Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "aa429ba16cc8b7cfb8350ff2212b04d3d61a01dc",
+   "head": "b013e2e47ff47d9acae9824e01e18927620eeff2",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T07:13:45Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7026 at b013e2e47. One finding to fix before merge, one minor. The state-branch counts re-run at the head's time hold (703 job rows with no run; 1,473 last ship verdicts). 1. build-changing: \u00a74.9c \"A design's line counts on one pull request\" says a later pull request that only archives the entry is not on the Design PR list, so it is never taken. It is on the list in 4 of the 27 entries that list more than one: TD-2599 (#5935), TD-2602 (#5842), TD-2641 (#5774) and TD-2400 (#6805, 2026-12-24). Each is last in its list and changes no file of docs/design. Built as written, a design's defect counts on the archive pull request's author and reviews, its 14 days start at that merge, and the design's own reviewers get nothing; TD-4133's test assumes the archive PR is never listed. Say which number is taken, for example the newest listed one whose merge changed the design, and test that case. The same paragraph's \"whose reviews read the whole design\" also needs support or dropping: a stage reads the pull request's diff, and a later listed one can be a few lines (#4780, 2+2). 2. minor: TD-4132 is Blocked by TD-4142, which clears when TD-4142 merges, not when the home running it is promoted. Its Log says the rows must name their pull request before the first day, but the first day is read from main: rows written before the promote carry no pr and read \"no row names it\". The same window has the old FILING_QUESTION dropping a reworded question after the pin bump, while entries count as asked. Have TD-4132 wait until TD-4142 is live, or say the gap.",
+   "by": "ao-shiftlead-first-read-td-3963",
+   "to": "design",
+   "head": "b013e2e47ff47d9acae9824e01e18927620eeff2",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3963",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T07:14:36Z",
+    "ended": "2026-12-26T07:17:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1353835,
+      "cache_write": 119356,
+      "input": 28,
+      "output": 17884,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7917
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 128,
+      "output": 70032,
+      "cache_read": 6387434,
+      "cache_write": 469297,
+      "turns": 64,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2165
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T07:17:55Z"
   }
  ],
  "intent": null,
