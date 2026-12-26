@@ -537,7 +537,7 @@ def personless(record: Session | None, records: Mapping[str, Session] | None) ->
 
 def person_shell(record: Session | None) -> bool:
     """The person's own shell (design §4.8 *The person's own shell is the person*, TD-580): a `shell`
-    session, interactive, with no role and no controller — what **Open shell here**, **+ New ▾ Shell**
+    session, interactive, with no role and no controller — what **Open shell here**, **+ Session ▾ Shell**
     and `ao shell` make, and what no session can make, since a session's shell lists its creator as a
     controller from birth. A team badge does not end it (TD-821): **Open shell here** on a team member
     gives the shell the member's `team` and `project`, so its card is drawn on that team, and a badge

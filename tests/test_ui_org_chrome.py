@@ -149,10 +149,11 @@ def test_a_badge_or_a_pill_presses_its_own_word_and_keeps_the_rest():
 def test_the_top_bar_draws_one_new_button_whose_menu_is_session_and_shell(client):  # noqa: F811
     html = client.get("/").text
     top = html[html.index('id="newmenu"') : html.index("</details>", html.index('id="newmenu"'))]
-    assert ">+ New ▾</summary>" in top
-    assert '<a href="/new" id="newsession"' in top and ">Session</a>" in top
+    assert ">+ Session ▾</summary>" in top
+    assert '<a href="/new?pop=1" id="newsession"' in top and ">Agent</a>" in top
     assert 'id="shellbtn"' in top and ">Shell</button>" in top
-    assert html.count('href="/new"') == 1  # `n` presses the one link (§4.5a *keys*)
+    assert html.count('id="newsession"') == 1  # `n` presses the one link (§4.5a *keys*)
+    assert html.index('id="entrybtn"') < html.index('id="newmenu"') and "+ Entry</button>" in html
     assert "+ New session<" not in html and "⌘ Shell" not in html
     assert 'id="mine"' not in html and 'id="showcmd"' not in html and "show command runs" not in html
 
@@ -166,4 +167,5 @@ def test_no_template_carries_the_toggle_or_the_box_and_settings_forgets_mine():
     assert "mine" not in [k for k, _, _ in settings_page.BROWSER_KEYS]
     js = (UI / "static" / "app.js").read_text()
     assert 'store.get("mine"' not in js and "#showcmd" not in js
-    assert """{ keys: ["n"], page: "all", control: "New session", sel: '.topbar a[href="/new"]' }""" in js
+    assert """{ keys: ["n"], page: "all", control: "New session", sel: ".topbar #newsession" }""" in js
+    assert """{ keys: ["e"], page: "all", control: "+ Entry", sel: "#entrybtn" }""" in js

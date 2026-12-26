@@ -10818,7 +10818,7 @@ def _prune_drafts(
 ) -> None:
     """The Add entry form's draft folders (design §4.6 *Run-log retention*, §4.4 *The Add entry form's
     draft*, TD-630), by their `claimed.json`: one with none is removed once nothing in it was written
-    for `ATTACH_PART_IDLE_S`, whatever `keep`; one claimed by a hand (`by: hand:<ask id>`) is removed
+    for `DRAFT_IDLE_S`, whatever `keep`; one claimed by a hand (`by: hand:<ask id>`) is removed
     `keep` days after its `at`, and kept under `0`; one claimed by a session lives as that session's
     own folder does — kept while its id is in `live_ids` (`None`: nothing is known, so kept), its
     files then going by age and the folder, claim and all, once nothing else is left; one whose claim
@@ -10826,7 +10826,7 @@ def _prune_drafts(
     cannot be read is kept: the person's files are the safe direction. `rm` (a dry run's) records instead.
     `still_live` reads the records again just before a session's draft loses a file (TD-2124)."""
     rm = rm or _Removal()
-    idle = now.timestamp() - paths.ATTACH_PART_IDLE_S
+    idle = now.timestamp() - paths.DRAFT_IDLE_S
     cutoff = (now - timedelta(days=keep)).timestamp()
     for folder in paths.attachments_dir().glob("draft-*"):
         if not paths.DRAFT.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir():
@@ -10836,7 +10836,7 @@ def _prune_drafts(
             if claim is None:
                 last = max([folder.lstat().st_mtime, *(f.lstat().st_mtime for f in folder.iterdir())])
                 if last < idle and not rm.rmtree(folder):
-                    log.info("pruned draft %s (unclaimed, nothing written for an hour)", folder.name)
+                    log.info("pruned draft %s (unclaimed, nothing written for a day)", folder.name)
                 continue
             by = str(claim.get("by") or "")
             if claim.get("entries"):  # a hand-off's pictures: kept while an entry it became is open (§4.9f)

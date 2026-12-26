@@ -244,28 +244,7 @@ def test_the_button_is_drawn_on_the_repo_page_and_the_form_in_every_page(tmp_pat
     c = client(monkeypatch, tmp_path, Fake)
     html = c.get("/repo/samscrape").text
     assert 'data-addentry="samscrape"' in html and 'id="entrydlg"' in html
-    assert 'id="entryhand"' in html and "Hand to the techlead" in html  # slice 4
-
-
-def test_hand_to_the_techlead_sends_the_words_to_the_repos_first_seat_and_names_the_message(tmp_path, monkeypatch):
-    """§4.5a Add entry form → **Hand to the techlead** (TD-219 slice 4): the plan says who takes it and
-    when it is read — a seat nobody fills reads *fills this seat* — and the press hands `entry_add` the
-    repo's checkout, the Type, the words and the servicing teams with their seats; the toast names
-    the seat and the message and links its page."""
-    repo = world(tmp_path)
-    handed: list[dict] = []
-    c = client(monkeypatch, tmp_path, fake([], handed=handed))
-    hand = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt"}).json()["hand"]
-    assert (hand["team"], hand["name"], hand["why"]) == ("sam-grind", "techlead-sam", "")
-    assert hand["to"].endswith("techlead-sam")
-    assert hand["line"] == "No techlead is running: one starts on the next tick and reads it first."  # on call
-    r = c.post("/api/entry/hand", json={"repo": "samscrape", "type": "feature", "words": "a board line is hidden"})
-    assert r.status_code == 200, r.text
-    (kw,) = handed
-    assert (kw["repo"], kw["type"], kw["text"]) == (str(repo.resolve()), "feature", "a board line is hidden")
-    assert kw["teams"] == [{"team": "sam-grind", "seat": hand["to"]}]
-    got = r.json()
-    assert got["text"] == "handed to techlead-sam · m-1" and got["href"] == "/inbox/m-1"
+    assert 'id="entryadd"' in html and "Talk it through instead" in html
 
 
 def test_a_live_seat_says_its_own_sentence(tmp_path, monkeypatch):
@@ -297,10 +276,10 @@ def test_hand_is_disabled_with_its_reason(tmp_path, monkeypatch, team, seat, why
     assert hand["why"] == why and hand["to"] == ""
 
 
-def test_the_open_a_session_line_holds_no_name_typed_or_default_and_the_heading_names_the_ledger(tmp_path, monkeypatch):
+def test_the_open_a_session_line_holds_no_name_typed_or_default_and_the_plan_carries_the_ledger(tmp_path, monkeypatch):
     """§4.5a *Add entry form: Open a session* (TD-1190, built by TD-1197): the line under the button is one
     sentence that never names the session — the **Name** box beside it does — whether the name is the
-    default or typed; and the plan carries the ledger the heading shows beside the repo."""
+    default or typed; and the plan carries the repo's ledger."""
     world(tmp_path)
     c = client(monkeypatch, tmp_path, fake([]))
     got = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt"}).json()
@@ -308,47 +287,27 @@ def test_the_open_a_session_line_holds_no_name_typed_or_default_and_the_heading_
     assert got["name"] == "entry-1" and typed["name"] == "inbox-counts"
     assert got["line"] == typed["line"] and "entry-1" not in got["line"] and "inbox-counts" not in typed["line"]
     assert got["ledger"] == "docs/technical_debt.md"
+
+
+def test_no_read_of_the_plan_blanks_a_line_and_a_taken_name_is_red():
+    """TD-1197 (2), TD-1244: the form writes each line from its answer only where the text changed, a name that is not
+    free marks the line and the box red, and each opening clears both marks."""
     from shiftlead.ui import app as ui
 
     js = (Path(ui.__file__).parent / "static" / "app.js").read_text()
-    assert 'put("#entrywhere", `${v.repo} · ${v.ledger}`);' in js  # the heading's *<repo> · <ledger>*
-
-
-def test_no_read_of_the_plan_blanks_a_line_or_disables_hand_while_it_waits():
-    """TD-1197 (2): `plan()` writes each line from its answer only where the text changed, and sets no
-    *…* reason before it asks, so a keystroke in **Name** leaves both buttons' lines standing; each line
-    is drawn bare, with no *Hand to the techlead:* or *When it is read:* before it."""
-    from shiftlead.ui import app as ui
-
-    js = (Path(ui.__file__).parent / "static" / "app.js").read_text()
-    body = js[js.index("    async function plan() {") : js.index("    hand.onclick = () => AO.timePress(")]
-    assert 'textContent = ""' not in body and 'handWhy = "…"' not in body
+    body = js[js.index("    async function readPlan() {") : js.index("    async function readPlaces(")]
+    assert 'textContent = ""' not in body
     assert "if (el && el.textContent !== text) el.textContent = text;" in js
     assert 'put("#entryline", v.name_why || v.line || "");' in body
-    assert 'put("#entrywhen", h.why || h.line || "");' in body
-    assert "Hand to the techlead: ${" not in js and "`When it is read: ${h.line}`" not in js
-    # a name not free: its reason in red and the box's border red, as the *taken* shot draws it
     assert '$("#entryline").classList.toggle("bad", !!v.name_why);' in body
     assert 'nameBox.classList.toggle("bad", !!v.name_why);' in body
-
-
-def test_each_opening_of_the_add_entry_form_clears_a_taken_names_red():
-    """TD-1244: `plan()` marks a name that is not free by a `bad` class on `#entryline` and the Name box
-    (TD-1197); the form's open clears both, with the line's text, so a *taken* name's red line and border
-    never carry into the next opening."""
-    from shiftlead.ui import app as ui
-
-    js = (Path(ui.__file__).parent / "static" / "app.js").read_text()
-    start = js.index('    $("#entrywhere").textContent = repo;')
-    opening = js[start : js.index("    nameBox.oninput = ", start)]
-    assert 'nameBox.classList.remove("bad");' in opening
-    assert '$("#entryline").classList.remove("bad");' in opening
-    assert '$("#entryline").textContent = "";' in opening
+    opening = js[js.index("      open(repo) {\n        asked++;") :]
+    opening = opening[: opening.index("readPlaces(repo);")]
+    assert 'nameBox.classList.remove("bad")' in opening and '$("#entryline").classList.remove("bad")' in opening
 
 
 def test_the_add_entry_dialog_alone_widens_to_720():
-    """§4.5a *Add entry…* *Its layout*: the dialog's 720px is its own; `.maildlg`, which four other dialogs share,
-    keeps 560px; and the Team pick keeps its `row` class, so `.maildlg .row[hidden]` still hides it."""
+    """§4.5a *Add entry…*: the dialog's 720px is its own; `.maildlg`, which four other dialogs share, keeps 560px."""
     from shiftlead.ui import app as ui
 
     root = Path(ui.__file__).parent
@@ -358,7 +317,8 @@ def test_the_add_entry_dialog_alone_widens_to_720():
     html = (root / "templates" / "base.html").read_text()
     form = html[html.index('<dialog id="entrydlg"') : html.index("</dialog>", html.index('<dialog id="entrydlg"'))]
     assert 'title="what the session is told besides is on its Focus, in the Session card under told at start"' in form
-    assert form.index('id="entryhand"') < form.index('id="entrygo"')  # Hand on the left, and first when stacked
+    order = ['id="entrywhat"', 'id="entryattach"', 'id="entryto"', 'id="entryfold"', 'id="entryadd"']
+    assert [form.index(x) for x in order] == sorted(form.index(x) for x in order)
 
 
 @pytest.mark.parametrize(
@@ -507,45 +467,18 @@ def test_under_a_flow_a_feature_opens_its_design_stage(tmp_path, monkeypatch):
 
 def test_each_way_out_hands_on_the_forms_draft_and_none_without_one(tmp_path, monkeypatch):
     """§4.5a *Add entry form: Attach / drop / paste* (TD-630, built by TD-633): where the form attached
-    files, **Open a session** hands `draft` to the create and **Hand to the techlead** to `entry_add`,
-    each of which claims the folder at the press (§4.4 *The Add entry form's draft*); a form that
-    attached nothing hands none, and a draft that is not a string is refused before either is asked."""
+    files, **Open a session** hands `draft` to the create, which claims the folder at the press (§4.4 *The Add entry
+    form's draft*); a form that attached nothing hands none, and a draft that is not a string is refused."""
     world(tmp_path)
     created: list[dict] = []
-    handed: list[dict] = []
-    c = client(monkeypatch, tmp_path, fake([], created=created, handed=handed))
+    c = client(monkeypatch, tmp_path, fake([], created=created))
     body = {"repo": "samscrape", "type": "debt", "words": "see /h/attachments/draft-0a1b2c3d/shot.png"}
     assert c.post("/api/entry/session", json={**body, "draft": "draft-0a1b2c3d"}).status_code == 200
-    assert c.post("/api/entry/hand", json={**body, "draft": "draft-0a1b2c3d"}).status_code == 200
-    assert created[0]["draft"] == "draft-0a1b2c3d" and handed[0]["draft"] == "draft-0a1b2c3d"
+    assert created[0]["draft"] == "draft-0a1b2c3d"
     assert c.post("/api/entry/session", json={**body, "draft": ""}).status_code == 200
-    assert c.post("/api/entry/hand", json=body).status_code == 200
-    assert "draft" not in created[1] and "draft" not in handed[1]
-    r = c.post("/api/entry/hand", json={**body, "draft": 7})
-    assert r.status_code == 400 and "draft is the token" in r.json()["detail"] and len(handed) == 2
-
-
-def test_attach_is_refused_in_place_where_the_team_runs_on_a_node(tmp_path, monkeypatch):
-    """§4.5a *Add entry form: Attach / drop / paste* (TD-630): the plan says why **Attach** refuses —
-    a repo whose servicing team runs on a node, in the words a node session's composer gets — and
-    nothing where the team runs here; the form draws Attach, its picker, its ✕ and the hint under **What**."""
-    world(tmp_path)
-    c = client(monkeypatch, tmp_path, fake([]))
-    assert c.get("/api/entry/plan", params={"repo": "samscrape"}).json()["attach"] == ""
-    org = tmp_path / "home" / "org.yml"
-    doc = yaml.safe_load(org.read_text())
-    doc["teams"]["sam-grind"]["host"] = "node1"
-    org.write_text(yaml.safe_dump(doc))
-    got = c.get("/api/entry/plan", params={"repo": "samscrape"}).json()
-    assert got["attach"] == "sam-grind runs on node1: this call does not cross the link"
-    from shiftlead.ui import app as ui
-
-    html = (Path(ui.__file__).parent / "templates" / "base.html").read_text()
-    form = html[html.index('<dialog id="entrydlg"') : html.index("</dialog>", html.index('<dialog id="entrydlg"'))]
-    what = form.index('id="entrywhat"')
-    assert what < form.index('id="entryattach"') < form.index('name="entrytype"')
-    assert '<input type="file" id="entryattachfile" multiple hidden>' in form
-    assert 'id="entryattachcancel"' in form and "drop a file on the box" in form
+    assert "draft" not in created[1]
+    r = c.post("/api/entry/session", json={**body, "draft": 7})
+    assert r.status_code == 400 and "draft is the token" in r.json()["detail"] and len(created) == 2
 
 
 def test_the_forms_what_is_tall_and_a_hidden_warning_draws_nothing():
@@ -556,8 +489,8 @@ def test_the_forms_what_is_tall_and_a_hidden_warning_draws_nothing():
 
     root = Path(ui.__file__).parent
     html = (root / "templates" / "base.html").read_text()
-    assert '<textarea class="input tall" id="entrywhat" rows="6">' in html
-    assert '<p class="note warn" id="entryerr" hidden></p>' in html
+    assert '<textarea class="input tall" id="entrywhat" rows="6" aria-label="Your words">' in html
+    assert '<p class="note warn" id="entryerr" role="alert" hidden></p>' in html
     css = (root / "static" / "app.css").read_text()
     assert ".warn[hidden] { display: none; }" in css
     assert "#entrywhat.tall { height: 132px; }" in css
@@ -656,41 +589,33 @@ def test_the_form_draws_the_name_box_beside_open_a_session_and_sends_what_it_hol
     root = Path(ui.__file__).parent
     html = (root / "templates" / "base.html").read_text()
     go = html.index('id="entrygo"')
-    assert go < html.index('id="entryname" maxlength="32"') < html.index('id="entryline"')
+    assert html.index('id="entryname" maxlength="32"') < go < html.index('id="entryline"')
     js = (root / "static" / "app.js").read_text()
     assert 'const typed = () => (named && nameBox.value.trim() ? nameBox.value : "");' in js
     assert "if (!named) nameBox.value = v.default" in js and 'nameBox.placeholder = v.default || "";' in js
     assert re.search(r"/api/entry/plan\?repo=.*\$\{q\}", js) and "name: typed(), op, wait: AO.OP_WAIT })" in js
-    assert '$("#entrygo").disabled = !!v.name_why;' in js
+    assert "go.disabled = goBusy || !!v.name_why;" in js
 
 
-def test_the_form_draws_priority_beside_type_with_medium_selected_and_both_ways_send_the_pick(tmp_path, monkeypatch):
-    """§4.5a **Add entry…** (TD-851, built by TD-855): **Priority** — High · Medium · Low — beside Type, drawn
-    as Type is with *Medium* selected and set again at each opening; **Hand to the techlead** carries the pick
-    to `entry_add` as `entry.priority`, and **Open a session** names it in its start context."""
+def test_the_form_draws_priority_as_a_pick_with_medium_selected_and_a_session_names_it(tmp_path, monkeypatch):
+    """§4.9f *The form*: **Priority** — High · Medium · Low — *Medium* until picked, set again at each opening; **Open a
+    session** names the pick in its composer's values block."""
     from shiftlead import repoconfig
     from shiftlead.ui import app as ui
 
     root = Path(ui.__file__).parent
     html = (root / "templates" / "base.html").read_text()
-    pick = html[html.index('aria-label="Priority"') : html.index("</div>", html.index('aria-label="Priority"'))]
-    assert html.index('aria-label="Type"') < html.index('aria-label="Priority"') < html.index('id="entryhand"')
-    assert re.findall(r'name="entrypriority" value="(\w+)"( checked)?', pick) == [
+    pick = html[html.index('id="entrypriority"') : html.index("</select>", html.index('id="entrypriority"'))]
+    assert re.findall(r'<option value="(\w+)"( selected)?>', pick) == [
         ("high", ""),
-        ("medium", " checked"),
+        ("medium", " selected"),
         ("low", ""),
     ]
     js = (root / "static" / "app.js").read_text()
-    assert 'dlg.querySelector("input[name=entrypriority][value=medium]").checked = true;' in js
-    assert js.count("type: type(), priority: priority(),") == 2  # the hand and the session
+    assert 'typeSel.value = "debt"; prioritySel.value = "medium";' in js
     world(tmp_path)
-    handed: list[dict] = []
     created: list[dict] = []
-    c = client(monkeypatch, tmp_path, fake([], handed=handed, created=created))
-    r = c.post("/api/entry/hand", json={"repo": "samscrape", "type": "debt", "priority": "low", "words": "w"})
-    assert r.status_code == 200, r.text
-    assert c.post("/api/entry/hand", json={"repo": "samscrape", "type": "debt", "words": "w"}).status_code == 200
-    assert [kw["priority"] for kw in handed] == ["low", ""]  # absent: the host agent's *medium*
+    c = client(monkeypatch, tmp_path, fake([], created=created))
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt", "priority": "High", "words": ""})
     assert r.status_code == 200, r.text
     (kw,) = created

@@ -173,6 +173,10 @@ not mix:
   run *only when the work touches protected files* reads (design §4.9c *What is the repo's*). The first
   shape's **path set**, a named list a review stage picked, is read as part of the one list. — *proposed*
   2026-10-04 as path set, renamed 2026-11-21.
+- **protected test** — one of at most twelve test files in a repo, under its `held:`, that each guard one rule the design
+  rests on and say *Protected test* in their first lines. A build may change one, with a line in the file saying why, or
+  take one off, with its header gone and that line in the directory's README.md, and the review checks it (design §4.9c *Protected tests*,
+  designed, not built, TD-4139). *Not:* a test that may not change, nor every test under a protected path. — *proposed* 2026-12-25.
 - **verdict** — a review stage's word on a pull request, `ship` or `changes-wanted`, recorded on its latest
   push and checked by the end-of-stage command (design §4.9c). Until the cut-over, the first shape's word on a
   reader's reply, `pass`, `merged` or `findings`. — *proposed* 2026-10-04, reshaped 2026-11-21.
@@ -365,7 +369,7 @@ not mix:
   *proposed*.
 - **the person's own session** — a session the person started by hand (`by_person: true`: `ao new`
   or `ao shell` outside any pane or in the person's own shell, the New session form, Add entry's
-  **Open a session**, **Open shell here**, **+ New ▾ Shell**; never a supervised start or a Restart), still interactive and holding no seat, whoever leads it now. With no `controllers`, it may mail
+  **Open a session**, **Open shell here**, **+ Session ▾ Shell**; never a supervised start or a Restart), still interactive and holding no seat, whoever leads it now. With no `controllers`, it may mail
   any record with an agent in any kind, whatever its team or project, and be replied to, its mail
   marked `[person-session]` (an instruction on what to do or avoid binding like the person's own);
   with a controller, only another such session (design §4.10, TD-1042, TD-1116). *Not:* a session a session
@@ -479,11 +483,10 @@ not mix:
   *proposed* 2026-11-13 (the designer).
 - **ledger** — a v2 directory `docs/ledger/` of one `TD-NNN.md` per entry, as shiftlead's is since TD-1195, or a v1 file `docs/technical_debt.md` (design §4.4 *Either layout*, TD-1143): known issues and deferred work as `TD-NNN` entries. —
   *proposed*.
-- **Add entry** — the form by which the person puts an entry in a repo's ledger from a page: their
-  words and a Type, then **Hand to the techlead** (mail that fills the seat, which drafts the
-  entry and lands it by PR) or **Open a session** (an interactive session with the words in its
-  composer, not sent). The page writes no file (design §4.9 *Add an entry to the ledger*).
-  *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28*.
+- **Add entry** — the form, on every page, by which the person adds entries in their own words (**+ Entry**): with a repo
+  named the words go to its techlead, with none they are sorted and approved first, and *Talk it through instead* opens
+  an interactive session with the words in its composer, not sent. The page writes no file (design §4.9f *The form*).
+  *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28; built as written by TD-3637*.
 - **Entries to review** — the Queue's section of what the person added and the **sorter** proposes a place for, each approved,
   answered, fixed or dropped before any work starts (design §4.9f; *built by TD-3639*). *Not:* triage. —
   **decided** 2026-12-21 (Paul).

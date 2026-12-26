@@ -1048,16 +1048,9 @@ async function run() {
   e2.attach([file("slow.png"), file("queued.png")]); await tick();
   fire(e2dlg, "close", {}); e2.open(); hold(); await e2.attach([]);
   out.late = { value: e2text.value, draft: e2.draft() };
-  // refused in place: the note says why, Attach is disabled, a drop or a paste attaches nothing
-  const n = posts.length;
-  e.refuse("sam-grind runs on node1: this call does not cross the link");
-  const drop2 = ev("dataTransfer", [file("d.png")]); fire(text, "drop", drop2);
-  const shot2 = ev("clipboardData", [file("image.png")], ["Files"]); fire(text, "paste", shot2);
-  await e.attach([]);
-  out.refused = { note: note.textContent, disabled: button.disabled, title: button.title,
-    prevented: drop2.prevented || shot2.prevented, sent: posts.length - n };
-  e.refuse("");
-  out.cleared = { note: note.textContent, disabled: button.disabled, title: button.title };
+  // a draft kept with the words is carried into the next opening (§4.9f *The words are not lost with the form*)
+  e.open("draft-kept");
+  out.seeded = e.draft();
   out.url = posts[0][0];
   console.log(JSON.stringify(out));
 }
@@ -1071,8 +1064,8 @@ def test_the_entry_forms_attach_holds_one_draft_per_opening(tmp_path):
     """§4.5a *Add entry form: Attach / drop / paste* (TD-630, built by TD-633), under node: an image
     pasted into **What** and a file dropped on it go up `/api/entry/attach`, the first piece with draft
     `""` and every later piece and file naming the token its answer gave, each path at the caret; a new
-    opening is a new draft; a batch whose form closed inserts nothing and leaves the next draft alone;
-    refused in place (a node team's repo), the note says the words and nothing attaches."""
+    opening is a new draft, or the one kept with the words; a batch whose form closed inserts nothing and leaves the
+    next draft alone."""
     got = _node(tmp_path, ENTRY_PROBE)
     assert got["before"] == "" and got["url"] == "/api/entry/attach"
     f = got["first"]
@@ -1082,11 +1075,4 @@ def test_the_entry_forms_attach_holds_one_draft_per_opening(tmp_path):
     assert f["value"].startswith("the board hides it /h/attachments/draft-1/") and f["value"].count("draft-1") == 2
     assert got["reopened"] == "" and got["second"] == {"draft": "draft-2", "sent": [""]}
     assert got["late"] == {"value": "", "draft": ""}
-    assert got["refused"] == {
-        "note": "sam-grind runs on node1: this call does not cross the link",
-        "disabled": True,
-        "title": "sam-grind runs on node1: this call does not cross the link",
-        "prevented": False,
-        "sent": 0,
-    }
-    assert got["cleared"] == {"note": "or paste a screenshot", "disabled": False, "title": "attach files"}
+    assert got["seeded"] == "draft-kept"
