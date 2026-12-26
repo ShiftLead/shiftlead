@@ -99,6 +99,9 @@ PR_KEY = "pr:"
 # a stopped holder's card in `card_index`, keyed `holder:<record id>` to the `(card id, row qid)` of the claim its state
 # row draws on (`holder_claim`, TD-1468)
 HOLDER = "holder:"
+# an open card's place by its key in `card_index`, keyed `rank:<card id>` to `("<6 digits>", "")`, whatever group it
+# is drawn in: what a lifts PR's item is put by (§4.4 *The sweep's lifts land together*, TD-3509)
+RANK = "rank:"
 
 
 # an entry's design PR in `card_index`, keyed `design:<repo>#TD-n` to `("<n>", <the repo's root>)` — no card's —
@@ -181,6 +184,10 @@ def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
     out: dict[str, tuple[str, str]] = {}
     bare: dict[str, set[str]] = {}
     origins = (reading or {}).get("origins") or {}
+    open_cards = [c for c in (reading or {}).get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
+    ranked = sorted(open_cards, key=lambda c: (lb.key_order(str(c.get("key") or "")), str(c.get("id") or "")))
+    for i, c in enumerate(ranked):
+        out[RANK + str(c["id"])] = (f"{i:06d}", "")
     for c in (reading or {}).get("cards") or []:
         if not isinstance(c, Mapping) or not c.get("top"):
             continue
@@ -256,6 +263,13 @@ def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
             if SYNOPSIS_KEY + q in out:
                 out[SYNOPSIS_KEY + tid] = out[SYNOPSIS_KEY + q]
     return out
+
+
+def first_by_key(held: Iterable[str], index: Mapping[str, tuple[str, ...]]) -> str:
+    """The `<repo>#TD-n` among `held` whose open card in `card_index` is first by its key, "" where none is on a card:
+    the entry a lifts PR's item and stuck row go by (§4.4 *The sweep's lifts land together*)."""
+    placed = [q for q in held if q in index]
+    return min(placed, key=lambda q: index.get(RANK + index[q][0], ("~", ""))[0]) if placed else ""
 
 
 def pr_refs(name: str, prs: Mapping[str, Any] | None) -> dict[str, str]:

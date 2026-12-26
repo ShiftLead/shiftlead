@@ -102,6 +102,8 @@ def target_of(kind: str, params: dict[str, Any]) -> str:
         return f"mail:{params.get('msg') or ''}"
     if kind in ("notice_offer", "notice_dismiss"):
         return f"notice:{params.get('key') or ''}"
+    if kind == "prefs_accept":
+        return "mail:prefs"  # the preferences proposed row: an operation with no mark, as a mail row's is
     if kind == "intake_add":
         return "intake:new"
     if kind == "intake_act":

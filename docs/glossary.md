@@ -95,7 +95,7 @@ not mix:
   (`shiftlead/preferences.md` in their agent-cadence layer repo, private; TD-1009), a repo's (`.shiftlead/preferences.md`, checked in), and the
   person's section for that repo (design §4.9b *The director answers what is passed up to it*,
   TD-657). Groomed into general sentiments by the director's **groom pass**, every change landing as a
-  *proposal* the person accepts (the groom pass designed, not built: TD-663). *Not:* memory (a session's own facts, cadence §7), a brief (what a
+  *proposal* the person accepts (the groom pass, TD-663). *Not:* memory (a session's own facts, cadence §7), a brief (what a
   role does), a primer (an index of where things are written).
 - **member** — the graph relation, not a position: B is A's member when B's `controllers` name
   A. A worker is its manager's member. — **decided** 2026-09-16
@@ -142,10 +142,10 @@ not mix:
 - **stage record** — where an entry is in its flow: one file per entry on the repo's `shiftlead/state` branch,
   written only by the home, which the end-of-stage command calls (design §4.9c, §4.4). — *proposed* 2026-11-21.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
-  its paths, hours or days) with a brief (the standard docs, tests or code brief, or one of the person's own) that says
+  its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
   where to look, it files the problems it finds in entries, those of one cause in one entry where its flow batches them,
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
-  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from (*designed, not built*, TD-3646). *Not:* what a
+  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from. *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
 - **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
@@ -452,7 +452,7 @@ not mix:
   as `board:<key>` in the `free-pick` lanes of the repo's teams (a design's answer, its `Context:` an open
   design-first entry's gate, in the `design-first` lanes, §6 rule 6, TD-1590) until a session closes it (design §4.4
   *Board write-back*, TD-380). — *proposed* 2026-10-07 (the designer).
-- **filing PR** — an open PR, not a sync PR and not on a head the gate sweep's rule reads (`reports.lift_of` or `sweep_of`, and `lifts_of` from TD-3632: each such PR its own order), whose changed files are all the repo's ledger, its board or the board's archive:
+- **filing PR** — an open PR, not a sync PR and not on a head the gate sweep's rule reads (`reports.lift_of`, `sweep_of` or `lifts_of`: each such PR its own order), whose changed files are all the repo's ledger, its board or the board's archive:
   it files or changes entries and nothing else. One nobody holds a day after it opened is a work order
   `pr:<n>` in the grinders' lanes (design §4.4 *A filing PR nobody holds is a work order*, TD-1804). —
   *proposed* 2026-11-13 (the designer).

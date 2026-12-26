@@ -122,7 +122,8 @@ def _record(note: Mapping[str, Any], p: Mapping[str, Any], **more: Any) -> dict[
 def _control(label: str, rv: str, *, filled: bool = False, held: bool = True, **more: Any) -> dict[str, Any]:
     """A button: `held` sends by *After an answer*; `held=False` is the section's own press; `rv` `open-…` opens a
     box and `session` starts one."""
-    return {"label": label, "rv": rv, "filled": filled, "held": held, "disabled": False, "pick": None, **more}
+    said = {"label": label, "rv": rv, "filled": filled, "held": held}
+    return {**said, "disabled": False, "pick": None, "drops": False, **more}
 
 
 def _fix(**more: Any) -> dict[str, Any]:
@@ -238,6 +239,8 @@ def _part(
         r["controls"] = [_control("Approve", "approve", filled=True), *rest]
     else:
         r["controls"] = rest
+    if any(a["drops"] for a in r["answers"]):  # the answer stands, never a second button that drops (§4.9f, TD-4113)
+        r["controls"] = [c for c in r["controls"] if c["rv"] != "drop"]
     return group, r
 
 
@@ -252,7 +255,7 @@ def _asks_seen(r: dict[str, Any], p: Mapping[str, Any], titles: Mapping[str, str
         "link": f"{shown}, “{title}”" if title else shown,
         "href": f"/queue#{seen.replace('#', '%23')}",
     }
-    r["answers"] = [_control("Yes, drop it", "seen", choice="drop")]
+    r["answers"] = [_control("Yes, drop it", "seen", choice="drop", drops=True)]
     if p.get("place") and not p.get("question") and p.get("techlead"):
         r["answers"].append(_control("No, send it", "seen", choice="send"))
     elif p.get("question") or not p.get("techlead"):
@@ -273,7 +276,7 @@ def _answers(p: Mapping[str, Any]) -> list[dict[str, Any]]:
         if kind == "words":
             out.append(_control(a.get("label") or "Answer…", "open-answer", held=False))
         else:
-            out.append(_control(a.get("label") or "", "answer", pick=i))
+            out.append(_control(a.get("label") or "", "answer", pick=i, drops=kind == "drop"))
     # the one answer that carries the part on is filled; where two do, the person picks and none is
     onward = [c for c, kind in zip(out, kinds, strict=True) if kind not in ("as_is", "drop")]
     if len(onward) == 1:

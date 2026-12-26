@@ -48,6 +48,7 @@ def _repo(tmp_path: Path, held: str = "held:\n  - docs/notes/held/**\n") -> Path
 
 def _delegate(merge: bool = True, review: str = "none", paths=None, at: str = "08:00") -> None:
     d = {"work": "on", "delegate": ["merge"] if merge else [], "review": review, "digest_at": at}
+    d["groom"] = "off"  # the seed's pass, due on a director never groomed, is test_prefs_groom's
     if paths is not None:
         d["merge_paths"] = paths
     settings_mod.save({"director": d})

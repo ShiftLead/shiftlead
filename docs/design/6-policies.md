@@ -357,9 +357,10 @@ is agent code and needs no grant; a session doing the same work does.
      *The director seat*, TD-636, **a prompt a cause by its own id** — the due and its `seat_filled` entry carry
      `prompt`, the hook's `tool_use_id` (the prompt's text where it gave none), beside `member`, one for each open permission
      the record holds, so a second prompt a member raises before any tick saw the first answered fills the seat afresh; the director's seat is also due by `asks` while a question passed
-     up to it is open in its inbox, and by **`groom`** (*designed, not built*, TD-663: no fill is raised by it yet) once `director.groom` has passed since its last
+     up to it is open in its inbox, and by **`groom`** (TD-663) once `director.groom` has passed since its last
      groom pass concluded (with none concluded, at once) or at a press of **Groom now**, never while
-     its proposal stands, §4.9b *The director answers what is passed
+     its proposal stands — and a groom fill that ended without proposing a day after it was filled, under a new key
+     (§4.9b *Grown and groomed*), §4.9b *The director answers what is passed
      up to it*, TD-657; by **`brief`** while a brief the person asked for is `writing` with a repo or its *In short* unwritten, the cause carrying the brief's id, whatever `director.work` is, after `prompt` and
      `asks` and before `watch`, at most two fills for that brief at one press, never raised while the seat has used all but one of its fills in the hour
      (§4.5f *The words*; *designed, not built*, TD-4033); and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
@@ -1930,9 +1931,11 @@ is agent code and needs no grant; a session doing the same work does.
          **Left to the person.** A pull request is not read while the person already has it, on its entry's card or
          on an Inbox row: one need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
-         names none has only its own number (from TD-3632, *designed, not built*, a pass's lifts pull request reads the
-         entry its Queue item is drawn on, §4.4 *The sweep's lifts land together*, so its stuck row is never the Inbox's
-         while it holds an entry up). It is left to the person while any of these holds:
+         names none has only its own number. A pass's lifts pull request (§4.4 *The sweep's lifts land together*) reads,
+         in every served repo and whether or not a Queue item is drawn for it, the entry among those it holds up whose
+         card is first by its key, else, with none on a card, the first its body names; its stuck row is drawn on that
+         card, and is the Inbox's only where no card holds any of them. It is left to the person while any of these
+         holds:
          - the record that carries it waits on the person;
          - an open `ask` or `steer` in the person inbox is about its entry or about the pull request itself,
            filtered by repo and snooze as a line's are (*Never stuck*, below). It is about the entry when its
@@ -3774,8 +3777,7 @@ is agent code and needs no grant; a session doing the same work does.
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
 
-  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509; *designed, not
-  built*, TD-3632), by step 4's precheck and with entries of their own, whether or not this policy is on for
+  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509), by step 4's precheck and with entries of their own, whether or not this policy is on for
   the repo and whether or not a team services it, and in no unserved one. **So it does a pull request that gives numbers
   to entries filed without one**, where it finds one open (§4.4b *Giving the number*; *designed, not built*, TD-3600).
 

@@ -641,6 +641,26 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "prefs-accept",
+        "Accept",
+        "Inbox row: preferences proposed",
+        (
+            "Moves the proposal over your preferences file in your agent-cadence layer and commits it there, "
+            "never pushing: push it when you will. It is refused, saying why, while that file has edits you have "
+            "not committed, your layer clone is behind its upstream, or the file has changed since the proposal was "
+            "written, so nothing you wrote is overwritten. Either Accept or Discard ends the director's groom pass."
+        ),
+    ),
+    Help(
+        "prefs-discard",
+        "Discard",
+        "Inbox row: preferences proposed",
+        (
+            "Deletes the proposal and leaves your preferences file as it is. The director's groom pass ends, "
+            "so it grooms again on its interval or when you press Groom now."
+        ),
+    ),
+    Help(
         "memory-low-snooze",
         "Snooze ▾",
         "Inbox row: memory low",
@@ -1478,6 +1498,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "ci-rerun",
             "ci-snooze",
             "disk-low-snooze",
+            "prefs-accept",
+            "prefs-discard",
             "memory-low-snooze",
             "room-wait-snooze",
             "left-behind-snooze",

@@ -57,6 +57,7 @@ from sessionorc import (
     naming,
     ownscope,
     paths,
+    prefs_groom,
     readcount,
     reports,
     roomwait,
@@ -307,6 +308,7 @@ from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
 from sessionorc.agent_inbox import InboxMixin
 from sessionorc.agent_intake import IntakeMixin
+from sessionorc.agent_lifts import LiftsMixin
 from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
@@ -701,6 +703,7 @@ class HostAgent(
     SorterMixin,
     PromoteMixin,
     SyncMixin,
+    LiftsMixin,
     SpendMixin,
     ShapeMixin,
     ScaleMixin,
@@ -1942,6 +1945,8 @@ class HostAgent(
             out["waiting"] = work.waiting_of(self.person_inbox)
             out["notify"] = self._notify_view()
             out["push"] = self._push_view()  # the Push card's devices and key (§4.10, TD-1302); absent on a node
+            # the director's groom pass: the proposal standing, the last conclusion, the remembered (§4.9b, TD-663)
+            out["prefs"] = self.prefs_view()
             out["ci_spells"] = self._ci_spells_view()  # the *CI not starting* rows' spells (§4.4, TD-687)
             # the *temporary space low* rows' spells (§4.6 *Told before the pool is full*, TD-2083)
             out["disk_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("disk_low") or {}).items())}
@@ -3536,11 +3541,17 @@ class HostAgent(
         # **Additive** (TD-2686): two carries can reach one receiver (a resume's loop over two ended records, then its
         # same-id `replaced`), and the heal carries again into a receiver that holds the first carry's copy, so
         # nothing the receiver holds is written over or doubled
+        # a remembered answer outlives a fill as it outlives the sweep (§4.9b *Remember this*, TD-663): the director's
+        # seat is read on either record, since a fill's new record may not carry it yet
+        before = prefs_groom.read_before()
+        seat = old if (old.seat or {}).get("trigger") == "prompt" else new
         held_in = {e.id for e in new.inbox}
         held_out = {e.id for e in new.outbox}
         mine = director_work.director_seat(old)  # the director's answers and asks, kept for a --for (TD-1938)
         moved_in = [
-            self._copy(e) for e in old.inbox if e.id not in held_in and self._keep(e, now, inbox=True, director=mine)
+            self._copy(e)
+            for e in old.inbox
+            if e.id not in held_in and self._keep_in(seat, e, now, before, director=mine)
         ]
         held = frozenset(e.id for e in self.person_inbox)
         moved_out = [
