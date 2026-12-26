@@ -152,7 +152,7 @@ not mix:
   stage ask.
 - **stage record** — where an entry is in its flow: one file per entry on the repo's `shiftlead/state` branch,
   written only by the home, which the end-of-stage command calls (design §4.9c, §4.4). — *proposed* 2026-11-21.
-- **missed defect** — something a merged change got wrong on the day it merged, that its reviews passed. The entry
+- **missed defect** — something a merged change got wrong on the day it merged, whether or not a review could have seen it. The entry
   filed for it names what let it through: the pull request, the design, or *unknown* (design §4.9c). — *proposed*
   2026-12-25 (TD-3963; *designed, not built*, TD-4132 and TD-4133). *Not:* escape, although the field is `Escaped from:`.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch

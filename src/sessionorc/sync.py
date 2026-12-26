@@ -584,13 +584,16 @@ def precheck_blocked(root: Path | str, repo: str) -> str | None:
 
 def uncounted(repo: str, prs: list[dict[str, Any]], sync: dict[str, Any]) -> bool:
     """Whether `precheck-pr.json` holds a sync PR's run that ended with no status and that the sync pass has yet to
-    count (`tend_precheck`): a start now would write over it, and the pass with no reading would be lost."""
+    count (`tend_precheck`): a start now would write over it, and the pass with no reading would be lost. A lifts PR's
+    run and a numbering PR's are left out: their own passes count those."""
     f = promote.precheck_pr_run(repo)
     if not f or f.get("pid") is None or f.get("counted") or promote._going(f):
         return False
     n, sha = str(f.get("pr")), str(f.get("sha") or "")
     pr = next((p for p in prs if str(p.get("number")) == n), None)
-    if pr is None or str(pr.get("head") or "") != sha or reports.lifts_of(pr.get("branch")):
+    if pr is None or str(pr.get("head") or "") != sha:
+        return False
+    if reports.lifts_of(pr.get("branch")) or pr.get("branch") == reports.NUMBERS_BRANCH:
         return False
     return unprechecked(pr) and not settled(sync.get(n), sha)
 
@@ -602,6 +605,7 @@ def tend_precheck(
     sync: dict[str, Any] | None,
     at: str,
     lifts: dict[str, Any] | None = None,
+    numbers: dict[str, Any] | None = None,
 ) -> str | None:
     """The life of `precheck-pr.json`, once a pass under the promote lock, before the candidates (§6 *Sync*
     step 4): a `pid: null` file is dropped, uncounted; a PR no longer open, or a head that moved, kills a
@@ -609,8 +613,9 @@ def tend_precheck(
     toward `SYNC_TRIES`, once (`counted`), after which a later pass may start a new one; a status on the
     head ends it, whatever the exit. Changes `sync` in place; returns the PR it counted, which this pass
     leaves waiting. The bound is judged first, as the readings' pass judges it. A lifts PR's run counts in its own
-    entry of `lifts`, by branch (§4.4 *The home lands it*). The book a caller does not hold is None, and a run that
-    counts there is left as it is for the pass that holds it: `lifts` in the sync pass, `sync` in the lifts pass."""
+    entry of `lifts`, by branch (§4.4 *The home lands it*), and a numbers PR's in `numbers`, by its number (§4.4b
+    *How the home lands one it finds open*). The book a caller does not hold is None, and a run that counts there is
+    left as it is for the pass that holds it."""
     promote.precheck_pr_bound(root, repo, must(at))
     f = promote.precheck_pr_run(repo)
     if not f:
@@ -630,7 +635,9 @@ def tend_precheck(
         promote.clear(repo, "precheck-pr")  # its status is the gate's to read
         return None
     book, key = sync, n
-    if reports.lifts_of(pr.get("branch")):
+    if pr.get("branch") == reports.NUMBERS_BRANCH:
+        book = numbers
+    elif reports.lifts_of(pr.get("branch")):
         book, key = lifts, str(pr.get("branch"))
         if book is None or (book.get(key) or {}).get("head") != sha:
             return None
