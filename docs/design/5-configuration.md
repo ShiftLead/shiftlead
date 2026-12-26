@@ -307,7 +307,7 @@ board: docs/user_attention.md         # the person's board (*The seams*); unset:
                                       # repo with no copy, this line as written fails every create
 # worktree_disposable: [frontend/build]   # ignored paths a build or an install makes again, which a finished worktree
                                       # may be removed with (*The seams*; designed, not built, TD-3783)
-held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
+held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing), a repo's protected tests among them (*Protected tests*)
 
 about: Runs and watches coding-agent sessions   # what this repo is, in a line, for the seats that work across repos; one
                                       # line of text, cut at 300 characters; the person's `repos.<repo>.about` in
