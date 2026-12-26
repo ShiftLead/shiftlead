@@ -2,22 +2,29 @@
  "id": "TD-3596",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3596",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3596",
  "pr": 7082,
- "entered_at": "2026-12-26T13:23:17Z",
+ "entered_at": "2026-12-26T13:29:34Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "22a2464dc275025fbed26f8c7d052cc28753f07c",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T13:23:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 22a2464dc. The entry writes, the refusals, the stage question and the record's close match \u00a74.4b; tests/test_moved_presses.py passes (50). Two presses report success and write nothing. Each was run against the PR's code. 1. build-changing: src/sessionorc/board_moved.py:178-182, `answer`. The crash check returns `{already: True}` whenever the Log's newest gate line has the same words, however old it is, and a press with no `until` never compares the day. So: - A question put off by **Not yet** comes back on its day, and **Not yet** pressed again writes nothing. `Asks again:` stays in the past, so the person can never put it off a second time with the 30-day button. Probed with a line 31 days old whose day was yesterday. - Plain **Not yet** pressed while it waits (line 25 days old, 5 days left) does not move the day to 30 days from the press. \u00a74.4b: \"30 days, counted from the press\", and *Not yet* \"sets another day\". - A `returned` answer (6 days old) given again in the same words writes nothing and stays `returned`. \u00a74.4b: \"Another press replaces the last one\". In each the page still says \"written on TD-n on origin\" (app.js, `res.moved`). Fix: treat it as landed only where the line is the one this press would write: its date is today and, for Not yet, its `asks again` is the picked day or today + 30. Add a test for each of the three; the present ones press again only with a picked day, or at once after the first press. 2. build-changing: board_moved.py:224-231, `design`. The same check takes any earlier `sent back to design` line on a `design-first` entry as this press; with no words `startswith(\"\")` is always true. An entry sent back on 1 Dec, still design-first and blocked by an open id, answers `already` to **Back to design\u2026** with no words: no Log line, nobody told, and the stage record stays open because it closes on a new line. The same press with other words writes. So a design entry at a build stage cannot be sent back a second time without new words. Fix: compare the whole line, words exactly, and its date; add a test. 3. minor: some boxes in a moved repo still name the board. `data-name` is \"<repo>'s board\" on **Done\u2026** and **Back to design\u2026** (queue_row.html:28) and on **Answer\u2026** (inbox_row.html:381), and the applying line reads \"landing on <repo>'s board\" (inbox_row.html:2030, 2139). `moved` is passed to `controls` at inbox_row.html:2210 and never read there.",
+   "by": "ao-shiftlead-review-td-3596",
+   "to": "build",
+   "head": "22a2464dc275025fbed26f8c7d052cc28753f07c",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3596",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T13:23:51Z",
+    "ended": "2026-12-26T13:29:34Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 733341,
+      "cache_write": 157667,
+      "input": 16,
+      "output": 9132,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5907
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T13:29:34Z"
   }
  ],
  "intent": null,
