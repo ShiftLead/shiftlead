@@ -2,19 +2,19 @@
  "id": "TD-3632",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3632",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3632",
  "pr": 7002,
- "entered_at": "2026-12-26T02:14:56Z",
+ "entered_at": "2026-12-26T02:22:41Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 2,
+  "review:changes-wanted": 3,
   "review:ship": 1,
   "protected-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "d0b81ab3356125f6d6cef7b879a9323b5b23df17",
+   "head": "60d35a3b9741ffdab48e6cf0615b76fa8a25073e",
    "stage": "review",
    "outcome": "changes-wanted"
   },
@@ -404,6 +404,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:14:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 60d35a3b9. The 121 tests of test_lifts_land, test_lifts_order and test_gate_sweep pass in a clone, cadence/precheck is green on the head, and the three screenshots match the UI check. The landing, the entry, the rewrite and the order follow the design but for these. 1. build-changing: a lifts pull request's stuck row is drawn in the Inbox in the only case where it can exist. docs/design/6-policies.md (rule 13, Left to the person) drops its \"designed, not built\" mark and now says as built that such a pull request reads the entry its Queue item is drawn on, \"so its stuck row is never the Inbox's while it holds an entry up\". The code is the second loop of inbox.lifts_homed, which moves a stuck row only when the same reading has the pull request's red_pr item on a card. Those two never stand together: in a repo no team services, workorders.red_row_orders lists the order, so agent_tick._stuck_pr leaves it to the person and there is no stuck row; in a repo a team services there can be a stuck row, but red_pr_rows draws no item, so homed is empty. stuck.pr_entries / queue.pr_refs find no entry either, since the title and branch name none. I ran it at the head: a serviced repo, an order lifting TD-7 and TD-9, both still gated and TD-7 on a card, and stuck_rows for pr:r#5 through inbox_sections gives home inbox under Needs you. test_a_stuck_row_for_it_goes_to_its_items_card passes because it hands lifts_homed both rows by hand, a state the home does not produce. Fix: home the stuck row by the entries the pull request holds up (lifts_held_up over the reading, then the lifts_home rule), whether or not a Do item is drawn, and have rule 13 use that same entry for its gate, question and board tests; test it in a serviced repo through inbox_sections. If the Inbox is what is meant in a serviced repo, change the design sentence instead and take the loop out. 2. minor: agent_lifts._lift_rewritten sweeps again with no fetch when the close is retried on a later pass or after a restart; only _lift_rewrite fetches. Between the two, only the home's periodic fetch keeps the clone fresh. A stale clone would conflict again, and an \"again\" one is not rewritten. Fetch before _lift_resweep there too. 3. minor: Done when asks for a test that an event which stops passing before the merge is left out and the others lifted on the second writing. None does that: the rewrite tests stub the sweep, and the one that runs it (test_a_rewritten_lifts_pr_is_swept_again...) has a single lift that still passes. 4. minor: cli.py cmd_repo, the unserved repo's line prints \"1 gates\" for one lift; the lane's line just above it handles the singular.",
+   "by": "ao-shiftlead-review-td-3632",
+   "to": "build",
+   "head": "60d35a3b9741ffdab48e6cf0615b76fa8a25073e",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3632",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:15:42Z",
+    "ended": "2026-12-26T02:22:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1112840,
+      "cache_write": 219902,
+      "input": 18,
+      "output": 14125,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2643
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 58,
+      "output": 31776,
+      "cache_read": 3404225,
+      "cache_write": 501334,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.3273
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:22:41Z"
   }
  ],
  "intent": null,
