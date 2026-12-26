@@ -122,7 +122,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   **and** membership in the target's `controllers` (§9 invariant 11). Reads are never gated. The one
   exception is the `permit` grant's `decide` (`ao allow` / `ao deny`) on an unattended record's prompt,
   without `control` or membership, held by the director seat or a repo's prompts seat (its own repo's
-  records alone).
+  records alone). While the person has not let the director answer permission prompts, its verdict is to be kept as a
+  recommendation and not sent (§4.9i *In training*; *designed, not built*, TD-4180); a prompts seat's is sent as now.
   *Create adds the creator*, and a child's grants are a subset of its creator's.
 - **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
   badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a

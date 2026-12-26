@@ -62,7 +62,7 @@
   - **The person's hand**: `scale.live`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
     TD-1938), which no call writes; `director.answers` (§4.9i; *designed, not built*, TD-4179), which `prefs_kind` writes, one
-    kind at a time, and nothing else but the person's hand; `permissions`, which no call writes but the person's **Use here** (`setup_use`, above;
+    kind at a time, and nothing else but the person's hand, whose edit the home dates when it first reads it; `permissions`, which no call writes but the person's **Use here** (`setup_use`, above;
     *designed, not built*, TD-4000), one role at a time, so that the person goes on writing it by hand too; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
     person to every route (`ao connect cloudflare` is not built, TD-656). A hand
