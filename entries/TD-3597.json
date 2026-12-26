@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3597",
+ "holder": null,
  "branch": "build-td-3597",
  "pr": 7099,
  "entered_at": "2026-12-26T20:57:04Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "18019b43144b87c49e35a3c4c629137fff2b7fbe",
+   "head": "872a823279f04de058a52a61981acf40ec69bd37",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +355,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:57:04Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 872a82327. The three findings of the last protected read are fixed: a covered part let go and then asked its own question passes work-pushed by either road, a gate merely left is refused, rule 13 names an entry below 100 as its claim does, and the three texts are corrected. The answer job, stage job, stage end, stuck, settle, work-order, record, notice and cut-short tests pass here (1,026), as does ruff; the precheck is green at this head. With the ledger's own writers, a last step answered 'have a session do it' ends by the archive or by applied, an entry archived with a covered part's gate left is refused, and so is a gate kept waiting after its answer and left as it was. The job's and its review's session names and lanes are read as the pass's own (started_by_pass). The stuck row's screenshot matches its line. One minor finding, not blocking: the entry's Done when says tests hold that a last step handed to another repo is archived naming the ask, and no test does; the behaviour works (run here) and briefs/job/answer.md says it, but tests/test_answer_jobs.py would pass with that sentence gone from the brief. Assert it in the brief's test when the file is next touched.",
+   "by": "ao-shiftlead-protected-read-td-3597",
+   "to": "merge",
+   "head": "872a823279f04de058a52a61981acf40ec69bd37",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3597",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:58:08Z",
+    "ended": "2026-12-26T21:04:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 770197,
+      "cache_write": 157439,
+      "input": 16,
+      "output": 9147,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5966
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 38,
+      "output": 13964,
+      "cache_read": 2563379,
+      "cache_write": 181617,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.245
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:04:23Z"
   }
  ],
  "intent": null,
@@ -401,5 +454,10 @@
   }
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "872a823279f04de058a52a61981acf40ec69bd37",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
