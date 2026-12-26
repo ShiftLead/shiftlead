@@ -4205,7 +4205,9 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
                 src=f"{e.get('id') or ''} {_s(e.get('title'))}",
             )
         add(ASKED, e.get("title"))
-        md_add(CONTEXT, e.get("detail"))
+        split = board_in_full(e.get("detail"))
+        md_add(CONTEXT, split["rest"])
+        md_add(FULL, split["full"])
         add(QUESTION, e.get("answer_line"))  # a moved repo's lines (§4.4b)
         add(QUESTION, e.get("put_off"))
         for q in e.get("then_yours") or ():
@@ -4971,7 +4973,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "team": team,
                 "at": "",
                 "added": "",
-                "detail": "",
+                "detail": "\n".join(ledger_mod.need_detail(n)),
                 "answers": [],
                 "url": f"/repo/{quote(name)}",
                 "unnumbered": True,

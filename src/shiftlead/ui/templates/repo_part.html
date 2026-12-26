@@ -44,7 +44,7 @@
   {% if c.more %}<button class="rrow meta mono more" type="button" data-unfold="{{ c.key }}:queued" data-unsent>+{{ c.more }} more up next</button>{% endif %}
   {% if c.n_blocked %}{% if c.blocked %}<div class="bblocked"><div class="meta bfoldh">{{ c.n_blocked }} blocked</div>{% for r in c.blocked %}{{ brow(r, c.key) }}{% endfor %}</div>
   {% else %}<button class="rrow meta mono more" type="button" data-unfold="{{ c.key }}:blocked" data-unsent>{{ c.n_blocked }} blocked</button>{% endif %}{% endif %}
-  {% if not c.n and not c.groups %}<div class="meta bempty">nothing here</div>{% endif %}
+  {% if not c.n and not c.groups and not c.claimed %}<div class="meta bempty">nothing here</div>{% endif %}
   {{ caller() if caller else '' }}
 </div>
 {% endmacro %}

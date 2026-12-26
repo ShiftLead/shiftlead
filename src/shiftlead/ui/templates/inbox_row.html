@@ -116,7 +116,7 @@
 {%- elif kind == 'board' %}
 {%- if e.rest %}<div class="body md">{{ md(e.rest, origin, repo=e.repo_name or "") }}</div>{% endif %}
 {{- detail_block(e, e.id, e.repo_name or "") }}
-{%- else %}<div class="body md detailblock">{{ md(e.detail, origin, repo=e.name or "") }}</div>{% endif %}
+{%- else %}{{ detail_block(e, e.row_id, e.name or "") }}{% endif %}
 {%- endmacro %}
 {#- a Decide or Do item drawn whole on a card folds its *context* in place of *details*, drawn closed even with
     answers to press and read on its first open (§4.5 screen 12 *An item's shape*) -#}
@@ -2036,7 +2036,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- if card_whole(mode, e) and e.ask %}<div class="body sentence">{{ md(e.ask, origin, inline=True, repo=e.name or "") }}</div>
 {%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}">{% if e.id %}<b class="mono">{{ e.id }}</b> {% endif %}{{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
 {%- if e.detail %}
-{{ fold(e.row_id, fold_open or (e.answers and not card_whole(mode, e)), 'ledger', e) }}
+{#- open where its **In full:** is folded apart, as a board item's is (§4.5 screen 12 *An item's shape*) #}
+{{ fold(e.row_id, fold_open or (e.answers and not card_whole(mode, e)) or board_in_full(e.detail).full != '', 'ledger', e) }}
 {%- endif %}
 {%- set whole = card_whole(mode, e) %}
 {#- what was answered, above the same controls, on an answer that came back, put off since or not (§4.4b); the

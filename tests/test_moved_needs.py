@@ -4,6 +4,7 @@ that has not moved, which reads as it did."""
 
 from __future__ import annotations
 
+import re
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from test_queue import NOW, _cards, _entry, _repo
 from sessionorc import ledger, settle
 from shiftlead import cardtext, teamrun
 from shiftlead.ui import ticket
-from shiftlead.ui.app import ledger_for_you, templates
+from shiftlead.ui.app import board_in_full, ledger_for_you, templates
 from shiftlead.ui.common import short_date
 from shiftlead.ui.queue import attach, card_index, queue_view, split_later
 
@@ -58,14 +59,16 @@ def _by_id(r: dict) -> dict[str, dict]:
     return {e["id"]: e for e in r["ledger"]["entries"]}
 
 
-def _view(repos: dict) -> dict:
-    """The Queue page's view as the page builds it."""
+def _view(repos: dict, whole: bool = False) -> dict:
+    """The Queue page's view as the page builds it, or a card's own page's (`whole`)."""
     q = _cards(repos, [])
     lf = ledger_for_you(repos, [], {}, now=NOW)
     later = split_later(lf, [], card_index(q), entries=lf.get("entries"))[2]
     mail = attach(
         {},
-        lambda e, sec: Markup(ONE.render(e=e, section=sec, board_choices={}, own=e.get("name") or "")),
+        lambda e, sec: Markup(
+            ONE.render(e=e, section=sec, board_choices={}, own=e.get("name") or "", whole_folds=whole)
+        ),
         later,
         lambda c, item, on_row: {"repo": "m", "ref": item},
     )
@@ -304,3 +307,92 @@ def test_ao_card_says_what_was_answered_and_that_it_was_put_off(tmp_path):
     lines = cardtext._card_item_lines({"item": "m#TD-001", "row": row}, True)
     said = lines.index("    You answered “Hold: not this week” 5 days ago.")
     assert lines[said + 1] == f"    You said not yet, asks again {_day(-9)}."
+
+
+WHY_FIX = "**Why:** It broke.\n\n**Fix:** Mend it.\n\n"
+SAID = (
+    "**Context:** The plan for the move.\n\n- round one said no\n- **In full:** The whole of the reason,\n"
+    "  on a second line.\n\n**Recommended:** Go, because it is cheap.\n\n**Caveats:** Nothing is undone.\n\n"
+)
+
+
+def _drawn(repos: dict) -> tuple[str, str]:
+    """The item as a Queue card draws it (the card's page takes the same item) and as its Inbox row does."""
+    queue = "".join(str(CARD(c)) for _g, c in _cards_of(_view(repos)).values())
+    lf = ledger_for_you(repos, [], {}, now=NOW)
+    return queue, str(templates.get_template("ledger_for_you.html").render(lf=lf, origin=""))
+
+
+@pytest.mark.unit
+def test_a_questions_context_recommended_and_caveats_are_drawn_with_in_full_folded(tmp_path):
+    root, r = _moved(tmp_path, _q(1, "q", body=WHY_FIX + _ask(extra=SAID)))
+    row = _rows({root: r})["ledger:m:TD-001"]
+    split = board_in_full(row["detail"])
+    assert split["full"] == "The whole of the reason,\non a second line."
+    assert "- **Context:** The plan for the move." in split["rest"] and "  - round one said no" in split["rest"]
+    assert "- **Recommended:** Go, because it is cheap." in split["rest"]
+    assert "- **Caveats:** Nothing is undone." in split["rest"] and "In full" not in split["rest"]
+
+    queue, inbox = _drawn({root: r})
+    card = _cards_of(_view({root: r}, whole=True))["m#TD-001"][1]
+    whole = str(templates.env.get_template("queue_ticket.html").module.ticket(card, "m", True))
+    for name, html in (("queue card", queue), ("card page", whole), ("inbox row", inbox)):
+        assert "Go, because it is cheap." in html and "Nothing is undone." in html, name
+        assert "round one said no" in html and "Mend it." not in html, name
+        # the card's page moves *context* to *About the question* and names its full fold as a board item's there
+        said = "The reviewer’s full notes" if name == "card page" else "in full"
+        assert re.search(rf'<details class="fold infull" data-fold="full:[^"]*"><summary>{said}</summary>', html), name
+        if name != "card page":
+            assert re.search(r'<details class="fold" data-fold="ledger:m:TD-001" open>', html), name
+
+
+@pytest.mark.unit
+def test_a_question_with_none_of_the_three_draws_its_why_and_fix(tmp_path):
+    root, r = _moved(tmp_path, _q(1, "q", body=WHY_FIX + _ask()))
+    assert _rows({root: r})["ledger:m:TD-001"]["detail"] == "**Why:** It broke.\n**Fix:** Mend it."
+    _queue, inbox = _drawn({root: r})
+    assert "Mend it." in inbox and "infull" not in inbox
+
+
+@pytest.mark.unit
+def test_after_not_clear_the_item_says_it_is_being_rewritten(tmp_path):
+    _root, r = _moved(tmp_path, _q(1, "q", body=_ask(log=_answered(1, "Not clear"))))
+    e = _by_id(r)["TD-001"]
+    assert ledger.put_off(e) == "being rewritten — you can still answer it as it was"
+
+
+@pytest.mark.unit
+def test_an_answered_step_is_not_waiting(tmp_path):
+    body = "**Last step:** Deploy it.\n\n**Log:**\n" + _answered(1, "Done").replace("decision", "step") + "\n\n"
+    root, r = _moved(tmp_path, _q(1, "s", "step (paul)", body))
+    assert _by_id(r)["TD-001"]["need"]["state"] == "answered"
+    group, c = _cards_of(_view({root: r}))["m#TD-001"]
+    assert (group, c["status"]) == ("up_next", "ready")
+
+
+@pytest.mark.unit
+def test_a_covered_part_with_a_step_of_its_own_counts_as_it_is_drawn(tmp_path):
+    body = _ask(extra="**Covers:** TD-002\n\n")
+    part = _q(2, "a part", "step (paul)", "**Last step:** Deploy it.\n\n", **{"Part_of": "TD-001"})
+    _root, r = _moved(tmp_path, _q(1, "the design", body=body), part)
+    e = _by_id(r)["TD-002"]
+    e["covered_by"] = "TD-001"  # the writers refuse such an entry, so the mark is set by hand
+    assert (e["for_page"], ledger.classify(e)["counts"]) == ("for-you", "for-you")
+
+
+@pytest.mark.unit
+def test_the_repo_page_draws_a_held_put_off_entry_and_counts_it_nowhere(tmp_path, monkeypatch):
+    from test_ui_repo_page import client, fake, reading, rec
+
+    root = str(tmp_path / "samscrape")
+    _m, moved = _moved(tmp_path, _q(1, "put off", body=_ask(), **{"Asks_again": _day(-9)}))
+    r = reading(root)
+    r["ledger"] = moved["ledger"]
+    claim = {"ref": "TD-001", "status": "claimed", "at": (NOW - timedelta(hours=1)).isoformat()}
+    holder = rec("grinder-ao-1", root, unattended=True, progress=[claim])
+    html = client(monkeypatch, tmp_path, fake({root: r}, [holder])).get("/repo/samscrape").text
+    debt = html[html.index('id="debt"') :]
+    column = debt[debt.index('id="col-foryou"') :].split('<div class="bcol"')[0]
+    assert 'data-qid="samscrape#TD-001"' in column and f"asks again {_day(-9)}" in column
+    assert "nothing here" not in column
+    assert "0 for you" in debt

@@ -2855,7 +2855,7 @@ def _status(rows: list[dict[str, Any]], ents: list[Mapping[str, Any]]) -> str:
         # blocked only by open ids (a gate is the `waiting` mark's, TD-1395)
         ids = [b for b in e.get("blocked_by") or [] if not ledger_mod.is_gate(b)]
         # an open part counts as an open id its parent is blocked by (TD-1130)
-        return bool(ids or e.get("parts_open")) and all(not b.startswith("decision (") for b in ids)
+        return bool(ids or e.get("parts_open")) and all(not b.startswith(("decision (", "step (")) for b in ids)
 
     # a held build never makes its card wait or block: its design, always left, is read (TD-2026)
     ents = [e for e in ents if not e.get("held_by")] or ents

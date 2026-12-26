@@ -359,13 +359,14 @@ def _not_clear(need: Mapping[str, Any]) -> bool:
 
 def put_off(entry: Mapping[str, Any]) -> str:
     """The line of a moved entry's item that is drawn with its controls and counted nowhere (§4.4b): a `waiting`
-    question or step, *you said not yet, asks again <date>*, or one the person answered **Not clear**; else ''."""
+    question or step, *you said not yet, asks again <date>*, or one the person answered **Not clear**, *being
+    rewritten — you can still answer it as it was*; else ''."""
     n = _mine(entry)
     if n is None:
         return ""
     if n.get("state") == "waiting":
         return f"you said not yet, asks again {n.get('asks_again')}"
-    return "you asked for other words" if _not_clear(n) else ""
+    return "being rewritten — you can still answer it as it was" if _not_clear(n) else ""
 
 
 def item_kind(entry: Mapping[str, Any]) -> str | None:
@@ -474,7 +475,8 @@ def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, st
 
     blocks = [str(b) for b in entry.get("blocked_by") or []]
     if entry.get("moved"):
-        if cover := entry.get("covered_by"):
+        # a covered part with a drawn gate of its own is that item, counted as it is drawn (`_page`)
+        if (cover := entry.get("covered_by")) and item_kind(entry) is None:
             return held("covered", "blocked", f"waits on {cover}'s question")
         if (n := _mine(entry)) is not None:
             if off := put_off(entry):
@@ -997,6 +999,29 @@ def _need_fields(e: dict[str, Any]) -> None:
     e["default"] = None if marked is None or heads[marked] else marked
     e["ask"] = str(n.get("sentence") or "")
     e["until"] = ""
+    if block := need_detail(n):
+        e["detail"] = block  # in place of Why and Fix (§4.5 screen 12 *An item's shape*)
+
+
+NEED_PARTS = (("context", "Context"), ("recommended", "Recommended"), ("caveats", "Caveats"))
+_BLOCK_START = re.compile(r"(?:[-*+]|\d+[.)])\s|```|~~~")
+
+
+def need_detail(need: Mapping[str, Any]) -> list[str]:
+    """A record's **Context**, **Recommended** and **Caveats** as the lines of a board item's detail block (§4.5
+    screen 12 *An item's shape*): a bullet each, its words nested two spaces under it, so an **In full:** bullet of
+    the Context's list is nested under `**Context:**` as `board_in_full()` reads it. Never cut to
+    `MAX_DETAIL_LINES`: the whole reason is what **In full:** holds. [] where the record has none of the three."""
+    out: list[str] = []
+    for key, label in NEED_PARTS:
+        words = str(need.get(key) or "").strip("\n")
+        if not words:
+            continue
+        lines = words.split("\n")
+        first = "" if _BLOCK_START.match(lines[0]) else lines.pop(0)  # a list or a fence starts its own line
+        out.append(f"- **{label}:** {first}".rstrip())
+        out += [f"  {ln}".rstrip() for ln in lines]
+    return out
 
 
 def unnumbered(text: str, archive: str | None, today: date | None = None) -> list[dict[str, Any]]:
