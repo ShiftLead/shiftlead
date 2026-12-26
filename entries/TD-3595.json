@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3595",
+ "holder": null,
  "branch": "build-td-3595",
  "pr": 6999,
  "entered_at": "2026-12-26T09:26:03Z",
@@ -15,7 +15,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
+   "head": "b279db11a8e8debb646bf1f04b28a18200072cc1",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -776,6 +776,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:26:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b279db11a. Ready. Each state of a moved repo's question or step (now, early, waiting, answered, returned, Not clear, covered, unnumbered) is drawn and counted as design 4.4b says. I probed a question held by a date, an event and a free build in a moved and an old repo: group, status, counts and the block at the left are the same in both, the amber You on a Waiting card being the design's own rule (4.5 screen 12, The block). The moved-needs, ledger, settle, Repo page, org, Inbox ledger rows and the Queue tests for early, waiting, counted, held and start pass; lint is clean, the precheck is green, and it merges cleanly with main. The four screenshots match their lines. 1. minor: docs/history/TD-3595.md has no line for the fifth review's decision (a step, or an Owner: paul entry, with only a date or event is asked early too), and its last line still says the record's state is all a moved repo is read by, which 4.4b no longer says. Add a dated line; it can go with TD-3596.",
+   "by": "ao-shiftlead-protected-read-td-3595",
+   "to": "merge",
+   "head": "b279db11a8e8debb646bf1f04b28a18200072cc1",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:26:57Z",
+    "ended": "2026-12-26T09:32:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 566045,
+      "cache_write": 148054,
+      "input": 14,
+      "output": 7017,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4381
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 6708,
+      "cache_read": 749284,
+      "cache_write": 122917,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2674
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:32:25Z"
   }
  ],
  "intent": null,
@@ -823,6 +876,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "b279db11a8e8debb646bf1f04b28a18200072cc1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
