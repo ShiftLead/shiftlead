@@ -5,18 +5,25 @@
  "object": "7047",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7047",
+ "stage": "build",
+ "holder": null,
  "branch": "lifts/2026-12-26T0548Z",
  "pr": 7047,
- "entered_at": "2026-12-26T07:31:08Z",
+ "entered_at": "2026-12-26T07:35:44Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "624399207235fb13f42233d5c7f7496f3f4e74a1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "624399207235fb13f42233d5c7f7496f3f4e74a1",
    "at": "2026-12-26T07:31:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 624399207. 1. build-changing: TD-4100 is left with no gate though its own new Log line says its Done when 'waits on a later pass with that fixed'. The lift takes off event (live) and nothing replaces it, so at this head 'ledger.py --pickable' lists TD-4100, ahead of TD-4164, the entry it waits on: a session would be started on a live check that cannot be done yet. Design 4.9b ('It does not: a new entry says what is wrong, and the check is Blocked by it') and the table in 4.9c 'A live check under a flow' both require the blocker. Fix: 'agent-cadence run ledger.py set TD-4100 --blocked-by TD-4164' in this pull request, keeping the lift. It costs no extra review: the second commit already takes the pull request out of the gate-sweep-lifts carve-out, and design 4.4 'What the merge check asks' foresees a new gate given in the same pull request. 2. minor: TD-4164's Why says the lifts entry reached 'tries: 3' 'about three minutes after it was opened'. Design 4.4 and the code (agent_promote.py starts the sync pass only with the full readings) put that pass at every five minutes, so three passes should take about ten minutes or more. I found no log line that settles the time; check the figure or drop it. What holds: the four lifts are right. Each file-contains check passes at 02acb0bc (TD-3942 is archived with its Resolved line there; the Event section of TD-4100, TD-4121 and TD-4131 is there, and #6858, #7002, #7017 and #5163 are all ancestors of it). TD-4164's cause is borne out by reports.fold_checks, reports.unprechecked, agent_lifts._lift_land, agent_sync and check_cadence's ci row; ledger.py --check gives 0 errors; the precheck is green at this head; it merges cleanly with main at 75ded2f07.",
+   "by": "ao-shiftlead-review-job-pr-7047",
+   "to": "build",
+   "head": "624399207235fb13f42233d5c7f7496f3f4e74a1",
+   "at": "2026-12-26T07:35:44Z"
   }
  ],
  "closed_at": null
