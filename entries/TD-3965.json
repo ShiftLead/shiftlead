@@ -2,22 +2,29 @@
  "id": "TD-3965",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3965",
+ "stage": "design",
+ "holder": null,
  "branch": "td3965-protected-tests",
  "pr": 7029,
- "entered_at": "2026-12-26T03:18:10Z",
+ "entered_at": "2026-12-26T03:20:44Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "6e9f7ffe0716a3964d38dfeba569036c632f8ce6",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T03:18:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6e9f7ffe0 (#7029). Worth keeping is answered in three lines. 4 findings, 3 blocking; all in docs/design/4.9c-flows.md \u00a74.9c Protected tests. 1. build-changing: a protected test that leaves the set is asked nothing. The `review` words cover a pull request that \"changes\" a protected test and ask to judge \"the line added under its Changes:\". \"What a reviewer would not ship with\" lists a missing or untrue line, a second too-tight that stays, and an unapproved addition; it lists no deletion, move or stripped header. So a builder can delete or move a test, the easiest way round the rule, and only the generic review looks. \"What it does not catch\" omits this too. The sanctioned exit looks the same: the second too-tight moves the file \"without its header\", so that second line is written nowhere. A reviewer cannot tell it from an unjustified removal, the count Paul asked for loses the event, and the third Worth-keeping answer (more than half \"left as too tight\") has nothing to look up. A rename does still reach Protected read (held.paged_files lists the old name), so what is missing is the words and the record: say what a removal owes, where its reason is written, and have the review ask it. 2. build-changing: the header may be \"a docstring or a comment\", but the count is read with `grep -rn \"^- TD-\" tests/protected`. In a comment the line starts `# - TD-`, so grep prints nothing and reads as no changes, here and in any language without docstrings. It also sets what TD-4140's header check and TD-4139's README must accept. Fix the pattern or the allowed form. 3. build-changing: \"All are asked the same, since the words are in the standard briefs\" is false. In `build`, the `build` words ask the builder's reviewer only to \"check that line and that the rule still stands\": nothing on a second too-tight, an unapproved addition or the limit of twelve. And a stage that names its own `brief:` gets no standard brief (stage_start.brief_for reads one or the other), so its designer, builder or reviewer is told none of this. Either put the words in the stage mechanics, as worth_keeping.md is \"whatever brief the stage picks\", or say who is not told; and give `build`'s reviewer the same questions or drop \"the same\". 4. minor: \"No design adds a protected test or files an entry for one\", and the `design` words say so without exception, yet this design files TD-4140, which adds seven. It also leaves unsaid who files the entry when the person asks for a test through a design-first entry. Name the starting set as the exception.",
+   "by": "ao-shiftlead-first-read-td-3965",
+   "to": "design",
+   "head": "6e9f7ffe0716a3964d38dfeba569036c632f8ce6",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3965",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:18:57Z",
+    "ended": "2026-12-26T03:20:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 209469,
+      "cache_write": 61431,
+      "input": 8,
+      "output": 1836,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.285
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T03:20:44Z"
   }
  ],
  "intent": null,
