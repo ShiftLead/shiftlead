@@ -78,7 +78,7 @@ is agent code and needs no grant; a session doing the same work does.
   - **No room** is either of two readings, the first that holds: **the tool's own limit**, a window of the account's
     reading at 100% or more whose reset has not passed (`cap_window`, what marks a live session `limited`, §4.2; never
     on a metered profile, whose amount is no cap); or **the person's line**, a window over its line (`_profile_over`,
-    with the record's team's reserve priority as every policy reads it, a projection counting as it does at the gate,
+    as every policy reads it, a projection counting as it does at the gate,
     *Usage gate*, below). Both read the account's reading as the gate does, a profile's own copy or its account's. So these
     hold no start: no reading at all, a tool that gives none, a window whose reset has passed (its number
     is then unknown until it is read again). **How old a reading may be is the line's rule alone**: one past `usage.max_age`
@@ -112,7 +112,7 @@ is agent code and needs no grant; a session doing the same work does.
     carries no list (§4.9e), so there is no later login to try: it waits for that one.
   - **`start_held`** is the record's mark while it waits, home-owned as `start_at` is: `{why, since, …}`, `why` being `cap`,
     `line` or `stopped` (below), and for the first two the gate mark's own fields (`profile`, `account`, `label`, `pct`,
-    `line`, `next`, `resets`, `team_extra`, `projected`, `read_at`, as *Usage gate* gives them; a cap's `line` is 100 and
+    `line`, `next`, `resets`, `projected`, `read_at`, as *Usage gate* gives them; a cap's `line` is 100 and
     its `next` its `resets`). The tick writes it on the pass that finds no room, rewrites it when what it says changes,
     a projection's by a whole point as the gate's is, and clears it when there is room or the start is no longer due.
     `state` stays `scheduled` in every payload, and `start_at` stays the time that was set. The person is sent nothing:
@@ -325,9 +325,7 @@ is agent code and needs no grant; a session doing the same work does.
      suspended one (§4.8a), a `scheduled` one (`ao at`), a seat (rule 3 fills it) — save one whose `restart_ceiling` says `why: fill`, where — after the suspended, superseded and scheduled refusals, and before any other, since it creates nothing — the press clears the mark and leaves the fill to rule 3 (*The ceiling is a rate, not a stop*, TD-1422), a record whose
      name is held by another live record, one whose launch record's stop time has passed (*its
      stop time has passed — Resume with changes…*), and one whose profile is over its usage line
-     (the gate would pause what the press started), read with the reserve the gate reads for that launch record —
-     none of a team's for one on a built-in set's list, which only a job's record reaches, a seat being refused
-     before it (*Usage gate*, TD-2544; *designed, not built*, TD-2624). Every refusal is made before anything is
+     (the gate would pause what the press started). Every refusal is made before anything is
      touched. A create that fails after the close is told to the person as the press's answer:
      the record stays `closed` with its marks, so the row stands and the press can be made again —
      a run-only record too, since the close a restart makes writes no `run_ended` (§4.9, TD-1149).
@@ -4058,8 +4056,7 @@ teams:
   that asks whether a profile is over its line asks that reader, so a profile paused on a
   projection is not restarted or filled the next tick. A window with no age at all (never
   confirmed, on a reading with none) and a metered profile's spend are read as they are. **When the
-  projection reaches the line** — the account's, less a team's reserve priority where the session is under one
-  (*A team's reserve priority*, below) — **the gate
+  projection reaches the account's line, the gate
   pauses as it pauses on a reading**, the mark saying which it was — *paused · usage — claude-code:paul
   week projected 96% ≥ 95%, last read 6h ago* (§4.2 *Limited by your line*; TD-3207, built by TD-3209) — and one `system` note tells the person, FYI, *pausing on a
   projection: no reading of Claude · paul for 6h*, once per account while a pause on a projection
@@ -4136,8 +4133,17 @@ teams:
     labels from the node calls made under its key, and, with none, its billing and prices from the node's report of its
     logins the home holds (§4.2b *A node's logins*); with no call, no report and no profile, a set is refused naming
     the account as one this home has not seen, but for a clear of a reserve the file holds.
-  - **A team's reserve priority stays the team's** (below): the one way to make some sessions on an
-    account stop sooner — the team's own, never a session on a built-in set's list (*designed, not built*, TD-2624).
+  - **A team has no reserve of its own** (TD-2544, Paul, 2026-12-22; *designed, not built*, TD-4293: until it lands
+    `teams.<team>.reserve` is added to the account's reserve for every unattended session that carries the team, but
+    at the home's fill of a built-in seat). Every unattended session on an account, whatever team it carries and
+    whichever list of logins it was launched from, is under that one reserve: at the gate, at a launch's pick on
+    either host, at the move down the list and wherever a policy asks whether a profile is over its line. So all of
+    them pause at one line, and a login found usable when a session starts is not left or paused on the next tick for
+    a line the start never read. Nothing takes the setting's place. What keeps one team from an account is its own
+    list of logins (§4.9d *The logins, in order*), and what keeps it small is its sessions at once. A `reserve` left
+    under a team in `settings.yml` is not read (§5). A session that a team's reserve had paused is resumed as any is,
+    once its windows are under the account's line, and a mark written before is written again without the team's part
+    on the next tick.
   - **The migration** — the host agent's second write of `settings.yml` outside `set_settings` (§5),
     beside the td-max one (§4.9 *On by default*), which it leaves as it is. Once per tick, first in the
     home's part of the tick, before any pass that reads a reserve (the detached usage refresh may read
@@ -4197,18 +4203,7 @@ teams:
   line is 30% on the reset day, 60% with four days left, 90% on the last day: **the line rises as
   the week goes**, so a team paused on a Wednesday at 60% resumes on the Thursday when the line
   moves to 70%, and one paused on the last day resumes at the reset, when the window empties. A
-  window with no reserve has no line and pauses nothing; the tool's own 100% shows `limited`. **A
-  team's reserve priority** (§5 `teams.<team>.reserve`, the Settings page, `ao team reserve`) is a
-  flat percent added to the account's reserve for the sessions carrying that team's badge on every
-  window that has one (it lowers a line and never makes one), **except a session launched on a built-in set's list**
-  — a built-in seat's on a login, the tech lead's among them, or a job's, each read by its record's `login_set`, or
-  its `builtin` with a `login_list` (before the cut-over a seat on a profile keeps its team's reserve) —
-  which is under its account's reserve alone, at the gate as at its fill, its move and every policy's reading of
-  whether it is over its line (§4.9d *The login a seat starts on*, TD-2544; *designed, not built*, TD-2624: until it lands the gate adds the team's reserve to every unattended record that carries a team, the tech lead's included), so its mark never carries `team_extra`; for the rest, the mark carries `team_extra: {team,
-  n}`: with claude-code:paul at 30 on the session window and ao-grind at 10, ao-grind's sessions pause at 60%
-  and the account's others at 70%, so two teams on one account pause at different lines; the chip
-  still shows the account's line, and a session paused under its team's line says *paused · usage
-  (ao-grind +10)*.
+  window with no reserve has no line and pauses nothing; the tool's own 100% shows `limited`.
   **A pause is a send, not a kill** (the PAUSE flag of this section's last bullet): the host agent
   submits the record's `pause_prompt` once — *pause: finish the step in hand, commit and push what
   you have, then stop and wait for a resume* — which a working session takes as its next prompt
@@ -4216,7 +4211,7 @@ teams:
   since, next, resets, sent_at}` — `next` being when the line next moves or the window resets,
   whichever is sooner, `resets` the window's reset, `account` the key of the account whose reserve was read, `switched`
   whether the gate's host is switched and, on a projection, `read_at` when the window was last read (what each is for:
-  §4.2 *Limited by your line*; TD-3207, built by TD-3209), `team_extra` and `projected` where they apply (below), and `sent_at` when the pause prompt **landed**,
+  §4.2 *Limited by your line*; TD-3207, built by TD-3209), `projected` where it applies (above), and `sent_at` when the pause prompt **landed**,
   as `wrapup_sent_at` is to `wrapup_at` (§4.4a): the mark is written the tick the line is crossed,
   the send is retried on every tick until it lands, and a card reads the two apart — *paused ·
   usage* once the mark exists, *· pause sent* once it landed. A session sitting on a permission or a
@@ -4255,9 +4250,7 @@ teams:
   (§4.2a) has no quota to keep back, so its reserve is an **amount per window**, in money where the
   profile has prices (`{day: "$5", week: "$20"}`) or in tokens where it has none (`{day: "2M
   tok"}`), read against the **account's** spend (§4.2a): the amount is the window's **100**, `pct`
-  is spend over amount, and the line is `100 − <team priority>` — the amount itself for the
-  account's plain sessions, nine tenths of it for a team carrying a reserve priority of 10, so a
-  team's priority means one thing on both billings. The pause is the same pause, sent when the
+  is spend over amount, and the line is 100, the amount itself. The pause is the same pause, sent when the
   account's spend reaches the line, and lifted when the window rolls (`next` is the boundary;
   nothing else moves a spent window back, and the resume keeps `RESUME_MIN` as any does — a pause
   that began minutes before the roll resumes ten minutes after it began). At eight tenths of an

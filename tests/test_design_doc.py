@@ -246,32 +246,26 @@ def test_td_2599_passages_say_they_are_not_built(num, named, build, built):
         )
 
 
-def _records_carry_login_set() -> bool:
-    """TD-2624 has landed once a session record carries `login_set`."""
-    from sessionorc.models import Session
+def _no_team_reserve() -> bool:
+    """TD-4293 has landed once the settings reader has no team's reserve to add."""
+    from sessionorc import settings
 
-    return "login_set" in Session.__dataclass_fields__
+    return not hasattr(settings, "team_extra")
 
 
-# The passages the TD-2544 design wrote in the present tense (TD-2729): a session on a built-in set's list is under no
-# team's reserve at a node's fill, the gate and the move, and its record carries `login_set`. Only the home's fill is
-# built; each other passage says *designed, not built*, TD-2624, right after the phrase that names it, until it lands.
+# The passages the TD-2544 revision wrote in the present tense (TD-3569): no team has a reserve of its own, so every
+# session is under its account's alone. Until TD-4293 takes the setting out of the code, each says *designed, not built*
+# and names that build right after the phrase that names it.
 _UNBUILT_2544 = [
-    ("4.4a", "a launch on a login was sent with, §4.9e, §4.9d; `login_set`"),
-    ("4.5a", "which is under its account's reserve alone (§6 *Usage gate*, TD-2544;"),
-    ("4.5a", "for no built-in seat's or job's (§6 *Usage gate*, TD-2544;"),
-    ("4.7", "never a built-in seat's or a job's, TD-2544;"),
-    ("4.9d", "are not under it (*The login a seat starts on*;"),
-    ("4.9d", "**A session on a set's list is under no team's reserve, wherever it is read** (TD-2544;"),
-    ("4.9e", "on a seat's or a job's launch from a set's list, §4.9d;"),
-    ("4.9e", "with `login_set` on a launch from a built-in set's list ("),
-    ("4.9e", "or `builtin` with its `login_list`, as at the gate, §6 *Usage gate*;"),
-    ("4.9e", "on a seat's or a job's launch, §4.9d;"),
-    ("4.9e", "team the record carries (§4.9d *The login a seat starts on*, TD-2544;"),
-    ("6", "before it (*Usage gate*, TD-2544;"),
-    ("6", "never a session on a built-in set's list ("),
-    ("6", "whether it is over its line (§4.9d *The login a seat starts on*, TD-2544;"),
-    ("glossary", "never for a built-in seat's or a job's (TD-2544;"),
+    ("4.2", "no team has a reserve of its own (§6 *A team has no reserve of its own*, TD-2544;"),
+    ("4.5a", "no team has a reserve of its own (§6 *A team has no reserve of its own*, TD-2544;"),
+    ("4.5a", "the account's line and no team's (§6 *A team has no reserve of its own*, TD-2544;"),
+    ("4.7", "**There is no `ao team reserve`** (§6 *A team has no reserve of its own*, TD-2544;"),
+    ("4.9d", "`reserve`, which no team has, §6 *A team has no reserve of its own*;"),
+    ("4.9d", "no team has a reserve to add (§6 *A team has no reserve of its own*, TD-2544;"),
+    ("5", "**A `reserve` under a team is not read** (§6 *A team has no reserve of its own*, TD-2544;"),
+    ("6", "**A team has no reserve of its own** (TD-2544, Paul, 2026-12-22;"),
+    ("glossary", "A team has none of its own (§6, TD-2544;"),
 ]  # fmt: skip
 
 
@@ -281,18 +275,11 @@ def test_td_2544_passages_say_they_are_not_built(num, named):
     text = re.sub(r"\s+", " ", raw)
     at = text.find(named)
     assert at >= 0, f"§{num} no longer names {named!r}"
-    marked = re.match(r" ?\*designed, not built\*, TD-2624\b", text[at + len(named) :])
-    if _records_carry_login_set():
-        assert not marked, f"TD-2624 has landed: remove §{num}'s *designed, not built* mark after {named!r}"
+    marked = re.match(r" ?\*designed, not built\*, TD-4293\b", text[at + len(named) :])
+    if _no_team_reserve():
+        assert not marked, f"TD-4293 has landed: remove §{num}'s *designed, not built* mark after {named!r}"
     else:
-        assert marked, f"§{num} states {named!r} as working, but TD-2624 has not landed: mark it *designed, not built*"
-
-
-def test_td_2544_config_sample_says_it_is_not_built():
-    """§5's `teams.<team>.reserve` comment, in a code block, carries the plain mark."""
-    text = section("5")
-    marked = "never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)" in text
-    assert marked != _records_carry_login_set(), "§5's teams.<team>.reserve comment: mark it while TD-2624 is open"
+        assert marked, f"§{num} states {named!r} as working, but TD-4293 has not landed: mark it *designed, not built*"
 
 
 # TD-1920's design (a person's own step reads *yours to <verb>*, its card *yours*, in indigo) is designed and its
