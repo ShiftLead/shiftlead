@@ -331,7 +331,11 @@ def _records(store: StageStore, key: str) -> dict[str, dict[str, Any]]:
     return {t: r for (t, k), r in store.audits().items() if k == key}
 
 
-def list_open(end: Mapping[str, Any] | None, r: AuditReach) -> bool | str | None:
+def list_open(
+    end: Mapping[str, Any] | None,
+    pr_state: Callable[[int], str | None] | None,
+    entry_open: Callable[[str], bool | None] | None,
+) -> bool | str | None:
     """Whether the list a `list:` audit's last end named is still before the person (§4.9c *When it starts*, TD-3645):
     True while its filing pull request is open or its entry is open in the ledger, False once it is archived or the end
     named none, `"unfiled"` where the pull request closed unmerged, None where it could not be read."""
@@ -339,15 +343,33 @@ def list_open(end: Mapping[str, Any] | None, r: AuditReach) -> bool | str | None
         return False
     try:
         if (pr := stage_audit._pr_of(end)) is not None:
-            state = r.pr_state(pr) if r.pr_state is not None else None
+            state = pr_state(pr) if pr_state is not None else None
             if state == "CLOSED":
                 return "unfiled"
             if state != "MERGED":
                 return True if state == "OPEN" else None
-        return r.entry_open(str(end["entry"])) if r.entry_open is not None else None
+        return entry_open(str(end["entry"])) if entry_open is not None else None
     except Exception:  # noqa: BLE001 — not read is a wait, never a start beside an open list
         log.exception("whether the list %s is open could not be read", end.get("entry"))
         return None
+
+
+def repo_newest(
+    records: Mapping[str, Mapping[str, Any]], team: str, f: AuditFacts
+) -> tuple[str, Mapping[str, Any]] | None:
+    """Of a `list:` audit's `records` by team, the one started last and its team, as `team` reads it (§4.9c *When it
+    starts*, TD-3645): another team's holder holds it only while that team is started or its session still runs, so
+    without either its record is given with no holder. None with no record."""
+    run = stage_audit.newest(records.values())
+    if run is None:
+        return None
+    owner = next(t for t, v in records.items() if v is run)
+    held = str(run.get("holder") or "")
+    if held and owner != team and owner not in f.started:
+        read, session = _session(f, held)
+        if read and (session is None or is_ended(session.state)):
+            run = {**run, "holder": None}
+    return owner, run
 
 
 def _listed(
@@ -358,21 +380,16 @@ def _listed(
     list whose filing pull request closed unmerged is dropped from that record's `ends` here. Another team's holder
     holds the run while that team is started or its session still runs."""
     records = _records(store, key)
-    run = stage_audit.newest(records.values())
-    if run is None:
+    newest = repo_newest(records, team, f)
+    if newest is None:
         born_at = r.born() if r.born is not None else None
         return replace(s, listed=True, born=born_at)
-    owner = next(t for t, v in records.items() if v is run)
-    held = str(run.get("holder") or "")
-    if held and owner != team and owner not in f.started:
-        read, session = _session(f, held)
-        if read and (session is None or is_ended(session.state)):
-            run = {**run, "holder": None}
+    owner, run = newest
     s = replace(s, listed=True, repo_run=run)
     if not (s.may_start and s.within_size and not run.get("holder") and stage_audit.due(run, every, s, f.now)):
         return s
     ends = run.get("ends") or []
-    got = list_open(ends[-1] if ends else None, r)
+    got = list_open(ends[-1] if ends else None, r.pr_state, r.entry_open)
     if got != "unfiled":
         return replace(s, list_open=got)
     with store.locked():

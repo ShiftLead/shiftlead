@@ -78,6 +78,7 @@ class Waiting:
             question=part.get("question", "") if reread else "",
             added=list(part.get("added", [])) if reread else [],
             reread=reread,
+            not_repo=str((note.get("back") or {}).get("repo") or ""),
         )
 
     @property

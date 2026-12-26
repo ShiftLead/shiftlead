@@ -353,7 +353,7 @@ def test_the_call_hands_the_page_each_audits_next_clock(tmp_path, monkeypatch):
     root.mkdir()
     seen: list[tuple] = []
 
-    def rounds(team, flow_doc, store, at):
+    def rounds(team, flow_doc, store, at, **held):
         seen.append((team, flow_doc["name"], at))
         return {"docs": "in 4h"}
 
@@ -409,7 +409,7 @@ def test_a_state_branch_that_cannot_be_read_draws_no_next_clock(tmp_path, monkey
     root = tmp_path / "shiftlead"
     root.mkdir()
     monkeypatch.setattr(team_show, "StageStore", lambda r: _AuditStore(r, broken=True))
-    monkeypatch.setattr(team_show, "audit_rounds", lambda *a: {"docs": "in 4h"})
+    monkeypatch.setattr(team_show, "audit_rounds", lambda *a, **k: {"docs": "in 4h"})
     got = team_show.call(team="t", doc=_doc(), rows={}, head=HEAD, here="home", roots=[root])
     assert "could not be read" in got["unread"]
     assert [(a["name"], a["next"]) for a in got["audits"]] == [("Docs", None)]
@@ -421,7 +421,7 @@ def test_the_call_hands_the_homes_node_mark_to_the_reading(tmp_path, monkeypatch
     root = tmp_path / "shiftlead"
     root.mkdir()
     monkeypatch.setattr(team_show, "StageStore", _AuditStore)
-    monkeypatch.setattr(team_show, "audit_rounds", lambda *a: {})
+    monkeypatch.setattr(team_show, "audit_rounds", lambda *a, **k: {})
     mark = {"model": "opus", "logins": ["claude:a", "claude:b"], "flow": "build", "at": _TWO_HOURS_AGO}
     got = team_show.call(
         team="t", doc=_doc(host="node1"), rows={}, head=HEAD, here="home", roots=[root], node_mark=mark
@@ -477,3 +477,106 @@ def test_an_audit_turned_off_needs_no_model_and_no_login():
     assert got["audits"][0]["every"] == "never" and got["audits"][0]["cure"] is None
     on = team_show.view("t", _doc(), rows, HEAD, "home", FLOW, ())
     assert on["cannot_run"] == "t cannot run build: no login in its list offers sonnet"
+
+
+# -- a `list:` audit's next clock is the repo's, and says what holds it (TD-4101) -----------------------------------
+
+_LISTED = {"name": "Waste", "model": "opus", "every": "6 hours", "list": 5, "brief": "waste"}
+_OLD = "2026-11-01T00:00:00Z"
+_END = {"outcome": "findings-filed", "entry": "TD-9", "pr": 7}
+
+
+def _ran(**more):
+    return {"started_at": _OLD, "holder": None, "base": "b0", **more}
+
+
+def _listed_next(
+    monkeypatch, tmp_path, records, *, born=None, open_entry=True, pr="MERGED", started=(), live=(), audit=_LISTED
+):
+    """What the page draws beside the `list:` audit for team `t`, the repo's run records given by team."""
+    store = SimpleNamespace(
+        audit=lambda team, key: records.get(team), audits=lambda: {(t, "waste"): r for t, r in records.items()}
+    )
+    monkeypatch.setattr(team_show.gitinfo, "default_branch", lambda root: "main")
+    monkeypatch.setattr(team_show.stage_audit_pass, "born", lambda root, ref: lambda: born)
+    monkeypatch.setattr(team_show.stage_audit_pass, "pr_state", lambda root: lambda n: pr)
+    monkeypatch.setattr(team_show.stage_audit_pass, "entry_open", lambda root, ref, path: lambda tid: open_entry)
+    monkeypatch.setattr(team_show.ledger, "ledger_path", lambda root: "docs/ledger")
+    sessions = team_show.SessionsRead({a: SimpleNamespace(state="working") for a in live}, frozenset(), frozenset())
+    got = team_show.audit_rounds(
+        "t", {**FLOW, "audits": [audit]}, store, tmp_path, NOW, sessions=sessions, started=started
+    )
+    return got.get("waste")
+
+
+def test_a_list_audit_held_by_another_teams_run_is_not_due(tmp_path, monkeypatch):
+    theirs = _ran(started_at=_TWO_HOURS_AGO, holder="ao-x")
+    records = {"t": _ran(), "other": theirs}
+    for held_by in ({"started": ("other",)}, {"live": ("ao-x",)}):
+        assert _listed_next(monkeypatch, tmp_path, records, **held_by) == "waits for other's run"
+    # a stopped team's holder whose session is gone holds nothing: the clock is that run's start
+    assert _listed_next(monkeypatch, tmp_path, records) == "in 4h"
+    # the team's own run reads as any audit's does
+    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(holder="ao-me")}) == "running now"
+
+
+def test_a_list_audits_clock_is_the_repos_newest_start(tmp_path, monkeypatch):
+    records = {"t": _ran(), "other": _ran(started_at=_TWO_HOURS_AGO)}
+    assert _listed_next(monkeypatch, tmp_path, records) == "in 4h"
+
+
+def test_a_list_audit_in_a_young_repo_is_not_due(tmp_path, monkeypatch):
+    born = datetime(2026, 11, 23, 10, tzinfo=UTC)
+    assert _listed_next(monkeypatch, tmp_path, {}, born=born) == "in 4h"
+    assert _listed_next(monkeypatch, tmp_path, {}, born=datetime(2026, 11, 1, tzinfo=UTC)) == "due now"
+    assert _listed_next(monkeypatch, tmp_path, {}, born=None) == ""  # not read: never a guess of due
+
+
+def test_a_list_audit_waits_for_its_last_list(tmp_path, monkeypatch):
+    records = {"t": _ran(ends=[_END])}
+    waits = "waits for the last list"
+    assert _listed_next(monkeypatch, tmp_path, records) == waits  # the entry is open
+    assert _listed_next(monkeypatch, tmp_path, records, pr="OPEN", open_entry=False) == waits
+    assert _listed_next(monkeypatch, tmp_path, records, pr=None) == waits  # unread counts as open
+    assert _listed_next(monkeypatch, tmp_path, records, open_entry=None) == waits
+    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(ends=["junk"])}) == waits  # hand-edited
+    assert _listed_next(monkeypatch, tmp_path, records, open_entry=False) == "due now"  # answered
+    assert _listed_next(monkeypatch, tmp_path, records, pr="CLOSED") == "due now"  # closed unmerged: reached nobody
+    # another team's list holds this team's too
+    newer = _ran(started_at="2026-11-02T00:00:00Z", ends=[_END])
+    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(), "other": newer}) == waits
+    # while the clock runs, the time left is what is said
+    assert _listed_next(monkeypatch, tmp_path, {"t": _ran(started_at=_TWO_HOURS_AGO, ends=[_END])}) == "in 4h"
+
+
+def test_a_list_audit_turned_off_reads_off(tmp_path, monkeypatch):
+    assert _listed_next(monkeypatch, tmp_path, {}, audit={**_LISTED, "every": "never"}) == "off"
+
+
+def test_the_page_read_is_given_the_homes_started_teams_and_sessions(tmp_path, monkeypatch):
+    """`call` hands `audit_rounds` what says whether another team's `list:` run still holds."""
+    root = tmp_path / "shiftlead"
+    root.mkdir()
+    seen: dict = {}
+
+    def rounds(*a, **k):
+        seen.update(k)
+        return {}
+
+    monkeypatch.setattr(team_show, "audit_rounds", rounds)
+    monkeypatch.setattr(team_show, "StageStore", _AuditStore)
+    monkeypatch.setattr(team_show.cadence, "sets_no_precheck", lambda r: False)
+    doc = _doc()
+    doc["teams"]["other"] = {**doc["teams"]["t"]}
+    team_show.call(
+        team="t",
+        doc=doc,
+        rows={},
+        head=HEAD,
+        here="home",
+        roots=[root],
+        marks={"other": {"started": {"since": _TWO_HOURS_AGO}}},
+        graph={"ao-x": SimpleNamespace(state="working", outbox=[])},
+    )
+    assert seen["started"] == ("other",)
+    assert {"ao-x", "ao-x@home"} <= set(seen["sessions"].sessions) and "home" in seen["sessions"].read_nodes

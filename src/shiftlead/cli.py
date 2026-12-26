@@ -5768,6 +5768,20 @@ def _intake_list_prose(got: dict[str, Any]) -> None:
             print(line + (f"  → {became}" if became else "") + (f"  ({p['why']})" if p["why"] else ""))
 
 
+def cmd_entry_back(args: argparse.Namespace) -> int:
+    """`ao entry back <ask id> --words <file> --title … [--looks <repo>] [--why …]` (design §4.9f *What does not
+    belong comes back*, §4.7, TD-3638): a techlead's, on a handed entry it holds."""
+    try:
+        words = sys.stdin.read() if args.words == "-" else pathlib.Path(args.words).read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError) as e:
+        raise AgentError(f"--words cannot be read: {e}") from None
+    got = call_sync(
+        "entry_back", ask=args.ask, words=words, title=args.title, looks=args.looks or "", why=args.why or ""
+    )
+    where = f"ready to send to {got['place']}" if got.get("place") else "to be sorted again"
+    return emit(args, got, lambda: print(f"{got['id']} sent back to the person's review: {where}"))
+
+
 def cmd_finding(args: argparse.Namespace) -> int:
     """`ao finding <ref> [--priority …]` (design §4.8): a reference this session filed on the side."""
     sid = _own_session(args)
@@ -8387,6 +8401,14 @@ def build_parser() -> argparse.ArgumentParser:
     q = esub.add_parser("list", help="what waits to be reviewed, and what became of the last 14 days'")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
     q.set_defaults(fn=cmd_entry_list)
+    q = esub.add_parser("back", help="a techlead's: send a part of a handed entry that is another project's back")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+    q.add_argument("ask", metavar="<ask id>", help="the handed entry's id (m-…), from `ao inbox --json`")
+    q.add_argument("--words", required=True, metavar="<file>|-", help="the part's words, as the ask has them")
+    q.add_argument("--title", required=True, help="one plain line naming the part")
+    q.add_argument("--looks", metavar="<repo>", help="the project the words themselves name, if any")
+    q.add_argument("--why", help="one line: why it is not this project's")
+    q.set_defaults(fn=cmd_entry_back)
 
     p = add("td", help="the ledger's entries: hand the techlead one, or reserve the next free id (design §4.7)")
     dsub = p.add_subparsers(dest="action", required=True)
