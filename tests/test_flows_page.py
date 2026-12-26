@@ -440,10 +440,9 @@ def test_the_pages_unit_pick_writes_never_and_keeps_touching_and_a_time_clock_dr
 
 
 # Picking a standard brief on an audit, driven through the page's own `change` handler: what the check is then given.
-FLOWS_BRIEF = (
-    FLOWS_UNIT.split("const pick =")[0]
-    + r"""const pick = async (brief) => {
-  el("flowspage").on.change({ target: { closest: () => ({ dataset: { fl: "bpick", at: "a0" }, value: brief, tagName: "SELECT" }) } });
+BRIEF_PICKS = r"""const pick = async (brief) => {
+  const target = { dataset: { fl: "bpick", at: "a0" }, value: brief, tagName: "SELECT" };
+  el("flowspage").on.change({ target: { closest: () => target } });
   await settle();
   return checked;
 };
@@ -454,7 +453,7 @@ FLOWS_BRIEF = (
   console.log(JSON.stringify(out));
 })().catch((e) => { console.error(e); process.exit(1); });
 """
-)  # noqa: E501
+FLOWS_BRIEF = FLOWS_UNIT.split("const pick =")[0] + BRIEF_PICKS
 
 
 @pytest.mark.parametrize(
