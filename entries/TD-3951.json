@@ -2,17 +2,18 @@
  "id": "TD-3951",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3951",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3951",
  "pr": 7066,
- "entered_at": "2026-12-26T09:24:48Z",
+ "entered_at": "2026-12-26T09:27:53Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d963e97b77a8a396ddedb70d9a9c74fecfb8fa6b",
+   "head": "878d701fd340845311de07f633b619e6964198f8",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:24:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "TD-3951, #7066 read at 878d701fd340845311de07f633b619e6964198f8. Ship. The three findings of the last read are fixed: the TD-311 fault is now said, the start-time words are judged on the head as read then, and the figure is 16. Two minor findings, for TD-4166. 1. minor: condition 4 in \u00a74.9c says a passed only-when stage is judged \"on the pull request's files and the protected files\". \u00a74.9h designs a second word for a review, far-reaching (TD-4105, TD-4106), which is not judged on protected files. Say each stage is judged by its own word, as a pass would judge it now; TD-4166 step 3 rejects only an unknown word, and TD-4106 carries no note of this (TD-4108 got one). 2. minor: the start-time words leave only-when stages out, so where one that was passed now takes the change in (the protected files have grown since), the session is told that every review has passed and that pushing nothing goes straight to the merge, and the end then goes to the first review. The end is right; the words are false in that rare case. Judge those stages at the start too, or soften the words.",
+   "by": "ao-shiftlead-first-read-td-3951",
+   "to": "second-read",
+   "head": "878d701fd340845311de07f633b619e6964198f8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3951",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:25:04Z",
+    "ended": "2026-12-26T09:27:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1020782,
+      "cache_write": 125264,
+      "input": 22,
+      "output": 16543,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7686
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 19709,
+      "cache_read": 1845265,
+      "cache_write": 146063,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9659
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:27:53Z"
   }
  ],
  "intent": null,
