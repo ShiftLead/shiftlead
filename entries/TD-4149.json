@@ -2,17 +2,17 @@
  "id": "TD-4149",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4149",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4149",
  "pr": 7055,
- "entered_at": "2026-12-26T08:39:25Z",
+ "entered_at": "2026-12-26T08:43:55Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0030cc29459dc2d83c2cbb303180a414a8b81b32",
+   "head": "e498ff22fab2fd5cdff53c6436209ff106a03c55",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:39:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4149 first read of #7055 at e498ff22f. 3 findings, 1 blocking. 1. build-changing: \"in use\" never ends while a hidden Queue tab holds a find. \u00a74.4 \"The find's index is made after the rows are kept\" counts two minutes from the last ask and says the cost falls \"only while someone is searching\"; the synopsis says the index is kept fresh \"for two minutes after your last search\". But a hidden Queue page draws every re-read whole, a 304 included (\u00a74.5 \"The Queue is hidden\"; app.js read(): document.hidden -> drawWhole), and drawWhole asks the find again whenever the box holds words (`if (picks.find) setTimeout(askFind, 0)`; \u00a74.5 screen 12 \"after Refresh or another whole draw\"). So one forgotten background tab with find= asks after every rows move, renews the window each time, and the keeper makes the index after every build for as long as the tab is open: the index is back in every build (beside it, not in it). Builders would differ on whether that ask counts. Say which: e.g. a hidden page's draw does not ask until the tab is visible, or its ask does not renew the window; or keep it and correct both claims. TD-4157's Done when should hold the answer. 2. minor: \u00a74.4 \"read_ms is from the asking to the last answer, so work_ms stays the build less it\". The same design lets a call outside the seven (identity when due, host_files for a remote team) be made later, mid-derivation. Read literally, the last answer is that one and read_ms swallows derivation time. Say read_ms is the wait for the seven plus any later call's own wait. The \"Not worth keeping if\" test reads read_ms. 3. minor: synopsis, \"What it rules out\": \"for the reasons given in TD-3485\" gives the person no reason; say it (the home's live records would have to be copied first or be read half changed). Its first \"What it assumes\" bullet restates the two-second choice already under \"The key choices\". Checked and held: find_index does not use the fleet (starts=False, queue_view takes none); the person inbox is read again by person_waits without watching; the 2 s press wait is rows.WAIT; TD-3218's two new events and TD-3817's note match. The live-home timings and the replay figures I could not check from the repo.",
+   "by": "ao-shiftlead-first-read-td-4149",
+   "to": "design",
+   "head": "e498ff22fab2fd5cdff53c6436209ff106a03c55",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4149",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:40:03Z",
+    "ended": "2026-12-26T08:43:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2090690,
+      "cache_write": 166930,
+      "input": 34,
+      "output": 20821,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.085
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 16490,
+      "cache_read": 1188809,
+      "cache_write": 149838,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8832
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:43:55Z"
   }
  ],
  "intent": null,
