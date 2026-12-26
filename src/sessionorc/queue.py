@@ -2155,6 +2155,7 @@ def reading(
                 # the row field, where the held word stands alone: a row that yields carries none (TD-2026)
                 **({"held_by": design} if held_word else {}),
                 **({"put_off": off} if off else {}),
+                **({"moved": True} if moved else {}),  # its presses write the entry, and say so (§4.4b)
                 **({"answer_line": said} if said else {}),
                 "qid": q,
                 "repo": e["repo"],
