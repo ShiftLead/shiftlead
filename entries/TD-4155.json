@@ -2,22 +2,29 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4155",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-26T12:58:59Z",
+ "entered_at": "2026-12-26T13:03:50Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "879b8db4683ddb8bcf8f0a2b45a282c1d9a2de51",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T12:58:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 879b8db4. One finding must be fixed; five are minor. 1. build-changing. The way to see a plan first does not hold. docs/design/4.9h-your-approval.md says an entry whose plan the person wants first is marked `Kind: design-first`, \"and its plan is then a design\"; docs/synopses/TD-4155.md says \"To see a plan first, mark the entry as needing a design\"; docs/history/TD-4155.md says the same. But the flow file given there has `no-design-needed: build` on Design (copied from design-wise), so the Design session can decide no design is needed and the entry goes to Build with nobody asked. The person learns of it only from the line on the finished build's question. Either leave `no-design-needed` off Design in hands-on, so it goes to the person (the default for an unlisted outcome, \u00a74.9c), or say in all three places that the session can skip the plan. 2. minor. \"Some 48 times a day\" (4.9h, synopsis, board item 550c5084) is the 1,488 builds over 31 days alone. The same sentence says each design brings a question too: 135 designs in the same window add more than 4 a day. 3. minor. *Protected read* before *Review* is the reverse of design-wise, and both keys exist in both flows, so a switch keeps a record in place under the new route (\u00a74.9d). A build at design-wise's Review, moved to hands-on, takes Review's ship to Build approval and never gets Protected read. One at hands-on's Protected read, moved to design-wise, takes ship to merge with neither Review nor approval. \"The same two reviews read the same pull requests either way\" holds only with no switch, and TD-4286's switch test looks only at `never`. 4. minor. TD-4286 is not Blocked by TD-4120, yet the table promises that a design's question lists each fix made past a review's limit, and the flow has `known-fixes: 3`. TD-4286 could ship before the question lists them. 5. minor. TD-4155's \"Worth keeping\", \"Stores or adds\", names the build question and the finishing session, not the other step added: on this flow each job's pull request that is not records-only must be merged by the person's hand. 6. minor. docs/design/4.5a-controls.md: two edited rows run two sentences together with no full stop (\"...sends the same On a step that builds come to\", \"...the next session is given A finished build at an approval step\").",
+   "by": "ao-shiftlead-first-read-td-4155",
+   "to": "design",
+   "head": "879b8db4683ddb8bcf8f0a2b45a282c1d9a2de51",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T12:59:45Z",
+    "ended": "2026-12-26T13:03:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1416888,
+      "cache_write": 151254,
+      "input": 26,
+      "output": 14485,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8916
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T13:03:50Z"
   }
  ],
  "intent": null,
