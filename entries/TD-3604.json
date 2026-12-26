@@ -13,13 +13,57 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "build",
   "count": "review:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix the three and review again": {
+   "blocked": true
+  },
+  "Drop the work": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "18b3fb586f29-a7c21f5e1f062f94",
+  "ask": "Should a session fix the last three faults in the work on short entry names, which review has already sent back three times?",
+  "context": "Read at a96fa9f67. The third review's four findings are fixed, the precheck is green on this head, it merges cleanly, and I ran nine of the short-name, entryid, history, synopsis, card, find and job-tick test files green (452 passed). I also pressed Go, Not clear and Have a session do it on a board item naming SL-004 against the test forge: each did what its TD twin does. Three new findings, all blocking; I ran each on this head and 1 and 2 on main (17ba91c57) too. 1. BLOCKING. A closed board line's ordinary words are now read as entry ids, in every repo. `workorders._ID` (src/sessionorc/workorders.py:449) is built from `entryid.ID`, which this change widened from `TD-n` to any two to six capitals, and `carried_to` reads a `Closed:` reason with it. Run: \"see PR-12: done\", \"see SHA-256 note\" and \"see UTF-8\" give ['PR-12'], ['SHA-256'] and ['UTF-8']; on main each gives []. It changes what the person is asked: in `queue.board_hold` a non-empty `to` takes the carried-to branch, finds no such entry and returns None. So, in a repo with no `Prefix:` line, TD-005 answered Go on a line closed \"see PR-12: a session is on it\", with a live claim on it, is held by its claimer on main and is None here: the member needs the person again. The Done when says UTF-8 and SHA-256 are read as no entry in a board line, and that a repo with no `Prefix:` line gives byte for byte what it gave. Fix: read the reason's bare ids by the board's repo's prefixes (a `<repo>#` one by its shape), and test `carried_to` and `board_hold` with those words in a TD-only repo. 2. BLOCKING. `--carried-to` takes an id the repo does not have, as another entry. `cli._carried_reason` (src/shiftlead/cli.py, about 5201) compares with `entryid.spelled`, by number whatever the prefix, and checks the prefix only where the repo has a short name (`named and ...`). In a TD-only repo holding TD-012, `--carried-to PR-12` is accepted and the line closes \"carried to PR-12\"; main refuses it. This pull request's own design sentence says `PR-12` is not `TD-012`. Also, the id is written as typed: with SL-004 held, `--carried-to TD-4` writes \"carried to TD-4\" and `SL-3` for TD-003 writes \"carried to SL-3\", though the pull request lists `--carried-to` among the ids turned into their entry's spelling, and design 4.4 says every writer writes an id as its heading spells it. Fix: check the prefix against `ledgerboard.prefixes(led)` always, write the held spelling in the reason, and test both. 3. BLOCKING. An SL entry's own row and mail about it lose the link to its design's pull request and synopsis. `design_link` (src/shiftlead/ui/queue.py, about 692 and 698) reads a ledger row's id with `_refs(str(e.get(\"id\")))` and a mail's `about` with `_refs(e.get(\"about\"))`, both with no prefixes, so TD alone; only its board branch was converted. Run with r on `SL` and a design pull request indexed for each: TD-003 gives design_pr 7 for the ledger row and the mail, SL-004 gives {} for both. Design 4.4 as edited here says the only readers left on `TD` alone are the page's script, the references drawn as links and the find box, so the statement is false, and TD-3605's entry does not name this reader, so nothing would pick it up. Fix: pass the row's and the sender's repo's prefixes, as the board branch does, and test both rows with an SL entry.",
+  "answers": {
+   "Fix the three and review again \u2014 A session fixes the three small faults with tests, then a session reads the pull request again. You do nothing more unless the limit is reached again.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on it, the pull request stays open, and you are asked again in 30 days. No repo can take a short name meanwhile.": {
+    "wait": true
+   },
+   "Drop the work \u2014 The home archives the entry, and every repo keeps numbers that start with TD; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Entry numbers all start with TD today, so the same number can mean different entries in different repos. This work lets a repo use its own letters, such as SL for ShiftLead, and teaches the home and the command line to read and write those numbers. Repos without their own letters should notice nothing.",
+   "rounds": [
+    "Review, 26 December: Two repos with the same letters shared claims, some commands missed the new numbers, and promised tests were missing.",
+    "Review, 26 December: Branches naming two entries, board lines, older mail and sessions on other machines were misread, and unrelated codes matched entries.",
+    "Review, 26 December: One repo's letters changed how another repo's branches were read, unrelated codes were rewritten as entries, and older entries were not found.",
+    "Review, 26 December: Closed board lines read words like SHA-256 as entries, a wrong number is accepted when closing a line, and some design links vanish."
+   ],
+   "open": "The first two faults touch every repo as soon as this goes live, including those with no short name. The first can make an answered question come back to you. The third affects only repos with a short name. Each round found faults where the last had not looked, so another may find more.",
+   "links": [
+    "[Pull request #7049](https://github.com/ShiftLead/shiftlead/pull/7049)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/a96fa9f67e528576be281a997dc79ea2b77c7e1b/docs/synopses/TD-3506.md)"
+   ],
+   "full": "Read at a96fa9f67. The third review's four findings are fixed, the precheck is green on this head, it merges cleanly, and I ran nine of the short-name, entryid, history, synopsis, card, find and job-tick test files green (452 passed). I also pressed Go, Not clear and Have a session do it on a board item naming SL-004 against the test forge: each did what its TD twin does. Three new findings, all blocking; I ran each on this head and 1 and 2 on main (17ba91c57) too. 1. BLOCKING. A closed board line's ordinary words are now read as entry ids, in every repo. `workorders._ID` (src/sessionorc/workorders.py:449) is built from `entryid.ID`, which this change widened from `TD-n` to any two to six capitals, and `carried_to` reads a `Closed:` reason with it. Run: \"see PR-12: done\", \"see SHA-256 note\" and \"see UTF-8\" give ['PR-12'], ['SHA-256'] and ['UTF-8']; on main each gives []. It changes what the person is asked: in `queue.board_hold` a non-empty `to` takes the carried-to branch, finds no such entry and returns None. So, in a repo with no `Prefix:` line, TD-005 answered Go on a line closed \"see PR-12: a session is on it\", with a live claim on it, is held by its claimer on main and is None here: the member needs the person again. The Done when says UTF-8 and SHA-256 are read as no entry in a board line, and that a repo with no `Prefix:` line gives byte for byte what it gave. Fix: read the reason's bare ids by the board's repo's prefixes (a `<repo>#` one by its shape), and test `carried_to` and `board_hold` with those words in a TD-only repo. 2. BLOCKING. `--carried-to` takes an id the repo does not have, as another entry. `cli._carried_reason` (src/shiftlead/cli.py, about 5201) compares with `entryid.spelled`, by number whatever the prefix, and checks the prefix only where the repo has a short name (`named and ...`). In a TD-only repo holding TD-012, `--carried-to PR-12` is accepted and the line closes \"carried to PR-12\"; main refuses it. This pull request's own design sentence says `PR-12` is not `TD-012`. Also, the id is written as typed: with SL-004 held, `--carried-to TD-4` writes \"carried to TD-4\" and `SL-3` for TD-003 writes \"carried to SL-3\", though the pull request lists `--carried-to` among the ids turned into their entry's spelling, and design 4.4 says every writer writes an id as its heading spells it. Fix: check the prefix against `ledgerboard.prefixes(led)` always, write the held spelling in the reason, and test both. 3. BLOCKING. An SL entry's own row and mail about it lose the link to its design's pull request and synopsis. `design_link` (src/shiftlead/ui/queue.py, about 692 and 698) reads a ledger row's id with `_refs(str(e.get(\"id\")))` and a mail's `about` with `_refs(e.get(\"about\"))`, both with no prefixes, so TD alone; only its board branch was converted. Run with r on `SL` and a design pull request indexed for each: TD-003 gives design_pr 7 for the ledger row and the mail, SL-004 gives {} for both. Design 4.4 as edited here says the only readers left on `TD` alone are the page's script, the references drawn as links and the find box, so the statement is false, and TD-3605's entry does not name this reader, so nothing would pick it up. Fix: pass the row's and the sender's repo's prefixes, as the board branch does, and test both rows with an SL entry.",
+   "recommend": "Fix the three and review again",
+   "because": "The faults are small and separate, each has a clear fix, and earlier rounds' findings were all fixed properly.",
+   "by": "ao-shiftlead-review-td-3604"
+  },
+  "at": "2026-12-26T17:55:47Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "review": {
@@ -418,44 +462,7 @@
    "at": "2026-12-26T17:55:47Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should a session fix the last three faults in the work on short entry names, which review has already sent back three times?",
-  "context": "Read at a96fa9f67. The third review's four findings are fixed, the precheck is green on this head, it merges cleanly, and I ran nine of the short-name, entryid, history, synopsis, card, find and job-tick test files green (452 passed). I also pressed Go, Not clear and Have a session do it on a board item naming SL-004 against the test forge: each did what its TD twin does. Three new findings, all blocking; I ran each on this head and 1 and 2 on main (17ba91c57) too. 1. BLOCKING. A closed board line's ordinary words are now read as entry ids, in every repo. `workorders._ID` (src/sessionorc/workorders.py:449) is built from `entryid.ID`, which this change widened from `TD-n` to any two to six capitals, and `carried_to` reads a `Closed:` reason with it. Run: \"see PR-12: done\", \"see SHA-256 note\" and \"see UTF-8\" give ['PR-12'], ['SHA-256'] and ['UTF-8']; on main each gives []. It changes what the person is asked: in `queue.board_hold` a non-empty `to` takes the carried-to branch, finds no such entry and returns None. So, in a repo with no `Prefix:` line, TD-005 answered Go on a line closed \"see PR-12: a session is on it\", with a live claim on it, is held by its claimer on main and is None here: the member needs the person again. The Done when says UTF-8 and SHA-256 are read as no entry in a board line, and that a repo with no `Prefix:` line gives byte for byte what it gave. Fix: read the reason's bare ids by the board's repo's prefixes (a `<repo>#` one by its shape), and test `carried_to` and `board_hold` with those words in a TD-only repo. 2. BLOCKING. `--carried-to` takes an id the repo does not have, as another entry. `cli._carried_reason` (src/shiftlead/cli.py, about 5201) compares with `entryid.spelled`, by number whatever the prefix, and checks the prefix only where the repo has a short name (`named and ...`). In a TD-only repo holding TD-012, `--carried-to PR-12` is accepted and the line closes \"carried to PR-12\"; main refuses it. This pull request's own design sentence says `PR-12` is not `TD-012`. Also, the id is written as typed: with SL-004 held, `--carried-to TD-4` writes \"carried to TD-4\" and `SL-3` for TD-003 writes \"carried to SL-3\", though the pull request lists `--carried-to` among the ids turned into their entry's spelling, and design 4.4 says every writer writes an id as its heading spells it. Fix: check the prefix against `ledgerboard.prefixes(led)` always, write the held spelling in the reason, and test both. 3. BLOCKING. An SL entry's own row and mail about it lose the link to its design's pull request and synopsis. `design_link` (src/shiftlead/ui/queue.py, about 692 and 698) reads a ledger row's id with `_refs(str(e.get(\"id\")))` and a mail's `about` with `_refs(e.get(\"about\"))`, both with no prefixes, so TD alone; only its board branch was converted. Run with r on `SL` and a design pull request indexed for each: TD-003 gives design_pr 7 for the ledger row and the mail, SL-004 gives {} for both. Design 4.4 as edited here says the only readers left on `TD` alone are the page's script, the references drawn as links and the find box, so the statement is false, and TD-3605's entry does not name this reader, so nothing would pick it up. Fix: pass the row's and the sender's repo's prefixes, as the board branch does, and test both rows with an SL entry.",
-  "answers": {
-   "Fix the three and review again \u2014 A session fixes the three small faults with tests, then a session reads the pull request again. You do nothing more unless the limit is reached again.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, the pull request stays open, and you are asked again in 30 days. No repo can take a short name meanwhile.": {
-    "wait": true
-   },
-   "Drop the work \u2014 The home archives the entry, and every repo keeps numbers that start with TD; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Entry numbers all start with TD today, so the same number can mean different entries in different repos. This work lets a repo use its own letters, such as SL for ShiftLead, and teaches the home and the command line to read and write those numbers. Repos without their own letters should notice nothing.",
-   "rounds": [
-    "Review, 26 December: Two repos with the same letters shared claims, some commands missed the new numbers, and promised tests were missing.",
-    "Review, 26 December: Branches naming two entries, board lines, older mail and sessions on other machines were misread, and unrelated codes matched entries.",
-    "Review, 26 December: One repo's letters changed how another repo's branches were read, unrelated codes were rewritten as entries, and older entries were not found.",
-    "Review, 26 December: Closed board lines read words like SHA-256 as entries, a wrong number is accepted when closing a line, and some design links vanish."
-   ],
-   "open": "The first two faults touch every repo as soon as this goes live, including those with no short name. The first can make an answered question come back to you. The third affects only repos with a short name. Each round found faults where the last had not looked, so another may find more.",
-   "links": [
-    "[Pull request #7049](https://github.com/ShiftLead/shiftlead/pull/7049)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/a96fa9f67e528576be281a997dc79ea2b77c7e1b/docs/synopses/TD-3506.md)"
-   ],
-   "full": "Read at a96fa9f67. The third review's four findings are fixed, the precheck is green on this head, it merges cleanly, and I ran nine of the short-name, entryid, history, synopsis, card, find and job-tick test files green (452 passed). I also pressed Go, Not clear and Have a session do it on a board item naming SL-004 against the test forge: each did what its TD twin does. Three new findings, all blocking; I ran each on this head and 1 and 2 on main (17ba91c57) too. 1. BLOCKING. A closed board line's ordinary words are now read as entry ids, in every repo. `workorders._ID` (src/sessionorc/workorders.py:449) is built from `entryid.ID`, which this change widened from `TD-n` to any two to six capitals, and `carried_to` reads a `Closed:` reason with it. Run: \"see PR-12: done\", \"see SHA-256 note\" and \"see UTF-8\" give ['PR-12'], ['SHA-256'] and ['UTF-8']; on main each gives []. It changes what the person is asked: in `queue.board_hold` a non-empty `to` takes the carried-to branch, finds no such entry and returns None. So, in a repo with no `Prefix:` line, TD-005 answered Go on a line closed \"see PR-12: a session is on it\", with a live claim on it, is held by its claimer on main and is None here: the member needs the person again. The Done when says UTF-8 and SHA-256 are read as no entry in a board line, and that a repo with no `Prefix:` line gives byte for byte what it gave. Fix: read the reason's bare ids by the board's repo's prefixes (a `<repo>#` one by its shape), and test `carried_to` and `board_hold` with those words in a TD-only repo. 2. BLOCKING. `--carried-to` takes an id the repo does not have, as another entry. `cli._carried_reason` (src/shiftlead/cli.py, about 5201) compares with `entryid.spelled`, by number whatever the prefix, and checks the prefix only where the repo has a short name (`named and ...`). In a TD-only repo holding TD-012, `--carried-to PR-12` is accepted and the line closes \"carried to PR-12\"; main refuses it. This pull request's own design sentence says `PR-12` is not `TD-012`. Also, the id is written as typed: with SL-004 held, `--carried-to TD-4` writes \"carried to TD-4\" and `SL-3` for TD-003 writes \"carried to SL-3\", though the pull request lists `--carried-to` among the ids turned into their entry's spelling, and design 4.4 says every writer writes an id as its heading spells it. Fix: check the prefix against `ledgerboard.prefixes(led)` always, write the held spelling in the reason, and test both. 3. BLOCKING. An SL entry's own row and mail about it lose the link to its design's pull request and synopsis. `design_link` (src/shiftlead/ui/queue.py, about 692 and 698) reads a ledger row's id with `_refs(str(e.get(\"id\")))` and a mail's `about` with `_refs(e.get(\"about\"))`, both with no prefixes, so TD alone; only its board branch was converted. Run with r on `SL` and a design pull request indexed for each: TD-003 gives design_pr 7 for the ledger row and the mail, SL-004 gives {} for both. Design 4.4 as edited here says the only readers left on `TD` alone are the page's script, the references drawn as links and the find box, so the statement is false, and TD-3605's entry does not name this reader, so nothing would pick it up. Fix: pass the row's and the sender's repo's prefixes, as the board branch does, and test both rows with an SL entry.",
-   "recommend": "Fix the three and review again",
-   "because": "The faults are small and separate, each has a clear fix, and earlier rounds' findings were all fixed properly.",
-   "by": "ao-shiftlead-review-td-3604"
-  },
-  "at": "2026-12-26T17:55:47Z",
-  "nonce": "18b3fb586f29-a7c21f5e1f062f94",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3604": {
