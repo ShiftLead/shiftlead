@@ -2,17 +2,17 @@
  "id": "TD-3604",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3604",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3604",
  "pr": 7049,
- "entered_at": "2026-12-26T22:00:51Z",
+ "entered_at": "2026-12-26T22:06:23Z",
  "counts": {
   "build:work-pushed": 6,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "1d131be7772e5ea0cfe12fb7466dab0262bd9a13",
+   "head": "b9cfb3bf604efe1635563e26deb3dc25f547bd5c",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T22:00:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b9cfb3bf6. The fifth review's three findings are fixed, the precheck is green on this head, it merges cleanly with main, and I ran eleven of the short-name, entryid, history, synopsis, card, board-edit and first-shape-stuck test files green (424 passed). Three findings, two blocking, both in rule 13's reading of open pull requests (src/sessionorc/stuck.py), for short names only. I ran the real pass (`_stuck_pass`) on a repo listing SL and TD, with a pull request three days untouched: for a TD entry the person already has, nothing is stuck; for its SL twin the pull request is reported stuck. 1. BLOCKING. No pull request names a short-name entry there. `pr_entries` (stuck.py:490) calls `queue.pr_refs(\"r\", prs)` with a made-up repo name. `pr_refs` now looks the prefixes and held ids up by that name, so it reads TD alone (and would read another repo's names if one were called `r`). Run: branch sl-4-x titled \"SL-004: do it\" gives {}, where td-3-x gives {7: \"TD-003\"}. So a pull request of an entry gated `decision (paul)` is called stuck though it waits on the person. Fix: pass the repo's real name from `_pr_facts`; test it through `_stuck_pass` with an SL entry. 2. BLOCKING. `_with_the_person_moved` (stuck.py:603) reads a question's `Context:` with `queue_mod.refs(context)` and no repo. Its sibling for repos not yet moved was converted (stuck.py:573), but a `Prefix:` line needs `Ledgerboard: 4`, so every short-name repo takes this unconverted branch. Run: the context \"SL-004\" gives no entry, \"TD-003\" gives its entry, and \"TD-4\" gives TD-004, not the SL-004 the ledger holds. Design 4.4b says a pull request whose entry another entry's question names is the person's. Fix: pass the repo's name, respell each ref with `entryid.as_held`, and test both spellings. Design 4.4 as edited here says the only readers left on TD alone are the page's script, the references drawn as links and the find box; 1 and 2 make that false. 3. Minor. The Queue's `Part of:` edges are compared as text. With SL-004 open and SL-005 `Part of: TD-004`, the ledger reading lists SL-005 in SL-004's `parts_open`, but `queue.reading` (queue.py, about 1942) and `parent_qid` (893) use TD-004, so SL-005 gets a card of its own where the TD twin is one card. By reading, `xref` there does the same to a `<repo>#TD-4` blocker. The ledger check flags a wrong prefix, so few will meet it. Fix: put both through `held_spelling`.",
+   "by": "ao-shiftlead-review-td-3604",
+   "to": "build",
+   "head": "b9cfb3bf604efe1635563e26deb3dc25f547bd5c",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T22:01:22Z",
+    "ended": "2026-12-26T22:06:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1637633,
+      "cache_write": 231942,
+      "input": 22,
+      "output": 13722,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4575
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 124,
+      "output": 81422,
+      "cache_read": 8665223,
+      "cache_write": 930272,
+      "turns": 62,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.8042
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T22:06:23Z"
   }
  ],
  "intent": null,
