@@ -2,17 +2,17 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3781",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-26T12:24:21Z",
+ "entered_at": "2026-12-26T12:27:45Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d5f4981c6cb7a98eb207c850180782e119f52721",
+   "head": "4f5af98f1cfdd45fce801aea48755aa6cb740399",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T12:24:21Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3781, #7075, read at 4f5af98f1. 9 findings, 5 to fix. The earlier reads' findings I rechecked in the text are answered; these are others. \"\u00a74.9i\" is docs/design/4.9i-director-training.md. BUILD-CHANGING 1. Training does not cover `ao decide`. \u00a74.9b (decide bullet) and \u00a74.4b \"A delegate's answer\" (TD-3622, open) say that in a repo on Ledgerboard 4 the director answers with `ao decide <repo>#TD-n`, same options and bounds as `ao board decide`. \u00a74.9i, \u00a74.7's new paragraph, TD-4179 and TD-4181 name only `ao board decide`. A builder of TD-3622 would let the director answer for the person with every kind in training. Say `ao decide` takes --topic and meets the same three refusals, with what its recommend note is, and put it on TD-4179 or TD-3622. 2. A \"noticed\" preference can almost never be found. \u00a74.9i \"How it learns\": a pass reads the record's lines since the last pass, and needs two answers that point the same way; while a kind is in training a pass comes a day after the oldest unread correction. Two corrections more than a day apart are read by different passes and never seen together. The synopsis promises that two such answers are enough. Let a pass read the kept lines (the newest fifty of a kind), or say what it carries over. 3. Setting a change aside, or cutting at twenty, loses what it came from. \u00a74.9i: a pass is concluded when none of its changes waits, and set-aside changes \"may be proposed again\". \u00a74.9b releases the Remember this answers a concluded pass could have read, and the record is read only since the last pass, so nothing is left to propose them from. That includes the change whose line the person edited (its only control is Set aside; today such a discard releases nothing, \u00a74.9b \"releases no remembered answer\") and the changes past CHANGES_MAX, \"the rest at a later pass\". Say which answers and lines stay unread. 4. A refused line loses its heading. \u00a74.9i puts every refusal under one \"## Not so\", which is read as \"the thing is not true\", and the home refuses any proposal with those words. A line refused under \"## samscrape\" (true there or not) becomes a refusal for every repo, and can never be proposed for another or in general. Keep the heading with the refused line (in its mark, or a sub-heading) and say what matches. 5. Accept can take changes the person has not seen. Today Accept and Discard name the proposal pressed on (--at), \"so nothing is accepted unseen\" (\u00a74.9b). \u00a74.9i now adds an interview's changes to what waits, `ao prefs accept` \"takes all that waits\", and TD-4182 keeps the row's Accept and Discard over all of it until TD-4183. Say the press names the changes (or the time) the page drew. Say too whether a director's proposal arriving while an interview's waits is added or replaces it: an interview can propose between a groom fill and its propose. MINOR 6. TD-4180 (prompts held in training) is not before TD-4179 or TD-4181: until it lands, the card and `ao prefs training` say permissions \"asks you / in training\" while the director still answers prompts. 7. \u00a74.9i \"The record\": the newest fifty of a kind are kept, uncounted ones among them. If fewer than one in five of a kind's recommendations has a source, ten counted are never held and \"kind ready\" never comes. 8. The synopsis leaves out a choice the person would weigh: an already delegated board answer (director.delegate: decide) stops until its kind is let out, and board lines never count toward letting it out; merge and direct are not in training at all. 9. \u00a74.9b's director-seat item (answers a permission prompt \"by its own judgement\") and its decide bullet (the `ao board decide` shape with no --topic) carry no \"designed, not built\" pointer to \u00a74.9i; only the passed-up paragraph does.",
+   "by": "ao-shiftlead-first-read-td-3781",
+   "to": "design",
+   "head": "4f5af98f1cfdd45fce801aea48755aa6cb740399",
+   "findings": {
+    "all": 9,
+    "blocking": 5
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T12:24:49Z",
+    "ended": "2026-12-26T12:27:45Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 878092,
+      "cache_write": 131559,
+      "input": 20,
+      "output": 15264,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7668
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 41093,
+      "cache_read": 3526239,
+      "cache_write": 316986,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0316
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T12:27:45Z"
   }
  ],
  "intent": null,
