@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4101",
+ "holder": null,
  "branch": "build-td-4101",
  "pr": 7034,
  "entered_at": "2026-12-26T04:49:37Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "a69004378831e076b75067423510dfff56076c3f",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "a69004378831e076b75067423510dfff56076c3f",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:49:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at a69004378. The team page's list: rounds follow the pass's own rules and design \u00a74.9c When it starts; the three holds in the Done when are each tested, and with the list: branch off four tests fail. 337 tests of the team page, teamstore, no-precheck and stage audit files pass in a clone. It merges cleanly with main. Three minor findings, the same the Review stage raised, each confirmed here, none blocking. (1) minor: src/shiftlead/team_show.py audit_rounds, the comment 'not read: another team's holder stands' is false for a holder written as a bare id: with no sessions given it reads 'due now' (ao-x@n does wait); the RPC always passes the graph, so the page is unaffected. (2) minor: no test holds rpc_team_show handing over marks, graph and snapshotted: with all three dropped before team_show.call, tests/test_team_show.py and tests/test_teamstore.py still pass. (3) minor: rounds are worked out with entries=False too, so a login pick or ao org can make a forge read for a due list: audit whose answer it does not use.",
+   "by": "ao-shiftlead-protected-read-td-4101",
+   "to": "merge",
+   "head": "a69004378831e076b75067423510dfff56076c3f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4101",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:52:04Z",
+    "ended": "2026-12-26T04:55:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 225228,
+      "cache_write": 82642,
+      "input": 8,
+      "output": 2848,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7632
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:55:19Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-4101": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a69004378831e076b75067423510dfff56076c3f",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
