@@ -5,18 +5,25 @@
  "object": "6945",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-6945",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td4004-tests-audit-unheld",
  "pr": 6945,
- "entered_at": "2026-12-26T13:09:07Z",
+ "entered_at": "2026-12-26T14:00:27Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
    "at": "2026-12-26T13:09:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c53ef611b. I reran the whole suite under coverage at 70e8321c0: every line an entry calls unrun is unrun, and every uncovered changed line is filed here or already held by TD-3931 or TD-3932. I applied all 14 changes the entries say leave the tests passing, together, and the whole suite passed (16243). Each Cause matches git blame. One minor: each entry's Why repeats its title and how it was found, and does not say what would go wrong for a person if the behaviour broke.",
+   "by": "ao-shiftlead-review-job-pr-6945",
+   "to": "protected-read",
+   "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
+   "at": "2026-12-26T14:00:27Z"
   }
  ],
  "closed_at": null
