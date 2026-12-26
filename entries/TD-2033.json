@@ -2,20 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2033",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-26T06:51:38Z",
+ "entered_at": "2026-12-26T06:56:09Z",
  "counts": {
   "design:work-pushed": 17,
   "first-read:ship": 4,
-  "second-read:ship": 3,
+  "second-read:ship": 4,
   "fact-check:refused": 3,
   "first-read:changes-wanted": 1
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
+   "head": "208ef2203f33b0c181fba89645551c3e5fbfaf5b",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -2108,6 +2108,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T06:51:38Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready, read at 208ef2203. Checked for myself: \u00a74.4c's cited headings, functions and files exist at the head; LEASE_TTL is 12 hours; the account is read once and kept today; the sweep writes its home's name as the token \u00a74.4c says; a home keeps an entry for each lifts pull request it writes, so each can land its own; the synopsis is 40 non-blank lines and says what the design says; the history has a section for each design file touched and the design carries no dated line; the primer is updated; Worth keeping names what is stored and why origin must hold it. One minor finding, the same the first read raised, confirmed: \u00a74.9d *How each one runs* (docs/design/4.9d-teams.md, 'A record with no holder whose team is no longer started ... is given to the first of those') is not scoped to teams this home lists, while \u00a74.4c leaves an open record of a team no home lists alone until a Take over, also on a home alone (a job left by a Delete older than TD-3956's build), so TD-3956's 'a home alone behaves as before but for its file' is not quite true. TD-3956's Fix and Done when build \u00a74.4c's rule, so builders would not differ: scope \u00a74.9d's sentence in TD-3956's pull request.",
+   "by": "ao-shiftlead-second-read-td-2033",
+   "to": "fact-check",
+   "head": "208ef2203f33b0c181fba89645551c3e5fbfaf5b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:52:10Z",
+    "ended": "2026-12-26T06:56:09Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1489446,
+      "cache_write": 132495,
+      "input": 30,
+      "output": 10206,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8263
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 134,
+      "output": 50374,
+      "cache_read": 7293239,
+      "cache_write": 385547,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.6434
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:56:09Z"
   }
  ],
  "intent": null,
