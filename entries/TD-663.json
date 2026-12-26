@@ -2,17 +2,17 @@
  "id": "TD-663",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-663",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
- "entered_at": "2026-12-26T02:45:53Z",
+ "entered_at": "2026-12-26T02:52:57Z",
  "counts": {
   "build:work-pushed": 6,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "58cb28cb95de4ee82b6a1177c7fa5be864347272",
+   "head": "e8d6b4867b7928c033b1f5839c61e9d2566b7ec4",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -617,6 +617,81 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:45:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e8d6b4867. 4 findings, 1 blocking. The earlier blocking finding is fixed: a hand edit committed after the proposal is refused at Accept on the pull-then-Accept road, and with that guard taken out 4 tests fail. Both earlier minor findings are fixed too. I ran test_prefs_groom, test_person_only, test_director_prompt_trigger, test_slow_home, test_director_merge and test_director_work: all pass. The head's precheck is green. BLOCKING 1. An Accept whose commit times out leaves the person's layer clone locked, with the proposal staged. src/sessionorc/prefs_groom.py: _git runs git through subprocess.run(timeout=10), which kills with SIGKILL, so git never removes .git/index.lock. _put_back's `git reset -- <rel>` then fails on that lock, and its exit code is not read. Reproduced with a layer clone whose pre-commit hook takes 13s: Accept is refused 'timed out after 10.0 seconds'; the file is back to its old text, but .git/index.lock remains, the index still holds the proposal (status MM), the person's next commit fails with 'index.lock: File exists', and the next Accept is refused 'preferences.md has edits not committed'. A commit signing that waits on a passphrase past 10s should go the same way (read, not run). This breaks \u00a74.9b's new line that a commit that fails after the write (a hook, a signing) 'puts the file and its index entry back as they were'. Fix: on a timeout send SIGTERM and wait for git to exit before any SIGKILL (I checked: on SIGTERM git removes its own lock), give the commit a longer bound than a local read, and check the reset's result, saying in the refusal when the put-back failed. Test it with a hook slower than the bound; the present test covers only a hook that exits 1. Note GIT_TIMEOUT is bound as a default argument, so patching the module's name in a test changes nothing. NOT BLOCKING 2. `ao prefs` on a node reads prefs_groom's state from the node's own disk (cli.py cmd_prefs), and that state is the home's alone, so it prints 'last groom pass: none yet' and no proposal while one stands at the home. \u00a74.7 says it prints both. TD-4129 covers the node's layers, not this. Read it from the home's `host` `prefs`, or say it is the home's. NOT BLOCKING 3. The UI check has no screenshot of the Remember this tick, only a line saying it was opened by script. The Inbox shot shows a proposal by 'you' without the gaps fold, so the director's own row, the main case, is not shown. NOT BLOCKING 4. \u00a74.9b gives the groom state's fill as `filled: {due, key, at}`; the code also keeps `base` in it, and `interview: {by, base}` beside it, which the list of what the file keeps does not name.",
+   "by": "ao-shiftlead-review-td-663",
+   "to": "build",
+   "head": "e8d6b4867b7928c033b1f5839c61e9d2566b7ec4",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:46:58Z",
+    "ended": "2026-12-26T02:52:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1323899,
+      "cache_write": 143215,
+      "input": 24,
+      "output": 14648,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7035
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 13585,
+      "cache_read": 1278549,
+      "cache_write": 185449,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0111
+      }
+     },
+     "claude-sonnet-5-5": {
+      "input": 196,
+      "output": 89945,
+      "cache_read": 15581107,
+      "cache_write": 752817,
+      "turns": 98,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0273
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:52:57Z"
   }
  ],
  "intent": null,
