@@ -2,18 +2,19 @@
  "id": "TD-3632",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3632",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3632",
  "pr": 7002,
- "entered_at": "2026-12-25T23:53:39Z",
+ "entered_at": "2026-12-26T00:02:54Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "2bff98b999dcd90125468098398ba4d5ca0acb91",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2bff98b999dcd90125468098398ba4d5ca0acb91",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-25T23:53:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2bff98b99. The landing follows the design, the precheck is green, the pin has the gate-sweep-lifts verdict and --host-config, and the lifts, sweep, sync, work-order, merge, job, inbox and red-PR tests pass here; the screenshots match their lines. One thing must change, the first below; the last round raised it as minor, and I would not ship with it. 1. build-changing: src/shiftlead/briefs/job/pr/lifts.md tells the session to delete a taken-out lift's `- lift:` line from the body and lower the title's count. gatesweep.held_by_open knows a taken-out gate only by that line. Design \u00a74.4 (*A pass that finds one open leaves it alone*) and Done when both say an open one's gates are left alone, \"one a session took out of it included\". With the line deleted and the gate still on main, the next day's pass writes that lift in a new pull request if its check then passes, and the home merges it with no review while the first is still open. A lift replaced by a new gate runs the same risk if the session reads it as taken out. Cure: have the brief say every `- lift:` line stays in the body, for a lift taken out or given a new gate too. 2. minor: a rewrite can be lost for a day. If a conflicting lifts PR is closed while the sweep that wrote it is still running (board items and records follow the lifts), `_lift_resweep` returns because the root is in `_sweeping`, and `_lift_pass_ended` of that same sweep then drops the *rewritten* and closed entry, so no second sweep runs. Reproduced: lifts goes to {} with no sweep called. The design keeps the entry until the pass that follows it has ended. Drop only entries that were closed before the ending pass began. 3. minor: a stale reason on a green head. `_lift_precheck` saves \"a precheck of X is running\" for the lift's own run on the next pass, and nothing clears it once the head is green. With a `cadence-review:` comment on it, the order and Queue item then say \"its precheck waits: a precheck of shiftlead is running\" where the design says *review and merge it*. Reproduced. Word a wait only while the head is unprechecked, or clear `why` when it is green. 4. minor, still open from the last round: docs/design/4.4-host-agent.md lines 2456 and 5558 name `gatesweep.lift_branch` and line 2633 `gatesweep.LIFT_BRANCH`, which this PR removes.",
+   "by": "ao-shiftlead-protected-read-td-3632",
+   "to": "build",
+   "head": "2bff98b999dcd90125468098398ba4d5ca0acb91",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3632",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-25T23:54:35Z",
+    "ended": "2026-12-26T00:02:54Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 778833,
+      "cache_write": 157463,
+      "input": 16,
+      "output": 9790,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6113
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:02:54Z"
   }
  ],
  "intent": null,
