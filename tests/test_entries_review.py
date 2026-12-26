@@ -73,7 +73,7 @@ def test_a_question_is_asked_with_its_answers_and_as_is_only_where_the_place_tak
     assert [c["rv"] for c in a["answers"]] == ["open-answer", "answer", "answer"]
     assert [c["pick"] for c in a["answers"]] == [None, 1, 2]
     assert [c["label"] for c in b["answers"]] == ["Answer…", "Drop it"]
-    assert [c["label"] for c in a["controls"]] == ["Fix it", "Drop it", "Start session"]
+    assert [c["label"] for c in a["controls"]] == ["Fix it", "Start session"]  # the answer drops: no second button
     assert got["approve"] == []
     # the one answer that carries the part on is filled, never *File it* or a drop; of two, neither
     assert filled(a) == ["Answer…"]
@@ -81,6 +81,21 @@ def test_a_question_is_asked_with_its_answers_and_as_is_only_where_the_place_tak
     for offered in (two, [answers[2]]):
         (card,) = view(note(part(1, "c", state="clarify", question="Whose?", answers=offered)))["groups"]["clarify"]
         assert filled(card) == []
+
+
+def test_a_card_has_one_button_that_drops():
+    """TD-4113: where an answer drops the part, the card draws no **Drop it** of its own."""
+    drop = {"label": "Drop it", "kind": "drop", "place": ""}
+    words = {"label": "Answer…", "kind": "words", "place": ""}
+    offers = part(1, "a", state="clarify", question="Still?", answers=[words, drop])
+    elsewhere = part(2, "b", state="clarify", question="Still?", answers=[words, {**drop, "label": "Leave it"}])
+    seen = part(3, "c", state="clarify", seen="alpha#TD-214")
+    offers_none = part(4, "d", state="clarify", question="What?", answers=[words])
+    a, b, c, d = view(note(offers, elsewhere, seen, offers_none))["groups"]["clarify"]
+    assert labels(a) == ["Answer…", "Drop it", "Fix it", "Start session"]
+    assert labels(b) == ["Answer…", "Leave it", "Fix it", "Start session"]
+    assert labels(c) == ["Yes, drop it", "No, send it", "Fix it", "Start session"]
+    assert labels(d) == ["Answer…", "Fix it", "Drop it", "Start session"]
 
 
 def test_a_part_that_may_be_an_entry_is_asked_that_first():
