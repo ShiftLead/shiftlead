@@ -2,22 +2,29 @@
  "id": "TD-3963",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3963",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3963",
  "pr": 7026,
- "entered_at": "2026-12-26T02:48:36Z",
+ "entered_at": "2026-12-26T02:52:28Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "8fbf71cc6737d10d1c69bbad7c1ac8429d827eb3",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:48:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7026 at 8fbf71cc. Two findings to fix before merge, four minor. The history's counts I re-ran (982 of 983, one defect past 14 days) hold, and agent-cadence TD-432 and ledgerboard TD-492 exist as said. 1. build-changing: \"a pull request has one stage record, and that record names the entry\" (\u00a74.9c, A defect names what let it through; the lookup \"the one file whose `pr` is its number\") is not so. A record holds only its latest `pr`, and rows carry none. The same file, \"The merge is not forgotten\", empties `branch` and `pr` when an answer follows a merge (a design entry keeps the number in `merged`, any other keeps nothing), and a later pull request then replaces it. Seen on shiftlead/state: entries/TD-2619 has `pr` null with three ship rows for merged #5197; entries/TD-3153 names #6523 only, though #6195 came off the same branch. So a defect naming the earlier pull request is counted as \"no stage record\" (whose stated reasons do not include this), and the earlier ship rows are read as passing the later one. These are the reopened entries, likely the ones with defects. Every row carries `head`, so say the lookup joins on it (or `merged`), or have each row carry its `pr`, and add the case to TD-4133's tests. 2. build-changing: the design says it \"counts from the day the question is turned on\", but `--since` defaults to the earliest `Added:` of any entry whose line is a pull request or `unknown`. `Added:` is when the entry was filed, not when the line was written. A fixer who adds the line to an older defect (the design invites later correction, and agent-cadence TD-432 lets any session write these values with the key off) moves the first day back, and weeks of pull requests nobody was asked about enter the tables as passed with no miss. TD-4132 step 5 already records the real day: have the script use it (for example the commit that set `review-outcomes = \"on\"`), per repo read. 3. minor: every `debt` entry with no line is counted \"not said\", while the same text says upkeep and wishes take none. Of the 573 `debt` entries filed 14 to 25 December, 42 are live checks and 3 evaluations by `Kind:` (TD-3515 is itself one), so the count includes non-defects. Leave those kinds out. 4. minor: the tables count pull requests with a defect \"that names them\", but a `TD-n` line names none. Say which pull request of the design's record it counts against and whose merge day starts the 14 days; a record's `pr` can be a later archive pull request (TD-2482 names #5687, its design merged in #5052). 5. minor: both finding the pull request and dating its merge rest on a commit subject ending in its number. That is GitHub's squash form; `!<n>` values are accepted but a GitLab commit does not end so. 6. minor: the third \"Not worth keeping if\" (neither TD-2078 nor TD-3515 used a figure by the time both are archived) is likely met whatever the script is worth: TD-3515 is due 31 December, before any table, and TD-2078 gets only a Log line, with no blocker on TD-4133, so it can close first.",
+   "by": "ao-shiftlead-first-read-td-3963",
+   "to": "design",
+   "head": "8fbf71cc6737d10d1c69bbad7c1ac8429d827eb3",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3963",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:48:51Z",
+    "ended": "2026-12-26T02:52:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1146277,
+      "cache_write": 101732,
+      "input": 26,
+      "output": 15762,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6792
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:52:28Z"
   }
  ],
  "intent": null,
