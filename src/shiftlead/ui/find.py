@@ -129,6 +129,8 @@ def _named(*names: str) -> tuple[str, ...]:
 
 SWITCHED = "Drawn for a team that runs under a flow."
 BEFORE = "Drawn before the switch-over."
+DIRECTOR = "Drawn where org.yml defines a director."
+ONE_TEAM = "Drawn on a team's page."
 AFTER = "Drawn after the switch-over."
 
 CATALOGUE: tuple[Setting, ...] = (
@@ -261,6 +263,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-sweep",),
         keywords="sweeper seat board cleanup stale schedule weekly housekeeping",
         words="a sweeper seat on every team, one filled per repo, when its board's Swept: stamp is old",
+        when="Drawn where this host has a sweep to set.",
     ),
     _s(
         "director-level",
@@ -272,6 +275,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-director",),
         keywords="autonomy trust how much it decides techlead questions answers per repo",
         words="answers what techleads pass up, from your preferences, at the level you set",
+        when=DIRECTOR,
     ),
     _s(
         "director-groom",
@@ -284,6 +288,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-director",),
         keywords="preferences learn questions tidy remember layers",
         words="the director grooms your preferences and proposes them on your Inbox",
+        when=DIRECTOR,
     ),
     _s(
         "director-work",
@@ -296,6 +301,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-director",),
         keywords="assistant watch repos tell me recommendation talk",
         words="works for you: watches every repo and tells you what needs you, with its recommendation",
+        when=DIRECTOR,
     ),
     _s(
         "director-delegate",
@@ -321,6 +327,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-director",),
         keywords="summary daily report digest how I see what it did",
         words="how you see what the director did for you",
+        when=DIRECTOR,
     ),
     _s(
         "editor",
@@ -807,6 +814,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#teamhead",),
         keywords="run stop pause shut down halt on off launch",
         helps=("start-mark", "wind-down-mark"),
+        when=ONE_TEAM,
     ),
     _s(
         "team-pick-flow",
@@ -857,6 +865,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#teamhead",),
         keywords="schedule timer automatic when week window quota reset time",
         helps=("schedule",),
+        when=ONE_TEAM,
     ),
     _s(
         "team-stops",
@@ -868,6 +877,7 @@ CATALOGUE: tuple[Setting, ...] = (
         '[data-clear="until"]',
         fallback=("#teamhead",),
         keywords="until end time deadline schedule off hours night",
+        when=ONE_TEAM,
     ),
     _s(
         "team-onwork",
@@ -888,6 +898,7 @@ CATALOGUE: tuple[Setting, ...] = (
         '[name="reserve"]',
         fallback=("#teamhead",),
         keywords="quota keep back usage gate who goes first",
+        when=ONE_TEAM,
     ),
     _s(
         "team-balance",
@@ -898,6 +909,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#teamhead",),
         keywords="backlog pull requests review queue throttle balance wip limit",
         helps=("balance",),
+        when=ONE_TEAM,
     ),
     _s(
         "team-delete",

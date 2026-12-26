@@ -2238,7 +2238,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 /* *Find a setting* (§4.5 screen 16, TD-4127): a box under the page head, its results a list under it that pushes the
    page down, never over it; what a press lands on is ringed until the next */
 .setarea .findset { display: flex; flex-direction: column; gap: 4px; }
-.setarea .page .findset input.findin { width: 100%; max-width: 40em; }
+.setarea .page .findset input.input.findin[type="search"] { width: 100%; max-width: 40em; }
 .findhits { display: flex; flex-direction: column; max-width: 40em; max-height: 50vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
 .findhits[hidden] { display: none; }
 .findhit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 10px; color: var(--fg); text-decoration: none; }
