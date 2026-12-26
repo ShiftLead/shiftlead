@@ -2,17 +2,17 @@
  "id": "TD-3834",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3834",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3834",
  "pr": 7103,
- "entered_at": "2026-12-26T21:55:35Z",
+ "entered_at": "2026-12-26T21:58:31Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f17f96e3ed094f97052f1e2698785e0de525997c",
+   "head": "f6381f5319266a035618650482aeaaaf0b7d0daa",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T21:55:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f6381f5319266a035618650482aeaaaf0b7d0daa. The split between held and asks-first matches the page (app.js AO.holdKind and the confirm gate after heldPress; inbox.py board_hand_of; inbox_row.html board_session and ledger_session), and both fixes from the earlier read are in. 1. build-changing: docs/synopses/TD-3834.md, second bullet of \"The key choices\", says a hand-off is one \"which the page cannot yet safely send a second time\". That is false, and the design does not say it. The route looks first for a handed ask with the line's key and, finding one, only retries the Done (app.py board_hand, step 0); 4.5a: \"a second press sends nothing, only the Done again\". Only an older host agent that drops the key can send twice. The design's reason (4.5 screen 12, What is held) is that the hand-off has no press's id, so the held press's Try again has nothing to send again by. Say that in plain words, or keep only \"known only once sent, and takes several steps\". 2. minor: docs/design/4.4-host-agent.md (the sentence \"The page sends op, wait and was with a board's and a ledger's press (not Have a session do it on a line naming its Doer:, TD-1660)\") and docs/design/4.5-ui.md (screen 6, \"A board's or a ledger's press (not Have a session do it on a line naming its Doer: ...)\") still draw the line at \"naming its Doer:\". A line whose Doer: names the board's own repo or a team of it gets the decide button (board_hand_of returns hand False), which is sent with an op. Both should say \"another repo or team\", as the reworded sentence in 4.4 does.",
+   "by": "ao-shiftlead-first-read-td-3834",
+   "to": "design",
+   "head": "f6381f5319266a035618650482aeaaaf0b7d0daa",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3834",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:56:28Z",
+    "ended": "2026-12-26T21:58:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 671530,
+      "cache_write": 99032,
+      "input": 18,
+      "output": 4548,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5088
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 7811,
+      "cache_read": 873883,
+      "cache_write": 101732,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5725
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:58:31Z"
   }
  ],
  "intent": null,
