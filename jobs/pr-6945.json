@@ -5,16 +5,28 @@
  "object": "6945",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-6945",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-25T10:27:59Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "td4004-tests-audit-unheld",
+ "pr": 6945,
+ "entered_at": "2026-12-26T13:09:07Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-6945",
+   "to": "review",
+   "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
+   "at": "2026-12-26T13:09:07Z"
+  }
+ ],
  "closed_at": null
 }
