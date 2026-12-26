@@ -170,8 +170,10 @@ reach:                                        # §4.5b *The setting*: the person
   no schedule and no stop time, and starts the team, or the member, when work appears (`on_work: start`); a repo absent under `repos:` promotes by hand, is pulled (§6 *Pull*: `pull: false` is the opt-out), and has its mechanical sync PRs merged at the home (§6 *Sync*: `sync: {auto: false}` is the opt-out).
   **A `reserve` under a team is not read** (§6 *A team has no reserve of its own*, TD-2544; *designed, not built*, TD-4293): a file that still
   holds one works as if it did not, the host agent's `settings` read names it (`migrate`, as it names a `ui.yml`), and
-  `ao settings` and the Settings page say *migrate: teams.<team>.reserve is no longer read — a team has no reserve of its
-  own; take the line out of settings.yml*, until the person does. Nothing else takes the key out, but for the
+  `ao settings`, the Settings page and the Sessions page's teams line say *migrate: teams.<team>.reserve is no longer
+  read — a team has no reserve of its own; take the line out of settings.yml*, until the person does. Each of the three
+  draws every line of `migrate`, each in the line's own words, so a leftover `reserve` is never told as a `ui.yml`, and
+  a file with both is told of both. Nothing else takes the key out, but for the
   cut-over's move, which writes a team without it, and `set_settings` refuses one sent to it as a key it does not know.
   **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
   calls (below), and read by the stage pass, the team page and `ao team`, `teams.<team>` is the whole of a switched
