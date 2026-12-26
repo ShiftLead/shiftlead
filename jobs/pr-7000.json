@@ -5,18 +5,25 @@
  "object": "7000",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7000",
+ "stage": "build",
+ "holder": null,
  "branch": "td4094-docs-audit",
  "pr": 7000,
- "entered_at": "2026-12-26T21:28:39Z",
+ "entered_at": "2026-12-26T21:31:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "36b3fc065cce0126a3c07045c2c54e284fdd36b8",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "36b3fc065cce0126a3c07045c2c54e284fdd36b8",
    "at": "2026-12-26T21:28:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 36b3fc065 against main at 2fdcb81e9. The findings, line numbers and causes in TD-4095, TD-4097 and TD-4099 hold; so do TD-4094's. One statement and one Fix in TD-4096 are false on main now. 1. build-changing: TD-4096 is false for a moved repo, and its Fix would write a false pull request body there. Since #7082 (TD-3596, merged 2026-12-26), `_clear_question` (src/sessionorc/board.py, `gone = () if ledger_mod.is_moved(...) else (\"Ask\", \"Answers\", \"Lifts\", \"Context\")`) removes no section where the ledger is moved: \u00a74.4b keeps them as the record of what was asked, and tests/test_moved_presses.py `test_the_homes_clear_of_a_moved_question_takes_the_gate_off_and_leaves_what_was_asked` holds it. So the Why's \"the same change also removes Answers, Lifts and Context\" is true of an unmoved repo alone, and in a moved one `CLEAR_BODY` already says too much (the Ask and the board item). A builder who follows the Fix adds three more sections the clear leaves, and the Done when (\"names every section the clear removes\") passes it. Say both cases in Why, Findings, Fix and Done when: an unmoved repo's body names all four sections and the board item, a moved repo's names the gate alone; `cutshort.py` must recognise each body, and the old one. 2. minor: TD-4095 does not name TD-3637, whose open #7098 removes `/api/entry/hand`, the form's `hand_team` call, and the `app.js` label and `base.html` comment the Fix lists, and rewrites the \u00a74.5a row. The live look's `hand_of` and `doer_target` are what remains. Name TD-3637 in the Fix, so that the builder checks what is left (or block on it). 3. minor: TD-4094's Fix refuses the person a message, while \u00a74.10 (docs/design/4.10-messages.md:2779) and `message_gate`'s docstring say the person may message anyone. Have the Fix add the sorter as the exception there, in the same pull request.",
+   "by": "ao-shiftlead-review-job-pr-7000",
+   "to": "build",
+   "head": "36b3fc065cce0126a3c07045c2c54e284fdd36b8",
+   "at": "2026-12-26T21:31:58Z"
   }
  ],
  "closed_at": null
