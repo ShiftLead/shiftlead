@@ -15,10 +15,12 @@
   }
  ],
  "filing": 7046,
- "filing_head": "3466ea3aecda2ea7417a605fbe84982d1190422a",
- "filing_merge": {
-  "since": "2026-12-26T06:22:42Z"
+ "filing_gate": {
+  "at": "2026-12-26T06:22:36Z",
+  "outcome": "merged",
+  "reason": "merged at 3466ea3aecda"
  },
+ "filing_head": "3466ea3aecda2ea7417a605fbe84982d1190422a",
  "holder": null,
  "offers": 1,
  "read_from": "02acb0bc364cd19a99244dc19a274ae757bb37df",
