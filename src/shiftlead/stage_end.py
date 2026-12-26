@@ -1380,6 +1380,7 @@ def _call(
             read_findings=lambda named, n, head: _read_findings(facts, root, store, named, n, head),
             fix_pr=fix_pr,
             doc=_flow_doc(store, team),
+            repo=Path(root).name,
             facts=facts,
         )
     if waive is not None:

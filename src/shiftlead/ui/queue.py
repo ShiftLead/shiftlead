@@ -266,13 +266,13 @@ def _item_home(
         # `asked_entries` reads it: one the repo holds on no card (archived, say) leaves the line off every card
         # rather than on another repo's that happens to share the number
         name = str(e.get("repo_name") or "")
-        named = covered(e, entries) or ([*_refs(m, entryid.prefixes_of(name))] if m and not name else [])
+        named = covered(e, entries) or ([*_refs(m, name)] if m and not name else [])
         # its home is the first entry it covers that an open card holds — its `Context:` refs, its `Parts:`, its
         # `decision (paul)` members `Part of` a `Context:` entry (TD-1380) — the later held ones its mentions
         refs = [r for r in named if r in index]
         if not refs and not name and m:
             # a line with no repo: its refs looked up bare, by `card_index`'s one-repo rule, the later its mentions
-            refs = [r for r in _refs(m, entryid.prefixes_of(name)) if r in index]
+            refs = [r for r in _refs(m, name) if r in index]
         if not named and name and m and (pr := context_pr(m)) is not None:
             # a `Context:` naming no entry but a PR ties by that PR (TD-1552): the entry it names stands in for one
             # the `Context:` would name — on its open card whatever `needs` is; tied, never named
@@ -284,10 +284,10 @@ def _item_home(
             return lifts_home(held_up, index, inbox)
         if e.get("sweep"):
             return inbox  # the gate sweep's board PR stays on the Inbox tab, never a card by its title (TD-1854)
-        refs, by = own_refs(_refs(str(e.get("title") or ""), entryid.prefixes_of(e.get("repo"))), e.get("repo")), "pr"
+        refs, by = own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")), "pr"
     elif kind == "fork_pr":  # by its title alone: a fork's branch is a stranger's name (TD-1292)
         refs, by = (
-            own_refs(_refs(str(e.get("title") or ""), entryid.prefixes_of(e.get("repo"))), e.get("repo")),
+            own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")),
             "title",
         )
     elif kind == "login_pr":
@@ -295,12 +295,12 @@ def _item_home(
         # in flight*), and by its title only where the branch holds none
         ids = stage_work.branch_ids(e.get("branch"), entryid.prefixes_of(e.get("repo")), entryid.held_of(e.get("repo")))
         named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
-        refs, by = own_refs(_refs(named_in, entryid.prefixes_of(e.get("repo"))), e.get("repo")), "pr"
+        refs, by = own_refs(_refs(named_in, e.get("repo")), e.get("repo")), "pr"
     elif kind == "notice":
         # a notice of the machinery's own (§4.4b, TD-3599): on the card of the entry it names, else of its pull
         # request's, else the Inbox's *Needs you*: never a kept or a loose card
         refs, by = (
-            own_refs(_refs(str(e.get("entry") or ""), entryid.prefixes_of(e.get("repo"))), e.get("repo")),
+            own_refs(_refs(str(e.get("entry") or ""), e.get("repo")), e.get("repo")),
             "about",
         )
         if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
@@ -599,8 +599,8 @@ def releases_of(
         return r if "#" in r else (f"{name}#{r}" if name else "")
 
     m = board_context(e)
-    designs = {q for r in (_refs(m, entryid.prefixes_of(name)) if m else ()) if (q := own(r))}
-    parts = {q for p in e.get("parts") or () for r in _refs(str(p), entryid.prefixes_of(name)) if (q := own(r))}
+    designs = {q for r in (_refs(m, name) if m else ()) if (q := own(r))}
+    parts = {q for p in e.get("parts") or () for r in _refs(str(p), name) if (q := own(r))}
     rel = [h for h in holds if h["id"] in parts and (entries.get(h["id"]) or {}).get("held_by") in designs]
     offered = [str(a) for a in e.get("answers") or () if str(a).strip()]
     label = next((x for x in lb._labels(offered) if lb._lifting(x, e.get("lifts"), offered)), None)
@@ -685,17 +685,18 @@ def design_link(
     if kind == "board":
         m = board_context(e)
         repo = str(e.get("repo_name") or "")
-        got = _refs(m, entryid.prefixes_of(repo)) if m else []
+        got = _refs(m, repo) if m else []
     elif kind == "ledger":
         if e.get("why") == "yours":  # the entry's own *held* row draws it, not one the person owns
             return {}
-        got, repo = _refs(str(e.get("id") or "")), str(e.get("name") or "")
+        repo = str(e.get("name") or "")
+        got = _refs(str(e.get("id") or ""), repo)
     elif kind or e.get("kind") not in DESIGN_MAIL:
         return {}
     else:
         # its sender's repo, else no repo's: a bare ref then drops and a qualified one reads as written (TD-1541)
         own = str(e.get("repo") or "").strip() or (askers or {}).get(str(e.get("id") or ""))
-        got = own_refs(_refs(e.get("about")), own or None)
+        got = own_refs(_refs(e.get("about"), own), own or None)
         repo = ""
     if not got:
         return {}
@@ -724,8 +725,8 @@ def line_names(e: Mapping[str, Any]) -> set[str]:
     name = str(e.get("repo_name") or "")
     out: set[str] = set()
     for r in [
-        *(_refs(m, entryid.prefixes_of(name)) if m else ()),
-        *(x for p in e.get("parts") or () for x in _refs(p, entryid.prefixes_of(name))),
+        *(_refs(m, name) if m else ()),
+        *(x for p in e.get("parts") or () for x in _refs(p, name)),
     ]:
         if "#" in r:
             out.add(r)
@@ -764,8 +765,8 @@ def covered(e: Mapping[str, Any], entries: Mapping[str, Mapping[str, Any]] | Non
     def own(r: str) -> str:
         return r if "#" in r else (f"{name}#{r}" if name else "")
 
-    ctx = [q for r in (_refs(m, entryid.prefixes_of(name)) if m else ()) if (q := own(r))]
-    parts = [q for p in e.get("parts") or () for r in _refs(str(p), entryid.prefixes_of(name)) if (q := own(r))]
+    ctx = [q for r in (_refs(m, name) if m else ()) if (q := own(r))]
+    parts = [q for p in e.get("parts") or () for r in _refs(str(p), name) if (q := own(r))]
     out = list(dict.fromkeys([*ctx, *parts]))
     if entries:
         kids = held_members(entries)

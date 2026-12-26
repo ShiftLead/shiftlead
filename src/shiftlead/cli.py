@@ -5154,7 +5154,7 @@ def cmd_board_edit(args: argparse.Namespace) -> int:
 
 
 def _and_list(items: list[str]) -> str:
-    """`a`, `a and b`, `a, b and c` — the join the Queue's *carried to* reader reads (`workorders.CARRIED_RE`)."""
+    """`a`, `a and b`, `a, b and c` — the join the Queue's *carried to* reader reads (`workorders.carried_to`)."""
     return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
 
 
@@ -5179,7 +5179,7 @@ def _carried_reason(action: str, value: str, why: str) -> str:
             )
         if tid not in ids:
             ids.append(tid)
-    reason = f"carried to {_and_list(ids)}" + (f": {why}" if why.strip() else "")
+    reason = _carried_words(ids, why)
     try:
         own = pathlib.Path(_td_repo(None)[0]).name
     except AgentError:
@@ -5199,19 +5199,24 @@ def _carried_reason(action: str, value: str, why: str) -> str:
                 else f"{rel} cannot be read, so --carried-to cannot be checked"
             )
         known = ledger_mod.ids_in(led) | ledger_mod.ids_in(arch)
-        named = (
-            ledgerboard.prefixes(led) if len(ledgerboard.prefixes(led)) > 1 else ()
-        )  # a short name: a prefix not listed is refused
-        if missing := [
-            t
-            for t in local
-            if len(t) > 12 or entryid.spelled(t, known) not in known or (named and entryid.prefix_of(t) not in named)
-        ]:
+        names = ledgerboard.prefixes(led)
+        held = {t: entryid.spelled(t, known) if len(t) <= 12 else "" for t in local}
+        if missing := [t for t in local if held[t] not in known or entryid.prefix_of(t) not in names]:
             raise board_mod.Refused(
                 f"--carried-to names {_and_list(missing)}, which {at} holds neither open nor archived — "
                 "file its entry first, then close the line"
             )
+        if len(names) > 1:  # a repo with a name of its own: each id is written as its entry is spelled (§4.4)
+            spelled = []
+            for tid in ids:
+                repo, hash_, bare = tid.rpartition("#")
+                spelled.append(f"{repo}{hash_}{held[bare]}" if repo in ("", own) else tid)
+            reason = _carried_words(list(dict.fromkeys(spelled)), why)
     return reason
+
+
+def _carried_words(ids: list[str], why: str) -> str:
+    return f"carried to {_and_list(ids)}" + (f": {why}" if why.strip() else "")
 
 
 def _edit_root(cwd: str) -> pathlib.Path | None:

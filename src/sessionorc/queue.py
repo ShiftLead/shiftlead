@@ -1057,7 +1057,7 @@ def _case_d_lines(
             if not isinstance(it, Mapping) or it.get("kind") != "decide" or it.get("decided"):
                 continue
             ctx = str(it.get("context") or "")
-            ref, gate = lb._context_gate(ctx)
+            ref, gate = workorders.context_gate(ctx, it.get("refs") or ())
             if ref is None or gate is None or lb._gate_key(gate) != key:
                 continue
             g = lb.CONTEXT_ANY_GATE_RE.search(ctx)

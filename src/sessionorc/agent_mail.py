@@ -3138,6 +3138,8 @@ class MailMixin:
         ids: list[str] = []
         others: list[str] = []
         for m in entryid.REF_RE.finditer(text):
+            if not m["repo"] and entryid.prefix_of(m["id"]) not in entryid.prefixes_of(repo):
+                continue  # an ordinary word, or another repo's name: the outcome is prose (§4.4)
             # the repo's name alone or as the forge writes it, `<owner>/<name>`
             named = (m["repo"] or "").lstrip("([{`'\"*").rsplit("/", 1)[-1]
             if not named or named.casefold() == repo.casefold():

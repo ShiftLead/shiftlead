@@ -29,6 +29,7 @@ refuses a v2 board file, and that refusal is the press's, in its words.
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import logging
 import os
@@ -170,13 +171,14 @@ def said_not_clear(said: Any) -> bool:
     return " ".join(str(said or "").split()) in (NOT_CLEAR, LEDGER_NOT_CLEAR)
 
 
-def reanswers(kind: Any, said: Any, context: Any) -> bool:
+def reanswers(kind: Any, said: Any, context: Any, refs: Iterable[str] = ()) -> bool:
     """Whether a line still takes its answers after Not clear (§4.4 *Decide*, §4.5 screen 6, TD-3455): a `decide`
     line whose `Decided:` words `said` are either of Not clear's fixed texts and whose `Context:` names one entry and
-    its `decision (<person>)` gate. The write's check (`reanswers_not_clear`) and the page's draw read it alike."""
+    its `decision (<person>)` gate. The write's check (`reanswers_not_clear`) and the page's draw read it alike, the
+    page's with the item's `refs` as its reading gave them."""
     if str(kind or "").lower() != "decide" or not said_not_clear(said):
         return False
-    ref, gate = ledgerboard._context_gate(str(context or ""))
+    ref, gate = workorders.context_gate(str(context or ""), refs)
     return ref is not None and gate is not None and gate.lower().startswith("decision (")
 
 
@@ -510,6 +512,18 @@ class BuildsChanged(Refused):
 class _Neighbour(Refused):
     """A squash the forge refused while origin moved under it and the item still holds: a neighbouring
     line's change, which refuses nothing (§4.4) — the press is made once more on origin's new head."""
+
+
+def _by_repo_ids(fn: Any) -> Any:
+    """`fn(root, …)` run with `root`'s repo's prefixes, so a `Context:` this module reads through ledgerboard names
+    its entry (§4.4 *Whose prefixes a bare id is read by*)."""
+
+    @functools.wraps(fn)
+    def run(root: str | Path, *args: Any, **kwargs: Any) -> Any:
+        with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):
+            return fn(root, *args, **kwargs)
+
+    return run
 
 
 def _twice(press: Any) -> dict[str, Any]:
@@ -896,6 +910,7 @@ def _gh_quiet(t: Path, *args: str) -> None:
         subprocess.run([gh, *args], cwd=str(t), capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False)
 
 
+@_by_repo_ids
 def write_back(
     root: str | Path,
     line: int | None,
@@ -1115,6 +1130,7 @@ def delegated_person(board: ledgerboard.Board, item: ledgerboard.BoardItem, dele
     return people[0] if people else "person"
 
 
+@_by_repo_ids
 def delegated_decide(root: str | Path, key: str, answer: str, delegate: str, *, today: str = "") -> dict[str, Any]:
     """The director's delegated answer (design §4.9b *Acting by delegation*, *`decide`*, §4.4 *A delegated answer*,
     TD-3131): the open item whose reference is `key` found on origin's head as the write-back finds it, refused, in
@@ -1192,6 +1208,7 @@ def _same(path: Path, text: str) -> bool:
         return False
 
 
+@_by_repo_ids
 def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     """**`board_find`** (§4.5 screen 12 *Three verbs: Have a session do it*, TD-1660): the open item whose
     reference is `key` (`board:<8 hex>`, §4.4 *A board line's id*: its id ends with them, ledgerboard v3.0,
@@ -1203,8 +1220,7 @@ def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     without its label ("" where none), `session` the item's session (None where it names none), `due` its `Due:`,
     `context_refs` every ref of its `Context:` as written, `refs` its entry refs (`TD-n`, `<repo>#TD-n`), the
     item's reference as `key` and its id as `id`."""
-    with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):  # its `Context:`, by the repo's ids
-        return _find_line(root, line, key)
+    return _find_line(root, line, key)
 
 
 def _find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
@@ -1524,6 +1540,7 @@ def _lists_other(it: ledgerboard.BoardItem, tid: str | Iterable[str], gate: str,
     return False
 
 
+@_by_repo_ids
 def lift_on_press(
     root: str | Path,
     id: str,
@@ -2224,6 +2241,7 @@ def _design_again(root: Path, tid: str, left: str, reason: str, prs: list[int], 
         raise Refused(f"the entry could not be made a design, and the ledger is as it was: {e}") from None
 
 
+@_by_repo_ids
 def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str = MOVED_WHY) -> dict[str, Any]:
     """**A stage record's question cleared** (design §4.9c, reconcile, TD-2051, TD-2120): on origin's head, the
     `decision (<person>)` that the stage record's question `nonce` set on `tid` is removed with its Ask, Answers, Lifts

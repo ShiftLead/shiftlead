@@ -3316,6 +3316,7 @@ def board_rows(
                         it.get("kind"),
                         (it.get("decided") or {}).get("text") if isinstance(it.get("decided"), Mapping) else "",
                         it.get("context"),
+                        it.get("refs") or (),
                     ),
                     # a press landing (§4.4 *A press is drawn as it lands*, TD-1508): the home's mark, laid over
                     "applying": dict(it["applying"]) if isinstance(it.get("applying"), Mapping) else None,
@@ -4379,7 +4380,7 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             add(QUESTION, text, re.sub(r"^[a-z_]+: ", "", text))
         elif kind == "restart" and (m := re.match(r"restart wanted · (.*?) — (.*)$", text)):
             why = "" if m.group(2) == "no reason given" else m.group(2)
-            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1)))]))
+            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1), _s(e.get("repo"))))]))
         if isinstance(held := e.get("held"), Mapping):
             add(QUESTION, held.get("name"))
         doing(e.get("doing"))

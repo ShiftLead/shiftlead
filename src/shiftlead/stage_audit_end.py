@@ -55,9 +55,9 @@ def split_ref(ref: str) -> tuple[str, str] | None:
     return (team, key) if slash and team and key and "/" not in key else None
 
 
-def named(reason: str) -> list[str]:
-    """The entries a `findings-filed` reason names, in order, each once."""
-    found = re.findall(rf"\b{entryid.bare(entryid.all_prefixes())}\b", reason or "")
+def named(reason: str, repo: str = "") -> list[str]:
+    """The entries a `findings-filed` reason names, in order, each once: a bare id read by `repo`'s prefixes."""
+    found = re.findall(rf"\b{entryid.bare(entryid.prefixes_of(repo))}\b", reason or "")
     return list(dict.fromkeys(t for t in found if not t.partition("-")[2].startswith("0")))
 
 
@@ -272,6 +272,7 @@ def end_audit(
     fix_pr: int | None = None,
     doc: Mapping[str, Any] | None = None,
     facts: Any = None,
+    repo: str = "",
 ) -> dict[str, Any]:
     """Check an audit session's `outcome` and write the run's end: `{entry, outcome, went, repeat}`, `entry` the run's
     lease, or `Refused` with nothing written. `team` is the calling session's; `given()` the home's handed-out ids of
@@ -312,7 +313,7 @@ def end_audit(
             if leased and not run.get("holder"):  # a run being started: its record is still to be written (§4.9c)
                 raise Refused(NOT_RECORDED)
             raise Refused("this run is not yours" if run.get("holder") else "the run is over")
-        filed = named(said) if outcome == "findings-filed" else []
+        filed = named(said, repo) if outcome == "findings-filed" else []
         batch, one = cap(owner, key), listed(owner, key)
         if refused := filing_refusal(outcome, filed, filing, batch, one):
             raise Refused(refused)
