@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3598",
+ "holder": null,
  "branch": "build-td-3598",
  "pr": 7101,
  "entered_at": "2026-12-26T19:24:27Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "2c91c62e6d2a3d46f19c68f5d71d0fc5de3d0dd2",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2c91c62e6d2a3d46f19c68f5d71d0fc5de3d0dd2",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T19:24:27Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2c91c62e6, the head the first review read, against TD-3598's Done when, design \u00a74.4b and \u00a74.9c. The five changed test files pass (558) in a clone, lint is clean, the precheck is green. work-pushed's last-step reading, the record's mark through review and merge, check-waits on a person's gate (a decision whose answers lift nothing is refused, run by hand) and the home's own archive all do what the entry says. An old repo's behaviour is unchanged. Four minor findings, none blocking; 1 to 3 are the first review's, checked again and still there. 1. minor: stage_end.py `_check_waits`'s refusal in a moved repo, and `waitsgate` in person_words.toml, name only the sentence. A decision with no answer that lifts, or a person `People:` does not name, is refused in words that do not say so. 2. minor: briefs/grinder.md's \"`live-td<m>` for a fix's, as above\" points at nothing in a moved repo, where `{gatefix}` now says to write no such gate. 3. minor: stage_make.py `_check_merged` saves \"its live check merged: its question is to be cleared\" for a build that left a last step too. 4. minor: person_words.toml `[laststep]` has an empty `old`, the only passage that does, so where the repo's version cannot be read and both roads are told, the paragraph ends with \"*In any other repo:*\" and nothing after it. Say there that the build archives the entry.",
+   "by": "ao-shiftlead-protected-read-td-3598",
+   "to": "merge",
+   "head": "2c91c62e6d2a3d46f19c68f5d71d0fc5de3d0dd2",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3598",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T19:25:11Z",
+    "ended": "2026-12-26T19:38:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 298733,
+      "cache_write": 80278,
+      "input": 10,
+      "output": 3475,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7715
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T19:38:29Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3598": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2c91c62e6d2a3d46f19c68f5d71d0fc5de3d0dd2",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
