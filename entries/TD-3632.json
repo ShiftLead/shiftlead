@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3632",
+ "holder": null,
  "branch": "build-td-3632",
  "pr": 7002,
  "entered_at": "2026-12-26T03:44:02Z",
@@ -15,7 +15,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "2bff98b999dcd90125468098398ba4d5ca0acb91",
+   "head": "9617da8d52a59e13aed94f8a4fd4722aee181078",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -559,6 +559,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T03:44:02Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9617da8d5. The landing, the entry, the one rewrite, the order and the Queue item follow design \u00a74.4, and the pinned merge check has the gate-sweep-lifts verdict and takes --host-config. cadence/precheck is green on this head; the lifts, gate sweep, stuck, sync, merge, job, work-order, red-PR, queue, repo-facts and design tests pass in a clone. The four screenshots match their lines. One minor finding, already raised by the last review: docs/design/4.9b-techlead.md lines 803-804 still give the event runner's act item for a closed lift as the reason nothing is asked, and this PR removes that item. The conclusion holds and the paragraph goes with TD-3633.",
+   "by": "ao-shiftlead-protected-read-td-3632",
+   "to": "merge",
+   "head": "9617da8d52a59e13aed94f8a4fd4722aee181078",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3632",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:48:24Z",
+    "ended": "2026-12-26T04:09:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 965766,
+      "cache_write": 204213,
+      "input": 16,
+      "output": 7983,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9865
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 12355,
+      "cache_read": 1133371,
+      "cache_write": 161152,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7631
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:09:28Z"
   }
  ],
  "intent": null,
@@ -605,5 +658,10 @@
   }
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9617da8d52a59e13aed94f8a4fd4722aee181078",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
