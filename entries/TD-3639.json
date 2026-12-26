@@ -2,17 +2,17 @@
  "id": "TD-3639",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3639",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3639",
  "pr": 7003,
- "entered_at": "2026-12-26T00:08:53Z",
+ "entered_at": "2026-12-26T00:14:37Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c40e14ee3f379cab670df1cbd564f78bfe414a81",
+   "head": "822d927793dfc481b2b0ff02afb394ea1b6d6549",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:08:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 822d927793. The section, its records, routes and the four screenshots match the design and the UI check's claims, and the entry's own tests pass here (12 browser tests; 92 in test_entries_review, test_intake, test_ui_entry). Three things must change; each was reproduced in a browser on a seeded scratch home. 1. build-changing: with the home down, a held answer is lost and the whole section vanishes. review_part (ui/app.py) answers 200 with an empty body when `intake` gives 503. AO.answerFailed calls AO.reviewFailed, which reads at once, and merge() (app.js) takes the empty body as \"nothing waits\": it removes every card, and for the failed one calls AO.reviewForget, which drops the record and its ao.unsent copy. Seen: Drop it pressed, the home then unreachable: 9 cards became 0, no Try again, ao.unsent `{}`, only a toast; the part is still `clarify`. The design (4.5-ui.md *After an answer*, *Not sent*, which 4.9f says holds here) wants *Not sent: ... shiftlead did not respond* on the card with Try again and Change answer, the same id sent again. The 30 s poll during any restart of the home takes the same path and blanks the section. A read that could not reach the home must change nothing drawn (an error status would do); the same goes for the \"could not be read\" answer, which also has no section in it. Add a browser test. 2. build-changing: a refused Priority wipes words being typed on another card. The change handler's refusal does read({clear: true}) (app.js, AO.review), and clear skips all of merge's keeping. Seen: Answer... open with \"half typed\" on one card, Priority changed on a note that had been sorted meanwhile: the box closed and the words were gone. Done when says a redraw keeps an open box and its words. Redraw that one card only. Refresh uses the same clear, so check what it does to an open box too. 3. build-changing: Start session on a part with no place never gives the part to the session. start() (app.js) puts only the words in sessionStorage and goes to /new; the form and its POST carry neither the part nor the draft. Design 4.9f *The calls*: Start session's create names the part (`intake_part`), and the part is `session` once that create has landed. So after the person starts the session, the card still waits, an unsorted note can still be sorted and approved, and the same words are worked twice; it never reads *With you in a session* in Earlier. This is every *Not sorted yet* card and every unplaced part. By the code, the copies of a part's pictures are left in an unclaimed draft too, which is swept after an hour, so the paths in the prompt go dead. test_start_session_on_a_part_with_no_place asserts only that opening the form changes nothing, which is right; carry the part and the draft through the form to the create, and test the create. Minor: 4. docs/briefs/techlead-context.md's *Adding entries* line still says 4.9f is \"designed, not built\"; the intake, the sorter and now this section are built. 5. PRIORITY_WORDS in ui/entries_review.py is used nowhere; plain_card.html writes the same words itself.",
+   "by": "ao-shiftlead-review-td-3639",
+   "to": "build",
+   "head": "822d927793dfc481b2b0ff02afb394ea1b6d6549",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3639",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:09:04Z",
+    "ended": "2026-12-26T00:14:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 840766,
+      "cache_write": 171807,
+      "input": 16,
+      "output": 10133,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7454
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 15393,
+      "cache_read": 1339715,
+      "cache_write": 165231,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8977
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:14:37Z"
   }
  ],
  "intent": null,
