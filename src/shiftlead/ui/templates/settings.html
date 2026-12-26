@@ -214,7 +214,7 @@
       {% for r in repos %}
       {%- set sw = sweep.lines | selectattr("name", "equalto", r.name) | first if sweep.read else none %}
       <div class="setrepo" role="row" data-section="repos" data-repo="{{ r.name }}">
-        <div class="setreponame" role="rowheader"><span class="mono strong">{{ r.name }}</span><span class="note mono">{{ r.path }}</span></div>
+        <div class="setreponame" role="rowheader"><a class="mono strong" href="/repo/{{ r.name | urlencode }}" title="{{ r.name }}'s Repo page">{{ r.name }}</a><span class="note mono">{{ r.path }}</span></div>
         <div class="setcell" role="cell"><span class="setcol">Promote auto</span>
           {%- if r.promote %}<input type="checkbox" class="setauto"{% if r.auto %} checked{% endif %} aria-label="promote {{ r.name }} auto">
           <span class="note setword">{{ "on" if r.auto else "off: by hand" }}</span>

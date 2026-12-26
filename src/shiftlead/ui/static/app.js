@@ -1328,7 +1328,8 @@
       const menu = $("#newmenu");
       // keyboard focus only: a tap's focus, which a phone leaves on a tapped button, does not hold the bar
       try { if (bar.querySelector(":focus-visible")) return true; } catch (e) { /* no :focus-visible: none held */ }
-      return !!(menu && menu.open);
+      const repos = $("#reposmenu");
+      return !!(menu && menu.open) || !!(repos && repos.open);
     };
     const decide = () => {
       if (!phone.matches || AO.isNarrow()) return;  // a phone's Focus draws no bar: the strip is its top (TD-1299)
@@ -1374,11 +1375,11 @@
 
   // A *more ▾* or *Snooze* menu is drawn fixed to the viewport, placed from its summary's rect
   // (TD-121): drawn inside the card, the card's `overflow: hidden` clipped it to a sliver of border.
-  // Right-aligned under the summary; above it where the space below is short; kept on screen.
-  AO.placeMenu = function (r, w, h, vw, vh) {
+  // Right-aligned under the summary, or with `start` (**Repos ▾**) left-aligned; above it where the space below is short; kept on screen.
+  AO.placeMenu = function (r, w, h, vw, vh, start) {
     const gap = 4, edge = 8;
     const top = r.bottom + gap + h > vh - edge && r.top - gap - h >= edge ? r.top - gap - h : r.bottom + gap;
-    const left = Math.max(edge, Math.min(r.right - w, vw - edge - w));
+    const left = Math.max(edge, Math.min(start ? r.left : r.right - w, vw - edge - w));
     return { top: Math.round(top), left: Math.round(left) };
   };
   // `toggle` does not bubble: caught on the way down. Opening one menu folds any other; a scroll
@@ -1386,7 +1387,8 @@
   const placeMenu = (d) => {
     const m = $(".menu", d), s = $("summary", d);
     if (!m || !s) return;
-    const p = AO.placeMenu(s.getBoundingClientRect(), m.offsetWidth, m.offsetHeight, window.innerWidth, window.innerHeight);
+    const start = d.classList.contains("repomenu");  // a tab at the bar's left: the menu opens from its left edge
+    const p = AO.placeMenu(s.getBoundingClientRect(), m.offsetWidth, m.offsetHeight, window.innerWidth, window.innerHeight, start);
     m.style.top = `${p.top}px`; m.style.left = `${p.left}px`;
   };
   document.addEventListener("toggle", (ev) => {

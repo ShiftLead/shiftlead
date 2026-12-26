@@ -269,6 +269,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     paths_ctx,  # noqa: F401
     promote_reading,  # noqa: F401
     read_answer,  # noqa: F401
+    repo_menu,  # noqa: F401
     repos_of,  # noqa: F401
     restart_note,  # noqa: F401
     role_icons,  # noqa: F401
@@ -4167,7 +4168,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "seams": missing_seams(r),
             "size_line": size_line(sized),
             "host": host_name(),
-            "active": "",
+            "active": "Repos",
             "part": bool(part),  # the re-read carries the title line and the seams, swapped in place
         }
         # only what is shown (§4.5 *Page loads*, TD-882): the counts read the lists whole first

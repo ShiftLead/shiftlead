@@ -117,6 +117,7 @@ html.phonefocus body { padding: 0; }
 /* the bar wraps rather than widening the page, and no reading is squeezed: `fitUsage` says what gives way (TD-296 #9) */
 .wordmark { font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: var(--t-title); color: var(--topfg); } .wordmark b { color: #9ec5ff; font-weight: 500; }
 .tabs { display: flex; gap: 2px; } .tab { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 4px; color: var(--topdim); font-weight: 500; white-space: nowrap; } .tab.on { background: var(--tab-on); color: #fff; }
+.tabs .repomenu { display: flex; } .repomenu > summary.tab { cursor: pointer; } details.more.repomenu .menu { max-height: 70vh; overflow-y: auto; max-width: calc(100vw - 16px); overflow-wrap: anywhere; }  /* Repos ▾, the way to a Repo page (TD-4128) */
 /* §4.5a Sessions top bar **the bar's three groups** (TD-931, built by TD-932): the places (the tabs, each number
    after its word), the readings (one dim monospace strip, hairline dividers, nothing shaped like a button) and the
    tools (Settings, ◐ and ? as borderless glyphs at the bar's button height, then + New ▾). The readings and the
@@ -810,7 +811,7 @@ details.side .kv { margin-top: 10px; } details.side .kv dd .grants, details.side
   /* a phone's bar is two rows (§4.5a *the bar's three groups* **Widths**, TD-3167): the places across the first, no
      wordmark; the readings at the left of the second, the tools at its right, and the host is left off */
   .topbar { padding-inline: 10px; } .topbar :is(.wordmark, .grow, #hostchip, #shellform) { display: none; }
-  .tabs { flex: 1 1 100%; } .tab { flex: 1 1 auto; justify-content: center; }
+  .tabs { flex: 1 1 100%; } .tab, .tabs .repomenu { flex: 1 1 auto; justify-content: center; } .repomenu > summary.tab { flex: 1; }
   .barend { flex: 1 1 100%; column-gap: 8px; } .readings { flex: 1 1 0; }
   .grid { grid-template-columns: 1fr; }
 }
@@ -914,6 +915,8 @@ html.phonefocus .nsheet.full.open { top: calc(var(--vvt, 0px) + env(safe-area-in
 .nsheet .shhead { padding: 0 16px 10px; border-bottom: 1px solid var(--line); }
 .nsheet .shhead .t { font-weight: 600; } .nsheet .shhead .s { font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
 .nsheet .shchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .nsheet .shchips:empty { display: none; }
+.nsheet .shrepos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 8px 16px; }
+.nsheet .shrepos a { overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--fg); text-decoration: none; }
 .nsheet .shacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 12px 10px 8px; }
 .nsheet .act { min-height: 68px; border: 0; border-radius: 10px; background: none; color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; font: inherit; font-size: var(--t-small); cursor: pointer; padding: 6px 2px 0; }
 .nsheet .act .ic { width: 38px; height: 38px; border-radius: 19px; background: var(--hover); display: grid; place-items: center; font-size: var(--t-title); }

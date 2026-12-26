@@ -221,6 +221,47 @@ def _read_run(run: str, repo: str) -> list[_Ref]:
     return [r for m in _matches(run) if (r := _reference(m, repo)) is not None]
 
 
+# a Repo page named in a text (§4.10 *A Repo page named is a link*, TD-4128): `<repo> Repo page`, `<repo>'s Repo page`,
+# `Repo page of <repo>`, or the text's own repo's where no repo is named
+_PAGE = re.compile(
+    r"(?<![\w./#-])(?:(?P<before>[A-Za-z0-9][\w.-]*)(?:'s|’s)? )?(?P<words>Repo page)"
+    r"(?: (?:of|for) (?P<after>[A-Za-z0-9][\w-]*(?:\.[\w-]+)*))?(?![\w-])"
+)
+# the words that come before *Repo page* and name no repo: the page is then the text's own repo's
+_PAGE_WORDS = frozenset(("a", "that", "the", "this", "its", "your"))
+
+
+def _page(m: re.Match[str], repo: str) -> tuple[int, int, Forge] | None:
+    """The span of one naming of a Repo page that is drawn as a link, and the repo whose page it is; None for one that
+    names a repo this host does not know, or none where the text has no repo of its own."""
+    if (after := m.group("after")) and (f := _resolve(after)):
+        return m.start("words"), m.end(), f
+    before = m.group("before")
+    if before and (f := _resolve(before)):
+        return m.start(), m.end("words"), f
+    if before and before.lower() not in _PAGE_WORDS:
+        return None
+    own = _resolve(repo) if repo else None
+    return (m.start("words"), m.end("words"), own) if own else None
+
+
+def _words(text: str, repo: str) -> str:
+    """Text between two references escaped, each Repo page it names drawn as a link."""
+    out, pos = [], 0
+    for m in _PAGE.finditer(text):
+        if (hit := _page(m, repo)) is None:
+            continue
+        start, end, f = hit
+        out.append(
+            f'{escape(text[pos:start])}<a class="reflink" href="/repo/{quote(f.name, safe="")}"'
+            f' title="{escape(f.name)}’s Repo page" target="_blank" rel="noopener noreferrer">'
+            f"{escape(text[start:end])}</a>"
+        )
+        pos = end
+    out.append(escape(text[pos:]))
+    return "".join(out)
+
+
 def _run(run: str, repo: str | None, links: bool) -> str:
     """A plain run escaped, its references drawn as links where `repo` is a string and `links` is on."""
     if repo is None or not links:
@@ -229,11 +270,11 @@ def _run(run: str, repo: str | None, links: bool) -> str:
     for r in _read_run(run, repo):
         # a new tab everywhere: the Queue's own script takes a plain press on a `/queue#…` one into the page
         out.append(
-            f'{escape(run[pos : r.start])}<a class="reflink" href="{escape(r.href)}" title="{escape(r.title)}"'
+            f'{_words(run[pos : r.start], repo)}<a class="reflink" href="{escape(r.href)}" title="{escape(r.title)}"'
             f' target="_blank" rel="noopener noreferrer">{escape(run[r.start : r.end])}</a>'
         )
         pos = r.end
-    out.append(escape(run[pos:]))
+    out.append(_words(run[pos:], repo))
     return "".join(out)
 
 
