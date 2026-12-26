@@ -2,22 +2,29 @@
  "id": "TD-4092",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4092",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4092",
  "pr": 7109,
- "entered_at": "2026-12-26T23:04:23Z",
+ "entered_at": "2026-12-26T23:11:10Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "81fc4be3a4369c8635552e73eca064b150acfe75",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:04:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 81fc4be3a. 3 findings, 2 to fix. 1. build-changing: a look is taken into the box, and its line cannot be closed there. A look is a step whose answers are `Works | Not right: <what>` (design 4.4b, \"A step is done, or it is a look\": Works is its Done). `queue.attach` sets `step: True` on any moved row with `why == \"yours\"`, never reading `e.look`, so `ticket._open_step` takes it. `inbox_row.html:361` draws no Done for a look, and the rule at `app.css:2771` hides every answer but Done and Not yet, so Works and Not right are hidden. I rendered three `**Last step:**` entries with that pair: all three left Up next for one box, with 0 `data-words=\"done\"` buttons, Not yet the only answer the sheet leaves. `qStepLine` returns null for such a row, so All done skips it without a word, and with only looks the press does nothing at all, while the heading counts them. Start session also tells the session to close each with `ledger.py found`, which design 4.4b refuses on a look. The entry's Done when asks for Done and Not yet on each line. Either leave looks out of the box, or draw Works and Not right on the line and have All done and the prompt treat them rightly; say which in 4.5 screen 12, and test it. 2. build-changing: the committed desk screenshot contradicts the UI check. The body says the long id's overlap was fixed and the second width run found nothing, but `2026-12-26-td4092-box-desk.png` shows each id running under its step's sentence. The code at the head is right: in a scratch home at 1440, 1101, 820, 721 and 360 px the id wraps in its column with no overlap. The shot predates the fix; take it again and commit it. 3. minor: nothing tests the `app.js` changes (`qStepLine`'s ledger route, `answerLanded` taking a line out on Done and Not yet). `tests/test_queue_grouped_steps_browser.py` covers the board lines alone; the moved lines' presses were checked by hand only. The new tests, `test_ui_inbox_ledger.py`, `test_moved_needs.py` and the two grouped-steps suites pass at the head.",
+   "by": "ao-shiftlead-review-td-4092",
+   "to": "build",
+   "head": "81fc4be3a4369c8635552e73eca064b150acfe75",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4092",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:05:27Z",
+    "ended": "2026-12-26T23:11:10Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 642287,
+      "cache_write": 152123,
+      "input": 14,
+      "output": 9287,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5312
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:11:10Z"
   }
  ],
  "intent": null,
