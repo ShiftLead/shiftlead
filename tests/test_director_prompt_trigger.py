@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from conftest import park_ticks
 
-from sessionorc import reports
+from sessionorc import prefs_groom, reports
 from sessionorc.agent_tick import filled_for
 from sessionorc.client import LocalClient
 from sessionorc.models import Pending
@@ -24,6 +24,8 @@ SHELL = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"], "un
 @pytest.fixture(autouse=True)
 def _no_gh(monkeypatch):
     monkeypatch.setattr(reports, "merged_prs", lambda *a, **kw: None)
+    # the groom pass's own cause (TD-663) is `test_prefs_groom.py`'s: here the director is filled for prompts alone
+    monkeypatch.setattr(prefs_groom, "groom_cause", lambda *a, **kw: None)
 
 
 async def _make(person, tmp_path, name: str, **kw) -> str:
