@@ -287,6 +287,7 @@ not mix:
 - **sandbox node** — a node in a microVM the home makes with Docker Sandboxes, where agents hold placeholders and not
   the secrets, and reach only allowed hosts (design §4.4a *A sandbox node*; *designed, not built*, TD-3270). *Not:* a
   container node, which shares the home's kernel and holds its tokens inside. — *proposed* 2026-12-24.
+- **code host** — the site a repo's pull requests live on: GitHub, GitLab, Bitbucket, Gitea; read from the origin's address and agent-cadence's `forge` setting (design §4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). *Not:* host (a machine ShiftLead runs on). *Also:* forge, its name in code and in the setting. — *proposed* 2026-12-25 (the designer).
 - **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself, `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
