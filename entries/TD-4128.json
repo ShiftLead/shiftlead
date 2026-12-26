@@ -2,22 +2,29 @@
  "id": "TD-4128",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4128",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4128",
  "pr": 7061,
- "entered_at": "2026-12-26T08:21:05Z",
+ "entered_at": "2026-12-26T08:30:19Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e4963e5431da65d78db4607fdb95f98398d874e4",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:21:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e4963e543. The menu, the Settings links and the phone sheet do what the Done when asks. One thing must change. 1. build-changing: a text that names another repo's Repo page can link to the wrong repo's page. src/shiftlead/ui/render.py `_page` falls back to the text's own repo whenever it does not see a repo name, in two cases where one was written. Run at the head with repos alpha and zeta registered, in a text of alpha: (a) the name is marked up, so it is in another run and `_words` never sees it: \"Edit it on the `zeta` Repo page\", \"on the **zeta** Repo page\" and \"Repo page of `zeta`\" all link to /repo/alpha. (b) `after` names a repo this host does not know: \"the Repo page of nosuch\" and \"the Repo page for nosuch\" link to /repo/alpha, because an unresolved `after` is dropped and `before` = \"the\" takes the own-repo road. `_page`'s docstring says None for a repo this host does not know, and the test's comment says such a repo \"is never sent to the text's own\"; the test covers only the name-before form. Harm: a question asking the person to edit a line on zeta's page takes them to alpha's, which is the case this link was built for. Fix: no own-repo link where a code, bold or link span stands directly before the words, or after \"Repo page of/for\"; and none where `after` is a name that does not resolve (decide what \"Repo page for details\" does and say it in design 4.10). Best is to link to the marked-up repo where it resolves. Add these cases to tests/test_ui_repo_way_in.py. 2. minor: docs/design/4.5a-controls.md row \"every page: a pop-up menu\" lists \"every pop-up menu\" by name and leaves out Repos \u25be, while the new row says it is one as any other. 3. minor: the UI check's page_widths.py line names no widths it was read at, and leaves out Focus, whose template this changes (the sheet). Run it on the final head with Focus included, at 360, 721 and 1101 px and a desk's width, and say so.",
+   "by": "ao-shiftlead-review-td-4128",
+   "to": "build",
+   "head": "e4963e5431da65d78db4607fdb95f98398d874e4",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4128",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:25:14Z",
+    "ended": "2026-12-26T08:30:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 388849,
+      "cache_write": 97212,
+      "input": 12,
+      "output": 5782,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9712
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:30:19Z"
   }
  ],
  "intent": null,
