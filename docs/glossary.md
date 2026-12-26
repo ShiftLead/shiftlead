@@ -173,6 +173,10 @@ not mix:
   run *only when the work touches protected files* reads (design §4.9c *What is the repo's*). The first
   shape's **path set**, a named list a review stage picked, is read as part of the one list. — *proposed*
   2026-10-04 as path set, renamed 2026-11-21.
+- **protected test** — one of at most twelve test files in a repo, under its `held:`, that each guard one rule the design
+  rests on and say *Protected test* in their first lines. A build may change one, with a line in the file saying why, or
+  take one off, with that line in the directory's README.md, and the review checks it (design §4.9c *Protected tests*,
+  designed, not built, TD-4139). *Not:* a test that may not change, nor every test under a protected path. — *proposed* 2026-12-25.
 - **verdict** — a review stage's word on a pull request, `ship` or `changes-wanted`, recorded on its latest
   push and checked by the end-of-stage command (design §4.9c). Until the cut-over, the first shape's word on a
   reader's reply, `pass`, `merged` or `findings`. — *proposed* 2026-10-04, reshaped 2026-11-21.
