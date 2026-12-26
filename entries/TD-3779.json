@@ -2,21 +2,21 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3779",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-26T03:10:39Z",
+ "entered_at": "2026-12-26T04:03:14Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix the three problems \u2014 a session changes the design to cure them, and it is reviewed again from the first read",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "0653a847fd5c1c764c8487d2e17aa8c75efab7b4",
@@ -421,6 +421,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-26T03:10:39Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3779",
+   "to": "first-read",
+   "head": "093a785d45e636181df6bcbc4061a1ad047a21b6",
+   "run": {
+    "session": "ao-shiftlead-design-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:18:50Z",
+    "ended": "2026-12-26T04:03:14Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 4937669,
+      "cache_write": 241785,
+      "input": 54,
+      "output": 32943,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5809
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 192,
+      "output": 107604,
+      "cache_read": 15882453,
+      "cache_write": 756897,
+      "turns": 89,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.3845
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:03:14Z"
   }
  ],
  "intent": null,
