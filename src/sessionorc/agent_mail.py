@@ -26,6 +26,7 @@ from sessionorc import (
     hosts,
     ledgerboard,
     mail,
+    paths,
     seat_send,
     unanswered,
     workorders,
@@ -2585,6 +2586,8 @@ class MailMixin:
                 self._mark(settle.id, outcome=new, was=None)
             else:
                 self._mark(settle.id, outcome=new)
+            if settle.handed_entry and state == "done":
+                self._keep_pictures(settle, text)
         if onto is not None and onto.outcome:
             # a question on a handed entry's thread takes its `blocked` outcome up: the entry owes again,
             # the outcome kept as the entry's own `was` for its next outcome to take (TD-1694)
@@ -3109,6 +3112,33 @@ class MailMixin:
             self.person_store.save(self.person_inbox)
         if fields.get("outcome"):
             self._look_back(msg_id, fields["outcome"])
+
+    def _keep_pictures(self, handed: MailEntry, text: str) -> None:
+        """The entries a hand-off's outcome names, written into its draft folder's claim, so the sweep keeps the
+        pictures while one is open (design §4.9f *Pictures outlive their note*, TD-3638). A write that fails is
+        logged, never the caller's: the outcome stands."""
+        repo = str((handed.entry or {}).get("repo") or "")
+        ids: list[str] = []
+        others: list[str] = []
+        for m in entryid.REF_RE.finditer(text):
+            # the repo's name alone or as the forge writes it, `<owner>/<name>`
+            named = (m["repo"] or "").lstrip("([{`'\"*").rsplit("/", 1)[-1]
+            if not named or named.casefold() == repo.casefold():
+                ids.append(m["id"].upper())
+            else:
+                others.append(m[0])
+        if handed.draft and repo and others:
+            log.info("%s: %s name another repo than %s, so keep no pictures", handed.id, ", ".join(others), repo)
+        if not (handed.draft and repo and ids):
+            return
+        folder = paths.attachments_dir() / handed.draft
+        if not folder.is_dir():
+            log.warning("%s: its pictures' folder %s is gone, so no entry keeps it", handed.id, handed.draft)
+            return
+        try:
+            agent_common.claim_entries(folder, repo, ids, datetime.now(UTC))
+        except OSError as e:
+            log.warning("%s: could not keep the pictures for %s: %s", handed.id, ", ".join(ids), e)
 
     def _look_back(self, handed: str, outcome: dict[str, Any]) -> None:
         """**The seat's outcome ends the wait** (design §4.10 *A look*, §4.5a **Send to reviewer**,

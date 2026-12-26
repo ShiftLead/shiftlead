@@ -1,7 +1,7 @@
 """The intake's calls on the home (design §4.9f *The intake* and *The hand-off, and what comes back*; TD-3635):
-`intake_add`, `intake`, `intake_act` and `intake_approve`, each the person's own, the `intake` event, the hand-off of a
-part to its repo's techlead by `entry_add`, the start on a part, and the 14 days. The records and their rules are
-`intake`'s.
+`intake_add`, `intake`, `intake_act` and `intake_approve`, each the person's own, `entry_back`, a techlead's, the
+`intake` event, the hand-off of a part to its repo's techlead by `entry_add`, the start on a part, and the 14 days. The
+records and their rules are `intake`'s.
 
 Every change of a note is made under one lock, the note read from its file and written back by one replace. A hand-off
 writes its part `sending` first and is sent under the key `intake:<part id>`, so a home stopped at any step finds the
@@ -17,7 +17,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import agent_common, agent_ops, hosts, intake, paths
+from sessionorc import agent_common, agent_ops, hosts, intake, ledgerboard, paths, sorting
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError
 
@@ -28,11 +28,13 @@ SINCE_SORTED = "it has been sorted since: read the list again (design §4.9f *Th
 NO_PERSONAL = "No project fits this. Where should it be kept? (design §4.9f *The Personal repo*)"
 ACTS = ("approve", "answer", "fix", "drop", "session", "priority", "sort_again", "try_again", "bring_back")
 SOURCES = ("page", "cli")
+WHY_MAX = 200  # characters of `entry_back`'s one line of why
+BACK = "§4.9f *What does not belong comes back*"
 
 
 class IntakeMixin:
-    """Expects `host`, `mode`, `_repos`, `_broadcast`, `_graph`, `_op_start`, `_has_techlead`, `_question_seat`,
-    `_handed_by_key` and `rpc_entry_add` from the agent."""
+    """Expects `host`, `mode`, `_repos`, `_broadcast`, `_graph`, `_addr`, `_op_start`, `_has_techlead`,
+    `_question_seat`, `_handed_by_key` and `rpc_entry_add` from the agent."""
 
     def _intake_lock(self) -> asyncio.Lock:
         return self.__dict__.setdefault("_intake_locked", asyncio.Lock())
@@ -460,6 +462,106 @@ class IntakeMixin:
                 except RpcError as e:
                     results.append({"part": pid, "sent": False, "why": str(e)})
         return {"results": results}
+
+    # -- sent back ---------------------------------------------------------------------------------
+
+    async def rpc_entry_back(
+        self,
+        ask: str = "",
+        words: str = "",
+        title: str = "",
+        looks: str = "",
+        why: str = "",
+        caller: Any = None,
+    ) -> dict[str, Any]:
+        """`ao entry back` (design §4.9f *What does not belong comes back*, TD-3638): the part of a handed entry that
+        is another project's, sent to the person's review by the techlead that holds it. `words` are found in the
+        ask's own text, as a sorter's quotes are, and the ask's own files whose paths stand in them go along as
+        copies. A note of its own, `source: back`: `looks` a repo the home reads puts its part in *Ready to send*
+        there, anything else sends it through the sorting. The same words of the same ask are one note."""
+        e = self._handed_to(ask, caller)
+        kept = title.strip()
+        if not kept or "\n" in kept:
+            raise RpcError("--title is one line naming the part")
+        if bad := [p.line for p in ledgerboard.title_problems(kept) if p.refuse]:
+            raise RpcError(f"--title: {'; '.join(bad)} (design §4.10 *Text a person reads*)")
+        reason = why.strip()
+        if "\n" in reason or len(reason) > WHY_MAX:
+            raise RpcError(f"--why is one line of at most {WHY_MAX} characters")
+        said = intake.unmarked(words or "").strip()
+        if not said:
+            raise RpcError("--words is empty: give the part's words as the ask has them")
+        found = sorting.find_quotes([e.text], [said])[0]
+        if found is None:
+            raise RpcError(f"those words are not in {e.id}: quote them as it has them (design {BACK})")
+        cut = e.text[found[1] : found[2]].strip()
+        entry = e.entry or {}
+        own = str(entry.get("repo") or "")
+        want = Path(looks.strip()).name if looks.strip() else ""
+        place = want if want != own and want in self._intake_repos() else ""
+        rank = str(entry.get("priority") or "medium")
+        async with self._intake_lock():
+            folder = paths.attachments_dir() / e.draft if e.draft else None
+            names: list[str] = []
+            if folder is not None and folder.is_dir():
+                names = await asyncio.to_thread(
+                    lambda f=folder: [p.name for p in f.iterdir() if p.is_file() and not p.name.startswith(".")
+                                      and p.name != paths.DRAFT_CLAIM]
+                )  # fmt: skip
+            text, files = intake.to_marks(cut, folder, names) if folder is not None else (cut, [])
+            for n in (await asyncio.to_thread(intake.read_notes))[0]:
+                if (n.get("back") or {}).get("ask") == e.id and n.get("words") == text:
+                    return self._intake_back_said(n)
+            draft = ""
+            if files and folder is not None:
+                draft = await self._intake_copies({"draft": folder.name}, {"files": files})
+            nid = await asyncio.to_thread(intake.new_id)
+            note: dict[str, Any] = {
+                "id": nid,
+                "words": text,
+                "at": datetime.now(UTC).isoformat(),
+                "place": place,
+                "priority": rank,
+                "team": "",
+                "draft": draft,
+                "files": files,
+                "source": "back",
+                "back": {"repo": own, "ask": e.id, "why": reason},
+                "state": "sorted" if place else "new",
+                "why": "",
+                "press": "",
+                "parts": [],
+            }
+            more: dict[str, Any] = {"title": kept}
+            if place:
+                more |= {"whose": "you" if entry.get("owner") == "person" else "team", "type": entry.get("type") or ""}
+            part = intake.new_part(
+                nid, 1 if place else 0, text, state="ready" if place else "whole", place=place, priority=rank, **more
+            )
+            note["parts"] = [part]
+            await self._intake_save(note)
+            await self._intake_claim(note)
+        log.info("entry_back: a part of %s sent back from %s as %s (%s)", e.id, own, nid, place or "to be sorted")
+        return self._intake_back_said(note)
+
+    def _handed_to(self, ask: str, caller: Any) -> Any:
+        """The handed entry `ask` in the caller's own inbox, still owing its outcome; refused otherwise, the person
+        included."""
+        me = self._graph().get(self._addr(str(caller))) if caller else None  # type: ignore[attr-defined]
+        if me is None:
+            raise RpcError(f"ao entry back is the techlead's that holds the entry, not yours (design {BACK})")
+        e = next((x for x in me.inbox if x.id == ask and x.handed_entry and x.closed_reason != "rerouted"), None)
+        if e is None:
+            raise RpcError(
+                f"you hold no entry the person handed you as {ask!r}: `ao inbox --json` lists them (design {BACK})"
+            )
+        if not e.owes and (e.outcome or {}).get("state") != "blocked":
+            raise RpcError(f"{ask} is settled: nothing of it is sent back (design {BACK})")
+        return e
+
+    def _intake_back_said(self, note: dict[str, Any]) -> dict[str, Any]:
+        p = note["parts"][0]
+        return {"id": note["id"], "part": p["id"], "place": note["place"], "files": note["files"]}
 
     # -- the hand-off -----------------------------------------------------------------------------
 
