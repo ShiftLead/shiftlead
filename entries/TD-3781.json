@@ -2,16 +2,17 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3781",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-26T21:03:38Z",
+ "entered_at": "2026-12-26T21:08:26Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7af522dfa2666bbba2f121de55ec2bd03d546496",
+   "head": "61d7ff0499ea5a31db839d6fde0544d16016e82f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T21:03:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7075 (TD-3781) at 61d7ff0: \u00a74.9i, its pointers, the synopsis, the history, TD-4179 to TD-4183, the preferences mockup and the phone training mockup, and the proposal and mail code it builds on. The Done-when items are each answered and Worth keeping has its three lines. One finding needs a fix. 1. Build-changing. Disagreeing with a proposed change or merge records nothing about the refused words, so they can be proposed again. In \u00a74.9i \"What an answer leaves in the file\", Disagree on a changed or merged line only marks the old lines `kept`. Nothing goes under Not so or `was:`. The home's refusals for `prefs_propose` cover Not so, `was:` and a line already under that heading, so the same sentence sent later as a new line (`replaces` empty) is accepted. Every groom pass now reads the whole record again, so the answers that produced it are still there. `kept` only tells the director's brief to leave the old line alone, and does not say what was refused. Example: \"Ask before buying anything\" to \"...over ten dollars\", disagreed, then proposed as a new line. TD-3781 Fix item 6 asks what a disagreement leaves behind so the same thing is not proposed again. The synopsis says \"What you disagree with or take out on the page stays in it under Not so ... so neither is proposed again\", the history says \"what the person refuses is kept in that file under Not so\", and \u00a74.9i says Not so \"holds what the person disagreed with\": all three are false for this case. Fix: keep the refused words somewhere the home's check reads, without barring the person's own old lines (for example a mark under the kept line that refuses that exact sentence), or say in \u00a74.9i and the synopsis that a refused rewording may come back. 2. Minor. \u00a74.9i \"The record\" says `ao prefs training` prints a kind's lines with `--kind`, and `--json` for both forms. \"How it learns\" says a groom pass reads the whole record with `ao prefs training --json`, with no `--kind`. TD-4179 does not say that `--json` carries the lines. Say that it does. 3. Minor. A line the person agrees to in the interview that matches a Not so or `was:` line makes the home refuse the whole interview proposal. \"What the person puts in stands over what they refused\" names only a line they add or the new words of one they change, although the interview's proposal is their own word. Say what the interview does: drop the line and tell them, or let its `told` line stand over the refusal.",
+   "by": "ao-shiftlead-first-read-td-3781",
+   "to": "design",
+   "head": "61d7ff0499ea5a31db839d6fde0544d16016e82f",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:04:36Z",
+    "ended": "2026-12-26T21:08:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1996170,
+      "cache_write": 167027,
+      "input": 32,
+      "output": 17516,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0429
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 130,
+      "output": 90034,
+      "cache_read": 7635995,
+      "cache_write": 647992,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2562
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:08:26Z"
   }
  ],
  "intent": null,
