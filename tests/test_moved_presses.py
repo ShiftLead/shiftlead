@@ -769,3 +769,24 @@ async def test_back_to_design_tried_again_still_names_the_entry_and_no_board(age
         await road(me, where, "TD-190", "design", "rethink it")
         got = await road(me, where, "TD-190", "design", "rethink it")  # the reading as before, as after a crash
     assert got["already"] is True and got["moved"] is True and got["decided"] == "back to design — rethink it"
+
+
+def test_the_homes_own_archive_gates_a_live_check_that_waited_as_a_press_does(tmp_path, forge):
+    """TD-3598, §4.4b *An archive gates the live checks that waited*: the writer's gate, once, in the one commit."""
+    root = make(tmp_path, forge, {190: entry(190), 191: check(191, "TD-190")}, LIVE_README,
+                {".shiftlead.yml": PROMOTE_YML})  # fmt: skip
+    before = head(root)
+    assert board.archive_entry(root, "TD-190", "its last part merged").get("commit")
+    git(root, "fetch", "-q", "origin")
+    assert git(root, "rev-list", "--count", f"{before}..origin/main") == "1"
+    waiting = origin_entry(root, 191)
+    assert "**Blocked by:** event (live-td190)" in waiting and "live-2" not in waiting
+
+
+def test_the_homes_own_archive_is_refused_where_the_moved_ledger_has_no_live_ref(tmp_path, forge):
+    root = make(tmp_path, forge, {190: entry(190), 191: check(191, "TD-190")},
+                files={".shiftlead.yml": PROMOTE_YML})  # fmt: skip
+    landed = head(root)
+    with pytest.raises(board.Refused, match="Live ref: <repo>@promote/live"):
+        board.archive_entry(root, "TD-190", "its last part merged")
+    assert head(root) == landed

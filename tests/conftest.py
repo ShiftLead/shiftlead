@@ -58,7 +58,7 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
 
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
-from sessionorc import paths, scratch
+from sessionorc import paths, person_words, scratch
 from sessionorc.agent import HostAgent
 from sessionorc.tmux import Tmux
 
@@ -1306,6 +1306,11 @@ PASS_DRAIN = 30.0  # seconds `park_ticks` waits for a tick's detached passes to 
 def gate_on(gate: dict, prof: str) -> dict | None:
     """The `gate` reply's account the profile `prof` is on (design §6 *The readers*, TD-1610), None if none."""
     return next((a for a in gate["accounts"].values() if prof in a["profiles"]), None)
+
+
+def old_brief(path: Path) -> str:
+    """A packaged brief as a repo that has not moved is told it: its passages filled (design §4.4b, TD-3623)."""
+    return person_words.fill(path.read_text(encoding="utf-8"), False)
 
 
 async def park_ticks(agent) -> None:

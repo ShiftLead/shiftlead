@@ -240,10 +240,11 @@ def switch_case(record: Mapping[str, Any], stage_known: bool) -> SwitchCase:
 
 
 def checked(record: Mapping[str, Any], s: Reading) -> bool:
-    """Whether the record's pull request merged and is the one its accepted `check-waits` marked (§4.9c *A merge the
-    person takes over*): by the home or by hand, whatever the record waited on."""
-    mark = record.get("check_waits")
-    return bool(mark) and s.pr_state == "merged" and record.get("pr") == mark
+    """Whether the record's pull request merged and is one that leaves its entry open: the one its accepted
+    `check-waits` marked (§4.9c *A merge the person takes over*), or one a `work-pushed` left behind the person's last
+    step (*A build may leave the person's last step*). By the home or by hand, whatever the record waited on."""
+    pr = record.get("pr")
+    return bool(pr) and s.pr_state == "merged" and pr in (record.get("check_waits"), record.get("last_step"))
 
 
 def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
@@ -257,7 +258,7 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
     # **Back to design…** pressed since the record was written (§4.4b): it closes, and the entry enters by its way in
     if waits != "merging" and s.sent_backs > int(record.get("sent_back") or 0):
         return "sent-back"
-    if checked(record, s):  # a live check's merge closes its record with the entry open, ahead of any intent
+    if checked(record, s):  # such a merge closes its record with the entry open, ahead of any intent
         return "check-merged"
     if intent := record.get("intent"):
         if s.gate and s.mark != intent.get("nonce"):  # a decision the home did not write: adopted, never asked over

@@ -530,7 +530,8 @@ def test_a_machine_nodes_roles_and_briefs_are_read_on_that_node(world, capsys):
     # (`sync.sh`, then `files/`, TD-1011), whether it is pinned (the lock, then the pin, TD-1014) and its
     # design directory (TD-588); and, the file naming no `ledger:`, whether its ledger is a v2 directory (TD-1146)
     layout = {"sync.sh", "launcher/INTERFACE", "docs/cadence-sync.lock", "docs/cadence.toml", "docs/design"}
-    ledger = {"docs/ledger/README.md"}
+    # and, whether it has moved (§4.4b, TD-3623), the ledger's `Ledgerboard:` line: the v1 file where it is no directory
+    ledger = {"docs/ledger/README.md", "docs/technical_debt.md"}
     board = {"docs/user_attention/README.md"}  # naming no `board:`, whether its board is a v3 directory (TD-1881)
     assert {x for p in asked for x in p["paths"]} == {".shiftlead.yml", "docs/grind.md", *layout, *ledger, *board}
     made = {p["name"]: p for p in creates(state)}

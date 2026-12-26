@@ -576,9 +576,10 @@ def test_a_record_from_before_merge_replays_its_stored_prompt(tmp_path):
     replay check reads `{merge}` among the layout slots, so a record made before a brief named it — its base now
     naming `{merge}`, its slots not — is `Unreadable` and replays its stored prompt; one that recorded it fills it,
     `{pr}` after it."""
+    from sessionorc import person_words
     from shiftlead import repoconfig
 
-    assert "{merge}" in brief.LAYOUT_SLOTS and len(brief.LAYOUT_SLOTS) == 10
+    assert "{merge}" in brief.LAYOUT_SLOTS and len(set(brief.LAYOUT_SLOTS) - set(person_words.SLOTS)) == 10
     base = tmp_path / "grinder.md"
     base.write_text("base: {repo} | gate {gate} | {merge}\n")
     sup = tmp_path / "sup.md"
