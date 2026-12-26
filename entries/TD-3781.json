@@ -2,21 +2,21 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3781",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-26T19:36:42Z",
+ "entered_at": "2026-12-26T21:03:38Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it first \u2014 a session records removed preferences in the design, or says they may return, and the design is read again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "7af522dfa2666bbba2f121de55ec2bd03d546496",
@@ -421,6 +421,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-26T19:36:42Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3781",
+   "to": "first-read",
+   "head": "61d7ff0499ea5a31db839d6fde0544d16016e82f",
+   "run": {
+    "session": "ao-shiftlead-design-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:37:39Z",
+    "ended": "2026-12-26T21:03:38Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 3214567,
+      "cache_write": 169049,
+      "input": 52,
+      "output": 30979,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6151
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 164,
+      "output": 113143,
+      "cache_read": 11616904,
+      "cache_write": 732564,
+      "turns": 75,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.4474
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:03:38Z"
   }
  ],
  "intent": null,
