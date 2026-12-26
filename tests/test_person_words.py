@@ -18,7 +18,7 @@ from sessionorc.ledger import checkout_moved
 from sessionorc.ledgerboard import ledger as writer
 from sessionorc.models import WRAPUP_PROMPT
 from shiftlead import cli, repoconfig, stage_start
-from shiftlead.ui.app import REOPEN_AND_PUSH
+from shiftlead.ui.app import REOPEN_AND_PUSH, reopen_prompt
 
 PACKAGE = Path(repoconfig.__file__).parent
 BRIEFS = sorted(PACKAGE.joinpath("briefs").rglob("*.md")) + [PACKAGE / "skill.md"]
@@ -165,6 +165,21 @@ def test_the_checkouts_move_is_read_from_its_ledger(tmp_path):
     (tmp_path / "bare").mkdir()
     assert checkout_moved(tmp_path / "bare") is False
     assert checkout_moved(tmp_path / "gone") is None
+
+
+def test_reopen_and_push_is_said_in_the_words_of_the_records_repo(tmp_path):
+    """TD-3623 (design §4.4b *What a session is told follows its repo*): a moved repo's prompt names no board file,
+    an old repo's is told what it was told before, and another host's record is told both."""
+    led = tmp_path / "docs" / "ledger"
+    led.mkdir(parents=True)
+    rec = {"repo": str(tmp_path), "dir": str(tmp_path)}
+    (led / "README.md").write_text("Ledgerboard: 4\n")
+    moved = reopen_prompt(rec)
+    assert "user_attention" not in moved and "Log" in moved
+    both = reopen_prompt({**rec, "host": "elsewhere"})
+    assert "Log" in both and "docs/user_attention.md" in both
+    (led / "README.md").write_text("Ledgerboard: 3\n")
+    assert reopen_prompt(rec).endswith("say so on docs/user_attention.md.")
 
 
 _ASK = "a question on the entry it is about, `ledger.py ask`"
