@@ -3072,6 +3072,7 @@ class TickMixin:
             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
         followed = self._lift_closed(root)
         lifts = await self._lift_sweep_args(root, again)
+        reserve = self._numbers_reserve(root)  # the ids of a moved repo's build entries (§4.4b, TD-3600)
         got, why = await asyncio.to_thread(
             lambda r=root, o=others, h=host: gatesweep_mod.sweep(
                 r,
@@ -3080,6 +3081,7 @@ class TickMixin:
                 today_local=date.today(),  # noqa: DTZ011 — a board's date is the person's
                 by=by,
                 host=h,
+                reserve=reserve,
                 **lifts,
             )
         )
@@ -6425,6 +6427,9 @@ class TickMixin:
                 # and the lifts PRs' entries are the sweep's and the lifts pass's (§4.4, TD-3632)
                 if (lf := (self._repos.get(r) or {}).get("lifts")) is not None:
                     v.setdefault("lifts", lf)
+                # and the numbers PR's entry is the numbers pass's (§4.4b, TD-3600)
+                if (nm := (self._repos.get(r) or {}).get("numbers")) is not None:
+                    v.setdefault("numbers", nm)
                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:

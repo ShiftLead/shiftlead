@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 from datetime import UTC as ZONE
@@ -1187,3 +1188,98 @@ def test_the_entrys_context_is_read_back_as_its_lead_and_its_bullets(section, wa
     from sessionorc import board
 
     assert board.asked_context(REASKED.format(ask="Go?", context=section, answers="Go", digest="0" * 16)) == want
+
+
+# ── a moved repo (§4.4b *What the daily gate sweep does*, TD-3600) ──────────────────────────────
+
+
+def _move(root: Path, extra: dict[str, str] | None = None) -> None:
+    """The fixture's repo moved to `Ledgerboard: 4`: TD-8's question as a moved ledger writes one."""
+    led = root / "docs" / "ledger"
+    (led / "README.md").write_text("# Ledger\n\nLedgerboard: 4\nPeople: paul\n")
+    asked = "**Ask:** Should it go?"
+    (led / "TD-8.md").write_text(PERSON.replace(asked, f"{asked}\n**Answers:** Go | No"))
+    for tid, text in (extra or {}).items():
+        (led / f"{tid}.md").write_text(text)
+    _commit_push(root, "moved")
+
+
+def _rows(root: Path, **over) -> None:
+    (root.parent / "checks.json").write_text(json.dumps({"checks": [{**PASSED, **over}]}))
+
+
+def _ids(n: list[int]):
+    def reserve(count: int) -> list[tuple[str, str | None]]:
+        first = 40 + len(n)
+        n.extend(range(first, first + count))
+        return [(f"TD-{i}", None) for i in range(first, first + count)]
+
+    return reserve
+
+
+def _sweep_pr(root: Path) -> list[dict]:
+    return [p for p in _prs(root).values() if p["head"].startswith("sweep/")]
+
+
+def test_a_moved_repos_broken_check_files_one_entry_and_no_board_item(repo):
+    root, _ = repo
+    _move(root)
+    _rows(root, outcome="error", evidence="no such pull request")
+    taken: list[int] = []
+    got = _swept(root, reserve=_ids(taken))
+    assert got["moved"] and not got["to_file"] and len(got["builds"]) == 1
+    [pr] = _sweep_pr(root)
+    assert pr["title"] == "ledger: gate sweep 2026-11-05 — 1 filed, 0 closed"
+    branch = "sweep/2026-11-05"
+    new = _branch(root, branch, "docs/ledger/TD-040.md")
+    assert "A check that another entry waits on is broken" in new and "**Kind:** build" in new
+    assert "Repair the check, drop the gate, or ask the person on TD-7." in new
+    assert "check filed: event (x-merged)" in _branch(root, branch, "docs/ledger/TD-7.md")
+    assert "decide" not in _branch(root, branch, "docs/user_attention.md")
+    assert not [p for p in _prs(root).values() if p["head"].startswith("notices/")]
+    # while that pull request is open, and once it has merged, no second is filed and no id is spent
+    _swept(root, reserve=_ids(taken), now=NOW.replace(day=6))
+    assert len(_sweep_pr(root)) == 1 and len(taken) == 1
+    _git("-C", str(root), "fetch", "-q", "origin", branch)
+    _git("-C", str(root), "merge", "-q", "--ff-only", "FETCH_HEAD")
+    _git("-C", str(root), "push", "-q", "origin", "main")
+    _set_prs(root, {n: {**p, "state": "merged"} for n, p in _prs(root).items()})
+    got = _swept(root, reserve=_ids(taken), now=NOW.replace(day=7))
+    assert not got["builds"] and len(_sweep_pr(root)) == 1 and len(taken) == 1
+
+
+def test_a_moved_repos_lift_that_cannot_be_written_is_a_build_entry(repo, monkeypatch):
+    root, _ = repo
+    _move(root)
+
+    def refuse(tree, x, by):
+        raise gatesweep.SweepError("ledger.py lift: refused")
+
+    monkeypatch.setattr(gatesweep, "_write_lift", refuse)
+    got = _swept(root, reserve=_ids([]))
+    [pr] = _sweep_pr(root)
+    assert "TD-040 (about TD-7 event (x-merged): unwritten)" in pr["body"], got["applied"]
+    assert "A finished wait could not be lifted" in _branch(root, "sweep/2026-11-05", "docs/ledger/TD-040.md")
+
+
+def test_a_moved_repo_with_no_board_is_swept_and_with_no_counter_files_nothing(repo):
+    root, _ = repo
+    _move(root)
+    shutil.rmtree(root / "docs" / "user_attention")
+    (root / "docs" / "user_attention.md").unlink()
+    _commit_push(root, "no board")
+    _rows(root, outcome="impossible")
+    got = _swept(root)
+    assert "1 entries not filed — no id counter" in " ".join(got["applied"]) and not _sweep_pr(root)
+
+
+def test_a_moved_repos_old_note_is_archived_and_nothing_else_is_written_to_the_board(repo):
+    root, _ = repo
+    shutil.rmtree(root / "docs" / "user_attention")
+    write_board(root, BOARD + "- [ ] fyi 2026-09-01 (session n/a) — an old note. Context: x.\n")
+    _move(root)
+    _rows(root, outcome="not yet")
+    got = _swept(root)
+    assert [len(v) for v in got["to_close"].values()] == [1] and not got["to_file"] and not got["builds"]
+    [pr] = _sweep_pr(root)
+    assert pr["title"] == "board: gate sweep 2026-11-05 — 0 filed, 1 closed"
