@@ -8774,7 +8774,15 @@ class TickMixin:
                 # the ledger path the client read from the repo's config at create (design §5
                 # `ledger:`), else the default — the record's own, never a re-read of `.shiftlead.yml`
                 asyncio.to_thread(
-                    reports.derive, s.dir, branch, pend, s.ledger or reports.LEDGER_DEFAULT, left, reviews, s.repo
+                    reports.derive,
+                    s.dir,
+                    branch,
+                    pend,
+                    s.ledger or reports.LEDGER_DEFAULT,
+                    left,
+                    reviews,
+                    # the repo, only where its ids carry a short name (§4.4)
+                    *([s.repo] if len(entryid.prefixes_of(s.repo)) > 1 else []),
                 )
                 for s, branch, pend, left, reviews in due
             ),

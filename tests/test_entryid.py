@@ -60,7 +60,7 @@ def test_the_spelling_and_the_compare():
     assert [entryid.norm(t) for t in ("TD-7", "TD-007", "TD-12345")] == ["TD-007", "TD-007", "TD-12345"]
     assert entryid.same("TD-9", "td-009") and not entryid.same("TD-9", "TD-90")
     assert entryid.same("#12", "#12") and not entryid.same("TD-12a", "TD-12")
-    assert entryid.norm_any("sl-4") == "SL-004"
+    assert entryid.norm("sl-4") == "SL-004"
 
 
 def test_a_reader_takes_a_set_of_prefixes():

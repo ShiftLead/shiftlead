@@ -40,7 +40,8 @@ def branch_ref(branch: str | None, prefixes: Sequence[str] = entryid.PREFIXES, h
     """`td028-report-channels` → `TD-028`; anything else → None. `prefixes` are the repo's and `held` its ledger's
     ids: a branch of another prefix than `TD` names an entry only where one so spelled is held."""
     tid = entryid.branch_id((branch or "").strip(), prefixes)
-    return entryid.held_as(tid, held) or None
+    got = entryid.held_as(tid, held)
+    return normalize_ref(got) if got else None
 
 
 def holds_directory(sessions: Iterable[Session]) -> set[str]:

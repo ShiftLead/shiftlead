@@ -222,13 +222,15 @@ def branch_ids(branch: str, prefixes: Sequence[str] = PREFIXES) -> tuple[str, ..
 
 
 def held_as(tid: str, held: Iterable[str]) -> str:
-    """The entry a branch names by `tid`, as `held` (its repo's ledger's ids, or the branch's own tree's) spells it,
-    or "": a prefix other than `TD` counts only where an entry so spelled is held; `TD` finds an entry of any."""
+    """The entry a branch names by `tid`, or "", `held` being its repo's ledger's ids (or the branch's own tree's):
+    a prefix other than `TD` counts only where an entry so spelled is held, and is that entry as `held` spells it;
+    `TD` finds an entry of any prefix, and is else `tid` as written."""
     if not tid:
         return ""
-    if prefix_of(tid) == PREFIX:
-        return spelled(tid, held)
-    return norm(tid) if any(norm(h) == norm(tid) for h in held if is_id(h)) else ""
+    held = [h for h in held if is_id(h)]
+    if prefix_of(tid) != PREFIX:
+        return next((h for h in held if norm(h) == norm(tid)), "")
+    return next((h for h in held if number(h) == number(tid) and prefix_of(h) != PREFIX), tid)
 
 
 def beside_id(name: str, prefixes: Sequence[str] = PREFIXES) -> str:
@@ -245,8 +247,14 @@ def named_id(name: str, prefixes: Sequence[str] = PREFIXES) -> str:
     return written(m[2], m[1]) if m else ""
 
 
-FIND_RE = re.compile(r"(?:[\w.-]+(?:/[\w.-]+)*#)?[a-z]{2,6}-\d+")  # a find word that is an id, lower-cased
-_PADDED = re.compile(r"(?<![a-z])([a-z]{2,6}-)0+(?=\d)")
+def _low() -> str:
+    """Every known prefix, `TD` among them, lower-cased: what a typed or found word's id may open with."""
+    return _alt(all_prefixes()).lower()
+
+
+def is_find_id(word: str) -> bool:
+    """Whether a lower-cased find word is an id, `<repo>#` or not."""
+    return re.fullmatch(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?(?:{_low()})-\d+", word) is not None
 
 
 def unpad(text: str) -> str:
@@ -254,12 +262,12 @@ def unpad(text: str) -> str:
     *Find*)."""
     if "-0" not in text:  # nothing to strip: the Queue's find asks this of every token and ref
         return text
-    return _PADDED.sub(r"\1", text)
+    return re.sub(rf"(?<![a-z])((?:{_low()})-)0+(?=\d)", r"\1", text)
 
 
 def find_source(word: str) -> str:
     """`word`, a lower-cased find word, as a pattern of itself in a text: an id's number at any padding."""
-    return re.sub(r"([a-z]{2,6}\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
+    return re.sub(rf"((?:{_low()})\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
 
 
 def name_forms(tid: str) -> tuple[str, str]:
