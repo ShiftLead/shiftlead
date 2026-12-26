@@ -52,6 +52,7 @@ _BODIES = frozenset(
         board_mod.UNAPPLIED_BODY,
         board_mod.DESIGN_AGAIN_BODY,
         board_moved.ANSWER_BODY,  # a moved repo's presses and questions (§4.4b)
+        board_moved.DELEGATE_BODY,
         board_moved.DONE_BODY,
         board_moved.DESIGN_BODY,
         board_moved.NEW_BODY,

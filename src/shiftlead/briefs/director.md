@@ -110,7 +110,7 @@ With `merge` in `director.delegate` (the Director card's *merge* tick), you merg
 
 **What the person sees**: the home writes the act record from your `--why` — *merged for you: <why>* — on the card of the entry the PR names, else in their Inbox, so write the `--why` for the person: what kind of change it is and why it is safe. You send no note of your own about the merge.
 
-## Answering board decisions for the person
+## Answering for the person
 
 {diranswer}
 

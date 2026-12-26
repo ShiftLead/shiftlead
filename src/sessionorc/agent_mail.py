@@ -736,7 +736,8 @@ class MailMixin:
 
     def _recommend_joins(self, first: str, reply_to: str | None) -> str:
         """A `recommend`'s question (§4.9b *a recommendation*): `--reply-to` a seat's open `ask` or `steer` in the
-        person inbox, else its first `--about` an open `decide` line in the boards reading; refused otherwise."""
+        person inbox, else its first `--about` an open `decide` line in the boards reading, or a moved repo's entry
+        whose `decision` is the person's to answer (§4.4b *A delegate's answer*, TD-3622); refused otherwise."""
         if reply_to:
             q = next((e for e in self.person_inbox if e.id == reply_to), None)
             if q is None or q.from_ == PERSON or q.kind not in ("ask", "steer") or not q.open:
@@ -747,9 +748,12 @@ class MailMixin:
             for line in workorders.open_lines(self._repos):
                 if line["key"] == first and line.get("kind") == "decide":
                     return first
+        if p is not None and p.kind == "entry" and director_work.question_open(p, self._repos) is True:
+            return first
         raise RpcError(
-            f"no open question: a recommend joins a seat's open question to the person (--reply-to <id>) or an "
-            f"open decide line (its first --about board:<key>), not {first} (design §4.9b)"
+            f"no open question: a recommend joins a seat's open question to the person (--reply-to <id>), an open "
+            f"decide line (its first --about board:<key>), or an entry's open question of yours in a moved repo "
+            f"(--about <repo>#TD-n), not {first} (design §4.9b)"
         )
 
     async def _refs_live(self, refs: list[str], parsed: list[director_work.Ref]) -> None:
