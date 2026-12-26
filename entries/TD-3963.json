@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3963",
+ "holder": null,
  "branch": "design-td-3963",
  "pr": 7026,
  "entered_at": "2026-12-26T08:15:00Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -674,6 +679,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:15:00Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked #7026 at 0e7b796f: ready. Checked against the repo: the three Worth keeping answers are there and can be looked up; rows with a head are written where TD-4142 says; no job row on the state branch carries a run; TD-4132's live-ref gate has the usual form; the four archive-only Design PRs are right (4 of 27); agent-cadence#TD-432 is filed; the branch merges cleanly with main. Three minor findings, all also in the earlier read, rechecked: (1) \u00a74.9c's 'Defects afterwards' row keeps a join for designs merged before rows named their pull request, but those are in no table and TD-4133 builds no such join: say it is read by hand or drop it. (2) docs/glossary.md 'missed defect' says 'that its reviews passed', while the design counts a defect whether or not a review passed it. (3) TD-4132's Done when spends an id with ao td reserve only to see the question's wording.",
+   "by": "ao-shiftlead-fact-check-td-3963",
+   "to": "merge",
+   "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3963",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:15:18Z",
+    "ended": "2026-12-26T08:18:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1062318,
+      "cache_write": 104325,
+      "input": 24,
+      "output": 13209,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6557
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:18:36Z"
   }
  ],
  "intent": null,
@@ -710,6 +756,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
