@@ -2,19 +2,20 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3907",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T05:07:41Z",
+ "entered_at": "2026-12-26T05:21:04Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -457,6 +463,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T05:07:41Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at c7a2ad2b4. One blocking finding, in design \u00a74.7 What misled a session (bullets 'It is scrubbed before it is grouped or shown' and 'The groups'). The names pass runs over the tool and command fields before the key is made, and it rewrites our own commands. On this install, with scrub() and gather_names() at this head, 'ledger.py set' becomes '<seat>.py set' and 'agent-cadence run ledger.py set' becomes 'agent-cadence run <seat>.py set', because an exited session record is named 'ledger'. The design's own example key 'ledger.py set' cannot be produced here. A leading word that opens with '<' fails the key's word rule, so the key is empty and every ledger.py subcommand falls into one group; the design does not say what an empty key is. It touches real lines: of 122 FRICTION lines in this machine's transcripts, 11 name ledger.py in the command and 19 hold the word ledger, which the same pass also rewrites in what was said, the words the audit searches the sources for. Any session named after a common word does the same, and TD-4123's test home has no such record, so its tests would pass. Fix in the text: say how the tools' own words survive the names pass (for example the key is made from words of the public tools' commands and script names, which the pass never replaces), say what a line with no key word is grouped under, and have TD-4123's Done-when hold a test with a session named 'ledger'. Everything else checked holds: the first run's start commit and the 27-day rule against stage_audit and the code-audit record history, --since taking an RFC 3339 instant, ao td add having no --entry yet, ao-grind running design-wise, the synopsis shape (38 non-blank lines). The first and second reads' five minor findings still stand for TD-4125's brief; they are not counted again here. The measured 119 lines from 105 sessions I did not reproduce exactly.",
+   "by": "ao-shiftlead-fact-check-td-3907",
+   "to": "design",
+   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:10:26Z",
+    "ended": "2026-12-26T05:21:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2376195,
+      "cache_write": 149331,
+      "input": 40,
+      "output": 21427,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0493
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:21:04Z"
   }
  ],
  "intent": null,
