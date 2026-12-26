@@ -2,17 +2,18 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3779",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-26T05:28:45Z",
+ "entered_at": "2026-12-26T05:34:49Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f6a6f7e461b60f3e5dccf54fc9bd69bfcb28ded6",
+   "head": "4bbca09312d9e1ea8641bd976f769daec6d00788",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -675,6 +676,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T05:28:45Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "First read of #7009 at 4bbca093. Ready: 4 findings, all minor, on narrow paths. Read by refs against the design, the stage and merge code and the pinned cadence check; no tests run (docs only; precheck green at this head). 1. minor. TD-4108 keys the finishing text on `approved` standing (\"A session offered at a design or build stage while `approved` stands gets the finishing text\"), wider than 4.9h, which gives it on a Go and on a refused merge. Nothing clears `approved` on a review stage's changes-wanted, so where `go` leads to a review stage, or after the flow-change row's new reviews, a design session with findings to fix would be told to change nothing. Also 4.9h says a rewrite of a home's own question goes to Fact-check (\"the stage whose session last ended on the entry\"), but the merge questions come after a finishing session, so that stage is Design, and by TD-4108 it would get the finishing text in place of the rewrite. Key the text on the move that started the session. 2. minor. Worth keeping, \"Not worth keeping if\": \"answers to the step's question there were anything but a Go\" counts rows with `said`, but Not yet lifts no gate and writes no row, so those answers are not in the count. 3. minor. Synopsis: \"If a merge fails or somebody closes the pull request, you are asked what next, and work goes back to the designer.\" A refused merge asks nobody: it goes to a finishing session by `refused`. The person is asked only for a cause they alone can cure, no reading for an hour, a `refused` naming them, or its limit, and one answer there is Try the merge again. 4. minor. On a build's route with the step's `changes-wanted` naming a design stage (allowed), the finishing session's own work-pushed row becomes the latest one, so 4.9h's \"read from the entry's latest work-pushed row\" then reads the build's pull request as a design's.",
+   "by": "ao-shiftlead-first-read-td-3779",
+   "to": "second-read",
+   "head": "4bbca09312d9e1ea8641bd976f769daec6d00788",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:29:57Z",
+    "ended": "2026-12-26T05:34:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3644513,
+      "cache_write": 149037,
+      "input": 56,
+      "output": 24077,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2015
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 190,
+      "output": 122976,
+      "cache_read": 11871889,
+      "cache_write": 925842,
+      "turns": 95,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1207
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:34:49Z"
   }
  ],
  "intent": null,
