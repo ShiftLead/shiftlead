@@ -188,4 +188,4 @@ def test_the_stylesheet_gives_a_phones_bar_two_rows_a_finger_high():
     assert ".tabs { flex: 1 1 100%; }" in phone and ".barend { flex: 1 1 100%;" in phone
     touch = "\n@media (max-width: 720px), (pointer: coarse) {\n  .topbar { padding-block: 4px; row-gap: 0; }"
     block = CSS.split(touch, 1)[1].split("\n}\n", 1)[0]
-    assert ".topbar :is(.tab, .tools .btn.light, #newmenu > summary) { height: 40px;" in block
+    assert ".topbar :is(.tab, .tools .btn.light, #entrybtn, #newmenu > summary) { height: 40px;" in block

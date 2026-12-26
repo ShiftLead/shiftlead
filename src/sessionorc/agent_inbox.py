@@ -624,7 +624,7 @@ class InboxMixin(OpsMixin):
         owner: str = "",
         caller: Any = None,
     ) -> dict[str, Any]:
-        """**Hand to the techlead** and `ao td add` (design §4.10 *An entry handed to a seat*, §4.9
+        """The hand-off and `ao td add` (design §4.10 *An entry handed to a seat*, §4.9
         *Add an entry to the ledger*; TD-218 slice 2): the person's words as an `ask` from the
         person to a techlead seat of the repo, carrying `entry: {repo, type, team, priority}` and marked
         `handed`, with **no bound**: it never lapses, and ends by its outcome or the person's
@@ -697,7 +697,7 @@ class InboxMixin(OpsMixin):
         outbox, an `ask` to the person whose first `--about` is a gap key `<repo>#gap:<slug>`, the person's latest
         reply to it picked the answer labelled `File it`, and it is not yet `filed`. The repo is the gap key's, in the
         home's registry; the words the ask's first two paragraphs. They go to that repo's question seat as the
-        person's own Add entry with *Hand to the techlead* sends one (`_entry_send`, its seat resolved as the
+        person's own Add entry hand-off sends one (`_entry_send`, its seat resolved as the
         person's shell on a node resolves it): an `ask` from the person, marked `handed`, carrying `entry` with
         `approved` the ask's id, so it waits behind no other question and the seat owes the person its outcome. With
         no question seat, one `act` line on that repo's board, by the write-back's first add. Then the ask is marked

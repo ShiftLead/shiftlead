@@ -187,6 +187,8 @@ class IntakeMixin:
             got |= {"part": part["id"], "handed": part["state"] == "sent", "why": part.get("why", "")}
             if part.get("ask"):
                 got["ask"] = part["ask"]
+                got["read_when"] = part.get("read_when") or ""
+                got["waits_start"] = bool(part.get("waits_start"))
         return got
 
     # -- reading -----------------------------------------------------------------------------------
@@ -204,9 +206,25 @@ class IntakeMixin:
             "rev": self.__dict__.get("_intake_rev", 0),
             "personal": self._personal_set(),
             "repos": list(self._intake_repos()),
+            "places": [await self._intake_place(repo) for repo in self._intake_repos()],
             "unreadable": bad,
             "notes": views,
         }
+
+    async def _intake_place(self, repo: str) -> dict[str, Any]:
+        """What the **Add entry** form says of a repo picked in **Goes to** (design §4.9f *The form*): whether it has a
+        techlead, the line where it has none, and the machine its team runs on where that is not this one."""
+        if not self._can_hand(repo):
+            return {"repo": repo, "techlead": False, "no_techlead": self._no_techlead(repo), "away": ""}
+        return {"repo": repo, "techlead": True, "no_techlead": "", "away": await self._intake_seat_away(repo, "")}
+
+    async def _intake_seat_away(self, repo: str, team: str) -> str:
+        """The machine the techlead `repo` (and `team`) is handed to runs on, "" where it is this one or none."""
+        try:
+            seat = await self._question_seat(team=team, repo=repo, entry=True)  # type: ignore[attr-defined]
+        except RpcError:
+            return ""  # no seat to ask: the card says why at the press
+        return seat.host if seat.host and seat.host != self.host else ""  # type: ignore[attr-defined]
 
     async def _intake_away(self, note: dict[str, Any], p: dict[str, Any]) -> str:
         """The machine the team of a waiting part's place runs on, where that is not this one and the part has a file:
@@ -214,11 +232,7 @@ class IntakeMixin:
         if not p["files"] or p["state"] in intake.DONE or not self._can_hand(p["place"]):
             return ""
         team = (note.get("team") or "") if p["place"] == note.get("place") else ""
-        try:
-            seat = await self._question_seat(team=team, repo=p["place"], entry=True)  # type: ignore[attr-defined]
-        except RpcError:
-            return ""  # no seat to ask: the card says why at the press
-        return seat.host if seat.host and seat.host != self.host else ""  # type: ignore[attr-defined]
+        return await self._intake_seat_away(p["place"], team)
 
     def _intake_view(self, note: dict[str, Any]) -> dict[str, Any]:
         parts = []
@@ -579,6 +593,9 @@ class IntakeMixin:
             return
         intake.done(p, "sent", datetime.now(UTC))
         p["was"], p["ask"] = was, got["id"]
+        p["read_when"] = got.get("read_when") or ""
+        seat = self._graph().get(self._addr(got["to"])) if got.get("to") else None  # type: ignore[attr-defined]
+        p["waits_start"] = bool(seat is not None and self._held_words(seat))  # type: ignore[attr-defined]
         await self._intake_save(note)
 
     async def _intake_hand(self, note: dict[str, Any], p: dict[str, Any]) -> dict[str, Any]:

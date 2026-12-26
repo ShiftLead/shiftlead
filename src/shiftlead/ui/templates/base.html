@@ -83,20 +83,21 @@
   <span class="mono dim" id="hostchip" title="this page's host: {{ host }}"><span class="hostname">{{ host }} </span><span id="hostdot"{% if agent_down %} class="down"{% endif %}>●</span></span>
   </span>
   {# **the tools**: Settings as a gear (not a tab: Settings is read and set, not worked in), ◐ and ?, at the
-     bar's button height with no border; then + New ▾, the bar's one filled button #}
+     bar's button height with no border; then + Session ▾, the bar's one filled button #}
   <span class="tools">
   <a class="btn ghost light{% if active == 'Settings' %} on{% endif %}" href="/settings" id="settingstab" aria-label="Settings" title="Settings: the settings you move here — the promote, pull and sync switches, the sweep, the director, your editor, terminal and notifications — and every other configured value with the file it lives in"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
   <button class="btn ghost light" id="theme" title="dark / light">◐</button>
   {# design §4.5a **?** overlay (TD-124): the same panel `?` opens, for the mouse and for a phone #}
   <button class="btn ghost light" id="keyhelpbtn" type="button" title="keys on this page (?)" aria-haspopup="dialog">?</button>
   </span>
-  {# design §4.5a top bar **+ New ▾** (TD-418, built by TD-428): one button, a menu of two —
-     **Session** opens the New session form (`n` presses it), **Shell** starts a shell: host + directory #}
-  <form method="post" action="/shell" class="inline" id="shellform"><input type="hidden" name="dir" value=""></form>
+  {# design §4.5a top bar **+ Entry** (§4.9f *The form*, TD-3637): the Add entry form over this page; `e` presses it #}
+  <button class="btn" type="button" id="entrybtn" data-addentry="" title="add entries in your own words (e)">+ Entry</button>
+  {# design §4.5a top bar **+ Session ▾** (TD-418, built by TD-428; renamed by TD-3637): one button, a menu of two —
+     **Agent** opens the New session form (`n` presses it), **Shell** starts a shell in a window of its own #}
   <details class="more" id="newmenu">
-    <summary class="btn primary" title="start a session or a shell">+ New ▾</summary>
+    <summary class="btn primary" title="start a session or a shell">+ Session ▾</summary>
     <div class="menu">
-      <a href="/new" id="newsession" title="the New session form (n)">Session</a>
+      <a href="/new?pop=1" id="newsession" title="the New session form (n)">Agent</a>
       <button type="button" id="shellbtn" title="a shell: host + directory, nothing else">Shell</button>
     </div>
   </details>
@@ -190,52 +191,52 @@
     <div class="note warn hidden" id="memberserr"></div>
   </form>
 </dialog>
-{#- design §4.5a **Add entry…** and the *Add entry form* (§4.9 *Add an entry to the ledger*, TD-219): one
-    form from the Repo page and the team card's Repo facet, the repo fixed by the press and shown;
-    **What**, **Type** and **Priority**, nothing else. **Open a session** starts the entry session; the page writes
-    no file. **Hand to the techlead** (TD-219 slice 4) sends the words to `entry_add`; disabled with its
-    reason where no team or no seat takes it, and while **What** is empty. Filled by the script. -#}
+{#- design §4.9f *The form*, §4.5a **+ Entry** (TD-3637): one form, on every page, over the page it was opened from.
+    The words, **Attach**, **Goes to**, **Priority** and **Team** once a place is named, **Add** and **Cancel**;
+    *Talk it through instead* once a repo is named. Filled by the script. -#}
 <dialog id="entrydlg" class="card pad maildlg" aria-labelledby="entryhead">
   <form method="dialog" class="col gap">
-    {#- *Its layout* (TD-1190, built by TD-1197): the repo and ledger beside the title, wrapping under it on a phone, Close at its right -#}
-    <div class="entryhead"><div class="entrytitle"><span class="h2" id="entryhead">Add an entry to the ledger</span><span class="mono" id="entrywhere"></span></div>
-      <button class="btn sm ghost" value="close">Close</button></div>
-    <div class="field"><label for="entrywhat">What</label>
-      <span class="note">A title or a page: the number, the header lines and the locations are found for you.</span>
-      <textarea class="input tall" id="entrywhat" rows="6"></textarea></div>
-    {#- §4.5a *Add entry form: Attach / drop / paste* (TD-630, built by TD-633): the composer's road on
-        **What**, into the form's draft folder at the home; each path at the caret, and final. A repo whose
-        team runs on a node refuses it in place, in the words a node session's composer gets -#}
-    <div class="row gap" id="entryattachrow"><button type="button" class="btn sm" id="entryattach" data-piece="{{ attach_piece }}" title="attach files: their paths go into What at the cursor"><svg class="ic" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 5.5L6 10a1.6 1.6 0 002.3 2.3l5-5a3 3 0 00-4.3-4.3L3.7 8.3a4.2 4.2 0 006 6l3.5-3.5"></path></svg>Attach</button>
+    <div class="col entryheading"><span class="h2" id="entryhead">Add entry</span>
+      <span class="note">One thing or many, in any order. Each becomes its own entry.</span></div>
+    <textarea class="input tall" id="entrywhat" rows="6" aria-label="Your words"></textarea>
+    {#- §4.5a *Add entry form: Attach / drop / paste* (TD-630): the composer's road on the box, into the form's draft
+        folder at the home; each path at the caret, and final -#}
+    <div class="row gap" id="entryattachrow"><button type="button" class="btn sm" id="entryattach" data-piece="{{ attach_piece }}" title="attach files: their paths go into the box at the cursor"><svg class="ic" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10.5 5.5L6 10a1.6 1.6 0 002.3 2.3l5-5a3 3 0 00-4.3-4.3L3.7 8.3a4.2 4.2 0 006 6l3.5-3.5"></path></svg>Attach</button>
       <input type="file" id="entryattachfile" multiple hidden>
       <button type="button" class="btn sm ghost hidden" id="entryattachcancel" title="cancel this upload: nothing of it is kept" aria-label="cancel the upload">✕</button>
       <span class="note" id="entryattachnote">or paste a screenshot, or drop a file on the box.</span></div>
-    {#- Type and Priority each a row of bordered options; at 720px and below the options share one row in equal columns -#}
-    <div class="field"><span class="fieldcap">Type</span><div class="entryopts" role="radiogroup" aria-label="Type" style="--n: 2;">
-      <label class="entryopt"><input type="radio" name="entrytype" value="debt" checked><span class="entryword"><span>debt</span><span class="note">something wrong now</span></span></label>
-      <label class="entryopt"><input type="radio" name="entrytype" value="feature"><span class="entryword"><span>feature</span><span class="note">something new</span></span></label>
-    </div></div>
-    {#- §4.5a *Add entry…* (TD-851, built by TD-855): **Priority** under Type, drawn as Type is, *Medium* selected -#}
-    <div class="field"><span class="fieldcap">Priority</span><div class="entryopts" role="radiogroup" aria-label="Priority" id="entrypriority" style="--n: 3;">
-      <label class="entryopt"><input type="radio" name="entrypriority" value="high"><span>High</span></label>
-      <label class="entryopt"><input type="radio" name="entrypriority" value="medium" checked><span>Medium</span></label>
-      <label class="entryopt"><input type="radio" name="entrypriority" value="low"><span>Low</span></label>
-    </div></div>
-    {#- §4.5a *Add entry form: Hand to the techlead* (TD-740): where two or more teams service the repo, the
-        optional **Team** pick — blank hands to the first with a techlead seat, a pick to that team's -#}
-    <div class="row gap wrap" id="entryteamrow" hidden><label class="fieldcap" for="entryteam">Team</label><select class="input" id="entryteam" style="width: auto; flex: none;"></select><span class="note">Its techlead takes the entry.</span></div>
-    {#- the two ways out side by side under a rule, Hand on the left; stacked, Hand first, at 720px and below -#}
-    <div class="entryways">
-      <div class="entryway"><div class="row gap wrap"><button class="btn primary" type="button" id="entryhand" disabled>Hand to the techlead</button><span class="mono" id="entryseat"></span></div>
-        <span class="offwhy" id="entryhandoff" hidden></span>
-        <span class="note" id="entryhandwhat">Drafts the entry and lands it by PR; its questions and the result come to your Inbox.</span>
-        <span class="note" id="entrywhen"></span></div>
-      <div class="entryway"><div class="row gap entrynamed"><button class="btn" type="button" id="entrygo" title="what the session is told besides is on its Focus, in the Session card under told at start">Open a session</button>
-        {#- §4.5a *Add entry form: Name* (TD-675, built by TD-677): the session's, its worktree's and its branch's name -#}
-        <span class="note">named</span><input class="input mono" id="entryname" maxlength="32" autocomplete="off" spellcheck="false" aria-label="Name" title="the session's name, its worktree's and its branch's"></div>
-        <span class="note" id="entryline"></span></div>
+    <p class="warn" id="entrylong" role="alert" hidden></p>
+    <div class="entrypicks">
+      <label class="entrypick">Goes to <select class="input" id="entryto"><option value="">Sort it for me</option></select></label>
+      <label class="entrypick" id="entryprirow" hidden>Priority <select class="input" id="entrypriority"><option value="high">High</option><option value="medium" selected>Medium</option><option value="low">Low</option></select></label>
+      <label class="entrypick" id="entryteamrow" hidden>Team <select class="input" id="entryteam"></select></label>
     </div>
-    <p class="note warn" id="entryerr" hidden></p>
+    <span class="note" id="entrysays"></span>
+    <span class="note" id="entryaway" hidden></span>
+    {#- §4.5a *Add entry form: Talk it through instead*: **Type**, **Name**, **Open a session** -#}
+    <details class="entryfold" id="entryfold" hidden>
+      <summary>Talk it through instead</summary>
+      <div class="entrypicks">
+        <label class="entrypick">Type <select class="input" id="entrytype"><option value="debt">debt</option><option value="feature">feature</option></select></label>
+        <label class="entrypick">Name <input class="input mono" id="entryname" maxlength="32" autocomplete="off" spellcheck="false" title="the session's name, its worktree's and its branch's"></label>
+        <button class="btn" type="button" id="entrygo" title="what the session is told besides is on its Focus, in the Session card under told at start">Open a session</button>
+      </div>
+      <span class="note" id="entryline"></span>
+    </details>
+    <p class="note warn" id="entryerr" role="alert" hidden></p>
+    <div class="row gap wrap"><button class="btn primary" type="button" id="entryadd" disabled>Add</button>
+      <button class="btn ghost" value="close">Cancel</button>
+      <a class="btn ghost" href="/queue?earlier=1" id="entryearlier">Earlier</a></div>
+  </form>
+</dialog>
+{#- §4.5a **+ Session ▾** → *Shell* (§4.9f *The form*): the directory is asked in the page, and **Start** is the press
+    that opens the shell's window, since a browser may block one opened after a prompt -#}
+<dialog id="shelldlg" class="card pad maildlg" aria-labelledby="shellhead">
+  <form method="dialog" class="col gap">
+    <div class="h2" id="shellhead">Shell</div>
+    <label class="field">Directory <input class="input mono" id="shelldir" autocomplete="off" spellcheck="false"></label>
+    <p class="note warn" id="shellerr" role="alert" hidden></p>
+    <div class="row gap"><button class="btn primary" type="button" id="shellstart">Start</button><button class="btn ghost" value="close">Cancel</button></div>
   </form>
 </dialog>
 <dialog id="keyhelp" class="card pad keydlg" aria-labelledby="keyhelptitle">

@@ -1667,6 +1667,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = fold or 'class="setfold"' in tag
             # …or the Queue's *Earlier* under *Entries to review* (TD-3639): lines with rows, never closed by a press
             fold = fold or 'class="qrvearlier"' in tag
+            # …or Add entry's *Talk it through instead* (TD-3637): in a dialog, with its own controls
+            fold = fold or 'class="entryfold"' in tag
             # …or a Focus side card (TD-156): a fold the Focus page remembers, never closed by a press
             side = "data-side=" in tag
             assert menu + section + fold + side == 1, f"{tpl.name}: {tag} is not a menu, a known section or a fold"

@@ -1234,6 +1234,35 @@
     w.location.href = `/focus/${encodeURIComponent(res.id)}${asWindow ? "?window=1" : ""}`;
     return res;
   };
+  // §4.5a **+ Session ▾** (§4.9f *The form*, TD-3637): what that button starts opens in a window of its own, a tab on a
+  // phone, which draws no Pop out; the road is **Open shell here**'s. The window is opened here, in the press, before the
+  // create is sent, and reads what is being started until the id comes back; a refused create says so in it, and `refused`
+  // says it on the page. A blocked window creates nothing. `made(got)` runs once the start has landed.
+  AO.startWindow = async function (control, url, body, line, refused, made) {
+    const phone = window.matchMedia && window.matchMedia(AO.NARROW_Q).matches;
+    const w = phone ? window.open("", "_blank") : window.open("", "", AO.popFeatures(null));
+    const what = phone ? "tab" : "window";
+    if (!w) { AO.toast(`the browser blocked the ${what} — allow pop-ups for this page`, false, null, false, true); return null; }
+    const say = (t) => { try { w.document.title = t; w.document.body.textContent = t; } catch (e) { /* a placeholder only */ } };
+    say(line);
+    refused("");
+    let got;
+    try {
+      const r = await AO.timePress(control, (clock) => clock.fetch(url, { method: "POST", body, headers: { Accept: "application/json" } }));
+      if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) { /* the status says it */ } throw new Error(t); }
+      got = await r.json();
+    } catch (e) {
+      say(`${e.message} — close this ${what}`);
+      refused(e.message);
+      return null;
+    }
+    if (got.id) {
+      if (!phone) w.name = AO.popName(got.id);
+      w.location.href = `/focus/${encodeURIComponent(got.id)}${phone ? "" : "?window=1"}`;
+    } else { try { w.close(); } catch (e) { /* gone already */ } }
+    made(got);
+    return got;
+  };
   // Which sessions this browser holds popped out: each popped window says so on a channel between
   // this browser's own tabs, and answers when a tab asks. Another browser, or a phone, knows nothing
   // and opens Focus as it does (§4.5 *Pop out*).
@@ -1275,7 +1304,7 @@
 
   // §4.5 *Browser mechanics* *The top bar is held* (TD-1187, built by TD-1192): sticky on every page (the CSS),
   // and on a phone away while the page scrolls down, back on a scroll up. The rules, first match wins, every
-  // threshold strict: held (keyboard focus in the bar, or + New ▾ open) or within the bar's height of the top
+  // threshold strict: held (keyboard focus in the bar, or + Session ▾ open) or within the bar's height of the top
   // (4 px of slack for a jittery scroll) — shown; shown, a scroll down of more than 4 px since the bar last came or
   // went sends it away; away, a scroll up of more than 4 px brings it back. `y` is clamped by the caller, so a
   // rubber-band bounce at either end moves nothing.
@@ -1392,7 +1421,7 @@
     m.style.top = `${p.top}px`; m.style.left = `${p.left}px`;
   };
   document.addEventListener("toggle", (ev) => {
-    AO.barDecide();  // + New ▾ opened or shut: the bar is back in place before its menu is placed from it
+    AO.barDecide();  // + Session ▾ opened or shut: the bar is back in place before its menu is placed from it
     const d = ev.target;
     if (!d.matches || !d.matches("details.more[open]")) return;
     $$("details.more[open]").forEach((o) => { if (o !== d) o.open = false; });
@@ -1698,21 +1727,19 @@
     };
   };
   // §4.5a *Add entry form: Attach / drop / paste* (TD-630, built by TD-633): the composer's road on the
-  // form's **What**, before any session exists — a drop on the box and an image pasted into it too, each
+  // form's box, before any session exists — a drop on the box and an image pasted into it too, each
   // path at the caret. The form's files go to its draft folder at the home (§4.4 *The Add entry form's
-  // draft*), its token held while the form is open: `""` until the first file's answer names it, every
-  // later piece and file naming it, and each opening a new draft. A batch belongs to the opening it was
-  // given in, as the Message dialog's does: once the form closes its file in flight inserts nothing and
-  // the rest are never sent. `refuse(words)` refuses Attach in place (a repo whose team runs on a node:
-  // *this call does not cross the link*) — the note says the words, a drop or a paste attaches nothing.
-  // `draft()` is what a way out hands on, `""` where nothing was attached.
+  // draft*), whose token `open` is given from the words kept in the browser (`""` for a first file) and
+  // every later piece and file names. A batch belongs to the opening it was given in, as the Message
+  // dialog's does: once the form closes its file in flight inserts nothing and the rest are never sent.
+  // A team on another machine refuses nothing (§4.9f *Files and a team on another machine*).
+  // `draft()` is the token, `""` where nothing was attached.
   AO.wireEntryAttach = function (els, upload) {
-    const { dlg, button, input, cancel, text, note } = els;
-    const hint = note.textContent, tip = button.title;
-    let opened = 0, refused = "", held = { draft: "" };
+    const { dlg, button, input, cancel, text } = els;
+    let opened = 0, held = { draft: "" };
     const attach = AO.wireAttach({
       button, input, compose: text, targets: [text], cancel,
-      composer: { classList: { contains: () => !!refused } },
+      composer: { classList: { contains: () => false } },
       fail: (m) => AO.toast(m), token: () => opened,
       upload: async (f, ctl) => {
         if (ctl.token !== opened) return null;
@@ -1721,15 +1748,9 @@
       },
     });
     dlg.addEventListener("close", () => { opened++; if (!cancel.classList.contains("hidden")) cancel.click(); });
-    const refuse = (words) => {
-      refused = words || "";
-      button.disabled = !!refused; button.title = refused || tip;
-      if (button.dataset) { if (refused) button.dataset.refused = "1"; else delete button.dataset.refused; }
-      note.textContent = refused || hint;
-    };
     return {
-      attach, refuse,
-      open() { opened++; held = { draft: "" }; refuse(""); },
+      attach,
+      open(draft) { opened++; held = { draft: draft || "" }; },
       draft: () => held.draft,
     };
   };
@@ -4491,12 +4512,22 @@
     const cur = document.documentElement.dataset.theme;
     store.set("theme", cur === "dark" ? "light" : "dark"); applyTheme();
   });
+  // §4.5a **+ Session ▾** → *Shell* (§4.9f *The form*, TD-3637): the directory is asked in the page, and **Start** is
+  // the press that opens the shell's window; the page stays as it was
   $("#shellbtn") && $("#shellbtn").addEventListener("click", () => {
-    const menu = $("#newmenu"); if (menu) menu.open = false;  // the + New ▾ menu folds on its choice
-    const d = prompt("Shell in which directory?", store.get("lastdir", "~"));
-    if (!d) return; store.set("lastdir", d);
-    const f = $("#shellform"); f.querySelector("[name=dir]").value = d; f.submit();
+    const menu = $("#newmenu"); if (menu) menu.open = false;  // the menu folds on its choice
+    const dlg = $("#shelldlg"), box = $("#shelldir"), err = $("#shellerr"); if (!dlg) return;
+    box.value = store.get("lastdir", "~"); err.hidden = true;
+    dlg.showModal(); box.focus(); box.select();
   });
+  $("#shellstart") && $("#shellstart").addEventListener("click", () => {
+    const dlg = $("#shelldlg"), d = $("#shelldir").value.trim(), err = $("#shellerr");
+    if (!d) return;
+    store.set("lastdir", d);
+    const fd = new FormData(); fd.append("dir", d);
+    AO.startWindow("shell_start", "/shell", fd, `opening a shell in ${d}…`, (why) => { err.textContent = why; err.hidden = !why; }, () => dlg.close());
+  });
+  $("#shelldir") && $("#shelldir").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#shellstart").click(); } });
 
   // ---- countdowns and ages tick locally; transitions arrive as deltas, never from the clock ----
   function fmtAge(iso) {
@@ -7150,132 +7181,196 @@
     e.preventDefault(); openMembers(b.dataset.members);
   });
 
-  // design §4.5a **Add entry…** and the *Add entry form* (§4.9 *Add an entry to the ledger*, TD-219
-  // slice 3): one form from the Repo page and the team card's Repo facet, the repo fixed by the press.
-  // **Hand to the techlead** (slice 4) sends the words to `entry_add` and toasts the message's id, a
-  // link to its page. **Open a session** starts an interactive session in a new worktree and goes to its Focus with the
-  // composer holding the values block and the words (`entry.md`'s lines are its start context, TD-1664) — kept here as that session's draft until sent
-  // (`AO.draftKey`); nothing is typed into the pane. The page writes no file.
+  // design §4.9f *The form*, §4.5a **+ Entry** / **Add entry…** (TD-3637): one form, on every page, over the page it
+  // was opened from. The words and the attached files' draft are kept in this browser until **Add** lands (or a session
+  // takes them), so a close, a reload or a refused Add leaves them for the next opening. **Add** is `intake_add`;
+  // **Open a session** in the *Talk it through instead* fold starts an interactive session whose composer holds the
+  // values block and the words (`entry.md`'s lines are its start context, TD-1664), kept as that session's draft until
+  // sent (`AO.draftKey`); nothing is typed into the pane. The page writes no file.
   AO.draftKey = (sid) => `ao.draft.${sid}`;
-  let entryAttach = null;
-  function openEntry(repo) {
-    const dlg = $("#entrydlg"); if (!dlg) return;
-    if (!entryAttach && $("#entryattach")) {
-      const button = $("#entryattach");
-      entryAttach = AO.wireEntryAttach(
-        { dlg, button, input: $("#entryattachfile"), cancel: $("#entryattachcancel"), text: $("#entrywhat"), note: $("#entryattachnote") },
-        (held) => AO.draftUpload(held, Number(button.dataset.piece)),
-      );
+  AO.NOTE_CAP = 24 * 1024;  // `intake.NOTE_CAP`: bytes of the words as sent
+  AO.entryLong = (words) => {
+    const n = new TextEncoder().encode(words || "").length;
+    return n > AO.NOTE_CAP ? `This is too long to add in one go (${Math.ceil(n / 1024)} of ${AO.NOTE_CAP / 1024} KB). Add it in two.` : "";
+  };
+  // the toast an Add that landed says, from `intake_add`'s answer
+  AO.entryAdded = (got) => {
+    const place = got.place || "";
+    if (!place) return "Added. It will be in the Queue once it is sorted.";
+    if (place === "personal") return "Saved to Personal.";
+    if (got.handed) {
+      const when = got.waits_start ? String(got.read_when || "") : "";
+      return `Handed to ${place}.${when ? ` ${when[0].toUpperCase()}${when.slice(1)}${/[.!?]$/.test(when) ? "" : "."}` : ""}`;
     }
-    if (entryAttach) entryAttach.open();
-    const draft = () => (entryAttach ? entryAttach.draft() : "");
+    return got.why ? `Added, but it could not be handed to ${place}. It is in the Queue.` : "Added. It is in the Queue.";
+  };
+  const ENTRY_WORDS = "ao.entry.words", ENTRY_DRAFT = "ao.entry.draft", ENTRY_OP = "ao.entry.op";
+  const kept = (k) => { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } };
+  const keep = (k, v) => { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* no storage */ } };
+  let entryForm = null;
+  // wired once, on the first opening; `open(repo)` draws it for the press
+  function wireEntry(dlg) {
+    const words = $("#entrywhat"), to = $("#entryto"), add = $("#entryadd"), go = $("#entrygo"), fold = $("#entryfold");
+    const nameBox = $("#entryname"), teamSel = $("#entryteam"), typeSel = $("#entrytype"), prioritySel = $("#entrypriority");
     const err = $("#entryerr");
     const say = (m) => { err.textContent = m || ""; err.hidden = !m; };
-    const type = () => (dlg.querySelector("input[name=entrytype]:checked") || {}).value || "debt";
-    const priority = () => (dlg.querySelector("input[name=entrypriority]:checked") || {}).value || "medium";
-    let asked = 0;  // a later Type press or keystroke wins over an earlier answer that arrives after it
-    // §4.5a *Add entry form: Name* (TD-677): untouched, the box follows the plan's default; typed in, it is
-    // the person's, sent with every read; emptied, the default is its placeholder and the press takes it
-    const nameBox = $("#entryname");
-    let named = false;
-    const typed = () => (named && nameBox.value.trim() ? nameBox.value : "");
-    // the **Team** pick (TD-740): drawn where two or more teams service the repo; blank is the first with a seat
-    const teamSel = $("#entryteam"), picked = () => (teamSel ? teamSel.value : "");
-    if (teamSel) { teamSel.innerHTML = ""; teamSel.dataset.teams = ""; teamSel.onchange = plan; }
-    let handWhy = "…";  // **Hand to the techlead**'s reason to be disabled, from the plan (TD-219 slice 4)
-    let busy = false;  // a hand in flight: nothing re-enables the button under it, so one press hands once
-    const hand = $("#entryhand");
-    // disabled with its reason where no team or seat takes it, and while **What** is empty (§4.5a)
-    const handState = () => {
-      const empty = !$("#entrywhat").value.trim();
-      hand.disabled = busy || !!handWhy || empty;
-      hand.title = handWhy || (empty ? "write what the entry is first" : "");
-      AO.offWhy($("#entryhandoff"), handWhy ? "" : hand.title);  // a seat's own reason is the line under it
-    };
-    $("#entrywhat").oninput = handState;
-    // no read of the plan blanks a line (TD-1190): each is written from the answer, and only where its text changed
     const put = (sel, text) => { const el = $(sel); if (el && el.textContent !== text) el.textContent = text; };
-    async function plan() {
-      const mine = ++asked;
+    let places = [], personal = false, plan = null, asked = 0, named = false, busy = false, goBusy = false;
+    let attach = null;
+    // the draft goes with the words only while they still name a file in it: one removed from the box is not handed on
+    const draft = () => {
+      const d = attach ? attach.draft() : "";
+      return d && words.value.includes(`/${d}/`) ? d : "";
+    };
+    const place = () => places.find((p) => p.repo === to.value) || null;
+    const typed = () => (named && nameBox.value.trim() ? nameBox.value : "");
+    const save = () => { keep(ENTRY_WORDS, words.value); keep(ENTRY_DRAFT, draft()); };
+    function state() {
+      const long = AO.entryLong(words.value);
+      put("#entrylong", long); $("#entrylong").hidden = !long;
+      add.disabled = busy || !words.value.trim() || !!long;
+      const p = place();
+      // a picture for a team on another machine is taken, with the line that says so (§4.9f *Files and a team…*)
+      const away = p && p.away && draft() ? `Its team runs on ${p.away} and cannot see the picture. Say what it shows.` : "";
+      put("#entryaway", away); $("#entryaway").hidden = !away;
+    }
+    function drawPlace() {
+      const v = to.value, p = place(), repo = !!v && v !== "personal";
+      $("#entryprirow").hidden = !v;
+      put("#entrysays", !v ? "You approve each one in the Queue before any work starts."
+        : v === "personal" ? "Split into entries and filed there, with nothing to approve."
+          : p && !p.techlead ? p.no_techlead : "Goes straight to its techlead, with nothing to approve.");
+      $("#entryteamrow").hidden = true;
+      fold.hidden = !repo;
+      // open from the start where the repo has no techlead (§4.9f *Talk it through instead*)
+      if (repo) fold.open = !!p && !p.techlead;
+      plan = null; go.disabled = true; put("#entryline", "");
+      teamSel.innerHTML = ""; teamSel.dataset.teams = "";
+      state();
+      if (repo) readPlan();
+    }
+    // no read of the plan blanks a line (TD-1190): each is written from the answer, and only where its text changed
+    async function readPlan() {
+      const mine = ++asked, repo = to.value;
+      if (!repo || repo === "personal") return;
       let r, v;
       try {
-        const q = (typed() ? `&name=${encodeURIComponent(typed())}` : "") + (picked() ? `&team=${encodeURIComponent(picked())}` : "");
-        r = await fetch(`/api/entry/plan?repo=${encodeURIComponent(repo)}&type=${encodeURIComponent(type())}${q}`);
+        const q = typed() ? `&name=${encodeURIComponent(typed())}` : "";
+        r = await fetch(`/api/entry/plan?repo=${encodeURIComponent(repo)}&type=${encodeURIComponent(typeSel.value)}${q}`);
         v = await r.json();
-      } catch (e) { if (mine === asked) { say(`the page could not ask: ${e.message}`); $("#entrygo").disabled = true; } return; }
+      } catch (e) { if (mine === asked) { say(`the page could not ask: ${e.message}`); go.disabled = true; } return; }
       if (mine !== asked) return;
-      if (!r.ok) { say(v.detail || "the repo could not be read"); $("#entrygo").disabled = true; return; }
-      say(""); $("#entrygo").disabled = !!v.name_why;
+      if (!r.ok) { say(v.detail || "the repo could not be read"); go.disabled = true; return; }
+      say(""); plan = v; go.disabled = goBusy || !!v.name_why;
       nameBox.placeholder = v.default || "";
       if (!named) nameBox.value = v.default || "";
-      put("#entrywhere", `${v.repo} · ${v.ledger}`);
       const ts = (v.teams || []).map((t) => t.team), set = [...ts].sort().join(" ");
-      if (teamSel && set !== (teamSel.dataset.teams || "")) {
-        // the options once per set of teams, in the plan's order — the blank first, *first with a seat* — read
-        // with no pick, so the blank names the first; a pick stays picked
-        const was = picked(), first = v.picked ? {} : (v.teams || []).find((t) => t.seat) || {};
-        teamSel.innerHTML = [`<option value="">${esc(first.team ? `first with a seat (${first.team})` : "first with a seat")}</option>`, ...ts.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`)].join("");
+      if (set !== (teamSel.dataset.teams || "")) {
+        const was = teamSel.value;
+        teamSel.innerHTML = ["<option value=\"\">Its words decide</option>", ...ts.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`)].join("");
         teamSel.dataset.teams = set;
         teamSel.value = ts.includes(was) ? was : "";
       }
-      if ($("#entryteamrow")) $("#entryteamrow").hidden = ts.length < 2;
+      $("#entryteamrow").hidden = ts.length < 2;
       // a name that is not free: its reason stands in place of the line, and the button is disabled
       put("#entryline", v.name_why || v.line || "");  // the server's whole sentence, the page wrapping nothing
-      $("#entryline").classList.toggle("bad", !!v.name_why); nameBox.classList.toggle("bad", !!v.name_why);  // as the *taken* shot draws it
-      const h = v.hand || { why: "the host agent did not say who takes it" };
-      handWhy = h.why || "";
-      put("#entryseat", h.name || h.to || "");
-      $("#entryhandwhat").hidden = !!handWhy;
-      put("#entrywhen", h.why || h.line || "");  // the reason in place of both lines, else when it is read
-      if (entryAttach) entryAttach.refuse(v.attach || "");
-      handState();
+      $("#entryline").classList.toggle("bad", !!v.name_why); nameBox.classList.toggle("bad", !!v.name_why);
     }
-    hand.onclick = () => AO.timePress("entry_hand", async (clock) => {
-      if (busy) return;
-      busy = true; handState();
-      let r, got;
-      try {
-        r = await clock.fetch("/api/entry/hand", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), team: picked() }) });
-        got = await r.json();
-      } catch (e) { busy = false; handState(); return say(`the page could not ask: ${e.message}`); }
-      if (!r.ok) { busy = false; handState(); return say(got.detail || "refused"); }
-      busy = false;
-      dlg.close();
-      AO.toast(got.text, true, got.href);
-    });
-    $("#entrywhere").textContent = repo;
-    $("#entrywhat").value = ""; $("#entryseat").textContent = ""; $("#entrywhen").textContent = ""; $("#entryline").textContent = "";
-    named = false; nameBox.value = ""; nameBox.placeholder = ""; nameBox.classList.remove("bad"); $("#entryline").classList.remove("bad");
+    async function readPlaces(want) {
+      let r, v;
+      try { r = await fetch("/api/entry/form"); v = await r.json(); } catch (e) { say(`the page could not ask: ${e.message}`); return; }
+      if (!r.ok) { say(v.detail || "the repos could not be read"); return; }
+      places = v.places || []; personal = !!v.personal;
+      const names = places.map((p) => p.repo);
+      to.innerHTML = ["<option value=\"\">Sort it for me</option>", ...names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`),
+        ...(personal ? ["<option value=\"personal\">Personal</option>"] : [])].join("");
+      to.value = names.includes(want) ? want : "";
+      drawPlace();
+    }
+    words.addEventListener("input", () => { save(); state(); });
+    to.addEventListener("change", drawPlace);
+    typeSel.addEventListener("change", readPlan);
     // checked as typed, debounced as New session's name field is (§4.5a *New session: name field → holder*)
-    nameBox.oninput = () => { named = true; clearTimeout(nameBox._t); nameBox._t = setTimeout(plan, 250); };
-    dlg.querySelector("input[name=entrytype][value=debt]").checked = true;
-    dlg.querySelector("input[name=entrypriority][value=medium]").checked = true;  // each opening starts at Medium
-    dlg.querySelectorAll("input[name=entrytype]").forEach((x) => { x.onchange = plan; });
-    $("#entrygo").onclick = () => AO.timePress("entry_session", async (clock) => {
-      $("#entrygo").disabled = true;
+    nameBox.addEventListener("input", () => { named = true; clearTimeout(nameBox._t); nameBox._t = setTimeout(readPlan, 250); });
+    const landed = () => { keep(ENTRY_WORDS, ""); keep(ENTRY_DRAFT, ""); keep(ENTRY_OP, ""); words.value = ""; };
+    add.addEventListener("click", () => AO.timePress("intake_add", async (clock) => {
+      if (busy) return;
+      busy = true; state(); say("");
+      const v = to.value, body = { words: words.value, place: v, priority: v ? prioritySel.value : "",
+        team: v && !$("#entryteamrow").hidden ? teamSel.value : "", draft: draft() };
+      // one Add, one operation: the same words sent again are one note (§4.4 *A press is an operation*)
+      const key = JSON.stringify(body);
+      let was = null;
+      try { was = JSON.parse(kept(ENTRY_OP) || "null"); } catch (e) { was = null; }
+      const op = was && was.key === key ? was.op : AO.mintKey();
+      keep(ENTRY_OP, JSON.stringify({ op, key }));
+      AO.opMineAdd(op);
+      let got;
+      try {
+        const r = await clock.fetch("/api/entry/add", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...body, op, wait: AO.OP_WAIT }) });
+        got = await r.json();
+        if (!r.ok) throw new Error(got.detail || "refused");
+        if (got.state === "running") got = await AO.opAnswer(got, { clock }) || {};
+      } catch (e) { busy = false; keep(ENTRY_OP, ""); state(); return say(e.message); }
+      busy = false; landed(); state();
+      dlg.close();
+      AO.toast(AO.entryAdded(got), true);
+    }));
+    go.addEventListener("click", () => AO.timePress("entry_session", async (clock) => {
+      goBusy = true; go.disabled = true;
+      const back = (m) => { goBusy = false; go.disabled = false; say(m); };
+      const sent = words.value;
       let r, got;
       const op = AO.mintKey();
       AO.opMineAdd(op);
       try {
-        r = await clock.fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo, type: type(), priority: priority(), words: $("#entrywhat").value, draft: draft(), name: typed(), op, wait: AO.OP_WAIT }) });
+        r = await clock.fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo: to.value, type: typeSel.value, priority: prioritySel.value, words: sent, draft: draft(), name: typed(), op, wait: AO.OP_WAIT }) });
         got = await r.json();
-      } catch (e) { $("#entrygo").disabled = false; return say(`the page could not ask: ${e.message}`); }
-      if (!r.ok) { $("#entrygo").disabled = false; return say(got.detail || "refused"); }
+      } catch (e) { return back(`the page could not ask: ${e.message}`); }
+      if (!r.ok) return back(got.detail || "refused");
       if (got.state === "running") {  // the session starts behind the press (§4.4, TD-3195): *starting…* till it ends
         say("starting…");
         try { got = { ...got, id: ((await AO.opAnswer(got, { clock })) || {}).id }; }
-        catch (e) { $("#entrygo").disabled = false; return say(e.message); }
-        if (!got.id) { $("#entrygo").disabled = false; return say(AO.START_LOST); }
+        catch (e) { return back(e.message); }
+        if (!got.id) return back(AO.START_LOST);
       }
+      goBusy = false; landed();
       try { localStorage.setItem(AO.draftKey(got.id), got.text); } catch (_) { /* no storage: Focus opens with an empty composer */ }
       // …and Focus opens it, filled and focused, once: a draft the person folded stays on the bar (TD-500)
       try { sessionStorage.setItem("ao.draft.open", got.id); } catch (_) { /* no storage: it waits on the bar */ }
       clock.moving = true;
       location.href = `/focus/${encodeURIComponent(got.id)}`;
-    });
-    say(""); plan();
-    if (!dlg.open) dlg.showModal();
-    $("#entrywhat").focus();
+    }));
+    if ($("#entryattach")) {
+      const button = $("#entryattach");
+      attach = AO.wireEntryAttach(
+        { dlg, button, input: $("#entryattachfile"), cancel: $("#entryattachcancel"), text: words, note: $("#entryattachnote") },
+        (held) => {
+          const up = AO.draftUpload(held, Number(button.dataset.piece));
+          return async (f, ctl) => { const path = await up(f, ctl); setTimeout(() => { save(); state(); }, 0); return path; };
+        },
+      );
+    }
+    return {
+      open(repo) {
+        asked++; named = false; busy = false; goBusy = false;
+        words.value = kept(ENTRY_WORDS);
+        if (attach) attach.open(kept(ENTRY_DRAFT));
+        nameBox.value = ""; nameBox.placeholder = ""; nameBox.classList.remove("bad"); $("#entryline").classList.remove("bad");
+        typeSel.value = "debt"; prioritySel.value = "medium"; say("");
+        to.innerHTML = "<option value=\"\">Sort it for me</option>"; places = []; drawPlace();
+        readPlaces(repo);
+        if (!dlg.open) dlg.showModal();
+        words.focus();
+        state();
+      },
+    };
+  }
+  function openEntry(repo) {
+    const dlg = $("#entrydlg"); if (!dlg) return;
+    if (!entryForm) entryForm = wireEntry(dlg);
+    entryForm.open(repo);
   }
   document.addEventListener?.("click", (e) => {
     const b = e.target.closest && e.target.closest("[data-addentry]"); if (!b) return;
@@ -11432,7 +11527,34 @@
   };
 
   // ---- New session: the anchor rule, shown before you press Start ----
+  // §4.9f *The form* (TD-3637): where the New session form was opened from, kept in the press that opens it
+  // (**+ Session ▾** → *Agent*, or `n`), which a start in a window of its own takes this tab back to
+  const NEW_FROM = "ao.newfrom";
+  document.addEventListener?.("click", (e) => {
+    if (!(e.target.closest && e.target.closest("#newsession"))) return;
+    try { sessionStorage.setItem(NEW_FROM, location.pathname === "/new" ? "/" : location.pathname + location.search); } catch (err) { /* to Sessions */ }
+  });
+  AO.wireStartWindow = function () {
+    const form = $("form[action='/new']"); if (!form || !$("[name=pop]", form)) return;
+    let busy = false;
+    form.addEventListener("submit", (e) => {
+      const at = $("[name=at]", form);
+      if (at && at.value.trim()) return;  // a start set for later has no terminal: today's landing
+      e.preventDefault();
+      if (busy) return;
+      busy = true;
+      const err = $("#starterr"), start = $("button[type=submit]", form);
+      const refused = (why) => { err.textContent = why; err.hidden = !why; if (why) { busy = false; start.disabled = false; } };
+      start.disabled = true;
+      AO.startWindow("session_start", "/new", new FormData(form), `starting ${$("[name=name]", form).value.trim() || "the session"}…`, refused, () => {
+        let back = "/";
+        try { back = sessionStorage.getItem(NEW_FROM) || "/"; } catch (err2) { /* to Sessions */ }
+        location.href = back;
+      }).then((got) => { if (!got) { busy = false; start.disabled = false; } });
+    });
+  };
   AO.newSession = function () {
+    AO.wireStartWindow();
     // the form's own Directory field: the top bar's Shell form carries a hidden `dir` of its own, first
     // in the page, which a bare `[name=dir]` found — so a Repo pick wrote there and Start posted the
     // field as the page drew it (found by TD-294 slice 2's browser check)
@@ -14823,7 +14945,8 @@
     { keys: ["1"], page: "all", control: "Sessions", sel: '.topbar .tab[href="/"]' },
     { keys: ["2"], page: "all", control: "Inbox", sel: "#personinbox" },
     { keys: ["3"], page: "all", control: "Queue", sel: "#queuetab" },
-    { keys: ["n"], page: "all", control: "New session", sel: '.topbar a[href="/new"]' },
+    { keys: ["e"], page: "all", control: "+ Entry", sel: "#entrybtn" },
+    { keys: ["n"], page: "all", control: "New session", sel: ".topbar #newsession" },
     { keys: ["/"], page: "all", control: "the filter box (Esc leaves it)", sel: "#filter, #ifilter", focus: true },
     { keys: ["?"], page: "all", control: "this list (? or Esc closes it)", help: true },
     // the side panel put away and brought back (§4.5 *The panel put away*, TD-412): whichever is drawn
