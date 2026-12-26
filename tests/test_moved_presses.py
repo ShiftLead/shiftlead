@@ -15,6 +15,7 @@ from conftest import park_ticks, served
 from sessionorc import board, board_moved, ledgerboard
 from sessionorc import ledger as ledger_mod
 from sessionorc.client import AgentError, LocalClient
+from sessionorc.ledgerboard import ledger as lb_ledger
 from shiftlead import stage_acts
 from shiftlead.stagerecord import new_record
 
@@ -580,3 +581,66 @@ async def test_the_orphaned_questions_answer_names_the_entry_and_no_board_line(a
     got = await agent._answer_orphan_one(e, "Yes", "answered", 0)
     assert got["id"] and got["note"] == "written on TD-190"
     assert "answered: decision (paul)" in origin_entry(root, 190)
+
+
+async def test_a_question_rewritten_while_it_waits_keeps_its_day(agent, tmp_path, forge, monkeypatch):
+    root = make(tmp_path, forge, {190: entry(190, blocked="decision (paul)", body=ask(log=ASKED))})
+    where = await home(agent, root, monkeypatch)
+    async with LocalClient() as me:
+        await press(me, where, "TD-190", words="Not yet")
+    git(root, "merge", "-q", "--ff-only", "origin/main")
+    led = lb_ledger.Ledger.open(str(root / "docs" / "ledger"))
+    waits = next(ln for ln in origin_entry(root, 190).splitlines() if ln.startswith("**Asks again:**"))
+    question = "**Ask:** Ship it now?\n\n**Answers:** Go | Hold: <note>\n\n**Lifts:** Go"
+    plan = lb_ledger.plan_ask(led, "TD-190", question, person="paul")
+    text = next(iter(plan.changes.values()))
+    assert "Ship it now?" in text and waits in text.splitlines()
+
+
+async def test_a_covered_part_stays_covered_once_the_home_rewrites_the_question(agent, tmp_path, forge, monkeypatch):
+    root = make(tmp_path, forge, {190: entry(190)})
+    put_question(root)
+    git(root, "merge", "-q", "--ff-only", "origin/main")
+    text = origin_entry(root, 190).replace("**Lifts:**", "**Covers:** TD-191\n\n**Lifts:**")
+    (root / "docs" / "ledger" / "TD-190.md").write_text(text, encoding="utf-8")
+    part = entry(191, blocked="decision (paul)", Part_of="TD-190", body=f"\n**Log:**\n{ASKED}\n")
+    (root / "docs" / "ledger" / "TD-191.md").write_text(part, encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "covers")
+    git(root, "push", "-q", "origin", "HEAD:main")
+    where = await home(agent, root, monkeypatch)
+    async with LocalClient() as me:
+        await press(me, where, "TD-190", words=board.LEDGER_NOT_CLEAR)
+    put_question(root, "abc-2", "Do you want this built now?")
+    assert "**Covers:** TD-191" in origin_entry(root, 190) and origin_entry(root, 191).strip() == part.strip()
+
+
+@pytest.mark.parametrize(
+    ("need", "team", "drawn"),
+    [
+        ({"kind": "step", "state": "now", "sentence": "Deploy it."}, "core", True),
+        ({"kind": "step", "state": "now", "sentence": "Deploy it."}, "", False),
+        ({"kind": "step", "state": "now", "sentence": "Sign in — only you can do this."}, "core", False),
+        ({"kind": "step", "state": "returned", "sentence": "Deploy it."}, "core", False),
+        ({"kind": "step", "state": "now", "sentence": "Look.", "answers": [{"label": "Works"}]}, "core", False),
+        ({"kind": "decision", "state": "now", "sentence": "Ship?"}, "core", False),
+    ],
+)
+def test_have_a_session_do_it_is_drawn_on_a_step_a_team_can_take(need, team, drawn):
+    from shiftlead.ui.inbox import _moved_fields
+
+    got = _moved_fields({"moved": True}, need, team, datetime.now(UTC))
+    assert got["session_do"] is drawn and got["not_yet"] is True
+
+
+def test_the_drawn_session_button_and_date_box_send_the_words_and_the_day():
+    from shiftlead.ui import app  # noqa: F401 — sets the templates' globals
+    from shiftlead.ui.common import templates
+
+    macros = templates.env.get_template("inbox_row.html").module
+    row = {"id": "TD-190", "root": "/r", "name": "r", "session_do": True, "not_yet": True, "later": None,
+           "tomorrow": "2026-12-02"}  # fmt: skip
+    session = str(macros.ledger_session(row, "btn sm answer"))
+    assert 'data-words="have a session do it"' in session and ">Have a session do it</button>" in session
+    box = str(macros.not_yet(row, "btn sm answer"))
+    assert 'data-words="not yet"' in box and 'data-pick="1"' in box and 'min="2026-12-02"' in box
