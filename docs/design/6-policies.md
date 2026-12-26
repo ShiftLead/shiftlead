@@ -3789,7 +3789,7 @@ is agent code and needs no grant; a session doing the same work does.
 
   **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509), by step 4's precheck and with entries of their own, whether or not this policy is on for
   the repo and whether or not a team services it, and in no unserved one. **So it does a pull request that gives numbers
-  to entries filed without one**, where it finds one open (§4.4b *Giving the number*; *designed, not built*, TD-3600).
+  to entries filed without one**, where it finds one open (§4.4b *Giving the number*).
 
   It waits on *pending*, leaves a `not_run` PR alone with no verdict (§4.4 *CI that never started
   is the person's*: it waits for the person, with no timeout), and leaves red, conflicting and draft
