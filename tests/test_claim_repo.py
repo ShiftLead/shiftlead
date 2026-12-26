@@ -91,3 +91,24 @@ def test_a_records_repo_is_its_registered_checkouts_else_its_repos_name_else_non
     assert mail.claim_repo({"repo": "/node/two", "dir": "/node/two/.claude/worktrees/w"}, names) == "two"
     assert mail.claim_repo({"dir": "/somewhere/plain"}, names) == ""
     assert mail.same_claim(mail.claim_key("TD-001", "one"), "TD-001", ""), "a record in no repo meets every repo"
+
+
+async def test_the_home_keeps_a_passs_refused_starts_and_marks_the_entry(agent, tmp_path, monkeypatch):
+    """The pass's `start_refused` reaches the entry's mark: the stage pass's result is kept beside the tick's own
+    start refusal, never in its place."""
+    from types import SimpleNamespace
+
+    from conftest import park_ticks
+
+    from sessionorc import agent_stage
+
+    await park_ticks(agent)
+    agent._first_shape_off = True
+    agent._stage_teams = {}
+    root = str(tmp_path / "one")
+    agent._repos[root] = {"ledger": {"entries": [{"id": "TD-353"}]}}
+    got = SimpleNamespace(start_refused={"TD-353": "TD-353 is claimed by ao-x"})
+    monkeypatch.setattr(agent_stage, "_stage_thread", lambda *a: got)
+    await agent._stage_repo(None, root, {})
+    assert agent._repos[root]["ledger"]["entries"][0]["start_refused"] == "TD-353 is claimed by ao-x"
+    assert callable(agent._start_refused)

@@ -6494,7 +6494,7 @@ class TickMixin:
                 if ref in ids:
                     taken.setdefault(ref, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
             taken.update(answer)
-        reading["ledger"] = ledger_mod.mark_taken(led, taken, self._start_refused.get(name))
+        reading["ledger"] = ledger_mod.mark_taken(led, taken, self._claims_refused.get(name))
 
     def _switched_repos(self) -> set[str]:
         """The repos some switched team names (§4.4 *What the stage passes tell it*): the stage pass's last reading of

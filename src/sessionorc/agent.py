@@ -891,7 +891,7 @@ class HostAgent(
         # keeping the marks its stored reading carries
         self._taken: dict[str, dict[str, dict[str, Any]]] = {}
         # by repo name: the entries whose stage's start was refused its claim, `{<id>: why}` (§4.9c act 5, TD-4130)
-        self._start_refused: dict[str, dict[str, str]] = {}
+        self._claims_refused: dict[str, dict[str, str]] = {}
         # The container supervisor (§4.4a "The home supervises it", step 3c.3): per container node,
         # what the tick is doing about a down link — `{doing, since, attempts, next}` — and the one
         # action in flight. `container_runner` is the seam the suite replaces.
