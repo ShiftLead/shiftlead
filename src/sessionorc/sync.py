@@ -584,13 +584,16 @@ def precheck_blocked(root: Path | str, repo: str) -> str | None:
 
 def uncounted(repo: str, prs: list[dict[str, Any]], sync: dict[str, Any]) -> bool:
     """Whether `precheck-pr.json` holds a sync PR's run that ended with no status and that the sync pass has yet to
-    count (`tend_precheck`): a start now would write over it, and the pass with no reading would be lost."""
+    count (`tend_precheck`): a start now would write over it, and the pass with no reading would be lost. A lifts PR's
+    run and a numbering PR's are left out: their own passes count those."""
     f = promote.precheck_pr_run(repo)
     if not f or f.get("pid") is None or f.get("counted") or promote._going(f):
         return False
     n, sha = str(f.get("pr")), str(f.get("sha") or "")
     pr = next((p for p in prs if str(p.get("number")) == n), None)
-    if pr is None or str(pr.get("head") or "") != sha or reports.lifts_of(pr.get("branch")):
+    if pr is None or str(pr.get("head") or "") != sha:
+        return False
+    if reports.lifts_of(pr.get("branch")) or pr.get("branch") == reports.NUMBERS_BRANCH:
         return False
     return unprechecked(pr) and not settled(sync.get(n), sha)
 

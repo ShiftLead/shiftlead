@@ -1,9 +1,9 @@
 """The home gives numbers to entries filed without one and lands the pull requests that do (design §4.4b *Giving
 the number*, TD-3600), in the Sync policy's pass, whether or not that policy is on for the repo. The one the home
-has just written is merged at once, with no precheck; one it finds open from this repo's own `cadence/numbers` is
-judged, prechecked where the repo sets `precheck`, and merged by the merge gate, each head once, its outcome in the
-repo's reading under `numbers`: `{pr, head, at, verdict, why, tries}`. What a giver does is `numbering`. A mixin
-`HostAgent` inherits; the state it reads is the agent's."""
+has just written is merged at once, with no precheck and no merge gate; one it finds open from this repo's own
+`cadence/numbers` is judged, prechecked where the repo sets `precheck`, and merged by the merge gate, each head once,
+its outcome in the repo's reading under `numbers`: `{pr, head, at, verdict, why, tries}`. What a giver does is
+`numbering`. A mixin `HostAgent` inherits; the state it reads is the agent's."""
 
 from __future__ import annotations
 
@@ -89,16 +89,12 @@ class NumbersMixin:
             await self._numbers_merge_written(root, got)
 
     async def _numbers_merge_written(self, root: str, got: numbering.Given) -> None:
-        """The one the home has just written is landed as a press is, with no precheck; a merge that fails closes
+        """The one the home has just written is landed as a press is: the squash merge is asked for at the pushed head,
+        with no precheck and no merge gate, whether or not the status could be written. A merge that fails closes
         nothing, and from the next pass it is one found open."""
-        gate, land = home_call(LIFTS_MERGE).call(root, host_config=witness.host_file())
         try:
-            row = await asyncio.to_thread(gate, got.pr, got.head)
-            if (row or {}).get("verdict") != "pass":
-                log.warning("numbers: %s #%s left open: the merge check did not pass it", Path(root).name, got.pr)
-                return
-            why = await asyncio.to_thread(land, got.pr, got.head)
-        except Exception as e:  # noqa: BLE001 — a gate or a merge that cannot run leaves it open
+            why = await asyncio.to_thread(sync_mod.merge, root, got.pr, got.head)
+        except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves it open
             why = f"{e}"
         if why:
             log.warning("numbers: %s #%s left open: %s", Path(root).name, got.pr, why)

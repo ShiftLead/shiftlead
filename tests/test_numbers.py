@@ -116,7 +116,7 @@ def test_the_homes_own_status_is_written_before_the_pull_request_is_created(tmp_
     assert calls.index(["api", "-X"]) < calls.index(["pr", "create"])
 
 
-def test_a_status_that_cannot_be_written_stops_nothing(tmp_path, monkeypatch):
+def test_a_status_that_cannot_be_written_still_opens_the_pull_request(tmp_path, monkeypatch):
     root = _make(tmp_path, monkeypatch, 'precheck = "true"\n')
     monkeypatch.setenv("FAKE_GH_STATUS", "fail")
     assert numbering.give(root, _ids()).pr == 1
@@ -281,6 +281,12 @@ def out(agent, monkeypatch):
     monkeypatch.setattr(agent_numbers, "home_call", lambda name: Body)
     monkeypatch.setattr(numbering, "verdict", lambda *a: state["verdict"])
     monkeypatch.setattr(numbering, "drop_branch", lambda root, head: call("drop"))
+
+    def merge(root, pr, head):
+        call("merge", pr, head)
+        return state["land"]
+
+    monkeypatch.setattr(sync, "merge", merge)
     monkeypatch.setattr(board, "_own_status", lambda *a: call("own-status"))
     monkeypatch.setattr(cadence, "head", lambda root, n: state["head"])
     monkeypatch.setattr(cadence, "precheck_command", lambda root, rev: state["command"])
@@ -411,18 +417,28 @@ async def test_the_entry_goes_when_no_pull_request_of_the_branch_is_open(agent, 
     assert _entry(agent) == {}
 
 
-async def test_the_one_just_written_is_merged_at_once_with_no_precheck(agent, out):
+async def test_the_one_just_written_is_merged_at_once_with_no_precheck_and_no_gate(agent, out):
     out["command"] = ("pdm run test", None)
     _reading(agent)
     await agent._numbers_merge_written(ROOT, numbering.Given(7, HEAD, "numbers: opened"))
-    assert _names(out) == ["gate", "land", "drop"]
+    assert out["calls"] == [("merge", 7, HEAD), ("drop",)]
 
 
 async def test_a_merge_that_fails_on_the_one_just_written_closes_nothing(agent, out):
     out["land"] = "Pull request is not mergeable"
     _reading(agent)
     await agent._numbers_merge_written(ROOT, numbering.Given(7, HEAD, "numbers: opened"))
-    assert _names(out) == ["gate", "land"]
+    assert _names(out) == ["merge"]
+
+
+async def test_a_status_that_cannot_be_written_still_has_the_merge_asked_for(agent, tmp_path, monkeypatch):
+    root = _make(tmp_path, monkeypatch, 'precheck = "true"\n')
+    monkeypatch.setenv("FAKE_GH_STATUS", "fail")
+    given = numbering.give(root, _ids())
+    asked = []
+    monkeypatch.setattr(sync, "merge", lambda *a: asked.append(a) or "the status is required")
+    await agent._numbers_merge_written(str(root), given)
+    assert asked == [(str(root), given.pr, given.head)]
 
 
 def test_a_numbers_precheck_run_is_counted_in_its_own_entry(monkeypatch):
@@ -438,6 +454,9 @@ def test_a_numbers_precheck_run_is_counted_in_its_own_entry(monkeypatch):
     assert sync.tend_precheck("/r", "r", [pr], sync_book, "2026-11-05T00:00:00Z", numbers=book) == "7"
     assert book["7"]["tries"] == 1 and not sync_book
     assert pr["branch"] == reports.NUMBERS_BRANCH
+    # its own pass counts it, so a lifts precheck does not wait behind the sync pass for it
+    assert not sync.uncounted("r", [pr], {})
+    assert sync.uncounted("r", [{**pr, "branch": "bump/x"}], {})
 
 
 async def test_a_give_takes_its_ids_from_the_home(agent, monkeypatch):

@@ -1283,3 +1283,7 @@ def test_a_moved_repos_old_note_is_archived_and_nothing_else_is_written_to_the_b
     assert [len(v) for v in got["to_close"].values()] == [1] and not got["to_file"] and not got["builds"]
     [pr] = _sweep_pr(root)
     assert pr["title"] == "board: gate sweep 2026-11-05 — 0 filed, 1 closed"
+    changed = _git("-C", str(root), "diff", "--name-only", "origin/main", f"origin/{pr['head']}").splitlines()
+    [closed] = [p for p in changed if "/archive/" in p]
+    text = _branch(root, pr["head"], closed)
+    assert "the gate sweep: a note 30 days old is archived" in text and "no longer holds" not in text

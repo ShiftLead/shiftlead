@@ -822,10 +822,9 @@ def _own_board(
         closed = 0
         if items or keys:
             board = str(tree / lb.BOARD_V2_PATH)  # the stub names the directory; a v2 board is refused (split first)
-            closed = _write_board(
-                board, items, keys, today_local, by, "the gate sweep: its condition no longer holds",
-                name=Path(root).name,
-            )  # fmt: skip
+            # a moved repo's sweep closes only old notes, which have no condition (§4.4b *The board keeps notes*)
+            why = "a note 30 days old is archived" if p.get("moved") else "its condition no longer holds"
+            closed = _write_board(board, items, keys, today_local, by, f"the gate sweep: {why}", name=Path(root).name)
         filed, said = _write_builds(root, tree, builds, reserve, by, today_utc)
         if not (items or closed or filed):
             return "; ".join(said) or "board: nothing to file"
