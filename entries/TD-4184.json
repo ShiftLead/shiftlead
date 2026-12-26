@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4184",
+ "holder": null,
  "branch": "design-td-4184",
  "pr": 7084,
  "entered_at": "2026-12-26T14:39:56Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:39:56Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at bee677dde: the 54 entries (all #6995, and the only ones blocked on TD-4184), the nine hashes, the file paths, the test edits TD-4288 names and the figures' arithmetic hold. The raw coverage report I did not recount. 8 findings, all minor, all already raised by the earlier reads and confirmed still standing: browser callers are unmeasured though 4.9c says calling lines are counted; no home for a fault in an unregistered source; the synopsis calls IBM Plex the terminal's font; Worth keeping omits the nine new stored hashes; Not worth keeping if names no ledger; a new vendored path in neither list is caught by no test; the synopsis assumption leaves out agent-cadence's checks; 4.9c cites section 5 for a hash it does not name.",
+   "by": "ao-shiftlead-fact-check-td-4184",
+   "to": "merge",
+   "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4184",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:40:21Z",
+    "ended": "2026-12-26T14:42:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 907443,
+      "cache_write": 97024,
+      "input": 22,
+      "output": 8835,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5672
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:42:42Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-4184": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
