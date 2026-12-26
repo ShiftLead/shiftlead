@@ -13,13 +13,57 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix it": {
+   "blocked": true
+  },
+  "Drop the work": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "1914c9df8e9c-3c893b1f7f59c92f",
+  "ask": "Should the design go back once more to fix the plain-words summary that wrongly says models are recorded for all work?",
+  "context": "Read at aa429ba16. 1 (build-changing) docs/synopses/TD-3963.md says ShiftLead 'already keeps which models built and reviewed each piece of work'. False for jobs: no job-record row carries run (0 on shiftlead/state today, against 339 session ship rows and their work-pushed rows under jobs/), as \u00a74.9c also says. So job pull requests (181 of those merged since 1 December, per docs/history/TD-3963.md, against 1,008 with an entry's record) and their reviewers' misses get no figure, and 'What it rules out' names the old-pair and build-flow cases but not this one. Fix: correct the sentence and add the jobs case (keep within 40 lines; 35 are used). 2 (minor) TD-3963 Worth keeping says which pull request a row's commit was of 'is lost' once a later one takes its place. The state branch's history holds it: TD-2619's record from 6761bdb2f to 86cd0258c has pr 5197 beside those rows. The field may still be worth it; give that reason (a reading never reads the branch's history). 3 (minor) \u00a74.9c 'a review passed it' takes the stage's last verdict whatever head merged. A stage that shipped head A, where a refused merge then sent the entry back and a person merged a later head B unread, counts as having passed B. State it as a limit, or rule otherwise. 4 (minor) A job's pull request fits two of the 'cannot be placed' reasons, 'rows name no model' and 'no review passed' (its ship rows have no run). No precedence is given, and TD-4133 tests a count for each reason. 5 (minor) The 14 days start at a design pull request's merge, but a design's miss mostly shows when its build is made, which can be later; the measure behind 14 days was not of designs. Design reviews are likely undercounted; say so under 'How far it can be trusted'.",
+  "answers": {
+   "Fix it \u2014 A design session corrects the summary, weighs the four minor points, and the first read checks it again.": {
+    "blocked": true
+   },
+   "Drop the work \u2014 Nobody works on it; defects keep naming only the design that missed them; its open pull request is closed too": {
+    "archive": true
+   },
+   "Not yet \u2014 Nobody works on it and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A design for noting, on each defect, which pull request or design let it through, so that what each reviewing model misses can be counted.",
+   "rounds": [
+    "First read, 26 December: A stage record keeps only its latest pull request, so earlier reviews were misread; the start day of counting could also move backwards.",
+    "First read, 26 December: The history said all recent designs list their pull request; four of eighty do not.",
+    "First read, 26 December: The summary promised a comparison with the earlier pair of models, which the design can never give.",
+    "First read, 26 December: The summary says models are recorded for all work; small jobs record none, so their pull requests get no figures, and the summary omits this."
+   ],
+   "open": "The summary needs that correction. Four minor points remain, on a storage claim, merges of unread changes, double-counted reasons, and design misses showing after the two weeks.",
+   "links": [
+    "[Pull request #7026](https://github.com/ShiftLead/shiftlead/pull/7026)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/aa429ba16cc8b7cfb8350ff2212b04d3d61a01dc/docs/synopses/TD-3963.md)"
+   ],
+   "full": "Read at aa429ba16. 1 (build-changing) docs/synopses/TD-3963.md says ShiftLead 'already keeps which models built and reviewed each piece of work'. False for jobs: no job-record row carries run (0 on shiftlead/state today, against 339 session ship rows and their work-pushed rows under jobs/), as \u00a74.9c also says. So job pull requests (181 of those merged since 1 December, per docs/history/TD-3963.md, against 1,008 with an entry's record) and their reviewers' misses get no figure, and 'What it rules out' names the old-pair and build-flow cases but not this one. Fix: correct the sentence and add the jobs case (keep within 40 lines; 35 are used). 2 (minor) TD-3963 Worth keeping says which pull request a row's commit was of 'is lost' once a later one takes its place. The state branch's history holds it: TD-2619's record from 6761bdb2f to 86cd0258c has pr 5197 beside those rows. The field may still be worth it; give that reason (a reading never reads the branch's history). 3 (minor) \u00a74.9c 'a review passed it' takes the stage's last verdict whatever head merged. A stage that shipped head A, where a refused merge then sent the entry back and a person merged a later head B unread, counts as having passed B. State it as a limit, or rule otherwise. 4 (minor) A job's pull request fits two of the 'cannot be placed' reasons, 'rows name no model' and 'no review passed' (its ship rows have no run). No precedence is given, and TD-4133 tests a count for each reason. 5 (minor) The 14 days start at a design pull request's merge, but a design's miss mostly shows when its build is made, which can be later; the measure behind 14 days was not of designs. Design reviews are likely undercounted; say so under 'How far it can be trusted'.",
+   "recommend": "Fix it",
+   "because": "The one serious fault is a short correction to the summary, and the rest of the design held on this read.",
+   "by": "ao-shiftlead-first-read-td-3963"
+  },
+  "at": "2026-12-26T05:50:24Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,44 +462,7 @@
    "at": "2026-12-26T05:50:24Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Should the design go back once more to fix the plain-words summary that wrongly says models are recorded for all work?",
-  "context": "Read at aa429ba16. 1 (build-changing) docs/synopses/TD-3963.md says ShiftLead 'already keeps which models built and reviewed each piece of work'. False for jobs: no job-record row carries run (0 on shiftlead/state today, against 339 session ship rows and their work-pushed rows under jobs/), as \u00a74.9c also says. So job pull requests (181 of those merged since 1 December, per docs/history/TD-3963.md, against 1,008 with an entry's record) and their reviewers' misses get no figure, and 'What it rules out' names the old-pair and build-flow cases but not this one. Fix: correct the sentence and add the jobs case (keep within 40 lines; 35 are used). 2 (minor) TD-3963 Worth keeping says which pull request a row's commit was of 'is lost' once a later one takes its place. The state branch's history holds it: TD-2619's record from 6761bdb2f to 86cd0258c has pr 5197 beside those rows. The field may still be worth it; give that reason (a reading never reads the branch's history). 3 (minor) \u00a74.9c 'a review passed it' takes the stage's last verdict whatever head merged. A stage that shipped head A, where a refused merge then sent the entry back and a person merged a later head B unread, counts as having passed B. State it as a limit, or rule otherwise. 4 (minor) A job's pull request fits two of the 'cannot be placed' reasons, 'rows name no model' and 'no review passed' (its ship rows have no run). No precedence is given, and TD-4133 tests a count for each reason. 5 (minor) The 14 days start at a design pull request's merge, but a design's miss mostly shows when its build is made, which can be later; the measure behind 14 days was not of designs. Design reviews are likely undercounted; say so under 'How far it can be trusted'.",
-  "answers": {
-   "Fix it \u2014 A design session corrects the summary, weighs the four minor points, and the first read checks it again.": {
-    "blocked": true
-   },
-   "Drop the work \u2014 Nobody works on it; defects keep naming only the design that missed them; its open pull request is closed too": {
-    "archive": true
-   },
-   "Not yet \u2014 Nobody works on it and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A design for noting, on each defect, which pull request or design let it through, so that what each reviewing model misses can be counted.",
-   "rounds": [
-    "First read, 26 December: A stage record keeps only its latest pull request, so earlier reviews were misread; the start day of counting could also move backwards.",
-    "First read, 26 December: The history said all recent designs list their pull request; four of eighty do not.",
-    "First read, 26 December: The summary promised a comparison with the earlier pair of models, which the design can never give.",
-    "First read, 26 December: The summary says models are recorded for all work; small jobs record none, so their pull requests get no figures, and the summary omits this."
-   ],
-   "open": "The summary needs that correction. Four minor points remain, on a storage claim, merges of unread changes, double-counted reasons, and design misses showing after the two weeks.",
-   "links": [
-    "[Pull request #7026](https://github.com/ShiftLead/shiftlead/pull/7026)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/aa429ba16cc8b7cfb8350ff2212b04d3d61a01dc/docs/synopses/TD-3963.md)"
-   ],
-   "full": "Read at aa429ba16. 1 (build-changing) docs/synopses/TD-3963.md says ShiftLead 'already keeps which models built and reviewed each piece of work'. False for jobs: no job-record row carries run (0 on shiftlead/state today, against 339 session ship rows and their work-pushed rows under jobs/), as \u00a74.9c also says. So job pull requests (181 of those merged since 1 December, per docs/history/TD-3963.md, against 1,008 with an entry's record) and their reviewers' misses get no figure, and 'What it rules out' names the old-pair and build-flow cases but not this one. Fix: correct the sentence and add the jobs case (keep within 40 lines; 35 are used). 2 (minor) TD-3963 Worth keeping says which pull request a row's commit was of 'is lost' once a later one takes its place. The state branch's history holds it: TD-2619's record from 6761bdb2f to 86cd0258c has pr 5197 beside those rows. The field may still be worth it; give that reason (a reading never reads the branch's history). 3 (minor) \u00a74.9c 'a review passed it' takes the stage's last verdict whatever head merged. A stage that shipped head A, where a refused merge then sent the entry back and a person merged a later head B unread, counts as having passed B. State it as a limit, or rule otherwise. 4 (minor) A job's pull request fits two of the 'cannot be placed' reasons, 'rows name no model' and 'no review passed' (its ship rows have no run). No precedence is given, and TD-4133 tests a count for each reason. 5 (minor) The 14 days start at a design pull request's merge, but a design's miss mostly shows when its build is made, which can be later; the measure behind 14 days was not of designs. Design reviews are likely undercounted; say so under 'How far it can be trusted'.",
-   "recommend": "Fix it",
-   "because": "The one serious fault is a short correction to the summary, and the rest of the design held on this read.",
-   "by": "ao-shiftlead-first-read-td-3963"
-  },
-  "at": "2026-12-26T05:50:24Z",
-  "nonce": "1914c9df8e9c-3c893b1f7f59c92f",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3963": {
