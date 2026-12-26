@@ -2,22 +2,29 @@
  "id": "TD-3622",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3622",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3622",
  "pr": 7102,
- "entered_at": "2026-12-26T19:47:51Z",
+ "entered_at": "2026-12-26T19:53:18Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "5b2fbb7b0e231e3c67335d0eacf0b3e97fa32803",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T19:47:51Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 5b2fbb7b0. The answer road itself holds: grant, refusals, one landed write, act record and recommendation do what the entry says, and test_director_decide_moved, test_director_decide and test_moved_presses pass. Three things must change; two are minor. 1. build-changing: the director's brief contradicts itself for a moved repo. `src/sessionorc/person_words.toml` `[dirchange]` still says, moved, \"no answer being yours to write on an entry\", and `[dirgives]` moved leaves the answer out of the director's output. `briefs/director.md:134` (\"Change nothing: ...\") draws both, while the rewritten `[diranswer]` at line 115 tells it to answer with `ao decide`. Name `ao decide` under `decide` in both, as the old-repo texts name `ao board decide`; a test that the filled moved brief no longer denies the answer would hold it. 2. build-changing: `ao decide` reports the wrong scope when another entry has a question. `board_moved.delegate_answer` calls `person_needs([ledger_text, text])` and takes the first record, but `led.texts()[0]` is the whole ledger, so the first record is the lowest-numbered entry's. Reproduced: TD-100 asks under `naming`, TD-190 under `docs-wording`; answering TD-190 returns `scope: naming`, while its Log line correctly says docs-wording. Pick the record by the entry's id (and its decision gate). The test has one question, so it passes; add a second, lower-numbered one. 3. build-changing: `ao td add --approved` says something false for the new step entry. `_file_approved` returns `to: None, board: None` there, and `cli._approved_prose` then prints \"m-gap filed in repo: TD-200 handed to None, marked handed\". Nothing was handed to anyone. Give that case its own line (an entry with a step for the person, no question seat) and test it. 4. minor: `2026-12-26-td3622-director-grants.png` was taken before the wording changed: it reads \"answers your board decisions where the board grants it\", and the page now reads \"answers your questions where a board or a moved ledger grants it\". Retake it, and run page_widths.py on /settings again if it too ran before the longer text. 5. minor: design \u00a74.7 is left stale beside the change: a `recommend` \"is refused unless its --reply-to names ... or its first --about an open `decide` line\" (now also a moved repo's entry), and `--approved` with no question seat files \"one `act` line on its board\" (in a moved repo, an entry with a step, `filed` its id). \u00a74.8's list under `work` names only `ao board decide`. A clause or a pointer to \u00a74.4b in each is enough.",
+   "by": "ao-shiftlead-review-td-3622",
+   "to": "build",
+   "head": "5b2fbb7b0e231e3c67335d0eacf0b3e97fa32803",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3622",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T19:48:05Z",
+    "ended": "2026-12-26T19:53:18Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 761357,
+      "cache_write": 155343,
+      "input": 16,
+      "output": 9077,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5766
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T19:53:18Z"
   }
  ],
  "intent": null,
