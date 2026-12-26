@@ -2,22 +2,29 @@
  "id": "TD-3785",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3785",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3785",
  "pr": 7015,
- "entered_at": "2026-12-26T00:10:36Z",
+ "entered_at": "2026-12-26T00:13:49Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "7ab2f814423e76c8164f28cfb763420528be3973",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:10:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 7ab2f814. 9 findings, 1 blocking. 1. BLOCKING. docs/ledger/TD-3785.md has no `Worth keeping:` section (design \u00a74.9c *A design says what would make it not worth keeping*; the base holds TD-3647). All three answers are missing. Write it with `ledger.py edit TD-3785 --section \"Worth keeping\" --from <file>`. \"Stores or adds\" should name what the design adds: the `code_host` reading field (derived from the origin and the setting), the setting read at origin's default branch and the machine file, the five-minute `codehost.of` cache and the `ao repo add` line. \"Not worth keeping if\" needs something countable. 2. minor. \u00a74.10's scan test looks for /pull/, /pulls/, /pull-requests/, /merge_requests/, /blob/ and /src/branch/, but not /issues/. The same paragraph says no other file writes an issue's address, and TD-4115's Done when says the scan finds none and fails when one is added. 3. minor. \u00a74.10 *Which host* step 3 says any other word gives no kind, and says nothing of case or spaces. agent-cadence strips and lowercases the value (forge.py `setting`), so `forge = \"GitLab\"` would work there and could give no links here, against \"a repo says its host once for both tools\". 4. minor. \u00a74.5a is marked on the reference-link row only. The Queue card row still says a synopsis has *GitHub* beside it, which TD-4115 changes to the host's name; the report line's `!n` mark is not noted either. \u00a74.5 screen 6 is marked, the table is not. 5. minor. TD-4115 item 4 says `card_index`'s tuple \"then carries\" the sha for a Bitbucket branch with a `/` alone. It already carries `sha` for every synopsis (sessionorc/queue.py, `sval`, TD-3495); what is new is `synopsis_view` reading it. A builder would add or gate a field that exists. 6. minor. TD-4114's Done when holds no test that the home's reading carries `code_host` or that `forge_rows` takes it. The reference-link tests can pass on the address alone for public hosts, so a setting that never reaches the pages (GitHub Enterprise, self-hosted Gitea) would go unseen. TD-4114 item 2's \"kept through a failed pass\" has no test either. 7. minor. \u00a74.10 says every host not in the table, Azure DevOps and Bitbucket Data Center among them, is drawn as characters, never a guess (the synopsis: \"It never guesses an address\"). Step 3 gives any non-public host the setting's kind, so a machine-wide `forge` draws wrong links on those. Say the guarantee holds only with no setting that applies. 8. minor. \u00a74.10's answer for web pages at another address is to set `origin` to https and keep ssh for push. The home fetches `origin` unattended, so a private repo then needs an https credential for that fetch, or its reading stops moving. Neither the design nor the synopsis says so. 9. minor. The synopsis leaves out a cost the person would weigh: setting `bitbucket` or `gitea` makes agent-cadence report its pull request checks as not made until it learns those words.",
+   "by": "ao-shiftlead-first-read-td-3785",
+   "to": "design",
+   "head": "7ab2f814423e76c8164f28cfb763420528be3973",
+   "findings": {
+    "all": 9,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3785",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:11:16Z",
+    "ended": "2026-12-26T00:13:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 588207,
+      "cache_write": 102729,
+      "input": 16,
+      "output": 5983,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5296
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:13:49Z"
   }
  ],
  "intent": null,
