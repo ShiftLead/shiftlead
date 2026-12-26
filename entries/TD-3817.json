@@ -2,22 +2,29 @@
  "id": "TD-3817",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3817",
+ "stage": "build",
+ "holder": null,
  "branch": "td-3817-find-time",
  "pr": 7068,
- "entered_at": "2026-12-26T09:19:38Z",
+ "entered_at": "2026-12-26T09:26:40Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "022ccfb720625f020b1c211dbcd4da98bd3edf96",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -67,6 +74,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:19:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 022ccfb72. The live figures hold: my own GETs at live 75ded2f found 'regenerated' in no byte of /queue, named contractmatch#TD-331 with its place, and gave a warm first byte of 100 ms median (55 to 487, 1 of 25 over 300) at load 14. 1. build-changing: the pull request conflicts with main in the entry itself, and archiving it as it stands loses a live read main now asks for. #7055 (9d915b74d, merged after this branch was cut) added this Log line to docs/ledger/TD-3817.md: 'TD-4157 will move the find's index out of the rows' build: with it live, read a warm ask (one after a first ask of the same reading), and the first ask apart, its making named index in Server-Timing'. Nothing else holds that read: TD-4157's Done when asks for the seeded home alone, and TD-3218's Done when reads page loads and told_ms, not the find. Merge main, keep its Log line beside yours, then do one of two: keep TD-3817 open with today's read logged and an event (live) gate on TD-4157 being live (the check TD-3218 uses for it: file-contains shiftlead@promote/live docs/ledger/archive/TD-4157.md '**Resolved:**'), its Done when naming the warm ask and the first ask apart; or archive it and file a live-check entry that holds that read and gate, named in the Resolved or Log line. The first is the smaller change. 2. minor: docs/design/4.5-ui.md, screen 12 The read (line 5032 on main), says 'TD-3817 reads the live one'. If the entry is archived that sentence is stale: name the entry that holds the next live read. If the entry stays open, it stands.",
+   "by": "ao-shiftlead-review-td-3817",
+   "to": "build",
+   "head": "022ccfb720625f020b1c211dbcd4da98bd3edf96",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3817",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:23:36Z",
+    "ended": "2026-12-26T09:26:40Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 275969,
+      "cache_write": 61415,
+      "input": 10,
+      "output": 2764,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6018
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:26:40Z"
   }
  ],
  "intent": null,
