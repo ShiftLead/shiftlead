@@ -2,17 +2,18 @@
  "id": "TD-3600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3600",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3600",
  "pr": 7077,
- "entered_at": "2026-12-26T14:03:59Z",
+ "entered_at": "2026-12-26T14:08:28Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8297a2ff6492cca5b3e526b496f202c42cefecf9",
+   "head": "81f888f8cffa8ee5a07da71920b900617db192dd",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:03:59Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 81f888f8c. The first review's four findings are fixed: the home's own numbering pull request is merged by a squash merge asked at the pushed head, with no gate and whether or not its status was written; the primer is current; sync.uncounted leaves out cadence/numbers; an archived note has its own reason. Nothing new found. test_numbers.py and test_gate_sweep.py: 92 passed in a clone at this head; cadence/precheck on the head is green.",
+   "by": "ao-shiftlead-review-td-3600",
+   "to": "protected-read",
+   "head": "81f888f8cffa8ee5a07da71920b900617db192dd",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:04:48Z",
+    "ended": "2026-12-26T14:08:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 218929,
+      "cache_write": 92826,
+      "input": 8,
+      "output": 3969,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8658
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 11684,
+      "cache_read": 1014924,
+      "cache_write": 150161,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.638
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:08:28Z"
   }
  ],
  "intent": null,
