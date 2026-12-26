@@ -2,69 +2,21 @@
  "id": "TD-3543",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-3543",
  "pr": 7092,
- "entered_at": "2026-12-26T18:41:48Z",
+ "entered_at": "2026-12-26T19:36:33Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "One more pass": {
-   "blocked": true
-  },
-  "Drop the work": {
-   "archive": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "2c0428b866ab-266f0865656a3e85",
-  "ask": "Should the design get one more pass to correct a wrong task number and four small gaps?",
-  "context": "TD-3543 design, #7092 read at 9c67f8d18: one small fix needed, four minor. The design holds against the code. I checked the supervisor, Runner.cancel, the readers of the node's user, the switch-over's stop and start, and the user rule against devcontainer CLI 0.89.0's code (with our id label on the container, the definition's remoteUser still comes after the label's entries, so it wins). Blocking (a false statement, \u00a74.8.10): 1. docs/ledger/TD-4299.md, Fix step 2: \"before the asking for room there, TD-3771\". The check for room before a build is TD-4028's (design \u00a74.4a \"A node's image build starts only where the disk has room for it\"; TD-4028 Fix step 4 puts it before _clear_node). TD-3771 is the filtered copy and the build lock. Write TD-4028. Minor: 2. docs/history/TD-3543.md has only \"## \u00a74.4a\", though the PR also changes \u00a74.9e step 9. The repo's rule files the dated fact under the same section, so scripts/history.py 4.9e will not find it. 3. TD-4297 Fix step 1 reads a devcontainer.metadata label holding one object as a list of one. \u00a74.4a says the label is \"a JSON list\", and one that \"does not parse\" leaves the user unknown. State the one-object case in the design. 4. Synopsis, What it does: \"about half a minute at most after you started the container\" holds only while build_base runs. devcontainer up, which also builds the node's tmux layer and runs the repo's commands, is never looked at or cut (\u00a74.4a \"What may be cut short\"). 5. Synopsis, What it assumes leaves out that the devcontainer tool keeps choosing the user as it does today (the design copies the rule, read in 0.89.0; an upgrade that changes it parts the home from ao host up). The kill of the whole build was also tried with docker's legacy builder only.",
-  "answers": {
-   "One more pass \u2014 A design session corrects the task number and the small points, then the pull request is read again.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Drop the work \u2014 Nobody works on it again; the task is archived and its open pull request is closed; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "When a container used by agents is started by hand while ShiftLead is building its image, ShiftLead should stop the build and start the agent instead of waiting.",
-   "rounds": [
-    "First read, 26 December: A container that had lost its settings file would have had its agent started as the all-powerful root user.",
-    "First read, 26 December: The agent could still start as root, and your own setup command could be installing at the same moment.",
-    "First read, 26 December: The rule for which user the agent runs as was described wrongly.",
-    "First read, 26 December: One follow-up task names the wrong task for the free-space check. The behaviour designed is unaffected."
-   ],
-   "open": "One follow-up task cites the wrong task number. Also a missing history heading, one unstated case in the design, and two gaps in the plain-words summary.",
-   "links": [
-    "[Pull request #7092](https://github.com/ShiftLead/shiftlead/pull/7092)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/9c67f8d18f28eac3290c4b054c813fd0777598e2/docs/synopses/TD-3543.md)"
-   ],
-   "full": "TD-3543 design, #7092 read at 9c67f8d18: one small fix needed, four minor. The design holds against the code. I checked the supervisor, Runner.cancel, the readers of the node's user, the switch-over's stop and start, and the user rule against devcontainer CLI 0.89.0's code (with our id label on the container, the definition's remoteUser still comes after the label's entries, so it wins). Blocking (a false statement, \u00a74.8.10): 1. docs/ledger/TD-4299.md, Fix step 2: \"before the asking for room there, TD-3771\". The check for room before a build is TD-4028's (design \u00a74.4a \"A node's image build starts only where the disk has room for it\"; TD-4028 Fix step 4 puts it before _clear_node). TD-3771 is the filtered copy and the build lock. Write TD-4028. Minor: 2. docs/history/TD-3543.md has only \"## \u00a74.4a\", though the PR also changes \u00a74.9e step 9. The repo's rule files the dated fact under the same section, so scripts/history.py 4.9e will not find it. 3. TD-4297 Fix step 1 reads a devcontainer.metadata label holding one object as a list of one. \u00a74.4a says the label is \"a JSON list\", and one that \"does not parse\" leaves the user unknown. State the one-object case in the design. 4. Synopsis, What it does: \"about half a minute at most after you started the container\" holds only while build_base runs. devcontainer up, which also builds the node's tmux layer and runs the repo's commands, is never looked at or cut (\u00a74.4a \"What may be cut short\"). 5. Synopsis, What it assumes leaves out that the devcontainer tool keeps choosing the user as it does today (the design copies the rule, read in 0.89.0; an upgrade that changes it parts the home from ao host up). The kill of the whole build was also tried with docker's legacy builder only.",
-   "recommend": "One more pass",
-   "because": "The design now holds against the code, and what is left is a small text correction.",
-   "by": "ao-shiftlead-first-read-td-3543"
-  },
-  "at": "2026-12-26T18:46:01Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "One more pass \u2014 A design session corrects the task number and the small points, then the pull request is read again.",
  "verdicts": {
   "first-read": {
    "head": "9c67f8d18f28eac3290c4b054c813fd0777598e2",
@@ -460,6 +412,15 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T18:46:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "One more pass \u2014 A design session corrects the task number and the small points, then the pull request is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-26T19:36:33Z"
   }
  ],
  "intent": null,
@@ -493,5 +454,7 @@
   }
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
