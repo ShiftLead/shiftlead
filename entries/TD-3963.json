@@ -2,17 +2,17 @@
  "id": "TD-3963",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3963",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3963",
  "pr": 7026,
- "entered_at": "2026-12-26T04:26:07Z",
+ "entered_at": "2026-12-26T04:30:42Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8fbf71cc6737d10d1c69bbad7c1ac8429d827eb3",
+   "head": "918b967c202b3152bb3e020c38cfb5f02ba3aae9",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:26:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7026 at 918b967c2. The six findings of the first read are answered. One to fix, four minor. 1. build-changing (false statement): docs/history/TD-3963.md says 'all 76 designs filed since 2026-12-08 have that section, with one number each', which is the ground for counting a design's line on its Design PR section. On origin/main 80 designs filed since then have a merged 'TD-n design:' pull request and 76 carry the section: TD-3492 (#6444), TD-3499 (#6448), TD-3526 (#6478) and TD-3532 (#6497) have none. Say 76 of 80, and that a line naming one of the others is counted apart, or give those a way to be read. 2. minor: the 14-day figure ('one was filed more than 14 days after the newest it cites', repeated in the synopsis as 'only one came later') measures to the newest pull request an entry's text cites, not the one that let the defect in, so it is only a lower bound on the delay. Say so. 3. minor: the synopsis assumes 'agent-cadence and ledgerboard take the wider rule... If not, only designs can be named'. agent-cadence#TD-432 records that ledger.py already writes #123 and unknown and that --check passes; ledgerboard is asked for SPEC wording only. Drop ledgerboard from the bullet. 4. minor: the 14-day window compares Added:, a UTC date, with 'the commit's day', which names no zone. Say the merge day is the commit's UTC date, or two builders differ at the edge TD-4133 tests. 5. minor: 4.9c counts a review as passing when its stage's last ship row for the pull request carries a run. A stage that shipped one head and later sent a newer one back, the pull request then merged by the person, still counts as passing it. Take the stage's last verdict row and require it to be ship.",
+   "by": "ao-shiftlead-first-read-td-3963",
+   "to": "design",
+   "head": "918b967c202b3152bb3e020c38cfb5f02ba3aae9",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3963",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:27:14Z",
+    "ended": "2026-12-26T04:30:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1487911,
+      "cache_write": 119145,
+      "input": 30,
+      "output": 13174,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7571
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 34,
+      "output": 20722,
+      "cache_read": 1645411,
+      "cache_write": 111710,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8187
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:30:42Z"
   }
  ],
  "intent": null,
