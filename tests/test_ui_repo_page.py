@@ -406,6 +406,34 @@ def test_the_warnings_draw_under_the_title_and_each_lack_in_place_of_technical_d
     assert re.findall(r'class="seamline">([^<]*)<', seams) == ["ledgerboard v1.2 here, v1.3 in this build"]
 
 
+def test_the_repo_pages_for_you_draws_the_entries_with_no_number_yet(tmp_path, monkeypatch):
+    """§4.5 screen 11 *For you* (TD-4093): a moved repo's entry with no number yet that waits on the person is in the
+    column by its title, with no number yet and no press; one put off is drawn and counted nowhere."""
+    root = str(tmp_path / "samscrape")
+
+    def loose(n: int, title: str, **need) -> dict:
+        nid = f"unnumbered/2026-12-0{n}-deadbeef.md"
+        return {"title": title, "need": {"id": nid, "person": "paul", "kind": "step", "state": "now", **need}}
+
+    r = reading(root)
+    r["ledger"]["unnumbered"] = [loose(1, "Buy the thing"), loose(2, "Post the letter")]
+    html = client(monkeypatch, tmp_path, fake({root: r}, [])).get("/repo/samscrape").text
+    foryou = html.split('id="col-foryou"')[1].split('class="bcol"')[0]
+    assert foryou.index('id="TD-283"') < foryou.index("Buy the thing") < foryou.index("Post the letter")
+    assert foryou.count("no number yet</span>") == 2
+    assert '<span class="meta bcount">3</span>' in foryou, "they are in the column's count"
+    for row in foryou.split('data-msg="ledger:samscrape:unnumbered/')[1:]:
+        foot = row[row.index("mfoot") :]
+        assert "data-act=" not in foot and ">Open</a>" not in foot, "no press, and no link to this same page"
+    # alone, and put off: drawn, counted nowhere, and the column does not read *nothing here*
+    r["ledger"]["entries"] = []
+    r["ledger"]["unnumbered"] = [loose(1, "Buy the thing", state="waiting", asks_again="2999-01-01")]
+    html = client(monkeypatch, tmp_path, fake({root: r}, [])).get("/repo/samscrape").text
+    foryou = html.split('id="col-foryou"')[1].split('class="bcol"')[0]
+    assert "Buy the thing" in foryou and '<span class="meta bcount">0</span>' in foryou
+    assert "nothing here" not in foryou
+
+
 def test_the_repo_pages_for_you_row_carries_its_signature_and_a_failed_press_line(tmp_path, monkeypatch):
     """The Repo page's For you rows are laid as the Inbox's are (§4.4 *A press is an operation*, TD-3193): each row
     carries its `data-sig`, and a failed operation on its entry draws its line there, as on every other page."""
