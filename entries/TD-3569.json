@@ -2,22 +2,29 @@
  "id": "TD-3569",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3569",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3569",
  "pr": 7088,
- "entered_at": "2026-12-26T15:59:48Z",
+ "entered_at": "2026-12-26T16:03:23Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e81ce1d53379e940b9807c4fe5e66dec5ee8206d",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T15:59:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at e81ce1d53379e940b9807c4fe5e66dec5ee8206d. 2 findings, 1 blocking. 1. build-changing: the new `migrate` line would show a false warning on the Sessions page, and neither \u00a75 nor TD-4293 covers it. \u00a75 (*A `reserve` under a team is not read*) and TD-4293 Fix 3 add a `reserve` line to the `settings` read's `migrate`, and name only `ao settings` and the Settings page as printing it. A third reader exists: `uiconf.migrate_note()` returns `migrate[0]` (src/shiftlead/ui/uiconf.py:290), and src/shiftlead/ui/templates/org.html:47 draws, for any non-empty note, the fixed words \"\u26a0 migrate: ui.yml is no longer read \u2014 move its open_in under person: in settings.yml\" (the reserve text would be only the hover). Built as written, a leftover `teams.<team>.reserve` with no ui.yml makes the Sessions page tell the person to move a file they do not have. With both present, only the first line is read. Fix: say in \u00a75 (the `ui.yml` paragraph says the Sessions page's teams line reads `migrate`) and in TD-4293 what that line shows for a reserve, either nothing (it keeps to the ui.yml line) or each line's own words, and add the case to Done when and Location (uiconf.py, org.html). 2. minor: TD-4293 Fix 2 removes `extra` from `teamstore.login_rows` and names only agent_sorter.py as passing it positionally as 0. src/sessionorc/agent_tick.py:6279 also does (`login_rows(read, ..., 0, now)`). The entry's `login_rows(` grep does find it. Otherwise: no design or glossary passage still states a team reserve as working, the nine unbuilt marks match the test's list, the synopses agree with the design, the Worth keeping section answers all three, the Settings mockup shot matches, and cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-first-read-td-3569",
+   "to": "design",
+   "head": "e81ce1d53379e940b9807c4fe5e66dec5ee8206d",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3569",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T16:01:11Z",
+    "ended": "2026-12-26T16:03:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1368659,
+      "cache_write": 149432,
+      "input": 24,
+      "output": 11427,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8489
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T16:03:23Z"
   }
  ],
  "intent": null,
