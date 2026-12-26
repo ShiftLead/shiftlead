@@ -2,17 +2,17 @@
  "id": "TD-3543",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3543",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3543",
  "pr": 7092,
- "entered_at": "2026-12-26T17:26:50Z",
+ "entered_at": "2026-12-26T17:29:22Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cec6786bd66efdf6ef56d95e2bfd999795a268cf",
+   "head": "54e35793c913b8cff41ff8567ac3ac883a95d1dd",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:26:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 54e35793c. Two findings, both build-changing. 1. After a cut the agent can still be started as root, though the definition is there. \u00a74.4a (\"Only where the node's generated definition is there\") says that after a cut the agent is started as the node's own user. That holds only where the repo's devcontainer.json names `remoteUser`. `_remote_user` (src/sessionorc/containers.py:1012-1016) reads that one key from the generated definition and answers `root` without it. A repo that takes its user from the image (USER, containerUser or the image's devcontainer.metadata label) has none. `host_up` (containers.py:934) instead takes `remoteUser` from `devcontainer up`'s own answer. So today a container started by hand during a build ends with `devcontainer up` and the right user; with the cut, the next look goes to `start` with `_remote_user` and starts the agent as root, with root-owned files on the node's volume. TD-4295's test names a user other than root in the definition, so it passes over this. TD-4297 covers only a missing or unreadable definition, and its last Done-when line (a node whose definition is there asks docker nothing more) would keep the fault. Fix: either a cut happens only where the definition names `remoteUser`, or TD-4297 covers a definition with no `remoteUser` and TD-4295 waits on it; add the test case either way. 2. \"No `ao host up` is still installing in it\" is false (the \"Accepted\" paragraph). The build lock (\u00a74.4a, One build of a node at a time; TD-3771) is held only until `devcontainer build` ends. An `ao host up` on a container that already exists takes no lock at all, and one that built has released it before `devcontainer up` and `provision`. So an `ao host up` that has finished its build can be what brings the container up while the supervisor, which looked before the container existed, is building: the look cuts, and the next look starts or (with TD-3772) provisions while that `ao host up` is still installing. The same when a person starts the container by hand and then runs `ao host up` during the supervisor's build. Fix: say this is accepted and why two installs do no harm, or hold the act off while an `ao host up` runs, and take out the claim. Checked and sound: the Worth keeping section (all three answers, countable against host.json), the synopsis against the design, the cancel fault (Runner.cancel terminates only the CLI), no control added, merges cleanly with main, precheck green.",
+   "by": "ao-shiftlead-first-read-td-3543",
+   "to": "design",
+   "head": "54e35793c913b8cff41ff8567ac3ac883a95d1dd",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3543",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:27:25Z",
+    "ended": "2026-12-26T17:29:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 285431,
+      "cache_write": 72921,
+      "input": 10,
+      "output": 5809,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3784
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 12437,
+      "cache_read": 1038522,
+      "cache_write": 102413,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6379
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:29:22Z"
   }
  ],
  "intent": null,
