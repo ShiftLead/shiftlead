@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3596",
+ "holder": null,
  "branch": "build-td-3596",
  "pr": 7082,
  "entered_at": "2026-12-26T17:11:50Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "47f97b39fec463b970055d8d7d8e2b425e289201",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "47f97b39fec463b970055d8d7d8e2b425e289201",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:11:50Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 47f97b39fec463b970055d8d7d8e2b425e289201. A moved repo's presses and stage questions write the entry alone, as the Done when asks: I read the writers, the home's roads, the stage record's count of send-backs, the pages and the design, and found no press or stage question left on the board. Run here in a clone: test_moved_presses.py, the board-add, moved-needs and Queue page tests, the four stage suites and nineteen files of old-repo press and page tests, all passing; the precheck is green on this head. The four screenshots match their lines. 3 findings, none blocking. 1. minor: src/shiftlead/ui/inbox.py, `_moved_fields`: Have a session do it is withheld on a step whose state is `returned`, but drawn again once that step is put off. Probed: answered \"have a session do it\" 6 days ago, then Not yet: state `waiting`, the answer still standing, `session_do` true. \u00a74.4b and \u00a74.5a say never on one already answered. A press writes the same answer again and loses nothing. Fix: withhold it where `need.answered` holds an answer other than Not clear, with that case in the test. This is the last review's finding, still there. 2. minor: src/shiftlead/ui/templates/inbox_row.html, macro `ledger`: on a row that is not a whole card item (the Repo page's), a question whose Answers name Not yet draws the \u25be date box twice, once beside that answer and once in the foot, whose `not_yet` call does not test `e.later`. Probed with `Go | Not yet | Hold: <note>`: two date boxes. \u00a74.4b has it once, in its own place. Both work. Fix: `{%- if e.moved and e.later is none %}` in the foot, as `answer_row` has it. 3. minor: tests/test_moved_presses.py, `test_an_old_repos_press_writes_the_board_as_before` presses nothing: it asserts only that `moved_tree` is False. The older suites hold the behaviour. Fix: name it for what it checks.",
+   "by": "ao-shiftlead-protected-read-td-3596",
+   "to": "merge",
+   "head": "47f97b39fec463b970055d8d7d8e2b425e289201",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3596",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:12:17Z",
+    "ended": "2026-12-26T17:20:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1647943,
+      "cache_write": 206345,
+      "input": 24,
+      "output": 13203,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2445
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:20:57Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-3596": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "47f97b39fec463b970055d8d7d8e2b425e289201",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
