@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2033",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
  "entered_at": "2026-12-26T04:47:00Z",
@@ -16,7 +16,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -1727,6 +1727,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:47:00Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at e57e8c69: ship, four minor findings, none changes what a builder builds; main merges in cleanly. New: (1) TD-2033 Worth keeping says 'up to 24 commits a day for each home'; \u00a74.4c 'When it is written' gives 24 (plus one per host-agent start) for a quiet home only, and a busy one also writes as teams, claims and branches change. Seen already by the second read, checked and agreed: (2) the same section leaves out the host-record marks, wait and standing aside, promote.each_home and the mark beside last.json, and the added origin asks and two-look sweep; (3) TD-4141 matches the lift line's 'by <name>' to a home's name, but agent_tick.py rewrites characters outside [A-Za-z0-9_.@/-] to '-', so compare after that rewrite; (4) the synopsis's 'What it assumes' leaves out that the two clocks agree to within minutes.",
+   "by": "ao-shiftlead-fact-check-td-2033",
+   "to": "merge",
+   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:47:30Z",
+    "ended": "2026-12-26T04:49:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1165562,
+      "cache_write": 132682,
+      "input": 24,
+      "output": 8695,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7343
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 38,
+      "output": 13207,
+      "cache_read": 2176146,
+      "cache_write": 154610,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9682
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:49:51Z"
   }
  ],
  "intent": null,
@@ -1787,6 +1840,10 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
