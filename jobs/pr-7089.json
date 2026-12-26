@@ -6,16 +6,32 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7089",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261226T154456Z",
  "pr": 7089,
- "entered_at": "2026-12-26T16:09:20Z",
+ "entered_at": "2026-12-26T16:14:23Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "verdicts": {},
- "history": [],
+ "offers": 0,
+ "waits": "merging",
+ "verdicts": {
+  "fact-check": {
+   "head": "fd88307fe5dc782f6987772db19404e926d3d1fb",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at fd88307fe: the changed sentences match the code. Two minor, neither from this PR's new wording: (1) 4.5 screen 11 still says an unserviced repo's page is reached from `ao repo`, which lists the repo but prints no link to the page; (2) the docstring at tests/test_repo_facts.py:665 still says `ao repo` shows 'lift #n open', a mark #7058 removed.",
+   "by": "ao-shiftlead-fact-check-job-pr-7089",
+   "to": "merge",
+   "head": "fd88307fe5dc782f6987772db19404e926d3d1fb",
+   "at": "2026-12-26T16:14:23Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -23,5 +39,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-26T16:09:20Z"
+ "opened_at": "2026-12-26T16:09:20Z",
+ "merging": {
+  "head": "fd88307fe5dc782f6987772db19404e926d3d1fb",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
