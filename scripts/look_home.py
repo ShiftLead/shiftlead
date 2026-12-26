@@ -76,7 +76,7 @@ LONG_LEDGER = """# Technical debt
 def moved_ledger(today: date) -> str:
     """`--moved` (TD-3595, design §4.4b): the long repo's ledger declares `Ledgerboard: 4` — a question, a step, one
     the person put off, one answered four days ago that nobody acted on (and one so answered, then put off), a
-    part a question covers, and a question asked early behind a free build."""
+    part a question covers, and two questions asked early, one behind a free build and one behind its own date."""
 
     def entry(n: int, title: str, blocked: str, body: str, extra: str = "") -> str:
         return (
@@ -130,6 +130,7 @@ def moved_ledger(today: date) -> str:
             ),
             entry(8, "A question asked early", f"TD-009, {mine}", ask.format(q="Which format for the importer?")),
             entry(9, "The importer", "", "**Fix:** build it.\n").replace("**Blocked by:** \n", ""),
+            entry(10, "A question for after a date", f"until {later}, {mine}", ask.format(q="Which plan after that?")),
         ]
     )
 

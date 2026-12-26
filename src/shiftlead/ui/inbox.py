@@ -4832,6 +4832,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
         and queue_mod.qid(name, str(e.get("id"))) not in covered
     ]
     loose = [u for u in (r.get("ledger") or {}).get("unnumbered") or () if ledger_mod.item_kind({"moved": True, **u})]
+    today = now.astimezone(UTC).date().isoformat()  # what an unnumbered entry's `until` is read against
     if not entries and not loose:
         return None
     every = [e for e in ((r.get("ledger") or {}).get("entries") or []) if isinstance(e, dict)]
@@ -5038,6 +5039,13 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             )
     for u in loose:  # no number yet: drawn by its title, and takes no press (§4.4b)
         n = u["need"]
+        early = ledger_mod.is_early({"moved": True, **u}, today)
+        early_line = ""
+        if early and n.get("state") == "early":
+            early_line = "once its blocker closes"  # no entry in the reading to name it from
+        elif early:  # its own date or event, in an entry's words
+            waits = queue_mod.Counted({}, {}, {}, {"": ledger_mod.gate_waits(u, today)})
+            early_line = queue_mod.early_line("", waits, {})
         rows.append(
             {
                 "row": "ledger",
@@ -5058,9 +5066,8 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "url": f"/repo/{quote(name)}",
                 "unnumbered": True,
                 "put_off": ledger_mod.put_off({"moved": True, "need": n}),
-                # no entry in the reading to name its blocker from (§4.4b *An entry with no number yet*)
-                "early": ledger_mod.is_early({"moved": True, "need": n}),
-                "early_line": "once its blocker closes" if ledger_mod.is_early({"moved": True, "need": n}) else "",
+                "early": early,  # §4.4b *An entry with no number yet*
+                "early_line": early_line,
             }
         )
     return {

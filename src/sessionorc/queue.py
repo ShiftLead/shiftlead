@@ -2371,18 +2371,6 @@ class Counted(NamedTuple):
     gates: dict[str, list[str]]
 
 
-def gate_waits(e: Mapping[str, Any], today: str) -> list[str]:
-    """An entry's own date or event waits (§4.4 *A question whose entry only waits is asked early*, TD-2172), read
-    from its `gates` (`ledger.gates_of`): `until <date>` for each `until` day after `today`, then `event (<name>)`
-    for each event gate."""
-    g = e.get("gates")
-    if not isinstance(g, Mapping):
-        return []
-    days = sorted(str(d) for d in g.get("until") or () if str(d) > today)
-    events = [str(x.get("name") or "") for x in g.get("events") or () if isinstance(x, Mapping)]
-    return [f"until {d}" for d in days] + [f"event ({n})" for n in events if n]
-
-
 def counted_work(
     entries: Mapping[str, Mapping[str, Any]],
     xref: Callable[[str], str | None],
@@ -2399,7 +2387,8 @@ def counted_work(
     blocker whose own chain reaches the member is not added, as `open_work` drops one (a cycle of gated ids counts
     for nothing). `work` is `with_held(open_work(…))` alone, what every reader reads until the next slice switches
     them to the fact; `wide` is the fixed point. `parts` are the counted ids naming the member, or one of its held
-    builds, in `Part of:`; `gates` each member's own `gate_waits` (`today`, the UTC day, by default the clock's)."""
+    builds, in `Part of:`; `gates` each member's own `ledger.gate_waits` (`today`, the UTC day, by default the
+    clock's)."""
     today = today or datetime.now(UTC).date().isoformat()
     blockers = _open_blockers(entries, xref)
 
@@ -2408,7 +2397,7 @@ def counted_work(
 
     # a moved repo's question is asked by its record's state, never by counted work (§4.4b)
     members = [q for q in entries if gated(q) and not entries[q].get("moved")]
-    gates = {q: w for q in members if (w := gate_waits(entries[q], today))}
+    gates = {q: w for q in members if (w := ledger_mod.gate_waits(entries[q], today))}
     base = open_work(entries, xref)
     work = {q: list(ids) for q, ids in base.items()}
     while True:
@@ -2426,11 +2415,12 @@ def counted_work(
     for q, ids in work.items():
         work[q] = sorted(ids, key=lambda w: _key_sort(str(entries[w].get("key") or ""), w))
     merged = with_held(work, held, entries, xref)
-    # a moved repo's question or step is early by its record (§4.4b), never by counted work: its waits are the open
-    # blockers in flight, its own or, where it has none, its parent's, and its own date or event. `wide` and `gates`
+    # a moved repo's question or step is early by its record and its own gates (`ledger.is_early`, §4.4b), never by
+    # counted work: its waits are the open blockers in flight, its own or, where it has none, its parent's, and its own
+    # date or event. `wide` and `gates`
     # alone take them: `work` is what the fact and `open_work` read
     for q, e in entries.items():
-        if not ledger_mod.is_early(e):
+        if not ledger_mod.is_early(e, today):
             continue
         up = parent_qid(e)
         near = blockers[q] - {w for w in blockers[q] if parent_qid(entries[w]) == q or w == up}
@@ -2438,7 +2428,7 @@ def counted_work(
             near = blockers[up] - {q}
         if near:
             merged[q] = sorted(near, key=lambda w: _key_sort(str(entries[w].get("key") or ""), w))
-        if own := gate_waits(e, today):
+        if own := ledger_mod.gate_waits(e, today):
             gates[q] = own
 
     def within(p: str | None, q: str) -> bool:  # `p` is `q` or one of its held builds, however deep

@@ -131,6 +131,18 @@ def gates_of(blocked_raw: str | None, section: str) -> dict[str, Any] | None:
     return {"until": list(g["until"]), "events": [{"name": n, "why": words.get(n, "")} for n in g["events"]]}
 
 
+def gate_waits(e: Mapping[str, Any], today: str) -> list[str]:
+    """An entry's own date or event waits (§4.4 *A question whose entry only waits is asked early*, TD-2172), read
+    from its `gates` (`gates_of`): `until <date>` for each `until` day after `today`, then `event (<name>)` for each
+    event gate."""
+    g = e.get("gates")
+    if not isinstance(g, Mapping):
+        return []
+    days = sorted(str(d) for d in g.get("until") or () if str(d) > today)
+    events = [str(x.get("name") or "") for x in g.get("events") or () if isinstance(x, Mapping)]
+    return [f"until {d}" for d in days] + [f"event ({n})" for n in events if n]
+
+
 def only_gated(entry: Mapping[str, Any]) -> bool:
     """Whether what keeps an entry from pickable is at most its `until` and `event` gates (TD-1395): no open
     id, no decision, no unreadable item and no open part."""
@@ -357,11 +369,18 @@ def _not_clear(need: Mapping[str, Any]) -> bool:
     return need.get("state") == "answered" and words.strip().rstrip(".").lower() == lb.NOT_CLEAR
 
 
-def is_early(entry: Mapping[str, Any]) -> bool:
-    """Whether a moved entry's question or step is the person's and not yet pressing: its record reads `early`, a
-    blocker in flight (§4.4b). Such an item is drawn whole and counted nowhere (`queue.asked`)."""
+def is_early(entry: Mapping[str, Any], today: str | None = None) -> bool:
+    """Whether a moved entry's question or step is the person's and not yet pressing (§4.4b): its record reads
+    `early`, a blocker in flight, or reads `now` while the entry's own `until` or `event` gate stands (`gate_waits`,
+    `today` the UTC day, by default the clock's). Such an item is drawn whole and counted nowhere (`queue.asked`,
+    which excepts a design with a question)."""
     n = _mine(entry)
-    return n is not None and n.get("state") == "early"
+    if n is None:
+        return False
+    if n.get("state") == "early":
+        return True
+    today = today or datetime.now(UTC).date().isoformat()
+    return n.get("state") == "now" and bool(gate_waits(entry, today))
 
 
 def put_off(entry: Mapping[str, Any]) -> str:
@@ -1043,12 +1062,22 @@ def need_detail(need: Mapping[str, Any]) -> list[str]:
 
 def unnumbered(text: str, archive: str | None, today: date | None = None) -> list[dict[str, Any]]:
     """A moved ledger's entries with no number yet that wait on a person (§4.4b *An entry with no number yet*):
-    `{title, need}`, by the file names `load()` notes under each heading. Drawn by title, with no press."""
+    `{title, need}`, and `gates` where its `Blocked by:` holds a date or event one, by the file names `load()` notes
+    under each heading. Drawn by title, with no press."""
     if not is_moved(text):
         return []
-    titles = {f"unnumbered/{m['file']}": m["title"].strip() for m in UNNUMBERED_NOTE.finditer(text)}
+    notes = list(UNNUMBERED_NOTE.finditer(text))
+    found: dict[str, dict[str, Any]] = {}
+    for i, m in enumerate(notes):
+        # these entries end the ledger text, so each runs to the next one's heading
+        end = notes[i + 1].start() if i + 1 < len(notes) else len(text)
+        section = f"## TD-1: {m['title']}\n{text[m.end() : end]}"
+        got = {"title": m["title"].strip()}
+        if gates := gates_of(lb.entries(section)[0]["blocked_raw"], section):
+            got["gates"] = gates
+        found[f"unnumbered/{m['file']}"] = got
     records = lb.person_needs([text, archive or ""], today or datetime.now(UTC).date())
-    return [{"title": titles[i], "need": n} for i, n in _one_each(records).items() if i in titles]
+    return [{**found[i], "need": n} for i, n in _one_each(records).items() if i in found]
 
 
 def _one_each(records: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:

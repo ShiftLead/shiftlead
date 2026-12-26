@@ -456,14 +456,18 @@ def _holding(view: dict, q: str) -> tuple[str, dict, dict]:
 
 
 def _early_reading(repos: dict) -> dict:
+    return _early_reading_of(_view(repos), repos, "once TD-002 closes")
+
+
+def _early_reading_of(view: dict, repos: dict, line: str) -> dict:
     """What each page says of TD-001: its row, its card's status and pills, and what counts it."""
-    group, c, row = _holding(_view(repos), "m#TD-001")
+    group, c, row = _holding(view, "m#TD-001")
     lf = ledger_for_you(repos, [], {}, now=NOW)
     html = str(CARD(c))
     return {
         "row": (row["state"], row["early_line"]),
         "card": (group, c["status"], c["wants"]["n"]["decide"], c["wants"]["n"]["do"], c["wants"]["n"].get("early")),
-        "edge": ("needsyou" in html, "Asked early: your answer acts once TD-002 closes." in html),
+        "edge": ("needsyou" in html, f"Asked early: your answer acts {line}." in html),
         "later": (lf["n"], [(x["early"], x["early_line"]) for x in _rows(repos).values()]),
     }
 
@@ -538,3 +542,44 @@ def test_a_design_with_either_gate_of_the_persons_is_not_done(gate):
     e = {"kind": "design-first", "parts_open": ["TD-002"], "blocked_by": [gate]}
     assert not queue.design_done(e)
     assert queue.design_done({**e, "blocked_by": []})
+
+
+_LATER = (TODAY + timedelta(days=9)).isoformat()
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "wait,line", [(f"until {_LATER}", f"once {_LATER}"), ("event (vendor)", "once its event lands")]
+)
+@pytest.mark.parametrize("gate,owner", [("decision (paul)", "grinder"), ("step (paul)", "grinder"),
+                                        ("decision (paul)", "paul")])  # fmt: skip
+def test_a_question_or_step_held_by_its_own_date_or_event_is_drawn_grey(tmp_path, wait, line, gate, owner):
+    body = _ask() if gate.startswith("decision") else "**Last step:** Deploy it.\n\n"
+    root, r = _moved(tmp_path / "moved", _q(1, "q", f"{wait}, {gate}", body, Owner=owner))
+    assert _by_id(r)["TD-001"]["need"]["state"] == "now", "ledgerboard calls no dated gate early"
+    got = _early_reading_of(_view({root: r}), {root: r}, line)
+    assert got == {
+        "row": ("asked early", line),
+        "card": ("waiting", "waiting", 0, 0, 1),
+        "edge": (False, True),
+        "later": (0, [(True, line)]),
+    }
+    assert ledger.classify(_by_id(r)["TD-001"])["counts"] == "for-you"
+    if gate.startswith("decision") and owner == "grinder":
+        head = {"Owner": "grinder", "Priority": "High"}
+        held = _entry(1, "q", Blocked_by=f"{wait}, decision (paul)", Answers="Go | Not yet", **head)
+        oroot, o = _repo(tmp_path / "old", "m", [held])
+        settle.mark_waits(o["ledger"]["entries"], NOW)
+        assert _early_reading_of(_view({oroot: o}), {oroot: o}, line) == got, "as a repo that has not moved draws it"
+
+
+@pytest.mark.unit
+def test_an_unnumbered_entry_held_by_its_own_date_is_counted_nowhere(tmp_path):
+    loose = (
+        "## Buy the thing\n<!-- ledgerboard: unnumbered/2026-12-01-deadbeef.md -->\n\n**Priority:** Low\n"
+        f"**Blocked by:** until {_LATER}, step (paul)\n\n**Last step:** Buy it.\n\n"
+    )
+    root, r = _moved(tmp_path, loose)
+    lf = ledger_for_you({root: r}, [], {}, now=NOW)
+    (row,) = [x for g in lf["groups"] for x in g["rows"]]
+    assert (row["early"], row["early_line"], lf["n"]) == (True, f"once {_LATER}", 0)
