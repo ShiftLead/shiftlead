@@ -142,8 +142,9 @@ def team_refusal(entry: dict[str, Any] | None, team: str, who: str = "") -> str 
     """Why a declared claim is refused by the entry's team (design §4.4 *An entry names its team*, TD-730),
     or None: on an entry marked `needs_team`, for every claimer, *TD-801 needs a team (untagged)*; on
     another team's entry, *TD-801 is db's: compliance-grinder-1 is compliance's*, never for a claimer with
-    no team (`team` ''). `who` is the claimer's name. `--force` passes both, as for a waiting entry."""
-    if not isinstance(entry, dict):
+    no team (`team` ''). `who` is the claimer's name. `--force` passes both, as for a waiting entry. An entry
+    on whose gate an answer stands is a work order, which any team's session may take (§4.4b)."""
+    if not isinstance(entry, dict) or (entry.get("need") or {}).get("answered"):
         return None
     i = str(entry.get("id") or "")
     tail = " (design §4.4 *An entry names its team*); claim it anyway with --force"

@@ -19,8 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import workorders
-from sessionorc.models import Session, is_ended
+from sessionorc.models import Session, is_ended, normalize_ref
 from shiftlead import flow3, stage_job, stage_job_make, stage_start
 from shiftlead.stage_acts import cannot_nudge
 from shiftlead.stage_fetch import judged_files
@@ -39,6 +38,7 @@ class JobFacts:
     """What the pass read for a repo's jobs.
 
     `live` holds the key of each object that still asks for its job: a decided board line still open and decided, a
+    moved repo's entry on whose gate an answer still stands, a
     pull request still open (`live_keys`). `rows` are the repo's pull requests, open and recently merged or closed, and
     must hold each open board answer's own (`stage_fetch.rows_of`, its `wanted`), else that job has no reading.
     `sessions` the
@@ -77,9 +77,8 @@ def live_keys(
     rows = tuple(rows)
     out = set()
     for o in orders:
-        oid = str(o.get("id") or "")
-        if oid.startswith(workorders.PREFIX):
-            out.add(f"board-{oid[len(workorders.PREFIX) :]}")
+        if key := stage_job.order_key(o):
+            out.add(key)
     for r in rows:
         num = r.get("number")
         if r.get("state") == "open" and isinstance(num, int) and not isinstance(num, bool):
@@ -152,7 +151,8 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
         read, s = _session(f, h)
         if not read:
             return None
-        holder = holder_on(s, lane_of(record), f.now, open_ask=h in f.open_asks, disk_full=f.disk_full)
+        ref = normalize_ref(lane_of(record))  # a claim's row holds it so, where a ledger may write `TD-8`
+        holder = holder_on(s, ref, f.now, open_ask=h in f.open_asks, disk_full=f.disk_full)
     head, nothing = None, False
     if doc is not None and f.root is not None and not record.get("holder") and not record.get("waits"):
         head, files = judged_files(f.root, record, doc, f.rows, f.protected)
@@ -194,14 +194,17 @@ def step(
     f: JobFacts,
     reach: JobReach,
     *,
-    asked_at: str | stage_job.PrObject,
+    asked_at: str | stage_job.PrObject | stage_job.AnswerObject,
     seat_busy: bool,
 ) -> JobStep:
     """Take the job `key`'s one act this pass, if it has one. `asked_at` is the seat's trigger's value for the key:
-    when its object asked, and for a pull request its order's kind, which a new record keeps."""
+    when its object asked, for a pull request its order's kind, which a new record keeps, and for an answered entry
+    its `need`, which each offer keeps."""
     s = reading_on(record, key, f, seat_busy=seat_busy)
     if s is None:
         return JobStep(key, read=False)
+    if record is not None and isinstance(asked_at, stage_job.AnswerObject):
+        s = replace(s, answered_again=stage_job.answered_again(record, asked_at.need))
     act = stage_job.choose(record, s)
     if act is not None and act.name == "nudge" and record is not None and s.holder is not None:
         h = s.holder
@@ -219,9 +222,11 @@ def step(
         return JobStep(key)  # a new job with no started team to run under: Offer's own condition, read again
     try:
         pr = asked_at if isinstance(asked_at, stage_job.PrObject) else None
+        answer = asked_at if isinstance(asked_at, stage_job.AnswerObject) else None
         made = stage_job_make.make(
             store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team, doc=f.docs.get(team),
             opened_at=stage_job.since_of(asked_at), kind=pr.kind if pr else "", reason=pr.reason if pr else "",
+            asked={**answer.need, "title": answer.title} if answer else None,
         )  # fmt: skip
     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
         log.info("the job act %s %s on %s found the state branch moved; it is chosen again", act.name, act.case, key)
@@ -252,7 +257,11 @@ def _started_one(got: JobStep) -> bool:
 
 
 def seat_pass(
-    store: StageStore, seat: str, objects: Mapping[str, str | stage_job.PrObject], f: JobFacts, reach: JobReach
+    store: StageStore,
+    seat: str,
+    objects: Mapping[str, str | stage_job.PrObject | stage_job.AnswerObject],
+    f: JobFacts,
+    reach: JobReach,
 ) -> tuple[JobStep, ...] | None:
     """One pass over `seat`'s jobs. `objects` is the seat's trigger (`stage_job.board_objects` or `pr_objects`): each
     object's key and when it asked (a pull request's a `PrObject`, its kind with it). Every open record of the seat

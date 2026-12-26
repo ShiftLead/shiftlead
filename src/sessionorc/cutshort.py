@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any, TypeGuard
 
 from sessionorc import board as board_mod
+from sessionorc import board_moved
 
 log = logging.getLogger(__name__)
 
@@ -50,6 +51,12 @@ _BODIES = frozenset(
         board_mod.ARCHIVE_BODY,
         board_mod.UNAPPLIED_BODY,
         board_mod.DESIGN_AGAIN_BODY,
+        board_moved.ANSWER_BODY,  # a moved repo's presses and questions (§4.4b)
+        board_moved.DONE_BODY,
+        board_moved.DESIGN_BODY,
+        board_moved.NEW_BODY,
+        board_moved.LEFT_BODY,
+        board_moved.ASK_BODY,
     )
 )
 _ENDS = tuple(
