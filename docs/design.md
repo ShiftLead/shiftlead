@@ -37,6 +37,9 @@ grep the directory, read a section by its file.
 - **§4.5b** [Reachability: the person's own route, and the shape of a hosted service](design/4.5b-reachability.md) — how the person reaches the page from anywhere over a route of their own (Tailscale first), the route port that checks who they are, and a hosted relay's shape.
 - **§4.5c** [Product direction](design/4.5c-product-direction.md) — the two products this architecture serves, and who owns the host in each.
 - **§4.5d** [Alerts and notes: what is on no entry's card](design/4.5d-alerts-and-notes.md) — what needs the person and names no entry stands at the head of the Queue, what needs nobody is on a Notes page, and the Inbox page goes (designed, not built).
+- **§4.5e** [What goes live: the completed entries a promote brings](design/4.5e-what-goes-live.md) — the list of finished entries that wait to go live, with a synopsis of each, under the Queue's promote line and on a page of its own (designed, not built).
+- **§4.5f** [What changed: the director's brief on a period](design/4.5f-what-changed.md) — what changed, was found and was fixed in each repo since the person last asked, or over n days: the facts by code, the words by the director (designed, not built).
+- **§4.5g** [What was done](design/4.5g-what-was-done.md) — a finished entry's summary in plain words, who writes it and what checks it, and the page of all completed entries (designed, not built).
 - **§4.6** [Transport and terminal mechanics](design/4.6-transport.md) — the links between UI, host agents and panes; reconnects, backoff, `unreachable`.
 - **§4.7** [CLI](design/4.7-cli.md) — the `ao` command: its verbs, its JSON, what each one mutates.
 - **§4.8** [Capabilities, report channels, and role presets](design/4.8-capabilities-roles.md) — what a session may do to shiftlead: grants, controllers, report channels, role presets, briefs.

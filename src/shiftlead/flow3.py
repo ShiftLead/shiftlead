@@ -37,7 +37,20 @@ CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "fixes", "size", "prompts", "brief", "also")
+AUDIT_KEYS = (
+    "name",
+    "model",
+    "every",
+    "touching",
+    "batch",
+    "coverage",
+    "fixes",
+    "size",
+    "list",
+    "prompts",
+    "brief",
+    "also",
+)
 # the keys of a built-in flow's audits a repo sets in `.shiftlead.yml`'s `flows:`: how often each runs, and its
 # paths and tools (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160)
 REPO_KEYS = ("every", "touching", "fixes", "coverage", "size")
@@ -256,6 +269,8 @@ def _audits(
                 bad.append(
                     f"{name}: `coverage:` stands only beside `batch:`: its findings are read line by line (rule 10)"
                 )
+        if "list" in a:
+            bad += [f"{name}: {why} (rule 10)" for why in _list_problems(a)]
         if "size" in a and (why := code_size.problem(a["size"])) is not None:
             bad.append(f"{name}: `size:` {why} (rule 10)")
         if not a.get("brief"):
@@ -287,6 +302,27 @@ def batch_of(audit: Mapping[str, Any]) -> int | None:
     entry*, TD-3038), or None where the audit has no `batch:` or one the check refuses."""
     raw = audit.get("batch")
     return int(raw["max"]) if raw is not None and _batch_problem(raw) is None else None
+
+
+def _list_problems(audit: Mapping[str, Any]) -> list[str]:
+    """Why an audit's `list: <n>` cannot stand where it does (rule 10, TD-3645): `n` a whole number from 1, beside a
+    clock of hours or days or `never`, and beside none of `touching:`, `batch:`, `fixes:` and `coverage:`."""
+    out = []
+    n = audit.get("list")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        out.append(f"`list:` is a whole number of findings from 1, not {n!r}")
+    every = str(audit.get("every", ""))
+    if every.endswith(" merged-pull-requests"):
+        out.append("`list:` stands only beside hours, days or `never`, not a count of merged pull requests")
+    out += [f"`{k}:` is refused beside `list:`" for k in ("touching", "batch", "fixes", "coverage") if k in audit]
+    return out
+
+
+def list_of(audit: Mapping[str, Any]) -> int | None:
+    """An audit's `list:`, the most findings its one list holds (§4.9c *An audit looks for work that earns too
+    little*, TD-3645), or None where the audit has none or one that is no number from 1."""
+    n = audit.get("list")
+    return n if isinstance(n, int) and not isinstance(n, bool) and n >= 1 else None
 
 
 def _fixes(raw: Any, stages: Mapping[str, dict[str, Any]], bad: list[str]) -> None:

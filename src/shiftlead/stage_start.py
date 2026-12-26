@@ -92,6 +92,19 @@ DESIGN_PR = (
     "design that ends `no-design-needed` writes neither."
 )
 
+# The three questions and their section's shape, in this one file of the package (design §4.9c *A design says what would
+# make it not worth keeping*); each place that tells them has its own opening line
+WORTH_KEEPING = Path(__file__).resolve().parent / "briefs" / "worth_keeping.md"
+ANSWER_WORTH = (
+    "\n**A design says what would make it not worth keeping**, whatever the brief below says: answer them.\n\n{words}"
+)
+CHECK_WORTH = (
+    "\n**This pull request is a design's, which says what would make it not worth keeping**: check the answers against "
+    "the repo. A missing answer, a store or a step the design adds and does not name, and a third answer nobody could "
+    "look up are findings; a design that stores again what is already stored, with no reason that holds, is a blocking "
+    "one.\n\n{words}"
+)
+
 
 TO_PERSON = (
     "\n**An end that goes to the person is refused once**, where its outcome goes to them or a limit on a move is "
@@ -220,6 +233,7 @@ class Work:
     # begun after a build starts clean*)
     set_aside: tuple[Mapping[str, Any], ...] = ()
     rebuilt: bool = False
+    design_read: bool = False  # the entry's latest `work-pushed` row is a design stage's: a review here reads a design
 
 
 @dataclass(frozen=True)
@@ -314,6 +328,10 @@ def briefs(
     ]
 
 
+def _worth_keeping() -> str:
+    return WORTH_KEEPING.read_text(encoding="utf-8").strip()
+
+
 def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:
     """How this stage is taken and ended: the `{flow}` of its session's prompt."""
     kind = stage["does"]
@@ -346,6 +364,9 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
         lines.append(LIVE_CHECK)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
+        lines.append(ANSWER_WORTH.format(words=_worth_keeping()))
+    elif kind == "review" and work.design_read and not work.live_check:
+        lines.append(CHECK_WORTH.format(words=_worth_keeping()))
     lines += _set_aside_lines(kind, work, aside, check)
     if entryid.has_prefix(work.entry):  # a job's end goes to the person as a notice, and takes no question
         lines.append(TO_PERSON)

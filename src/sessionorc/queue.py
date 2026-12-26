@@ -2127,6 +2127,7 @@ def reading(
                 "id": e["id"],
                 "title": e.get("title") or "",
                 "priority": e.get("priority") or "",
+                "design_first": str(e.get("kind") or "") == "design-first",  # a quiet word on its card (§4.9f)
                 "state": st,
                 "needs": needs,
                 "pr": (prs.get(q) or {}).get("number"),

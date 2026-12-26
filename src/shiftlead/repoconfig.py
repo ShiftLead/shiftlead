@@ -256,6 +256,10 @@ LAYOUT_SLOTS = (
 )
 GUIDE_SLOT = "{cadence_guide}"
 PR_PLACEHOLDER = "{pr}"
+# The three questions every design answers (design §4.9c *A design says what would make it not worth keeping*), one file
+# of the package, taken by a template's slot. No underscore: `brief.fill` reads `none` for a record made before it
+WORTH_PLACEHOLDER = "{worthkeeping}"
+WORTH_FILE = "worth_keeping.md"
 PR_IN_BRIEF = "<n>"
 DESIGN_DIR = "docs/design/"
 PIN_HEADER = "[agent-cadence]"  # a pinned repo's `docs/cadence.toml` table (dev-cadence TD-129)
@@ -876,6 +880,10 @@ class Role:
             handed = entry_text(*(HANDED_ENTRY[slot] for slot in ENTRY_SLOTS))
             text = text.replace(ENTRY_PLACEHOLDER, handed)
             slots[ENTRY_PLACEHOLDER] = {"text": handed}
+        if WORTH_PLACEHOLDER in text:
+            src = resources.files("shiftlead").joinpath("briefs", WORTH_FILE)
+            text = text.replace(WORTH_PLACEHOLDER, src.read_text(encoding="utf-8").strip())
+            slots[WORTH_PLACEHOLDER] = {"file": str(src)}
         if not context and CONTEXT_PLACEHOLDER in text:  # read for no role whose template has no place for it
             context = self.primer_path(read)
         fills = (
