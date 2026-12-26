@@ -779,13 +779,16 @@ def road_refusal(org: orgmod.Org, root: str, road: str, host: str) -> str:
     nobody holds (§4.9e)."""
     if teamstore.first_shape_off():
         return ""
-    if road == "done" and board_moved.moved_tree(root):
-        return ""  # the press writes the entry itself: no session reads a line (§4.4b)
     want = Path(root).expanduser().resolve()
     serving = [
         t for t in org.teams.values() if (p := org.checkout(t.repo, host)) and Path(p).expanduser().resolve() == want
     ]
     if not serving:
+        # a moved repo's **Done…** writes the entry itself: no session reads a line (§4.4b). A checkout that cannot
+        # be read is not known to have moved, so its press is refused as an old one's
+        with contextlib.suppress(board_mod.Refused):
+            if road == "done" and board_moved.moved_tree(root):
+                return ""
         return f"no team services {want.name}: nobody would read the line"
     if road not in ("design", "session"):
         return ""
