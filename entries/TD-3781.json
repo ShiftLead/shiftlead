@@ -2,17 +2,17 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3781",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-26T11:34:24Z",
+ "entered_at": "2026-12-26T11:39:17Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "88be5b66f34888e4965eeb208eab39a38142f8d4",
+   "head": "d5f4981c6cb7a98eb207c850180782e119f52721",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T11:34:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3781, #7075, read at d5f4981c6. Two findings must be fixed; six are minor. \"\u00a74.9i\" is docs/design/4.9i-director-training.md. BUILD-CHANGING 1. A director can answer a question in training by calling it `permissions`. \u00a74.9i's kind table says `permissions` is \"set by the home, never named\", but none of the four refusals in *In training* refuses it on a reply, on `ao board decide` or on a pass. Once the person lets `permissions` out (the synopsis suggests letting it out first), a reply with `--topic permissions --source ...` passes all four rules on any passed question, whatever its real kind, and `ao board decide` passes its three. A pass with that topic also counts toward the permissions record. So \"a brief a person replaced, or a model that forgets, answers nothing\" is not so. Refuse a named `permissions` on every road, and test it in TD-4179. 2. For a node's session the home cannot do what TD-4180 asks. \u00a74.9i keeps the verdict \"at the home's gate for decide, before a node's prompt is routed\", and also says an allow of what always reaches the person is \"refused in training too\". The call that check reads (`_prompt_calls`, read by `_kept_for_person`, src/sessionorc/agent_hook.py) is held only by the agent whose hook fired, so for a node's prompt only the node can run it (src/sessionorc/agent.py, `_gate`: \"refused where the prompt waits\"). As written, the home would keep and draw \"The director would allow this\" on a prompt that may never be allowed, and count it. Say how the node's verdict on this reaches the home (the node checks and marks the prompt, or the home asks the node). MINOR 3. \u00a74.9i's answer table offers **Agree in my own words** for \"a line taken out\", which has no sentence to open; the mockup draws Agree and Disagree alone there. Say which. 4. \u00a74.9i *What the director keeps* says the training record \"empties itself\"; *The record* keeps the newest fifty of a kind and expires nothing by age. 5. \u00a74.9i says only the person's press lets a kind out, while \u00a75 also allows the person's hand edit of `director.answers`. A hand edit records no `moves` day, so the card's \"answers itself since <day>\", the count's restart and `ao prefs training` have nothing to read. Say what they show then. 6. TD-4182 removes **Open file** from the *preferences proposed* row; \u00a74.5a and \u00a74.9i give its removal to TD-4183. 7. TD-3781 *Worth keeping*, \"Stores or adds\", names the training record but not the new store in the person's own file (the marks and *Not so*), nor the added step of answering each proposed change by itself. 8. docs/briefs/techlead-context.md \u00a73 says the director seat answers prompts by `permit`; it does not say that this design keeps its verdict unsent in training (designed, not built). The first read's nine are answered in this head. Checked and sound: the four mockup shots against the design's words apart from finding 3, the synopsis's shape and length, no merge conflict with main, precheck green.",
+   "by": "ao-shiftlead-first-read-td-3781",
+   "to": "design",
+   "head": "d5f4981c6cb7a98eb207c850180782e119f52721",
+   "findings": {
+    "all": 8,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T11:35:23Z",
+    "ended": "2026-12-26T11:39:17Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1974800,
+      "cache_write": 151799,
+      "input": 38,
+      "output": 20076,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0056
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 16697,
+      "cache_read": 1206423,
+      "cache_write": 157946,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9194
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T11:39:17Z"
   }
  ],
  "intent": null,
