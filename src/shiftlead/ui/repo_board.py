@@ -12,6 +12,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
+from sessionorc import ledger
 from sessionorc.models import is_ended, owner_word
 from shiftlead import flowdefs, repoconfig
 from shiftlead import org as orgmod
@@ -343,7 +344,8 @@ def board(
             "more": len(rows) - n_sent,
             "blocked": blocked if bwhole else [],
             "n_blocked": len(blocked),
-            "n": len(every) + len(col["orders"]),
+            # a moved repo's question put off is drawn in its place and counted nowhere (§4.4b)
+            "n": sum(1 for x in every if not ledger.put_off(x["ext"])) + len(col["orders"]),
             "kinds": kinds,
         }
 

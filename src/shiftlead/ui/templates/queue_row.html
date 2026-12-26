@@ -13,7 +13,7 @@
     *answered — waiting on <asker>*, the need words and a holderless *stalled* stay plain -#}
 {% macro state(r, words=False) %}{% set lim = r.holder.limit if r.state == 'limited' and r.holder and r.holder.limit else none %}{% set sw = lim.word if lim else (state_words(r.state) if words else r.state) %}{% set opens = r.holder and not r.archived and (r.with_you or (r.state or '').startswith(('with you in', 'held by')) or r.state in ('stalled', 'limited', DISK_WORD) or r.restart_word) %}
 {%- if r.with_you or r.answered %}{% if r.with_you and opens %}<a class="qstate s-with" href="/focus/{{ r.holder.id }}" title="open {{ r.holder.name }}">{{ sw }}</a>{% else %}<span class="qstate s-with">{{ sw }}</span>{% endif %}
-{%- elif r.then_yours or r.early or r.held_by %}<span class="qstate s-waiting">{{ sw }}</span>{# *waiting, then yours* and *asked early*: teal, their need no test reads (TD-1926, TD-2184) #}
+{%- elif r.then_yours or r.early or r.held_by or r.put_off %}<span class="qstate s-waiting">{{ sw }}</span>{# *waiting, then yours* and *asked early*: teal, their need no test reads (TD-1926, TD-2184) #}
 {%- elif r.needs %}<span class="qstate needs">{{ needs_word(r) }}</span>
 {%- elif r.state %}{% set cls = "qstate s-" ~ ('restart' if r.restart_word else 'disk' if r.state == DISK_WORD else r.state.split(' ')[0] | replace('#', 'pr')) ~ (" done" if r.archived else "") %}
 {%- if opens %}<a class="{{ cls }}" href="/focus/{{ r.holder.id }}" title="{{ stalled_title(r.holder) if r.state == 'stalled' else disk_title(r.holder) if r.state == DISK_WORD else (lim.title ~ ' · ' if lim else '') ~ 'open ' ~ r.holder.name }}">{{ sw }}</a>{% else %}<span class="{{ cls }}"{{ op_by(r.applying) }}>{{ sw }}</span>{% endif %}{% endif %}{% endmacro %}
@@ -168,10 +168,10 @@
 {#- `pword`: a card's page's row says its priority in words and *Needs you* for a need (§4.5 screen 12 *The ticket
     card's page*, TD-3495) -#}
 {% macro row(r, repo='', words=False, own='', pword=False) %}
-  <div class="qrow{% if r.archived %} archived{% endif %}{% if r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by) %} needsyou{% endif %}{% if r.state == 'stalled' %} stalled{% endif %}" style="--qd: {{ r.depth or 1 }}"{% if r.anchor %} id="{{ r.anchor }}"{% endif %} data-qid="{{ r.qid }}">
+  <div class="qrow{% if r.archived %} archived{% endif %}{% if r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by or r.put_off) %} needsyou{% endif %}{% if r.state == 'stalled' %} stalled{% endif %}" style="--qd: {{ r.depth or 1 }}"{% if r.anchor %} id="{{ r.anchor }}"{% endif %} data-qid="{{ r.qid }}">
     {%- for b in r.rails or [] %}{% if b %}<span class="qrail b-{{ b }}" style="--ql: {{ loop.index }}" aria-hidden="true"></span>{% endif %}{% endfor %}
     <span class="qid mono">{{ r.show }}</span>{% if pword %}<span class="qpword p-{{ (r.priority or 'none') | lower }}">{{ (r.priority or 'no priority') | capitalize }}</span>{% else %}{{ pbadge(r.priority) }}{% endif %}<span class="qtitle">{{ md(r.title, inline=True) if words else r.title }}{{ synopsis(r.synopsis, ' ') }}</span>
-    <span class="qright">{{ extras(r.ext, repo) }}{{ meter(r.meter) }}{% if pword and r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by or r.archived) %}<span class="qstate needs">Needs you</span>{% else %}{{ state(r, words) }}{% endif %}{{ afters(r, words, own) }}{% if not (r.state or '').startswith(('held by', 'with you in')) and not r.with_you %}{{ holder(r.holder, r.state == 'limited') }}{% endif %}{% if not r.ext or r.yours %}{{ menu(r) }}{% endif %}</span>
+    <span class="qright">{{ extras(r.ext, repo) }}{{ meter(r.meter) }}{% if pword and r.needs and not (r.with_you or r.answered or r.then_yours or r.early or r.held_by or r.put_off or r.archived) %}<span class="qstate needs">Needs you</span>{% else %}{{ state(r, words) }}{% endif %}{{ afters(r, words, own) }}{% if not (r.state or '').startswith(('held by', 'with you in')) and not r.with_you %}{{ holder(r.holder, r.state == 'limited') }}{% endif %}{% if not r.ext or r.yours %}{{ menu(r) }}{% endif %}</span>
     {{ builds(r.ext) }}
     {{ mentioned(r, words) }}
   </div>

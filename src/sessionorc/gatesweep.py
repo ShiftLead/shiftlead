@@ -552,19 +552,17 @@ def held_by_open(
     root: Path | str, lifts: list[dict[str, Any]], opened: list[dict[str, Any]], login: str | None,
     handed: Collection[int],
 ) -> dict[tuple[str, str], int]:  # fmt: skip
-    """Which of `lifts` an open pull request of the org's own already holds, `{(id, gate): its number}` (§4.4 *A
-    pass that finds one open leaves it alone*): every gate a `lifts/` one's `- lift:` lines name, one a session
-    took out of it since among them, an old `lift/TD-n/<gate>` head's gate, and a gate another open PR's diff
-    lifts. A fork's, or another login's not handed over, holds nothing; while the home's login is unread a branch
-    of this repo counts for this pass and a fork's never does."""
+    """Which of `lifts` an open pull request of the org's own already holds, `{(id, gate): its number}` (§4.4 *A pass
+    that finds one open leaves it alone*): every gate a `lifts/` one's `- lift:` lines name, one a session took out
+    of it since among them, and a gate another open PR's diff lifts. A fork's, or another login's not handed over,
+    holds nothing; while the home's login is unread a branch of this repo counts for this pass and a fork's never
+    does."""
     mine = [q for q in opened if reports.outside(q, login, handed) in (None, reports.LOGIN_UNREAD)]
     out: dict[tuple[str, str], int] = {}
     for q in mine:
         if reports.lifts_of(q["head"]):
             for m in LIFT_LINE.finditer(q["body"]):
                 out.setdefault((m[1], m[2]), q["number"])
-        if got := reports.lift_of(q["head"]):
-            out.setdefault((got[0], got[1]), q["number"])
     diffs: dict[int, str | None] = {}
     for x in lifts:
         key = (x["id"], x["gate"])

@@ -171,9 +171,9 @@ from .cards import (  # re-exported: routes, templates and tests read these from
 from .common import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     _CLOCK_CLASSES,  # noqa: F401
     _CLOCKED_TAG,  # noqa: F401
+    _DATED_STATE,  # noqa: F401
     _DICT_NAMES,  # noqa: F401
     _MONTHS,  # noqa: F401
-    _WAITS_UNTIL,  # noqa: F401
     CLOCK_WORDS,  # noqa: F401
     GO_SHOWN,  # noqa: F401
     GRANT_NOTES,  # noqa: F401
@@ -413,6 +413,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _subject_of,  # noqa: F401
     _team_wound,  # noqa: F401
     _trail_rows,  # noqa: F401
+    _uncounted,  # noqa: F401
     _waiting_names,  # noqa: F401
     _with_subject,  # noqa: F401
     _words_of,  # noqa: F401
@@ -5684,7 +5685,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         starts **beside** it (§4.5 screen 12 *Beside another holder*, TD-1984): its name, worktree and branch the
         first of `with-td-<n>`, `with-td-<n>-2` … `-9` that `entry_name_why` finds free (else the form, with the
         first's reason), no `lane`, and the prompt's holder sentence (`repoconfig.WORK_HELD`) naming the holder;
-        `why_key` is the entry's — *yours*, *decision*, else *card* — and the prompt reads *from the Queue*.
+        `why_key` is the entry's — *yours*, *step*, *decision*, else *card* — and the prompt reads *from the Queue*.
         Either way the prompt names the card's ids, waits on me — its Decide and Do items (`waits_on_me`) — and
         the rest (`card_entries`); an entry on no card is the one it names.
 
@@ -5858,12 +5859,16 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             type_ = type_ if type_ in orgmod.ENTRY_TYPES else orgmod.ENTRY_TYPES[0]
             if kept is not None:  # an archived entry: neither the person's nor held by their decision
                 why_key = "card"
-            elif ledger_mod.is_person_owner(entry.get("owner")):
-                why_key = "yours"
-            elif ledger_mod.decided_by(entry, ledger_mod.PERSON_OWNER) or not card_id:
-                why_key = "decision"
             else:
-                why_key = "card"
+                mine_kind = ledger_mod.item_kind(entry)  # an old repo's gate, a moved one's record (§4.4b)
+                if ledger_mod.is_person_owner(entry.get("owner")) and not (entry.get("moved") and mine_kind):
+                    why_key = "yours"
+                elif mine_kind == "owner":
+                    why_key = "step"
+                elif mine_kind == "decision" or not card_id:
+                    why_key = "decision"
+                else:
+                    why_key = "card"
             org, _notes = await asyncio.to_thread(org_here)
             # a switched team services its setting's repo with no file defining it (§4.9d, TD-2584): after the
             # cut-over the press starts on it, `plain` and with no controller where no definition names it
