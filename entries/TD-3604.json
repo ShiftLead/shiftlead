@@ -2,17 +2,17 @@
  "id": "TD-3604",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3604",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3604",
  "pr": 7049,
- "entered_at": "2026-12-26T16:24:34Z",
+ "entered_at": "2026-12-26T16:30:53Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "afe91d2223d22874bbc495c3a2d85d2245f0d63b",
+   "head": "e3d9e017074aa069c9f38a54cc7bc0592e046e9d",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T16:24:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e3d9e017. The second review's six findings are fixed where they pointed, the precheck is green on this head (its earlier red was three browser and clock tests), it merges cleanly, and I ran the short-name, entryid, history and synopsis tests green. Four new findings, three blocking; I ran 1 to 3 as small probes of the functions named. 1. BLOCKING. Another repo's short name changes what a branch means in a repo that has none. `stage_work.named_ids` (src/shiftlead/stage_work.py:51) reads a branch with `entryid.all_prefixes()`, every known repo's, and counts each hit as another entry, held or not. With some other repo on `WEB`, branch `td-204-web-3-layout` in a TD-only repo gives {TD-204, WEB-3}: `entry_work(\"TD-204\")` answers `none` where it answers `take` with no such repo known, `aside_work` answers nothing where it answered `close`, and `stage_end._pushed_pr` refuses the branch as not naming TD-204 alone. The Done when asks that a repo with no `Prefix:` line give byte for byte what it gave, and design 4.4 says what another repo calls itself never changes what this repo's words mean. Fix: pass the entry's own repo's prefixes to the three callers, not every repo's; say \"a prefix the repo lists\" in the new design sentence; test it with a second repo's name known. 2. BLOCKING. The respelling pass turns a reference that is no id of the repo into one of its entries. `_respell_claims` (src/sessionorc/agent_ids.py:208) calls `entryid.spelled`, which compares by number whatever the prefix. A claim on `PR-012`, stored before the repo took its name, becomes a claim on `SL-012` in the first pass that reads a ledger holding SL-012 (run: progress goes from ['PR-012'] to ['SL-012']), so the session then holds an entry it never claimed. Findings and lane words go the same way. This pull request's own design sentence says `PR-12` is not `TD-012`. Fix: respell only an id whose prefix the repo lists, as `entryid.as_held` already does; add a test. 3. BLOCKING. `ao card` does not find an old entry by the repo's short name. `_other_spellings` (src/shiftlead/ui/queue.py:1511) takes `TD` and the held entry's own prefix alone, so in a repo on `SL` that holds TD-003, `SL-3` and `s#SL-3` find nothing, while `entryref.typed` gives TD-003 for both. Likewise `SL-12` for SHL-012 in a repo listing `SHL, SL`. On the day a repo takes a name every entry it has is a `TD` one, so this is the common case. Design 4.4 says an id with the wrong prefix of the same repo still finds its entry, and docs/history/TD-3604.md says `ao card` takes any of its repo's spellings. The new test covers only an `SL` entry. Fix: compare with the prefixes of the card's repo (`entryid.prefixes_of(repo)`); test `SL-3` for TD-003 and the two-name repo. 4. Minor. Design 4.4 now says the find box still reads `TD` alone. The server's half does not: `findrule.is_id_word` goes through `entryid.is_find_id`, which reads every known repo's prefixes, so `sl-4` is an id word there and plain text in the page's script. Say which half reads what, or keep the server's on `TD` until TD-3605.",
+   "by": "ao-shiftlead-review-td-3604",
+   "to": "build",
+   "head": "e3d9e017074aa069c9f38a54cc7bc0592e046e9d",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T16:25:57Z",
+    "ended": "2026-12-26T16:30:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 345833,
+      "cache_write": 133903,
+      "input": 10,
+      "output": 7060,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2817
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 48,
+      "output": 25883,
+      "cache_read": 2880975,
+      "cache_write": 322972,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6778
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T16:30:53Z"
   }
  ],
  "intent": null,
