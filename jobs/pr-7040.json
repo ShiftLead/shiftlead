@@ -5,23 +5,24 @@
  "object": "7040",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7040",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "bump-cadence-prefix",
  "pr": 7040,
- "entered_at": "2026-12-26T08:06:32Z",
+ "entered_at": "2026-12-26T08:11:39Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "review": {
-   "head": "bc63e0e33d2af465e04a08c41f2079db60ca0a48",
+   "head": "27f5e2391735e96e49fb991df60c0d647baac711",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -69,6 +70,15 @@
    "to": "review",
    "head": "27f5e2391735e96e49fb991df60c0d647baac711",
    "at": "2026-12-26T08:06:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 27f5e2391. The earlier findings are answered; the pin, the vendored ledgerboard and the precheck are sound. Run here: with the Not answers: line declared, 2 of 15 tests in tests/test_not_clear_reanswer.py fail with the case (d) refusal, as design 4.4 and TD-3991 now say; the tripwire half was confirmed by reading only. 1. minor: docs/ledger/TD-3991.md, Why, second paragraph still says design 4.4 'already says this board declares them in the pull request that bumps the pin past agent-cadence#TD-337'. This pull request rewords 4.4, so that sentence is stale; TD-3991's build can drop it.",
+   "by": "ao-shiftlead-review-job-pr-7040",
+   "to": "protected-read",
+   "head": "27f5e2391735e96e49fb991df60c0d647baac711",
+   "at": "2026-12-26T08:11:39Z"
   }
  ],
  "closed_at": null
