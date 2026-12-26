@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": "ao-shiftlead-review-td-3595",
+ "holder": null,
  "branch": "build-td-3595",
  "pr": 6999,
  "entered_at": "2026-12-26T03:03:25Z",
@@ -16,13 +16,16 @@
  "moves": 10,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "build",
+  "count": "review:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "48c5e15898a703303108fc71b2a30de88962cf80",
+   "head": "b04320617b868cae1a64073e135bf13f1dc33ae1",
    "stage": "review",
    "outcome": "changes-wanted"
   },
@@ -506,9 +509,102 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T03:03:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b04320617. The states, the counts of now/waiting/answered/returned, the covered part, the put-off item, Context/Recommended/Caveats and the screenshots hold; tests/test_moved_needs.py passes (29) and the precheck is green. Two findings; the first was there at the earlier reads and they missed it. 1. build-changing: a moved repo's question asked early is drawn and counted as a need. \u00a74.4 \"A question whose entry only waits is asked early\" and \u00a74.5 screen 12 \"A question asked early is no want while its entry waits\" (TD-2172, TD-2231) put a `decision (paul)` entry held by an open blocker in the grey section: row word \"asked early\", press line \"Asked early: your answer acts once TD-n closes\", on no pill, no \"needs you\", in no Needs you (n), top bar or rail number. \u00a74.4b does not take that back for a moved repo: its table calls `early` \"the person's, not yet pressing\", \u00a74.5 says a moved repo's card and colours do not change, and the put-off item sits \"in the grey section an early question has\". The count rule for `early` in \u00a74.4b is `ledger.classify`'s, which by \u00a74.4 reads for-you for an early entry in an old repo too. What the code does: `queue.counted_work` leaves moved entries out of `members`, so no `early` mark is stamped; `ledger.NEEDING` holds \"early\"; `queue._own` and `_status` then read it as a need, and the diff never maps the record's `early` state to the row's or item's mark. I ran the same two entries (TD-001 blocked by TD-002 and decision (paul); TD-002 a free build) both ways: - old repo: no \"needs you\", pill decide 0, row \"asked early\", the press line drawn, ledger_for_you n 0; - moved repo: card \"needs you\", pill decide 1, row word empty, no early line, ledger_for_you n 1. So at the cut-over every early question turns its card orange and is counted, which TD-2172 was written to stop. test_each_state_of_the_record_counts_and_draws_as_the_table_says asserts it (TD-006 among the four counted), so the test holds the wrong behaviour. Fix: give a moved entry whose record is `early` the early mark and its line (the blocker it waits on), uncounted on the Queue, Inbox, Repo page and rail, with classify still for-you, and test it on each page. Say in \u00a74.4b what the old exceptions become (a design with a question, and a step, are not asked early today). If early is meant to be a need in a moved repo, \u00a74.4b, \u00a74.4 and \u00a74.5 must say so in this pull request, with the reason. 2. minor: `queue.design_done` reads only `decision (paul)` (ledger.decided_by), so a moved `design-first` entry with an open part and a `step (paul)` reads as done (checked: True with the step, False with the decision), and by \u00a74.8 its session's derived claim is retired while the person's step stands. Read either gate there, or note it on an entry.",
+   "by": "ao-shiftlead-review-td-3595",
+   "to": "person",
+   "head": "b04320617b868cae1a64073e135bf13f1dc33ae1",
+   "blocked": {
+    "to": "build",
+    "count": "review:changes-wanted"
+   },
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:04:27Z",
+    "ended": "2026-12-26T03:10:55Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1595604,
+      "cache_write": 178260,
+      "input": 24,
+      "output": 14766,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0406
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 92,
+      "output": 58193,
+      "cache_read": 5904279,
+      "cache_write": 731514,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.1972
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T03:10:55Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should a build session fix the one remaining fault in this work, though review has already sent it back three times?",
+  "context": "Read at b04320617. The states, the counts of now/waiting/answered/returned, the covered part, the put-off item, Context/Recommended/Caveats and the screenshots hold; tests/test_moved_needs.py passes (29) and the precheck is green. Two findings; the first was there at the earlier reads and they missed it. 1. build-changing: a moved repo's question asked early is drawn and counted as a need. \u00a74.4 \"A question whose entry only waits is asked early\" and \u00a74.5 screen 12 \"A question asked early is no want while its entry waits\" (TD-2172, TD-2231) put a `decision (paul)` entry held by an open blocker in the grey section: row word \"asked early\", press line \"Asked early: your answer acts once TD-n closes\", on no pill, no \"needs you\", in no Needs you (n), top bar or rail number. \u00a74.4b does not take that back for a moved repo: its table calls `early` \"the person's, not yet pressing\", \u00a74.5 says a moved repo's card and colours do not change, and the put-off item sits \"in the grey section an early question has\". The count rule for `early` in \u00a74.4b is `ledger.classify`'s, which by \u00a74.4 reads for-you for an early entry in an old repo too. What the code does: `queue.counted_work` leaves moved entries out of `members`, so no `early` mark is stamped; `ledger.NEEDING` holds \"early\"; `queue._own` and `_status` then read it as a need, and the diff never maps the record's `early` state to the row's or item's mark. I ran the same two entries (TD-001 blocked by TD-002 and decision (paul); TD-002 a free build) both ways: - old repo: no \"needs you\", pill decide 0, row \"asked early\", the press line drawn, ledger_for_you n 0; - moved repo: card \"needs you\", pill decide 1, row word empty, no early line, ledger_for_you n 1. So at the cut-over every early question turns its card orange and is counted, which TD-2172 was written to stop. test_each_state_of_the_record_counts_and_draws_as_the_table_says asserts it (TD-006 among the four counted), so the test holds the wrong behaviour. Fix: give a moved entry whose record is `early` the early mark and its line (the blocker it waits on), uncounted on the Queue, Inbox, Repo page and rail, with classify still for-you, and test it on each page. Say in \u00a74.4b what the old exceptions become (a design with a question, and a step, are not asked early today). If early is meant to be a need in a moved repo, \u00a74.4b, \u00a74.4 and \u00a74.5 must say so in this pull request, with the reason. 2. minor: `queue.design_done` reads only `decision (paul)` (ledger.decided_by), so a moved `design-first` entry with an open part and a `step (paul)` reads as done (checked: True with the step, False with the decision), and by \u00a74.8 its session's derived claim is retired while the person's step stands. Read either gate there, or note it on an entry.",
+  "answers": {
+   "Fix it and review again \u2014 A build session makes questions that cannot take effect yet draw grey and uncounted, as they do today, and a session reviews it again.": {
+    "blocked": true
+   },
+   "Rethink the design first \u2014 A design session settles how such questions look in a moved repository, and the build starts again later; its open pull request is closed too": "design",
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Your questions and steps are to be kept on ledger entries alone, not copied to a board. This work makes the Queue, the Inbox and the Repo page read them from there. No repository uses the new form yet, so nothing you see today is affected.",
+   "rounds": [
+    "Review, 25 December: An answer you gave and then put off was no longer shown, and the waiting words were not the design's.",
+    "Review, 25 December: An answer nobody had acted on did not say how old it was.",
+    "Protected read, 25 December: The question's context, recommendation and caveats were not drawn; that part was added to the work after the build began.",
+    "Review, 26 December: A count's hover text gave wrong numbers, one design sentence was untrue, and two screenshots were missing.",
+    "Review, 26 December: A question whose work is still blocked by other work turns its card orange and is counted as needing you now."
+   ],
+   "open": "You asked in November that orange mean something needs you now. In a moved repository a question whose work is still blocked would be orange again. Earlier reviews missed this. One small fault is also open, where a design session loses its claim while a step of yours stands.",
+   "links": [
+    "[Pull request #6999](https://github.com/ShiftLead/shiftlead/pull/6999)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/b04320617b868cae1a64073e135bf13f1dc33ae1/docs/synopses/TD-3507.md)"
+   ],
+   "full": "Read at b04320617. The states, the counts of now/waiting/answered/returned, the covered part, the put-off item, Context/Recommended/Caveats and the screenshots hold; tests/test_moved_needs.py passes (29) and the precheck is green. Two findings; the first was there at the earlier reads and they missed it. 1. build-changing: a moved repo's question asked early is drawn and counted as a need. \u00a74.4 \"A question whose entry only waits is asked early\" and \u00a74.5 screen 12 \"A question asked early is no want while its entry waits\" (TD-2172, TD-2231) put a `decision (paul)` entry held by an open blocker in the grey section: row word \"asked early\", press line \"Asked early: your answer acts once TD-n closes\", on no pill, no \"needs you\", in no Needs you (n), top bar or rail number. \u00a74.4b does not take that back for a moved repo: its table calls `early` \"the person's, not yet pressing\", \u00a74.5 says a moved repo's card and colours do not change, and the put-off item sits \"in the grey section an early question has\". The count rule for `early` in \u00a74.4b is `ledger.classify`'s, which by \u00a74.4 reads for-you for an early entry in an old repo too. What the code does: `queue.counted_work` leaves moved entries out of `members`, so no `early` mark is stamped; `ledger.NEEDING` holds \"early\"; `queue._own` and `_status` then read it as a need, and the diff never maps the record's `early` state to the row's or item's mark. I ran the same two entries (TD-001 blocked by TD-002 and decision (paul); TD-002 a free build) both ways: - old repo: no \"needs you\", pill decide 0, row \"asked early\", the press line drawn, ledger_for_you n 0; - moved repo: card \"needs you\", pill decide 1, row word empty, no early line, ledger_for_you n 1. So at the cut-over every early question turns its card orange and is counted, which TD-2172 was written to stop. test_each_state_of_the_record_counts_and_draws_as_the_table_says asserts it (TD-006 among the four counted), so the test holds the wrong behaviour. Fix: give a moved entry whose record is `early` the early mark and its line (the blocker it waits on), uncounted on the Queue, Inbox, Repo page and rail, with classify still for-you, and test it on each page. Say in \u00a74.4b what the old exceptions become (a design with a question, and a step, are not asked early today). If early is meant to be a need in a moved repo, \u00a74.4b, \u00a74.4 and \u00a74.5 must say so in this pull request, with the reason. 2. minor: `queue.design_done` reads only `decision (paul)` (ledger.decided_by), so a moved `design-first` entry with an open part and a `step (paul)` reads as done (checked: True with the step, False with the decision), and by \u00a74.8 its session's derived claim is retired while the person's step stands. Read either gate there, or note it on an entry.",
+   "recommend": "Fix it and review again",
+   "because": "The rest of the work holds, and the fault is one missing case whose right behaviour the design already describes.",
+   "by": "ao-shiftlead-review-td-3595"
+  },
+  "at": "2026-12-26T03:10:55Z",
+  "nonce": "a778b8a45f45-44e0222512bf7d27",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3595": {
