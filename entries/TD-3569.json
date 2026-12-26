@@ -2,18 +2,19 @@
  "id": "TD-3569",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3569",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3569",
  "pr": 7088,
- "entered_at": "2026-12-26T16:45:20Z",
+ "entered_at": "2026-12-26T16:49:52Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "fe6fd9c67f52c2a284fe3bf60b5f910c0e686900",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "fe6fd9c67f52c2a284fe3bf60b5f910c0e686900",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T16:45:20Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at fe6fd9c67. Three minor findings, none changes what TD-4293 builds. (1) The first read's finding stands and has more places: the new rule is stated as built, with no 'designed, not built, TD-4293' mark, in \u00a74.9e A team on a node, \u00a76 Usage gate's metered line ('the line is 100') and the glossary's line entry, and also in \u00a74.9d The logins, in order ('not at its account's reserve'; _team_rows still passes team_extra) and \u00a76 rule 2's Restart refusal (_restart_check still passes the team); \u00a76's own marked bullet covers them in substance. (2) TD-2544's Fix and Worth keeping name ao settings and the Settings page for a leftover reserve and leave out the Sessions page's teams line, which design \u00a75, TD-4293 and both synopses carry. (3) docs/history/TD-3569.md has no line for \u00a74.9 and \u00a74.9c, whose lists of a team's settings the diff edits. Checked and found true: no leftover mention of a team's reserve, login_set or TD-2624 in the design, glossary or primer; every code place TD-4293 names exists as it says (TEAM_KEYS, team_extra, lines' extra, the three literal-0 login_rows calls, migrate_note's first line alone and org.html's fixed ui.yml words, RUNNING, RUNNING_KEYS, find.py's team-reserve, gated_view); a save keeps a leftover key (settings.merge), as \u00a75 says; the three Worth keeping answers are present and the third can be counted; the synopsis fits its README. Not checked: that no team has a reserve set today, since reading the settings is refused to a session.",
+   "by": "ao-shiftlead-second-read-td-3569",
+   "to": "fact-check",
+   "head": "fe6fd9c67f52c2a284fe3bf60b5f910c0e686900",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3569",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T16:47:28Z",
+    "ended": "2026-12-26T16:49:52Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 850549,
+      "cache_write": 126263,
+      "input": 18,
+      "output": 8162,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5169
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T16:49:52Z"
   }
  ],
  "intent": null,
