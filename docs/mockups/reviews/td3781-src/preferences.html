@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Preferences, mockup</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#0f1216;--fg:#e6e9ee;--muted:#929cab;--line:#2a313a;--card:#171b21;--link:#7fb2f0;--edge:#3a424d;--pri:#3b4450}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f4f5f7;--fg:#1c2128;--muted:#5f6673;--line:#dfe3e8;--card:#fff;--link:#1f5fa8;--edge:#cbd0d6;--pri:#d8dde4}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:860px;padding:16px 20px 30px}a{color:var(--link);text-decoration:none}
+h1{font-size:20px;margin:10px 0 4px}h2{font-size:17px;margin:28px 0 8px}h3{font-size:15px;margin:16px 0 2px;display:flex;gap:12px;align-items:center}
+p{margin:0 0 6px;max-width:80ch}.m{color:var(--muted);font-size:14px}
+.b{font:inherit;color:var(--fg);border:1px solid var(--edge);background:none;border-radius:7px;padding:5px 12px;min-height:36px;font-weight:500}
+.b.main,.b.on{background:var(--pri);border-color:var(--pri);font-weight:600}
+.t{font:inherit;font-size:14px;color:var(--link);background:none;border:0;padding:6px 0;min-height:32px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px 14px;margin-bottom:12px}
+.c .s{font-size:16px;margin:2px 0}.c s{color:var(--muted);display:block}
+.a{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:10px}
+input{font:inherit;width:100%;max-width:60ch;color:var(--fg);background:var(--bg);border:1px solid var(--edge);border-radius:7px;padding:5px 10px;min-height:36px}
+.l{display:grid;grid-template-columns:1fr auto;gap:4px 16px;padding:8px 0;border-top:1px solid var(--line)}.l .x{display:flex;gap:14px}
+summary{cursor:pointer;color:var(--link);font-size:14px;min-height:28px}
+.bar{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--edge);padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+@media(max-width:640px){.b,input,.t{min-height:44px}main{padding-inline:16px}.l{grid-template-columns:1fr}}
+</style></head><body><main>
+<a href="#">‹ Settings</a>
+<h1>Preferences</h1>
+<p class="m">What your director goes by when it answers for you. It uses a line only once you have agreed to it.</p>
+<h2>To answer (5)</h2>
+<section class="c"><div class="m">Style · noticed</div><p class="s">Prefers a database to CSV files for anything a program reads back.</p><div class="m">Rests on <a href="#">TD-4001</a>, Dec 3, and <a href="#">samscrape TD-88</a>, Dec 19</div>
+<div class="a"><button class="b on">✓ Agree</button><button class="b">Disagree</button><button class="t">Agree in my own words</button></div></section>
+<section class="c"><div class="m">Risk · told</div><s>Keep the old file for a week after a move.</s><s>Keep backups when a format changes.</s><p class="s">Keep the old copy until the new one has been read once.</p><div class="m">Rests on your answer on <a href="#">TD-4055</a>, Dec 24</div>
+<div class="a"><button class="b">Agree</button><button class="b">Disagree</button><button class="t">Agree in my own words</button></div></section>
+<section class="c"><div class="m">Style · noticed</div><p class="s">Wants every change tested in a browser.</p><div class="m">Rests on <a href="#">TD-3990</a>, Dec 11, and <a href="#">TD-4012</a>, Dec 15</div>
+<div class="a"><button class="b">Agree</button><button class="b on">✓ Disagree</button></div><p class="m" style="margin-top:10px">What is true instead? (optional)</p><input value="Only what changes how a page looks." aria-label="What is true instead?"></section>
+<section class="c"><div class="m">Scope · told</div><p class="s">Take out: <s style="display:inline">Ask before filing a new entry.</s></p><div class="m">Rests on your answer on <a href="#">TD-4060</a>, Dec 25</div>
+<div class="a"><button class="b">Agree</button><button class="b">Disagree</button></div></section>
+<section class="c"><div class="m">Spending · noticed</div><s>Ask before buying anything.</s><p class="s">Ask before buying anything over ten dollars.</p><div class="m">You have changed this line since.</div>
+<div class="a"><button class="b">Set aside</button></div></section>
+<button class="t">Set the rest aside</button>
+<h2>What it goes by <button class="b" style="margin-left:10px">Add</button></h2>
+<h3>Always ask me <button class="t">Add</button></h3>
+<div class="l"><span>Anything that goes out under my name.</span><span class="x"><button class="t">Change</button><button class="t">Take out</button></span></div>
+<h3>Style <button class="t">Add</button></h3>
+<div class="l"><span>Plain words in anything I will read. <span class="m">told Dec 26</span></span><span class="x"><button class="t">Change</button><button class="t">Take out</button></span></div>
+<div class="l"><span>Short pull requests over one large one. <span class="m">noticed, agreed Dec 20</span><details><summary>rests on</summary></details></span><span class="x"><button class="t">Change</button><button class="t">Take out</button></span></div>
+<h3>samscrape <button class="t">Add</button></h3>
+<div class="l"><span>A missing date is worth asking about. <span class="m">told Dec 18, kept Dec 26</span></span><span class="x"><button class="t">Change</button><button class="t">Take out</button></span></div>
+<h2>Not so</h2><p class="m">You disagreed with these. They are not proposed again.</p>
+<div class="l"><span>Likes a status note every morning. <span class="m">Style · noticed, refused Dec 20</span></span><span class="x"><button class="t">Allow again</button></span></div>
+<h2>Under yours</h2><div class="l"><span>ShiftLead's defaults</span><a href="#">Open file</a></div><div class="l"><span>samscrape's own</span><a href="#">Open file</a></div>
+</main><div class="bar"><b>2 answers, 1 line added</b><button class="b main">Save</button><button class="b">Undo all</button><span class="m">One commit in your layer. You push it.</span></div></body></html>
