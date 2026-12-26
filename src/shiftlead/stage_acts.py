@@ -154,6 +154,7 @@ class Reading:
     archive_open: bool = False  # the home's own pull request archiving this entry is open
     merge_running: bool = False
     team_moved: bool = False
+    sent_backs: int = 0  # the entry Log's `sent back to design` lines (§4.4b)
     stage_known: bool = True
     flow_current: bool = True
     gate: bool = False  # the entry carries the home's `decision` gate
@@ -253,6 +254,9 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
         return "renumbered"
     if s.entry == "archived":
         return "close"
+    # **Back to design…** pressed since the record was written (§4.4b): it closes, and the entry enters by its way in
+    if waits != "merging" and s.sent_backs > int(record.get("sent_back") or 0):
+        return "sent-back"
     if checked(record, s):  # a live check's merge closes its record with the entry open, ahead of any intent
         return "check-merged"
     if intent := record.get("intent"):

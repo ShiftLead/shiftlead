@@ -119,6 +119,8 @@ def op_err(op: Mapping[str, Any], row: Mapping[str, Any]) -> dict[str, Any]:
     if row.get("row") == "ledger" and words == "done":
         words = "done-road"
     head = {"done-road": "not done"}.get(words) or NOT.get(words) or f"not {words}"
+    if words == "add" and row.get("board_moved"):  # **Make it an entry** (§4.4b)
+        head = "not made an entry"
     was = str(op.get("was") or "")
     s = sig(row)
     out = {

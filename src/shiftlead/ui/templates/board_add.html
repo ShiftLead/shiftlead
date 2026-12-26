@@ -5,11 +5,14 @@
    is the board write-back's one add (§4.4); a refusal is drawn here, in the form, not as a toast. #}
 <dialog id="boardadd" class="card pad maildlg" aria-labelledby="boardaddtitle">
   <form method="dialog" class="col gap">
-    <div class="h2" id="boardaddtitle">Put on the board</div>
+    {#- with every repo moved (§4.4b) the form reads **Make it an entry** from the start; with a mix, the picked
+        repo's words are drawn by the script -#}
+    {%- set all_moved = board_choices and (board_choices | selectattr('moved', 'defined') | list | length) == (board_choices | length) %}
+    <div class="h2" id="boardaddtitle">{{ 'Make it an entry' if all_moved else 'Put on the board' }}</div>
     {%- if board_choices %}
-    <label class="field">board <select class="input" id="baboard">
-      <option value="">pick a board…</option>
-      {%- for c in board_choices %}<option value="{{ c.board }}" title="{{ c.board }}">{{ c.label }}</option>{% endfor %}
+    <label class="field"><span id="bapick">{{ 'repo' if all_moved else 'board' }}</span> <select class="input" id="baboard">
+      <option value="">{{ 'pick a repo…' if all_moved else 'pick a board…' }}</option>
+      {%- for c in board_choices %}<option value="{{ c.board }}" title="{{ c.root if c.moved else c.board }}"{% if c.moved %} data-moved="1"{% endif %}>{{ c.label }}</option>{% endfor %}
     </select></label>
     {#- a box of four rows that grows and scrolls (TD-281): a line of any length read whole, not through a
         slit; Enter adds a line and Ctrl+Enter puts it on — the lines are joined into the item's words -#}
@@ -24,11 +27,11 @@
     <p class="note" id="banone">No repo this host knows carries a board (its <code>.shiftlead.yml</code> <code>board:</code>, else <code>docs/user_attention.md</code> or the directory <code>docs/user_attention/</code>), so there is nowhere to put it.</p>
     {%- endif %}
     <p class="note warn" id="baerr" hidden></p>
-    <div class="row gap">
-      <span class="note">One new item on the board, its own file, landed on origin by shiftlead's own pull request; then this entry is dismissed.</span>
+    <div class="row gap wrap">
+      <span class="note" id="bafoot" data-board="One new item on the board, its own file, landed on origin by shiftlead's own pull request; then this entry is dismissed." data-moved="One new entry in the repo's ledger, these words as your step, landed on origin by shiftlead's own pull request; then this entry is dismissed.">{% if all_moved %}One new entry in the repo's ledger, these words as your step, landed on origin by shiftlead's own pull request; then this entry is dismissed.{% else %}One new item on the board, its own file, landed on origin by shiftlead's own pull request; then this entry is dismissed.{% endif %}</span>
       <span class="grow"></span>
       <button class="btn ghost" type="button" id="bacancel">Cancel</button>
-      {%- if board_choices %}<button class="btn primary" type="submit" id="bago">Put it on</button>{% endif %}
+      {%- if board_choices %}<button class="btn primary" type="submit" id="bago">{{ 'Make it an entry' if all_moved else 'Put it on' }}</button>{% endif %}
     </div>
   </form>
 </dialog>

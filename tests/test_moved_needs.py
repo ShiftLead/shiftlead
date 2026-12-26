@@ -205,6 +205,7 @@ def test_a_waiting_question_alone_on_its_card_waits_under_its_date_with_every_co
     html = str(CARD(c))
     for kept in ("Go", "Hold", "Lift the hold", "Start session", ">Open</a>"):
         assert kept in html, kept
+    assert 'data-moved="1"' in html  # its ⋯ says the words go to the ledger (§4.4b)
     assert "asks you again Oct 25" in html and "waits until" not in html
     block = ticket.block(c)
     assert (block["word"], block["lines"][0]["text"]) == ("Oct 25", "asks you again then")

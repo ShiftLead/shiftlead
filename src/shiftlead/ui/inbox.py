@@ -782,8 +782,9 @@ def review_pr(progress: Collection[dict[str, Any]], ref: str) -> int | None:
 def board_choices(roots: Collection[str | Path] | None = None) -> list[dict[str, str]]:
     """The boards *Put on the board* may write to (design §4.5a *Inbox row: FYI*, TD-140): each
     checkout this host's repos registry names that carries a board, as `{label, root, board}` with
-    both paths resolved — the paths `board_edit` resolves against the same registry. On a node the
-    org is the home's (§4.4a), so a node offers none."""
+    both paths resolved — the paths `board_edit` resolves against the same registry. A repo whose
+    ledger has moved (§4.4b) is offered with or without a board, marked `moved`: what is put there is
+    an entry (**Make it an entry**). On a node the org is the home's (§4.4a), so a node offers none."""
     if roots is None:
         if hosts.is_node():
             return []
@@ -800,9 +801,21 @@ def _board_choices(roots: Collection[str | Path]) -> list[dict[str, str]]:
     for r in roots:
         root = Path(r).expanduser().resolve()
         rel = workorders_mod.board_path(root)[1]
-        if rel is not None and (root / rel).exists():
-            out.append({"label": root.name, "root": str(root), "board": str((root / rel).resolve())})
+        moved = _moved_checkout(root)
+        if moved or (rel is not None and (root / rel).exists()):
+            board = str((root / workorders_mod.board_rel(root)).resolve())
+            out.append({"label": root.name, "root": str(root), "board": board, **({"moved": True} if moved else {})})
     return out
+
+
+def _moved_checkout(root: Path) -> bool:
+    """Whether the checkout's ledger declares a moved repo's format (§4.4b). What the form is worded by; the home
+    decides by its own reading of origin, so a checkout not yet pulled words it as before the move."""
+    at = root / ledger_mod.ledger_path(root)
+    try:
+        return ledger_mod.is_moved((at / "README.md" if at.is_dir() else at).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):  # no ledger that reads: not a moved one
+        return False
 
 
 def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
@@ -4656,6 +4669,37 @@ templates.env.globals["rail_rows"] = rail_rows
 templates.env.globals["rail_counts"] = rail_counts
 
 
+NOT_YET_ANSWERS = ("not yet", "keep waiting")  # an `Answers:` naming one has **Not yet** in its own place (§4.4b)
+
+
+def _moved_fields(e: Mapping[str, Any], need: Mapping[str, Any], team: str, now: datetime) -> dict[str, Any]:
+    """What a ledger row of a moved repo's draws beyond an old one's (§4.4b, §4.5a): `lifts`, one bool per answer in
+    step with the answers kept; `not_yet`, on every question and step the person can press; `later`, the index of an
+    answer that is **Not yet** by name, else None; `session_do`, **Have a session do it** after **Done** on a step
+    with no answers of its own, where a team services the repo, never on one that ends *only you can do this* nor on
+    one that came back; and `tomorrow`, the first day the date box takes."""
+    if not e.get("moved"):
+        return {"moved": False}
+    offered = [a for a in need.get("answers") or () if str(a.get("label") or "").strip()]
+    later = next((i for i, a in enumerate(offered) if str(a["label"]).strip().casefold() in NOT_YET_ANSWERS), None)
+    sentence = str(need.get("sentence") or "").strip().rstrip(".").casefold()
+    session = (
+        need.get("kind") == "step"
+        and not offered
+        and bool(team)
+        and need.get("state") != "returned"
+        and not sentence.endswith("only you can do this")
+    )
+    return {
+        "moved": True,
+        "lifts": [bool(a.get("lifts")) for a in offered],
+        "not_yet": need.get("kind") in ("decision", "step"),
+        "later": later,
+        "session_do": session,
+        "tomorrow": (now.astimezone(UTC).date() + timedelta(days=1)).isoformat(),
+    }
+
+
 def _added_words(day: str, today: date | None = None) -> str:
     """A ledger row's age words from its `Added:` date (§4.5a **Inbox row: ledger entry**):
     *added Oct 7*, the year after it when it is not `today`'s year (the caller's local day, else the clock's, TD-2491);
@@ -4961,6 +5005,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "answer_line": ledger_mod.answer_line(need, now.astimezone(UTC).date()),
                 "look": need.get("kind") == "step" and bool(answers),
                 "step": need.get("kind") == "step",  # draws **Done** wherever its row is (§4.5a)
+                **_moved_fields(e, need, team, now),  # **Not yet**, **Have a session do it** and the rest (§4.4b)
                 "default": answers[d] if ok and not heads[d] else "",
                 # the gate's own pair (TD-2186): each button's title says what it does to the hold
                 "gate_pair": pair,
@@ -5028,6 +5073,8 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 early_line="",
                 lift_item=False,
                 gate_pair=False,
+                not_yet=False,
+                session_do=False,
             )
     for u in loose:  # no number yet: drawn by its title, and takes no press (§4.4b)
         n = u["need"]
