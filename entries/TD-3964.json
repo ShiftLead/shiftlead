@@ -2,17 +2,17 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3964",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T06:04:19Z",
+ "entered_at": "2026-12-26T06:11:11Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "50e2cf6820f60f283fad724bc99507ddd48e79c6",
+   "head": "70c6fe2719b21f251eb1c8e5fea8e93fa48226c4",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T06:04:19Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 70c6fe2719b21f251eb1c8e5fea8e93fa48226c4. The first read's five findings are answered. One thing must change. 1. build-changing: the fence leaves the live ShiftLead web UI in reach. \u00a74.9b *A build reviewer's fitness* (4.9b-techlead.md, \"The answers are out of reach on disk\" and \"What the fence leaves open is checked\") leaves the network open and names two ways left: the forge/web and the running code. TD-4134's bwrap has no network namespace of its own, so an attempt shares the host's loopback, where the UI's plain port 8765 listens and authenticates nothing (\u00a74.5b). On kmaster a plain GET of http://127.0.0.1:8765/repo/shiftlead answered 200 (433 KB); /transcript/<sid> serves live sessions' transcripts. So the ledger as it is now (the fix entries of escaped cases) and other sessions' conversations are readable, the outside check names no localhost address so the attempt counts, TD-4134's fence test does not look, and the synopsis's \"Two ways to the answers stay open\" is false. Fix: keep the host's loopback out of the fence, or at least count a call to it (the UI's ports and names) as outside; say so in the design and synopsis, and have TD-4134's test hold it. 2. minor: the synopsis says Opus takes over unasked \"as you said the models follow this result\". Paul's words (docs/decisions/2026-12-24-software-factories.md, Decided 2) are that build-review's models change only on its result, which is not that they change without asking him. Say what was said, and that changing unasked is the design's choice. 3. minor: the synopsis leaves out a choice the person would weigh: the set is not used on a model whose training reaches past the day it merged, and new cases are written for it. That is recurring work, which the entry's Worth keeping does not name either, and it bears on its \"no new row in six months\". 4. minor: the design adds an adapter member, attempt_home (\"a member of its own\"), but \u00a74.3's adapter contract in this pull request does not list it; only TD-4134 says it goes there.",
+   "by": "ao-shiftlead-first-read-td-3964",
+   "to": "design",
+   "head": "70c6fe2719b21f251eb1c8e5fea8e93fa48226c4",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:07:24Z",
+    "ended": "2026-12-26T06:11:11Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 725339,
+      "cache_write": 115952,
+      "input": 18,
+      "output": 12434,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6607
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 18062,
+      "cache_read": 1407895,
+      "cache_write": 107735,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7524
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:11:11Z"
   }
  ],
  "intent": null,
