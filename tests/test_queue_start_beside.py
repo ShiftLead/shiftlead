@@ -20,9 +20,9 @@ from test_ui_inbox_ledger import MANAGER, _fleet, _render, _repos, _row, _start_
 
 from sessionorc import ledger
 from sessionorc.models import Session
-from sessionorc.reports import BRANCH_RE
+from sessionorc.reports import branch_ref
 from shiftlead import repoconfig
-from shiftlead.ui.queue import BESIDE_RE, beside_td, card_session, item_start
+from shiftlead.ui.queue import beside_td, card_session, is_beside, item_start
 
 CARD = {"repo": "samscrape", "id": "TD-009", "card": "samscrape#TD-020"}
 
@@ -64,16 +64,14 @@ def _g1(ref: str = "TD-9", **claim: Any) -> dict:
 
 
 def test_the_beside_name_is_anchored_and_derives_no_claim():
-    assert (
-        BESIDE_RE.fullmatch("with-td-9") and BESIDE_RE.fullmatch("with-td-9-2") and BESIDE_RE.fullmatch("with-td-9-9")
-    )
-    assert not BESIDE_RE.fullmatch("with-td-9-10") and not BESIDE_RE.fullmatch("with-td-9-1")
-    assert not BESIDE_RE.fullmatch("xwith-td-9") and not BESIDE_RE.fullmatch("with-td-9x")
+    assert is_beside("with-td-9") and is_beside("with-td-9-2") and is_beside("with-td-9-9")
+    assert not is_beside("with-td-9-10") and not is_beside("with-td-9-1")
+    assert not is_beside("xwith-td-9") and not is_beside("with-td-9x")
     assert beside_td("With-TD-012", "TD-12") and beside_td("with-td-9-3", "TD-009")
     assert not beside_td("with-td-1", "TD-12") and not beside_td("with-td-12", "TD-1")
     # `BRANCH_RE` (the tick's derivation, §4.8) does not read it: no claim comes of the branch
     for n in ("with-td-9", "with-td-9-2", "with-td-012"):
-        assert BRANCH_RE.match(n) is None
+        assert branch_ref(n) is None
 
 
 def test_a_held_item_and_a_held_header_draw_the_button_and_the_with_td_session_opens_it():

@@ -515,6 +515,13 @@ def carried(board: ledgerboard.Board) -> list[dict[str, Any]]:
 def read_boards(
     root: str | Path, *, fetch: bool = True, board: str | Path | None = None, fetched: Fetched | None = None
 ) -> dict[str, Any]:
+    """`_read_boards` with the repo's own prefixes, so a `Context:` naming `SL-4` reads it as an entry (§4.4 *Whose
+    prefixes a bare id is read by*)."""
+    with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):
+        return _read_boards(root, fetch=fetch, board=board, fetched=fetched)
+
+
+def _read_boards(root: str | Path, *, fetch: bool, board: str | Path | None, fetched: Fetched | None) -> dict[str, Any]:
     """The repo's board as the host agent keeps it (design §4.4 *Each reading has one owner*, *The
     boards*, TD-615), read in-process through ledgerboard (TD-585), whole, by `load_board()` (v3.0, TD-1881):
     `{boards: [...], today}`, each board `{label, board, root, source, fetch_note, fetch_case, fetch_why, items,

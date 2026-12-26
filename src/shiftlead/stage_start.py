@@ -368,7 +368,7 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     elif kind == "review" and work.design_read and not work.live_check:
         lines.append(CHECK_WORTH.format(words=_worth_keeping()))
     lines += _set_aside_lines(kind, work, aside, check)
-    if entryid.has_prefix(work.entry):  # a job's end goes to the person as a notice, and takes no question
+    if entryid.is_id(work.entry):  # a job's end goes to the person as a notice, and takes no question
         lines.append(TO_PERSON)
     if kind == "review":
         lines.append(REVIEW_LINE)

@@ -30,11 +30,11 @@ from sessionorc.models import entry_closed, is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
+    ITEM_REF,
     KEPT,
     LOOSE,
     PERSON,
     SYNOPSIS_KEY,
-    TD_REF,
     _key_sort,
     asker_repos,
     card_entries,
@@ -266,13 +266,13 @@ def _item_home(
         # `asked_entries` reads it: one the repo holds on no card (archived, say) leaves the line off every card
         # rather than on another repo's that happens to share the number
         name = str(e.get("repo_name") or "")
-        named = covered(e, entries) or ([*_refs(m)] if m and not name else [])
+        named = covered(e, entries) or ([*_refs(m, entryid.prefixes_of(name))] if m and not name else [])
         # its home is the first entry it covers that an open card holds — its `Context:` refs, its `Parts:`, its
         # `decision (paul)` members `Part of` a `Context:` entry (TD-1380) — the later held ones its mentions
         refs = [r for r in named if r in index]
         if not refs and not name and m:
             # a line with no repo: its refs looked up bare, by `card_index`'s one-repo rule, the later its mentions
-            refs = [r for r in _refs(m) if r in index]
+            refs = [r for r in _refs(m, entryid.prefixes_of(name)) if r in index]
         if not named and name and m and (pr := context_pr(m)) is not None:
             # a `Context:` naming no entry but a PR ties by that PR (TD-1552): the entry it names stands in for one
             # the `Context:` would name — on its open card whatever `needs` is; tied, never named
@@ -284,19 +284,25 @@ def _item_home(
             return lifts_home(held_up, index, inbox)
         if e.get("sweep"):
             return inbox  # the gate sweep's board PR stays on the Inbox tab, never a card by its title (TD-1854)
-        refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "pr"
+        refs, by = own_refs(_refs(str(e.get("title") or ""), entryid.prefixes_of(e.get("repo"))), e.get("repo")), "pr"
     elif kind == "fork_pr":  # by its title alone: a fork's branch is a stranger's name (TD-1292)
-        refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "title"
+        refs, by = (
+            own_refs(_refs(str(e.get("title") or ""), entryid.prefixes_of(e.get("repo"))), e.get("repo")),
+            "title",
+        )
     elif kind == "login_pr":
         # another login's PR (TD-3151): by the one entry id its branch holds, since that entry waits on it (§4.9e *Work
         # in flight*), and by its title only where the branch holds none
-        ids = stage_work.branch_ids(e.get("branch"))
+        ids = stage_work.branch_ids(e.get("branch"), entryid.prefixes_of(e.get("repo")), entryid.held_of(e.get("repo")))
         named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
-        refs, by = own_refs(_refs(named_in), e.get("repo")), "pr"
+        refs, by = own_refs(_refs(named_in, entryid.prefixes_of(e.get("repo"))), e.get("repo")), "pr"
     elif kind == "notice":
         # a notice of the machinery's own (§4.4b, TD-3599): on the card of the entry it names, else of its pull
         # request's, else the Inbox's *Needs you*: never a kept or a loose card
-        refs, by = own_refs(_refs(str(e.get("entry") or "")), e.get("repo")), "about"
+        refs, by = (
+            own_refs(_refs(str(e.get("entry") or ""), entryid.prefixes_of(e.get("repo"))), e.get("repo")),
+            "about",
+        )
         if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
             refs, by = [str(named_by)], "pr"
     elif kind == "stuck" and (held_up := e.get("lifts_held")) is not None:
@@ -593,8 +599,8 @@ def releases_of(
         return r if "#" in r else (f"{name}#{r}" if name else "")
 
     m = board_context(e)
-    designs = {q for r in (_refs(m) if m else ()) if (q := own(r))}
-    parts = {q for p in e.get("parts") or () for r in _refs(str(p)) if (q := own(r))}
+    designs = {q for r in (_refs(m, entryid.prefixes_of(name)) if m else ()) if (q := own(r))}
+    parts = {q for p in e.get("parts") or () for r in _refs(str(p), entryid.prefixes_of(name)) if (q := own(r))}
     rel = [h for h in holds if h["id"] in parts and (entries.get(h["id"]) or {}).get("held_by") in designs]
     offered = [str(a) for a in e.get("answers") or () if str(a).strip()]
     label = next((x for x in lb._labels(offered) if lb._lifting(x, e.get("lifts"), offered)), None)
@@ -678,7 +684,8 @@ def design_link(
     kind = e.get("row")
     if kind == "board":
         m = board_context(e)
-        got, repo = (_refs(m) if m else []), str(e.get("repo_name") or "")
+        repo = str(e.get("repo_name") or "")
+        got = _refs(m, entryid.prefixes_of(repo)) if m else []
     elif kind == "ledger":
         if e.get("why") == "yours":  # the entry's own *held* row draws it, not one the person owns
             return {}
@@ -716,7 +723,10 @@ def line_names(e: Mapping[str, Any]) -> set[str]:
     m = board_context(e)
     name = str(e.get("repo_name") or "")
     out: set[str] = set()
-    for r in [*(_refs(m) if m else ()), *(x for p in e.get("parts") or () for x in _refs(p))]:
+    for r in [
+        *(_refs(m, entryid.prefixes_of(name)) if m else ()),
+        *(x for p in e.get("parts") or () for x in _refs(p, entryid.prefixes_of(name))),
+    ]:
         if "#" in r:
             out.add(r)
         elif name:
@@ -754,8 +764,8 @@ def covered(e: Mapping[str, Any], entries: Mapping[str, Mapping[str, Any]] | Non
     def own(r: str) -> str:
         return r if "#" in r else (f"{name}#{r}" if name else "")
 
-    ctx = [q for r in (_refs(m) if m else ()) if (q := own(r))]
-    parts = [q for p in e.get("parts") or () for r in _refs(str(p)) if (q := own(r))]
+    ctx = [q for r in (_refs(m, entryid.prefixes_of(name)) if m else ()) if (q := own(r))]
+    parts = [q for p in e.get("parts") or () for r in _refs(str(p), entryid.prefixes_of(name)) if (q := own(r))]
     out = list(dict.fromkeys([*ctx, *parts]))
     if entries:
         kids = held_members(entries)
@@ -1117,7 +1127,7 @@ def item_ref(e: Mapping[str, Any]) -> str:
         return str(e.get("key") or "")
     if row == "ledger":
         tid = str(e.get("id") or "")
-        return qid(str(e.get("name") or ""), tid) if TD_REF.fullmatch(tid) else ""
+        return qid(str(e.get("name") or ""), tid) if ITEM_REF.fullmatch(tid) else ""
     if row == "red_pr":
         return f"{e.get('repo')}#{e.get('pr')}"
     mid = str(e.get("id") or "")
@@ -1159,7 +1169,7 @@ def waits_on_me(mine: Iterable[str], wants: Mapping[str, Any]) -> list[str]:
     for w in WANTS:
         for m in wants.get(w) or ():
             ref = str(m.get("item") or "")
-            if ref and not TD_REF.fullmatch(ref) and ref not in out:
+            if ref and not ITEM_REF.fullmatch(ref) and ref not in out:
                 out.append(ref)
     return out
 
@@ -1498,6 +1508,24 @@ def _cut_item(m: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _other_spellings(index: Mapping[str, Any], id: str) -> list[str]:
+    """The qids of the open cards' entries `id` names by another of its repo's names (`TD-4` for `SL-004`; §4.4 *An
+    entry's id carries its repo's short name*): the same number, under `TD` or its own prefix, in the repo it names
+    or, bare, in any."""
+    if not (m := entryid.REF_RE.fullmatch(id.strip())):
+        return []
+    want, tid = str(m["repo"] or "").rpartition("/")[2].casefold(), m["id"]
+    found = set()
+    for k, v in index.items():
+        repo, _, held = k.partition("#")
+        if not held or ":" in repo or (want and repo.rpartition("/")[2].casefold() != want):
+            continue
+        # `held` is a card's, so its prefix is one its repo lists
+        if entryid.same(held, tid, (entryid.PREFIX, entryid.prefix_of(held))):
+            found.add(v[1])
+    return sorted(found)
+
+
 def card_view(
     queue: Mapping[str, Any] | None,
     mail: Mapping[str, Any] | None,
@@ -1519,6 +1547,10 @@ def card_view(
     q = queue or {}
     key = (_refs(id) or [id])[0]
     index = card_index(q)
+    if key not in index and len(named := _other_spellings(index, str(id))) > 0:
+        if len(named) > 1:
+            return {"ambiguous": [(_refs(x) or [x])[0] for x in named]}
+        key = named[0]
     if key not in index:
         if "#" not in key:
             held = sorted(
@@ -1620,26 +1652,32 @@ def _finds(w: str, text: str) -> bool:
 _find_word = findrule.find_word  # a find word as `_find_text` writes it
 
 
-BESIDE_RE = entryid.BESIDE_RE
 same_td = entryid.same  # two ids one entry, by number (`TD-9` and a card's `TD-009`), else as written
 
 
+def is_beside(name: Any) -> bool:
+    """`name` is a `with-td-` name, the person's own session beside another holder (§4.5 screen 12)."""
+    return bool(entryid.beside_id(str(name or "").lower(), entryid.all_prefixes()))
+
+
 def beside_td(name: Any, ref: Any) -> bool:
-    """`name` is a `with-td-` name (`BESIDE_RE`) on `ref`, its digits compared through `same_td` as `TD-<digits>`
+    """`name` is a `with-td-` name on `ref`, its digits compared through `same_td` as `TD-<digits>`
     (so `with-td-1` never meets `TD-12`, and `with-td-012` is `TD-12`)."""
-    m = BESIDE_RE.fullmatch(str(name or "").lower())
-    return bool(m) and same_td(entryid.written(m.group(1)), ref)
+    ref = str(ref or "")
+    names = (entryid.prefix_of(ref),) if entryid.is_id(ref) else entryid.PREFIXES
+    tid = entryid.beside_id(str(name or "").lower(), names)
+    return bool(tid) and same_td(tid, ref)
 
 
 def started_on(name: Any, lane: Iterable[Any]) -> str:
     """The entry a session being started is on (§4.4 *A start under way is drawn on every page*, TD-3523): the first
     `TD-n` of its lane, else the one its `td-<n>` or `with-td-` name names, else none."""
     for ref in lane:
-        if re.fullmatch(entryid.ID, str(ref), re.I):
+        if entryid.is_id(str(ref)):
             return str(ref)
     low = str(name or "").lower()
-    m = BESIDE_RE.fullmatch(low) or entryid.NAME_RE.fullmatch(low)
-    return entryid.written(m.group(1)) if m else ""
+    names = entryid.all_prefixes()
+    return entryid.beside_id(low, names) or entryid.named_id(low, names)
 
 
 def claim_on(s: Mapping[str, Any], ref: str) -> Mapping[str, Any] | None:
@@ -1761,7 +1799,7 @@ def item_start(
         on = on_row
     else:
         on = str(card["start"])
-        if TD_REF.fullmatch(item):
+        if ITEM_REF.fullmatch(item):
             if item not in card_entries(card)[0] and item != on:
                 return {}
             on = item

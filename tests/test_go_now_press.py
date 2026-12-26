@@ -15,6 +15,7 @@ from test_queue_lift_here import _setup
 
 from sessionorc import board as board_mod
 from sessionorc.agent_common import RpcError
+from sessionorc.agent_ids import IdsMixin
 from sessionorc.agent_inbox import InboxMixin
 from sessionorc.agent_mail import MailMixin
 
@@ -28,7 +29,7 @@ def _rounds(parts: str) -> str:
     return _open(ASK, decided="One more round (2026-10-15)", parts=parts)
 
 
-class _Home(InboxMixin, MailMixin):
+class _Home(InboxMixin, MailMixin, IdsMixin):
     """The press's own state alone: the reading, the in-flight keys, the applying marks, no records."""
 
     def __init__(self, repos: dict[str, Any]) -> None:

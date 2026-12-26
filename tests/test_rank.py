@@ -439,6 +439,8 @@ def test_ao_rank_names_the_neighbours_the_design_says(monkeypatch, tmp_path):
     def call(method, **p):
         if method == "queue":
             return {"cards": cards}
+        if method == "repos":
+            return {}
         sent.append(p)
         return {"moved": True, "card": p["ids"][0], "entries": 1, "place": 2}
 

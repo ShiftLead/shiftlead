@@ -91,7 +91,7 @@ def ask_works(records: Mapping[str, Session]) -> dict[str, dict[str, Any]]:
             "from_name": name(e.from_),
             "to_names": [name(t) for t in e.to],
             "about": e.about or "",
-            "refs": queue_mod.refs(f"{e.subject or ''} {e.text or ''}"),
+            "refs": queue_mod.refs(f"{e.subject or ''} {e.text or ''}", e.repo),
             "repo": e.repo or "",
         }
         for e in open_asks(records)
@@ -543,8 +543,14 @@ def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[s
             if it.get("kind") in ("watch", "fyi"):
                 continue
             context = str(it.get("context") or " ".join(str(r) for r in it.get("refs") or ()))
-            named = queue_mod.refs(context)
-            entries |= _own([*named, *(r for p in it.get("parts") or () for r in queue_mod.refs(str(p)))], names)
+            named = queue_mod.refs(context, str(reading.get("name") or ""))
+            entries |= _own(
+                [
+                    *named,
+                    *(r for p in it.get("parts") or () for r in queue_mod.refs(str(p), str(reading.get("name") or ""))),
+                ],
+                names,
+            )
             if not named and (n := queue_mod.context_pr(context)) is not None:
                 prs.add(n)
     return entries, prs

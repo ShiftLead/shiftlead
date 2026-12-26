@@ -1570,6 +1570,7 @@ class InboxMixin(OpsMixin):
             raise RpcError(f"{repo} is not a repo this home reads (its repos registry)")
         view = self._repos.get(root) or {}
         name = str(view.get("name") or Path(root).name)
+        id = self._typed_ref(str(id or "").strip(), root)  # type: ignore[attr-defined]
         if lift:
             if road or answer is not None or go or form is not None:
                 raise RpcError("Lift the hold is a press of its own: it takes no answer, Go with it or road")

@@ -1251,6 +1251,7 @@ class HostAgent(
         # restart in `repos.json`; the home's alone — a node reads none of this (§4.4a).
         self.repos_store = RepoStore()
         self._repos = self.repos_store.load()  # counted (`readcount.Counted`, TD-3217)
+        entryid.learn(self._repos)
         self._repos_read_at = float("-inf")  # monotonic: the first tick reads
         self._repos_fresh = False  # `pr_wait --fresh` asked for the next tick's PR pass (TD-940)
         self._boards_read_at = float("-inf")  # monotonic: the boards' own clock, `BOARD_EVERY`
@@ -2418,6 +2419,8 @@ class HostAgent(
             login, login_list = on_login["login"], on_login["login_list"]
         grants = _grants(capabilities or [], ALL_GRANTS)  # validate before anything starts
         references = _lane(lane or [])
+        here = mail.claim_repo({"repo": repo, "dir": dir}, queue_mod.repo_roots(self._repos))
+        references = list(dict.fromkeys(self._typed_ref(w, here) for w in references))
         reading, bound, extra = _review(review), _context_bound(context_bound), _scale(scale)
         scale = extra  # the launch record keeps the mark as the record does (`launch_params(locals())`)
         starts = _start_time(start_at, unattended, run_until)
@@ -6107,6 +6110,8 @@ class HostAgent(
         stays `claimed`, its status, `pr` and `why` as they were."""
         s = self._find(id)  # a node's session reports here (step 5): the field is the home's
         said = None
+        if ref:  # its entry's own spelling, by number (§4.4 *An entry's id carries its repo's short name*)
+            ref = self._typed_ref(_ref(ref), self._claim_repo(s))
         if status == "done" and _pr(pr) is not None and _source(source) == "declared":
             # TD-637: the PR's checks read at the declaration, before anything is written
             said = await self._checks_at_done(s, _ref(ref), int(_pr(pr) or 0), slice)
@@ -6147,8 +6152,11 @@ class HostAgent(
                 "another reference, or claim it anyway with --force",
                 holder=holder,
             )
-        claimed_at = next((e.at for e in s.progress if e.ref == entry.ref and e.status == "claimed"), None)
-        was = next((e.status for e in s.progress if e.ref == entry.ref), None)
+        mine = s._prefixes()
+        claimed_at = next(
+            (e.at for e in s.progress if entryid.same(e.ref, entry.ref, mine) and e.status == "claimed"), None
+        )
+        was = next((e.status for e in s.progress if entryid.same(e.ref, entry.ref, mine)), None)
         applied = s.report_progress(entry)
         if applied and status == "done" and entry.source == "declared" and self.mode != "node":
             try:
@@ -6200,7 +6208,7 @@ class HostAgent(
     def _ledger_entry(self, s: Session, ref: str) -> dict[str, Any] | None:
         """Entry `ref` of the home's reading of the record's repo, marks and all; None for a reference
         that is no ledger id, or a repo not read."""
-        if not entryid.has_prefix(ref):
+        if not entryid.is_id(ref):
             return None
         entries = ((self._repos.get(s.repo or "") or {}).get("ledger") or {}).get("entries") or []
         return next((e for e in entries if isinstance(e, dict) and e.get("id") == ref), None)
@@ -6370,12 +6378,15 @@ class HostAgent(
     async def _slice(self, s: Session, ref: str, status: str, pr: int | None, source: str) -> dict[str, Any]:
         """A slice declared (TD-325): refused but for `done` with a PR, declared, on a reference the
         record holds a declared claim on — a slice is a PR of an entry still held."""
-        ref, number = _ref(ref), _pr(pr)
+        ref, number = self._typed_ref(_ref(ref), self._claim_repo(s)), _pr(pr)
         if status != "done" or _source(source) != "declared":
             raise RpcError("--slice goes with `ao progress done <ref> --pr <n>`, declared by the session itself")
         if number is None:
             raise RpcError(f"a slice is a merged PR: ao progress done {ref} --pr <n> --slice")
-        claim = next((e for e in s.progress if e.ref == ref and e.source == "declared" and e.status == "claimed"), None)
+        claim = next(
+            (e for e in s.progress if e.status == "claimed" and e.source == "declared" and s._is_ref(e.ref, ref)),
+            None,
+        )
         if claim is None:
             raise RpcError(
                 f"{ref} holds no claim of yours: a slice is a PR of an entry you still hold — "
@@ -6413,7 +6424,9 @@ class HostAgent(
         if ref is not None:
             if ref.startswith("#"):
                 return None
-            if any(e.ref == ref and e.status == "claimed" for e in s.progress):  # declared or from its branch
+            if any(
+                entryid.same(e.ref, ref, s._prefixes()) and e.status == "claimed" for e in s.progress
+            ):  # declared or from its branch
                 return None
             # after the cut-over a stage's session carries its one entry on: the home offers it no new one while the
             # line holds (TD-2065); before it, a member whose lane is one entry is held by the first shape's rule
@@ -6440,7 +6453,7 @@ class HostAgent(
         """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given and
         in the repo `repo` where one is, as `(record, the reference less its repo, the claim's instant)`: the one test
         a claim is refused by (`_lease_holder`) and an entry is marked *under way* by (§4.4 *Work already begun is
-        counted apart*)."""
+        counted apart*). Two ids of one repo are one entry by their number (`mail.same_claim`)."""
         now = datetime.now(UTC)
         want = mail.claim_key(ref, repo) if ref is not None else None
         for o in self._graph().values():
@@ -6656,7 +6669,9 @@ class HostAgent(
         """`ao finding <ref> [--priority …]` (design §4.8): a reference this session filed on the
         side. Ungated like `progress`, and upserted by reference the same way."""
         s = self._find(id)  # a node's session reports here (step 5): the field is the home's
-        entry = FindingEntry(ref=_ref(ref), priority=priority, source=_source(source))
+        entry = FindingEntry(
+            ref=self._typed_ref(_ref(ref), self._claim_repo(s)), priority=priority, source=_source(source)
+        )
         return await self._report(s, s.report_finding(entry), entry)
 
     async def _report(self, s: Session, applied: bool, entry: Any) -> dict[str, Any]:

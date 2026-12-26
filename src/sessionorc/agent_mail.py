@@ -2387,6 +2387,8 @@ class MailMixin:
         # -- `about` from the sender's one live claim, declared, else derived (§4.10, TD-748): what a
         # Queue card reads to draw the message on its row; none, or several, and it stays empty. A
         # reply keeps its thread's, so one thread is never about two entries --
+        if about and entryid.is_id(about.strip()):  # an id typed as an id (§4.4 *An entry's id carries its repo's …*)
+            about = self._typed_ref(about.strip(), self._claim_repo(me) if me else None)
         if not about and replied is not None:
             about = replied.about
         if not about and me is not None:

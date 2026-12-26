@@ -240,13 +240,14 @@ def _norm(tid: str) -> str:
     return entryid.norm(tid)
 
 
-def blocked_ids(raw: str | None) -> list[str]:
+def blocked_ids(raw: str | None, held: Collection[str] = ()) -> list[str]:
     """An entry's whole `Blocked by:` ids, in order (§4.5 screen 11 *Its builds*, TD-693): the local
     `TD-NNN` items alone, no `<repo>#` item, no decision, each written `TD-NNN` as the archive's are,
-    archived ones kept — unlike `blocked_by`, which is what still blocks."""
+    archived ones kept — unlike `blocked_by`, which is what still blocks. `held` is the ledger's ids, open and
+    archived: an item is that entry by its number, spelled as its heading does."""
     out: list[str] = []
     for item in lb.parse_blocked(raw)[0] if raw else []:
-        if "#" not in item and (tid := _norm(item)) not in out:
+        if "#" not in item and (tid := entryid.spelled(item, held)) not in out:
             out.append(tid)
     return out
 
@@ -263,19 +264,20 @@ def xrepo_ids(raw: str | None) -> list[str]:
 
 def ids_in(text: str | None) -> set[str]:
     """The ids with a `## TD-NNN:` heading in a ledger or an archive, comments dropped."""
-    return {entryid.spell(n) for n in lb.heading_nums(text)}
+    return {_norm(m.group(1)) for m in lb.HEADING_RE.finditer(lb.COMMENT_RE.sub("", text or ""))}
 
 
 def parts_of_open(archive: str | None, open_: list[dict[str, Any]]) -> dict[str, list[str]]:
     """The archived parts of each open parent (ADR 2026-10-27 §3, TD-1130): by the parent's id written
     `TD-NNN`, the archived ids whose `Part of:` names it, in archive order, its line parsed as an open
     entry's is."""
-    live = {_norm(e["id"]) for e in open_}
+    live = {entryid.number(e["id"]): _norm(e["id"]) for e in open_}  # by number, spelled as its heading is
     out: dict[str, list[str]] = {}
     for e in lb.entries(archive or ""):
         par = lb.parse_part_of(e.get("part_of_raw"))[0]
-        if par and _norm(par) in live and (tid := _norm(e["id"])) not in out.get(_norm(par), []):
-            out.setdefault(_norm(par), []).append(tid)
+        parent = live.get(entryid.number(par)) if par else None
+        if parent and (tid := _norm(e["id"])) not in out.get(parent, []):
+            out.setdefault(parent, []).append(tid)
     return out
 
 
@@ -963,6 +965,7 @@ def entries(
             held.add(r["id"])
         ranked.setdefault(r["id"], {"key": r["key"], "card_key": r["card_key"], "order": n, "part_of": r["part_of"]})
     lined = {entryid.number(tid) for tid in lb.rank(rank_text or "")[0]}
+    held_ids = {m.group(1) for m in heads} | ids_in(archive)
     out: list[dict[str, Any]] = []
     for m, read in zip(heads, lb.entries(t), strict=True):
         nxt = lb.SECTION_RE.search(t, m.end())
@@ -978,7 +981,7 @@ def entries(
             "kind": _word(fields.get("kind", "")),
             "type": entry_type(fields.get("type")),
             "blocked_by": blocked_by,
-            "blocked_ids": blocked_ids(read["blocked_raw"]),
+            "blocked_ids": blocked_ids(read["blocked_raw"], held_ids),
             "xrepo_ids": xrepo_ids(read["blocked_raw"]),
             "parts_open": list(parts[m.group(1)]),
             "pickable": "no" if m.group(1) in held else "yes",
@@ -1505,7 +1508,7 @@ class Registry:
 
     def __init__(self, roots: list[str]) -> None:
         self.roots = [Path(r) for r in roots]
-        self._read: dict[Path, tuple[set[str], dict[str, dict[str, Any]]] | None] = {}
+        self._read: dict[Path, tuple[set[str], dict[str, dict[str, Any]], tuple[str, ...]] | None] = {}
         self._why: dict[Path, str] = {}  # why a checkout's ledger reads as None: unreadable, or faulted
         self._origins: dict[Path, str] = {}
 
@@ -1520,7 +1523,7 @@ class Registry:
             return pick_repo(repo, {r: self._origin(r) for r in self.roots})
         return pick_repo(repo, {}, {r: r.name for r in self.roots})
 
-    def _repo(self, root: Path) -> tuple[set[str], dict[str, dict[str, Any]]] | None:
+    def _repo(self, root: Path) -> tuple[set[str], dict[str, dict[str, Any]], tuple[str, ...]] | None:
         if root not in self._read:
             ref = default_ref(root)
             rel = ledger_path(root)
@@ -1528,7 +1531,7 @@ class Registry:
             at, led, arch, faults = read_pair(rel, io) if io is not None else (rel, None, None, [])
             if led is None:
                 self._why[root] = fault_words(at, faults) if faults else f"{rel} cannot be read"
-            self._read[root] = None if led is None else (ids_in(led), _archived(arch))
+            self._read[root] = None if led is None else (ids_in(led), _archived(arch), lb.prefixes(led))
         return self._read[root]
 
     def holds(self, root: Path) -> set[str] | None:
@@ -1547,7 +1550,9 @@ class Registry:
         got = self._repo(root)
         if got is None:
             return "unresolved", f"{root}'s {self._why[root]}"
-        tid = _norm(m.group(2))
+        if entryid.prefix_of(m.group(2)) not in got[2]:
+            return "unresolved", f"{m.group(2)}: {root.name}'s ledger has the prefixes {', '.join(got[2])}"
+        tid = entryid.spelled(m.group(2), got[0] | set(got[1]))  # by its number, as that ledger spells it
         if tid in got[1]:
             return {"state": "archived", "why": "", **got[1][tid]}
         if tid in got[0]:
@@ -1696,8 +1701,8 @@ def _dir_events(out: str, directory: str, titles: dict[str, str]) -> tuple[list[
         d, _, name = path.rpartition("/")
         if status == "A" and path == f"{directory}/{lb.LEDGER_README}" and events[-1][0]:
             split.add(events[-1][0])
-        if d == directory and (m := lb.ENTRY_FILE_RE.match(name)):
-            tid = entryid.written(m.group(1))  # spelled as its heading spells it, as the file is named
+        if d == directory and lb.ENTRY_FILE_RE.match(name):
+            tid = name.removesuffix(".md")  # spelled as its heading spells it, as the file is named
             if status == "A":
                 events[-1][3][tid] = titles.get(tid, "")
             else:
@@ -1993,6 +1998,7 @@ def read(
     written(root, rel, got, cmp)
     out: dict[str, Any] = {
         "path": rel,
+        "prefixes": list(lb.prefixes(text)),  # the repo's, the current one first and `TD` last (§4.4)
         "entries": got,
         "by_priority": {p: sum(1 for e in got if e["priority"] == p) for p in PRIORITIES},
         "by_kind": counts(got),
@@ -2016,7 +2022,10 @@ def read(
     }
     if rank_text is not None and archive is not None:  # what the rank's prune may weigh, read once (TD-1515)
         known = ids_in(archive) | {str(e["id"]) for e in got}
-        out["rank_lined"] = [t for t in lb.rank(rank_text)[0] if t in known]
+        numbers = {entryid.number(t) for t in known}
+        out["rank_lined"] = [t for t in lb.rank(rank_text)[0] if entryid.number(t) in numbers]
+    if len(out["prefixes"]) > 1:  # a repo with a name of its own: every id it holds, so a typed one is respelled
+        out["ids"] = sorted(ids_in(archive) | {_norm(e["id"]) for e in got})
     gone = archived_entries(archive)
     if not with_history:
         return out, gone

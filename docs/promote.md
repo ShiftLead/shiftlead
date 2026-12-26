@@ -44,6 +44,9 @@ is still read from a checkout: a role's file under `docs/briefs/` (`.shiftlead.y
 audit's or a job's session gets from the team's checkout as it stands at the launch, and a seat's fill or a restart
 on the home gets as merged, at origin's default branch (design §4.9d *Where a switched team's repo rules are named*).
 
+**Before a repo takes a short name** for its entry ids (design §4.4 *An entry's id carries its repo's short name*),
+the home and **every node** are promoted to a build that reads such ids: an older one reads `SL-1` as no entry.
+
 **Going back** (design §6 *A rollback*, TD-226): `ao promote shiftlead --back`, or `--sha <commit>` for a
 commit of `origin/main`, makes that commit live from a detached worktree and leaves this checkout as
 it is; the policy then promotes nothing for the repo until a Promote concludes, which ends the hold.

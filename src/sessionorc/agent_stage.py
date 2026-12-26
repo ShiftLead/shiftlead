@@ -20,6 +20,7 @@ from pathlib import PurePath
 from typing import Any
 
 from sessionorc import agent_common, entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import queue as queue_mod
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
@@ -210,7 +211,7 @@ def held_ref(ref: str, *, jobs: bool = False) -> bool:
     """Whether `ref` is what a stage's session holds: an entry; with `jobs`, also a built-in seat's job's work order
     (`board:<8 hex>`, `pr:<n>`, §4.9d *How each one runs*) or an audit run's lease (`audit:<team>/<audit>`, §4.9c
     *Audits start on a clock*), whose outcomes the body takes too (TD-2053)."""
-    if entryid.has_prefix(ref):
+    if entryid.is_id(ref):
         return True
     return jobs and bool(HELD.fullmatch(ref))
 
@@ -397,8 +398,9 @@ class StageMixin:
             raise RpcError("name the entry whose closed copies to print: ao stage show --closed TD-n")
         if id:
             s = self._find(id)  # type: ignore[attr-defined]
-            tid = entry or self._stage_entry(s)
             root, _seen = await self._stage_place(s)
+            tid = entry or self._stage_entry(s)
+            here = PurePath(root).name
         else:
             from sessionorc.agent import _registered_checkout  # the agent imports this mixin
 
@@ -406,6 +408,12 @@ class StageMixin:
             if not entry or checkout is None:
                 raise RpcError("name the entry and a registered repo, or run this inside a stage's session")
             tid, root = entry, str(checkout)
+            here = PurePath(root).name
+        if entry:  # typed: the entry's own spelling, and its repo's records where it is another repo's
+            other, _, tid = self._typed_ref(tid, here).rpartition("#")  # type: ignore[attr-defined]
+            if other:
+                names = queue_mod.repo_roots(self._repos)  # type: ignore[attr-defined]
+                root = names.get(other.rpartition("/")[2], root)
         got = await asyncio.to_thread(stage_calls().show, root=root, tid=tid, closed=bool(closed))
         if "refused" in got:
             raise RpcError(str(got["refused"]))

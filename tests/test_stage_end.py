@@ -19,6 +19,7 @@ import pytest
 
 from sessionorc import agent_stage, identity, modes, reports
 from sessionorc.agent_common import RpcError
+from sessionorc.agent_ids import IdsMixin
 from shiftlead import stage_end
 from shiftlead.stage_end import PullRequest, Refused, end
 from shiftlead.stagerecord import new_record
@@ -569,8 +570,9 @@ def _origin(monkeypatch):
     monkeypatch.setattr(agent_stage.gatesweep, "origin_url", lambda _root: "git@github.com:o/r.git")
 
 
-class _Agent(agent_stage.StageMixin):
+class _Agent(agent_stage.StageMixin, IdsMixin):
     host = "here"
+    _repos: ClassVar[dict] = {}
 
     def __init__(self, s=None):
         self.s = s or _Session()

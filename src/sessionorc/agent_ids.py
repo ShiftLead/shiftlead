@@ -18,11 +18,13 @@ import sys
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from sessionorc import cadence, entryid, hosts, ledgerboard, mail, paths
+from sessionorc import cadence, entryid, entryref, hosts, ledgerboard, mail, paths
 from sessionorc import ledger as ledger_mod
+from sessionorc import queue as queue_mod
 from sessionorc import seams as seams_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.models import PERSON, now_iso
@@ -186,6 +188,47 @@ _UNQUOTABLE = re.compile(r'["`$\\]')
 
 
 class IdsMixin:
+    def _entry_repos(self) -> dict[str, entryref.Repo]:
+        """Each repo the home reads, by name, with what it knows of its ids (design §4.4 *An entry's id carries its
+        repo's short name*)."""
+
+        def given(root: str, remote: str) -> Callable[[], list[str]]:
+            key = settle_key(root, remote)
+            return lambda: [str(g.get("id")) for g in given_of(key)]
+
+        return entryref.repos_of(self._repos, given)
+
+    def _typed_ref(self, ref: str, root: str | None) -> str:
+        """A reference typed as an id in a call made in the repo at `root`, as it is stored (`entryref.typed`)."""
+        try:
+            return entryref.typed(ref, Path(root).name if root else "", self._entry_repos())
+        except ValueError as e:
+            raise RpcError(str(e)) from None
+
+    def _respell_claims(self, root: str) -> bool:
+        """A claim, finding or lane word held under a number the repo's ledger did not hold, respelled in the first
+        pass that holds it, its holder, times and pull request kept (§4.4 *A number the ledger does not hold yet*).
+        Whether any record changed."""
+        ids = ((self._repos.get(root) or {}).get("ledger") or {}).get("ids")
+        if not ids:
+            return False
+        changed = False
+        name = next((n for n, r in queue_mod.repo_roots(self._repos).items() if r == root), Path(root).name)
+        for s in self._graph().values():
+            if self._claim_repo(s) != name:  # a main checkout's session has no `repo`, only its `dir`
+                continue
+            mine = False
+            for e in [*s.progress, *s.findings]:
+                if entryid.is_id(e.ref) and (new := entryid.spelled(e.ref, ids)) != e.ref:
+                    e.ref, mine = new, True
+            lane = [entryid.spelled(w, ids) if entryid.is_id(w) else w for w in s.lane or []]
+            if lane != list(s.lane or []):
+                s.lane, mine = lane, True
+            if mine:
+                self._save(s)
+                changed = True
+        return changed
+
     def _presser_words(self, by: str) -> str:
         """A caller in words (`mail.presser_words`), read from the one graph now: the road's *closed by …*."""
         return mail.presser_words(by, self._graph())

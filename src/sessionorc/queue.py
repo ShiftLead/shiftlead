@@ -66,13 +66,17 @@ def qid(repo: str, tid: str) -> str:
 # an entry named in a mail item, a board line's `Context:` or a PR's title: `TD-n`, or `<repo>#TD-n`, the
 # `<repo>` a checkout's name or its origin's path (`owner/name`, deeper for a nested group; TD-1371)
 TD_REF = entryid.prose_re()
+# a field that can hold only an id, `<repo>#` or not: read by its shape, whatever its prefix
+ITEM_REF = re.compile(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?{entryid.ID}")
 
 
-def refs(text: Any) -> list[str]:
+def refs(text: Any, repo: str | None = None) -> list[str]:
     """The entries a text names, in order, each once: `TD-n` with its number as the ledger writes it, and an
-    origin path's `<repo>` lowercased, as ledgerboard compares it (TD-1371). A list of the caller's own."""
+    origin path's `<repo>` lowercased, as ledgerboard compares it (TD-1371). `repo` is the text's own repo, whose
+    prefixes a bare id is read by beside `TD`; with none, `TD` alone. A list of the caller's own."""
     text = str(text or "")
-    return list(_refs(text) if len(text) <= REFS_KEPT else _refs.__wrapped__(text))
+    names = entryid.prefixes_of(repo)
+    return list(_refs(text, names) if len(text) <= REFS_KEPT else _refs.__wrapped__(text, names))
 
 
 # a text longer than this is searched each time: the kept texts are held, and the host agent's memory is watched
@@ -80,11 +84,11 @@ REFS_KEPT = 2000
 
 
 @functools.lru_cache(maxsize=4096)
-def _refs(text: str) -> tuple[str, ...]:
+def _refs(text: str, prefixes: tuple[str, ...] = entryid.PREFIXES) -> tuple[str, ...]:
     """`refs`' reading: each Queue reading (at most every ten seconds with nothing moved, and at each press, TD-2589)
     reads the same board lines and mail again, so each text is searched once while it is among the last few thousand
     (TD-2507)."""
-    return entryid.read(text)
+    return entryid.read(text, prefixes)
 
 
 # a completed card's entry in `card_index`, keyed `kept:<ref>` so no open card's lookup meets it: only an item that
@@ -114,7 +118,7 @@ DESIGN_KEY = "design:"
 SYNOPSIS_KEY = "synopsis:"
 # a PR whose title leads with an entry's id and the word *design* (§4.9c *The designer records its PR*): `TD-n
 # design: …`, never a build's (*TD-m: … TD-n …*) or a ledger edit's (*TD-n: …*)
-DESIGN_TITLE = re.compile(rf"^\s*{entryid.ID_N}\s+design(?=[\s:]|$)", re.I)
+DESIGN_TITLE = re.compile(rf"^\s*({entryid.ID})\s+design(?=[\s:]|$)", re.I)
 
 
 def design_prs(
@@ -139,7 +143,7 @@ def design_prs(
         for pr in (got or {}).get("open") or () if isinstance(got, Mapping) else ():
             n = pr.get("number") if isinstance(pr, Mapping) else None
             if isinstance(n, int) and not isinstance(n, bool) and (m := DESIGN_TITLE.match(str(pr.get("title") or ""))):
-                open_design.setdefault(qid(name, entryid.written(m.group(1))), []).append(pr)
+                open_design.setdefault(qid(name, m.group(1).upper()), []).append(pr)
 
     def own(q: str, e: Mapping[str, Any]) -> tuple[int, Mapping[str, Any] | None] | None:
         section = [n for n in e.get("design_pr") or () if isinstance(n, int) and not isinstance(n, bool)]
@@ -287,7 +291,8 @@ def pr_refs(name: str, prs: Mapping[str, Any] | None) -> dict[str, str]:
                 continue
             for field in order:
                 text = str(pr.get(field) or "")
-                got = [branch_ref(text)] if field == "branch" else refs(text)
+                names = entryid.prefixes_of(name)
+                got = [branch_ref(text, names, entryid.held_of(name))] if field == "branch" else refs(text, name)
                 if got := own_refs([r for r in got if r], name):
                     out[key] = got[0]
                     break
@@ -331,11 +336,18 @@ def own_refs(found: Iterable[str], repo: str | None) -> list[str]:
     elsewhere*, TD-1509): a row that names its repo never draws on another repo's card; with no `repo` it is read as
     no repo's (§4.5 screen 6 *A mail item's bare ref is its sender's repo's*, TD-1541) — only the refs written
     qualified are kept, so a bare one matches no key, the one choke point every reader of a mail item's refs
-    shares."""
+    shares. Each is then spelled as its repo's ledger has it (`held_spelling`)."""
     found = list(found)
     if not repo:
-        return [r for r in found if "#" in r]
-    return list(dict.fromkeys(r if "#" in r else f"{repo}#{r}" for r in found))
+        return list(dict.fromkeys(held_spelling(r) for r in found if "#" in r))
+    return list(dict.fromkeys(held_spelling(r if "#" in r else f"{repo}#{r}") for r in found))
+
+
+def held_spelling(q: str) -> str:
+    """A `<repo>#<id>` with its id as that repo's ledger spells the entry (`entryid.as_held`): what every lookup by a
+    card's or an entry's qid is made with."""
+    repo, _, tid = q.rpartition("#")
+    return f"{repo}#{entryid.as_held(tid, repo)}" if repo and entryid.is_id(tid) else q
 
 
 def _repo_name(root: Any) -> str:
@@ -515,7 +527,7 @@ def first_ref(about: Any, words: Any, repo: str | None = None) -> str | None:
     """The one entry a mail item names (§4.5 screen 6 *Where a row is drawn*): the first ref of its `about`,
     else the first `TD-n` of `words` (its subject and text), a bare one read as `repo`'s (its asker's, `own_refs`,
     TD-1509); None where it names none."""
-    named = own_refs(refs(about), repo) or own_refs(refs(words), repo)
+    named = own_refs(refs(about, repo), repo) or own_refs(refs(words, repo), repo)
     return named[0] if named else None
 
 
@@ -527,8 +539,8 @@ def held_refs(
     each bare `TD-n` read as `repo`'s (`own_refs`), kept where `index` holds them — its home the first, the later
     ones its mentions, never the first ref alone. `by` is `about` when the first held ref came from `about`, else
     `words`."""
-    about_refs = own_refs(refs(about), repo)
-    named = about_refs + [r for r in own_refs(refs(words), repo) if r not in about_refs]
+    about_refs = own_refs(refs(about, repo), repo)
+    named = about_refs + [r for r in own_refs(refs(words, repo), repo) if r not in about_refs]
     held = [r for r in named if r in (index or {})]
     return held, ("about" if held and held[0] in about_refs else "words")
 
@@ -536,8 +548,8 @@ def held_refs(
 def named_refs(about: Any, words: Any, repo: str | None = None) -> tuple[list[str], list[str]]:
     """Every ref a mail item names, in order — `about`'s, then those of `words` — each bare `TD-n` read as `repo`'s
     (`own_refs`), and `about`'s alone, which say where the first was read (TD-1468)."""
-    about_refs = own_refs(refs(about), repo)
-    return about_refs + [r for r in own_refs(refs(words), repo) if r not in about_refs], about_refs
+    about_refs = own_refs(refs(about, repo), repo)
+    return about_refs + [r for r in own_refs(refs(words, repo), repo) if r not in about_refs], about_refs
 
 
 def kept_or_loose(named: Iterable[str], index: Mapping[str, tuple[str, str]] | None) -> tuple[str, str, str] | None:
@@ -870,12 +882,13 @@ def _civil(v: Any) -> date | None:
 def _line_qid(ref: str, repo: str, refs_open: Mapping[str, str]) -> str | None:
     """A board line's ref as an entry across repos: a bare `TD-n` its own board's repo's, a qualified one through
     the open members' index, else as written where it names a repo by its name (TD-1355, TD-1371)."""
-    got = refs(ref)
+    got = refs(ref, repo)
     if not got:
         return None
     if "#" not in got[0]:
-        return qid(repo, got[0])
-    return refs_open.get(got[0]) or got[0]
+        return qid(repo, entryid.as_held(got[0], repo))
+    found = held_spelling(got[0])
+    return refs_open.get(found) or found
 
 
 def parent_qid(member: Mapping[str, Any]) -> str | None:
@@ -1081,7 +1094,7 @@ def lift_ask_target(repos: Mapping[str, Mapping[str, Any]], ref: str, repo: str 
     )
     if root is None:
         return None
-    tid = m.group("id").upper()
+    tid = entryid.as_held(m.group("id").upper(), name)
     open_: dict[str, dict[str, Any]] = {}
     for n, r in rs.by_name.items():
         for e in r["ledger"]["entries"]:
@@ -1151,7 +1164,7 @@ def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list
                             "decided": str(d.get("date") or "") if d else None, "by": it.get("decided_by"),
                             "delegate": it.get("decided_delegate"), "scope": it.get("decided_scope"),
                             "said": str(d.get("text") or "") if d else "",
-                            "refs": [str(r) for r in it.get("refs") or () if refs(r)],
+                            "refs": [str(r) for r in it.get("refs") or () if refs(r, repo)],
                             "parts": [str(p) for p in it.get("parts") or ()], "closed": None, "to": [],
                             "gate": lb._context_gate(str(it.get("context") or ""))[1],
                             "at": int(it.get("at") or 0), "session": str(it.get("session") or ""),
@@ -1382,7 +1395,8 @@ def _carried_rank(ln: Mapping[str, Any]) -> int:
     """A closed line's place among same-day answers (§4.4 *One line answers*, TD-2020): the highest `TD-m` number
     its `Closed:` carries it to, 0 where it carries to none. A later answer is carried to an entry filed later, so
     the higher number is the newer answer; the board keeps no time of day."""
-    return max((int(m["n"]) for t in ln.get("to") or () if (m := TD_REF.search(str(t)))), default=0)
+    found = (re.search(entryid.ID, str(t)) for t in ln.get("to") or ())  # ids alone: read by their shape
+    return max((entryid.number(m[0]) for m in found if m), default=0)
 
 
 def board_hold(
@@ -1724,7 +1738,8 @@ def holds_row(e: Any, row: OnRow, linked: Mapping[str, str] | None = None) -> bo
     if not on_person and _get(e, "bound") and not _get(e, "paused_at"):
         return True
     about = _get(e, "about")
-    for ref in own_refs(refs(about), str(_get(e, "repo") or "") or row.repo):
+    home = str(_get(e, "repo") or "") or row.repo
+    for ref in own_refs(refs(about, home), home):
         if row.qid and (linked.get(ref) if linked is not None else ref) == row.qid:
             return True
     pr = _get(e, "pr")
@@ -2005,7 +2020,7 @@ def reading(
         for pr in (r.get("prs") or {}).get("open") or []:
             if not isinstance(pr, Mapping) or not isinstance(pr.get("number"), int):
                 continue
-            ref = branch_ref(pr.get("branch"))
+            ref = branch_ref(pr.get("branch"), entryid.prefixes_of(name), entryid.held_of(name))
             if ref and (q := qid(name, ref)) in open_:
                 prs.setdefault(q, dict(pr))
         for q, claims in held.items():

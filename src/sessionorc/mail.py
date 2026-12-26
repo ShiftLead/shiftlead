@@ -164,15 +164,16 @@ def person_text_problems(
     its row reads its answers word for word. In rule order; a problem with `refuse` true refuses the send."""
     split = paragraph_break(text)
     sentence, context = split if split is not None else (str(text or "").strip(), None)
-    return ledgerboard.person_text_problems(
-        sentence,
-        () if look else list(answers),
-        context or None,
-        question=kind == "ask",
-        people=(),
-        actors=PERSON_ACTORS,
-        default=None if look else default,
-    )
+    with ledgerboard.prefixed(entryid.all_prefixes()):  # an id of any repo's short name is a label too (§4.4)
+        return ledgerboard.person_text_problems(
+            sentence,
+            () if look else list(answers),
+            context or None,
+            question=kind == "ask",
+            people=(),
+            actors=PERSON_ACTORS,
+            default=None if look else default,
+        )
 
 
 # Suggested answers (§4.10 *Suggested answers*, 2026-09-20, TD-070): how many an `ask` or a `steer`
@@ -757,13 +758,14 @@ def work_settles(
         return None
     ref = about.upper()
     ledger = reading.get("ledger") or {}
-    if any(str(x.get("id") or "").upper() == ref for x in ledger.get("entries") or () if isinstance(x, Mapping)):
+    names = tuple(ledger.get("prefixes") or entryid.PREFIXES)
+    if any(entryid.same(x.get("id"), ref, names) for x in ledger.get("entries") or () if isinstance(x, Mapping)):
         return None  # open again (reopened), whatever its history says
     asked = must(at)
     closes = [
         c
         for c in reading.get("completed") or ()
-        if isinstance(c, Mapping) and str(c.get("id") or "").upper() == ref and c.get("closed")
+        if isinstance(c, Mapping) and entryid.same(c.get("id"), ref, names) and c.get("closed")
     ]
     if closes:  # the closing commit's time is read: it alone decides
         c = max(closes, key=lambda c: must(c["closed"]))
@@ -772,7 +774,7 @@ def work_settles(
             return ("settled", pr if isinstance(pr, int) and not isinstance(pr, bool) else None)
         return None
     for a in archived or ():
-        if isinstance(a, Mapping) and str(a.get("id") or "").upper() == ref:
+        if isinstance(a, Mapping) and entryid.same(a.get("id"), ref, names):
             day = _resolved_day((a.get("fields") or {}).get("resolved"))
             if day is not None and day > _local_day(at):
                 return ("settled", None)
@@ -1385,15 +1387,18 @@ def claim_key(ref: str, repo: str = "") -> tuple[str, str]:
     `ref` written in `repo` (a claimer's `claim_repo`). `<repo>#TD-n` is that repo's wherever it is written. A repo of
     "" is one that is not known."""
     if (m := entryid.REF_RE.fullmatch(ref)) and m["repo"]:
-        return m["repo"].rpartition("/")[2].casefold(), entryid.norm_any(m["id"])
+        return m["repo"].rpartition("/")[2].casefold(), entryid.norm(m["id"])
     return repo.casefold(), ref
 
 
 def same_claim(want: tuple[str, str], ref: str, repo: str) -> bool:
     """Whether a claim on `ref` by a record of `repo` is a claim on `want` (`claim_key`'s): the reference, and the repo
-    wherever both say one."""
+    wherever both say one. Two ids of one repo are one entry by their number (§4.4 *An entry's id carries its repo's
+    short name*: `TD-6` claimed before the merge is `SL-006`); where a side says no repo, only as written."""
     theirs = claim_key(ref, repo)
-    return theirs[1] == want[1] and (not want[0] or not theirs[0] or theirs[0] == want[0])
+    if want[0] and theirs[0]:
+        return theirs[0] == want[0] and entryid.same(theirs[1], want[1], entryid.prefixes_of(want[0]))
+    return theirs[1] == want[1]
 
 
 def lease_holders(
@@ -1406,22 +1411,28 @@ def lease_holders(
     are asked of them (TD-3410); what it answers is read, never written."""
     want = claim_key(ref, repo)
     if reading_mod.memo() is None or not isinstance(records, Collection):
-        claims = _leases(records, now, want[1])
+        claims = _leases(records, now, _bucket(want[1]))
     else:
         claims = reading_mod.once_of("mail.leases", (records,), lambda: _leases(records, now))
     out: list[Mapping[str, Any]] = []
-    for theirs, r in claims.get(want[1], []):
-        if (not want[0] or not theirs or theirs == want[0]) and r not in out:
+    for theirs, held, r in claims.get(_bucket(want[1]), []):
+        if same_claim(want, held, theirs) and r not in out:
             out.append(r)
     return out
 
 
+def _bucket(ref: str) -> int | str:
+    """What a claim's reference is filed under for the lookup: an id's number, which two ids of one repo share, else
+    the reference. `same_claim` decides within it."""
+    return entryid.number(ref) if entryid.is_id(ref) else ref
+
+
 def _leases(
-    records: Iterable[Mapping[str, Any]], now: datetime, only: str | None = None
-) -> dict[str, list[tuple[str, Mapping[str, Any]]]]:
-    """The live records by each reference they hold an unexpired declared lease on, each with the claim's repo, in the
-    records' order; of the reference `only` alone where it is given."""
-    out: dict[str, list[tuple[str, Mapping[str, Any]]]] = {}
+    records: Iterable[Mapping[str, Any]], now: datetime, only: int | str | None = None
+) -> dict[int | str, list[tuple[str, str, Mapping[str, Any]]]]:
+    """The live records by each reference's `_bucket` they hold an unexpired declared lease on, each with the claim's
+    repo and reference, in the records' order; of the bucket `only` alone where it is given."""
+    out: dict[int | str, list[tuple[str, str, Mapping[str, Any]]]] = {}
     for r in records:
         if not isinstance(r, Mapping) or r.get("state") in _NOT_LIVE:
             continue
@@ -1430,13 +1441,13 @@ def _leases(
             if not isinstance(p, Mapping) or p.get("status") != "claimed" or not isinstance(p.get("ref"), str):
                 continue
             theirs, ref = claim_key(p["ref"], repo)
-            if only is not None and ref != only:
+            if only is not None and _bucket(ref) != only:
                 continue
             if (p.get("source") or "declared") != "declared":
                 continue
             at = instant(p.get("at"))
             if at is not None and now - at < LEASE_TTL:
-                out.setdefault(ref, []).append((theirs, r))
+                out.setdefault(_bucket(ref), []).append((theirs, ref, r))
     return out
 
 

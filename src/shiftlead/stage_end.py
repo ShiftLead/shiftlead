@@ -483,7 +483,7 @@ def _pushed_pr(record: dict[str, Any], facts: Facts) -> PullRequest:
     branch = record.get("branch") or facts.branch()
     if not branch:
         raise Refused("this worktree is on no branch: work on the entry's branch and push it")
-    if not record.get("branch") and stage_work.branch_ids(branch) != {tid}:
+    if not record.get("branch") and stage_work.named_ids(branch, tid) != {tid}:
         raise Refused(f"the branch {branch} does not name {tid} alone: an entry's branch holds its id and no other")
     pr = facts.pull_request(branch, record.get("pr"))
     if pr is None:
@@ -512,7 +512,8 @@ def _decide_open(facts: Facts, records: Records, tid: str, gate: str, ref: str) 
         item = ledgerboard.parse_item(facts.text_at(f"{records.board}/{name}", ref) or "", name)
         if item is None or item.kind != "decide" or item.closed is not None:
             continue
-        ref_of, named = ledgerboard._item_gate(item)
+        with ledgerboard.prefixed((entryid.prefix_of(tid),)):  # the Context names the entry as its heading does
+            ref_of, named = ledgerboard._item_gate(item)
         if ref_of and ledgerboard._num(ref_of) == ledgerboard._num(tid) and " ".join(str(named).split()) == gate:
             return True
     return False

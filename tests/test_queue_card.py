@@ -241,3 +241,11 @@ def test_the_answer_is_json_with_dates_in_its_rows():
     q["cards"][0]["top"]["closed"] = datetime(2026, 10, 16, tzinfo=NOW.tzinfo)
     v = card_view(q, got, "TD-10", NOW, [], words=False)
     assert json.loads(json.dumps(v, default=str))["card"]["top"]["closed"].startswith("2026-10-16")
+
+
+def test_card_view_takes_an_entry_of_a_short_name_by_any_of_its_spellings():
+    q, got = fixture()
+    named = json.loads(json.dumps(q, default=str).replace("db#TD-5", "db#SL-005"))
+    for i in ("SL-5", "db#td-5", "TD-5", "sl-005"):
+        assert card_view(named, got, i, NOW, [], words=False)["card"]["id"] == "db#SL-005", i
+    assert card_view(named, got, "XY-5", NOW, [], words=False) is None

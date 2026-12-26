@@ -27,6 +27,7 @@ from sessionorc import (
     adapters,
     balance,
     entryid,
+    entryref,
     hosts,
     installread,
     ledgerboard,
@@ -1319,7 +1320,8 @@ def cmd_stage_show(args: argparse.Namespace) -> int:
     """`ao stage show [TD-n]` (design §4.7, TD-2050): an entry's stage record, by default the one this session holds;
     from a person's shell, the named entry of the registered repo this directory is in. `--closed TD-n` prints the
     entry's closed copies in the order of their `closed_at` (TD-2160)."""
-    entry = str(args.entry).strip().upper() if args.entry else None
+    repo_name, hash_, tid = str(args.entry or "").strip().rpartition("#")
+    entry = f"{repo_name}{hash_}{tid.upper()}" or None  # a repo's name keeps its case; the home respells the id
     closed = bool(getattr(args, "closed", False))
     if closed and not entry:
         return fail(args, "name the entry whose closed copies to print: ao stage show --closed TD-n", 2)
@@ -5196,7 +5198,14 @@ def _carried_reason(action: str, value: str, why: str) -> str:
                 else f"{rel} cannot be read, so --carried-to cannot be checked"
             )
         known = ledger_mod.ids_in(led) | ledger_mod.ids_in(arch)
-        if missing := [t for t in local if len(t) > 12 or ledger_mod._norm(t) not in known]:
+        named = (
+            ledgerboard.prefixes(led) if len(ledgerboard.prefixes(led)) > 1 else ()
+        )  # a short name: a prefix not listed is refused
+        if missing := [
+            t
+            for t in local
+            if len(t) > 12 or entryid.spelled(t, known) not in known or (named and entryid.prefix_of(t) not in named)
+        ]:
             raise board_mod.Refused(
                 f"--carried-to names {_and_list(missing)}, which {at} holds neither open nor archived — "
                 "file its entry first, then close the line"
@@ -5473,7 +5482,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
         if args.repo:
             raise
         home = ""  # outside a registered repo: every id names its repo
-    q = _qid(args.entry, home)
+    repos = entryref.repos_of(call_sync("repos") or {})
+    q = _qid(args.entry, home, repos)
     card = next((c for c in cards if q in (c.get("order") or ())), None)
     if card is None:
         raise AgentError(f"{args.entry} is on no open card of the Queue")
@@ -5488,7 +5498,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         mc = next((c for c in ups if c is not card and set(c.get("repos") or ()) & set(card.get("repos") or ())), None)
         nxt = mc["id"] if mc else None
     else:
-        m = _qid(args.above or args.below, home)
+        m = _qid(args.above or args.below, home, repos)
         mc = next((c for c in cards if m in (c.get("order") or ())), None)
         if mc is card:
             raise AgentError(f"{args.above or args.below} is on {args.entry}'s own card")
@@ -5530,16 +5540,27 @@ def _numbers(places: list[dict[str, Any]]) -> str:
     return ", ".join(f"{p['n']} in {p['repo']}" for p in places)
 
 
-def _qid(item: str, repo: str) -> str:
-    """`TD-12` → `<repo>#TD-012`, `<repo>#TD-12` → itself with the id written as the ledger writes it."""
+def _typed(ref: str, here: str, repos: Mapping[str, entryref.Repo]) -> str:
+    """`ref`, typed as an id in the repo named `here`, as its entry is spelled (`entryref.typed`; design §4.4 *An
+    entry's id carries its repo's short name*). Anything that is no id is `ref` unchanged."""
+    try:
+        return entryref.typed(ref, here, repos)
+    except ValueError as e:
+        raise AgentError(str(e)) from None
+
+
+def _qid(item: str, repo: str, repos: Mapping[str, entryref.Repo] | None = None) -> str:
+    """`TD-12` → `<repo>#TD-012`, `<repo>#TD-12` → itself with the id written as the ledger writes it: with `repos`,
+    the entry's own spelling (`TD-4` for `SL-004`), a bare id of another repo's prefix qualified as that repo's."""
     raw = str(item).strip()
-    r, _, tid = raw.rpartition("#")
-    m = re.fullmatch(entryid.ID_N, tid, re.I)
-    if not m:
+    if not entryid.is_id(raw.rpartition("#")[2]):
         raise AgentError(f"{raw!r} is not an entry id: TD-NNN, or <repo>#TD-NNN")
+    if repos:
+        raw = _typed(raw, repo, repos)
+    r, _, tid = raw.rpartition("#")
     if not (r or repo):
         raise AgentError(f"{raw} names no repo, and this directory is not in a registered one: <repo>#{tid}, or --repo")
-    return f"{r or repo}#{entryid.spell(m.group(1))}"
+    return f"{r or repo}#{entryid.norm(tid)}"
 
 
 def _short(q: str | None, repo: str | None) -> str:
@@ -5890,14 +5911,14 @@ def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
         if named is not None:
             lines.setdefault(form, f"{form} reads as {own.name}'s: write {named.name}#{form.lstrip('#')}")
             continue
-        if not entryid.has_prefix(form):
+        if not entryid.is_id(form):
             continue
         if held is None:
             here = registry.holds(own)
             if here is None:
                 raise AgentError(f"{own.name}'s ledger cannot be read")
             held = here | _checkout_ids(own)
-        if form in held:
+        if entryid.spelled(form, held) in held:
             continue
         theirs = [r.name for r in roots if r != own and form in (registry.holds(r) or set())]
         if theirs:
