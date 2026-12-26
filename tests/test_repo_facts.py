@@ -782,12 +782,16 @@ def test_ao_repo_says_an_unserved_repo_first_and_carries_serve(repo, monkeypatch
     sweep = {"id": "pr:1951", "title": "Gate sweep", "pr": 1951, "sweep": True, "sweep_since": "2026-11-15T10:00:00Z"}
     record = {"id": "pr:1960", "title": "Record", "pr": 1960, "sweep": "record", "sweep_since": "2026-11-16T10:00:00Z"}
     gated = json.loads(json.dumps(original))
-    gated[str(repo)]["pr_orders"] = {"orders": [], "person": [lift, sweep, record]}
+    lifts = {"id": "pr:1970", "title": "Lifts", "pr": 1970, "lifts": [{"id": "TD-1", "gate": "until 2026-11-20"}],
+             "lifts_since": "2026-11-17T10:00:00Z"}  # fmt: skip
+    gated[str(repo)]["pr_orders"] = {"orders": [], "person": [lift, sweep, record, lifts]}
     reading.clear()
     reading.update(gated)
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
-    assert "1 lift PR to take, 1 sweep PR to take, 1 record PR to take: 0 pickable" in out
+    said = "lifts since 2026-11-17T10:00:00Z: lifts 1 gate · review and merge it"
+    assert f"  the person's · pr:1970  Lifts · {said}" in out
+    assert "2 lift PRs to take, 1 sweep PR to take, 1 record PR to take: 0 pickable" in out
     said = "record since 2026-11-16T10:00:00Z: the gate sweep's record of designs' Go"
     assert f"  the person's · pr:1960  Record · {said}" in out  # its own words (TD-2225)
     said = "lift since 2026-11-15T09:00:00Z: lifts TD-1 until 2026-11-20"
@@ -803,6 +807,7 @@ def test_ao_repo_says_an_unserved_repo_first_and_carries_serve(repo, monkeypatch
         ("pr:1950", "unserved", "no"),
         ("pr:1951", "unserved", "no"),
         ("pr:1960", "unserved", "no"),
+        ("pr:1970", "unserved", "no"),
     ]
     reading.clear()
     reading.update(json.loads(json.dumps(original)))

@@ -70,7 +70,7 @@ def store(tmp_path: Path) -> StageStore:
 
 def test_the_builtin_flow_file_parses_and_its_touching_reads_as_strings():
     doc = yaml.safe_load((flow3.PACKAGE_DIR / "design-wise" / flow3.FILE).read_text())
-    for a in doc["audits"]:
+    for a in (a for a in doc["audits"] if "list" not in a):  # a `list:` audit is on a clock of days, with no globs
         assert a["every"].endswith(" merged-pull-requests") and a["touching"] == BUILTIN
         assert all(isinstance(g, str) for g in a["touching"])
     assert not flow3.check_file(flow3.PACKAGE_DIR / "design-wise" / flow3.FILE).problems
