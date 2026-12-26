@@ -2,17 +2,17 @@
  "id": "TD-3745",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3745",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3745",
  "pr": 6963,
- "entered_at": "2026-12-26T01:59:50Z",
+ "entered_at": "2026-12-26T02:05:23Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "dd148f47624a28131eaac84ff46b8653fa867cc7",
+   "head": "6b4854ed185d272160481328ad08f039321861dd",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:59:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3745 first read of #6963 at 6b4854ed: one thing to fix, six minor. The six answers to the earlier read hold up, and the figures check (1,203 entries without a closing line; five dropped ones). 1. build-changing: `ao card` is left out. \u00a74.5g \"The home's reading carries it\" and TD-4038 put `done` in place of `resolved` on completed entries and archived rows. \u00a74.7 (`ao card`, \"The rows\", about line 1504), unchanged, says an archived row prints its `Resolved:` text, and src/shiftlead/cardtext.py:120 reads `r[\"resolved\"]` from that reading. A build as written drops the text from `ao card` with no error; TD-4038 names neither cardtext.py nor \u00a74.7, and no Done-when line would catch it. Say what `ao card` prints (done, or keep resolved for it), in \u00a74.7 and TD-4038. 2. minor: older statements now contradict \u00a74.5g. \u00a74.5 screen 12 *Recently completed* still says a card with no `Resolved:` text or `by` does not open, and lists entries only where they have one (\u00a74.5g: every line opens). The same screen's find-refs text still counts a completed line's `Resolved:` text, as does the \u00a74.5a find row. The \u00a74.5a \"who closed it\" row still places it under the `Resolved:` text or its \"no Resolved line\". 3. minor: \u00a74.5g \"What agent-cadence takes\" says that meanwhile a repo with no flow writes the section by `ledger.py edit`. That writes no \"what was done written\" line, so on a reopened entry the newly written summary reads out of date and is never shown. 4. minor: no read is named for a Completed row's opening. The `completed` RPC takes no id and uses no file, yet the opened row is read \"from the entry's file at the reading's commit\" (also for a node). Name the RPC or route, in \u00a74.5g and TD-4039. 5. minor: the Queue mockup's design entry (SHOP-39) has no \"read its synopsis\" link, which \u00a74.5g puts on such a line. 6. minor: the synopsis says a line of several entries shows each one's own words; the design shows six entries' words at most, then titles. 7. minor: \u00a74.5f's parenthesis for the fallback (closing words, `Resolved:` text) leaves out a design's \"What it does\", which the one function it names returns first.",
+   "by": "ao-shiftlead-first-read-td-3745",
+   "to": "design",
+   "head": "6b4854ed185d272160481328ad08f039321861dd",
+   "findings": {
+    "all": 7,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3745",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:02:14Z",
+    "ended": "2026-12-26T02:05:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 641926,
+      "cache_write": 104401,
+      "input": 16,
+      "output": 12370,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6056
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 46,
+      "output": 20274,
+      "cache_read": 2502772,
+      "cache_write": 126484,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.959
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:05:23Z"
   }
  ],
  "intent": null,
