@@ -2,17 +2,18 @@
  "id": "TD-3963",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3963",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3963",
  "pr": 7026,
- "entered_at": "2026-12-26T08:04:50Z",
+ "entered_at": "2026-12-26T08:08:58Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b013e2e47ff47d9acae9824e01e18927620eeff2",
+   "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -573,6 +574,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:04:50Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7026 at 0e7b796f. Ready: both findings of the last first read are answered (the four archive-only Design PR listings and the 27 multi-entry lists re-counted and confirmed; TD-4132 now gates on the live ref), and the row-writing sites TD-4142 names match the code. Two minor findings. 1. minor: in \u00a74.9c, the 'Defects afterwards' row says a design merged before its rows named their pull request is joined through its entry's design-stage rows, but 'A defect names what let it through' puts every pull request merged before the first day in no table, and TD-4133 is built from that section alone, so the script never does that join; say it is a reading by hand, or drop the sentence. 2. minor: docs/glossary.md 'missed defect' says 'that its reviews passed', while the design counts a defect whether or not any review passed its pull request (the build flow, jobs, person's own sessions) and says the filer does not judge that.",
+   "by": "ao-shiftlead-first-read-td-3963",
+   "to": "second-read",
+   "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3963",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:05:50Z",
+    "ended": "2026-12-26T08:08:58Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 710444,
+      "cache_write": 94316,
+      "input": 18,
+      "output": 10160,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5499
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 158,
+      "output": 88273,
+      "cache_read": 7879760,
+      "cache_write": 591093,
+      "turns": 79,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0354
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:08:58Z"
   }
  ],
  "intent": null,
