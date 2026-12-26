@@ -2,18 +2,19 @@
  "id": "TD-3600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3600",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3600",
  "pr": 7077,
- "entered_at": "2026-12-26T14:08:28Z",
+ "entered_at": "2026-12-26T14:16:29Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "81f888f8cffa8ee5a07da71920b900617db192dd",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "81f888f8cffa8ee5a07da71920b900617db192dd",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:08:28Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 81f888f8c. One finding, to fix before the merge. 1. build-changing: `numbering.verdict` (src/sessionorc/numbering.py) passes a head that changes more than the numbers. It lists the changed paths with `git diff --name-only` and no `-z`, so git quotes a name with a non-ASCII character, a double quote or a backslash; `_files` then asks `cat-file` for the quoted spelling, reads \"missing\" at the base and at the head alike, and drops the path, so `person_pr_verdict` never sees it. A submodule (gitlink) is dropped the same way, and a change of file mode alone is not seen, since only texts are compared. Shown in a clone at this head, on a real `give` commit amended under its own subject: adding `src/plain.py` is refused, as it should be; adding `src/\u00e9.py`, `src/a\"b.py` or `tests/conftest_\u00e9.py`, adding a gitlink, or making `docs/cadence.toml` executable each returns `(True, \"\")`. Why it blocks: design \u00a74.4b *How the home lands one it finds open* says step 2 means \"the home's precheck runs no code that is not already on the default branch\", and in a repo that sets no precheck step 2 is all that is asked before the gate. Neither holds for such a head pushed to `cadence/numbers` under the org's login: the home would start a precheck on it, code and all. Fix: read the change with `-z` (as `sync._changes` and gitinfo do), with modes (`git diff --raw -z --no-renames`), and return False for a changed path that is not an ordinary 100644 file or that `_files` could read at neither side. Read the `ls-tree` lists with `-z` too. Add tests for a non-ASCII name, a gitlink and a mode change; the present test tampers only with TD-040.md. Checked and agreed: the four steps of the lock, the first review's four fixes, following the design on a lift closed unmerged, the title bound, the sweep's build entries, and the design, history and primer text.",
+   "by": "ao-shiftlead-protected-read-td-3600",
+   "to": "build",
+   "head": "81f888f8cffa8ee5a07da71920b900617db192dd",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:09:06Z",
+    "ended": "2026-12-26T14:16:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 811330,
+      "cache_write": 142326,
+      "input": 16,
+      "output": 8966,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4803
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:16:29Z"
   }
  ],
  "intent": null,
