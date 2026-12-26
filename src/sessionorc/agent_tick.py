@@ -1203,15 +1203,18 @@ class TickMixin:
                 for m, out in (("stuck", stuck_new), ("open", open_new)):
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and k not in closed})
                 continue
+            if not stuck_mod.ledger_read(reading):  # an answered entry's order is the ledger's: kept as stored
+                for m, out in (("stuck", stuck_new), ("open", open_new)):
+                    out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and "#" in k})
             if roster is not None and name not in roster:
                 continue
             teams = self._host_rec.get("teams") or {}
             peers = {a: r for a, r in graph.items() if r.repo == root}
             asked = stuck_mod.asked_refs(self.person_inbox, str(reading.get("root") or root), roots, now)
-            for o in stuck_mod.orders(reading):
-                key = o["id"]
-                held = stuck_mod.holders(key, peers, now)
-                held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], key))), default=None)
+            for o in stuck_mod.orders(reading, name):
+                key, ref = o["id"], o.get("ref") or o["id"]
+                held = stuck_mod.holders(ref, peers, now)
+                held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
                 muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
@@ -1306,7 +1309,8 @@ class TickMixin:
         the record's holder, or the seat's one running job session, read as an actor; else the job's own reason —
         `{state: job, why}` with `repo` for *no team started* and `words` for *cannot run* — read as a team's is,
         naming no actor."""
-        w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX))
+        # a line's by its eight hex digits, an answered entry's by its `TD-n` (§4.4b)
+        w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX).rpartition("#")[2])
         if not isinstance(w, Mapping) or w.get("why") in (None, "person"):
             return None
         why = str(w["why"])

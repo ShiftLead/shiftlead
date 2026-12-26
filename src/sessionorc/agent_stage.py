@@ -77,6 +77,13 @@ def stage_teams(
     return out
 
 
+def _ledger_failed(reading: Mapping[str, Any]) -> bool:
+    """Whether the reading's last read of the ledger failed: an answer job read as *object gone* over a ledger nobody
+    read would be closed, so the last reading stands (§4.4b)."""
+    led = reading.get("ledger")
+    return isinstance(led, Mapping) and "error" in led
+
+
 def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
     """What the built-in seats' jobs read of a repo reading (§4.9c *Two of the five are not seats today*): its work
     orders (the board's open decided lines), its pull request orders and its boards, as copies for the pass's thread,
@@ -91,24 +98,32 @@ def job_readings(reading: Mapping[str, Any]) -> dict[str, Any]:
     pos = reading.get("pr_orders", {})  # a repo never red has no key
     if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, pos, bds, prs)):
         return {}
+    if _ledger_failed(reading):  # a moved repo's answered entries are read from it (§4.4b)
+        return {}
 
     def orders(got: Mapping[str, Any]) -> list[dict[str, Any]]:
         return [copy.deepcopy(dict(o)) for o in got.get("orders") or () if isinstance(o, Mapping) and o.get("id")]
 
-    return {"orders": orders(wos), "pr_orders": orders(pos), "boards": copy.deepcopy(bds)}
+    return {
+        "orders": [*orders(wos), *copy.deepcopy(workorders.answer_orders(reading))],
+        "pr_orders": orders(pos),
+        "boards": copy.deepcopy(bds),
+    }
 
 
 def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]] | None:
     """The open decided lines' work orders of a repo reading, as copies, for rule 13's reading of a repo no team names
     (§4.9e *Rule 13*, TD-2539): from its work orders alone, since that reading closes nothing and needs neither its pull
-    requests nor their orders (`job_readings` refuses a repo whose either fails). None for an unserved repo (§5 *The
-    seams*), whose lanes read no order, and for work orders or boards missing or failed: the last reading stands."""
+    requests nor their orders (`job_readings` refuses a repo whose either fails). A moved repo's answered entries are
+    among them (`workorders.answer_orders`). None for an unserved repo (§5 *The seams*), whose lanes read no order,
+    and for work orders, boards or a ledger missing or failed: the last reading stands."""
     if seams.unserved(reading):
         return None
     wos, bds = reading.get("work_orders"), reading.get("boards")
-    if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, bds)):
+    if not all(isinstance(x, Mapping) and "error" not in x for x in (wos, bds)) or _ledger_failed(reading):
         return None
-    return [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
+    lines = [copy.deepcopy(dict(o)) for o in wos.get("orders") or () if isinstance(o, Mapping) and o.get("id")]  # type: ignore[union-attr]
+    return [*lines, *copy.deepcopy(workorders.answer_orders(reading))]
 
 
 def pr_readings(reading: Mapping[str, Any]) -> dict[str, Any] | None:

@@ -337,7 +337,23 @@ def board_read(reading: Any) -> str:
     return "good"
 
 
-def orders(reading: Mapping[str, Any]) -> list[dict[str, Any]]:
+def orders(reading: Mapping[str, Any], repo: str = "") -> list[dict[str, Any]]:
+    """A repo reading's work orders as rule 13 reads them: its decided board lines (`board_orders`) and, in a moved
+    repo, each entry on whose gate an answer stands (§4.4b, `workorders.answer_orders`), keyed
+    `board:<repo>#TD-n` since an entry's id names no one repo, its `ref` the `TD-n` a session claims,
+    spelled as a claim spells it."""
+    answers = [
+        {
+            "id": f"board:{repo}#{o['id']}",
+            "ref": own_entry(o["id"]),
+            "entry": workorders.entry({**o, "refs": [o["id"]]}),
+        }
+        for o in workorders.answer_orders(reading)
+    ]
+    return [*board_orders(reading), *answers]
+
+
+def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]]:
     """A repo reading's decided board lines as rule 13 reads them, each `{id, entry}`: its stored `work_orders`'
     `board:<key>` orders, the joined list `ao repo` prints (§6 rule 6 *save a design's answer*, TD-1705), so
     `lane_records` sees a design's answer's `lane` and `for` and never hands it to a free-pick lane (TD-1924). A
@@ -538,6 +554,9 @@ def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[s
     from sessionorc import queue as queue_mod
 
     names = list(names)
+    rows = [e for e in (reading.get("ledger") or {}).get("entries") or () if isinstance(e, Mapping)]
+    if any(e.get("moved") for e in rows):
+        return _with_the_person_moved(rows, names)
     entries = {
         own_entry(e.get("id"))
         for e in (reading.get("ledger") or {}).get("entries") or ()
@@ -561,6 +580,30 @@ def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[s
             )
             if not named and (n := queue_mod.context_pr(context)) is not None:
                 prs.add(n)
+    return entries, prs
+
+
+def _with_the_person_moved(rows: list[Mapping[str, Any]], names: list[str]) -> tuple[set[str], set[int]]:
+    """`with_the_person` in a moved repo (§4.4b *A pull request the person already has is not stuck work too*): an
+    entry carrying a person's gate, a `step` as well as a `decision`, a covered part's too, whatever its state; and
+    what the `Context:` of another entry's `need` names, unless that record reads `answered`, a session's move."""
+    from sessionorc import queue as queue_mod
+
+    who = ledger_mod.PERSON_OWNER
+    gates = {f"decision ({who})", f"step ({who})"}
+    entries: set[str] = set()
+    prs: set[int] = set()
+    for e in rows:
+        if any(str(b).lower() in gates for b in e.get("blocked_by") or ()):
+            entries.add(own_entry(e.get("id")))
+        need = e.get("need")
+        if not isinstance(need, Mapping) or need.get("state") == "answered":
+            continue
+        context = str(need.get("context") or "")
+        named = queue_mod.refs(context)
+        entries |= _own(named, names)
+        if not named and (n := queue_mod.context_pr(context)) is not None:
+            prs.add(n)
     return entries, prs
 
 

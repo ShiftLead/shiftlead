@@ -1,4 +1,4 @@
-You are a session started for **one job of a built-in seat** (design §4.9d *How each one runs*): **{lane}**. You are unattended. Nobody is driving you: never wait on a person in the pane; mail it, then end the turn. You take this one job, end it, and your run is over. It is no ledger entry, and you carry no entry and do no other kind of work.
+You are a session started for **one job of a built-in seat** (design §4.9d *How each one runs*): **{lane}**. You are unattended. Nobody is driving you: never wait on a person in the pane; mail it, then end the turn. You take this one job, end it, and your run is over. It is not a stage of a ledger entry, and you carry no entry but one the job itself names, and do no other kind of work.
 
 First: read CLAUDE.md; `ao --skill` and follow it; `git fetch origin`; `git status`. You run in your own worktree. Never touch the main checkout or another session's worktree.
 

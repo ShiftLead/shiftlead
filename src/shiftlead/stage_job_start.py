@@ -27,7 +27,7 @@ from typing import Any
 from sessionorc import workorders
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
-from shiftlead.stage_job import CARRY, FIX, PR_KINDS, SEATS, key_of
+from shiftlead.stage_job import CARRY, FIX, PR_KINDS, SEATS, is_answer, key_of
 from shiftlead.stage_start import READ_BY_REVIEW, ROLE_OF, RUN_THE_REVIEW, StageLaunch, Work
 from shiftlead.stage_start import launch as stage_launch
 
@@ -35,20 +35,24 @@ JOB_TEMPLATE = Path(__file__).resolve().parent / "briefs" / "job.md"
 JOB_BRIEFS = Path(__file__).resolve().parent / "briefs" / "job"
 REVIEW_BRIEFS = JOB_BRIEFS / "review"  # a review stage's own words for a job of a kind, after its brief (TD-3039)
 KIND_MARK = "<!-- kind -->"  # where a pull request's brief takes its kind's section
+ANSWER = "answer"  # a moved repo's answered entry's brief, `briefs/job/answer.md` (§4.4b)
 SEAT_WORDS = {"board-answers": "board answers", "unheld-pull-requests": "pull requests nobody holds"}
 
 
 def lane_of(record: Mapping[str, Any]) -> str:
-    """The work order's reference a job's session holds: `board:<8 hex>` for a board answer, `pr:<n>` for a pull
-    request nobody holds — the references the first shape's lanes take today (`workorders`)."""
+    """The work order's reference a job's session holds: `board:<8 hex>` for a board answer, `TD-n` for a moved
+    repo's answered entry, which the session claims (§4.4b), `pr:<n>` for a pull request nobody holds."""
     seat, obj = str(record.get("seat")), str(record.get("object"))
     key_of(seat, obj)  # refuses an object that is no seat's
+    if seat == "board-answers" and is_answer(obj):
+        return obj
     return f"{workorders.PREFIX}{obj}" if seat == "board-answers" else f"{workorders.PR_PREFIX}{int(obj)}"
 
 
 def name_of(record: Mapping[str, Any]) -> str:
-    """The session's name, which no stage's takes: `job-` and the record's key (`job-board-1a2b3c4d`, `job-pr-12`)."""
-    return f"job-{key_of(str(record.get('seat')), str(record.get('object')))}"
+    """The session's name, which no stage's takes: `job-` and the record's key (`job-board-1a2b3c4d`, `job-pr-12`,
+    `job-answer-td-42`)."""
+    return f"job-{key_of(str(record.get('seat')), str(record.get('object'))).lower()}"
 
 
 def job_stage(doc: Mapping[str, Any]) -> str | None:
@@ -76,15 +80,40 @@ def _carry_words(path: Path, record: Mapping[str, Any]) -> str:
     )
 
 
+def _asked_lines(record: Mapping[str, Any]) -> str:
+    """The question or step and the person's words, as the latest offer read them from the entry (`asked`)."""
+    asked = record.get("asked") or {}
+    answered = asked.get("answered") or {}
+    what = "step" if asked.get("kind") == "step" else "question"
+    who = str(answered.get("delegate") or answered.get("by") or "the person")
+    lines = [f"- The entry: **{record.get('object')}** {asked.get('title') or ''}".rstrip()]
+    lines.append(f"- The {what}{' (a last step)' if asked.get('last') else ''}: {asked.get('sentence') or ''}")
+    lines.append(f"- What was answered, by {who} on {answered.get('date')}: {answered.get('words') or ''}")
+    if doer := asked.get("doer"):  # `ledgerboard.doer_value`'s pair, a list once the record is read back
+        kind, name = doer
+        lines.append(f"- The step's `Doer:`: {f'team {name}' if kind == 'team' else name}")
+    if covers := asked.get("covers"):
+        lines.append(f"- The open parts it covers: {', '.join(str(c) for c in covers)}")
+    return "\n".join(lines)
+
+
+def _answer_words(record: Mapping[str, Any]) -> str:
+    text = (JOB_BRIEFS / f"{ANSWER}.md").read_text(encoding="utf-8").strip()
+    return text.replace("{entry}", str(record.get("object"))).replace("{asked}", _asked_lines(record))
+
+
 def brief_of(seat: str, kind: str | None = None, record: Mapping[str, Any] | None = None) -> str:
     """The seat's brief, the package's own. A pull request's is its order's words by `kind`, the record's (TD-2165):
     the seat's opening and close around its kind's section (`briefs/job/pr/<kind>.md`); a record that keeps no kind
     (one written before kinds were kept) is a red or a filing one's, and is told both. A `carry` job's is whole, filled
-    from `record`: the seat's close, *the pull request you were given and no other*, is none of its."""
+    from `record`: the seat's close, *the pull request you were given and no other*, is none of its. A moved repo's
+    answered entry's is `briefs/job/answer.md`, filled from `record` (§4.4b)."""
     if seat not in SEATS:
         raise ValueError(f"a job's seat is one of {SEATS}, not {seat!r}")
     if kind == CARRY:
         return _carry_words(JOB_BRIEFS / "pr" / f"{CARRY}.md", record or {})
+    if seat == "board-answers" and record is not None and is_answer(record.get("object")):
+        return _answer_words(record)
     text = (JOB_BRIEFS / f"{seat}.md").read_text(encoding="utf-8").strip()
     if KIND_MARK not in text:
         return text
@@ -139,7 +168,12 @@ def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str |
     lines.append(
         f'A question goes to your team\'s tech lead: `ao msg --kind ask --team {team} "…"`. Nobody controls you.'
     )
-    if seat == "board-answers":
+    if seat == "board-answers" and is_answer(record.get("object")):
+        closes = (
+            "no gate of the person's on the entry still holds an answer (it is taken off or asked again), or the "
+            "entry is archived, at the pull request's head, and no covered part keeps a gate nothing covers"
+        )
+    elif seat == "board-answers":
         closes = "the pull request closes the decided line"
     elif carry:
         closes = "every file it changes is one of the ledger or the board"
@@ -151,9 +185,11 @@ def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str |
         "and refuses one the facts contradict, saying which, and you carry on. The outcomes, and what each is checked "
         "on:"
     )
+    answers = seat == "board-answers" and is_answer(record.get("object"))
+    archives = "" if answers else "; no entry is archived, a job having none"
     lines.append(
-        f"- `work-pushed`: the branch is pushed and its pull request is open, its precheck green, and {closes}; no "
-        "entry is archived, a job having none. The team's flow then reviews it and the home merges it."
+        f"- `work-pushed`: the branch is pushed and its pull request is open, its precheck green, and {closes}"
+        f"{archives}. The team's flow then reviews it and the home merges it."
     )
     if carry:
         lines.append(
@@ -282,6 +318,7 @@ def review_launch(
         branch=str(record["branch"]) if record.get("branch") else None,
         pr=pr if isinstance(pr, int) and not isinstance(pr, bool) else None,
         came=came,
+        job=True,
     )
     return stage_launch(
         org,

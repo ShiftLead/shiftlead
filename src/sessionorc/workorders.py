@@ -719,6 +719,26 @@ def orders(reading: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def answer_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """A moved repo's work orders (§4.4b *The person's words go to a session, and come back*): each entry of the
+    reading's ledger on whose gate an answer of the person's stands, whatever its state, as
+    `{id: TD-n, title, context: TD-n, answer}`, `answer` the entry's `need` (`ledgerboard.person_needs`' record).
+    One still settling is left until it has (§4.4 *A new entry settles before it is pickable*). A repo that has not
+    moved has none: its decided board lines are its orders (`orders`)."""
+    led = reading.get("ledger") if isinstance(reading, Mapping) else None
+    out: list[dict[str, Any]] = []
+    for e in (led.get("entries") or []) if isinstance(led, Mapping) else []:
+        if not isinstance(e, Mapping) or not e.get("moved") or e.get("settling"):
+            continue
+        need = e.get("need")
+        if not isinstance(need, Mapping) or not isinstance(need.get("answered"), Mapping):
+            continue
+        tid = str(e.get("id") or "")
+        if _BARE_TD_RE.fullmatch(tid):
+            out.append({"id": tid, "title": str(e.get("title") or ""), "context": tid, "answer": dict(need)})
+    return out
+
+
 def read(root: str | Path, *, fetch: bool = True) -> dict[str, Any]:
     """The repo's work orders: `{orders: [...]}` (`orders`), or `{error}` when the board could not be
     read — `read_boards` and its filter, for a caller that wants the orders alone."""

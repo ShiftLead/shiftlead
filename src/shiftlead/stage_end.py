@@ -1357,7 +1357,9 @@ def _call(
     from shiftlead import stage_audit_end, stage_job_end  # each imports this module
 
     found = counts(outcome, findings, blocking)
-    if question is not None and (stage_audit_end.is_ref(tid) or stage_job_end.is_ref(tid)):
+    # a moved repo's answer job holds its entry's `TD-n`, told from an entry's stage by the job's record (§4.4b)
+    job = stage_job_end.is_ref(tid) or stage_job_end.answer_ref(store, tid, caller, leased)
+    if question is not None and (stage_audit_end.is_ref(tid) or job):
         return {"refused": "`--question` is an entry's: an audit's and a job's end take none"}
     facts = ForgeFacts(directory, whose) if seen is None else NodeFacts(root, seen, whose)
     if stage_audit_end.is_ref(tid):  # an audit run's session holds the run's lease, not an entry (TD-2053)
@@ -1396,7 +1398,7 @@ def _call(
         doc = repoconfig.parse_yaml(text)
     except yaml.YAMLError:  # a stored flow edited by hand into bad YAML is a refusal, not a failed call (TD-2150)
         return {"refused": f"team {team}'s flow on the state branch cannot be read"}
-    if stage_job_end.is_ref(tid):  # a built-in seat's job session holds its work order, not an entry (TD-2053)
+    if job:  # a built-in seat's job session holds its work order, not an entry (TD-2053)
         return stage_job_end.end_job(
             store,
             tid,
