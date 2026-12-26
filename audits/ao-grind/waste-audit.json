@@ -1,8 +1,26 @@
 {
  "base": "02acb0bc364cd19a99244dc19a274ae757bb37df",
- "ended": null,
- "holder": "ao-shiftlead-audit-ao-grind-waste-audit",
+ "ended": {
+  "at": "2026-12-26T06:22:42Z",
+  "by": "ao-shiftlead-audit-ao-grind-waste-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-4153"
+ },
+ "ends": [
+  {
+   "at": "2026-12-26T06:22:42Z",
+   "entry": "TD-4153",
+   "outcome": "findings-filed",
+   "pr": 7046
+  }
+ ],
+ "filing": 7046,
+ "filing_head": "3466ea3aecda2ea7417a605fbe84982d1190422a",
+ "filing_merge": {
+  "since": "2026-12-26T06:22:42Z"
+ },
+ "holder": null,
  "offers": 1,
- "read_from": "59626145467c29d25a6f4deb7a2d2c0256e3601d",
+ "read_from": "02acb0bc364cd19a99244dc19a274ae757bb37df",
  "started_at": "2026-12-26T05:37:48Z"
 }
