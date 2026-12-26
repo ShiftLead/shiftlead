@@ -1123,7 +1123,8 @@ def mark_lifts(prs: list[dict[str, Any]], entries: Mapping[str, Any]) -> list[di
     for p in prs:
         e = entries.get(p.get("branch")) if isinstance(p, dict) and p.get("branch") else None
         if isinstance(e, Mapping) and e.get("head") == p.get("head") and e.get("why"):
-            waiting = reports.unprechecked(p)
+            # a *green* head may be one no precheck ever touches (a repo with none), so only a precheck's own reason
+            waiting = reports.unprechecked(p) and (p.get("checks") == "none" or e.get("precheck_why"))
             word = None
             if e.get("verdict") == "refused":
                 word = "the merge check refused it"
