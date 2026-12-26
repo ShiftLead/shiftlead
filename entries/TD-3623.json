@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3623",
+ "holder": null,
  "branch": "build-td-3623",
  "pr": 7079,
  "entered_at": "2026-12-26T16:14:32Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "0ad3d7e595f3fac56298921cc66f39c72af9b34c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "0ad3d7e595f3fac56298921cc66f39c72af9b34c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T16:14:32Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 0ad3d7e59. Nothing blocks. Checked: nine roles' briefs (standing and free-pick, with a board directory, a board file and none), entry.md, every packaged brief, the live-check mechanics and the outcome facts, composed for an old repo from this head and from its base 504f958ff, are byte for byte the same. The briefs of seven roles composed for a moved repo name no way to write a question or a step on the board. The refusals, the wrap-up and the replay follow the repo, and the built wheel carries person_words.toml. About 1,400 tests pass on the head over the files the change touches and those near it, and ruff is clean; I did not run the whole suite, whose precheck is green. 1. minor (standing from the last review): REOPEN_AND_PUSH (src/shiftlead/ui/app.py:1013) still sends a session of any repo to docs/user_attention.md, outside the table. 2. minor (standing from the last review): [briefboard] in src/sessionorc/person_words.toml starts with its list dash, so Brief me, told both roads, has its lead-in before the dash and both items on one line. 3. minor: the starter prompt src/shiftlead/starter_prompts/10-close-out.md:16 tells a session of any repo that what the person must do or decide is on the board with a due date; in a moved repo it is on its entry. Not a finding, but the merge needs it: main now conflicts with this branch in the opening paragraph of docs/design/4.4b-what-needs-the-person.md, since #7077 reworded the list of what is built; keep main's words and take TD-3623 off the list of builds left, naming it as built.",
+   "by": "ao-shiftlead-protected-read-td-3623",
+   "to": "merge",
+   "head": "0ad3d7e595f3fac56298921cc66f39c72af9b34c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T16:15:45Z",
+    "ended": "2026-12-26T16:21:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 445849,
+      "cache_write": 119013,
+      "input": 12,
+      "output": 6687,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1751
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T16:21:44Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-3623": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0ad3d7e595f3fac56298921cc66f39c72af9b34c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
