@@ -2,17 +2,17 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3781",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-26T21:48:43Z",
+ "entered_at": "2026-12-26T21:54:32Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "61d7ff0499ea5a31db839d6fde0544d16016e82f",
+   "head": "45f64fe40dfdcf65579b5120ed7ccbd5de457cff",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T21:48:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7075 at 45f64fe4: two findings, one to fix before it is built. 1. build-changing: an Overrule's correction has nowhere to go in the record. docs/design/4.9i-director-training.md \"The record\" gives a line `{at, ..., pick, answer, own, ...}` and says only that an answer of the director's own \"is `answered`, and becomes `overruled`\". It does not say that the person's overruling words are written to the line (an Overrule is a reply carrying them), what `pick` and `answer` hold on such a line, or whether `at` moves to the overrule. \"How it learns\" needs both: each groom pass reads the record to notice what overruled answers share, and \"New is a correction or an overrule in the record later than the fill\" cannot be computed from the time of the director's answer. An answer given before the last pass and overruled after it would not bring the pass sooner, and without Remember this the pass would see the director's answer and not the correction. TD-4179's Done when tests only the result word. Say what the overrule writes (words and time) and test it there. 2. minor: the synopsis, \"What it assumes\", leaves out that the director marks truthfully when its pick is what the asker will do anyway (`--as-default`). Nothing checks it, and it decides whether Go with it counts as taken, and so whether a kind is offered to be let out. The section names the same risk only for which questions it would have answered.",
+   "by": "ao-shiftlead-first-read-td-3781",
+   "to": "design",
+   "head": "45f64fe40dfdcf65579b5120ed7ccbd5de457cff",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:49:21Z",
+    "ended": "2026-12-26T21:54:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2051951,
+      "cache_write": 142028,
+      "input": 36,
+      "output": 21168,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9851
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 166,
+      "output": 113735,
+      "cache_read": 10015178,
+      "cache_write": 831699,
+      "turns": 81,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.466
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:54:32Z"
   }
  ],
  "intent": null,
