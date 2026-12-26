@@ -2,17 +2,18 @@
  "id": "TD-2074",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2074",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2074",
  "pr": 7087,
- "entered_at": "2026-12-26T16:12:49Z",
+ "entered_at": "2026-12-26T16:18:33Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e7359e786fbfd3b6dc2ead844e93c0002c51a001",
+   "head": "4aceca4b3c961868314c646798025111c26f31d7",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T16:12:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7087 at 4aceca4b3: the design answers its entry and its claims about the adapters, the walk, the logins and the audit's record hold in the code. Three minor findings, none blocking; carry them into TD-4291. (1) TD-4291's Context, the board item and the synopsis say a stop after 45 minutes 'for each run'; design 4.3 bounds each command, and a weekly run has four, up to eight with the second tries, so a reader can take the bound for much shorter than it is. (2) TD-4291's Fix keeps the auditor supplement's filing rules, which say to name an open entry that already holds a finding in the reason; stage_audit_end.named reads every TD id in a findings-filed reason as filed by this run and refuses the end, so tools-audit.md should say not to put one there, as TD-4125's Fix does. (3) Design 4.3 files a tool untried two runs running (plan limit or service down) as a fault, so an Owner grinder, Kind build entry with nothing to build; the brief should say what such an entry asks for.",
+   "by": "ao-shiftlead-first-read-td-2074",
+   "to": "second-read",
+   "head": "4aceca4b3c961868314c646798025111c26f31d7",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2074",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T16:15:28Z",
+    "ended": "2026-12-26T16:18:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1556989,
+      "cache_write": 134600,
+      "input": 28,
+      "output": 12150,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8156
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 19278,
+      "cache_read": 1651189,
+      "cache_write": 137581,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9083
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T16:18:33Z"
   }
  ],
  "intent": null,
