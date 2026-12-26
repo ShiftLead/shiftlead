@@ -32,7 +32,7 @@
   // an audit's `touching:` globs, comma-separated in one box, beside a count of merged pull requests or `never` (§4.5a
   // *Flows page: Audits*, §4.9c *An audit counts the merges that touch its paths*, TD-3037)
   const touchingOf = (a) => (Array.isArray(a.touching) ? a.touching.join(", ") : "");
-  // an audit's `batch:`, `fixes:`, `coverage:` and `size:`, set in the flow's file, as one read-only line under its row, each part
+  // an audit's `batch:`, `fixes:`, `coverage:`, `size:` and `list:`, set in the flow's file, as one read-only line under its row, each part
   // only where its key is set (§4.5a *Flows page: Audits*, §4.9c, TD-3089); every save keeps the keys as they are
   const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
   const keyParts = (a) => {
@@ -44,6 +44,7 @@
     if (isObj(a.coverage)) parts.push(`coverage: ${Array.isArray(a.coverage.tools) ? count(a.coverage.tools.length, "tool") : "set"}`);
     else if (a.coverage !== undefined) parts.push("coverage: set");
     if (a.size !== undefined) parts.push("measures size");
+    if (a.list !== undefined) parts.push(`one list, at most ${esc(a.list)}`);
     return parts;
   };
   const keysLineOf = (a) => { const parts = keyParts(a); return parts.length ? `<div class="flsub flkeys">${parts.join(" · ")}</div>` : ""; };

@@ -9,6 +9,10 @@ citing that cause (a `coverage goal` or `coverage waivers` entry's lines bounded
 and the entries that share a cause are as few as the cap allows, every one but the last holding `n` findings. The home
 checks a cause's form and its words, never that its findings truly share it.
 
+Under `list: <n>` (§4.9c *An audit looks for work that earns too little*, TD-3645) the pull request adds **one**
+entry, the list, and `list_refusal` checks that entry instead: its decision gate, Ask, Answers, a `Lifts:` naming
+every label and its numbered findings.
+
 `refusal` is the check on what was read; `Filing` the pull request as the forge gives it. The readers are the caller's
 (`stage_end._call`), so the check runs on facts a test writes.
 """
@@ -20,10 +24,14 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from sessionorc import entryid
+from sessionorc import ledger as ledger_mod
+from sessionorc import ledgerboard as lb
 from shiftlead import flow3
 
 COVERAGE = ("coverage goal", "coverage waivers")  # *Coverage*'s own causes (TD-3040), bounded by its rules, not `max`
 RULE = "§4.9c *Findings that share a cause share an entry*"
+LIST_RULE = "§4.9c *An audit looks for work that earns too little*"
+NUMBERED = re.compile(r"- (?P<n>\d+)\. .+")
 PR_CAUSE = re.compile(r"#([1-9]\d*)")
 # `- <where> — <what> (Cause: <cause>)`, `<where>` a path, `<path>:<n>` or `<path>:<n>-<m>`
 FINDING = re.compile(r"- (?P<where>\S+?(?::\d+(?:-\d+)?)?) — (?P<what>.+?) \(Cause: (?P<cause>.+)\)")
@@ -97,6 +105,30 @@ def cause_problem(
     return None
 
 
+def _pr_problem(named: Sequence[str], pr: Filing | None, number: int, key: str) -> str | None:
+    """Why the filing pull request `number` (`pr` as read, None: not read) is none for an audit under `key:`, or None:
+    open, the org's own, and adding the file of every entry named and of no other."""
+    if pr is None:
+        return f"#{number} is no pull request the forge reads"
+    if pr.fork:
+        return f"#{number} is a fork's: the filing pull request is the run's own"
+    if pr.theirs:
+        return pr.theirs
+    if pr.state == "MERGED":
+        return (
+            f"#{number} is merged already: under `{key}:` the end comes before the merge, and the home merges it "
+            f"({RULE if key == 'batch' else LIST_RULE}); this run can end only `other`, and the next files none of "
+            "its entries again"
+        )
+    if pr.state != "OPEN":
+        return f"#{number} is not open: the filing pull request stays open until the home merges it after the end"
+    if missing := [t for t in named if t not in pr.added]:
+        return f"{', '.join(missing)}: #{number} does not add {'its' if len(missing) == 1 else 'their'} file"
+    if extra := [t for t in pr.added if t not in named]:
+        return f"#{number} adds {', '.join(extra)}, which the end does not name: name each entry it files"
+    return None
+
+
 def refusal(
     named: Sequence[str],
     pr: Filing | None,
@@ -109,23 +141,8 @@ def refusal(
     """Why the end that names `named` and the filing pull request `number` (`pr` as read, None: not read) is refused
     under a cap of `cap`, or None. `entry_at(tid)` and `file_at(path)` read a file at the pull request's head (None:
     absent); `merged()` the pull requests merged in the run's range (None: not read)."""
-    if pr is None:
-        return f"#{number} is no pull request the forge reads"
-    if pr.fork:
-        return f"#{number} is a fork's: the filing pull request is the run's own"
-    if pr.theirs:
-        return pr.theirs
-    if pr.state == "MERGED":
-        return (
-            f"#{number} is merged already: under `batch:` the end comes before the merge, and the home merges it "
-            f"({RULE}); this run can end only `other`, and the next files none of its entries again"
-        )
-    if pr.state != "OPEN":
-        return f"#{number} is not open: the filing pull request stays open until the home merges it after the end"
-    if missing := [t for t in named if t not in pr.added]:
-        return f"{', '.join(missing)}: #{number} does not add {'its' if len(missing) == 1 else 'their'} file"
-    if extra := [t for t in pr.added if t not in named]:
-        return f"#{number} adds {', '.join(extra)}, which the end does not name: name each entry it files"
+    if why := _pr_problem(named, pr, number, "batch"):
+        return why
     causes: dict[str, list[tuple[str, int]]] = {}
     for tid in named:
         text = entry_at(tid)
@@ -146,6 +163,62 @@ def refusal(
                 f"{ids} share the cause `{cause}`, and {', '.join(short)} each hold fewer than {cap} findings: entries "
                 f"of one cause are as few as the cap allows, every one but the last holding {cap}"
             )
+    return None
+
+
+def list_refusal(
+    named: Sequence[str], pr: Filing | None, number: int, cap: int, entry_at: Callable[[str], str | None]
+) -> str | None:
+    """Why the end of a `list: <cap>` audit is refused, or None: its filing pull request adds the one entry named and
+    no other, and that entry, at its head, is blocked by `decision (<person>)`, has an Ask and Answers, a `Lifts:`
+    naming every label of its Answers, and `**Findings:**` of one to `cap` lines numbered from 1."""
+    if len(named) != 1:
+        return f"under `list:` the list is one entry: name it alone, not {len(named)} ({', '.join(named) or 'none'})"
+    if why := _pr_problem(named, pr, number, "list"):
+        return why
+    tid = named[0]
+    text = entry_at(tid)
+    if text is None:
+        return f"{tid}: its file could not be read at #{number}'s head"
+    return _list_entry_problem(tid, text, cap)
+
+
+def _list_entry_problem(tid: str, text: str, cap: int) -> str | None:
+    found = lb.entries(text)
+    if len(found) != 1:
+        return f"{tid}: its file is not one entry"
+    if not lb.parse_gates(found[0]["blocked_raw"])["decisions"]:
+        return f"{tid} is not blocked by `decision (<person>)`: the list is the person's to answer"
+    if not ledger_mod.ask_of(text):
+        return f"{tid} has no `**Ask:**`"
+    answers = section(text, "Answers")
+    if not answers:
+        return f"{tid} has no `**Answers:**`"
+    written = section(text, "Lifts")
+    if not written:
+        return f"{tid} has no `**Lifts:**`: every answer lifts, so it names each label"
+    offered = lb.parse_answers_value(" ".join(answers))
+    lifts = lb.parse_answers_value(" ".join(written))
+    labels = [lb.split_answer(a)[0] for a in offered]
+    # compared as ledgerboard compares a press with `Lifts:`, a form by its written form
+    if left := [x for x in labels if not lb._lifting(x, lifts, offered)]:
+        names = ", ".join(f"`{x}`" for x in left)
+        return f"{tid}: its `**Lifts:**` leaves out {names}: an answer that did not lift would leave the list open"
+    try:
+        lb.entry_answers(text)  # one line each, no label twice: as the gate sweep can offer them
+    except lb.Refused as e:
+        return f"{tid}: its Answers and Lifts are refused: {e}"
+    lines = section(text, "Findings")
+    if not lines:
+        return f"{tid} has no `**Findings:**` (write it with `ledger.py edit --section Findings`)"
+    for i, line in enumerate(lines, 1):
+        m = NUMBERED.fullmatch(line.strip())
+        if m is None or int(m.group("n")) != i:
+            return (
+                f"{tid}: `{line.strip()}` is not finding {i}: `- {i}. <what it is and what it saves>`, in order from 1"
+            )
+    if len(lines) > cap:
+        return f"{tid} holds {len(lines)} findings, past the list's {cap}"
     return None
 
 
