@@ -1369,8 +1369,11 @@ def claim_repo(record: Any, names: Mapping[str, str] | None = None) -> str:
     """The repo a record's claims are in (design §4.8 *A claim is a lease*, TD-4130): the name the readings give the
     registered checkout its `repo`, else its `dir`, is in (`names`, `{name: root}`), else the last component of its
     `repo`, so a node's checkout of one name is the same repo. `record` is a record or its view; "" for one in no
-    repo, whose claims meet every repo's."""
+    repo, whose claims meet every repo's. With no `names`, a page's reading, the home's own answer is taken where the
+    view or the orphan stamp carries it (`claim_repo`): a session in a main checkout has no `repo` to read it from."""
     get = record.get if isinstance(record, Mapping) else lambda k: getattr(record, k, None)
+    if not names and isinstance(got_repo := get("claim_repo"), str):
+        return got_repo
     for path in (get("repo"), get("dir")) if names else ():
         if path and (got := witness.repo_named(str(path), names.values())):
             return next((n for n, r in names.items() if r == got[0]), got[1])

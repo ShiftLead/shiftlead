@@ -732,9 +732,12 @@ def holder_of(got: StageLaunch, created: dict[str, Any]) -> str:
 
 
 def claim(call: Any, holder: str, tid: str) -> str | None:
-    """Write the holder's claim on the entry (§4.9c act 5): None, or why it was refused."""
+    """Write the holder's claim on the entry (§4.9c act 5): None, or why it was refused. A home that did not answer
+    refused nothing: `AgentUnavailable` is raised, so no refused start rests on it (TD-4130)."""
     try:
         call("progress", id=holder, ref=tid, status="claimed")
+    except AgentUnavailable:
+        raise
     except AgentError as e:
         return str(e)
     return None

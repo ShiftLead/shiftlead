@@ -405,6 +405,8 @@ def test_a_claim_is_written_on_the_holder_and_a_refusal_is_returned(monkeypatch:
     assert reach(monkeypatch, call).claim("a", "TD-7") is None
     assert call.seen == [("progress", {"id": "a", "ref": "TD-7", "status": "claimed"})]
     assert reach(monkeypatch, Calls(AgentError("over its line"))).claim("a", "TD-7") == "over its line"
+    with pytest.raises(AgentUnavailable):  # no answer is no refusal: nothing rests on it (TD-4130)
+        reach(monkeypatch, Calls(AgentUnavailable("no answer"))).claim("a", "TD-7")
 
 
 def test_an_end_closes_the_session_as_the_tick() -> None:

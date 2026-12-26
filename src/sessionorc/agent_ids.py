@@ -206,8 +206,10 @@ class IdsMixin:
             if r is None or not r.unattended:
                 continue  # an interactive holder is the person's own, and is told nothing
             holders.append(addr)
+            want, theirs = mail.claim_key(tid, repo), self._claim_repo(r)
             for p in r.progress:
-                if p.ref == tid and p.status == "claimed" and p.source == "declared" and (p.pr or p.review_pr):
+                mine = mail.same_claim(want, p.ref, theirs)
+                if mine and p.status == "claimed" and p.source == "declared" and (p.pr or p.review_pr):
                     prs.add(int(p.pr or p.review_pr))
         seats: dict[str, int] = {}
         for addr, r in graph.items():

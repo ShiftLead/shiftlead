@@ -112,3 +112,80 @@ async def test_the_home_keeps_a_passs_refused_starts_and_marks_the_entry(agent, 
     await agent._stage_repo(None, root, {})
     assert agent._repos[root]["ledger"]["entries"][0]["start_refused"] == "TD-353 is claimed by ao-x"
     assert callable(agent._start_refused)
+
+
+async def test_a_main_checkouts_session_is_read_by_the_pages_as_the_home_reads_it(agent, tmp_path):
+    """A record with a `dir` and no `repo` is its registered checkout's on a board row and in an orphaned question's
+    standing too, never every repo's."""
+    from conftest import park_ticks
+
+    from shiftlead.ui import inbox
+
+    await park_ticks(agent)
+    one, two = _repo(tmp_path, "one", "a"), _repo(tmp_path, "two", "a")
+    agent._repos[one] = {"name": "uno"}  # a registry name that is not the directory's
+    agent._repos[two] = {}
+    async with LocalClient() as person:
+        sid = (await person.call("create", name="w", dir=one, adapter="shell", argv=["bash", "--norc"]))["id"]
+        await _claim(sid, "TD-353")
+        records = await person.call("list")
+    now = datetime.now(UTC)
+    assert agent._lease_holders("TD-353", "two") == [] and agent._lease_holders("TD-353", "uno") == [sid]
+    assert mail.lease_holders("TD-353", records, now, "two") == []
+    row = {"refs": ["TD-353"], "repo": "Project · uno", "root": one}
+    assert inbox._board_holder({**row, "repo_name": "uno"}, records, now) == ("w", "TD-353")
+    assert inbox._board_holder({**row, "repo_name": "two"}, records, now) == ("", "")
+    asked = {"about": "TD-353", "orphaned": {"how": "closed", "repo": two}}
+    assert mail.orphan_standing(asked, records, now)["holders"] == []
+
+
+async def test_the_person_inbox_names_an_orphaned_askers_repo_as_its_claims_are(agent, tmp_path):
+    """Where the orphan stamp's path alone would name another repo than the home does, the read carries the home's."""
+    from conftest import park_ticks
+
+    from sessionorc.models import MailEntry
+
+    await park_ticks(agent)
+    one = _repo(tmp_path, "one", "a")
+    agent._repos[one] = {"name": "uno"}
+    now = datetime.now(UTC).isoformat()
+    agent.person_inbox.append(
+        MailEntry(
+            id="m-1",
+            from_="ao-gone",
+            to=["person"],
+            kind="ask",
+            text="x?",
+            at=now,
+            orphaned={"how": "closed", "repo": one},
+        )
+    )
+    async with LocalClient() as person:
+        got = await person.call("inbox", id="person")
+    assert got["entries"][0]["orphaned"]["claim_repo"] == "uno"
+
+
+async def test_a_holders_pull_request_claimed_by_a_repos_name_is_left_unmerged_by_its_readers(
+    agent, tmp_path, monkeypatch
+):
+    """`_tell_holders` reads a holder's pull requests by the same pair it finds the holder by."""
+    from types import SimpleNamespace
+
+    from conftest import park_ticks
+
+    from sessionorc.models import ProgressEntry
+
+    await park_ticks(agent)
+    now = datetime.now(UTC).isoformat()
+    claim = ProgressEntry(ref="one#TD-353", status="claimed", at=now, source="declared", pr=7)
+    holder = SimpleNamespace(unattended=True, progress=[claim], state="idle", repo="/x/one", dir="/x/one")
+    reader = SimpleNamespace(state="idle", repo="/x/one", prs_waiting=lambda home: {"asks": [{"pr": 7}]})
+    monkeypatch.setattr(agent, "_graph", lambda: {"h": holder, "r": reader})
+    monkeypatch.setattr(agent, "_lease_holders", lambda ref, repo="": ["h"])
+
+    async def sent(*a: object, **kw: object) -> None:
+        return None
+
+    monkeypatch.setattr(agent, "_msg", sent)
+    _told, readers, _untold = await agent._tell_holders("TD-353", "is closed", "one")
+    assert readers == ["r"]
