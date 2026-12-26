@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3785",
+ "holder": null,
  "branch": "design-td-3785",
  "pr": 7015,
  "entered_at": "2026-12-26T00:50:25Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:50:25Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 27376f7e9057d670115c4629bd1fc60a1846f3fb. Ready: 8 minor findings, the earlier read's, each checked again and still holding; no new one. 1: TD-4115 item 1 misses org._https's caller ui/org.py:361. 2: TD-4115's Done when does not test the host's mark, the merge request hover or the host name; ui/inbox.py:337 writes # by hand and is not in Location. 3: \u00a74.10 'What stays characters' still lists ssh:// and forge_of other with no TD-4114 mark. 4: the synopsis omits that a public site's address wins over the setting. 5: 'every address on a code host comes from one module' overstates: ui/inbox.py:1258-1259 builds GitHub billing addresses. 6: ssh.github.com, altssh.gitlab.com and altssh.bitbucket.org get the kind but web from the origin, a dead link; use the public name. 7: the machine file's place omits AGENT_CADENCE_REG_DIR, and the rule already lives in shiftlead/layers.py machine_file(); move it to sessionorc and keep one copy. 8: new data-pr-mark sits one letter from the existing data-pr-marks on focus.html:408; rename. The claims about agent-cadence (KEYS, forge.py's lower-and-strip, setting over address) hold at the pin.",
+   "by": "ao-shiftlead-fact-check-td-3785",
+   "to": "merge",
+   "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3785",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:51:27Z",
+    "ended": "2026-12-26T00:52:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 298055,
+      "cache_write": 74421,
+      "input": 10,
+      "output": 3688,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3644
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:52:54Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3785": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
