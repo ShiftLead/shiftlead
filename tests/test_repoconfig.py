@@ -408,7 +408,7 @@ def test_entry_rules_are_written_once_and_read_both_ways():
     tl = repoconfig.resolve_role(repoconfig.RepoConfig(), "techlead")
     text, made = tl.compose([])
     assert "{entry}" not in text and "## An entry handed to you" in text
-    assert repoconfig.entry_text(*(repoconfig.HANDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS)) in text
+    assert repoconfig.entry_text(*(repoconfig.HANDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), moved=False) in text
     # both readers' constants read as instructions where a slot follows a header (TD-1664)
     handed = repoconfig.entry_text(*(repoconfig.HANDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
     assert "`**Priority:**` followed by the `priority` its `entry` carries" in handed

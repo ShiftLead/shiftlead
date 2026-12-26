@@ -148,6 +148,7 @@ from sessionorc.models import (
     RECENT_PROMPTS,
     SORTER_MARK,
     SYSTEM,
+    WRAPUP_PROMPT,
     Pending,
     ProgressEntry,
     Session,
@@ -1537,7 +1538,10 @@ class TickMixin:
                     continue
                 log.info("%s reached its run_until (%s); asking it to wrap up", s.id, s.run_until)
                 try:
-                    await self._submit(s.id, adapters.get(s.adapter), s.wrapup_prompt)
+                    text = s.wrapup_prompt
+                    if text == WRAPUP_PROMPT:
+                        text = await asyncio.to_thread(self._wrapup_for, s)  # in the words of its repo (§4.4b)
+                    await self._submit(s.id, adapters.get(s.adapter), text)
                 except Exception:  # noqa: BLE001 — a pane that will not take a prompt is killed below
                     log.warning("%s would not take the wrap-up prompt; it will be stopped anyway", s.id)
                 s.wrapup_sent_at = now_iso()

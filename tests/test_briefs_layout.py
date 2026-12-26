@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from sessionorc import cadence
+from sessionorc import cadence, person_words
 from shiftlead import repoconfig
 
 pytestmark = pytest.mark.unit
@@ -76,7 +76,7 @@ def test_a_bare_repos_brief_says_each_seam_in_its_own_words(tmp_path, role):
             rest = rest.replace(made["slots"][slot]["text"].replace("{pr}", "<n>"), slot)
     assert not LITERALS.search(rest), LITERALS.search(rest)
     assert not re.search(r"\{(gate|merge|board|ledger|ledger_check|test|lint|design_dir|cadence_\w+|pr)\}", text)
-    named = {s for s in repoconfig.LAYOUT_SLOTS if s in made["slots"]}
+    named = {s for s in repoconfig.LAYOUT_SLOTS if s in made["slots"]} - set(person_words.SLOTS)
     assert named == NAMED[role]
     if "{gate}" in named:
         assert "python3 scripts/check_cadence.py --pr <n>" in text and made["slots"]["{pr}"] == {"text": "<n>"}
@@ -88,7 +88,7 @@ def test_this_repos_brief_reads_its_own_layout(role):
     assert cadence.pinned(REPO)
     text, made = repoconfig.resolve_role(repoconfig.load(REPO), role).compose()
     given = {s: made["slots"][s]["text"] for s in repoconfig.LAYOUT_SLOTS if s in made["slots"]}
-    assert set(given) == NAMED[role]  # the same slots in this repo as in a bare one
+    assert set(given) - set(person_words.SLOTS) == NAMED[role]  # the same slots in this repo as in a bare one
     for slot, words in {
         "{test}": "pdm run test",
         "{lint}": "pdm run lint",
@@ -229,7 +229,7 @@ def test_a_designs_go_comes_to_no_designer_and_a_no_gate_go_is_carried_to_an_ite
     brief writes the unread fixes into the builds when it raises the end-of-rounds item and leaves the Go to
     the press, and the grinder carries a Go on a line naming no gate to a new `decide` item on the design's
     gate rather than lifting it."""
-    designer = resources.files("shiftlead").joinpath("briefs", "designer.md").read_text(encoding="utf-8")
+    designer, _ = repoconfig.resolve_role(repoconfig.load(tmp_path), "designer").compose()
     for words in (
         "a *Go* comes to no designer",
         "the PR that raises the item writes each fix no review has read into the Fix of the build it concerns",
