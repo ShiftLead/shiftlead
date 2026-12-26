@@ -2,22 +2,29 @@
  "id": "TD-3623",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3623",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3623",
  "pr": 7079,
- "entered_at": "2026-12-26T12:47:38Z",
+ "entered_at": "2026-12-26T12:54:17Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "66a18d99f811dc9454c29986e0e114475b9a650c",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T12:47:38Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 66a18d99f. The structure is sound: nine roles' briefs composed for an old repo are byte for byte main's, the slots replay, and the host agent's refusals and wrap-up follow the repo. Three passages of the moved repo's text in src/sessionorc/person_words.toml are wrong; each was run against the vendored writer (sessionorc/ledgerboard/ledger.py) on a scratch `Ledgerboard: 4` ledger. 1. build-changing: `[recheck]` moved tells the session to read the Log's newest `answered: decision (paul)` line. The grinder brief says just before it that both answers of that Ask lift, and in a moved repo a lifting answer logs `gate lifted: decision (paul) \u2014 by \u2026; answer \"\u2026\"` (design \u00a74.4b's answer table; ledgerboard/__init__.py:12523). Run: answering \"keep watching\" wrote only the `gate lifted:` line. So the session finds no answer, or matches an older one, and looks again. Fix: name the `gate lifted:` line, as the old text does. 2. build-changing: `ledger.py found TD-n --why \"\u2026\"` in `[answeredline]` and `[sweepclose]` omits `--session`, which the writer requires: \"the following arguments are required: --session\". Fix: add `--session <your session id>`, as the `applied` command beside it has. 3. build-changing: `ledger.py new --id TD-n --last-step \"\u2026\" --why <file> --due <date>` in `[refusedstep]`, `[stepwrite]` and `[escalate]` omits `--title`, which the writer requires: \"the following arguments are required: --title\". This is the road for a stuck member and for a step with no entry. Fix: add `--title \"\u2026\"`. A test that parses each full command in the moved texts with the vendored parser would hold 2 and 3; today's tests only check that board commands are absent. 4. minor: `[diranswer]` and `[dirline]` moved tell the director to send `--shows recommend --about <repo>#TD-n`, which the home refuses today (agent_mail.py `_recommend_joins` takes only a board line or --reply-to). TD-3622 builds it, but neither the text nor the line this pull request adds to TD-3622's Log says it is not taken until then. 5. minor: `ao progress restart --early` still prints \"your controller will put it on the board\" (cli.py:4432) to a session of any repo, while a moved repo's manager is told to put it on an entry.",
+   "by": "ao-shiftlead-review-td-3623",
+   "to": "build",
+   "head": "66a18d99f811dc9454c29986e0e114475b9a650c",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T12:47:49Z",
+    "ended": "2026-12-26T12:54:17Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 633196,
+      "cache_write": 138680,
+      "input": 14,
+      "output": 8121,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3986
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T12:54:17Z"
   }
  ],
  "intent": null,
