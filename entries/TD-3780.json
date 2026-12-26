@@ -13,13 +13,51 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix and read again": {
+   "blocked": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "ca1ef277479d-7b670d919d0cc3ba",
+  "ask": "TD-3780's design was sent back a fourth time; should a session fix the two new problems and have it read again?",
+  "context": "Read #7072 at e148945ca. 5 findings, 2 blocking. 1. BLOCKING. A second interview cannot start while the first is live. \u00a74.9b \"Each interview has its own\" says a second Interview leaves the first's entry, deletion, count and permission as they were; the synopsis says \"even if you start another interview meanwhile\". But prefs_interview calls rpc_create (kind interactive, name interview, dir ~), and agent.py (~2568) refuses a second interactive agent session in one directory: \"already has agent session ...; anchor rule\". So TD-4175's Done-when test (second started while the first still has past/, the first's extract still answered, past/ deleted at its own propose) cannot be built as written, and the design does not say what Start in the dialog does while an interview is open (Brief me answers the existing one). Say which it is: refused or the open one answered, or another directory per interview. Then correct the text, synopsis and test. 2. BLOCKING. ShiftLead's own briefs are read as the person's words. prefs_interview passes no prompt_from, so the filled interview.md is typed as BRIEF_LINE plus a paste (mail.first_prompt_lead; agent.py _launch_texts moves only a brief with prompt_from). Its record is the person's own session, so while it stands the conversation is kept (\"unless a record of the person's own session names it\"). Then \"a paste is the message where nothing is typed beside it\" and \"a brief's lead line, what follows it being kept\" make the whole interview.md, layer texts and gaps included, the person's words. Only the current interview's conversation is left out. So an earlier interview (e.g. after a Discard) gives template text as evidence and a sighting toward a finding. The same holds for any package or role brief pasted into a session that is not unattended, where it is not moved to the system prompt (a role picked in New session on Gemini CLI or Grok Build). The design should say such briefs are left out (by record name or prompt_from, say), with a test in TD-4175. 3. Minor. The offer reads \"no file\" where the layers were not read. own_spec answers {own: None, why} when the listing fails (\u00a74.8: never read as none written), but the offer's conditions treat an unknown path as an absent file, and the row then says \"set up your agent-cadence layer first\", to someone who may have preferences written. A failed listing should draw no row, or say why. 4. Minor. \"The seed is over\" includes a groom fill that ended with nothing proposed, which covers one that died or hit a limit (GROOM_RETRY fills again a day later). The offer then comes before anything looked at recorded decisions, against \"a person whose boards and ledgers hold decisions gets the seed's proposal first\". 5. Minor. \"one the record's prompts hold as another's than the person\" is left out, but the record's prompts mark a lead-line prompt from: brief (\u00a74.2; agent_tick.py ~10597), the New session form's opening prompt among them, which the same paragraph says is kept. Say that brief does not count as another's. Worth keeping: all three lines are there; \"nothing\" replaced is reasoned; the measure can be read from ao prefs past (designed). Checked and holding: the homes and default_home claims, BRIEF_LINES, START_HOOKS_LINE and DOORBELL_LINE, the secret rule, and that queued prompts seen in recent transcripts also appear as user entries.",
+  "answers": {
+   "Fix and read again \u2014 A session corrects the design for both problems and the three smaller ones, then it is read once more.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A new user has written no preferences for the director to answer from. This design offers them a short interview, and lets it first read what they typed in past sessions, only if they choose.",
+   "rounds": [
+    "First read, 26 December: The design told the person less would be kept on their machine than really is.",
+    "First read, 26 December: Messages the person sent by pasting them would have been thrown away as not their words.",
+    "First read, 26 December: A tool's usual history folder could be skipped silently, so past sessions would be missed.",
+    "First read, 26 December: A second interview cannot start while one is open, and the app's own instructions would be read as the person's words."
+   ],
+   "open": "Say what pressing Start does while an interview is already open. Leave the app's own pasted instructions out of what is read as the person's words.",
+   "links": [
+    "[Pull request #7072](https://github.com/ShiftLead/shiftlead/pull/7072)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/e148945cacd95794d8047ccf4465db0d49b9760e/docs/synopses/TD-3780.md)"
+   ],
+   "full": "Read #7072 at e148945ca. 5 findings, 2 blocking. 1. BLOCKING. A second interview cannot start while the first is live. \u00a74.9b \"Each interview has its own\" says a second Interview leaves the first's entry, deletion, count and permission as they were; the synopsis says \"even if you start another interview meanwhile\". But prefs_interview calls rpc_create (kind interactive, name interview, dir ~), and agent.py (~2568) refuses a second interactive agent session in one directory: \"already has agent session ...; anchor rule\". So TD-4175's Done-when test (second started while the first still has past/, the first's extract still answered, past/ deleted at its own propose) cannot be built as written, and the design does not say what Start in the dialog does while an interview is open (Brief me answers the existing one). Say which it is: refused or the open one answered, or another directory per interview. Then correct the text, synopsis and test. 2. BLOCKING. ShiftLead's own briefs are read as the person's words. prefs_interview passes no prompt_from, so the filled interview.md is typed as BRIEF_LINE plus a paste (mail.first_prompt_lead; agent.py _launch_texts moves only a brief with prompt_from). Its record is the person's own session, so while it stands the conversation is kept (\"unless a record of the person's own session names it\"). Then \"a paste is the message where nothing is typed beside it\" and \"a brief's lead line, what follows it being kept\" make the whole interview.md, layer texts and gaps included, the person's words. Only the current interview's conversation is left out. So an earlier interview (e.g. after a Discard) gives template text as evidence and a sighting toward a finding. The same holds for any package or role brief pasted into a session that is not unattended, where it is not moved to the system prompt (a role picked in New session on Gemini CLI or Grok Build). The design should say such briefs are left out (by record name or prompt_from, say), with a test in TD-4175. 3. Minor. The offer reads \"no file\" where the layers were not read. own_spec answers {own: None, why} when the listing fails (\u00a74.8: never read as none written), but the offer's conditions treat an unknown path as an absent file, and the row then says \"set up your agent-cadence layer first\", to someone who may have preferences written. A failed listing should draw no row, or say why. 4. Minor. \"The seed is over\" includes a groom fill that ended with nothing proposed, which covers one that died or hit a limit (GROOM_RETRY fills again a day later). The offer then comes before anything looked at recorded decisions, against \"a person whose boards and ledgers hold decisions gets the seed's proposal first\". 5. Minor. \"one the record's prompts hold as another's than the person\" is left out, but the record's prompts mark a lead-line prompt from: brief (\u00a74.2; agent_tick.py ~10597), the New session form's opening prompt among them, which the same paragraph says is kept. Say that brief does not count as another's. Worth keeping: all three lines are there; \"nothing\" replaced is reasoned; the measure can be read from ao prefs past (designed). Checked and holding: the homes and default_home claims, BRIEF_LINES, START_HOOKS_LINE and DOORBELL_LINE, the secret rule, and that queued prompts seen in recent transcripts also appear as user entries.",
+   "recommend": "Fix and read again",
+   "because": "Both new problems have a plain fix in the design's text and tests, and neither questions the idea itself.",
+   "by": "ao-shiftlead-first-read-td-3780"
+  },
+  "at": "2026-12-26T12:04:04Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,41 +456,7 @@
    "at": "2026-12-26T12:04:04Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "TD-3780's design was sent back a fourth time; should a session fix the two new problems and have it read again?",
-  "context": "Read #7072 at e148945ca. 5 findings, 2 blocking. 1. BLOCKING. A second interview cannot start while the first is live. \u00a74.9b \"Each interview has its own\" says a second Interview leaves the first's entry, deletion, count and permission as they were; the synopsis says \"even if you start another interview meanwhile\". But prefs_interview calls rpc_create (kind interactive, name interview, dir ~), and agent.py (~2568) refuses a second interactive agent session in one directory: \"already has agent session ...; anchor rule\". So TD-4175's Done-when test (second started while the first still has past/, the first's extract still answered, past/ deleted at its own propose) cannot be built as written, and the design does not say what Start in the dialog does while an interview is open (Brief me answers the existing one). Say which it is: refused or the open one answered, or another directory per interview. Then correct the text, synopsis and test. 2. BLOCKING. ShiftLead's own briefs are read as the person's words. prefs_interview passes no prompt_from, so the filled interview.md is typed as BRIEF_LINE plus a paste (mail.first_prompt_lead; agent.py _launch_texts moves only a brief with prompt_from). Its record is the person's own session, so while it stands the conversation is kept (\"unless a record of the person's own session names it\"). Then \"a paste is the message where nothing is typed beside it\" and \"a brief's lead line, what follows it being kept\" make the whole interview.md, layer texts and gaps included, the person's words. Only the current interview's conversation is left out. So an earlier interview (e.g. after a Discard) gives template text as evidence and a sighting toward a finding. The same holds for any package or role brief pasted into a session that is not unattended, where it is not moved to the system prompt (a role picked in New session on Gemini CLI or Grok Build). The design should say such briefs are left out (by record name or prompt_from, say), with a test in TD-4175. 3. Minor. The offer reads \"no file\" where the layers were not read. own_spec answers {own: None, why} when the listing fails (\u00a74.8: never read as none written), but the offer's conditions treat an unknown path as an absent file, and the row then says \"set up your agent-cadence layer first\", to someone who may have preferences written. A failed listing should draw no row, or say why. 4. Minor. \"The seed is over\" includes a groom fill that ended with nothing proposed, which covers one that died or hit a limit (GROOM_RETRY fills again a day later). The offer then comes before anything looked at recorded decisions, against \"a person whose boards and ledgers hold decisions gets the seed's proposal first\". 5. Minor. \"one the record's prompts hold as another's than the person\" is left out, but the record's prompts mark a lead-line prompt from: brief (\u00a74.2; agent_tick.py ~10597), the New session form's opening prompt among them, which the same paragraph says is kept. Say that brief does not count as another's. Worth keeping: all three lines are there; \"nothing\" replaced is reasoned; the measure can be read from ao prefs past (designed). Checked and holding: the homes and default_home claims, BRIEF_LINES, START_HOOKS_LINE and DOORBELL_LINE, the secret rule, and that queued prompts seen in recent transcripts also appear as user entries.",
-  "answers": {
-   "Fix and read again \u2014 A session corrects the design for both problems and the three smaller ones, then it is read once more.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A new user has written no preferences for the director to answer from. This design offers them a short interview, and lets it first read what they typed in past sessions, only if they choose.",
-   "rounds": [
-    "First read, 26 December: The design told the person less would be kept on their machine than really is.",
-    "First read, 26 December: Messages the person sent by pasting them would have been thrown away as not their words.",
-    "First read, 26 December: A tool's usual history folder could be skipped silently, so past sessions would be missed.",
-    "First read, 26 December: A second interview cannot start while one is open, and the app's own instructions would be read as the person's words."
-   ],
-   "open": "Say what pressing Start does while an interview is already open. Leave the app's own pasted instructions out of what is read as the person's words.",
-   "links": [
-    "[Pull request #7072](https://github.com/ShiftLead/shiftlead/pull/7072)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/e148945cacd95794d8047ccf4465db0d49b9760e/docs/synopses/TD-3780.md)"
-   ],
-   "full": "Read #7072 at e148945ca. 5 findings, 2 blocking. 1. BLOCKING. A second interview cannot start while the first is live. \u00a74.9b \"Each interview has its own\" says a second Interview leaves the first's entry, deletion, count and permission as they were; the synopsis says \"even if you start another interview meanwhile\". But prefs_interview calls rpc_create (kind interactive, name interview, dir ~), and agent.py (~2568) refuses a second interactive agent session in one directory: \"already has agent session ...; anchor rule\". So TD-4175's Done-when test (second started while the first still has past/, the first's extract still answered, past/ deleted at its own propose) cannot be built as written, and the design does not say what Start in the dialog does while an interview is open (Brief me answers the existing one). Say which it is: refused or the open one answered, or another directory per interview. Then correct the text, synopsis and test. 2. BLOCKING. ShiftLead's own briefs are read as the person's words. prefs_interview passes no prompt_from, so the filled interview.md is typed as BRIEF_LINE plus a paste (mail.first_prompt_lead; agent.py _launch_texts moves only a brief with prompt_from). Its record is the person's own session, so while it stands the conversation is kept (\"unless a record of the person's own session names it\"). Then \"a paste is the message where nothing is typed beside it\" and \"a brief's lead line, what follows it being kept\" make the whole interview.md, layer texts and gaps included, the person's words. Only the current interview's conversation is left out. So an earlier interview (e.g. after a Discard) gives template text as evidence and a sighting toward a finding. The same holds for any package or role brief pasted into a session that is not unattended, where it is not moved to the system prompt (a role picked in New session on Gemini CLI or Grok Build). The design should say such briefs are left out (by record name or prompt_from, say), with a test in TD-4175. 3. Minor. The offer reads \"no file\" where the layers were not read. own_spec answers {own: None, why} when the listing fails (\u00a74.8: never read as none written), but the offer's conditions treat an unknown path as an absent file, and the row then says \"set up your agent-cadence layer first\", to someone who may have preferences written. A failed listing should draw no row, or say why. 4. Minor. \"The seed is over\" includes a groom fill that ended with nothing proposed, which covers one that died or hit a limit (GROOM_RETRY fills again a day later). The offer then comes before anything looked at recorded decisions, against \"a person whose boards and ledgers hold decisions gets the seed's proposal first\". 5. Minor. \"one the record's prompts hold as another's than the person\" is left out, but the record's prompts mark a lead-line prompt from: brief (\u00a74.2; agent_tick.py ~10597), the New session form's opening prompt among them, which the same paragraph says is kept. Say that brief does not count as another's. Worth keeping: all three lines are there; \"nothing\" replaced is reasoned; the measure can be read from ao prefs past (designed). Checked and holding: the homes and default_home claims, BRIEF_LINES, START_HOOKS_LINE and DOORBELL_LINE, the secret rule, and that queued prompts seen in recent transcripts also appear as user entries.",
-   "recommend": "Fix and read again",
-   "because": "Both new problems have a plain fix in the design's text and tests, and neither questions the idea itself.",
-   "by": "ao-shiftlead-first-read-td-3780"
-  },
-  "at": "2026-12-26T12:04:04Z",
-  "nonce": "ca1ef277479d-7b670d919d0cc3ba",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3780": {
