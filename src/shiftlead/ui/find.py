@@ -10,7 +10,8 @@ stands for, so a new setting is added here with its control.
 
 **A selector** is what a press lands on and what an entry stands for. `covers` are the controls the entry is for, the
 first the one landed on; `fallback` are tried where none is drawn on the page as it stands (a section of another state,
-a form not yet opened). The test reads a selector's last compound only (`#a [name="b"]` is `[name="b"]`)."""
+a form not yet opened). A selector is compounds and descendant spaces. `covers` name the controls themselves, never
+whatever a form holds or a class dresses, so that a control added beside them is missed by the search and fails."""
 
 from __future__ import annotations
 
@@ -172,8 +173,9 @@ CATALOGUE: tuple[Setting, ...] = (
         keywords="cost dollars money weights rate per million tokens pricing spend add model remove row",
         words=(
             "$ per million tokens, by model prefix; one ending in a version prices that version alone. What a "
-            "turn with no cost of its own and no login price is priced at."
+            "turn with no cost of its own and no login price is priced at. + model"
         ),
+        when="Drawn for each model row of the Prices section.",
     ),
     _s(
         "team-flow",
@@ -213,6 +215,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-repos",),
         keywords="deploy release ship go live automatic update publish",
         words=INFO["repos"],
+        when="Drawn for a checkout whose .shiftlead.yml at main's head carries promote:.",
     ),
     _s(
         "pull",
@@ -223,6 +226,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-repos",),
         keywords="git fetch fast-forward update checkout origin",
         words="fast-forwards the checkout when git allows and no session in it is mid-turn",
+        when="Drawn for each registered checkout whose .shiftlead.yml reads.",
     ),
     _s(
         "sync",
@@ -233,6 +237,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-repos",),
         keywords="agent-cadence update merge automatic pull request",
         words="merges a mechanical agent-cadence sync PR",
+        when="Drawn for each registered checkout whose .shiftlead.yml reads.",
     ),
     _s(
         "swept",
@@ -243,6 +248,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-repos",),
         keywords="sweeper board cleanup stale items per repo",
         words="a sweeper seat reads its board when the stamp is old",
+        when="Drawn where this host has a sweep to set.",
     ),
     _s(
         "repo-file",
@@ -253,6 +259,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-repos",),
         keywords="repository config file roles teams ledger open file",
         words="This checkout's .shiftlead.yml, read-only here. It changes by PR.",
+        when="Drawn for each registered checkout.",
     ),
     _s(
         "sweep",
@@ -351,6 +358,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=('[name="open_in"]',),
         keywords="open folder first window editor worktree delay",
         helps=("file-link",),
+        when="Drawn while an editor is picked.",
     ),
     _s(
         "undo",
@@ -407,7 +415,7 @@ CATALOGUE: tuple[Setting, ...] = (
         '[name="board_next"]',
         '[name="board_days"]',
         keywords="inbox due date upcoming deadline filter horizon",
-        words=INFO["board"],
+        words=f"{INFO['board']}; only what is past due; due this week",
     ),
     _s(
         "telegram",
@@ -420,7 +428,7 @@ CATALOGUE: tuple[Setting, ...] = (
         ".settgtest",
         keywords="alerts notifications notify phone message ping doppler bot away",
         helps=("telegram", "telegram-test"),
-        words="when you are not looking",
+        words="when you are not looking; how your phone reaches this page",
     ),
     _s(
         "push",
@@ -435,6 +443,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#setpush",),
         keywords="alerts notifications notify phone browser mobile app home screen sound ping vapid subscribe",
         words="on this device: a tap opens the row in the app",
+        when="Set on the home's own page.",
     ),
     _s(
         "browser",
@@ -454,6 +463,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=("#sec-hosts",),
         keywords="tests parallel concurrency pytest load memory cores cpu",
         words="the most full test suites this host runs at a time",
+        when="Drawn on the home's own card.",
     ),
     _s(
         "hosts",
@@ -519,7 +529,7 @@ CATALOGUE: tuple[Setting, ...] = (
         "Logins",
         "+ Add login: name, account, billing, folder, prices, pause at",
         ".tooladd",
-        ".tooladdform .input",
+        *(f'.tooladdform [name="{n}"]' for n in ("name", "account", "billing", "path", "prices", "amount", "window")),
         '.tooladdform [type="submit"]',
         keywords="sign in log in account auth authenticate api key subscription new claude codex grok",
         helps=("tools-add-login",),
@@ -573,7 +583,10 @@ CATALOGUE: tuple[Setting, ...] = (
         "Logins",
         "a login's Settings: billing, pin, permission_wait, prices, extra_args, unattended_args",
         '[data-tool-act="settings"]',
-        ".toolsettings .input",
+        *(
+            f'.toolsettings [name="{n}"]'
+            for n in ("billing", "pin", "permission_wait", "prices", "extra_args", "unattended_args")
+        ),
         '.toolsettings [type="submit"]',
         keywords="model version flags arguments permission timeout cost metered subscription",
         helps=("tools-settings",),
@@ -745,6 +758,7 @@ CATALOGUE: tuple[Setting, ...] = (
         fallback=('[data-k="walk"]', '[data-fl="copy"]'),
         keywords="simulate simulation try test dry run",
         words="a simulation in the page, writing nothing",
+        when="Drawn on a flow's Walk an entry tab.",
     ),
     # ---- Briefs
     _s(
@@ -761,14 +775,15 @@ CATALOGUE: tuple[Setting, ...] = (
         "/briefs",
         "Your briefs",
         "a brief: name, kind, text, Save, Delete",
-        '#briefsown [name="name"]',
-        '#briefsown [name="kind"]',
-        '#briefsown [name="text"]',
-        "#briefsown [data-brief-delete]",
-        '#briefsown [type="submit"]',
+        '.briefform [name="name"]',
+        '.briefform [name="kind"]',
+        '.briefform [name="text"]',
+        ".briefform [data-brief-delete]",
+        '.briefform [type="submit"]',
         fallback=("#briefsown",),
         keywords="instructions prompt what a session is told edit remove design build review audit",
         helps=("briefs-delete",),
+        when="Drawn once you have written a brief: + New brief starts one.",
     ),
     _s(
         "brief-standard",
@@ -786,13 +801,14 @@ CATALOGUE: tuple[Setting, ...] = (
         "Teams",
         "+ New team: name, label, repo, host, flow",
         "#teamnewopen",
-        ".tabnew button",
-        "#teamnew .setin",
+        ".tabnew button[disabled]",
+        *(f'#teamnew [name="{n}"]' for n in ("name", "label", "repo", "host", "flow")),
         '#teamnew [type="submit"]',
         "#teamnewcancel",
         fallback=(".teamtabs",),
         keywords="create add crew squad",
         words="Make the team",
+        when=AFTER,
     ),
     _s(
         "team-label",
@@ -851,10 +867,12 @@ CATALOGUE: tuple[Setting, ...] = (
         "#teamadd",
         ".teamlogin [data-move]",
         ".teamlogin [data-drop]",
+        "[data-cure]",
         fallback=(".teamlogincard", "#teamhead"),
         keywords="account auth sign in order priority fallback usage quota",
         words="if not usable, then",
         when=SWITCHED,
+        helps=("clear-pin",),
     ),
     _s(
         "team-schedule",
@@ -928,13 +946,14 @@ CATALOGUE: tuple[Setting, ...] = (
         "Sets",
         "+ New set: name, label",
         "#bnewopen",
-        ".tabnew button",
-        "#bnew .setin",
+        ".tabnew button[disabled]",
+        *(f'#bnew [name="{n}"]' for n in ("name", "label")),
         '#bnew [type="submit"]',
         "#bnewcancel",
         fallback=(".teamtabs",),
         keywords="create add built-in seats",
         words="Make the set",
+        when=AFTER,
     ),
     _s(
         "set-label",
@@ -951,10 +970,12 @@ CATALOGUE: tuple[Setting, ...] = (
         "The seats",
         "a seat's model",
         "[data-seat]",
+        "[data-cure]",
         fallback=(".bseats", "#bbefore"),
         keywords="opus sonnet haiku techlead director question sweeper prompts gate which model",
         words="seats stand outside every flow; a set gives each one a model",
         when=AFTER,
+        helps=("clear-pin",),
     ),
     _s(
         "set-logins",
