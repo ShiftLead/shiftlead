@@ -811,10 +811,10 @@ def _board_choices(roots: Collection[str | Path]) -> list[dict[str, str]]:
 def _moved_checkout(root: Path) -> bool:
     """Whether the checkout's ledger declares a moved repo's format (§4.4b). What the form is worded by; the home
     decides by its own reading of origin, so a checkout not yet pulled words it as before the move."""
-    readme = root / ledger_mod.ledger_path(root) / "README.md"
+    at = root / ledger_mod.ledger_path(root)
     try:
-        return ledger_mod.is_moved(readme.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError):  # no ledger directory: not a moved one
+        return ledger_mod.is_moved((at / "README.md" if at.is_dir() else at).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):  # no ledger that reads: not a moved one
         return False
 
 

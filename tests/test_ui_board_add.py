@@ -175,6 +175,10 @@ def test_a_moved_repo_is_offered_with_or_without_a_board_and_its_button_makes_an
 
     board = str(m.resolve() / "docs/user_attention.md")
     assert uiapp.board_choices()[1] == {"label": "moved", "root": str(m.resolve()), "board": board, "moved": True}
+    f = repo(tmp_path, "onefile")  # a ledger that is one file declares its format in itself
+    (f / "docs").mkdir(exist_ok=True)
+    (f / "docs" / "technical_debt.md").write_text("# Ledger\n\nLedgerboard: 4\nPeople: paul\n")
+    assert [c["label"] for c in uiapp.board_choices([f]) if c.get("moved")] == ["onefile"]
     Fake.fleet = [rec("ao-w1", "idle", repo=str(m)), rec("ao-w2", "idle", repo=str(a))]
     Fake.inbox = {
         "entries": [entry("m-1", "note", text="x"), entry("m-2", "note", from_="ao-w2", text="y")],
