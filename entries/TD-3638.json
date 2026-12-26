@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3638",
+ "holder": null,
  "branch": "build-td-3638",
  "pr": 7031,
  "entered_at": "2026-12-26T06:14:53Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "d5634252b5dc97552bcd87b5022c682894e8adac",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d5634252b5dc97552bcd87b5022c682894e8adac",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T06:14:53Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d5634252b against the Done when and design \u00a74.9f. The code, the design text, the briefs and the tests agree; the four screenshots match the lines that cite them; the head's precheck is green (I did not run the suite again). Two findings, both minor. 1. minor: src/sessionorc/agent_tick.py _entries_archived reads and parses the repo's whole ledger and archive once for every kept folder, on each hourly sweep: 1.7 s here for 3071 archived entries. It runs in a thread, so nothing is held up, but the cost grows with the folders kept. Read each repo's archive once a pass. (The Review stage raised it too.) 2. minor: src/sessionorc/agent_mail.py _keep_pictures misses an entry written with its repo right after a comma or a dash with no space. In \"shop#TD-1,shop#TD-2\", REF_RE reads the second repo as \",shop\", which the lstrip leaves, so TD-2 is logged as another repo's and does not keep the pictures. The brief's own form, \"TD-41, TD-42\", is read rightly. Strip a leading comma, semicolon and dash too.",
+   "by": "ao-shiftlead-protected-read-td-3638",
+   "to": "merge",
+   "head": "d5634252b5dc97552bcd87b5022c682894e8adac",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3638",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:15:40Z",
+    "ended": "2026-12-26T06:17:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 199269,
+      "cache_write": 70145,
+      "input": 8,
+      "output": 2827,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6576
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:17:29Z"
   }
  ],
  "intent": null,
@@ -240,5 +286,10 @@
   "ao-shiftlead-protected-read-td-3638": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "d5634252b5dc97552bcd87b5022c682894e8adac",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
