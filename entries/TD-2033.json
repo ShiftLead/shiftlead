@@ -2,19 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-26T04:01:59Z",
+ "entered_at": "2026-12-26T04:05:48Z",
  "counts": {
   "design:work-pushed": 14,
   "first-read:ship": 1,
   "second-read:ship": 1,
-  "fact-check:refused": 1
+  "fact-check:refused": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7e0cb9e3f30eaac80aa2b84fe8e458a73a802be0",
+   "head": "f44a2ac22c649823cf6cb92ef5d0f5b9f970e8ea",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -1518,6 +1519,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:01:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at f44a2ac2. 2 findings, 1 blocking. 1 (build-changing). A live check that waited on a press can be offered by neither home, for good. \u00a74.4c \"A wait each home answers from its own log\": a home other than the one that made the press leaves the entry while the press's home has a started team. \u00a74.4c \"A team belongs to one home\": an entry that names a team is that team's alone. So an entry naming a team on home A, with the press made on home B (B has a started team): A leaves it because of the press, B cannot offer it because of the Team: line. No row or note says so. TD-4141's Fix function reads the Log, the log of presses and the homes' files, not the entry's team, and no Done-when case covers it. Say which rule gives way (for example, the named team's home offers it, and its session asks the person for what it cannot read on the other machine), in \u00a74.4c and TD-4141, with a test. 2 (minor). The same rule turns on the gate being of \"kind press\", but the lift's Log line does not carry the kind, and the home that did not make the press has no record of it. TD-4141 gives its function \"the entry's Log, this home's log and the homes' files\", none of which tells that home the kind. It is in the check: line of the entry's event section; name that as an input.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "design",
+   "head": "f44a2ac22c649823cf6cb92ef5d0f5b9f970e8ea",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:02:57Z",
+    "ended": "2026-12-26T04:05:48Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 593384,
+      "cache_write": 119039,
+      "input": 16,
+      "output": 8445,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.62
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 398,
+      "output": 238536,
+      "cache_read": 21615340,
+      "cache_write": 1727258,
+      "turns": 199,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.4567
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:05:48Z"
   }
  ],
  "intent": null,
