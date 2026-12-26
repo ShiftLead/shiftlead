@@ -535,6 +535,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         "lifts": answer.lifts,
         "go": answer.go,
         "may_start": f.may_start,
+        "sent_backs": sum(1 for x in ledgerboard.log_lines(f.text) if x["kind"] == "sent-back"),
         "within_size": f.within_size,
         "holds_new": f.holds_new,
     }

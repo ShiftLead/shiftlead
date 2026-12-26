@@ -97,6 +97,15 @@ def _close(store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[st
     return Made(True)
 
 
+def _sent_back(
+    store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], *, run: Run = None
+) -> Made:
+    _ended(record, "sent-back", run)
+    record.update(closed_at=_now(), holder=None, waits=None, intent=None, asked=None)
+    store.put_entry(record, "closed: the entry went back to design")
+    return Made(True)
+
+
 def _renumbered(
     store: StageStore, record: dict[str, Any], s: Reading, _doc: dict[str, Any], *, run: Run = None
 ) -> Made:
@@ -419,6 +428,7 @@ _ASKS: dict[str, Callable[..., Made]] = {
 
 _RECONCILE: dict[str, Callable[..., Made]] = {
     "close": _close,
+    "sent-back": _sent_back,
     "renumbered": _renumbered,
     "land-intent": _land_intent,
     "adopt-gate": _adopt_gate,
@@ -1055,6 +1065,7 @@ def offer(
                 return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
             if record is None or first:
                 record = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
+                record["sent_back"] = s.sent_backs
             else:  # a count a loss left stands, so the next loss is the second
                 record.update(holder=holder, offers=max(int(record.get("offers") or 0), 1))
             before = dict(record.get("spent_before") or {})

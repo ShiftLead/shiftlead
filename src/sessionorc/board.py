@@ -1867,7 +1867,8 @@ def ask_on_entry(
     `parts` (§4.9c *What the item holds*, TD-3412): `about`, `rounds`, `open`, `links`, `full`, `recommend` (an index
     into `answers`, or None) and `because`. With them the entry's Context is `question_detail`'s, the recommended answer
     carries the `(default)` mark on the entry and the item, and the item's detail is written over what `sweep` composes;
-    `context` is then not read."""
+    `context` is then not read. A moved repo's question is written on its entry alone, with no item
+    (`board_moved.ask`, §4.4b), and the reply carries no `id` or `key`."""
     root = Path(root)
     if parts is not None:
         answers = marked_answers(answers, parts.get("recommend"))
@@ -1934,6 +1935,12 @@ def _ask_in_tree(
         _reset(t, want)
         return {"gone": True}
     text = led.read(path) or ""
+    if ledger_mod.is_moved(led.texts()[0]):  # a moved repo's question is on its entry, and no item (§4.4b)
+        from sessionorc import board_moved  # here: it is built on this module
+
+        _reset(t, want)
+        assert parts is not None, "a moved repo's question is written from its parts"
+        return board_moved.ask_locked(root, tid, person, ask, answers, lifts, nonce, parts, clock)
     gate = f"decision ({person})"
     rel = workorders.board_rel(root)
     b = _board(t, rel)
@@ -2201,10 +2208,11 @@ def _design_again(root: Path, tid: str, left: str, reason: str, prs: list[int], 
 def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str = MOVED_WHY) -> dict[str, Any]:
     """**A stage record's question cleared** (design §4.9c, reconcile, TD-2051, TD-2120): on origin's head, the
     `decision (<person>)` that the stage record's question `nonce` set on `tid` is removed with its Ask, Answers, Lifts
-    and Context, and the board item covering it alone is closed, landed as one pull request of the host agent's own;
-    `why` says why, on the entry's Log, the item's close and the commit (an entry moved to another team, a live check's
-    pull request merged). Returns the landing's `{commit, message, pr}` with `closed`, or `{"nothing": True}` where
-    there is nothing of that question to clear (already cleared, answered, or the entry gone)."""
+    and Context, and the board item covering it alone is closed, landed as one pull request of the host agent's own (a
+    moved repo's sections stay, and it has no item: §4.4b). `why` says why, on the entry's Log, the item's close and
+    the commit (an entry moved to another team, a live check's pull request merged). Returns the landing's `{commit,
+    message, pr}` with `closed`, or `{"nothing": True}` where there is nothing of that question to clear (already
+    cleared, answered, or the entry gone)."""
     root = Path(root)
     with tree_lock(root):
         clock = _Clock()
@@ -2238,7 +2246,9 @@ def _clear_question(root: Path, tid: str, person: str, nonce: str, clock: _Clock
         day = datetime.now(UTC).date().isoformat()
         out = ledgerboard.lift_gate(text, gate, TOOL, override=why, today=day)
         declared = tuple(ledgerboard.declared(led.texts()[0])[0])
-        for name in ("Ask", "Answers", "Lifts", "Context"):  # the writer refuses a section the entry lacks
+        # a moved repo's sections stay as the record of what was asked (§4.4b); else they go with the gate
+        gone = () if ledger_mod.is_moved(led.texts()[0]) else ("Ask", "Answers", "Lifts", "Context")
+        for name in gone:  # the writer refuses a section the entry lacks
             if name.lower() in ledgerboard._sections_of(out):
                 out = ledgerboard.edit_entry(
                     out, "edit", section=name, remove=True, today=day, declared_fields=declared
