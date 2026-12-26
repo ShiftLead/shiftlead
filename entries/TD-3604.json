@@ -2,21 +2,21 @@
  "id": "TD-3604",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3604",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3604",
  "pr": 7049,
- "entered_at": "2026-12-26T19:36:37Z",
+ "entered_at": "2026-12-26T20:33:19Z",
  "counts": {
-  "build:work-pushed": 4
+  "build:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix the three and review again \u2014 A session fixes the three small faults with tests, then a session reads the pull request again. You do nothing more unless the limit is reached again.",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "a96fa9f67e528576be281a997dc79ea2b77c7e1b",
@@ -421,6 +421,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-26T19:36:37Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3604",
+   "to": "review",
+   "head": "1d131be7772e5ea0cfe12fb7466dab0262bd9a13",
+   "run": {
+    "session": "ao-shiftlead-build-td-3604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T19:49:08Z",
+    "ended": "2026-12-26T20:33:19Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 13579716,
+      "cache_write": 262410,
+      "input": 132,
+      "output": 53988,
+      "turns": 64,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9478
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 598,
+      "output": 207517,
+      "cache_read": 60910414,
+      "cache_write": 1059483,
+      "turns": 287,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 12.4053
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:33:19Z"
   }
  ],
  "intent": null,
