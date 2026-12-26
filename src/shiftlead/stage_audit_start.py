@@ -2,8 +2,8 @@
 TD-2053).
 
 An audit's session is a stage's session in all but its work (`stage_start`): the same mechanics and the same `ao stage
-end`, the repo's rules, and the audit's brief with its `also` (`stage_start.brief_for`: `docs`, `tests`, `code`, or one
-of the person's own). It runs in the `auditor` role (§4.8) on the audit's own `model`, from the team's checkout on the
+end`, the repo's rules, and the audit's brief with its `also` (`stage_start.brief_for`: `docs`, `tests`, `code`,
+`waste`, or one of the person's own). It runs in the `auditor` role (§4.8) on the audit's own `model`, from the team's checkout on the
 team's host, with its lease as its one lane (`audit:<team>/<audit>`, `stage_audit.lease_ref`), and names no
 `controllers`. Its outcomes are `findings-filed`, `nothing-found` and `other`. Nothing calls `launch` until an audit's
 start is wired into the tick, and `stage_start.start` starts nothing before the team's started mark (TD-2065).

@@ -4,7 +4,7 @@ This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where 
 
 **The common part is the docs, tests and code audits'**, which count a range of pull requests and file an entry a finding or a cause. **The waste audit** takes from it only *The reading rule* and *How the filing pull request lands*, and there only the independent fact-check and its `cadence-review:` comment: it counts no range, files one entry, the list, as its brief says, and ends with its filing pull request open, which the home merges. Its own part is at the end.
 
-**The reading rule** is `AGENTS.md`'s: never read `docs/design/` or the ledger whole; read the diff, then only the sections and entries it names or touches.
+**The reading rule** is `AGENTS.md`'s: never read `docs/design/` or the ledger whole; read the diff, then only the sections and entries it names or touches. The waste audit has no diff: only the never-read-whole half holds for it.
 
 **Which pull requests your run counts.** The ones your run's own part above names: the first-parent commits after its `read_from` up to and including its base, narrowed by the audit's `touching:` pathspecs, as the command it gives you lists them (design §4.9c *The run reads from `read_from` to its base*). This repo squash-merges, so each commit is one pull request, its subject ending `(#n)`; a run offered again keeps its range.
 
