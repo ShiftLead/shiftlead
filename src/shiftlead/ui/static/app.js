@@ -1438,8 +1438,8 @@
   AO.fillMenu = function (d) {
     const mark = d && d.querySelector && $("summary", d), m = d && $(".menu", d);
     if (!mark || !m || mark.dataset.menu === undefined) return false;
-    const { menu, repo = "", ref = "", quote = "" } = mark.dataset;
-    const rec = JSON.stringify([menu, repo, ref, quote]);
+    const { menu, repo = "", ref = "", quote = "", moved = "" } = mark.dataset;
+    const rec = JSON.stringify([menu, repo, ref, quote, moved]);
     if (mark.dataset.filled === rec) return false;
     const tpl = document.getElementById("qmenutpl");
     if (!tpl) return false;
@@ -1452,7 +1452,7 @@
         x.setAttribute("href", `/repo/${repo}#${ref}`);
         x.title = `${ref} on the ${repo} Repo page`;
       } else {
-        Object.assign(x.dataset, { repo, ref, quote, name: `${repo || "the repo"}'s board` });
+        Object.assign(x.dataset, { repo, ref, quote, name: `${repo || "the repo"}'s ${moved ? "ledger" : "board"}` });
       }
       if (off) { x.setAttribute("aria-disabled", "true"); if (x.tagName === "BUTTON") x.disabled = true; }
       x.setAttribute("data-lazyitem", "1");
@@ -1945,6 +1945,18 @@
     // the entry's first paragraph, on one line: a board item is one line (§4.4)
     if (text) text.value = String(b.dataset.text || "").split(/\n\s*\n/)[0].split(/\s+/).filter(Boolean).join(" ");
     if (due) due.value = "";
+    // **Make it an entry** (§4.4b): the form's words follow the picked repo, a moved one's an entry
+    const movedPick = () => !!(sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].dataset.moved);
+    const words = () => {
+      const moved = sel && sel.value ? movedPick() : !!b.textContent.includes("entry");
+      const title = $("#boardaddtitle"), pick = $("#bapick"), foot = $("#bafoot");
+      if (title) title.textContent = moved ? "Make it an entry" : "Put on the board";
+      if (pick) pick.textContent = moved ? "repo" : "board";
+      if (go) go.textContent = moved ? "Make it an entry" : "Put it on";
+      if (foot) foot.textContent = moved ? foot.dataset.moved : foot.dataset.board;
+    };
+    words();
+    if (sel) sel.onchange = words;
     dlg.querySelectorAll("[data-bawhen]").forEach((w) => { w.onclick = () => { due.value = boardDue(w.dataset.bawhen); }; });
     return new Promise((resolve) => {
       let done = null;
@@ -1961,7 +1973,7 @@
         // the box's lines joined into the board's one line (§4.4, TD-281)
         const words = text.value.split(/\s+/).filter(Boolean).join(" ");
         const body = { action: "add", msg: b.dataset.msg, board: sel.value, text: words, due: due.value };
-        const miss = !body.board ? "pick a board" : !body.text ? "say what is needed" : !body.due ? "give it a Due date" : "";
+        const miss = !body.board ? (go.textContent === "Put it on" ? "pick a board" : "pick a repo") : !body.text ? "say what is needed" : !body.due ? "give it a Due date" : "";
         if (miss) { err.textContent = miss; err.hidden = false; return; }
         go.disabled = true;
         if (onSend) onSend();  // the row is marked once the form sends (§4.5 screen 6, TD-340)
@@ -1971,7 +1983,7 @@
           done = await act("person", "board", body, { was: (r0 && r0.dataset.sig) || "", msg: b.dataset.msg || "", clock });
           dlg.close("done");
         } catch (e) {
-          err.textContent = `not put on the board: ${e.message}`; err.hidden = false;
+          err.textContent = `${movedPick() ? "not made an entry" : "not put on the board"}: ${e.message}`; err.hidden = false;
           const r = b.closest(".mailrow"); if (r) { AO.unPend(r); delete AO.inflight[r.dataset.msg]; }  // a send again marks it again
           if (onRefused) onRefused();  // the refusal drawn is this send's answer (§4.5 *Responsiveness*, TD-3191)
         } finally { go.disabled = false; }
@@ -2797,6 +2809,12 @@
     },
     drop(id) { const v = this.read(); if (v[id]) { delete v[id]; this.write(v); } },
   };
+  // **Not yet ▾** (§4.4b): the day in the box beside the button, "" (and said) where none is picked
+  AO.pickedDay = function (b) {
+    const day = b.closest("[data-notyet]").querySelector(".notyetdate").value;
+    if (!day) AO.toast("pick the day to ask again");
+    return day;
+  };
   // a press the page holds: an answer, typed words, Done, Not clear, Go with it, Lift the hold or Go now, on the
   // Queue or a card's page
   AO.holdKind = function (b) {
@@ -2887,7 +2905,11 @@
         // what the confirm said, every entry the press lifts, the press line says
         words = `${label.split(" — ")[0]}, lifts ${[d.ref, ...body.builds].join(", ")}`;
       } else if (unclear) body.not_clear = true;
-      else if (d.words) body.words = d.words;
+      else if (d.pick) {
+        const day = AO.pickedDay(b);
+        if (!day) return null;
+        body.words = d.words; body.until = day; words = `Not yet, until ${day}`;
+      } else if (d.words) body.words = d.words;
       else if (d.go) body.go = true;
       else body.answer = Number(d.index);
       if (body.words === "done" && !body.road) words = "Done";
@@ -3695,7 +3717,7 @@
           const res = await act("person", "ledger", want, opPress);
           if (qt) qanswered(); else answered();
           const told = (res.told || []).length ? ` · told ${res.told.join(", ")}` : "";
-          say(`decided: ${res.decided || at.road} — written on the board on origin, ${at.ref}'s work order${told}`, true);
+          say(res.moved ? `${res.decided || at.road} — written on ${at.ref} on origin${told}` : `decided: ${res.decided || at.road} — written on the board on origin, ${at.ref}'s work order${told}`, true);
           if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
           return;
         }
@@ -3737,13 +3759,18 @@
           // a form's Reply (§4.5a **<head>…**, TD-1699): its index beside the words, the head put back by the agent
           if (at.form) { AO.formFilled(m.text, at.begun); want.form = Number(at.form); }
         } else if (notClear) want.not_clear = true;  // **Not clear** (TD-1853): the server writes its fixed words
+        else if (b.dataset.pick) {
+          const day = AO.pickedDay(b);
+          if (!day) return;
+          want.words = b.dataset.words; want.until = day;
+        }
         else if (b.dataset.words) want.words = b.dataset.words;  // Done, Lift the hold: fixed words (TD-771)
         else if (b.dataset.go) want.go = true;
         else want.answer = Number(b.dataset.index);
         pressed();
         const res = await act("person", "ledger", want, opPress);
         answered();
-        say(`decided: ${res.decided || at.answer} — written on the board on origin, ${at.ref}'s work order`, true);
+        say(res.moved ? `${res.decided || at.answer} — written on ${at.ref} on origin` : `decided: ${res.decided || at.answer} — written on the board on origin, ${at.ref}'s work order`, true);
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
         return;
       }
@@ -3791,9 +3818,10 @@
         // a refused send leaves the dialog open: its refusal is that send's answer, and a send again a press of its own
         const res = await AO.boardAdd(b, pressed, () => AO.pressDrawn(clock, { refused: true }), clock);
         if (!res) return;
+        const made = res.id ? `made ${res.id}` : "on the board";  // an `id` is a moved repo's new entry
         say(res.dismiss_refused
-          ? `on the board, committed — but the entry stayed: ${res.dismiss_refused}`
-          : "on the board — landed on origin; the entry is dismissed", true);
+          ? `${made}, committed — but the entry stayed: ${res.dismiss_refused}`
+          : `${made} — landed on origin; the entry is dismissed`, true);
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
         return;
       }

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import os
 import re
 import time
@@ -20,6 +21,7 @@ from typing import Any
 from sessionorc import (
     adapters,
     agent_common,
+    board_moved,
     director_work,
     hosts,
     ledgerboard,
@@ -55,6 +57,11 @@ from sessionorc.models import ATTENTION_KINDS, PERSON, MailEntry, Session, is_en
 BOARD_HEAD_CHARS = 200
 # a ledger row's two roads and the fixed words each writes before the person's (§4.5 screen 12 *any open row*, TD-905)
 LEDGER_ROADS = {"done": "done", "design": "back to design"}
+
+
+def _nothing_asks(id: str, name: str) -> str:
+    """The refusal of a press on a moved repo's entry that finds nothing to answer (§4.4b, TD-3596)."""
+    return f"nothing was written: {id} no longer asks in {name}'s ledger — reload, and read its Log"
 
 
 def reply_note(sent: list[dict[str, str]], refused: list[str]) -> str:
@@ -1223,16 +1230,12 @@ class InboxMixin(OpsMixin):
             name = None
         host = (rec.host if rec else "") or self.host
         context = mail_entry.about if mail_entry is not None else None
-        # an operation on the mail entry (§4.4 *A press is an operation*, TD-3193): the write and its re-read
-        async with self._applying_mark(str(root), f"mail:{entry}", "add", text):
-            try:
-                done = await asyncio.to_thread(
-                    board_mod.add, root, text, str(due or ""), session=name, host=host, context=context
-                )
-            except board_mod.Refused as e:
-                raise RpcError(str(e)) from None
-            log.info("board %s: %s", root, done["message"])
-            await self._reread_board(root)
+        if self._is_moved(root):  # **Make it an entry** (§4.4b): an entry of its own, never a line
+            async with self._applying_mark(str(root), f"mail:{entry}", "add", text):
+                done = await self._make_entry(root, text, str(due or ""), context)
+        else:
+            # an operation on the mail entry (§4.4 *A press is an operation*, TD-3193): the write and its re-read
+            done = await self._board_line(root, entry, text, due, name, host, context)
         out: dict[str, Any] = {"board": str(board), "action": "add", "due": due, **done}
         try:
             out["dismissed"] = (await self.rpc_inbox_dismiss(msg=[entry], caller=caller))["dismissed"]
@@ -1242,6 +1245,78 @@ class InboxMixin(OpsMixin):
             out["dismissed"], out["dismiss_refused"] = [], str(e)
         await self._push_changes()
         return out
+
+    async def _board_line(
+        self,
+        root: Path,
+        entry: str,
+        text: str,
+        due: str | None,
+        name: str | None,
+        host: str,
+        context: str | None,
+    ) -> dict[str, Any]:
+        async with self._applying_mark(str(root), f"mail:{entry}", "add", text):
+            try:
+                done = await asyncio.to_thread(
+                    board_mod.add, root, text, str(due or ""), session=name, host=host, context=context
+                )
+            except board_mod.Refused as e:
+                raise RpcError(str(e)) from None
+            log.info("board %s: %s", root, done["message"])
+            await self._reread_board(root)
+        return done
+
+    def _is_moved(self, root: str | Path) -> bool:
+        """Whether the home's reading of the repo at `root` is a moved ledger's (§4.4b)."""
+        view = self._repos.get(str(root)) or next(
+            (
+                r
+                for k, r in self._repos.items()
+                if isinstance(r, Mapping) and Path(str(r.get("root") or k)) == Path(root)
+            ),
+            None,
+        )
+        return bool(((view or {}).get("ledger") or {}).get("moved"))
+
+    async def _take_id(self, root: str | Path) -> tuple[str, str | None]:
+        """One id of the repo at `root` from the counter, with its take's nonce, for an entry the home files."""
+        view = self._repos.get(str(root)) or {}
+        got = await self.rpc_td_next(repo=str(view.get("name") or Path(root).name), count=1)
+        if not got.get("reserved") or not got.get("ids"):
+            raise RpcError(f"no id could be taken for the entry: {got.get('why') or 'none was given'}")
+        return str(got["ids"][0]), got.get("id_take")
+
+    async def _make_entry(self, root: Path, words: str, due: str, context: str | None) -> dict[str, Any]:
+        tid, take = await self._take_id(root)
+        about = f"It is about {context}." if context else ""
+        try:
+            done = await asyncio.to_thread(
+                board_moved.step_entry, root, tid, words, ledger_mod.PERSON_OWNER, context=about, due=due, take=take
+            )
+        except board_mod.Refused as e:
+            raise RpcError(str(e)) from None
+        log.info("ledger %s: %s", root, done["message"])
+        await self._reread_board(root)
+        return done
+
+    async def _left_answer(self, root: Path, e: MailEntry, answer: str, ref: str) -> dict[str, Any]:
+        """An orphaned question's answer in a moved repo (§4.4b): on the entry `ref` it was about, or one of its own."""
+        question = board_moved.left_question(e.text, list(e.answers or ()))
+        first = " ".join(e.text.strip().split("\n\n", 1)[0].split())
+        write = functools.partial(
+            board_moved.left_answer, root, ledger_mod.PERSON_OWNER, question, answer, about=ref
+        )  # fmt: skip
+        try:
+            done = await asyncio.to_thread(write)
+            if done.get("needs"):
+                tid, take = await self._take_id(root)
+                done = await asyncio.to_thread(write, tid=tid, title=board_moved.title_of(first), take=take)
+        except board_mod.Refused as err:
+            raise RpcError(str(err)) from None
+        log.info("ledger %s: %s", root, done["message"])
+        await self._reread_board(root)
+        return done
 
     def _lease_holders(self, ref: str, repo: str = "") -> list[str]:
         """Every live record with an unexpired declared lease on `ref` of the repo `repo` (design §4.8, `LEASE_TTL`;
@@ -1365,23 +1440,14 @@ class InboxMixin(OpsMixin):
         root, board = self._board_root(str(Path(repo) / workorders.board_rel(repo)))
         first = " ".join(e.text.strip().split("\n\n", 1)[0].split())
         today = datetime.now().date().isoformat()
-        if build:
+        moved = self._is_moved(root)
+        if build and not moved:
             return await self._orphan_decided(e, answer, reason, picked, root, board, first, ref, today)
-        try:
-            done = await asyncio.to_thread(
-                board_mod.add,
-                root,
-                first,
-                today,
-                session=str(o.get("name") or "") or None,
-                host=str(o.get("host") or "") or self.host,
-                context=e.about,
-                answer=answer,
-            )
-        except board_mod.Refused as err:
-            raise RpcError(str(err)) from None
-        log.info("board %s: %s", root, done["message"])
-        await self._reread_board(root)  # read at once, as a press is (§4.4 *Every write the home lands*, TD-1508)
+        if moved:
+            done = await self._left_answer(root, e, answer, ref)
+            board = None
+        else:
+            done = await self._orphan_line(root, e, o, answer, first, today)
         here = mail.claim_repo({"repo": str(root)}, queue_mod.repo_roots(self._repos))
         holders = self._lease_holders(ref, here) if ref else []
         # the asker's own name is a holder too (TD-271): its closed record keeps the note for the
@@ -1390,10 +1456,15 @@ class InboxMixin(OpsMixin):
         r = self._graph().get(e.from_)
         asker = e.from_ if r is not None and not r.superseded_by and e.from_ not in holders else ""
         how = str(o.get("how") or "closed")
+        # where the answer is written: the entry it is on, in a moved repo (§4.4b), with no board line to close
+        where = (
+            f"It is written on {done['id']} of {root.name}'s ledger, as that entry's answered question."
+            if moved
+            else f"It is on {root.name}'s board too — close that line when you have carried it out."
+        )
         text = (
             f"{answer}\n\nThe person's answer to {e.id}, which {o.get('name') or e.from_} asked about {ref} "
-            f'before its session was {how}: "{first[:600]}". It is on {root.name}\'s board too — close that line '
-            "when you have carried it out."
+            f'before its session was {how}: "{first[:600]}". {where}'
         )
         if len(text.encode()) > mail.TEXT_CAP:  # the answer alone is within the cap; the quote is not counted
             text = text.encode()[: mail.TEXT_CAP - 3].decode(errors="ignore") + "…"
@@ -1417,8 +1488,9 @@ class InboxMixin(OpsMixin):
         self._question_end(e, "answered")  # work for the asker's team, if it wound down (§6 rule 8)
         # Nobody is left to report what became of it: the entry's own debt is settled here, and the
         # handed note carries it on to whoever holds the work (§4.10 *Outcomes*).
-        settled = "answered on the board" + (f", sent to {', '.join(sent)}" if sent else "")
-        toast = "written on the board" + (f" · sent to {', '.join(sent)} (holds {ref})" if sent else "")
+        on = f"on {done['id']}" if moved else "on the board"
+        settled = f"answered {on}" + (f", sent to {', '.join(sent)}" if sent else "")
+        toast = f"written {on}" + (f" · sent to {', '.join(sent)} (holds {ref})" if sent else "")
         if mail_refused:
             settled += f"; not sent to {', '.join(holders)}: {mail_refused}"
             toast += f" · not sent to {', '.join(holders)} (holds {ref}): {mail_refused}"
@@ -1436,7 +1508,7 @@ class InboxMixin(OpsMixin):
             "msg": e.id,
             "closed": e.id,
             "closed_reason": reason,
-            "board": str(board),
+            "board": str(board) if board else "",
             **done,
             "sent": sent,
             "delivered": sent,
@@ -1473,6 +1545,27 @@ class InboxMixin(OpsMixin):
             "works": True,
             "note": "closed: nothing more is owed",
         }
+
+    async def _orphan_line(
+        self, root: Path, e: MailEntry, o: Mapping[str, Any], answer: str, first: str, today: str
+    ) -> dict[str, Any]:
+        """The orphaned question's answer as a board line, read at once (§4.4 *Every write the home lands*, TD-1508)."""
+        try:
+            done = await asyncio.to_thread(
+                board_mod.add,
+                root,
+                first,
+                today,
+                session=str(o.get("name") or "") or None,
+                host=str(o.get("host") or "") or self.host,
+                context=e.about,
+                answer=answer,
+            )
+        except board_mod.Refused as err:
+            raise RpcError(str(err)) from None
+        log.info("board %s: %s", root, done["message"])
+        await self._reread_board(root)
+        return done
 
     async def _orphan_decided(
         self,
@@ -1533,6 +1626,7 @@ class InboxMixin(OpsMixin):
         lift: bool = False,
         caller: Any = None,
         builds: list[str] | None = None,
+        until: str = "",
     ) -> dict[str, Any]:
         """The person's answer to a ledger entry that waits on them (design §4.5 screen 6 *The ledger's
         entries that wait on you*, §4.5a *Inbox row: ledger entry*, TD-565): one of its answers by
@@ -1560,7 +1654,10 @@ class InboxMixin(OpsMixin):
         A form among its answers is filled, never pressed (§4.4 *A form's press is the decide*, TD-1698): `form` is
         the index of the form pressed, filled with `words` through ledgerboard as a board's decide fills it; an
         `answer` index naming a form, or words that are an offered form unfilled, are refused with *<head> needs
-        its words*."""
+        its words*.
+        **In a moved repo** (§4.4b, TD-3596) every answer is one write to the entry (`board_moved.answer`): no line is
+        written, `lift` answers *Lift the hold*, **Done…** and **Back to design…** edit the entry themselves, and
+        `until` is a **Not yet**'s day."""
         agent_common.person_only(
             caller, "answer a ledger entry", "§4.5", self._graph(), session_ok=bool(str(road or ""))
         )
@@ -1578,6 +1675,12 @@ class InboxMixin(OpsMixin):
             raise RpcError("builds is Go now's, a lift's: it takes lift")
         if road:
             return await self._ledger_road(root, name, view, str(id or "").strip().upper(), road, words, caller)
+        moved = bool((view.get("ledger") or {}).get("moved"))
+        if moved:
+            return await self._moved_decide(root, name, view, str(id or "").strip().upper(), words=words, answer=answer,
+                                            go=go, form=form, until=str(until or "").strip())  # fmt: skip
+        if until:
+            raise RpcError("a day is a Not yet's, in a repo whose entries hold their questions")
         e = next(
             (
                 x
@@ -1599,23 +1702,7 @@ class InboxMixin(OpsMixin):
         pair = answer is not None and not go and self._gate_pair(name, e)
         if pair:
             answers, default = list(queue_mod.GATE_PAIR), None
-        if go:
-            if default is None:
-                raise RpcError(f"{id} marks no answer (default): pick one of its answers, or Reply")
-            said = answers[default]
-        elif answer is not None:
-            if isinstance(answer, bool) or not isinstance(answer, int) or not 0 <= answer < len(answers):
-                raise RpcError(f"{id} has no answer {answer!r}: reload the Inbox")
-            if ledgerboard.is_form(answers[answer]):
-                raise RpcError(f"{_offered_head(answers[answer])} needs its words")
-            said = answers[answer]
-        else:
-            said = str(words or "")
-            try:
-                # a form filled (with `form`, that one; else any whose head the words begin with)
-                said = ledgerboard.fill_form(said, answers, form) or said
-            except ledgerboard.Refused as err:
-                raise RpcError(str(err)) from None
+        said = self._said(id, answers, default, words, answer, go, form)
         key = f"ledger:{root}:{id}"
         if key in self._board_adding:
             raise RpcError(f"{id} is already being decided")
@@ -1647,6 +1734,151 @@ class InboxMixin(OpsMixin):
         finally:
             self._board_adding.discard(key)
         return {"repo": root, "id": id, "decided": " ".join(said.split()), **done}
+
+    @staticmethod
+    def _said(
+        id: str, answers: list[str], default: int | None, words: str, answer: int | None, go: bool, form: int | None
+    ) -> str:
+        """The words a press gives for entry `id`: its default (`go`), an answer by its index, or `words`, a form
+        among the answers filled with them."""
+        if go:
+            if default is None:
+                raise RpcError(f"{id} marks no answer (default): pick one of its answers, or Reply")
+            return answers[default]
+        if answer is not None:
+            if isinstance(answer, bool) or not isinstance(answer, int) or not 0 <= answer < len(answers):
+                raise RpcError(f"{id} has no answer {answer!r}: reload the Inbox")
+            if ledgerboard.is_form(answers[answer]):
+                raise RpcError(f"{_offered_head(answers[answer])} needs its words")
+            return answers[answer]
+        said = str(words or "")
+        try:
+            # a form filled (with `form`, that one; else any whose head the words begin with)
+            return ledgerboard.fill_form(said, answers, form) or said
+        except ledgerboard.Refused as err:
+            raise RpcError(str(err)) from None
+
+    async def _moved_decide(
+        self,
+        root: str,
+        name: str,
+        view: Mapping[str, Any],
+        id: str,
+        *,
+        words: str,
+        answer: int | None,
+        go: bool,
+        form: int | None,
+        until: str,
+    ) -> dict[str, Any]:
+        """A press on a moved repo's question or step (§4.4b *An answer is one write to one file*, TD-3596). The
+        entry is read from the home's reading: its record names the home's person. An `answered` gate is a session's
+        move, pressed again only where the answer was **Not clear** (§4.4b *Not yet*); the writer refuses a covered
+        part, a day that is not after today and whatever else the entry cannot take."""
+        listed = [x for x in ((view.get("ledger") or {}).get("entries") or []) if isinstance(x, dict)]
+        e = next((x for x in listed if str(x.get("id") or "").upper() == id), None)
+        need = (e or {}).get("need")
+        mine = isinstance(need, Mapping) and str(need.get("person") or "").lower() == ledger_mod.PERSON_OWNER
+        if e is None or not (mine or e.get("covered_by")):
+            raise RpcError(f"{id} no longer waits on you in {name}'s ledger: reload the Inbox")
+        if mine and need.get("state") == "answered" and not ledger_mod.put_off(e):
+            raise RpcError(f"{id} is already answered: its session acts on it")
+        answers = [str(a) for a in e.get("answers") or () if str(a).strip()]
+        d = e.get("default")
+        default = d if isinstance(d, int) and not isinstance(d, bool) and 0 <= d < len(answers) else None
+        said = self._said(id, answers, default, words, answer, go, form)
+        done = await self._moved_press(root, name, id, said, until=until)
+        if done.get("gone"):
+            raise RpcError(_nothing_asks(id, name))
+        return done
+
+    async def _moved_press(self, root: str, name: str, id: str, said: str, *, until: str = "") -> dict[str, Any]:
+        """One write of the person's answer on a moved repo's entry, its covered parts' with it: under the press's
+        in-flight key and *applying* mark, the live holder read for the writer's refusal, the repo read again after."""
+        key = f"ledger:{root}:{id}"
+        if key in self._board_adding:
+            raise RpcError(f"{id} is already being decided")
+        self._board_adding.add(key)
+        try:
+            q = queue_mod.qid(name, id)
+            graph = self._graph()
+            claims = queue_mod.held_claims(list(graph.values()), self._repos, datetime.now(UTC))
+            holder = None
+            if sid := claims.get(q):
+                holder = {"id": sid, "name": str(getattr(graph.get(sid), "name", "") or sid)}
+            async with self._applying_mark(root, f"ledger:{q}", "decide", said):
+                try:
+                    done = await asyncio.to_thread(
+                        board_moved.answer, root, id, said, ledger_mod.PERSON_OWNER, until=until, holder=holder
+                    )
+                except board_mod.Refused as err:
+                    raise RpcError(str(err)) from None
+                if done.get("gone"):
+                    await self._reread_board(root)  # the reading that offered the press is behind origin
+                    return {"repo": root, "id": id, "gone": True}
+                log.info("ledger %s: %s", root, done.get("message"))
+                await self._reread_board(root)
+        finally:
+            self._board_adding.discard(key)
+        return {"repo": root, "id": id, "decided": " ".join(said.split()), "moved": True, **done}
+
+    async def _moved_road(
+        self, root: str, name: str, view: Mapping[str, Any], id: str, road: str, words: str, caller: Any
+    ) -> dict[str, Any]:
+        """**Done…** and **Back to design…** in a moved repo (§4.4b *Done… and Back to design… write the entry too*,
+        TD-3596): the edit is made up first, so that a refusal reaches nobody; then the entry's unattended holders and
+        its pull request's reader are told, and nothing is written where one could not be; then the entry is edited
+        and landed. The writers hold the refusals of §4.4b."""
+        graph = self._graph()
+        mine = mail.as_person(caller, graph)
+        rec = None if mine else graph.get(str(caller))
+        who = {"by": ledger_mod.PERSON_OWNER} if mine else {"session": rec.name if rec is not None else str(caller)}
+        w = " ".join(str(words or "").split())
+        more: dict[str, Any] = dict(who)
+        if road == "design":
+            prs = ((self._repos.get(root) or {}).get("prs") or {}).get("open") or []
+            mine_prs = [p for p in prs if isinstance(p, Mapping) and queue_mod.branch_ref(p.get("branch")) == id]
+            more["pr"] = mine_prs[0].get("number") if mine_prs else None
+        write = board_moved.done if road == "done" else board_moved.design
+
+        async def made(check: bool) -> dict[str, Any]:
+            try:
+                return await asyncio.to_thread(write, root, id, w, check=check, **more)
+            except board_mod.Refused as err:
+                raise RpcError(str(err)) from None
+
+        said = LEDGER_ROADS[road] + (f" — {w}" if w else "")
+        key = f"ledger:{root}:{id}"
+        if key in self._board_adding:
+            raise RpcError(f"{id} is already being decided")
+        self._board_adding.add(key)
+        try:
+            async with self._applying_mark(root, f"ledger:{queue_mod.qid(name, id)}", LEDGER_ROADS[road], w):
+                checked = await made(True)
+                if checked.get("gone"):
+                    await self._reread_board(root)
+                    raise RpcError(_nothing_asks(id, name))
+                if checked.get("already"):
+                    return {"repo": root, "id": id, "decided": said, "told": [], "readers": [], "moved": True,
+                            **checked}  # fmt: skip
+                pressed = "the person" if mine else self._presser_words(str(caller))
+                tell = (f"is closed by {pressed}" if road == "done" else "goes back to design") + (
+                    f" — {w}" if w else ""
+                )
+                told, readers, untold = await self._tell_holders(id, tell, name)
+                if untold:
+                    raise RpcError(
+                        f"nothing was written: {'; '.join(untold)} — a worker would run on against "
+                        f"{id} (design §4.4 *The tell*)"
+                    )
+                done = await made(False)
+                await self._reread_board(root)
+                if done.get("gone"):  # archived between the check and the write, the holders already told
+                    raise RpcError(_nothing_asks(id, name))
+                log.info("ledger %s: %s", root, done.get("message"))
+        finally:
+            self._board_adding.discard(key)
+        return {"repo": root, "id": id, "decided": said, "told": told, "readers": readers, "moved": True, **done}
 
     def _gate_pair(self, name: str, e: Mapping[str, Any]) -> bool:
         """Whether entry `e` of repo `name` is offered the gate's own pair (`queue.gate_pair`, TD-2186), as the
@@ -1697,6 +1929,8 @@ class InboxMixin(OpsMixin):
         applying mark cover every entry of it."""
         view = self._repos.get(root) or {}
         name = str(view.get("name") or Path(root).name)
+        if (view.get("ledger") or {}).get("moved"):
+            return await self._moved_lift(root, name, view, id, answer=answer, builds=builds)
         key = f"ledger:{root}:{id}"
         if key in self._board_adding:
             raise RpcError(f"{id} is already being decided")
@@ -1761,6 +1995,40 @@ class InboxMixin(OpsMixin):
         finally:
             for k in keys:
                 self._board_adding.discard(k)
+        return {"repo": root, "id": id, "lifted": True, **({"builds": go} if go else {})}
+
+    async def _moved_lift(
+        self,
+        root: str,
+        name: str,
+        view: Mapping[str, Any],
+        id: str,
+        *,
+        answer: str,
+        builds: Iterable[str] | None,
+    ) -> dict[str, Any]:
+        """**Lift the hold** in a moved repo (§4.4b): the answer is written on the entry, lifting its gate and its
+        covered parts' in the one write, so Go now's set is the entry's **Covers**. A lifting ask's label is the
+        answer where the entry takes it as lifting; any other is *Lift the hold*. Answers `{gone}` as
+        `_press_lift` does for an entry that no longer waits on the person."""
+        listed = [x for x in ((view.get("ledger") or {}).get("entries") or []) if isinstance(x, dict)]
+        e = next((x for x in listed if str(x.get("id") or "").upper() == id), None)
+        if e is None or not ledger_mod.decided_by(e, ledger_mod.PERSON_OWNER):
+            return {"repo": root, "id": id, "gone": True}
+        opens, work, _linked, heldmap, _parts = self._open_work()
+        me = queue_mod.qid(name, id)
+        if design := heldmap.get(me):
+            raise RpcError(queue_mod.held_build_words(id, design, name), conflict=True)
+        go = queue_mod.go_builds(heldmap, opens).get(me) or []
+        if builds is not None and [str(b).strip().upper() for b in builds] != go:
+            raise RpcError(board_mod.builds_changed(id), conflict=True)
+        self._refuse_waiting([me], work)
+        need = e.get("need") or {}
+        lifting = {str(a.get("label") or "") for a in need.get("answers") or () if a.get("lifts")}
+        said = answer if answer in lifting else "Lift the hold"
+        done = await self._moved_press(root, name, id, said)
+        if done.get("gone"):
+            return {"repo": root, "id": id, "gone": True}
         return {"repo": root, "id": id, "lifted": True, **({"builds": go} if go else {})}
 
     async def rpc_ledger_lift_reply(
@@ -1913,6 +2181,8 @@ class InboxMixin(OpsMixin):
         `org.yml`)."""
         if road not in LEDGER_ROADS:
             raise RpcError(f"a ledger row's road is {' or '.join(LEDGER_ROADS)}, not {road!r}")
+        if (view.get("ledger") or {}).get("moved"):
+            return await self._moved_road(root, name, view, id, road, words, caller)
         listed = [x for x in ((view.get("ledger") or {}).get("entries") or []) if isinstance(x, dict)]
         e = next((x for x in listed if x.get("id") == id), None)
         open_ids = {str(x.get("id")) for x in listed}

@@ -33,6 +33,7 @@ from markupsafe import Markup
 
 from sessionorc import (
     adapters,
+    board_moved,
     briefs,
     gitinfo,
     hosts,
@@ -328,6 +329,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     LOOK_KINDS,  # noqa: F401
     MAIL_LIKE,  # noqa: F401
     NEEDS_YOU_ROWS,  # noqa: F401
+    NOT_YET_ANSWERS,  # noqa: F401
     ORG_BILLING,  # noqa: F401
     OWING_CLOSES,  # noqa: F401
     OWING_KINDS,  # noqa: F401
@@ -380,6 +382,8 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _ledger_stamp,  # noqa: F401
     _live_named,  # noqa: F401
     _login_named,  # noqa: F401
+    _moved_checkout,  # noqa: F401
+    _moved_fields,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
     _order_teams,  # noqa: F401
@@ -781,6 +785,11 @@ def road_refusal(org: orgmod.Org, root: str, road: str, host: str) -> str:
         t for t in org.teams.values() if (p := org.checkout(t.repo, host)) and Path(p).expanduser().resolve() == want
     ]
     if not serving:
+        # a moved repo's **Done…** writes the entry itself: no session reads a line (§4.4b). A checkout that cannot
+        # be read is not known to have moved, so its press is refused as an old one's
+        with contextlib.suppress(board_mod.Refused):
+            if road == "done" and board_moved.moved_tree(root):
+                return ""
         return f"no team services {want.name}: nobody would read the line"
     if road not in ("design", "session"):
         return ""
@@ -2803,7 +2812,9 @@ class Readings:
         `board_choices()`, read once by a route that passes it (§4.5 *Page loads*, TD-879)."""
         rows, note = await self.board_all()
         h = board_horizon(rows, uiconf.board_show())
-        h["line"] = board_line(h) if rows or (not note and (board_choices() if choices is None else choices)) else None
+        boards = not rows and not note and (board_choices() if choices is None else choices)
+        # a moved repo may carry none, and is in the choices for **Make it an entry** alone (§4.4b)
+        h["line"] = board_line(h) if rows or any(Path(c["board"]).exists() for c in boards or ()) else None
         return h, note
 
     @timing.timed("inbox")
@@ -2980,15 +2991,23 @@ class Readings:
         records = {o.get("id"): o for o in fleet}
         # §4.5a *Inbox row: FYI* → **Put on the board** (TD-140): the form's board is the sender's
         # repo's, when this host knows that repo and it carries one; else the person picks
-        boards_of = {c["root"]: c["board"] for c in (board_choices() if choices is None else choices)}
+        offered = board_choices() if choices is None else choices
+        boards_of = {c["root"]: c["board"] for c in offered}
+        moved_boards = {c["board"] for c in offered if c.get("moved")}
+        all_moved = bool(offered) and len(moved_boards) == len(offered)
 
         def board_of(sid: Any) -> str:
             repo = str((records.get(sid) or {}).get("repo") or "")
             return boards_of.get(str(Path(repo).expanduser().resolve()), "") if repo else ""
 
+        def board_default(row: dict[str, Any], sid: Any) -> None:
+            row["board_default"] = board_of(sid)
+            # **Make it an entry** (§4.4b): the row's repo has moved, or every repo the form could pick has
+            row["board_moved"] = row["board_default"] in moved_boards if row["board_default"] else all_moved
+
         for t in got.get("trail") or ():
             if isinstance(t, dict):
-                t["board_default"] = board_of(t.get("sid"))
+                board_default(t, t.get("sid"))
         at = datetime.now(UTC)
         here = host_name()
         handed_by = {str(h.get("id")): h for h in got.get("handed") or () if isinstance(h, dict) and h.get("id")}
@@ -3002,7 +3021,7 @@ class Readings:
             # but on a handed entry's thread, where it fills a seat on call as an ask does (TD-218)
             rw = (records.get(e["from"]) or {}).get("read_when") or {}
             e["reply_when"] = str((e.get("on_handed") and rw.get("refill")) or rw.get("note") or "")
-            e["board_default"] = board_of(e["from"])
+            board_default(e, e["from"])
             # §4.5a **Inbox row: a look** (§4.10 *A look*, TD-292 slice 3): its screenshots, served
             # from the sender's record's repo — read off the loop, as each is a git read once a minute
             # (TD-300: from the sender's own host where that is not this one, through the home)
@@ -9247,6 +9266,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if body.get("go"):
                 more["go"] = True
+            elif body.get("until"):
+                # **Not yet** with a day of the person's picking (§4.4b): the home refuses a day not after today
+                more["until"], more["words"] = str(body["until"]).strip(), str(body.get("words") or "").strip()
             elif body.get("answer") is not None:
                 try:
                     more["answer"] = int(body["answer"])
