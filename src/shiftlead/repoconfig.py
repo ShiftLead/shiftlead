@@ -143,6 +143,8 @@ WORK_OPENING = {
     "on me (its owner is me).",
     "decision": "I opened this session from the {where} to work {id} of {repo}'s ledger ({ledger}) myself: it "
     "waits on me (it is blocked by a decision of mine).",
+    "step": "I opened this session from the {where} to work {id} of {repo}'s ledger ({ledger}) myself: it waits "
+    "on me (it has a step of mine to do).",
     "card": "I opened this session from the Queue to work the card around {id} of {repo}'s ledger ({ledger}).",
 }
 # A Queue item's press (design §4.5 screen 12 *Started from an item*, TD-1246): the first sentence names the item in
@@ -459,7 +461,8 @@ def work_text(
     steps: Sequence[str] = (),
 ) -> str:
     """`work.md` filled: the opening prompt **Start session** sends (TD-678, TD-912). `why` a key of
-    `WORK_OPENING` — *yours* (`Owner: paul`), *decision* (`decision (paul)`), *card* (any other entry a
+    `WORK_OPENING` — *yours* (`Owner: paul`), *decision* (`decision (paul)`), *step* (a moved repo's `step (paul)`),
+    *card* (any other entry a
     card starts on) — `where` the page pressed on, *Inbox* or *Queue*; `mine` and `rest` the card's ids,
     *waits on me* its Decide and Do items and *the rest* its other entries, each group *none* when empty.
     `item`, pressed on a Queue card's item (TD-1246), is named by `WORK_ITEM` in the first sentence's place;

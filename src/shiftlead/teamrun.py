@@ -1785,7 +1785,8 @@ def wait_words(e: Mapping[str, Any], short: bool = False) -> str:
     if not isinstance(w, dict):
         return ""
     if w.get("on") == "until" and (date := str(w.get("until") or "")):
-        return f"waits until {date[5:] if short else date}"
+        said = "asks you again" if w.get("asks") else "waits until"
+        return f"{said} {date[5:] if short else date}"
     why = str(w.get("why") or "") or (f"event ({w['name']})" if w.get("name") else "") or "an event"
     if short and len(why) > WAIT_CLAMP:
         why = why[: WAIT_CLAMP - 1].rstrip() + "…"
