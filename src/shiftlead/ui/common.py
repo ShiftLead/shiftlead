@@ -1699,6 +1699,8 @@ def answer_said(how: str = "", e: Any = None, answer: Any = "", index: int | Non
     if str(answer or "").strip() == "Archive the entry":
         return "The home archives it."
     e = e or {}
+    if how == "ledger" and e.get("moved"):
+        return "A session picks this up next."  # every answer of a moved repo's is a session's move (§4.4b)
     if how == "ledger" and not lift and e.get("why") != "yours" and not (e.get("gate_pair") and index == 0):
         return "It stays waiting."
     return "A session picks this up next."

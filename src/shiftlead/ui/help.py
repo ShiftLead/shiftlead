@@ -1031,11 +1031,11 @@ HELP: tuple[Help, ...] = (
         "Done…",
         "Queue card and Inbox: any open row",
         (
-            "Closes the entry: your one line is written on the repo's board as done followed by your words, the "
-            "sessions holding it and its PR's reader are told first, and its session archives it with your words."
-            " Press it when the work is finished or no longer wanted and you want the ledger to say so. It merges"
-            " no PR and edits no ledger by itself, and a design with open builds has none: it closes with its "
-            "last build."
+            "Closes the entry with your one line. In a repo that has moved, the press archives it itself, with "
+            "your words; elsewhere your line is written on the repo's board and its session archives it. The "
+            "sessions holding it and its PR's reader are told first. Press it when the work is finished or no "
+            "longer wanted and you want the ledger to say so. It merges no PR, and a design with open builds has "
+            "none: it closes with its last build."
         ),
     ),
     Help(
@@ -1043,11 +1043,12 @@ HELP: tuple[Help, ...] = (
         "Back to design…",
         "Queue card and Inbox: any open row",
         (
-            "Sends the entry back to design: your one line is written on the repo's board as back to design "
-            "followed by your words, the sessions holding it and its PR's reader are told to stop first, and its "
-            "session makes it a design-first entry for the designer. Press it when a build, a live check or an "
-            "entry waiting on a sibling turns out to need its design settled again. It closes no PR — the build's"
-            " open one stays named on the entry — and it is refused where no team's lane takes design-first."
+            "Sends the entry back to design with your one line. In a repo that has moved, the press marks it "
+            "design-first itself; elsewhere your line is written on the repo's board and its session does that. "
+            "The sessions holding it and its PR's reader are told to stop first. Press it when a build, a live "
+            "check or an entry waiting on a sibling turns out to need its design settled again. It closes no PR —"
+            " the build's open one stays named on the entry — and it is refused where no team's lane takes "
+            "design-first."
         ),
     ),
     # TD-1761: §4.5 screen 12 *The page holds still*

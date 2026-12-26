@@ -200,6 +200,7 @@ def new_record(
         "history": [],
         "intent": None,
         "closed_at": None,
+        "sent_back": 0,  # the entry's `sent back to design` lines when this record was written (§4.4b)
         "spent_before": {},
         "flow_hash": None,
     }
