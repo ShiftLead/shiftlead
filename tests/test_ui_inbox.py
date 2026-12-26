@@ -2197,6 +2197,24 @@ def test_a_one_press_resume_carries_the_record_and_never_its_unattended_flag(tmp
 
 
 @pytest.mark.unit
+def test_reopen_and_push_is_said_in_the_words_of_the_records_repo(tmp_path):
+    """TD-3623 (design §4.4b *What a session is told follows its repo*): a moved repo's prompt names no board file,
+    an old repo's is told what it was told before, and another host's record is told both."""
+    from shiftlead.ui.app import reopen_prompt
+
+    led = tmp_path / "docs" / "ledger"
+    led.mkdir(parents=True)
+    rec = {"repo": str(tmp_path), "dir": str(tmp_path)}
+    (led / "README.md").write_text("Ledgerboard: 4\n")
+    moved = reopen_prompt(rec)
+    assert "user_attention" not in moved and "Log" in moved
+    both = reopen_prompt({**rec, "host": "elsewhere"})
+    assert "Log" in both and "docs/user_attention.md" in both
+    (led / "README.md").write_text("Ledgerboard: 3\n")
+    assert reopen_prompt(rec).endswith("say so on docs/user_attention.md.")
+
+
+@pytest.mark.unit
 def test_a_resume_of_a_worktree_record_checks_the_name_in_the_records_scope(tmp_path, monkeypatch):
     """TD-145 (2026-09-24): a techlead in `<repo>/.claude/worktrees/techlead-ao-1` was resumed with
     `dir` alone, so the scope became the worktree's basename — `ao-techlead-ao-1-techlead-ao-1`,

@@ -311,9 +311,9 @@ or such a merge or board answer'''
 
 [briefboard]
 moved = '''
-- `ao repo --json` — each repo's questions and steps, its `needs`, by `<repo>#TD-n`;'''
+`ao repo --json` — each repo's questions and steps, its `needs`, by `<repo>#TD-n`;'''
 old = '''
-- `ao board list --json` — every open board line, by `board:<key>`;'''
+`ao board list --json` — every open board line, by `board:<key>`;'''
 
 [boardjob]
 moved = '''
@@ -382,3 +382,10 @@ moved = '''
 *One more round* or *Hold: <note>* on a design entry you were offered: run the round, and end the answer in the pull request that acts on it with `agent-cadence run ledger.py applied TD-n --why "…" --session <your session id>`, or ask again with `ledger.py ask`.'''
 old = '''
 *One more round* or *Hold: <note>* you file as your own `Kind: design-first` entry `Part of` the design and close the line `--carried-to` it in a ledger PR of its own before the round, then run the round.'''
+
+# The end of **Reopen and push**'s first prompt, which the page writes (§4.5a *Inbox row: state*)
+[nothingowed]
+moved = '''
+say so in the entry's Log (`ledger.py note`)'''
+old = '''
+say so on docs/user_attention.md'''

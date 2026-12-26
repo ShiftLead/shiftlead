@@ -40,6 +40,7 @@ from sessionorc import (
     mail,
     naming,
     paths,
+    person_words,
     reports,
     roomwait,
     teamstore,
@@ -1009,12 +1010,20 @@ PERSON_TERMINAL_SEND = "person: send {terminal: {copy_on_select: true|false}} or
 RESUME_CARRIES = ("name", "dir", "adapter", "profile", "repo", "role", "team", "project", "lane", "controllers")
 # The first prompt **Reopen and push** writes (§4.5a *Inbox row: state*, TD-081). Fixed text, in
 # the source: it is the page's sentence, never anything a session said (§4.2), and what comes of it
-# returns as an outcome (§4.10 *Outcomes*).
+# returns as an outcome (§4.10 *Outcomes*). `{nothingowed}` is filled for the record's repo (§4.4b, TD-3623).
 REOPEN_AND_PUSH = (
     "Push your branch and open or update its PR, then report the outcome with "
     '`ao msg person --outcome done|blocked|dropped "<one line>" --for <the question this answers>` '
-    "— or, if nothing is owed, say so on docs/user_attention.md."
+    "— or, if nothing is owed, {nothingowed}."
 )
+
+
+def reopen_prompt(rec: dict[str, Any]) -> str:
+    """`REOPEN_AND_PUSH` in the words of the record's repo, both roads where it cannot be read here: another host's
+    record, or a checkout that does not read (design §4.4b *What a session is told follows its repo*)."""
+    root = rec.get("repo") or rec.get("dir")
+    here = str(rec.get("host") or "") in ("", host_name())
+    return person_words.fill(REOPEN_AND_PUSH, ledger_mod.checkout_moved(root) if here and root else None)
 
 
 def resume_create(rec: dict[str, Any], *, prompt: str = "") -> dict[str, Any]:
@@ -6021,7 +6030,7 @@ def _sessions_routes(app: FastAPI, h: SimpleNamespace) -> None:
             return JSONResponse({"ok": False, "form": resume_form_url(rec, why), "why": why})
         # *Reopen and push* is the same press with a first prompt **the page wrote** — fixed text
         # in the source, never anything a session said (§4.2, TD-071 item 8).
-        prompt = REOPEN_AND_PUSH if body.get("push") else ""
+        prompt = await asyncio.to_thread(reopen_prompt, rec) if body.get("push") else ""
         try:
             new = await call("create", **resume_create(rec, prompt=prompt), **_press_args(body))
         except HTTPException as e:

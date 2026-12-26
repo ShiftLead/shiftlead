@@ -357,7 +357,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   each promotes its own; absent or `false`, the live copy is one for all of them and one home promotes it (§4.4c *Work that
   belongs to no team*). With one home it changes nothing. A live copy older than TD-3958 does not know the key and refuses
   the whole file, so a repo writes it only once the live copy of every home that has the repo
-  registered carries that build. This repo's is `true`.
+  registered carries that build. This repo's is to be `true`, set by TD-3971.
 
   **Which code host a repo is on** is no key of this file: it is agent-cadence's `forge`, in `docs/cadence.toml` or the
   machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114).

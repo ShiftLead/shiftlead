@@ -133,7 +133,7 @@ def test_a_missing_folder_is_made_with_the_first_two_once(tmp_path):
     assert "`Checked 1–9.`" in close["body"]  # the example names as many checks as the list has
     assert not re.search(r"<[^\s<>][^<>\n]*>", close["body"])  # no placeholder: the chip sends it as it stands
     head = yaml.safe_load((f / "10-close-out.md").read_text().split("\n---\n")[0].removeprefix("---\n"))
-    assert (head["default"], head["version"]) == ("close-out", 1)  # which default it is, read by nothing yet
+    assert (head["default"], head["version"]) == ("close-out", 2)  # which default it is, read by nothing yet
     assert (example["file"], example["title"], example["pinned"]) == ("20-example.md", "Example: a template", False)
     assert example["body"].startswith("Review PR #<n>: read the diff") and "note:" not in example["body"]
     assert "note: This is a saved prompt" in (f / "20-example.md").read_text()  # a key no reader reads

@@ -18,6 +18,7 @@ from sessionorc.ledger import checkout_moved
 from sessionorc.ledgerboard import ledger as writer
 from sessionorc.models import WRAPUP_PROMPT
 from shiftlead import cli, repoconfig, stage_start
+from shiftlead.ui.app import REOPEN_AND_PUSH
 
 PACKAGE = Path(repoconfig.__file__).parent
 BRIEFS = sorted(PACKAGE.joinpath("briefs").rglob("*.md")) + [PACKAGE / "skill.md"]
@@ -54,7 +55,7 @@ def test_no_brief_or_mechanics_text_names_the_boards_writers_outside_the_table()
 
 
 def test_every_passage_is_used_and_every_slot_is_one():
-    held = "".join(p.read_text(encoding="utf-8") for p in BRIEFS) + _mechanics()
+    held = "".join(p.read_text(encoding="utf-8") for p in BRIEFS) + _mechanics() + REOPEN_AND_PUSH
     assert {name for name, _ in person_words.named(held)} == set(person_words.PASSAGES)
     for slot in person_words.SLOTS:
         assert brief_mod.PLACEHOLDER_RE.fullmatch(slot) and slot in repoconfig.LAYOUT_SLOTS, slot
