@@ -92,7 +92,6 @@ from . import ops as opsmod
 from . import render as rendermod
 from . import rows as rows_mod
 from . import settings_page as setmod
-from . import ticket as _ticket  # noqa: F401 — registers the ticket card's template globals
 from .cards import (  # re-exported: routes, templates and tests read these from the app (TD-196)
     BRANCH_SHOWN,  # noqa: F401
     COUNT_ORDER,  # noqa: F401
@@ -719,6 +718,7 @@ from .rows import RowsKeeper
 from .spend import INTERACTIVE as SPEND_INTERACTIVE
 from .spend import OUTSIDE as SPEND_OUTSIDE
 from .spend import SPEND_TTL, shape_view, spend_picks, spend_view, titles_of
+from .ticket import gather_steps  # also registers the ticket card's template globals
 from .transcript import (
     TRANSCRIPT_TURNS,
     ended_run_head,
@@ -1700,6 +1700,10 @@ HAND_UNCHECKED = "could not check whether this was handed: {words}"
 _NO_LINE_HEAD, _, _NO_LINE_TAIL = workorders.NO_LINE.partition("{ref}")
 CLOSED_LINE = f"^{re.escape(_NO_LINE_HEAD)}.*{re.escape(_NO_LINE_TAIL)}| was closed .*{re.escape(board_mod.MOVED)}"
 templates.env.globals["closed_line"] = CLOSED_LINE
+# …and the grouped steps' **All done** on a moved repo's lines too, whose refusals say the entry no longer asks
+# (§4.5 screen 12 *The grouped steps*, TD-4092): `agent_inbox._moved_decide`'s two
+CLOSED_STEP = f"{CLOSED_LINE}|no longer waits on you in .* ledger| no longer asks in .* ledger"
+templates.env.globals["closed_step"] = CLOSED_STEP
 templates.env.globals["find_script_url"] = find_mod.script_url  # every settings page's find box (§4.5a, TD-4127)
 templates.env.globals["find_info"] = find_mod.INFO
 
@@ -5799,7 +5803,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         kept = None  # a kept card's press (§4.5 screen 12 *Three verbs: An item on a kept card*, TD-1618)
         steps: list[str] = []  # the grouped steps' surviving lines, in order (TD-3497)
         if "items" in body:
-            ref, type_, steps, ids = await steps_start(h, records, reading, pairs, repo)
+            listed = [e for e in (facts.get("ledger") or {}).get("entries") or () if isinstance(e, dict)]
+            ref, type_, steps, ids = await steps_start(h, records, reading, pairs, repo, listed)
             # one card of every listed entry, so the person's own session on any of them is opened, never a second
             kept = card = {"id": ids[0], "ids": ids}
             card_id, entry = ids[0], {"id": ref, "type": type_}
@@ -6934,10 +6939,12 @@ async def steps_start(
     reading: Mapping[str, Any],
     pairs: Sequence[tuple[str, str]],
     repo: str,
+    entries: Sequence[Any] = (),
 ) -> tuple[str, str, list[str], list[str]]:
     """The grouped steps' checks on `/api/ledger/start` (§4.5 screen 12 *The grouped steps*, TD-3497): each `(card,
-    item)` checked as a kept card's item is — the card kept, the item one of its Decide or Do items and its `on_row` an
-    entry of that card in `repo` — each on its own, one that fails dropped, and a press left with none refused. Answers
+    item)` checked as a kept card's item is — the card kept, or open (a moved repo's step, TD-4092, its type from
+    `entries`, the repo's ledger reading), the item one of its Decide or Do items and its `on_row` an entry of that
+    card in `repo` — each on its own, one that fails dropped, and a press left with none refused. Answers
     the first survivor's `TD-NNN` and type, the surviving items in the order given, and the listed entries' `qid`s,
     the first survivor's first."""
     nope = HTTPException(409, "none of the listed steps is still open — nothing was started")
@@ -6946,6 +6953,11 @@ async def steps_start(
     except Exception as e:  # never started unchecked
         raise nope from e
     completed = {str(c.get("id")): c for c in reading.get("completed") or [] if isinstance(c, dict)}
+    for c in reading.get("cards") or []:
+        if isinstance(c, dict):
+            ids = sum(card_entries(c), [])
+            types = {q: e.get("type") for q in ids for e in entries if same_td(e.get("id"), q.partition("#")[2])}
+            completed.setdefault(str(c.get("id")), {"ids": ids, "types": types})
 
     def norm(q: Any) -> str:
         name, _, tid = str(q or "").partition("#")
@@ -7165,7 +7177,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promotes = (rd.info or {}).get("promotes")
         # Recently completed sends the picked window's lines alone (§4.5 *Page loads*, TD-882)
         view = send_window(
-            apply_picks(queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.fleet), picks, rd.teams),
+            apply_picks(  # a moved repo's steps in their box first (TD-4092)
+                gather_steps(queue_view(rd.got, datetime.now(UTC), rd.mail, promotes, rd.fleet)), picks, rd.teams
+            ),
             queue_window(request.query_params),
         )
         # Up next's first thirty, Waiting's first ten and the window's newest thirty completed lines, a stub for each of

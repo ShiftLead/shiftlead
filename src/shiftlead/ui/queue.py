@@ -1370,6 +1370,16 @@ def attach(
                 "red": e.get("row") == "red_pr",
                 # a board line's own kind, which the grouped steps read (§4.5 screen 12 *The grouped steps*, TD-3497)
                 **({"board_kind": str(e.get("kind") or "")} if e.get("row") == "board" else {}),
+                # a moved repo's step that is a need now, which they read too (§4.4b *The counts*, TD-4092)
+                **(
+                    {"step": True}
+                    if e.get("row") == "ledger"
+                    and e.get("moved")
+                    and e.get("why") == "yours"
+                    and not e.get("put_off")
+                    and not e.get("early")
+                    else {}
+                ),
                 # a fork's PR or another login's: no Start session, as a red PR's (TD-1292, TD-3151)
                 "fork": e.get("row") in ("fork_pr", "login_pr"),
                 # a stopped holder's state row: its own controls, no Start session and outside the header's count
