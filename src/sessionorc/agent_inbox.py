@@ -700,8 +700,9 @@ class InboxMixin(OpsMixin):
         person's own Add entry hand-off sends one (`_entry_send`, its seat resolved as the
         person's shell on a node resolves it): an `ask` from the person, marked `handed`, carrying `entry` with
         `approved` the ask's id, so it waits behind no other question and the seat owes the person its outcome. With
-        no question seat, one `act` line on that repo's board, by the write-back's first add. Then the ask is marked
-        `filed: <the handed ask's id>` (`board:<key>` for a line) on every copy, and a second call refused *already
+        no question seat, one `act` line on that repo's board, by the write-back's first add, or in a moved repo an
+        entry of its own carrying a step (§4.4b). Then the ask is marked `filed: <the handed ask's id>` (`board:<key>`
+        for a line, the entry's id for a step) on every copy, and a second call refused *already
         filed*. Refused in words: another sender, an ask not the caller's, an ask about no gap key, unanswered, any
         answer but *File it*, a second use, a repo the registry lacks. Returns `{ask, filed, repo, to, board}`."""
         me = self._is_director_seat(str(caller)) if caller and not mail.as_person(caller, self._graph()) else None
@@ -746,7 +747,7 @@ class InboxMixin(OpsMixin):
 
     async def _file_approved(self, me: Session, held: Any, gap: director_work.Ref) -> dict[str, Any]:
         """`entry_approved`'s filing (above), its checks passed: handed to the repo's question seat, else an `act`
-        line on its board, then the ask marked `filed`."""
+        line on its board (an entry with a step, in a moved repo), then the ask marked `filed`."""
         name = str(gap.repo)
         roots = [r for r in hosts.local_host().repos() if Path(r).name == name]
         if not roots:
@@ -768,6 +769,16 @@ class InboxMixin(OpsMixin):
                 roots[0], "debt", words, None, "", "", "medium", None, "", "", approved=held.id
             )
             filed, to = str(got["id"]), str(got.get("to") or "") or None
+        elif self._is_moved(roots[0]):  # an entry of its own carrying a step, in place of the line (§4.4b, TD-3622)
+            tid, take = await self._take_id(roots[0])
+            try:
+                await asyncio.to_thread(
+                    board_moved.step_entry, roots[0], tid, " ".join(words.split()), ledger_mod.PERSON_OWNER, take=take
+                )
+            except board_mod.Refused as e:
+                raise RpcError(str(e)) from None
+            await self._reread_board(roots[0])
+            filed = tid
         else:
             line = " ".join(words.split())
             try:

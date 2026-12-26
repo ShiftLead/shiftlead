@@ -366,6 +366,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _board_split,  # noqa: F401
     _civil,  # noqa: F401
     _decided,  # noqa: F401
+    _director_says,  # noqa: F401
     _early_names,  # noqa: F401
     _find_text,  # noqa: F401
     _gh_user_type,  # noqa: F401
@@ -3810,6 +3811,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += stuck_rows(None if agent_down else (info or {}).get("stuck"), records=sessions)
         h.needs_cache["rows"] = []  # the host agent down, or nothing waiting: no *asked you* line (TD-354)
         if entries or handed or vs or boards or promos:
+            # a recommendation drawn under a ledger row is no FYI of its own, as on the Inbox (TD-3622)
+            recommended: Collection[str] = ()
+            if any(e.get("shows") == "recommend" for e in entries):
+                recommended = (await h.ledger_view(sessions, entries, handed)).get("recommended") or ()
             secs = inbox_sections(
                 entries,
                 states=state_rows(
@@ -3824,6 +3829,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 handed=handed_rows(handed, {s.get("id"): s for s in sessions}, datetime.now(UTC)),
                 cards=await h.queue_cards(),
                 roots=await h.repo_roots(),
+                recommended=recommended,
             )
             # the rollup's *in the Inbox* is the Inbox tab's number (TD-932); *m overdue* still counts both homes
             tabs = tab_counts(secs)
@@ -6869,6 +6875,7 @@ async def inbox_reading(
             cards=index,
             roots=roots,
             entries_open=lf.get("entries"),
+            recommended=lf.get("recommended") or (),
             archived_week=inbox.get("archived_week") or 0,
         )
     # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there (§4.5 screen 6
@@ -8605,6 +8612,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 cards=cards,
                 roots=roots,
                 entries_open=lf.get("entries"),
+                recommended=lf.get("recommended") or (),
                 archived_week=got.get("archived_week") or 0,
             )
             # the ledger's rows and the board's lines not yet due whose entry a Queue card holds are drawn there
@@ -8978,6 +8986,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     cards=cards,
                     roots=roots,
                     entries_open=opened,
+                    recommended=lf.get("recommended") or (),
                     archived_week=got.get("archived_week") or 0,
                 )
             return poll_body(got, sections, hz, lf, board_note, has_director, build, origin, gz)

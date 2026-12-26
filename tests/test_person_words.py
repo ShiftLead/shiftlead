@@ -116,6 +116,15 @@ def test_a_moved_repos_brief_sends_nobody_to_read_an_answer_off_the_board(tmp_pa
     assert board.search(old) and not board.search(moved)
 
 
+def test_a_moved_repos_director_brief_counts_its_answer_as_its_own():
+    """TD-3622: the filled brief that says to answer with `ao decide` must not also say no answer is the director's."""
+    brief = Path(repoconfig.__file__).parent / "briefs" / "director.md"
+    text = person_words.fill(brief.read_text(encoding="utf-8"), True)
+    rule = next(line for line in text.splitlines() if line.startswith("- Change nothing:"))
+    assert "`ao decide`" in rule and "or such a merge or answer" in rule
+    assert "no answer being yours" not in text
+
+
 def test_a_moved_repos_lifted_answer_is_read_from_its_gate_lifted_line():
     moved = person_words.passage("recheck", True)
     assert "`gate lifted: decision (paul)`" in moved and "`answered:" not in moved

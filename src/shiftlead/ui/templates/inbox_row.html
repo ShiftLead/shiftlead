@@ -2108,6 +2108,8 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
     put-off line under it, its date in words on a card (*The Queue's words*) #}
 {%- if e.answer_line %}<div class="qpress {{ 'qp-idle' if e.put_off else 'qp-needs' }}" role="status">{{ cap_first(e.answer_line) }}.</div>{% endif %}
 {%- if e.put_off and whole %}<div class="qpress qp-idle" role="status">{{ cap_first(state_words(e.put_off) if mode == 'card' else e.put_off) }}.</div>{% endif %}
+{#- the director's recommendation on a moved repo's question, under it (§4.4b *A delegate's answer*, TD-3622) -#}
+{{- director_recommends(e) }}
 {%- if e.unnumbered %}{#- takes no press until it has a number (§4.4b) #}
 <div class="row gap wrap mfoot"><span class="st">in {{ e.name }}'s ledger, with no number yet — nothing can be pressed until it has one</span><span class="grow"></span>{% if not on_repo %}<a class="btn sm ghost" href="{{ e.url }}">Open</a>{% endif %}</div>
 {%- else %}
@@ -2272,7 +2274,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {{ rowerr(e) }}
 </div>
 {%- elif e.row == 'ledger' %}
-<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.row_id }}"{% if e.op_target %} data-target="{{ e.op_target }}"{% endif %} data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{{ refs_attr(e, section) }}{% endif %}>
+<div class="mailrow ledgerrow" tabindex="0"{{ paths_attr(e) }}{% if e.sig %} data-sig="{{ e.sig }}"{% endif %} data-msg="{{ e.row_id }}"{% if e.op_target %} data-target="{{ e.op_target }}"{% endif %} data-at="{{ e.at or '' }}" data-kind="ledger" data-rkind="ledger" data-section="{{ section }}" data-team="{{ e.team or '' }}"{% if e.director_recommends %} data-director{% endif %}{% if not (drawn_on_queue or on_repo) %} data-find="{{ row_find(e, section) }}"{{ refs_attr(e, section) }}{% endif %}>
 {% call read_line(e, section) %}{{ ledger(e, section) }}{% endcall %}
 {{ rowerr(e) }}
 </div>
