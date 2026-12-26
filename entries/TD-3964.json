@@ -2,17 +2,17 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3964",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T07:37:37Z",
+ "entered_at": "2026-12-26T07:41:18Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "70c6fe2719b21f251eb1c8e5fea8e93fa48226c4",
+   "head": "8a9c425ccb02b654a4b044860b1867f9039c8939",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T07:37:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8a9c425cc. Three findings must change and one is minor. They are in design \u00a74.9b \"A build reviewer's fitness, on faults we know\", TD-4134, TD-4136 and TD-4137. 1. BUILD-CHANGING: the cadence commands a session is given do not work in the fence as described. (a) The composed review prompt names the launcher as `<sys.executable> <running code>/sessionorc/agent_cadence.py rule ...` (sessionorc/cadence.py `typed`, LAUNCHER; repoconfig.cadence_guide). For a run from a checkout that is the checkout's src, and the fence holds no checkout, only a copy at a place the design does not name. A session that does run it from the copy \"names the directory of the running code\", so the attempt is judged outside and thrown out for obeying its brief. (b) The case's repository keeps its old docs/cadence.toml, so its own `agent-cadence` commands and session-start hook resolve the pin of that day (several different pins since 2026-12-05). The fence binds \"agent-cadence's pinned tree\", one, and the network refuses the fetch. The builder's set writes the project's cadence.toml with the run's pin; this section says neither that nor that each case's tree is bound. Say where the launcher is, that running it is not outside, and which pin trees are there, with a fence test. 2. BUILD-CHANGING: the brief's hash is not stable across checkouts. The section defines it as the composed prompt with the case's {repo}, entry and number replaced. The prompt also holds the launcher's words (the Python and script path, which differ by worktree). The builder's set replaces them for exactly that reason (\u00a74.9b \"The record\"); this definition leaves them in. Sonnet run in one worktree and Opus in another then have two hashes, and `--compare` refuses them as differing in both model and brief. TD-4134's Done when has no test that the hash is the same from two checkouts. 3. BUILD-CHANGING: runs made on different days will not compare, and the builds do not allow for it. The hash covers the stage and reviewer templates of the checkout the run starts in and the cadence guide at its pin, which change often (src/shiftlead/briefs/stage.md 7 commits and reviewer.md 5 in 21 days; several pin bumps). `--compare` refuses records differing in both model and brief. TD-4136 lets its two runs be days apart, and TD-4137 compares Fable with TD-4136's run of the stage's model, re-running it only \"if the set was mended\". As written that comparison is refused. Say that the runs compared are made from one commit (or one kept composed brief), or that the other model is run again, with its cost in the room asked for. 4. MINOR: TD-4134 lands three cases, while \"What holds the set\" has the suite hold the counts by origin, which three cases cannot meet; and nothing makes `--go` refuse a set short of 28, so such a run would add a row. Say that the counts test and the refusal come with TD-4135, or that the runner refuses. Checked and holding: the review counts, mean costs and Opus time against shiftlead/state; 84 times each cost; the synopsis's length and shape; TD-3883 and TD-3748 exist as the builds say.",
+   "by": "ao-shiftlead-first-read-td-3964",
+   "to": "design",
+   "head": "8a9c425ccb02b654a4b044860b1867f9039c8939",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T07:38:30Z",
+    "ended": "2026-12-26T07:41:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 661681,
+      "cache_write": 104917,
+      "input": 16,
+      "output": 15474,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6406
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 35099,
+      "cache_read": 2685820,
+      "cache_write": 231034,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5438
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T07:41:18Z"
   }
  ],
  "intent": null,
