@@ -45,7 +45,8 @@ def decide(agent, d: str, **kw):
 
 
 async def test_a_granted_question_is_answered_in_one_write_with_one_act_record(agent, tmp_path, forge, monkeypatch):
-    root = make(tmp_path, forge, {190: question()}, readme=GRANTED)
+    # a lower-numbered entry asking under another scope: the answer's scope is its own entry's
+    root = make(tmp_path, forge, {100: question(100, scope="naming"), 190: question()}, readme=GRANTED)
     d = await seat(agent, root, tmp_path, monkeypatch)
     before = head(root)
     got = await decide(agent, d)
@@ -227,7 +228,9 @@ def test_a_recommend_is_drawn_under_its_entrys_row_and_leaves_its_own_section(tm
 # -- a gap the person answered File it to, with no question seat -----------------------------------------------------
 
 
-async def test_a_gap_in_a_moved_repo_with_no_question_seat_is_an_entry_with_a_step(agent, tmp_path, forge, monkeypatch):
+async def test_a_gap_in_a_moved_repo_with_no_question_seat_is_an_entry_with_a_step(
+    agent, tmp_path, forge, monkeypatch, capsys
+):
     root = make(tmp_path, forge, {190: entry(190)}, readme=GRANTED)
     await home(agent, root, monkeypatch)
     monkeypatch.setattr("sessionorc.hosts.Host.repos", lambda self: [str(root)])
@@ -245,3 +248,6 @@ async def test_a_gap_in_a_moved_repo_with_no_question_seat_is_an_entry_with_a_st
     text = origin_entry(root, 200)
     assert "step (paul)" in text and "Nothing checks the docs. File a check for them." in text
     assert not (root / "docs" / "user_attention").exists()
+    cli._approved_prose(got)
+    said = capsys.readouterr().out
+    assert said == "m-gap filed in repo: TD-200, an entry with a step for you (no question seat)\n"

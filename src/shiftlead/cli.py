@@ -5736,6 +5736,8 @@ def _approved_prose(got: dict[str, Any]) -> None:
     """`ao td add --approved`'s line: where the ask's gap went (TD-1937)."""
     if got.get("board"):
         print(f"{got['ask']} filed in {got['repo']}: an act line on its board, {got['board']} (no question seat)")
+    elif not got.get("to"):  # a moved repo's, with no question seat: nobody is handed it (§4.4b)
+        print(f"{got['ask']} filed in {got['repo']}: {got['filed']}, an entry with a step for you (no question seat)")
     else:
         print(f"{got['ask']} filed in {got['repo']}: {got['filed']} handed to {got.get('to')}, marked handed")
 

@@ -303,13 +303,13 @@ the board's `Decided:` lines (`docs/user_attention/` and its `archive/`) and '''
 
 [dirchange]
 moved = '''
-no answer being yours to write on an entry'''
+and an answer `ao decide` writes on an entry under `decide` (above)'''
 old = '''
 and a board answer `ao board decide` makes under `decide` (above)'''
 
 [dirgives]
 moved = '''
-or such a merge'''
+or such a merge or answer'''
 old = '''
 or such a merge or board answer'''
 
