@@ -2,17 +2,17 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-26T22:13:19Z",
+ "entered_at": "2026-12-26T22:16:26Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8f144faf97ab2bd8e462984e95b7ad04a7e26f8d",
+   "head": "6f6c9200492d86cc8cf7d0091efda1c17bccb449",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -675,6 +675,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T22:13:19Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 6f6c92004. Design only; no code changed. Two findings, one of them build-changing. 1. build-changing: the page's own Wrap up text would be read as the person's words (design \u00a74.9b, \"What the script takes\"; TD-4175 Fix and Done when; synopsis \"What ShiftLead typed is left out\"). Wrap up is drawn on every agent session's card and Focus, the person's own included (card.html, focus.html; \u00a74.5a row \"Focus | Wrap up\"). The press sends models.WRAPUP_PROMPT by `send` (ui/app.py, action \"wrapup\"). The person made the press, so the record holds it as theirs. The text opens \"shiftlead: this session is being wrapped up\", which is neither \"[shiftlead] \" nor a brief's lead line, and those two tests plus another's sender are all the design leaves out. So the extract takes \"Commit and push whatever is in flight, make sure the ledger and user_attention.md reflect any undone steps\" as something the person typed. Pressed in two sessions, it can come back as a finding put to them, and the synopsis' sentence is false. This is the same kind of leak as the Reopen and push sentence the fifth read fixed. Fix: leave out a message that is WRAPUP_PROMPT (say so in \u00a74.9b and test it in TD-4175), and check the page for any other fixed text it sends this way. 2. minor: an interview still open 24 hours after its first extract (\u00a74.9b \"What is kept\"; TD-4175). The home deletes past/, found.md with it, and counts. interview_past.md then still has the model write each answer on the finding's confirmed: line. Those answers are not counted, and a model that writes found.md again leaves quotes in the scratch that no pasts entry will delete. The brief should say not to recreate it.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "design",
+   "head": "6f6c9200492d86cc8cf7d0091efda1c17bccb449",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T22:13:38Z",
+    "ended": "2026-12-26T22:16:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1008542,
+      "cache_write": 116624,
+      "input": 22,
+      "output": 9307,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6605
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 180,
+      "output": 110282,
+      "cache_read": 10004160,
+      "cache_write": 788753,
+      "turns": 90,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2586
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T22:16:26Z"
   }
  ],
  "intent": null,
