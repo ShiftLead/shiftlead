@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4130",
+ "holder": null,
  "branch": "build-td-4130",
  "pr": 7063,
  "entered_at": "2026-12-26T11:04:06Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "353fd6fb872e81ec74f607bc58532b004c0b9a14",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "353fd6fb872e81ec74f607bc58532b004c0b9a14",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T11:04:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 353fd6fb. Every caller that asks who holds an entry now compares the repo and the reference together, or is handed one repo's records; a refused start rests an hour, is kept through a pass that could start nothing, and is said on the closed record and the card. The tests I ran in the affected files pass (550), the head's precheck is green, and it merges cleanly with main. Minor: 1. The UI check says the start refused line was drawn in both themes, and only the light one's screenshot is committed.",
+   "by": "ao-shiftlead-protected-read-td-4130",
+   "to": "merge",
+   "head": "353fd6fb872e81ec74f607bc58532b004c0b9a14",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4130",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T11:05:03Z",
+    "ended": "2026-12-26T11:12:58Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 427730,
+      "cache_write": 113339,
+      "input": 12,
+      "output": 4903,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0904
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T11:12:58Z"
   }
  ],
  "intent": null,
@@ -342,5 +388,10 @@
   "ao-shiftlead-protected-read-td-4130": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "353fd6fb872e81ec74f607bc58532b004c0b9a14",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
