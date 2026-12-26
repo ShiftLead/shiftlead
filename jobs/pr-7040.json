@@ -5,18 +5,25 @@
  "object": "7040",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7040",
+ "stage": "build",
+ "holder": null,
  "branch": "bump-cadence-prefix",
  "pr": 7040,
- "entered_at": "2026-12-26T06:35:40Z",
+ "entered_at": "2026-12-26T06:38:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "1b0e935f56c449575a8b21816107387e3a078c95",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "1b0e935f56c449575a8b21816107387e3a078c95",
    "at": "2026-12-26T06:35:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1b0e935f. The pin itself is sound: 2de66dbf is on agent-cadence's main, the vendored ledgerboard is byte-equal between the two pins, the whole-suite precheck is green, and the conftest fix is right and needed. 1. build-changing: this pull request moves the pin past agent-cadence#TD-337, and design \u00a74.4 (docs/design/4.4-host-agent.md, \"Decide\", about lines 5507-5516) says that in that very pull request this board declares Not clear's two texts, with a test. The diff has neither: docs/user_attention/README.md has no \"Not answers:\" line. After the merge the design is also wrong where it says a real answer over Not clear goes to ordinary review \"until agent-cadence reads a base Decided: of Not clear's fixed text as no answer\": the new pin reads it, and what is missing is this board's line. The pull request body lists the cadence change without saying its \"Do:\" is not done. Fix, either way: (a) do TD-3991's first three points here (the line with NOT_CLEAR and LEDGER_NOT_CLEAR from src/sessionorc/board.py whole, the test tying it to those constants, the \u00a74.4 rewording and a history line); or (b) leave the line to TD-3991, whose Fix also allows \"the next one where the pin is already there\", and reword \u00a74.4 here so it says the pin reads the texts and the board's declaration is still to come by TD-3991, with a history line. 2. minor: scripts/look_home.py:470-475 copies nudge_user_attention.py and the ledgerboard package into the fixture repo by the same rule as conftest's copy_pinned_ledgerboard, but not entry_id.py. I ran that set of files from both pins: at the old pin the reader runs, at the new one it dies with \"ModuleNotFoundError: No module named 'entry_id'\". I found nothing in src/ that runs the fixture's copy, and test_look_home passes, so nothing visible breaks today; copy entry_id.py there too, or drop the unused copy with its comment that the Inbox runs it.",
+   "by": "ao-shiftlead-review-job-pr-7040",
+   "to": "build",
+   "head": "1b0e935f56c449575a8b21816107387e3a078c95",
+   "at": "2026-12-26T06:38:33Z"
   }
  ],
  "closed_at": null
