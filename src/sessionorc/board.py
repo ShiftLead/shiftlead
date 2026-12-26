@@ -2112,7 +2112,14 @@ def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, A
             _reset(t, want)
             return {"gone": True}
         plan = _plan(lb_ledger.plan_archive, led, tid, why, as_is=True)
-        gated, checks = _gate_live_checks(root, t, led, tid, plan.changes)
+        if ledger_mod.is_moved(led.texts()[0]):
+            from sessionorc import board_moved  # here: it is built on this module
+
+            # the writer itself gates the checks that waited (§4.4b *An archive gates the live checks that waited*)
+            board_moved._keeps_checks(t, plan)
+            gated, checks = {}, plan.info.get("gated", [])
+        else:
+            gated, checks = _gate_live_checks(root, t, led, tid, plan.changes)
         changes = {**plan.changes, **gated}
         lb_ledger.write(changes)
         rel = os.path.relpath(path, t)

@@ -460,15 +460,47 @@ def _review_body(
     return "\n".join([*lines, "", f"— {caller} (stage {flow3.key_of(stage['name'])})"])
 
 
+def _moved_readme(facts: Facts, records: Records, ref: str) -> str | None:
+    """The ledger's `README.md` (or its one file) at `ref` where it is a moved repo's (§4.4b), else None."""
+    path = records.ledger if records.ledger.endswith(".md") else f"{records.ledger}/{ledgerboard.LEDGER_README}"
+    text = facts.text_at(path, ref)
+    return text if text is not None and ledger.is_moved(text) else None
+
+
+def _sentenced_gate(entry: Mapping[str, Any], kind: str, who: str, readme: str) -> dict[str, Any] | None:
+    """A moved entry's `kind (who)` gate as `ledgerboard.person_gate` reads it, where it has its sentence and the
+    ledger's `People:` names `who`; None otherwise."""
+    said = ledgerboard.person_gate(str(entry.get("text") or ""))
+    if said is None or said["kind"] != kind or said["person"].lower() != who.lower() or not said["sentence"]:
+        return None
+    return said if who.lower() in {p.lower() for p in ledgerboard.ledger_people(readme) or []} else None
+
+
+def _left_to_a_last_step(facts: Facts, records: Records, tid: str, pr: PullRequest) -> bool:
+    """Whether `tid`, open at the pull request's head of a moved repo, waits on a person's **Last step** and on nothing
+    else (§4.4b *What finishes an entry's work stays on it*)."""
+    readme = _moved_readme(facts, records, pr.base)
+    entry = None if readme is None else _entry_at(facts, records, tid, pr.head)
+    if readme is None or entry is None:
+        return False
+    gates = ledgerboard.parse_gates(entry.get("blocked_raw"), moved=True)
+    if len(gates["steps"]) != 1 or any(gates[k] for k in ("ids", "decisions", "until", "events", "retired", "bad")):
+        return False
+    said = _sentenced_gate(entry, "step", gates["steps"][0], readme)
+    return said is not None and said["last"]
+
+
 def _check_pushed(
     record: dict[str, Any],
     stage: dict[str, Any],
     where: dict[str, Any],
     doc: dict[str, Any],
     facts: Facts,
+    records: Records,
     repo: str = "",
-) -> PullRequest:
-    """`work-pushed`'s fact, and the first place the entry's branch and pull request are written (§4.9c)."""
+) -> tuple[PullRequest, bool]:
+    """`work-pushed`'s fact, and the first place the entry's branch and pull request are written (§4.9c): the pull
+    request, and whether it leaves the entry open behind a person's last step in place of the archive."""
     tid = record["id"]
     pr = _pushed_pr(record, facts, repo)
     after = _stage_or_none(doc, where["to"])
@@ -477,8 +509,16 @@ def _check_pushed(
     if stage["does"] == "build" and (where["to"] == "merge" or (after is not None and after["does"] == "review")):
         archived = f"docs/ledger/archive/{tid}.md"
         if not any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files):
-            raise Refused(f"pull request #{pr.number} does not archive {tid}: archive the entry on the branch")
-    return pr
+            if _left_to_a_last_step(facts, records, tid, pr):
+                return pr, True
+            instead = ""
+            if _moved_readme(facts, records, pr.base) is not None:
+                instead = (
+                    ", or where only the person's last step is left, leave it open with `step (<person>)` and its "
+                    "**Last step:** and nothing else in its `Blocked by`"
+                )
+            raise Refused(f"pull request #{pr.number} does not archive {tid}: archive the entry on the branch{instead}")
+    return pr, False
 
 
 def _pushed_pr(record: dict[str, Any], facts: Facts, repo: str = "") -> PullRequest:
@@ -524,12 +564,18 @@ def _decide_open(facts: Facts, records: Records, tid: str, gate: str, ref: str) 
     return False
 
 
-def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], ref: str, was: str | None) -> list[str]:
+def _holding(
+    facts: Facts, records: Records, tid: str, entry: dict[str, Any], ref: str, was: str | None, base_ref: str
+) -> list[str]:
     """The blockers the entry's `Blocked by` at `ref` adds to `was`, the default branch's value, that hold at `ref`
     (§4.9c *An outcome is the session's word, checked*, `check-waits`): an id whose entry file is there and not
     archived, an `until` after today's UTC day, an `event` whose section the entry holds, and a `decision` with its
-    open `decide` item on the board."""
-    now, before = ledgerboard.parse_gates(entry.get("blocked_raw")), ledgerboard.parse_gates(was)
+    open `decide` item on the board. A moved repo's (§4.4b) person's gate, `decision` or `step`, holds by the entry
+    alone: its sentence, a person `People:` names, and for a `decision` an answer that lifts."""
+    readme = _moved_readme(facts, records, base_ref)
+    moved = readme is not None
+    now = ledgerboard.parse_gates(entry.get("blocked_raw"), moved=moved)
+    before = ledgerboard.parse_gates(was, moved=moved)
     today = datetime.now(UTC).date().isoformat()
     out: list[str] = []
     for item in now["ids"]:
@@ -538,6 +584,14 @@ def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], re
     out += [f"until {d}" for d in now["until"] if d not in before["until"] and d > today]
     text = str(entry.get("text") or "")
     out += [f"event ({n})" for n in now["events"] if n not in before["events"] and f"**Event ({n}):**" in text]
+    if readme is not None:
+        for kind in ("decision", "step"):
+            had = {w.lower() for w in before[f"{kind}s"]}
+            for who in now[f"{kind}s"]:
+                said = None if who.lower() in had else _sentenced_gate(entry, kind, who, readme)
+                if said is not None and (kind == "step" or said["answers"] is not None):
+                    out.append(f"{kind} ({who.lower()})")
+        return out
     for who in now["decisions"]:
         gate = f"decision ({who.lower()})"
         if who.lower() not in {w.lower() for w in before["decisions"]} and _decide_open(facts, records, tid, gate, ref):
@@ -576,10 +630,15 @@ def _check_waits(
     head = None if any(f.endswith(f"/archive/{tid}.md") for f in pr.files) else _entry_at(facts, records, tid, pr.head)
     if head is None:
         raise Refused(f"pull request #{pr.number} archives {tid}: a check that holds ends with work-pushed")
-    if not _holding(facts, records, tid, head, pr.head, base.get("blocked_raw")):
+    if not _holding(facts, records, tid, head, pr.head, base.get("blocked_raw"), pr.base):
+        gate = (
+            "a `step` or a `decision` with its sentence on the entry"
+            if _moved_readme(facts, records, pr.base) is not None
+            else "a `decision` with its open `decide` item"
+        )
         raise Refused(
             f"pull request #{pr.number} adds no blocker that holds to {tid}'s Blocked by: an open entry's id, an "
-            "`until` after today, an `event` with its section, or a `decision` with its open `decide` item"
+            f"`until` after today, an `event` with its section, or {gate}"
         )
     return pr
 
@@ -896,11 +955,14 @@ def end(
         post: Callable[[], None] | None = None  # a review's comment, posted once nothing can refuse the end
         where_kept = records or Records()
         if outcome == "work-pushed":
-            pr = _check_pushed(record, stage, where, doc, facts, repo)
+            pr, left = _check_pushed(record, stage, where, doc, facts, where_kept, repo)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
+            # its merge closes the record with the entry open, and a later review's verdict leaves the mark
+            record["last_step"] = pr.number if left else None
         elif outcome == CHECK_WAITS:
             pr = _check_waits(record, stage, facts, where_kept, repo)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
+            record["last_step"] = None
         elif outcome in ("ship", "changes-wanted"):
             pr, head = _check_read(record, facts, ship=outcome == "ship")
             verdict = "SHIP" if outcome == "ship" else "BLOCK"

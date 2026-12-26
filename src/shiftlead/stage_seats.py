@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import brief as brief_mod
-from sessionorc import teamstore
+from sessionorc import person_words, teamstore
 from sessionorc.models import Session, is_ended
 from shiftlead import org as orgmod
 from shiftlead import prefs, profiles, repoconfig, stage_start, teamrun, teams
@@ -152,9 +152,15 @@ def prompts_launch(org: orgmod.Org, team: orgmod.TeamDef, *, host: str, here: st
     director's `permit`, its brief the package's director brief with the Org block's place naming the repo (§4.9d)."""
     name = prompts_name(team.repo)
     where = f"team {team.name}: {name}"
-    checkout, _read = teams._checkout(org, team, team.repo, host, here, None, where)
+    checkout, read = teams._checkout(org, team, team.repo, host, here, None, where)
     base = Path(orgmod.__file__).parent / "briefs" / "director.md"
-    prompt_from = {"base": str(base), "slots": {ORG_PLACEHOLDER: {"text": prompts_paragraph(team.repo, str(checkout))}}}
+    try:
+        moved = repoconfig.moved_repo(repoconfig.load(checkout, read=read))  # this repo's words, not both (§4.4b)
+    except (OSError, ValueError) as e:
+        raise teams.TeamError(f"{where}: its repo cannot be read ({e})") from None
+    words = {slot: {"text": person_words.passage(name, moved)} for name, slot in person_words.named(base.read_text())}
+    slots = {ORG_PLACEHOLDER: {"text": prompts_paragraph(team.repo, str(checkout))}, **words}
+    prompt_from = {"base": str(base), "slots": slots}
     try:
         prompt = brief_mod.fill(prompt_from, merged=False)[0]
     except brief_mod.Unreadable as e:

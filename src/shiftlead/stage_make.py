@@ -272,32 +272,40 @@ def _team_moved(
 
 
 CHECKED_WHY = "its entry waits behind the blocker its live check merged"
+STEP_WHY = "its entry waits on the person's last step"
 
 
 def _check_merged(
     store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], person: str, *, run: Run = None
 ) -> Made:
-    """A live check's `check-waits` merged: its record closes with the entry open behind its blocker, writing no
-    `carried`, so the next check starts a fresh branch (§4.9c *A live check under a flow*). A question this record
+    """A live check's `check-waits` merged, or a build's pull request that left its entry behind the person's last
+    step: the record closes with the entry open, writing no `carried`, so what comes next starts a fresh branch (§4.9c
+    *A live check under a flow*, *A build may leave the person's last step*). A question this record
     asked, landed or still an intent, is cleared first in the team move's order: the record marked `clearing`, the
     pull request, then the close. `clear_question` touches only a gate whose nonce the entry's Log names, so an intent
     that never landed clears nothing, and a `decision` the check's own pull request wrote stands."""
     nonce = (
         record.get("clearing") or (record.get("asked") or {}).get("nonce") or (record.get("intent") or {}).get("nonce")
     )
+    step = record.get("last_step") == record.get("pr")
     if nonce:
         if record.get("clearing") != nonce:
             record["clearing"] = nonce
             store.put_entry(record, "its live check merged: its question is to be cleared")
         try:
-            store.clear_question(str(record["id"]), person, str(nonce), CHECKED_WHY)
+            store.clear_question(str(record["id"]), person, str(nonce), STEP_WHY if step else CHECKED_WHY)
         except board.Refused as e:
             return Made(False, f"the question could not be cleared: {e}")
-    _ended(record, "check-merged", run)
+    _ended(record, "step-merged" if step else "check-merged", run)
     record.update(
         closed_at=_now(), holder=None, waits=None, intent=None, asked=None, clearing=None, carried=None, merging=None
     )
-    store.put_entry(record, "closed: its live check merged, the entry waits behind its blocker")
+    store.put_entry(
+        record,
+        "closed: merged, the entry waits on the person's last step"
+        if step
+        else "closed: its live check merged, the entry waits behind its blocker",
+    )
     return Made(True)
 
 
