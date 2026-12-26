@@ -68,7 +68,7 @@ async def test_a_named_repo_is_ready_to_send_and_any_other_name_is_sorted(agent,
             "The till drops receipts.",
         )
         assert p["techlead"] and p["title"] == "Fix the shop's till"
-        assert entries_review._sent_back(note, p) == (
+        assert entries_review._sent_back(note) == (
             "You sent this to catalog. Its techlead says it is shopfront's: the till is the shop's."
         )
         # a repo with no techlead takes nothing: the card draws Start session and no Approve
@@ -84,6 +84,33 @@ async def test_a_named_repo_is_ready_to_send_and_any_other_name_is_sorted(agent,
         waiting, _held = await agent._sorter_items()
         item = next(w.item for w in waiting if w.item.id == f"{got['id']}.0")
         assert "catalog's techlead says this is not catalog's." in sorting.Item.text(item)
+
+
+@pytest.mark.integration
+async def test_a_sorted_parts_card_names_no_project_the_techlead_did_not(agent, tmp_path):
+    repos = _registry(tmp_path, "catalog", "shopfront")
+    await park_ticks(agent)
+    async with LocalClient() as c:
+        seat = await _techlead(agent, c, repos["catalog"])
+        e = await _handed(c, agent, seat, "We sell nothing.")
+        got = await _back(seat, e.id, "We sell nothing.", title="Sell something", why="we sell nothing")
+        line = "You sent this to catalog. Its techlead says it is not catalog's: we sell nothing."
+
+        async def card() -> dict:
+            view = entries_review.view(await c.call("intake"), datetime.now(UTC) + timedelta(minutes=3))
+            (r,) = [r for group in view["groups"].values() for r in group]
+            return r
+
+        assert (await card())["sent_back"] == line  # waiting for the sorting
+        note = next(n for n in intake.read_notes()[0] if n["id"] == got["id"])
+        note["state"], note["why"] = "unsorted", "the sorting failed"
+        intake.write_note(note)
+        assert (await card())["sent_back"] == line
+        part = intake.new_part(note["id"], 1, "We sell nothing.", state="ready", place="shopfront", whose="team")
+        assert intake.apply_answer(note, [part])
+        intake.write_note(note)
+        r = await card()
+        assert r["block"]["word"] == "shopfront" and r["sent_back"] == line
 
 
 @pytest.mark.integration
@@ -163,7 +190,8 @@ async def test_pictures_are_kept_while_a_named_entry_is_open(agent, tmp_path):
         e = await _handed(c, agent, seat, f"see {path}", draft=draft)
         folder = paths.attachments_dir() / e.draft
         async with LocalClient(caller=seat) as tl:
-            await tl.call("msg", to="person", kind="note", outcome="done", for_=e.id, text="TD-1, TD-2, TD-3 — PR #4")
+            said = "TD-1, ShiftLead/catalog#TD-2, catalog#TD-3, ShiftLead/other#TD-9 — PR #4"
+            await tl.call("msg", to="person", kind="note", outcome="done", for_=e.id, text=said)
         claim = json.loads((folder / paths.DRAFT_CLAIM).read_text())
         assert claim["entries"] == ["TD-1", "TD-2", "TD-3"] and claim["repo"] == "catalog"
         keep = 30

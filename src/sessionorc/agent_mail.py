@@ -3118,11 +3118,17 @@ class MailMixin:
         pictures while one is open (design §4.9f *Pictures outlive their note*, TD-3638). A write that fails is
         logged, never the caller's: the outcome stands."""
         repo = str((handed.entry or {}).get("repo") or "")
-        ids = [
-            m["id"].upper()
-            for m in entryid.REF_RE.finditer(text)
-            if not m["repo"] or m["repo"].lstrip("([{`'\"*").casefold() == repo.casefold()
-        ]
+        ids: list[str] = []
+        others: list[str] = []
+        for m in entryid.REF_RE.finditer(text):
+            # the repo's name alone or as the forge writes it, `<owner>/<name>`
+            named = (m["repo"] or "").lstrip("([{`'\"*").rsplit("/", 1)[-1]
+            if not named or named.casefold() == repo.casefold():
+                ids.append(m["id"].upper())
+            else:
+                others.append(m[0])
+        if handed.draft and repo and others:
+            log.info("%s: %s name another repo than %s, so keep no pictures", handed.id, ", ".join(others), repo)
         if not (handed.draft and repo and ids):
             return
         folder = paths.attachments_dir() / handed.draft

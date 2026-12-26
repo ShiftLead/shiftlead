@@ -151,6 +151,7 @@ def _whole(note: Mapping[str, Any], p: Mapping[str, Any]) -> dict[str, Any]:
         note,
         p,
         block={"word": "Not sorted", "sub": "", "css": "you"},
+        sent_back=_sent_back(note),
         notes=_why_notes(str(note.get("why") or "")),
         controls=[
             _control("Sort again", "sort_again", held=False, filled=unsorted, disabled=not unsorted),
@@ -172,13 +173,14 @@ def _block(p: Mapping[str, Any], personal: bool) -> dict[str, str]:
     return {"word": "Not sure", "sub": f"maybe {_place_word(maybe)}" if maybe else "", "css": "you"}
 
 
-def _sent_back(note: Mapping[str, Any], p: Mapping[str, Any]) -> str:
-    """The line of a part a techlead sent back (§4.9f *What does not belong comes back*)."""
+def _sent_back(note: Mapping[str, Any]) -> str:
+    """The line of a part a techlead sent back (§4.9f *What does not belong comes back*). The project it names is the
+    techlead's `--looks`, the note's place: never the part's, which the sorting or the person may have set."""
     back = note.get("back")
     if note.get("source") != "back" or not isinstance(back, Mapping) or not (repo := str(back.get("repo") or "")):
         return ""
-    place = str(p.get("place") or "")
-    said = f"it is {place}'s" if place and place not in (repo, intake.PERSONAL) else f"it is not {repo}'s"
+    looks = str(note.get("place") or "")
+    said = f"it is {looks}'s" if looks else f"it is not {repo}'s"
     why = str(back.get("why") or "").rstrip(".")
     return f"You sent this to {repo}. Its techlead says {said}{f': {why}' if why else ''}."
 
@@ -193,7 +195,7 @@ def _part(
     stood = p.get("was") if state in ("rereading", "sending") else state
     asks = stood == "clarify" or no_personal
     group = "clarify" if asks else "ready"
-    r = _record(note, p, block=_block(p, personal), sent_back=_sent_back(note, p))
+    r = _record(note, p, block=_block(p, personal), sent_back=_sent_back(note))
     if p.get("whose") != "you" and place != intake.PERSONAL:  # none on a Personal part, or one that is the person's
         r["type"] = TYPE_WORDS.get(str(p.get("type") or ""), "")
     if p.get("away"):
