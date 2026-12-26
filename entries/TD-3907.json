@@ -2,22 +2,29 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3907",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T02:22:10Z",
+ "entered_at": "2026-12-26T02:25:41Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "5edec779282be804386234248dbb7e387f030b3a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:22:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7023 at 5edec779282be804386234248dbb7e387f030b3a. Changes wanted: 1 blocking finding, 3 minor. 1. BLOCKING (\u00a74.7, the audit's \"Its window\"): the first run's 28-day backlog is lost if that run is lost twice or ends `other`. The home sets a first run's `read_from` 24 hours before its base (stage_audit_pass._read_from) and keeps it through `lost` and `other` (stage_audit.read_from_of, rested). The next run, 7 days later, then has a range of about 8 days, not \"under two days\", so it reads from that commit and nothing older is ever read. The sentence \"a run that was lost or ended `other` leaves its window to the next\" is therefore false for the first run, and TD-4125 would write that rule into the brief. The same two-day test also misfires the other way: a first run after a quiet stretch can have a longer range and skip the backlog, and an empty later range would read 28 days again. Say how a run knows no run has yet read (for example, no read end on the audit's record), or have every run not yet preceded by a read end go back 28 days. 2. minor (\u00a74.7, \"What it writes is public\"): `--check` is run over the entry files and the request's text only. The run also publishes the filing pull request's body and commit messages, the fact-check comment and its end reason (kept on the pushed shiftlead/state branch). Name those too. 3. minor (TD-3907 `Worth keeping:`, third line): a run that only sends requests to agent-cadence or ledgerboard ends `nothing-found` and opens no filing pull request (\u00a74.7, last audit bullet). So a useful run counts toward \"more than half end nothing-found\", and its requests cannot be counted \"from its filing pull requests\". Count requests from the run's end reasons, and exclude such runs from the second test. 4. minor (\u00a74.3 `said`, \u00a74.7): the host read takes any `needle`, is ungated, and covers every conversation in each profile's directories, ones ShiftLead never started among them. `transcript` reaches a record's alone. Fix the word at the host, or say why any word is meant. It would also be worth saying whether the lines of the person's own attended sessions are in: the audit files from them with no approval.",
+   "by": "ao-shiftlead-first-read-td-3907",
+   "to": "design",
+   "head": "5edec779282be804386234248dbb7e387f030b3a",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:22:55Z",
+    "ended": "2026-12-26T02:25:41Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1054407,
+      "cache_write": 144840,
+      "input": 22,
+      "output": 17876,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8636
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:25:41Z"
   }
  ],
  "intent": null,
