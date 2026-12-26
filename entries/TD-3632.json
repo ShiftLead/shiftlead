@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-3632",
  "branch": "build-td-3632",
  "pr": 7002,
  "entered_at": "2026-12-26T02:14:56Z",
@@ -14,7 +14,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 8,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -424,14 +424,14 @@
   },
   "ao-shiftlead-review-td-3632": {
    "claude-opus-5-6": {
-    "input": 40,
-    "output": 23006,
-    "cache_read": 2289625,
-    "cache_write": 329984,
-    "turns": 20,
+    "input": 58,
+    "output": 31776,
+    "cache_read": 3404225,
+    "cache_write": 501334,
+    "turns": 29,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 3.5581
+     "\u2248$": 5.3273
     }
    }
   },
