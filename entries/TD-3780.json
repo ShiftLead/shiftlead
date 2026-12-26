@@ -2,17 +2,17 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-26T21:31:52Z",
+ "entered_at": "2026-12-26T21:40:22Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ea653252dc7b22c6f69b114cac51aaa434ca90c3",
+   "head": "8f144faf97ab2bd8e462984e95b7ad04a7e26f8d",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T21:31:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7072 at 8f144faf. One finding blocks, two are minor. 1. (blocks) What the person types while the agent is working is never read, and the design does not say so. Claude Code records such a message as an `attachment` line of type `queued_command`, not as a `user` entry. `adapters/claude_code/transcript.py` skips every other line type, so `read_transcript` gives no entry for it. The extract is made only from entries that carry `own` (\u00a74.9b \"What the script takes\"; \u00a74.3 sets `own` on a `prompt` or `tool` entry), and TD-4174 neither names the line nor tests it. On this machine, transcripts written in the last 7 days hold 16 human-marked queued messages (doorbell lines excluded) that appear in no `user` entry; 4 are in sessions that open with no brief line. These are often the mid-work corrections the reading is for, and the head's left-out counts would not show them. Fix: \u00a74.3 says a queued message of human origin is a `prompt` entry with `own` (or `own` on whatever entry carries it), under the same lead-line and paste rules, with a fixture test in TD-4174; say whether the `transcript` view changes, since TD-4174 holds that the RPC's answer is unchanged. Check Gemini CLI and Grok Build for the same. 2. (minor) The entry's \"Worth keeping\" leaves out a store and a step: `ao prefs propose --none`, run by the director's groom pass with no press by the person, and the `nothing: {at, why}` it keeps (\u00a74.9b, TD-4176). \"It runs only when the person starts it\" is true of the reading, not of this or of the offer row. 3. (minor) \u00a74.5a \"Interview dialog\": **Try again** is described in the row but not listed in its controls column.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "design",
+   "head": "8f144faf97ab2bd8e462984e95b7ad04a7e26f8d",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:32:23Z",
+    "ended": "2026-12-26T21:40:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1528980,
+      "cache_write": 129685,
+      "input": 28,
+      "output": 17747,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8491
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 148,
+      "output": 90641,
+      "cache_read": 8159377,
+      "cache_write": 655285,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.3438
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:40:22Z"
   }
  ],
  "intent": null,
