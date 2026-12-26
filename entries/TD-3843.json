@@ -2,18 +2,19 @@
  "id": "TD-3843",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3843",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3843",
  "pr": 7093,
- "entered_at": "2026-12-26T17:52:20Z",
+ "entered_at": "2026-12-26T17:56:22Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "b9a291c68b837692c6926e77ea466338454ef528",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b9a291c68b837692c6926e77ea466338454ef528",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:52:20Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b9a291c68. One design mark must change; everything else holds. 1. build-changing: docs/design/4.9a-winding-down.md:544, in \"A line found done\". This bump makes its mark false. It says closing a step in a moved repo with ledger.py found is \"designed, not built, ledgerboard#TD-414, agent-cadence#TD-394\". Both are archived as Resolved, and this pin brings the command: files/scripts/ledger.py at 2de66db has no \"found\" and cadence.md there never names it, while c16e3378 has it in PERSON_COMMANDS and as rule \u00a73.5.9 (agent-cadence#TD-394 is in the range 2de66db..c16e3378). I found no open shiftlead entry that says it takes this mark off, so it would stay false. Drop the mark, and add a dated \u00a74.9a line to docs/history/TD-3843.md. The mark in \u00a74.4b that names agent-cadence#TD-429 is right to stay: TD-4104 owns it. Checked and right: the three ledgerboard files are byte-equal to the pinned tree's, and the recorded commit is v4.2's; tests/test_required_precheck.py passes on the new pin, and its precheck-alone case fails on 2de66db; \u00a76 rule 10, \u00a74.4 and \u00a74.9c match the pinned check_cadence.py, the stranded-work procedure and TD-427's trial; the earlier review's three findings are fixed; cadence/precheck is green on this head.",
+   "by": "ao-shiftlead-protected-read-td-3843",
+   "to": "build",
+   "head": "b9a291c68b837692c6926e77ea466338454ef528",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3843",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:53:22Z",
+    "ended": "2026-12-26T17:56:22Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 373339,
+      "cache_write": 87864,
+      "input": 12,
+      "output": 4026,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8581
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:56:22Z"
   }
  ],
  "intent": null,
