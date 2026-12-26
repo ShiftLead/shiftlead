@@ -2423,7 +2423,7 @@ def test_progress_restart_is_the_third_ending(subprocess_agent, tmp_path, capsys
     assert cli.main(["progress", "restart", "--why", "context is long; the ledger still has work"]) == 0
     out = capsys.readouterr().out.strip()
     assert out == (
-        f"{sid}: restart wanted (early — your controller will put it on the board, not act on it) "
+        f"{sid}: restart wanted (early — your controller will take it to the person, not act on it) "
         "— context is long; the ledger still has work\n  early: nothing reported done this run"
     )
     rec = call_sync("get", id=sid)

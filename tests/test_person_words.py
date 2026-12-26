@@ -4,6 +4,7 @@ table, a moved repo's text and an old one's, and a launch, a refusal and a wrap-
 from __future__ import annotations
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from sessionorc import brief as brief_mod
 from sessionorc import mail, person_words
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.ledger import checkout_moved
+from sessionorc.ledgerboard import ledger as writer
 from sessionorc.models import WRAPUP_PROMPT
 from shiftlead import cli, repoconfig, stage_start
 
@@ -66,6 +68,26 @@ def test_a_moved_repos_text_names_no_way_to_write_on_the_board(text):
 def test_a_moved_repos_passages_name_no_way_to_write_on_the_board():
     for name, texts in person_words.PASSAGES.items():
         assert not WRITES.findall(texts["moved"]), name
+
+
+# a command a text writes out, with its flags; a bare `ledger.py ask` names the verb alone
+COMMAND = re.compile(r"`(?:agent-cadence run )?ledger\.py ([a-z][a-z-]* [^`]*--[^`]*)`")
+
+
+def test_every_command_a_moved_repo_is_told_parses_with_the_writer():
+    commands = {c for texts in person_words.PASSAGES.values() for c in COMMAND.findall(texts["moved"])}
+    assert {c.split()[0] for c in commands} >= {"ask", "step", "new", "found", "applied", "archive"}
+    for command in sorted(commands):
+        cmd, *args = shlex.split(re.sub(r"<[^<>]*>", "x", command.replace("<n>", "1")))
+        try:
+            writer._write_parser(cmd).parse_args(args)
+        except SystemExit:
+            pytest.fail(f"the writer refuses: ledger.py {command}")
+
+
+def test_a_moved_repos_lifted_answer_is_read_from_its_gate_lifted_line():
+    moved = person_words.passage("recheck", True)
+    assert "`gate lifted: decision (paul)`" in moved and "`answered:" not in moved
 
 
 @pytest.mark.parametrize("role", ROLES)

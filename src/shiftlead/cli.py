@@ -4429,7 +4429,7 @@ def cmd_progress(args: argparse.Namespace) -> int:
         if args.action == "none":
             return emit(args, s, lambda: print(f"{s['id']}: out of work — {s['out_of_work']['why']}"))
         want = s["restart_wanted"]
-        early = " (early — your controller will put it on the board, not act on it)" if want.get("early") else ""
+        early = " (early — your controller will take it to the person, not act on it)" if want.get("early") else ""
         decided = f"\n  {s['decided']}" if s.get("decided") else ""  # what the record made of it (§4.9a)
         return emit(args, s, lambda: print(f"{s['id']}: restart wanted{early} — {want['why']}{decided}"))
     if not args.ref:
