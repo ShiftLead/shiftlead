@@ -1223,7 +1223,7 @@ def in_flight(
             tid = str(e.get("id") or "")
             if not tid or not any(stage_read.pickable_on(dict(e), team) for team in names):
                 continue
-            work = stage_work.entry_work(tid, rows, jobs=jobs)
+            work = stage_work.entry_work(tid, rows, jobs=jobs, repo=repo)
             if work.state == "take" and work.pr is not None:
                 flight.taken.append((tid, int(work.pr["number"]), str(work.pr.get("branch") or "")))
             elif work.state == "wait":

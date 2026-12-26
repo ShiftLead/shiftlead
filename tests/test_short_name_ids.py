@@ -14,7 +14,7 @@ from sessionorc import agent_stage, entryid, entryref, mail, reports, seams, wor
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
 from sessionorc.agent_common import RpcError
-from sessionorc.models import ProgressEntry, Session
+from sessionorc.models import FindingEntry, ProgressEntry, Session
 from shiftlead import cli, stage_end, stage_work
 
 NOW = datetime(2026, 12, 25, tzinfo=UTC)
@@ -317,15 +317,16 @@ def _row(number: int, branch: str) -> dict:
 @pytest.mark.parametrize("tid", ["SL-004", "SL-005"])
 def test_a_branch_of_two_short_name_ids_is_neither_entrys_work(branch, tid):
     entryid.learn({"/x/r": _facts(SimpleNamespace(name="r", __str__=lambda: "/x/r"), "SL-004")})
-    assert len(stage_work.named_ids(branch, tid)) == 2
-    assert stage_work.entry_work(tid, [_row(1, branch)]).state == "none"
-    assert stage_work.aside_work(tid, [_row(1, branch)]) == []
+    assert len(stage_work.named_ids(branch, tid, "r")) == 2
+    assert stage_work.entry_work(tid, [_row(1, branch)], repo="r").state == "none"
+    assert stage_work.aside_work(tid, [_row(1, branch)], repo="r") == []
 
 
 def test_a_stages_pushed_branch_of_two_short_name_ids_is_refused():
+    entryid.learn({"/x/r": {"name": "r", "ledger": {"prefixes": ["SL", "TD"], "ids": ["SL-004"]}}})
     facts = SimpleNamespace(branch=lambda: "sl-4-sl-5")
     with pytest.raises(stage_end.Refused, match="does not name SL-004 alone"):
-        stage_end._pushed_pr({"id": "SL-004"}, facts)
+        stage_end._pushed_pr({"id": "SL-004"}, facts, "r")
 
 
 def test_a_branch_of_one_short_name_id_is_still_the_entrys_work():
@@ -364,6 +365,33 @@ def test_a_repo_with_no_prefix_line_keeps_two_prefixes_apart():
               "progress": [{"ref": "PR-012", "status": "claimed", "at": at}]}  # fmt: skip
     assert mail.lease_holders("TD-012", [record], datetime.now(UTC), "r") == []
     assert entryid.same("TD-9", "td-009") and not entryid.same("PR-12", "TD-012")
+
+
+@pytest.mark.parametrize("repo", ["plain", None])
+def test_another_repos_name_changes_nothing_in_a_repo_without_it(repo, monkeypatch):
+    entryid.learn({"/x/web": {"name": "web", "ledger": {"prefixes": ["WEB", "TD"], "ids": ["WEB-003"]}}})
+    branch = "td-204-web-3-layout"
+    assert stage_work.named_ids(branch, "TD-204", repo) == {"TD-204"}
+    assert stage_work.entry_work("TD-204", [_row(1, branch)], repo=repo).state == "take"
+    assert [a.standing for a in stage_work.aside_work("TD-204", [_row(1, branch)], repo=repo)] == ["close"]
+    pr = SimpleNamespace(number=1, fork=False, state="OPEN", head="h", outside=None)
+    facts = SimpleNamespace(branch=lambda: branch, pull_request=lambda _b, _n: pr, worktree_head=lambda: "h")
+    monkeypatch.setattr(stage_end, "not_ours", lambda _pr: "")
+    assert stage_end._pushed_pr({"id": "TD-204"}, facts, repo or "") is pr
+
+
+async def test_a_reference_of_a_prefix_the_repo_does_not_list_is_never_respelled(agent, tmp_path):
+    await park_ticks(agent)
+    s = _checkout_session(agent, tmp_path, "r")
+    at = datetime.now(UTC).isoformat()
+    s.progress = [ProgressEntry(ref="PR-012", status="claimed", source="declared", at=at)]
+    s.findings = [FindingEntry(ref="PR-012", at=at)]
+    s.lane = ["PR-012", "TD-012"]
+    root = str(tmp_path / "r")
+    agent._repos[root] = _facts(tmp_path / "r", "SL-012")
+    assert agent._respell_claims(root)
+    assert [e.ref for e in s.progress] == ["PR-012"] and [e.ref for e in s.findings] == ["PR-012"]
+    assert s.lane == ["PR-012", "SL-012"]
 
 
 # -- a node ----------------------------------------------------------------------------------------------------------

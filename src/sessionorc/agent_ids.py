@@ -209,9 +209,15 @@ class IdsMixin:
         """A claim, finding or lane word held under a number the repo's ledger did not hold, respelled in the first
         pass that holds it, its holder, times and pull request kept (§4.4 *A number the ledger does not hold yet*).
         Whether any record changed."""
-        ids = ((self._repos.get(root) or {}).get("ledger") or {}).get("ids")
+        led = (self._repos.get(root) or {}).get("ledger") or {}
+        ids, names = led.get("ids"), led.get("prefixes") or ()
         if not ids:
             return False
+
+        def held(ref: str) -> str:
+            # by number only under a prefix the repo lists: its `PR-012` is not `SL-012`
+            return entryid.spelled(ref, ids) if entryid.is_id(ref) and entryid.prefix_of(ref) in names else ref
+
         changed = False
         name = next((n for n, r in queue_mod.repo_roots(self._repos).items() if r == root), Path(root).name)
         for s in self._graph().values():
@@ -219,9 +225,9 @@ class IdsMixin:
                 continue
             mine = False
             for e in [*s.progress, *s.findings]:
-                if entryid.is_id(e.ref) and (new := entryid.spelled(e.ref, ids)) != e.ref:
+                if (new := held(e.ref)) != e.ref:
                     e.ref, mine = new, True
-            lane = [entryid.spelled(w, ids) if entryid.is_id(w) else w for w in s.lane or []]
+            lane = [held(w) for w in s.lane or []]
             if lane != list(s.lane or []):
                 s.lane, mine = lane, True
             if mine:

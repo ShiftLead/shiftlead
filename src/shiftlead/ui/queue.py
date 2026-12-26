@@ -1509,9 +1509,9 @@ def _cut_item(m: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _other_spellings(index: Mapping[str, Any], id: str) -> list[str]:
-    """The qids of the open cards' entries `id` names by another of its repo's names (`TD-4` for `SL-004`; §4.4 *An
-    entry's id carries its repo's short name*): the same number, under `TD` or its own prefix, in the repo it names
-    or, bare, in any."""
+    """The qids of the open cards' entries `id` names by another of its repo's names (`TD-4` for `SL-004`, `SL-3` for
+    `TD-003`; §4.4 *An entry's id carries its repo's short name*): the same number, under a prefix of the card's repo,
+    in the repo `id` names or, bare, in any."""
     if not (m := entryid.REF_RE.fullmatch(id.strip())):
         return []
     want, tid = str(m["repo"] or "").rpartition("/")[2].casefold(), m["id"]
@@ -1520,8 +1520,8 @@ def _other_spellings(index: Mapping[str, Any], id: str) -> list[str]:
         repo, _, held = k.partition("#")
         if not held or ":" in repo or (want and repo.rpartition("/")[2].casefold() != want):
             continue
-        # `held` is a card's, so its prefix is one its repo lists
-        if entryid.same(held, tid, (entryid.PREFIX, entryid.prefix_of(held))):
+        # `held` is a card's, so its prefix is one its repo lists, known here or not
+        if entryid.same(held, tid, (*entryid.prefixes_of(repo), entryid.prefix_of(held))):
             found.add(v[1])
     return sorted(found)
 
@@ -1550,7 +1550,7 @@ def card_view(
     if key not in index and len(named := _other_spellings(index, str(id))) > 0:
         if len(named) > 1:
             return {"ambiguous": [(_refs(x) or [x])[0] for x in named]}
-        key = named[0]
+        key = (_refs(named[0]) or named)[0]  # a card's id as written, the index's at the ledger's width
     if key not in index:
         if "#" not in key:
             held = sorted(

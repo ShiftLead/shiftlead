@@ -283,14 +283,10 @@ def named_id(name: str, prefixes: Sequence[str] = PREFIXES) -> str:
     return written(m[2], m[1]) if m else ""
 
 
-def _low() -> str:
-    """Every known prefix, `TD` among them, lower-cased: what a typed or found word's id may open with."""
-    return _alt(all_prefixes()).lower()
-
-
 def is_find_id(word: str) -> bool:
-    """Whether a lower-cased find word is an id, `<repo>#` or not."""
-    return re.fullmatch(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?(?:{_low()})-\d+", word) is not None
+    """Whether a lower-cased find word is an id, `<repo>#` or not. The find box reads `TD` alone, the page's half and
+    this one, until TD-3605."""
+    return re.fullmatch(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?{_LOW}-\d+", word) is not None
 
 
 def unpad(text: str) -> str:
@@ -298,12 +294,12 @@ def unpad(text: str) -> str:
     *Find*)."""
     if "-0" not in text:  # nothing to strip: the Queue's find asks this of every token and ref
         return text
-    return re.sub(rf"(?<![a-z])((?:{_low()})-)0+(?=\d)", r"\1", text)
+    return re.sub(rf"(?<![a-z])({_LOW}-)0+(?=\d)", r"\1", text)
 
 
 def find_source(word: str) -> str:
     """`word`, a lower-cased find word, as a pattern of itself in a text: an id's number at any padding."""
-    return re.sub(rf"((?:{_low()})\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
+    return re.sub(rf"({_LOW}\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
 
 
 def name_forms(tid: str) -> tuple[str, str]:
