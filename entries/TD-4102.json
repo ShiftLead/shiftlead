@@ -2,22 +2,29 @@
  "id": "TD-4102",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4102",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4102",
  "pr": 7033,
- "entered_at": "2026-12-26T04:13:15Z",
+ "entered_at": "2026-12-26T04:14:44Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "582e5bcae5a2e87d697c79ae059383992968daf0",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:13:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 582e5bcae. Live check reproduced: the served flows.js equals 3844303's, which holds #7005; the live Flows page draws the audit lines the entry records, and the same lines with the flows.js from before #7005; build-review and build have none. minor: docs/ledger/archive/TD-4102.md was archived without --as-is, so its Fix (how the check was to be read) is gone and the Resolved line names no PR or pointer (cadence 2.8: with nothing lasting to promote, archive --as-is).",
+   "by": "ao-shiftlead-review-td-4102",
+   "to": "protected-read",
+   "head": "582e5bcae5a2e87d697c79ae059383992968daf0",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4102",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:13:29Z",
+    "ended": "2026-12-26T04:14:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 197599,
+      "cache_write": 54097,
+      "input": 8,
+      "output": 3044,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5332
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:14:44Z"
   }
  ],
  "intent": null,
