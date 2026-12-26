@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3907",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
  "entered_at": "2026-12-26T07:16:26Z",
@@ -15,7 +15,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -32,9 +32,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
+   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -773,6 +773,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T07:16:26Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 41e7d7a5e: the design's claims about the code that I checked hold, and Worth keeping is answered; five minor findings, none blocking, the earlier read's five re-checked and still true. (1) main's \u00a74.4c (TD-3958) has an audit go on from another team's last run, while \u00a74.7 finds the first range and the 30-day asked causes in one team's record history alone, so a team that takes the audit up may read 27 days again and ask again; \u00a74.7 needs a line. (2) The pull request conflicts with main in docs/design/4.5a-controls.md and needs a rebase before it can merge. (3) docs/briefs/auditor.md has a run search docs/ledger/ 'not archive/', while \u00a74.7 passes over a cause archived Dropped here; TD-4125's part of the supplement should say the design's rule holds. (4) Worth keeping's count of built entries and causes names no moment; say when, such as 30 days after the eighth run. (5) \u00a74.7 has every end's reason open with the seven counts, and an other end's reason is the notice the person reads (person_reason), so that notice opens with zeros; let an other end lead with its cause.",
+   "by": "ao-shiftlead-fact-check-td-3907",
+   "to": "merge",
+   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T07:16:44Z",
+    "ended": "2026-12-26T07:19:11Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1059891,
+      "cache_write": 130010,
+      "input": 22,
+      "output": 13052,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7566
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 48,
+      "output": 23187,
+      "cache_read": 2883808,
+      "cache_write": 151800,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1275
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T07:19:11Z"
   }
  ],
  "intent": null,
@@ -833,6 +886,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
