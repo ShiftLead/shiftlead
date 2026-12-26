@@ -5403,7 +5403,8 @@ def cmd_td_road(args: argparse.Namespace) -> int:
     tid = str(args.entry).strip().upper()
     words = " ".join(str(args.words or "").split())
     got = call_sync("ledger_decide", repo=root, id=tid, road=args.road, words=words)
-    lines = [f"{tid} done: its decided line is on the board" if args.road == "done" else f"{tid} sent back to design"]
+    done = f"{tid} closed" if got.get("moved") else f"{tid} done: its decided line is on the board"
+    lines = [done if args.road == "done" else f"{tid} sent back to design"]
     readers = set(got.get("readers") or ())
     for name in got.get("told") or ():
         lines.append(
