@@ -2,16 +2,17 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4155",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-26T23:51:13Z",
+ "entered_at": "2026-12-26T23:55:15Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "22fa0e622b4c721614f463b1bf42827fc37602d7",
+   "head": "0218a68317ac62d1bc62da0fadc17fc4ef239e9c",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:51:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7080 at 0218a683. Two to fix, two minor. 1 (blocking) The board item (docs/user_attention/2026-12-26-550c5084.md, Recommended / Otherwise) says 'Not yet keeps the three builds waiting'. There are four: TD-4284, TD-4285, TD-4286 and TD-4311, as its own Parts line lists. TD-4311 was added after the fourth read and this line was not updated. Fix: say four. 2 (blocking) Jobs go by the flow of the repo's first started team by name (4.9d, and 4.9h 'A job's pull request goes by the word of the step'), while TD-4311 holds the sweeper and tech lead back when ANY team of the repo is on the step. In a repo with, say, a design-wise team named before a hands-on one, audit fix and repair pull requests merge with nobody asked, and the sweep's stamp pull request, left open for the person, becomes a job that passes and merges. So 'becomes a job, is reviewed and stops at the step' (4.9h, What a seat may land by itself) is not so there, and the synopsis says flatly that repairs and wording fixes come to you, leaving out the condition 4.9h itself states: every team of the repo must be on such a flow. Fix: say the condition in the synopsis and bound the stamp sentence to it (or change the rule, if a job should stop wherever any team has the step). 3 (minor) Worth keeping says no key is added to a record or a setting, but TD-4311 adds a third slot to both seats that is recorded with each launch and compared (4.9d), and the lines name the sweep but not the tech lead it also restricts. 4 (minor) docs/design/5-configuration.md changes and docs/history/TD-4155.md has no section 5 entry.",
+   "by": "ao-shiftlead-first-read-td-4155",
+   "to": "design",
+   "head": "0218a68317ac62d1bc62da0fadc17fc4ef239e9c",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:51:59Z",
+    "ended": "2026-12-26T23:55:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1515059,
+      "cache_write": 157270,
+      "input": 26,
+      "output": 16375,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9444
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 138,
+      "output": 78341,
+      "cache_read": 8598029,
+      "cache_write": 598776,
+      "turns": 69,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0386
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:55:15Z"
   }
  ],
  "intent": null,
