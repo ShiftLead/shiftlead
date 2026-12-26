@@ -2,19 +2,19 @@
  "id": "TD-3597",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3597",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3597",
  "pr": 7099,
- "entered_at": "2026-12-26T20:51:09Z",
+ "entered_at": "2026-12-26T20:57:04Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "18019b43144b87c49e35a3c4c629137fff2b7fbe",
+   "head": "872a823279f04de058a52a61981acf40ec69bd37",
    "stage": "review",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:51:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 872a82327. The protected read's three findings are fixed: a covered part let go and then asked its own question passes work-pushed by either road (applied, or ask --release), and also after a step in the question's place, while a gate put back with no gate-added line and no question is still refused (run here with the ledger's own writers); rule 13 names an entry below 100 as its claim does; the three texts are corrected. The answer job, stage job, stage end and start, stuck, settle, work-order, record, notice and cut-short tests pass here, as does ruff. No new finding.",
+   "by": "ao-shiftlead-review-td-3597",
+   "to": "protected-read",
+   "head": "872a823279f04de058a52a61981acf40ec69bd37",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3597",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:52:08Z",
+    "ended": "2026-12-26T20:57:04Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 451812,
+      "cache_write": 114333,
+      "input": 12,
+      "output": 5315,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1114
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 48,
+      "output": 27830,
+      "cache_read": 3141402,
+      "cache_write": 368601,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.1339
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:57:04Z"
   }
  ],
  "intent": null,
