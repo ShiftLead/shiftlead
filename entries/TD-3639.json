@@ -2,17 +2,17 @@
  "id": "TD-3639",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3639",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3639",
  "pr": 7003,
- "entered_at": "2026-12-26T00:46:15Z",
+ "entered_at": "2026-12-26T00:56:37Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "822d927793dfc481b2b0ff02afb394ea1b6d6549",
+   "head": "dce909b5751f50e30aa15092312a2e5dc0d43813",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:46:15Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at dce909b57. The three blocking findings of the last review are fixed: with the home not answering the section stays and Try again sends the same id; a refused Priority and Refresh keep an open box; Start session on a part with no place names the part and its draft at the create. The entry's own tests pass here (test_entries_review, test_entries_review_browser, test_intake, test_queue, test_ui_entry, test_ui_inbox), as does lint, and the four screenshots match the UI check. Two findings, one blocking, both reproduced in a browser. 1. build-changing: Change answer throws away the person's typed words once the page has been left. \u00a74.5 *After an answer*, which \u00a74.9f says holds here, has Change answer put back \"the box with the words typed\", and an unsent answer is not lost with its page. For data-act=\"intake\", boxOf (static/app.js) returns null, so rec.box is null and AO.answerBack only forgets the record: it opens no box and puts no words back. On the same page this is hidden, because the card's own box node is still there with its text. Seen: Answer\u2026 on *a question to answer*, \"my long answer\", Send, the send failing; reload; the Not sent line is drawn from ao.unsent; Change answer: the line goes, no box opens, the textarea is empty and ao.unsent is {}. Without the reload the box comes back with the words. The ordinary road to it is leaving the page inside the undo wait, the home then refusing the answer, and coming back. By the code Fix it is the same, its words and its picked place and owner. Fix: on Change answer (and Undo) for an intake record, open the card's box (answer for rv=words, fix for rv=fix) and fill it from rec.body (words, place, owner); add a browser test that reloads between the failure and Change answer. 2. minor: a refusal from Approve all stays on a card after it stops being true. `whys` in AO.review is cleared only by done(), and paintWhys paints it on any card with no red line of its own. Seen: Approve all, one part refused with \"nobody to take it just now\", then Fix it with words on that part: the card reads *Being read again* and still, in red, \"Nobody to take it just now\", until the page is left. Fix: drop whys[part] when a later press on that part is sent, or when the reading shows the part changed.",
+   "by": "ao-shiftlead-review-td-3639",
+   "to": "build",
+   "head": "dce909b5751f50e30aa15092312a2e5dc0d43813",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3639",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:46:32Z",
+    "ended": "2026-12-26T00:56:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 836176,
+      "cache_write": 163161,
+      "input": 16,
+      "output": 9060,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6537
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 42,
+      "output": 27703,
+      "cache_read": 2565391,
+      "cache_write": 342081,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.804
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:56:37Z"
   }
  ],
  "intent": null,
