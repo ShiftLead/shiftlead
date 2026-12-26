@@ -2,18 +2,18 @@
  "id": "TD-3646",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3646",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3646",
  "pr": 7017,
- "entered_at": "2026-12-26T03:44:28Z",
+ "entered_at": "2026-12-26T03:48:12Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:ship": 2,
+  "review:ship": 3,
   "protected-read:refused": 2
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c72f40f2c9315406b7e03c288d452e02de0d4c52",
+   "head": "2452660b3eaa90d0c0bfeb86caf560c005400171",
    "stage": "review",
    "outcome": "ship"
   },
@@ -372,6 +372,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T03:44:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 2452660b3. Every Done-when holds: with src put back to main's, 15 of the new and changed tests fail; at the head the eight touched test files pass (278); the brief's own Answers, with their labels separated by ' | ' in Lifts, pass the home's end check in all four forms (the usual list, All of them as default, the audit's own end, and the end at 180 days); both screenshots match the lines that cite them. One minor: tests/test_audit_list.py:1-3, the module docstring still says no test there names the audit or a brief, which the five new waste tests at the foot of the file now do.",
+   "by": "ao-shiftlead-review-td-3646",
+   "to": "protected-read",
+   "head": "2452660b3eaa90d0c0bfeb86caf560c005400171",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3646",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:45:20Z",
+    "ended": "2026-12-26T03:48:12Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 336584,
+      "cache_write": 106306,
+      "input": 10,
+      "output": 4737,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0125
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 34,
+      "output": 14736,
+      "cache_read": 1499150,
+      "cache_write": 220410,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.358
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T03:48:12Z"
   }
  ],
  "intent": null,
