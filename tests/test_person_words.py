@@ -24,7 +24,8 @@ OUTSIDE = re.compile(r"board_edit\.py|\bao board\b|board `(?:decide|act)`|`(?:de
 # what no text a moved repo's session is told names: a way to write a question or a step on the board. A note
 # (`add --kind fyi`) is what its board still keeps
 WRITES = re.compile(
-    r"board_edit\.py (?!add --kind fyi)|\bao board (?:edit|decide)\b|board `(?:decide|act)`|`(?:decide|act)` (?:item|line)"
+    r"board_edit\.py (?!add --kind fyi)|\bao board (?:edit|decide)\b"
+    r"|board `(?:decide|act)`|`(?:decide|act)` (?:item|line)"
     r"|(?:goes|put it) on the board \("
 )
 ROLES = ["grinder", "designer", "manager", "techlead", "hunter", "sweeper", "auditor", "fact-checker", "reviewer"]
@@ -53,7 +54,8 @@ def test_no_brief_or_mechanics_text_names_the_boards_writers_outside_the_table()
 def test_every_passage_is_used_and_every_slot_is_one():
     held = "".join(p.read_text(encoding="utf-8") for p in BRIEFS) + _mechanics()
     assert {name for name, _ in person_words.named(held)} == set(person_words.PASSAGES)
-    assert all(brief_mod.PLACEHOLDER_RE.fullmatch(slot) and slot in repoconfig.LAYOUT_SLOTS for slot in person_words.SLOTS)
+    for slot in person_words.SLOTS:
+        assert brief_mod.PLACEHOLDER_RE.fullmatch(slot) and slot in repoconfig.LAYOUT_SLOTS, slot
 
 
 @pytest.mark.parametrize("text", [*(p.read_text(encoding="utf-8") for p in BRIEFS), _mechanics()])
@@ -112,15 +114,20 @@ def test_the_checkouts_move_is_read_from_its_ledger(tmp_path):
     assert checkout_moved(tmp_path / "gone") is None
 
 
-@pytest.mark.parametrize(
-    ("major", "board", "question", "fyi", "wrap"),
-    [
-        (2, True, "write the line on user_attention.md", "write the line on user_attention.md", "and user_attention.md"),
-        (4, True, "a question on the entry it is about, `ledger.py ask`", "board_edit.py add --kind fyi", "a step on its"),
-        (4, False, "a question on the entry it is about, `ledger.py ask`", "a line in the entry's Log", "a step on its"),
-    ],
-)
-async def test_the_host_agents_words_follow_the_sessions_repo(agent, tmp_path, monkeypatch, major, board, question, fyi, wrap):
+_ASK = "a question on the entry it is about, `ledger.py ask`"
+_OLD = "write the line on user_attention.md"
+# (major, keeps a board, told of a full question inbox, of a full FYI one, in the wrap-up prompt)
+CASES = [
+    (2, True, _OLD, _OLD, "and user_attention.md"),
+    (4, True, _ASK, "board_edit.py add --kind fyi", "a step on its"),
+    (4, False, _ASK, "a line in the entry's Log", "a step on its"),
+]
+
+
+@pytest.mark.parametrize(("major", "board", "question", "fyi", "wrap"), CASES)
+async def test_the_host_agents_words_follow_the_sessions_repo(
+    agent, tmp_path, monkeypatch, major, board, question, fyi, wrap
+):
     await park_ticks(agent)
     async with LocalClient() as person:
         w = await _mk(person, tmp_path)("w", unattended=True)
