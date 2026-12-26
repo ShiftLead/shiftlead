@@ -85,6 +85,36 @@ def test_every_command_a_moved_repo_is_told_parses_with_the_writer():
             pytest.fail(f"the writer refuses: ledger.py {command}")
 
 
+@pytest.mark.parametrize("name", ["waitsperson", "outlive"])
+def test_the_new_entry_commands_a_moved_repo_is_told_file_on_a_moved_ledger(tmp_path, capsys, name):
+    # the parser takes a `new` the writer then refuses for a missing Priority, Fix or Done when
+    (led := _repo(tmp_path, 4) / "docs/ledger").joinpath("README.md").write_text("Ledgerboard: 4\nPeople: paul\n")
+    (words := tmp_path / "words").write_text("Why it is here.\n")
+    (question := tmp_path / "question").write_text(
+        "**Ask:** Keep it?\n\n**Answers:** Keep — a | Drop — b\n\n**Lifts:** Keep\n"
+    )
+    commands = [c for c in COMMAND.findall(person_words.PASSAGES[name]["moved"]) if c.startswith("new ")]
+    assert {flag for c in commands for flag in ("--question", "--last-step") if f"{flag} " in c} == {
+        "--question",
+        "--last-step",
+    }
+    for n, command in enumerate(commands, 1):
+        command = command.replace("TD-n", f"TD-{n}").replace("--question <file>", f"--question {question}")
+        command = re.sub(r"<[^<>]*>", str(words), command.replace("<priority>", "Low"))
+        cmd, *args = shlex.split(command)
+        assert writer.main([cmd, "--ledger", str(led), *args]) == 0, capsys.readouterr()
+
+
+@pytest.mark.parametrize("role", ["grinder", "designer"])
+def test_a_moved_repos_brief_sends_nobody_to_read_an_answer_off_the_board(tmp_path, role):
+    board = re.compile(r"decided (?:board )?lines?|\bon a line\b|close the line")
+    old, moved = (
+        repoconfig.resolve_role(repoconfig.load(_repo(tmp_path / str(n), n)), role, {}).compose(["free-pick"])[0]
+        for n in (2, 4)
+    )
+    assert board.search(old) and not board.search(moved)
+
+
 def test_a_moved_repos_lifted_answer_is_read_from_its_gate_lifted_line():
     moved = person_words.passage("recheck", True)
     assert "`gate lifted: decision (paul)`" in moved and "`answered:" not in moved

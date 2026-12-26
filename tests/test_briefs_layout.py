@@ -229,7 +229,7 @@ def test_a_designs_go_comes_to_no_designer_and_a_no_gate_go_is_carried_to_an_ite
     brief writes the unread fixes into the builds when it raises the end-of-rounds item and leaves the Go to
     the press, and the grinder carries a Go on a line naming no gate to a new `decide` item on the design's
     gate rather than lifting it."""
-    designer = resources.files("shiftlead").joinpath("briefs", "designer.md").read_text(encoding="utf-8")
+    designer, _ = repoconfig.resolve_role(repoconfig.load(tmp_path), "designer").compose()
     for words in (
         "a *Go* comes to no designer",
         "the PR that raises the item writes each fix no review has read into the Fix of the build it concerns",

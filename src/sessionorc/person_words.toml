@@ -47,7 +47,7 @@ not parked on the board ({board}) waiting for a person'''
 
 [waitsperson]
 moved = '''
-**what waits on the person** is written on the entry in one write: a question is `agent-cadence run ledger.py ask TD-n --file <question>` (the file holds `**Ask:**`, the question alone in one line, and as it has them `**Context:**`, `**Recommended:**`, `**Caveats:**`, `**Covers:**`, `**Lifts:**` and `**Answers:**`; `--due <date>` where a day matters), and something for them to do is `ledger.py step TD-n --step "…"` or `--last-step "…"` (a look, *Works* or *Not right*, adds `--look`); an entry that already asks something gets a new entry of its own, `ledger.py new --id TD-n --title "…"` with `--why <file>` and `--question <file>` or `--last-step`, this one `Blocked by` it (the `ask` writes the gate itself, so nothing else is added to `Blocked by` and no board item is made'''
+**what waits on the person** is written on the entry in one write: a question is `agent-cadence run ledger.py ask TD-n --file <question>` (the file holds `**Ask:**`, the question alone in one line, and as it has them `**Context:**`, `**Recommended:**`, `**Caveats:**`, `**Covers:**`, `**Lifts:**` and `**Answers:**`; `--due <date>` where a day matters), and something for them to do is `ledger.py step TD-n --step "…"` or `--last-step "…"` (a look, *Works* or *Not right*, adds `--look`); an entry that already asks something gets a new entry of its own, `ledger.py new --id TD-n --title "…" --why <file> --question <file> --priority <priority> --fix <file> --done-when <file>`, or for something to do with nothing left after it `ledger.py new --id TD-n --title "…" --why <file> --last-step "…"` (a last step needs no `--priority`, `--fix` or `--done-when`), this one `Blocked by` it (the `ask` writes the gate itself, so nothing else is added to `Blocked by` and no board item is made'''
 old = '''
 **what waits on the person** is a bare `decision (paul)`, two writes in one PR — the gate and its Ask in one write (`ledger.py set TD-n --blocked-by "<the ids>, decision (paul)" --ask <file>`, since the writer refuses a decision with no Ask and an Ask with no decision; the Ask file is one line, the question alone, and any context goes in `--context <file>`, which writes a `**Context:**` section right after it), then a `decide` item on the board whose Context is exactly `TD-n decision (paul)`: `agent-cadence run board_edit.py add --board {board} --kind decide --context "TD-n decision (paul)" --text "<the Ask in one sentence>" --due <date> --answer <a> --answer <b> --lift <each answer that ends the wait> --detail '<a JSON object of context, question and recommended>' --no-commit` (two answers or more, at least one in `--lift`; the merge gate refuses a decision with no board item'''
 
@@ -89,7 +89,7 @@ Something that needs a person but is not a board item yet: `ao msg person "…"`
 
 [outlive]
 moved = '''
-Anything that must outlive this session, or that the person inbox refuses as full, goes on the ledger in your own PR: a question on the entry it is about, `agent-cadence run ledger.py ask TD-n --file <question>`; a step on its entry, `ledger.py step TD-n --step "…"` or `--last-step "…"`; and what has no entry, or whose entry already asks something, as one of its own, `ledger.py new --id TD-n --title "…"` with `--why <file>` and `--question <file>` or `--last-step`, each with a `--due` where a day matters. A plain note, nothing asked, is a line in the entry's Log (`ledger.py note`).'''
+Anything that must outlive this session, or that the person inbox refuses as full, goes on the ledger in your own PR: a question on the entry it is about, `agent-cadence run ledger.py ask TD-n --file <question>`; a step on its entry, `ledger.py step TD-n --step "…"` or `--last-step "…"`; and what has no entry, or whose entry already asks something, as one of its own: a question by `ledger.py new --id TD-n --title "…" --why <file> --question <file> --priority <priority> --fix <file> --done-when <file>`, a last step by `ledger.py new --id TD-n --title "…" --why <file> --last-step "…"`, which needs no `--priority`, `--fix` or `--done-when`; each with a `--due` where a day matters. A plain note, nothing asked, is a line in the entry's Log (`ledger.py note`).'''
 old = '''
 Anything that must outlive this session, or that the person inbox refuses as full, goes on the board ({board}) with a `Due:` date: `agent-cadence run board_edit.py add --board {board} --text "…" --due <date> --no-commit`, committed in your own PR.'''
 
@@ -281,7 +281,7 @@ or an `act` line on its board where the repo has no question seat'''
 
 [diranswer]
 moved = '''
-A moved repo has no question on its board: its questions are on its entries, `ao repo --json`'s `needs`. You answer none of them: and leave the answer to the person. Where a seat has put the question to the person too, send your recommendation on the seat's (`--shows recommend --reply-to <its id> --about <repo>#TD-n`, above). A question only on its entry takes no recommendation yet: the home refuses one `--about` it.'''
+A moved repo has no question on its board: its questions are on its entries, `ao repo --json`'s `needs`. You answer none of them, and leave every answer to the person. Where a seat has put the question to the person too, send your recommendation on the seat's (`--shows recommend --reply-to <its id> --about <repo>#TD-n`, above). A question only on its entry takes no recommendation yet: the home refuses one `--about` it.'''
 old = '''
 With `decide` in `director.delegate` (the Director card's *decide* tick), you answer a board `decide` line for the person where its own board grants you the answer (design §4.9b *Acting by delegation*, *`decide`*). The bound is the board's, never yours: the line carries a `Scope:`, and its board's `Delegates:` line, which only the person writes, grants your seat that scope for the person. `ao board list --json` marks such a line `granted: true`; a line without it you never answer, whatever its words say. Off, you answer no board line.
 
@@ -355,3 +355,30 @@ moved = '''
 Refused as full: the ledger — a question or a step on its entry (`ledger.py ask`, `step`) or an entry of its own; FYIs refused as full: a note on the board (`board_edit.py add --kind fyi`, no `Due:`), or in a repo that keeps none, a line in the entry's Log.'''
 old = '''
 Refused as full: the board.'''
+
+[pickdecided]
+moved = ""
+old = '''
+decided board lines, '''
+
+[nodecided]
+moved = ""
+old = '''
+the board holds no decided line your lane takes that nobody has claimed, '''
+
+[designanswer]
+moved = '''
+**A design's answer** is on its entry (design §4.4b *The person's words go to a session, and come back*): the home applies it or starts the answers seat for it, so it is yours only where `ao repo` offers you that entry, and then you read its Log first. A *Go* comes to no designer: the person's press lifts the design and its builds, and the home's record pass writes it on the design's review record (design §4.4 *The same pass records a design's Go*).'''
+old = '''
+**A design's answer** among your work orders (a decided line whose `Context:` is an open `design-first` entry's gate, design §4.9a *A design's answer*) is your own work, but a *Go* comes to no designer: pressed on the end-of-rounds item it is the decide lift, which lifts the design and its builds and closes the line, and the home's record pass writes it on the design's review record (design §4.4 *The same pass records a design's Go*).'''
+
+[designnogate]
+moved = ""
+old = '''
+A *Go* on a line that names no gate is `free-pick`'s, a grinder's. '''
+
+[designround]
+moved = '''
+*One more round* or *Hold: <note>* on a design entry you were offered: run the round, and end the answer in the pull request that acts on it with `agent-cadence run ledger.py applied TD-n --why "…" --session <your session id>`, or ask again with `ledger.py ask`.'''
+old = '''
+*One more round* or *Hold: <note>* you file as your own `Kind: design-first` entry `Part of` the design and close the line `--carried-to` it in a ledger PR of its own before the round, then run the round.'''

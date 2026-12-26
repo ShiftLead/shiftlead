@@ -3305,7 +3305,7 @@ def test_the_grinder_preset_takes_a_decided_board_line_first_with_its_four_outco
 def test_designer_template_takes_a_designs_answer():
     """TD-1705 step 5 (design §4.9a *A design's answer*): the shipped designer brief names a design's answer
     among its work orders as its own: Go in one PR, a round or a Hold filed and carried before the round."""
-    text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/designer.md").read_text()
+    text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/designer.md")
     assert "**A design's answer** among your work orders" in text
     assert "close the line `--carried-to` it in a ledger PR of its own before the round" in text
 
