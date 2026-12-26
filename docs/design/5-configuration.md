@@ -344,7 +344,9 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   **`flows:`** is checked with the flow it sets, not as this file loads: a wrong one is a problem of that flow, whose team
   keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
   TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
-  audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644).
+  audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644). A block there that writes
+  `name:` adds an audit of the repo's own, its `brief:` a path in the repo (*designed, not built*, TD-4124; §4.9c *A repo adds an
+  audit of its own to a built-in flow*).
 
   **`about:`** (TD-3634) is a string, read as one line and cut at 300 characters; any other value is refused by name. Unset or empty, the README's first
   paragraph stands in (§4.9f *The accounts*). A live copy older than TD-3634 does not know the key and refuses the whole
