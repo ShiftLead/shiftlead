@@ -1018,7 +1018,7 @@ def normalize_ref(ref: str) -> str:
     if not r:
         raise ValueError("a report entry needs a reference (a TD id, a PR number, a board line)")
     if re.fullmatch(entryid.ANY_ID, r, re.I):
-        return entryid.norm_any(r)
+        return entryid.norm(r)
     if m := re.fullmatch(r"#?(\d{1,6})", r):
         return f"#{m[1]}"
     return r
@@ -2080,7 +2080,7 @@ class Session:
         """The tick's derived `entry`, where it is refused over a declared claim on its reference,
         leaves its PR beside the claim as `review_pr` (§4.8, TD-150). True when that changed. Only
         the tick calls it: an RPC's refused entry is refused, and says so (`refused`)."""
-        old = next((e for e in self.progress if e.ref == entry.ref), None)
+        old = next((e for e in self.progress if entryid.same(e.ref, entry.ref)), None)
         return old is not None and _note_review(old, entry)
 
     def report_finding(self, entry: FindingEntry) -> bool:
@@ -2115,7 +2115,7 @@ class Session:
 
 def _upsert(entries: list[Any], entry: Any) -> bool:
     for i, old in enumerate(entries):
-        if old.ref != entry.ref:
+        if not entryid.same(old.ref, entry.ref):  # one record, one repo: an entry is its number
             continue
         if old.source == "declared" and entry.source != "declared":
             return False

@@ -38,7 +38,6 @@ from shiftlead.stage_end import CLOSED_UNMERGED, NOT_RECORDED, PR_JOB_ALONE, Pul
 from shiftlead.stagerecord import StageStore
 
 log = logging.getLogger(__name__)
-TID = re.compile(rf"\b{entryid.ID_FROM_1}\b")
 DONE = "done"  # where `findings-filed` and `nothing-found` take the run (§4.9c: both finish it, as `done`)
 PERSON = "person"  # where `other` takes it: the person's notice
 
@@ -58,7 +57,8 @@ def split_ref(ref: str) -> tuple[str, str] | None:
 
 def named(reason: str) -> list[str]:
     """The entries a `findings-filed` reason names, in order, each once."""
-    return list(dict.fromkeys(TID.findall(reason or "")))
+    found = re.findall(rf"\b{entryid.bare(entryid.all_prefixes())}\b", reason or "")
+    return list(dict.fromkeys(t for t in found if not t.partition("-")[2].startswith("0")))
 
 
 def _bare(address: str) -> str:

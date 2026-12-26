@@ -2207,7 +2207,7 @@ def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
     elif e.get("lift"):
         named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
     elif e.get("sweep"):
-        named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1])))
+        named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1]), _s(e.get("repo"))))
     else:
         named += [str(x) for x in e.get("failing") or ()]
     return [x for x in named if x]

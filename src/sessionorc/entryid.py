@@ -6,37 +6,39 @@ branch and session names and of file names. The page's script has one reader of 
 
 The forms ledgerboard already has are its own, called or bound here rather than copied.
 
-Every reader takes the prefix `TD` alone today. Where two readers differ on purpose in their edges, the edge is a
-name of its own below, with its reason.
+An id is `<PREFIX>-<n>`. Where only an id can stand (a heading, a file name, a `lift/` branch) it is read by that
+shape, whatever its prefix; prose, a branch and a session's name are read for `TD` and the prefixes the caller
+names, its repo's. Where two readers differ on purpose in their edges, the edge is a name of its own below, with its
+reason.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from functools import cache
 from typing import Any
 
 from sessionorc import ledgerboard as lb
 
-PREFIX = "TD"
+PREFIX = lb.TD_PREFIX  # every ledger reads it
 PREFIXES = (PREFIX,)  # the prefixes prose is read for, where its caller names none
+SHAPE = lb.PREFIX_SHAPE  # a prefix: two to six capital letters
 
 # -- the shape, as fragments for a reader's larger pattern -------------------------------------------------------
 
-ID = rf"{PREFIX}-\d+"
-ID_N = rf"{PREFIX}-(\d+)"  # the same, its digits captured
+ID = lb.ID_SHAPE  # by its shape, whatever its prefix
 # ASCII digits alone: what `stage_fetch` names a session by and hands to git, as ledgerboard's own part ids are read
-ID_ASCII = rf"{PREFIX}-[0-9]+"
+ID_ASCII = rf"{SHAPE}-[0-9]+"
 # no leading zero: the files and findings a run has just filed, each spelled as its take gave it
-ID_FROM_1 = rf"{PREFIX}-[1-9]\d*"
-ANY_ID = r"[a-z]{2,6}-\d{1,4}"  # any prefix, to four digits: a report's reference or a mail's `about` (§4.8)
+ID_FROM_1 = rf"{SHAPE}-[1-9]\d*"
+ANY_ID = r"[a-z]{2,6}-\d+"  # typed in any case: a report's reference or a mail's `about` (§4.8)
 
 ID_RE = lb.ID_ITEM_RE  # a whole local id, its digits captured (`fullmatch`, as every caller reads it)
 HEADING_ID_RE = re.compile(rf"^## ({ID}):", re.M)  # each entry heading of a ledger's text, its id captured
 
 # a lift's gate names (§4.9b *A live check waits on a gate for its build to be live*), a live check's reserved
-LIVE_GATE = rf"live(?:-\d+|-{PREFIX.lower()}\d+)?"
+LIVE_GATE = r"live(?:-\d+|-[a-z]{2,6}\d+)?"
 
 # `TD-n` or `<repo>#TD-n` as a whole reference typed in any case (a claim's, a lifting ask's `about`)
 REF_RE = re.compile(rf"(?:(?P<repo>[^#\s]+)#)?(?P<id>{ID})", re.IGNORECASE)
@@ -53,54 +55,110 @@ def linked_id(prefixes: Sequence[str] = PREFIXES) -> str:
 # -- the spelling and the compare --------------------------------------------------------------------------------
 
 
+def is_id(ref: str) -> bool:
+    """Whether `ref` is an entry's id and nothing else, typed in any case: the test that tells an entry from a job's
+    or an audit's key."""
+    return re.fullmatch(ID, ref, re.IGNORECASE) is not None
+
+
+def prefix_of(tid: str) -> str:
+    """The prefix of an id already known to be one, in capitals."""
+    return tid.partition("-")[0].upper()
+
+
 def number(tid: str) -> int:
     """The number of an id already known to be one."""
     return lb._num(tid)
 
 
-def written(digits: str | int) -> str:
+def written(digits: str | int, prefix: str = PREFIX) -> str:
     """The id of `digits` as they are written: what a heading, a file name, a branch or a title spells."""
-    return f"{PREFIX}-{digits}"
+    return f"{prefix.upper()}-{digits}"
 
 
-def spell(n: str | int) -> str:
+def spell(n: str | int, prefix: str = PREFIX) -> str:
     """The id of number `n` at the ledger's width: `TD-042`."""
-    return written(f"{int(n):03d}")
+    return written(f"{int(n):03d}", prefix)
 
 
 def norm(tid: str) -> str:
-    """An id by its number, as the script compares them: `TD-42` and `TD-042` are one entry."""
-    return spell(number(tid))
+    """An id at the ledger's width, its own prefix kept: `TD-42` is `TD-042`, `sl-4` is `SL-004`. Which prefix an
+    entry of a repo has is its ledger's to say (`spelled`)."""
+    return spell(number(tid), prefix_of(tid))
 
 
-def norm_any(ref: str) -> str:
-    """A reference of `ANY_ID`'s shape as it is compared: its prefix in capitals, its number at the ledger's width."""
-    prefix, _, digits = ref.partition("-")
-    return f"{prefix.upper()}-{int(digits):03d}"
+def spelled(tid: str, held: Iterable[str]) -> str:
+    """`tid` as `held` spells the id of its number: two ids of one repo are compared by number, never as text, so
+    `TD-4` is the `SL-004` that `held` holds. `tid` at the ledger's width where `held` has no such number."""
+    n = number(tid)
+    return next((norm(h) for h in held if is_id(h) and number(h) == n), norm(tid))
 
 
 def short(tid: str) -> str:
     """An id with no padding: `TD-42`."""
-    return written(number(tid))
-
-
-def has_prefix(ref: str) -> bool:
-    """Whether `ref` is written as an entry's id, by its opening alone: the test that tells an entry from a job's
-    or an audit's key, none of which opens so."""
-    return ref.startswith(written(""))
+    return written(number(tid), prefix_of(tid))
 
 
 def same(a: Any, b: Any) -> bool:
-    """Two ids one entry, by number where both are ids in any case (`TD-9` and `td-009`), else as written."""
+    """Two ids of one repo one entry, by number where both are ids in any case (`TD-9` and `td-009`, `TD-4` and
+    `SL-004`), else as written."""
     a, b = str(a or ""), str(b or "")
-    if re.fullmatch(ID, a, re.I) and re.fullmatch(ID, b, re.I):
+    if is_id(a) and is_id(b):
         return number(a) == number(b)
     return a == b
 
 
-def upper(text: str) -> str:
+def _alt(prefixes: Sequence[str]) -> str:
+    """A pattern of any of `prefixes`, `TD` among them, the longest first."""
+    names = {PREFIX, *(p.upper() for p in prefixes)}
+    return "|".join(sorted((re.escape(p) for p in names), key=lambda p: (-len(p), p)))
+
+
+def bare(prefixes: Sequence[str] = PREFIXES) -> str:
+    """A fragment: a bare id with one of `prefixes` or `TD`, for a reader's larger pattern."""
+    return rf"(?:{_alt(prefixes)})-\d+"
+
+
+def upper(text: str, prefixes: Sequence[str] = PREFIXES) -> str:
     """`text` with each id's prefix in capitals, whatever case it was typed in: what a typed box is read as."""
-    return re.sub(rf"(?i)\b{PREFIX}-(?=\d)", written(""), text)
+    return re.sub(rf"(?i)\b(?:{_alt(prefixes)})-(?=\d)", lambda m: m.group(0).upper(), text)
+
+
+# -- each repo's prefixes -----------------------------------------------------------------------------------------
+
+_REPO_PREFIXES: dict[str, tuple[str, ...]] = {}  # by repo name, from the last repo facts this process read
+_REPO_IDS: dict[str, tuple[str, ...]] = {}  # the ids such a repo's ledger holds, open and archived
+
+
+def learn(repos: Mapping[Any, Any]) -> None:
+    """Keep each repo's prefixes from the `repos` readings (`{root: reading}`), for the readers of prose that know a
+    text's repo by name (`prefixes_of`). Called wherever a process takes new repo facts."""
+    for root, reading in repos.items():
+        if not isinstance(reading, Mapping):
+            continue
+        name = str(reading.get("name") or "") or str(root).rstrip("/").rpartition("/")[2]
+        led = reading.get("ledger") or {}
+        got = tuple(led.get("prefixes") or ())
+        if len(got) > 1:
+            _REPO_PREFIXES[name], _REPO_IDS[name] = got, tuple(led.get("ids") or ())
+        elif got:  # read, with no name of its own; a reading that could not be made keeps what was known
+            _REPO_PREFIXES.pop(name, None)
+            _REPO_IDS.pop(name, None)
+
+
+def prefixes_of(repo: str | None) -> tuple[str, ...]:
+    """The prefixes prose of `repo` is read for: its own and `TD`; `TD` alone for no repo or one not known."""
+    return _REPO_PREFIXES.get(str(repo or "").rpartition("/")[2], PREFIXES)
+
+
+def held_of(repo: str | None) -> tuple[str, ...]:
+    """The ids the ledger of a repo with a name of its own holds: what a branch of its prefix is looked up in."""
+    return _REPO_IDS.get(str(repo or "").rpartition("/")[2], ())
+
+
+def all_prefixes() -> tuple[str, ...]:
+    """`TD` and every known repo's prefixes: what the feedback scrub covers."""
+    return tuple(sorted({PREFIX, *(p for names in _REPO_PREFIXES.values() for p in names)}))
 
 
 # -- prose -------------------------------------------------------------------------------------------------------
@@ -108,10 +166,12 @@ def upper(text: str) -> str:
 
 @cache
 def prose_re(prefixes: tuple[str, ...] = PREFIXES) -> re.Pattern[str]:
-    """An entry named in ordinary text, in capitals: `TD-n`, or `<repo>#TD-n`, the `<repo>` a checkout's name or
-    its origin's path (`owner/name`, deeper for a nested group; TD-1371). Groups: `repo`, `prefix`, `n`."""
-    alt = "|".join(re.escape(p) for p in prefixes)
-    return re.compile(rf"(?<![\w-])(?:(?P<repo>[\w.-]+(?:/[\w.-]+)*)#)?(?P<prefix>{alt})-(?P<n>\d+)\b")
+    """An entry named in ordinary text, in capitals: `TD-n` or one of `prefixes`, the text's repo's; or `<repo>#` and
+    an id of any prefix, the `#` and the repo saying what it is, the `<repo>` a checkout's name or its origin's path
+    (`owner/name`, deeper for a nested group; TD-1371). Groups: `repo`, `prefix`, `n`."""
+    return re.compile(
+        rf"(?<![\w-])(?:(?P<repo>[\w.-]+(?:/[\w.-]+)*)#|(?=(?:{_alt(prefixes)})-\d))(?P<prefix>{SHAPE})-(?P<n>\d+)\b"
+    )
 
 
 def read(text: str, prefixes: Sequence[str] = PREFIXES) -> tuple[str, ...]:
@@ -123,7 +183,7 @@ def read(text: str, prefixes: Sequence[str] = PREFIXES) -> tuple[str, ...]:
         if repo and m.start("repo") and text[m.start("repo") - 1] == "/":
             repo = repo.rpartition("/")[2]  # a link's path (`/repo/<name>#TD-n`, a URL): its last part, as before
         repo = repo.lower() if "/" in repo else repo
-        tid = f"{m['prefix']}-{int(m['n']):03d}"
+        tid = spell(m["n"], m["prefix"])
         ref = f"{repo}#{tid}" if repo else tid
         if ref not in seen:
             seen.append(ref)
@@ -133,29 +193,73 @@ def read(text: str, prefixes: Sequence[str] = PREFIXES) -> tuple[str, ...]:
 # -- branch and session names ------------------------------------------------------------------------------------
 
 _LOW = PREFIX.lower()
-# a work branch named for its entry from its start (cadence §4: `tdNNN-<slug>`), and no other shape: anything
-# looser would turn `release-2` and `ui-3-fix` into ledger references
-BRANCH_RE = re.compile(rf"^{_LOW}-?(\d{{1,4}})(?:[-_].*)?$", re.IGNORECASE)
-# an id as a whole token anywhere in a branch name, for a pull request found by the entry it works on (TD-2051)
-TOKEN_RE = re.compile(rf"(?<![a-z0-9]){_LOW}-?(\d+)(?![a-z0-9])", re.IGNORECASE)
-# the person's own session started beside another holder: `with-td-<n>`, else `with-td-<n>-<k>` for the second to the
-# ninth, tested on the lower-cased name (§4.5 screen 12 *Beside another holder*, TD-1984)
-BESIDE_RE = re.compile(rf"^with-{_LOW}-(\d+)(?:-[2-9])?$")
-FIND_RE = re.compile(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?{_LOW}-\d+")  # a find word that is an id, lower-cased
-NAME_RE = re.compile(rf"{_LOW}-(\d+)")  # a session named `td-<n>`, lower-cased and whole
+
+
+@cache
+def _names(prefixes: tuple[str, ...]) -> str:
+    """An id's opening in a branch's or a session's name, in either case: `td` with its hyphen or without, any other
+    prefix with it. Its group is the prefix."""
+    others = [p for p in _alt(prefixes).split("|") if p != PREFIX]
+    return rf"({_LOW}(?=-?\d){''.join(rf'|{p.lower()}(?=-)' for p in others)})-?"
+
+
+# A branch of a prefix other than `TD` counts only where the repo's ledger, or the branch's own tree, holds an entry so
+# spelled: the reader says what the name writes, and its caller looks it up (`fix-me-2` is `ME-2` only if there is one).
+
+
+def branch_id(branch: str, prefixes: Sequence[str] = PREFIXES) -> str:
+    """The id a work branch is named for from its start (cadence §4: `tdNNN-<slug>`), as written, or "": no other
+    shape, since anything looser would turn `release-2` and `ui-3-fix` into ledger references."""
+    m = re.match(rf"^{_names(tuple(prefixes))}(\d{{1,4}})(?:[-_].*)?$", branch, re.IGNORECASE)
+    return written(m[2], m[1]) if m else ""
+
+
+def branch_ids(branch: str, prefixes: Sequence[str] = PREFIXES) -> tuple[str, ...]:
+    """Each id that is a whole token anywhere in a branch name, as written, for a pull request found by the entry it
+    works on (TD-2051)."""
+    found = re.finditer(rf"(?<![a-z0-9]){_names(tuple(prefixes))}(\d+)(?![a-z0-9])", branch, re.IGNORECASE)
+    return tuple(written(m[2], m[1]) for m in found)
+
+
+def held_as(tid: str, held: Iterable[str]) -> str:
+    """The entry a branch names by `tid`, as `held` (its repo's ledger's ids, or the branch's own tree's) spells it,
+    or "": a prefix other than `TD` counts only where an entry so spelled is held; `TD` finds an entry of any."""
+    if not tid:
+        return ""
+    if prefix_of(tid) == PREFIX:
+        return spelled(tid, held)
+    return norm(tid) if any(norm(h) == norm(tid) for h in held if is_id(h)) else ""
+
+
+def beside_id(name: str, prefixes: Sequence[str] = PREFIXES) -> str:
+    """The entry of the person's own session started beside another holder: `with-td-<n>`, else `with-td-<n>-<k>` for
+    the second to the ninth, tested on the lower-cased name (§4.5 screen 12 *Beside another holder*, TD-1984)."""
+    alt = _alt(prefixes).lower()
+    m = re.fullmatch(rf"with-({alt})-(\d+)(?:-[2-9])?", name)
+    return written(m[2], m[1]) if m else ""
+
+
+def named_id(name: str, prefixes: Sequence[str] = PREFIXES) -> str:
+    """The entry of a session named `td-<n>`, lower-cased and whole, or ""."""
+    m = re.fullmatch(rf"({_alt(prefixes).lower()})-(\d+)", name)
+    return written(m[2], m[1]) if m else ""
+
+
+FIND_RE = re.compile(r"(?:[\w.-]+(?:/[\w.-]+)*#)?[a-z]{2,6}-\d+")  # a find word that is an id, lower-cased
+_PADDED = re.compile(r"(?<![a-z])([a-z]{2,6}-)0+(?=\d)")
 
 
 def unpad(text: str) -> str:
     """A find word or ref, lower-cased, its id's number without padding, so `td-062` and `td-62` are one (§4.5 screen 6
     *Find*)."""
-    if f"{_LOW}-0" not in text:  # nothing to strip: the Queue's find asks this of every token and ref
+    if "-0" not in text:  # nothing to strip: the Queue's find asks this of every token and ref
         return text
-    return re.sub(rf"{_LOW}-0*(?=\d)", f"{_LOW}-", text)
+    return _PADDED.sub(r"\1", text)
 
 
 def find_source(word: str) -> str:
     """`word`, a lower-cased find word, as a pattern of itself in a text: an id's number at any padding."""
-    return re.sub(rf"({_LOW}\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
+    return re.sub(r"([a-z]{2,6}\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
 
 
 def name_forms(tid: str) -> tuple[str, str]:

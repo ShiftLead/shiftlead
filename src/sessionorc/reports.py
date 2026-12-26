@@ -14,7 +14,7 @@ import json
 import os
 import re
 import subprocess
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -30,17 +30,17 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 # A work branch is named for its ledger reference (cadence §4: `tdNNN-<slug>`). Only that one shape
 # is read: anything looser would turn `release-2` and `ui-3-fix` into ledger references.
-BRANCH_RE = entryid.BRANCH_RE
 # a record with no `ledger` (one made before the client carried it): `derive` reads it through `layout_at`,
 # so a v2 checkout's `docs/ledger` is found beside it (§4.4 *Either layout*)
 LEDGER_DEFAULT = ledger.DEFAULT
 DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master")
 
 
-def branch_ref(branch: str | None) -> str | None:
-    """`td028-report-channels` → `TD-028`; anything else → None."""
-    m = BRANCH_RE.match((branch or "").strip())
-    return normalize_ref(entryid.written(m[1])) if m else None
+def branch_ref(branch: str | None, prefixes: Sequence[str] = entryid.PREFIXES, held: Iterable[str] = ()) -> str | None:
+    """`td028-report-channels` → `TD-028`; anything else → None. `prefixes` are the repo's and `held` its ledger's
+    ids: a branch of another prefix than `TD` names an entry only where one so spelled is held."""
+    tid = entryid.branch_id((branch or "").strip(), prefixes)
+    return entryid.held_as(tid, held) or None
 
 
 def holds_directory(sessions: Iterable[Session]) -> set[str]:
@@ -74,6 +74,7 @@ def derive(
     ledger: str = LEDGER_DEFAULT,
     left: list[tuple[str, str | None]] | None = None,
     reviews: list[tuple[str, int]] | None = None,
+    repo: str | None = None,
 ) -> tuple[list[ProgressEntry], list[FindingEntry], list[str]]:
     """Everything this session's repo can say about it, all entries `derived` (design §4.8):
 
@@ -108,7 +109,7 @@ def derive(
     merged: dict[int, str] = {}  # PR number → the reference it carries
 
     retire: list[str] = []
-    if ref := branch_ref(branch):
+    if ref := branch_ref(branch, entryid.prefixes_of(repo), entryid.held_of(repo)):
         pr = by_head.get(branch)
         number = pr.get("number") if pr else None
         done = bool(pr) and _merged(pr)

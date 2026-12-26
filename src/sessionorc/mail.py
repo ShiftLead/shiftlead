@@ -757,7 +757,7 @@ def work_settles(
         return None
     ref = about.upper()
     ledger = reading.get("ledger") or {}
-    if any(str(x.get("id") or "").upper() == ref for x in ledger.get("entries") or () if isinstance(x, Mapping)):
+    if any(entryid.same(x.get("id"), ref) for x in ledger.get("entries") or () if isinstance(x, Mapping)):
         return None  # open again (reopened), whatever its history says
     asked = must(at)
     closes = [

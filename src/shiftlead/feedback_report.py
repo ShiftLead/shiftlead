@@ -230,7 +230,11 @@ _ID_RE = re.compile(
 _SECRET_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Za-z0-9_-]{32,}")
 _REPO_REF_RE = re.compile(rf"(?<![\w.-])([A-Za-z0-9_.-]+)#{entryid.ID}(?!\d)", re.IGNORECASE)
 _KEPT_NUMBER_RE = re.compile(r"(?<![\w.-])(?:" + "|".join(AREAS) + r")#\d+(?!\d)", re.IGNORECASE)  # not bare
-_BARE_REF_RE = re.compile(rf"(?:(?<![\w-]){entryid.ID}|#\d+)(?!\d)", re.IGNORECASE)
+
+
+def _bare_ref_re() -> re.Pattern[str]:
+    """A bare entry id of any repo the home reads (§4.4 *An entry's id carries its repo's short name*), or `#n`."""
+    return re.compile(rf"(?:(?<![\w-]){entryid.bare(entryid.all_prefixes())}|#\d+)(?!\d)", re.IGNORECASE)
 
 
 def _urls(t: _Text) -> None:
@@ -251,7 +255,7 @@ def _patterns(t: _Text, keep_ids: Iterable[str]) -> None:
     t.sub(_SECRET_RE, lambda m: "<secret>")
     t.sub(_REPO_REF_RE, lambda m: m.group(0) if m.group(1).casefold() in AREAS else "<ref>")
     t.sub(_KEPT_NUMBER_RE, lambda m: m.group(0))
-    t.sub(_BARE_REF_RE, lambda m: m.group(0) if m.group(0).upper() in keep else "<ref>")
+    t.sub(_bare_ref_re(), lambda m: m.group(0) if m.group(0).upper() in keep else "<ref>")
 
 
 @dataclass(frozen=True)
@@ -452,6 +456,8 @@ def gather_names(names: Sequence[str], ao: AoRun = run_ao, *, env: dict[str, str
     status = ao(["status"])
     org = ao(["org"])
     repos = ao(["repo", "--all"])
+    if isinstance(repos, list):
+        entryid.learn({str(r.get("root") or r.get("name")): r for r in repos if isinstance(r, dict)})
     pairs = name_pairs(status, org, repos, names, hostname=socket.gethostname(), user=user_names(env))
     return Names.of(pairs)
 

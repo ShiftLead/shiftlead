@@ -35,12 +35,14 @@ from sessionorc import (
     director_work,
     diskbook,
     endedbook,
+    entryid,
     gitinfo,
     homesweep,
     hosts,
     installread,
     intake,
     keptwork,
+    ledgerboard,
     link,
     logins,
     mail,
@@ -6445,6 +6447,11 @@ class TickMixin:
                 self._archived.pop(r, None)
                 self._ledger_branch.pop(r, None)
             self._repos.update(changed)
+            entryid.learn(changed)
+            for (
+                r
+            ) in changed:  # in the pass that first reads a number's entry (§4.4 *A number the ledger does not hold*)
+                self._respell_claims(r)
             if changed or gone:
                 self.repos_store.save(self._repos)
                 await self._queue_before_repos()
@@ -7193,11 +7200,12 @@ class TickMixin:
             try:
                 reader = ledger_mod.LiveReader(root, (live or {}).get(Path(root).name))
                 led = ledgers is None or root in ledgers or "ledger" not in old
-                out[root], arch, fetched = TickMixin._read_repo(
-                    root, old, root in full, now, by_remote, resolve, reader, ledger=led, boards=boards,
-                    held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
-                    branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
-                )  # fmt: skip
+                with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):  # a board's prose (§4.4)
+                    out[root], arch, fetched = TickMixin._read_repo(
+                        root, old, root in full, now, by_remote, resolve, reader, ledger=led, boards=boards,
+                        held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
+                        branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
+                    )  # fmt: skip
                 if side is not None:
                     if arch is not None:
                         side.setdefault("archived", {})[root] = arch
@@ -8766,7 +8774,7 @@ class TickMixin:
                 # the ledger path the client read from the repo's config at create (design §5
                 # `ledger:`), else the default — the record's own, never a re-read of `.shiftlead.yml`
                 asyncio.to_thread(
-                    reports.derive, s.dir, branch, pend, s.ledger or reports.LEDGER_DEFAULT, left, reviews
+                    reports.derive, s.dir, branch, pend, s.ledger or reports.LEDGER_DEFAULT, left, reviews, s.repo
                 )
                 for s, branch, pend, left, reviews in due
             ),

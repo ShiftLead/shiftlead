@@ -44,7 +44,7 @@ from typing import Any
 
 import yaml
 
-from sessionorc import adapters, builtinstore, logins, mail, naming, paths, teamstore, yamltext
+from sessionorc import adapters, builtinstore, entryid, logins, mail, naming, paths, teamstore, yamltext
 from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE, sets_no_precheck
 from sessionorc.models import Session, is_live
 from shiftlead.profiles import Profile
@@ -1231,7 +1231,7 @@ def in_flight(
             elif work.state == "unread":
                 flight.unknown.append((tid, work.why))
         for r in rows:
-            ids = stage_work.branch_ids(r.get("branch"))
+            ids = stage_work.branch_ids(r.get("branch"), entryid.prefixes_of(repo), entryid.held_of(repo))
             if len(ids) > 1 and stage_work.may_be_work(r):
                 flight.nobodys.append((str(r["branch"]), f"#{r.get('number')} holds {', '.join(sorted(ids))}"))
         pushed = branches_of(root) if root is not None and Path(root).is_dir() else None
@@ -1241,7 +1241,7 @@ def in_flight(
         known = {str(e.get("id")) for e in entries if e.get("id")}
         with_pr = {str(r.get("branch")) for r in rows if not r.get("fork")}
         for b in sorted(pushed - with_pr):
-            ids = stage_work.branch_ids(b) & known
+            ids = stage_work.branch_ids(b, entryid.prefixes_of(repo), entryid.held_of(repo)) & known
             if ids:
                 flight.nobodys.append((b, f"holds {', '.join(sorted(ids))} and has no open pull request"))
     return out

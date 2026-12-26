@@ -5218,7 +5218,7 @@ def _carried_reason(action: str, value: str, why: str) -> str:
                 else f"{rel} cannot be read, so --carried-to cannot be checked"
             )
         known = ledger_mod.ids_in(led) | ledger_mod.ids_in(arch)
-        if missing := [t for t in local if len(t) > 12 or ledger_mod._norm(t) not in known]:
+        if missing := [t for t in local if len(t) > 12 or entryid.spelled(t, known) not in known]:
             raise board_mod.Refused(
                 f"--carried-to names {_and_list(missing)}, which {at} holds neither open nor archived — "
                 "file its entry first, then close the line"
@@ -5556,12 +5556,11 @@ def _qid(item: str, repo: str) -> str:
     """`TD-12` → `<repo>#TD-012`, `<repo>#TD-12` → itself with the id written as the ledger writes it."""
     raw = str(item).strip()
     r, _, tid = raw.rpartition("#")
-    m = re.fullmatch(entryid.ID_N, tid, re.I)
-    if not m:
+    if not entryid.is_id(tid):
         raise AgentError(f"{raw!r} is not an entry id: TD-NNN, or <repo>#TD-NNN")
     if not (r or repo):
         raise AgentError(f"{raw} names no repo, and this directory is not in a registered one: <repo>#{tid}, or --repo")
-    return f"{r or repo}#{entryid.spell(m.group(1))}"
+    return f"{r or repo}#{entryid.norm(tid)}"
 
 
 def _short(q: str | None, repo: str | None) -> str:
@@ -5898,14 +5897,14 @@ def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
         if named is not None:
             lines.setdefault(form, f"{form} reads as {own.name}'s: write {named.name}#{form.lstrip('#')}")
             continue
-        if not entryid.has_prefix(form):
+        if not entryid.is_id(form):
             continue
         if held is None:
             here = registry.holds(own)
             if here is None:
                 raise AgentError(f"{own.name}'s ledger cannot be read")
             held = here | _checkout_ids(own)
-        if form in held:
+        if entryid.spelled(form, held) in held:
             continue
         theirs = [r.name for r in roots if r != own and form in (registry.holds(r) or set())]
         if theirs:

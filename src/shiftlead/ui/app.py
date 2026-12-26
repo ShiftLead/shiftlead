@@ -34,6 +34,7 @@ from markupsafe import Markup
 from sessionorc import (
     adapters,
     briefs,
+    entryid,
     gitinfo,
     hosts,
     logins,
@@ -70,7 +71,7 @@ from sessionorc.models import (
     start_note,
     stop_note,
 )
-from sessionorc.queue import TD_REF, card_entries, lift_ask_target, qid, repo_roots
+from sessionorc.queue import ITEM_REF, card_entries, lift_ask_target, qid, repo_roots
 from sessionorc.queue import refs as _refs_of
 from sessionorc.store import kept as doing_kept
 from shiftlead import cardtext, feedback, flow3, layers, repoconfig, saved_prompts, teamrun, teams
@@ -615,7 +616,6 @@ from .pty_bridge import (
     scroll_argv,
 )
 from .queue import (
-    BESIDE_RE,
     CARD_SECTIONS,
     GROUP_WORD,
     WANTS,
@@ -638,6 +638,7 @@ from .queue import (
     covered,
     design_link,
     filter_chips,
+    is_beside,
     item_start,
     items_n,
     line_early,
@@ -1081,7 +1082,7 @@ def resume_create(rec: dict[str, Any], *, prompt: str = "") -> dict[str, Any]:
             preset = repoconfig.resolve_role(cfg, got["role"])
             got["capabilities"] = [g for g in preset.grants if g in GRANTS]
             # a session started beside a holder had no lane, and keeps none (TD-1984)
-            beside = BESIDE_RE.fullmatch(got["name"].lower())
+            beside = is_beside(got["name"])
             got["lane"] = got["lane"] or ([] if beside else list(preset.lane))
             got["profile"] = got["profile"] or preset.profile or ""
     return got
@@ -2630,6 +2631,8 @@ class Readings:
             return memo["got"]
         omit = (memo or {}).get("omit")
         got = await (self.call("repos", omit=list(omit)) if omit else self.call("repos"))
+        if isinstance(got, Mapping):
+            entryid.learn(got)  # each repo's prefixes, which the page's readers of prose take (§4.4)
         if memo is not None:
             memo.update(got=got, at=time.monotonic())
         return got
@@ -5122,7 +5125,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # untick, which is a person deciding this session does not get the grant.
             capabilities=[g for g in dict.fromkeys(grant) if g in GRANTS],
             # a `with-td-` name's empty lane stays empty (§4.5 screen 12 *Beside another holder*, TD-1984)
-            lane=refs or (list(preset.lane) if preset and not BESIDE_RE.fullmatch(name.strip().lower()) else []),
+            lane=refs or (list(preset.lane) if preset and not is_beside(name.strip()) else []),
             role=preset.name if preset else "",
             review=review,  # who reads its PRs (design §4.9b *The reader*): the role's, else the team's
             # §4.8 *A role has a context bound*: a default one only for an unattended session (TD-249)
@@ -5772,7 +5775,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if card is None or entry is None:
                 raise HTTPException(409, f"the card around {card_id} is no longer open — nothing was started")
             here_q = qid(repo, ref)
-            if TD_REF.fullmatch(item):  # a ledger item: its own entry, one of the card's Decide or Do entries
+            if ITEM_REF.fullmatch(item):  # a ledger item: its own entry, one of the card's Decide or Do entries
                 it_repo, _, it_ref = item.rpartition("#")
                 if qid(it_repo or repo, it_ref) != here_q or (
                     here_q not in card_entries(card)[0] and card.get("start") != here_q
@@ -5817,7 +5820,7 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     # *waits on me* leaves out an entry *answered — waiting on <asker>*, which waits on its asker
                     if card_id and not item and items_n(wants) >= 2:
                         walk, mine = True, walk_mine(mine, wants)
-                if item and not TD_REF.fullmatch(item) and item not in mine:  # the item pressed, read or not
+                if item and not ITEM_REF.fullmatch(item) and item not in mine:  # the item pressed, read or not
                     mine.append(item)
             name = ref.lower()  # cadence's work-branch shape: the tick derives the claim from it (§4.8)
             live = [s for s in records if not is_ended(s) and s.get("repo") and Path(str(s["repo"])).resolve() == here]
@@ -6862,9 +6865,9 @@ async def kept_start(
 
     def norm(q: Any) -> str:  # a `qid`, however the card spells it: `TD-3` and `TD-003` are one entry
         name, _, tid = str(q or "").partition("#")
-        return qid(name, tid) if TD_REF.fullmatch(tid) else str(q or "")
+        return qid(name, tid) if ITEM_REF.fullmatch(tid) else str(q or "")
 
-    here = qid(repo, ref) if TD_REF.fullmatch(ref) else ""
+    here = qid(repo, ref) if ITEM_REF.fullmatch(ref) else ""
     if (
         not here
         or pressed is None
@@ -6899,7 +6902,7 @@ async def steps_start(
 
     def norm(q: Any) -> str:
         name, _, tid = str(q or "").partition("#")
-        return qid(name, tid) if TD_REF.fullmatch(tid) else str(q or "")
+        return qid(name, tid) if ITEM_REF.fullmatch(tid) else str(q or "")
 
     found: list[tuple[str, str, str]] = []  # (qid, type, item)
     for card_id, item in pairs:
