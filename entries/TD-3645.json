@@ -2,17 +2,18 @@
  "id": "TD-3645",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3645",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3645",
  "pr": 7005,
- "entered_at": "2026-12-26T00:16:56Z",
+ "entered_at": "2026-12-26T00:26:52Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "767367e9a65e2111cfc2ed3ed42e1a6499fef607",
+   "head": "dbcf4a98b20111e0fe3b5c8ec7db3db6da6e7ad0",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:16:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at dbcf4a98b20111e0fe3b5c8ec7db3db6da6e7ad0. The four findings of the last read are fixed: a team's own lost run that another team has run past is ended as `lost` (undoing that branch fails two tests), `docs/history/TD-3645.md` is there, the UI check names its widths with the `list: 5` flow picked, and `--filing`'s help and refusal name `list:`. The screenshot shows the line it is cited for. The four audit test files pass (166). 1. minor: no test holds the wiring between the live tick, `ao stage end` and the new code. Each of these was removed alone and the audit tests run against it still passed: `born=`, `entry_open=` and `listed=listed` in `stage_tick._audits`; `listed=` and `check_list=` in `stage_end._call`. Losing `born=` or `entry_open=` would leave a `list:` audit never starting, or never starting again after its first list, with nothing said. The wiring is right today: a throwaway test of the real tick (59 days waits, 61 starts, `listed` reaches the launch) and one of `_check_list` on a fake forge both passed. 2. minor: no test holds the second look in `stage_audit_pass._offer` (another team's run became the repo's newest while the session was being created): with the comparison made always false, the four files still pass.",
+   "by": "ao-shiftlead-review-td-3645",
+   "to": "protected-read",
+   "head": "dbcf4a98b20111e0fe3b5c8ec7db3db6da6e7ad0",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3645",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:17:42Z",
+    "ended": "2026-12-26T00:26:52Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 903298,
+      "cache_write": 130249,
+      "input": 18,
+      "output": 14373,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5101
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 7469,
+      "cache_read": 819709,
+      "cache_write": 132995,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3774
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:26:52Z"
   }
  ],
  "intent": null,
