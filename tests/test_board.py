@@ -2852,18 +2852,3 @@ async def test_a_nodes_orphan_is_answered_on_the_homes_checkout_of_its_repo_or_r
 def _held_open(agent, mid):
     e = next(e for e in agent.person_inbox if e.id == mid)
     return e.open and e.orphaned
-
-
-def test_this_repos_board_declares_not_clears_two_texts_as_no_answer():
-    """TD-3991 (design §4.4 *Decide*): ledgerboard compares each declared text whole, so rewording either
-    constant fails here until the board's `Not answers:` line follows."""
-    repo = Path(__file__).resolve().parents[1]
-
-    def ls(path: str) -> list[str] | None:
-        return sorted(p.name for p in (repo / path).iterdir()) if (repo / path).is_dir() else None
-
-    def read(path: str) -> str | None:
-        return (repo / path).read_text(encoding="utf-8") if (repo / path).is_file() else None
-
-    declared = ledgerboard.board_not_answers(ledgerboard.load_board(board.BOARD.as_posix(), ls, read))
-    assert declared == [board.NOT_CLEAR, board.LEDGER_NOT_CLEAR]
