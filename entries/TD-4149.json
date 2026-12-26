@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4149",
+ "holder": null,
  "branch": "design-td-4149",
  "pr": 7055,
  "entered_at": "2026-12-26T09:14:02Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:14:02Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at b1f4e78d; three findings, all minor. 1) docs/synopses/TD-4149.md says the first match may take up to a second longer, but making the index took over 1 s in 18% of the builds in the design's window still in the rows file (90th percentile 1.2 s, 95th 1.3 s), and an ask can also wait behind an older making. 2) TD-4149's Worth keeping, Stores or adds, says the page process keeps the Queue answer but not why it must (the index is made from it after the build, with no second read). 3) The synopsis's What it assumes leaves out that the one-minute test asked five of the seven reads; settings, the longest wait, and the person inbox were not asked together. Checked: from the live rows file the wait is 4.9 s, a build 3.4 s, reads 2.0 s, index 0.69 s, other own work 578 ms, end 287 ms, about 470 builds an hour (4,377 builds of the design's 4,394 are still in it). In the code at this head, the find's index needs no session record with Start session off, the build asks the seven reads in turn, and the controls row is marked designed. Not reproduced: the replay's 1.5 to 2.1 s and the wait by load.",
+   "by": "ao-shiftlead-fact-check-td-4149",
+   "to": "merge",
+   "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4149",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:14:17Z",
+    "ended": "2026-12-26T09:16:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 955369,
+      "cache_write": 119289,
+      "input": 22,
+      "output": 7319,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6459
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:16:42Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-4149": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
