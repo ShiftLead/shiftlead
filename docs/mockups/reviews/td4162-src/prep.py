@@ -1,6 +1,6 @@
 import re,yaml,json,os
 R=os.environ['ROOT'];A=R+'/docs/user_attention/archive/2026-12/2026-12-25-'
-src={'TD-3595':A+'19ca2cbc','TD-3633':A+'40eb8040','TD-3779':A+'7d4a88de','TD-3963':A+'47e65b99','TD-3907':A+'e716d36d','TD-4153':A+'70437454','TD-3956':R+'/docs/user_attention/2026-12-25-cf5fa7a9'}
+src={'TD-3595':A+'19ca2cbc','TD-3633':A+'40eb8040','TD-3779':A+'7d4a88de','TD-3963':A+'47e65b99','TD-3907':A+'e716d36d','TD-4153':A+'70437454','TD-3956':A+'cf5fa7a9'}
 new=yaml.safe_load(open('new.yaml'));cards=[];o='';n=''
 for i,(t,f) in enumerate(src.items(),1):
     x=open(f+'.md').read()

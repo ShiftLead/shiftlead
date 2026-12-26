@@ -40,7 +40,7 @@ TD-3956:
   is: "You plan to run ShiftLead on a second machine, on a separate network. Today only one machine can run teams on a repo. This lets both work the same one and do nothing twice."
   decide: "The design is finished. Go starts seven builds, and no second machine can join until the last of them is live."
   weigh:
-    - "Work stays with the machine that took it. If that machine is gone for good you press Take over, and until you do its work waits."
-    - "Both must sign in to the code host as one account. Two people with an account each are not served; that is TD-4163, which waits for this."
+    - "Work stays with the machine that took it. If that machine is gone for good, its work waits until you press Take over."
+    - "Both must sign in to the code host as one account. Two people with an account each are not served: that is TD-4163."
   because: "It passed its three reviews and your earlier answers are in it."
   wait: "The second machine cannot run teams on this repo until it is built."
