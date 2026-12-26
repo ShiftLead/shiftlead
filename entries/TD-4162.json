@@ -2,22 +2,29 @@
  "id": "TD-4162",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4162",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4162",
  "pr": 7069,
- "entered_at": "2026-12-26T21:22:55Z",
+ "entered_at": "2026-12-26T21:27:13Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "4f47f7835153ca7950dfc0b929a13553c9e9ef17",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -66,6 +73,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T21:22:55Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7069 at 4f47f7835153. 7 findings, 2 blocking. No code; checked against the design and source at that head. BUILD-CHANGING 1. The \"not worth keeping\" count has no source for Start session. TD-4162's Worth keeping line counts questions answered with no Tell me more, Start session or Not clear pressed; \u00a74.9i \"How to tell\" puts Start session presses in each row and reads \"no session and no Not clear\". Nothing records a Start session press: /api/ledger/start (ui/app.py) calls no witness_press, the only \"start\" press word is a team start (teamrun.start), and witness.PRESS_WORDS has no word for it. \u00a74.9i and TD-4169 add only tell-me-more. The header's Start session stays on a card with questions (\u00a74.9i \"Tell me more\"), so those sessions would count as \"no session\" and the figure reads better than it is. Say what records it, or what else is read, and name it in a build. 2. Where the rows are kept loses them. \u00a74.9i: the record explain-TD-<n> is \"one for an entry, open while the question is\", and closed_questions rows are added to it. \u00a74.9d \"Reconcile closes a job whose object is gone\": a new job on a closed key has \"its record written over the closed one of the same key\", and the thirty-day closed copies of \u00a74.9c are for entry records. So a second question on an entry writes over the first one's row unless a builder chooses to carry it. TD-4172 also asks for a row \"for a question that was never explained too\", which has no job record to hold it (no team started, held by the gate, never due). Say that the rows are carried or live elsewhere, and where an unexplained question's row goes. MINOR 3. An answer's note is for a moved repo alone (\u00a74.9i \"An answer with a note\", TD-4171), and this repo is still Ledgerboard: 2 (docs/ledger/README.md; the move is TD-3601, itself blocked). The synopsis, the PR body and TD-4167's Context, which Paul reads before Go, say an answer can carry a note with no such limit. TD-4171 does not name TD-3601. 4. The explainer is a seventh built-in seat, but docs/glossary.md \"built-in seat\" still says \"one of the six\" and lists them without it, though its new \"explanation\" term calls the explainer one. \u00a74.9d still opens \"Six seats are built in\". 5. The new cards shown to Paul break the design's own limit of 25 words for a weigh line: both TD-3956 lines in docs/mockups/reviews/td4162-src/new.yaml are about 27. The home would refuse that explanation. 6. \u00a74.9i \"The card\" lists the card's controls without Something else\u2026 (the shots draw it) or Details, both of which \u00a74.5 screen 12 \"The ticket card\" puts in the bar; it does not say whether Details goes. \u00a74.5a's \"Queue card: Start session / Open session\" row still says it is on every Decide item, with no pointer to the Tell me more row. 7. The synopsis says new words follow \"a few minutes later\" and \"You wait for none of it\". \u00a74.9i \"What it costs\" says one at a time, so on a day of nineteen the last waits over an hour.",
+   "by": "ao-shiftlead-first-read-td-4162",
+   "to": "design",
+   "head": "4f47f7835153ca7950dfc0b929a13553c9e9ef17",
+   "findings": {
+    "all": 7,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4162",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:24:03Z",
+    "ended": "2026-12-26T21:27:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1559482,
+      "cache_write": 140133,
+      "input": 28,
+      "output": 13561,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8521
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:27:13Z"
   }
  ],
  "intent": null,
