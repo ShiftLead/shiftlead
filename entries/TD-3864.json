@@ -2,22 +2,29 @@
  "id": "TD-3864",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3864",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3864",
  "pr": 7106,
- "entered_at": "2026-12-26T20:01:01Z",
+ "entered_at": "2026-12-26T20:05:07Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:01:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 37a6fe90a: ready, 5 minor findings. (1) \u00a74.4 'The kinds' under 'The home keeps a log of what it witnesses' still lists two kinds, both public, and gives no row or text shape for secret-refused; TD-4301 Fix 5 leaves that to the build. (2) Worth keeping's third answer cannot be looked up after twelve months: transcripts are kept about 30 days by default, the witness record names no session, and flow and tool-line refusals have no transcript. (3) \u00a74.4 'What is not searched' says the person's answer was pushed by the home's own pull request through the hook; a lift by the person's own session or a web edit is not that, and a hook that could not scan says nothing on the record (the text is already on origin either way). (4) The synopsis does not say that a key in a stage's brief is only logged by the host agent and the person is not told. (5) No Done when (TD-4301, TD-4302) tests the secret-refused record, the one thing Worth keeping counts.",
+   "by": "ao-shiftlead-first-read-td-3864",
+   "to": "second-read",
+   "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3864",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:01:38Z",
+    "ended": "2026-12-26T20:05:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1115059,
+      "cache_write": 146982,
+      "input": 24,
+      "output": 16396,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8634
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:05:07Z"
   }
  ],
  "intent": null,
