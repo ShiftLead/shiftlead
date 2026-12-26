@@ -9,7 +9,7 @@
  "holder": null,
  "branch": "bump-cadence-prefix",
  "pr": 7040,
- "entered_at": "2026-12-26T08:11:39Z",
+ "entered_at": "2026-12-26T08:12:34Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 2,
@@ -17,12 +17,16 @@
  },
  "moves": 6,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "27f5e2391735e96e49fb991df60c0d647baac711",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "27f5e2391735e96e49fb991df60c0d647baac711",
+   "passed": true
   }
  },
  "history": [
@@ -79,7 +83,21 @@
    "to": "protected-read",
    "head": "27f5e2391735e96e49fb991df60c0d647baac711",
    "at": "2026-12-26T08:11:39Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "27f5e2391735e96e49fb991df60c0d647baac711",
+   "at": "2026-12-26T08:12:34Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "27f5e2391735e96e49fb991df60c0d647baac711",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
