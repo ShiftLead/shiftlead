@@ -2,19 +2,19 @@
  "id": "TD-3595",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3595",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3595",
  "pr": 6999,
- "entered_at": "2026-12-26T01:03:09Z",
+ "entered_at": "2026-12-26T01:11:20Z",
  "counts": {
   "build:work-pushed": 4,
-  "review:changes-wanted": 2,
+  "review:changes-wanted": 3,
   "review:ship": 1,
   "protected-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
+   "head": "48c5e15898a703303108fc71b2a30de88962cf80",
    "stage": "review",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "protected-read": {
    "head": "42a94d2d4b6ac186bb61beb9271e95941e08f274",
@@ -404,6 +404,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:03:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 48c5e1589. The Context, Recommended and Caveats part is built, and the earlier code findings I re-checked hold. The new tests pass and the precheck is green. Three things must change; each is small. 1. build-changing: the kind bar's hover gives wrong numbers for a moved repo. `ledger.classify` gains three `held` words counted *blocked* (`covered`, `put-off`, `answered`), but `held_titles` (src/shiftlead/ui/org.py:235) sums only the old ones. Reproduced: four entries blocked (one put off, one answered, one covered part, one blocked by an id) give a segment of 4 and the hover \"1 blocked: 1 on another entry\". With only the new kinds there is no hover at all. A step is also said to be \"to answer\" (3 for you: 3 to answer, one of them a step). Done when asks that each question and step is \"counted once in every number\", and \u00a74.5a *team card: Repo facet* says the hover splits its segment. No open entry carries this. Give the three words and a step their parts, add them to that row of the design, and test that each hover's total equals its segment. 2. build-changing: the sentence this pull request adds to \u00a74.4b (lines 308-309) is not what the code does. It says that after Not clear, \"Until it is rewritten the item keeps its controls, is counted nowhere and reads *being rewritten\u2026*\". Reproduced: that holds for days 1 and 2. From day 3 the record is `returned`, the item is counted, the line is gone, and it reads *you answered \"Not clear\" 3 days ago, and nobody has acted on it*. The code follows the state table and a board item's three-day return, so the sentence is the likelier one to fix: say that it holds until the new words land or three days pass. Add a test of the third day. 3. build-changing by this repo's UI check rule: the shots do not match the claims. The body says \"Repo and Inbox shots added\", but 709ac6ee2 deleted both (2026-12-25-td3595-repo.png and 2026-12-25-td3595-inbox.png). The four left are two Queue cards, a card's page and one cropped row. So nothing shows the Repo page's *For you counts 4* with the two put off uncounted, or the Inbox's *Later* with its *no number yet* row, which the UI check claims and the entry's Fix asks for. Commit both again, taken at the new head, and cite them. 4. minor: an entry held by another person's step is placed and counted differently. With `step (heather)`, `_page` (src/sessionorc/ledger.py:444) tests only `decision (`, so `for_page` is *blocked* while `classify` counts it *other*. With `decision (heather)` both say *other*. Reproduced. Test `step (` there too.",
+   "by": "ao-shiftlead-review-td-3595",
+   "to": "build",
+   "head": "48c5e15898a703303108fc71b2a30de88962cf80",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T01:03:59Z",
+    "ended": "2026-12-26T01:11:20Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 632014,
+      "cache_write": 163990,
+      "input": 14,
+      "output": 10818,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6547
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 72,
+      "output": 43647,
+      "cache_read": 4681519,
+      "cache_write": 542919,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1529
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T01:11:20Z"
   }
  ],
  "intent": null,
