@@ -2,22 +2,29 @@
  "id": "TD-3951",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3951",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3951",
  "pr": 7066,
- "entered_at": "2026-12-26T08:57:37Z",
+ "entered_at": "2026-12-26T09:01:44Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "d963e97b77a8a396ddedb70d9a9c74fecfb8fa6b",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:57:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3951, #7066 read at d963e97b77a8a396ddedb70d9a9c74fecfb8fa6b. The rule itself answers the entry's questions and fits stage_end.py and stage_merge.py. Two things to fix. 1. BLOCKING. The figure for what the rule gives up is false. \u00a74.9c says 4 of the 88 readings sent the entry back, \"each only because it conflicted with main\"; the synopsis says \"each only for a clash with main, which the merge finds by itself\"; docs/history/TD-3951.md says the same. In guardians-devenv's TD-311 record (origin/shiftlead/state, entries/TD-311.json), that changes-wanted has two blocking findings: BLOCKING 1 is a step the entry still owed (the retention table in a second legal draft lacked its new row, and archiving would have lost the step), and only BLOCKING 2 is the conflict. TD-162, TD-225 and TD-226 were conflict-only. So one of the 88 repeat readings caught a real blocking fault the merge does not find by itself (the conflict refusal would likely have brought a later full read, which is chance). Say so in all three places; the person weighs the trade on this. 2. BLOCKING. After a moved-head refusal the session is told something false. stage_merge.run refuses a moved head with the record's merging.head, so _refused writes the OLD verdict head on the row, not the head the merge saw; the row has no `failed`. At the session's start conditions 1 and 3 hold, TD-4166 step 5 takes \"the head on the refused row\" for condition 2, and every verdict is ship there, so the session is told that every review passed and that pushing nothing goes straight to the merge, while the pull request holds commits nobody read and every review will run. (The end itself is right.) The design's condition 2 also calls the row's head the one the merge was refused at, and its start-time sentence says \"the head its record carries\", which the stage record does not hold (branch and pr only). Name one head for the start-time words that is false for a moved head (the pull request's head as read then, compared with the row's; or a mark on a moved-head row), say it in \u00a74.9c and TD-4166, and add the case to its Done when. 3. Minor. docs/history/TD-3951.md: \"A further 15 ends after such a refusal had pushed something\" is 16 in the records (68 deploy-only refusals: 50 unchanged, 16 pushed, 1 other, 1 with no later row). Checked and right: 186 records, 50 rounds (27 build, 23 design), 88 readings, 26 passes, 46 merged with a 9 minute median, at most 3 refusals on an entry, this repo's 39 conflicts and one entry plus one job at the same head; Worth keeping is there and its test can be counted.",
+   "by": "ao-shiftlead-first-read-td-3951",
+   "to": "design",
+   "head": "d963e97b77a8a396ddedb70d9a9c74fecfb8fa6b",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3951",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:58:40Z",
+    "ended": "2026-12-26T09:01:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1367946,
+      "cache_write": 136385,
+      "input": 26,
+      "output": 13707,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8195
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:01:44Z"
   }
  ],
  "intent": null,
