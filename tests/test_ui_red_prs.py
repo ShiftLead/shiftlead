@@ -156,25 +156,6 @@ def test_after_the_cut_over_a_forks_sync_draws_the_row_in_a_serviced_repo():
     assert [x["pr"] for x in red_pr_rows(r, [], now(), cut_over=True)] == [1801, 1802, 1803, 1804]
 
 
-@pytest.mark.parametrize("checks", ["green", "pending"])
-def test_a_lift_prs_row_says_lift_its_gate_and_its_age(checks):
-    """TD-1578, §4.5a *Inbox row: red PR*: a live check's lift PR is an order whatever its checks (§4.4 *A PR the
-    gate sweep opens is the team's at once*); its row says *lift*, its age since `lift_since` and the gate it
-    lifts, never *conflicting* — the order as `workorders.pr_order` makes it from the reading."""
-    from sessionorc import workorders
-    from shiftlead.ui.app import red_pr_rows
-
-    root = "/r/samscrape"
-    since = _iso(now() - timedelta(hours=2))
-    pr = {"number": 1900, "title": "TD-77: lift event (live)", "branch": "lift/TD-77/live", "url": "https://x/1900", "author": "eye", "checks": checks, "failing": [], "conflicting": False, "lift": True, "lift_since": since}  # fmt: skip
-    lift = workorders.pr_order(pr)
-    assert lift["lift"] and lift["red_since"] is None
-    (row,) = red_pr_rows({root: reading(root, orders=[lift])}, [], now())
-    assert row["at"] == since and row["age"].startswith("2h")
-    assert row["text"] == f"samscrape #1900 · lift {row['age']} · lifts TD-77 event (live) · eye"
-    assert red_pr_rows({root: reading(root, orders=[lift])}, [rec("g1", root)], now()) == []  # serviced: a lane's
-
-
 def fake(repos, fleet):
     class Fake:
         def __init__(self, *a, **k):
@@ -329,24 +310,23 @@ def test_ao_repo_lists_no_order_for_a_draft_and_says_why_on_its_line(tmp_path, m
 
 
 def _gate_prs(since: str) -> list[dict]:
-    """A dated lift and a sweep PR as the reading stamps them, both red: an order whatever its checks."""
+    """A pass's lifts and a sweep PR as the reading stamps them, both red: an order whatever its checks."""
     return [
-        {"number": 1950, "title": "TD-77: lift until 2026-11-20", "branch": "lift/TD-77/until-2026-11-20", "url": "https://x/1950", "author": "eye", "checks": "red", "failing": ["test"], "conflicting": False, "red_since": since, "lift": True, "lift_since": since},
+        {"number": 1950, "title": "ledger: gate sweep 2026-11-15 — 1 gate lifted", "branch": "lifts/2026-11-15T0607Z", "url": "https://x/1950", "author": "eye", "head": "h", "checks": "red", "failing": ["test"], "conflicting": False, "red_since": since, "lifts": [{"id": "TD-77", "gate": "until 2026-11-20"}], "lifts_since": since},
         {"number": 1951, "title": "Gate sweep 2026-11-15 (TD-1376)", "branch": "sweep/2026-11-15", "url": "https://x/1951", "author": "eye", "checks": "green", "failing": [], "conflicting": True, "red_since": since, "sweep": "sweep", "sweep_since": since},
     ]  # fmt: skip
 
 
-def test_a_dated_lift_and_a_sweep_prs_rows_say_their_word_in_a_repo_no_team_services():
+def test_a_sweep_prs_row_says_its_word_and_a_lifts_pr_has_none_in_a_repo_no_team_services():
     from sessionorc import workorders
     from shiftlead.ui.app import red_pr_rows
 
     root = "/r/samscrape"
     since = _iso(now() - timedelta(hours=2))
     orders = [workorders.pr_order(p) for p in _gate_prs(since)]
-    lift, sweep = red_pr_rows({root: reading(root, orders=orders)}, [], now())
-    assert lift["text"] == f"samscrape #1950 · lift {lift['age']} · lifts TD-77 until 2026-11-20 · eye"
+    (sweep,) = red_pr_rows({root: reading(root, orders=orders)}, [], now())  # the lifts PR holds up no entry
     assert sweep["text"] == f"samscrape #1951 · sweep {sweep['age']} · the gate sweep's board items · eye"
-    assert sweep["at"] == since and sweep["sweep"] and "sweep" not in lift
+    assert sweep["at"] == since and sweep["sweep"]
     assert "conflicting" not in sweep["text"]
     assert red_pr_rows({root: reading(root, orders=orders)}, [rec("g1", root)], now()) == []  # serviced: a lane's
 
@@ -363,10 +343,10 @@ def test_an_unserved_repos_rows_are_its_person_orders_whoever_services_it():
     # a red order the reading might still hold is never drawn there: only the person's
     r["pr_orders"]["orders"] = [order(802)]
     got = red_pr_rows({root: r}, [rec("g1", root)], now())
-    assert [x["pr"] for x in got] == [1950, 1951]
+    assert [x["pr"] for x in got] == [1951]
 
 
-def test_the_gate_sweeps_prs_are_lift_and_sweep_rows_out_of_the_red_count():
+def test_the_gate_sweeps_prs_are_lifts_and_sweep_rows_out_of_the_red_count():
     from sessionorc import workorders
     from shiftlead import teamrun
     from shiftlead.ui.app import repo_facet
@@ -374,19 +354,17 @@ def test_the_gate_sweeps_prs_are_lift_and_sweep_rows_out_of_the_red_count():
     root = "/r/samscrape"
     since = _iso(now() - timedelta(hours=2))
     r = reading(root, orders=[])
-    live = {"number": 1952, "title": "TD-78: lift live", "branch": "lift/TD-78/live", "url": "https://x/1952", "author": "eye", "checks": "green", "failing": [], "conflicting": False, "red_since": since, "lift": True, "lift_since": since}  # fmt: skip
-    r["prs"]["open"] += [*_gate_prs(since), live]
-    r["pr_orders"]["gate"] = [1950, 1951, 1952]
-    r["pr_orders"]["orders"] = [workorders.pr_order(r["prs"]["open"][4])]  # the lift unheld, the sweep held
+    r["prs"]["open"] += _gate_prs(since)
+    r["pr_orders"]["gate"] = [1950, 1951]
+    r["pr_orders"]["orders"] = [workorders.pr_order(r["prs"]["open"][4])]  # the lifts unheld, the sweep held
     r["pr_orders"]["held"] = {"1951": ["g2"]}
     got = {x["number"]: x for x in teamrun.red_prs(r, [rec("g1", root)], now())}
     assert (got[1950]["word"], got[1950]["since"], got[1950]["whose"]) == (
-        "lift",
+        "lifts",
         since,
         "nobody's — the grinders' order",
     )
-    assert got[1950]["what"] == "lifts TD-77 until 2026-11-20" and not got[1950]["live"]
-    assert got[1952]["word"] == "lift" and got[1952]["live"]  # a live check's lift (TD-1888)
+    assert got[1950]["what"] == "lifts 1 gate · test"
     assert (got[1951]["word"], got[1951]["whose"], got[1951]["what"]) == (
         "sweep",
         "held by g2",
@@ -405,7 +383,7 @@ def test_the_gate_sweeps_prs_are_lift_and_sweep_rows_out_of_the_red_count():
     assert got[1950] == got[1951] == "the person's"
 
 
-def test_the_repo_page_tags_a_lift_and_a_sweep_pr(tmp_path, monkeypatch):
+def test_the_repo_page_tags_a_lifts_and_a_sweep_pr(tmp_path, monkeypatch):
     root = str(tmp_path / "samscrape")
     since = _iso(now() - timedelta(hours=2))
     r = reading(root)
@@ -413,8 +391,8 @@ def test_the_repo_page_tags_a_lift_and_a_sweep_pr(tmp_path, monkeypatch):
     r["pr_orders"]["gate"] = [1950, 1951]
     c = client(monkeypatch, tmp_path, fake({root: r}, [rec("g1", root, git={"branch": "td9"})]))
     html = c.get("/repo/samscrape").text
-    assert 'class="tag gate" title="lifts TD-77 until 2026-11-20, open since' in html
-    assert ">lift 2h 0m · held by" not in html and ">lift 2h 0m</span>" in html
+    assert 'class="tag gate" title="lifts 1 gate · test, open since' in html
+    assert ">lifts 2h 0m · held by" not in html and ">lifts 2h 0m</span>" in html
     assert "the gate sweep&#39;s board items, open since" in html and ">sweep 2h 0m</span>" in html
     assert ">· 3 red</span>" in c.get("/").text
 

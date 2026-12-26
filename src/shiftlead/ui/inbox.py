@@ -1025,14 +1025,12 @@ def red_pr_rows(
     keyed `red_pr:<repo>:<n>` in the attention store. Every part from the home's reading; it leaves
     when the order does — green, closed, or held by a live record. A sync PR's order (TD-684) has the
     row green or red, *`<repo>` #<n> · sync · <its reason> · <author>*, and leaves when it merges,
-    closes or is held. A live check's lift PR's order (TD-1450) has it whatever its checks, *`<repo>` #<n> ·
-    lift 2h · lifts TD-n event (live) · <author>*, aged from `lift_since` (TD-1578), and so does every lift PR and
-    the gate sweep's board PR (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1854): *`<repo>` #<n> ·
-    lift 2h · lifts TD-n until 2026-11-20 · <author>*, *`<repo>` #<n> · sweep 2h · the gate sweep's board items ·
-    <author>*, aged from `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`).
+    closes or is held. The gate sweep's board PR (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1854)
+    has it whatever its checks: *`<repo>` #<n> · sweep 2h · the gate sweep's board items · <author>*, aged from
+    `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`).
     Another login's PR the person handed over (§4.4 *What a hand-over gives*, TD-3162) has it until a team takes it:
     *`<repo>` #<n> · handed 2h · review and merge it · <author>*, aged from `handed_since`. An
-    unserved repo's rows are its `person_pr_orders`, the gate sweep's lift and sweep orders, whatever
+    unserved repo's rows are its `person_pr_orders`, the gate sweep's sweep orders (a lifts order has no row), whatever
     `teamrun.serviced` says (§5 *The seams*). A filing PR's order draws none (§4.4 *A filing PR nobody holds is a
     work order*, TD-1811): the PR is the person's, its Review row *nobody's*. After the cut-over (`cut_over`, the
     caller's `teamstore.first_shape_off()`) a fork's sync order, which no job takes (`stage_job.fork_sync`, the
@@ -1069,11 +1067,6 @@ def red_pr_rows(
                     continue
                 since = str(e.get("lifts_since") or "")
                 said = [stood("lifts", since, at), str(e.get("lifts_why") or "")]
-            elif e.get("lift"):
-                # a lift PR, an order whatever its checks: the gate it lifts in their place (TD-1578, TD-1854)
-                since = str(e.get("lift_since") or "")
-                lifts = f"lifts {e['entry']} {e.get('gate') or ''}".strip() if e.get("entry") else ""
-                said = [stood("lift", since, at), lifts]
             elif e.get("sweep"):
                 # the gate sweep's board PR, or its record PR, an order whatever its checks: its words in their place
                 # by the mark's value (TD-1854, TD-2225)
@@ -2197,15 +2190,13 @@ def _reason_named(reason: Any) -> str:
 
 
 def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
-    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, the entry and gate a
-    lift waits on, the ids a sweep's words hold, the author."""
+    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, a lifts PR\'s why,
+    the ids a sweep's words hold, the author."""
     named = [f"#{n}", str(e.get("author") or "")]
     if e.get("sync") or e.get("handed"):
         named.append(_reason_named(e.get("reason")))
     elif e.get("lifts"):
         named.append(str(e.get("lifts_why") or ""))
-    elif e.get("lift"):
-        named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
     elif e.get("sweep"):
         named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1])))
     else:
@@ -4285,7 +4276,11 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
                 src=f"{e.get('id') or ''} {_s(e.get('title'))}",
             )
         add(ASKED, e.get("title"))
-        md_add(CONTEXT, e.get("detail"))
+        split = board_in_full(e.get("detail"))
+        md_add(CONTEXT, split["rest"])
+        md_add(FULL, split["full"])
+        add(QUESTION, e.get("answer_line"))  # a moved repo's lines (§4.4b)
+        add(QUESTION, e.get("put_off"))
         for q in e.get("then_yours") or ():
             add(QUESTION, f"Asked once {q} closes", q)
         early(e)
@@ -4539,9 +4534,7 @@ def rail_rows(
         for sec, rows in [*((s, sections.get(s) or ()) for s in RAIL_SECTIONS), ("coming", ahead), ("later", ledger)]
         for e in rows
         if e.get("home") != "queue"  # drawn on its Queue card, not on this page (§4.5 screen 6 *Where a row is drawn*)
-        and not e.get("then_yours")  # *waiting, then yours* stays in the list, counted nowhere (TD-1926)
-        and not e.get("early")  # and so does a question asked early (TD-2184)
-        and not e.get("held_by")  # a held build is drawn nowhere in *Later* (TD-2026)
+        and not _uncounted(e)  # *waiting, then yours* and the like stay in the list, counted nowhere (TD-1926)
     ]
 
 
@@ -4829,7 +4822,9 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
         and e.get("for_page") == "for-you"
         and queue_mod.qid(name, str(e.get("id"))) not in covered
     ]
-    if not entries:
+    loose = [u for u in (r.get("ledger") or {}).get("unnumbered") or () if ledger_mod.item_kind({"moved": True, **u})]
+    today = now.astimezone(UTC).date().isoformat()  # what an unnumbered entry's `until` is read against
+    if not entries and not loose:
         return None
     every = [e for e in ((r.get("ledger") or {}).get("entries") or []) if isinstance(e, dict)]
     opened = {str(e.get("id")) for e in every}
@@ -4860,7 +4855,12 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             (s for s in mine if not s.get("unattended") and (s in holders or beside_td(s.get("name"), e["id"]))),
             key=lambda s: str(s.get("id")),
         )
-        owner = ledger_mod.is_person_owner(e.get("owner"))
+        # a moved repo's item is read from its record (§4.4b): a step is *yours to do*, and no board or mail hold,
+        # gate pair or counted work is read for it
+        moved = bool(e.get("moved"))
+        owner = ledger_mod.item_kind(e) == "owner" if moved else ledger_mod.is_person_owner(e.get("owner"))
+        need = e.get("need") if moved and isinstance(e.get("need"), Mapping) else {}
+        off = ledger_mod.put_off(e)
         # the labels and, beside each, what it leads to (§4.10 *The answers' split*, TD-913): a card draws both
         got = e.get("consequences") if isinstance(e.get("consequences"), list) else []
         pairs = [(str(a), str(got[i]) if i < len(got) else "") for i, a in enumerate(e.get("answers") or ())]
@@ -4884,10 +4884,10 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 asker_repo=askers,
                 lines=lines,
             )  # fmt: skip
-            if not owner
+            if not owner and not moved
             else None
         )
-        if got_q is None and handed and not any(not s.get("unattended") for s in holders):
+        if got_q is None and not moved and handed and not any(not s.get("unattended") for s in holders):
             # a step handed by Have a session do it, its ask open, and the entry not *with you* (TD-1660)
             got_q = queue_mod.handed_hold({**e, "repo": name}, handed, boards, linked, now)
         applying = dict(e["applying"]) if isinstance(e.get("applying"), Mapping) else None
@@ -4904,7 +4904,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
         builds = list(go.get(me_q) or ())
         # the gate's own pair on a held question with no answers of its own (§4.5 screen 6, TD-2172, built by
         # TD-2186): `Go | Not yet`, no default, Go its lift — the sweep's line's answers, pressed by index
-        pair = queue_mod.gate_pair(
+        pair = not moved and queue_mod.gate_pair(
             {**e, "repo": name},
             fact=fact,
             held=me_q in held_of,
@@ -4920,6 +4920,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             ok = False
         lift_item = bool(
             not owner
+            and (not moved or need.get("kind") == "decision")
             and applying is None
             and not fact  # a member with the fact draws no Lift, whatever its word (TD-1926, TD-2172)
             # a design with held builds draws it as **Go now** from `go_builds` (TD-2027)
@@ -4953,6 +4954,12 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "consequences": [c for _, c in pairs],
                 "heads": heads,
                 "ask": str(e.get("ask") or ""),  # its one sentence on a card (§4.10)
+                # a moved repo's (§4.4b): the line of an item put off, what was answered on one that came back, and
+                # whether a step is a look, whose *Works* is its Done
+                "put_off": off,
+                "answer_line": ledger_mod.answer_line(need, now.astimezone(UTC).date()),
+                "look": need.get("kind") == "step" and bool(answers),
+                "step": need.get("kind") == "step",  # draws **Done** wherever its row is (§4.5a)
                 "default": answers[d] if ok and not heads[d] else "",
                 # the gate's own pair (TD-2186): each button's title says what it does to the hold
                 "gate_pair": pair,
@@ -5021,11 +5028,50 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 lift_item=False,
                 gate_pair=False,
             )
+    for u in loose:  # no number yet: drawn by its title, and takes no press (§4.4b)
+        n = u["need"]
+        early = ledger_mod.is_early({"moved": True, **u}, today)
+        early_line = ""
+        if early and n.get("state") == "early":
+            early_line = "once its blocker closes"  # no entry in the reading to name it from
+        elif early:  # its own date or event, in an entry's words
+            waits = queue_mod.Counted({}, {}, {}, {"": ledger_mod.gate_waits(u, today)})
+            early_line = queue_mod.early_line("", waits, {})
+        rows.append(
+            {
+                "row": "ledger",
+                "id": "",
+                "row_id": f"ledger:{name}:{n['id']}",
+                "kind": "ledger · yours" if n.get("kind") == "step" else "ledger · your decision",
+                "name": name,
+                "title": u.get("title") or "",
+                "subject": mail_mod.clip_subject(str(u.get("title") or "")),
+                "pri": "?",
+                "why": "yours" if n.get("kind") == "step" else "decision",
+                "ask": str(n.get("sentence") or ""),
+                "team": team,
+                "at": "",
+                "added": "",
+                "detail": "\n".join(ledger_mod.need_detail(n)),
+                "answers": [],
+                "url": f"/repo/{quote(name)}",
+                "unnumbered": True,
+                "put_off": ledger_mod.put_off({"moved": True, "need": n}),
+                "early": early,  # §4.4b *An entry with no number yet*
+                "early_line": early_line,
+            }
+        )
     return {
         "repo": name,
         "rows": rows,
-        "n": sum(1 for x in rows if not x.get("then_yours") and not x.get("early") and not x.get("held_by")),
+        "n": sum(1 for x in rows if not _uncounted(x)),
     }
+
+
+def _uncounted(e: Mapping[str, Any]) -> bool:
+    """A ledger row drawn and counted nowhere: *waiting, then yours* (TD-1926), *asked early* (TD-2184), a held build's
+    (TD-2026), and a moved repo's question put off (§4.4b)."""
+    return bool(e.get("then_yours") or e.get("early") or e.get("held_by") or e.get("put_off"))
 
 
 def _ledger_stamp(r: Mapping[str, Any]) -> str:

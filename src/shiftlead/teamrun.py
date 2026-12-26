@@ -1785,7 +1785,8 @@ def wait_words(e: Mapping[str, Any], short: bool = False) -> str:
     if not isinstance(w, dict):
         return ""
     if w.get("on") == "until" and (date := str(w.get("until") or "")):
-        return f"waits until {date[5:] if short else date}"
+        said = "asks you again" if w.get("asks") else "waits until"
+        return f"{said} {date[5:] if short else date}"
     why = str(w.get("why") or "") or (f"event ({w['name']})" if w.get("name") else "") or "an event"
     if short and len(why) > WAIT_CLAMP:
         why = why[: WAIT_CLAMP - 1].rstrip() + "…"
@@ -1921,9 +1922,9 @@ def red_prs(
     is a row too, never tested again here (TD-652): `word` *filing*, `filing_since` and `since` its `created`, and
     `whose` *nobody's — the grinders' order* or *held by <names>*; the facet leaves it out of its red count.
     A PR the gate sweep opened that the reading lists in `pr_orders.gate` (§4.4 *A PR the gate sweep opens is the
-    team's at once*, TD-1854) is a row whatever its checks, winning over a red or conflicting one: `word` *lift* or
-    *sweep*, `since` its `lift_since` or `sweep_since`, `what` the gate a lift lifts (*lifts TD-n until …*) or a
-    sweep's *the gate sweep's board items*, `live` whether a lift's gate is a live check's, and `whose` *nobody's —
+    team's at once*, TD-1854) is a row whatever its checks, winning over a red or conflicting one: `word` *lifts* or
+    *sweep*, `since` its `lifts_since` or `sweep_since`, `what` a lifts PR's gates and why it is open, or a
+    sweep's *the gate sweep's board items*, and `whose` *nobody's —
     the grinders' order* or *held by <names>*, *the person's* in an unserved repo; the facet leaves it out of its
     red count too.
     Another login's PR the person handed over (§4.4 *What a hand-over gives*, TD-3162) is a row while
@@ -1943,7 +1944,7 @@ def red_prs(
     for p in ((r.get("prs") or {}).get("open")) or []:
         if not isinstance(p, dict) or not isinstance(p.get("number"), int):
             continue
-        word = "lift" if p.get("lift") else "lifts" if p.get("lifts") else "sweep" if p.get("sweep") else ""
+        word = "lifts" if p.get("lifts") else "sweep" if p.get("sweep") else ""
         if p["number"] in gate and word:
             since = str(p.get(f"{word}_since") or "")
             held = [str(x) for x in holders.get(str(p["number"])) or []]
@@ -1960,12 +1961,9 @@ def red_prs(
                     "word": word,
                     "failing": [],
                     # a record PR's words are its own, picked by the mark's value (§4.4, TD-2225)
-                    "what": workorders_mod.lift_context(p)
-                    if word == "lift"
-                    else workorders_mod.lifts_context(workorders_mod.mark_lifts([p], r.get("lifts") or {})[0])
+                    "what": workorders_mod.lifts_context(workorders_mod.mark_lifts([p], r.get("lifts") or {})[0])
                     if word == "lifts"
                     else workorders_mod.sweep_words(p)[1],
-                    "live": bool(word == "lift" and (reports_mod.lift_of(p.get("branch")) or ("", "", False))[2]),
                     f"{word}_since": since,
                     "since": since,
                     "whose": whose,

@@ -75,6 +75,8 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
             body.append(str(st.get("text") or ""))
     elif which == "ledger":
         body += [str(row.get(k) or "") for k in ("title", "ask", "detail")]
+        # a moved repo's (§4.4b), as the page says them above the controls: the answer that came back, then put off
+        body += [f"{s[0].upper()}{s[1:]}." for k in ("answer_line", "put_off") if (s := str(row.get(k) or ""))]
         body += _answer_lines(row.get("answers"), row.get("default"), row.get("consequences"))
     elif which in PR_KINDS:
         body += [str(row.get("title") or ""), str(row.get("text") or "")]
