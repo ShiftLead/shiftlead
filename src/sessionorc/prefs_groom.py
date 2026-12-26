@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import paths
+from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
 
 PROPOSED = "preferences.proposed.md"
@@ -82,14 +83,6 @@ def _now() -> str:
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")  # to the microsecond: a press and a conclusion apart
 
 
-def _parse(at: Any) -> datetime | None:
-    try:
-        got = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
-    except (TypeError, ValueError):
-        return None
-    return got if got.tzinfo else got.replace(tzinfo=UTC)
-
-
 def read() -> dict[str, Any]:
     """The groom state as the file holds it, `{}` where there is none or it cannot be read; `proposal` is dropped
     where its file is gone (a proposal stands only while `preferences.proposed.md` does)."""
@@ -130,7 +123,7 @@ def _base(doc: dict[str, Any], by: str, director: bool, now_base: str | None) ->
     interview's, the file as it started; anyone else's, and either where that reading is unknown, `now_base`."""
     if director:
         fill = doc.get("filled") if isinstance(doc.get("filled"), dict) else {}
-        at, groomed = _parse(fill.get("at")), _parse(doc.get("groomed"))
+        at, groomed = instant(fill.get("at")), instant(doc.get("groomed"))
         if fill.get("base") and at is not None and (groomed is None or at > groomed):
             return str(fill["base"])
     else:
@@ -261,8 +254,8 @@ def groom_cause(groom: str, now: datetime, doc: dict[str, Any] | None = None) ->
     doc = read() if doc is None else doc
     if isinstance(doc.get("proposal"), dict):
         return None
-    groomed = _parse(doc.get("groomed"))
-    pressed = _parse(doc.get("groom_now"))
+    groomed = instant(doc.get("groomed"))
+    pressed = instant(doc.get("groom_now"))
     due: str | None = None
     if pressed is not None and (groomed is None or pressed > groomed):
         due = str(doc["groom_now"])
@@ -278,7 +271,7 @@ def groom_cause(groom: str, now: datetime, doc: dict[str, Any] | None = None) ->
         return None
     key = due
     fill = doc.get("filled")
-    if isinstance(fill, dict) and fill.get("due") == due and (at := _parse(fill.get("at"))) is not None:
+    if isinstance(fill, dict) and fill.get("due") == due and (at := instant(fill.get("at"))) is not None:
         key = str(fill.get("key") or due)
         if now - at >= GROOM_RETRY:
             key = f"{due}, again after {fill['at']}"
@@ -300,7 +293,7 @@ def filled(cause: dict[str, Any], base: str | None = None) -> None:
 def read_before(doc: dict[str, Any] | None = None) -> datetime | None:
     """When the director's last concluded pass proposed, None before the first: a remembered copy the director read
     before it is one that pass could have read."""
-    return _parse((read() if doc is None else doc).get("read_before"))
+    return instant((read() if doc is None else doc).get("read_before"))
 
 
 def kept_remembered(read_at: str | None, before: datetime | None) -> bool:
@@ -309,7 +302,7 @@ def kept_remembered(read_at: str | None, before: datetime | None) -> bool:
     read after that proposal (an answer that came while the pass was writing, read by a later fill), waits for the next
     pass. `read_at` is the director's own copy's, which only its own `ao inbox` sets. Compared to the second, as mail
     is stamped, so one read in the proposal's own second is kept for the next pass."""
-    when = _parse(read_at) if read_at else None
+    when = instant(read_at) if read_at else None
     return before is None or when is None or when >= before.replace(microsecond=0)
 
 

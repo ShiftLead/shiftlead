@@ -336,6 +336,11 @@ FORWARDED = frozenset(
         "builtins_set",
         "repo_builtins",
         "repo_about",
+        "prefs_propose",
+        "prefs_accept",
+        "prefs_discard",
+        "prefs_groom",
+        "prefs_interview",
         # ids, stages, the rank
         "td_next",
         "td_take",

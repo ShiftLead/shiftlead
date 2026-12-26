@@ -778,3 +778,20 @@ async def test_an_interviews_conclusion_is_no_groom_pass_on_the_view(agent, tmp_
     async with LocalClient() as person:
         view = (await person.call("host"))["prefs"]
     assert view["groomed"] is None and view["unproposed"] == prefs_groom.read()["filled"]["at"]
+
+
+def test_the_proposed_row_renders_with_its_presses():
+    """The row's template is rendered, not only its data: a helper main no longer had made the whole Inbox a 500."""
+    from shiftlead.ui import common
+    from shiftlead.ui.inbox import prefs_rows
+
+    (row,) = prefs_rows({"proposal": {"why": "1 added", "at": "2026-12-03T10:00:00Z", "by": "d", "director": True}})
+    html = str(common.templates.env.get_template("inbox_row.html").module.row(row, "needs"))
+    assert 'data-act="prefs_accept"' in html and 'data-act="prefs_discard"' in html
+
+
+def test_every_preferences_press_has_a_route():
+    """A press the person's route does not name answers *no action*, whatever its handler says."""
+    from shiftlead.ui.app import PERSON_ACTIONS
+
+    assert {"prefs_accept", "prefs_discard", "prefs_groom", "prefs_interview"} <= set(PERSON_ACTIONS)

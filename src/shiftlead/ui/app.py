@@ -2062,6 +2062,10 @@ PERSON_ACTIONS = (
     "identity_ack",
     "reply",
     "unmail",
+    "prefs_accept",
+    "prefs_discard",
+    "prefs_groom",
+    "prefs_interview",
 )
 # the writes that take no press serial and ask no build: each comes many times a minute, or writes nothing a row draws
 # that a record's own delta does not bring (§4.5 *A press asks a build*, `NO_WAIT`)
