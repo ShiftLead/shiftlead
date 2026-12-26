@@ -2,17 +2,18 @@
  "id": "TD-3864",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3864",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3864",
  "pr": 7106,
- "entered_at": "2026-12-26T20:05:07Z",
+ "entered_at": "2026-12-26T20:08:41Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:05:07Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 37a6fe90a: ready, 3 minor findings. The script's use was tried by hand: a made-up token in a throwaway plumbing commit is found as 'github-pat ... reason:1', exit 3, in 0.41 s; a clean text exits 0 in 0.35 s. (1) A line that ends in betterleaks:allow passes, so a session can have a real key written by adding the marker. \u00a74.4 says so, but nothing records such a pass (the witness kind covers refusals only, and no review reads the acceptance as cadence \u00a77.20 has for a commit), and the synopsis's What it assumes says no way through is offered. (2) Worth keeping's third answer: its first half can be counted (the witness log is kept thirteen months), its second half cannot be looked up, since transcripts are not kept twelve months and tool-line and flow refusals have none; I agree with the first read here. (3) The history gives 1,100 writes on 2026-12-25; the branch holds 1,021 commits for that UTC day and 1,066 for the local one. The design's 'a thousand a day' holds. The first read's findings on the witness kinds' row and on a test of the secret-refused record stand for the build of TD-4301.",
+   "by": "ao-shiftlead-second-read-td-3864",
+   "to": "fact-check",
+   "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3864",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:05:31Z",
+    "ended": "2026-12-26T20:08:41Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1415193,
+      "cache_write": 96592,
+      "input": 32,
+      "output": 9200,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1968
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:08:41Z"
   }
  ],
  "intent": null,
