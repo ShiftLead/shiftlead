@@ -1,6 +1,17 @@
 {
  "base": "9379ba184acb5a0eea547ffd8128b6c18ec3bc43",
- "ended": null,
+ "ended": {
+  "at": "2026-12-26T04:48:09Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-4143, TD-4144, TD-4145, TD-4146, TD-4147, TD-4148 filed; wording fixed in #7038. A few stale lines inside older open entries were not filed again."
+ },
+ "filing": 7039,
+ "filing_head": "1f051b6ffa52d493e94b20534dfec756fca412ca",
+ "filing_merge": {
+  "since": "2026-12-26T04:48:09Z"
+ },
+ "fix_pr": 7038,
  "handed": [
   {
    "pr": 5909,
@@ -9,10 +20,18 @@
   {
    "pr": 7000,
    "read_from": "5ae1db7906ac70d6c3c4f9e868738684611e50de"
+  },
+  {
+   "pr": 7039,
+   "read_from": "9543e948a3e664cff8146212d16d4ca12201f142"
+  },
+  {
+   "pr": 7038,
+   "read_from": "9543e948a3e664cff8146212d16d4ca12201f142"
   }
  ],
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "holder": null,
  "offers": 1,
- "read_from": "9543e948a3e664cff8146212d16d4ca12201f142",
+ "read_from": "9379ba184acb5a0eea547ffd8128b6c18ec3bc43",
  "started_at": "2026-12-26T04:16:12Z"
 }
