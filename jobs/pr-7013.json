@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "record/2026-12-26",
  "pr": 7013,
- "entered_at": "2026-12-26T00:37:01Z",
+ "entered_at": "2026-12-26T00:38:06Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "6014262a86331da73dc95a26bc0efd2a0862e210",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6014262a86331da73dc95a26bc0efd2a0862e210",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "6014262a86331da73dc95a26bc0efd2a0862e210",
    "at": "2026-12-26T00:37:01Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "6014262a86331da73dc95a26bc0efd2a0862e210",
+   "at": "2026-12-26T00:38:06Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "6014262a86331da73dc95a26bc0efd2a0862e210",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
