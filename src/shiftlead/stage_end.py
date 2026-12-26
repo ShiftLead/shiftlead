@@ -17,7 +17,7 @@ import re
 import subprocess
 import tempfile
 import urllib.parse
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1065,6 +1065,38 @@ def _audit_cap(store: StageStore, team: str, key: str) -> int | None:
         return None
 
 
+def _audit_list(store: StageStore, team: str, key: str) -> int | None:
+    """The `list:` of `team`'s audit `key` in the team's flow on the state branch (TD-3645), None where it has none or
+    the flow cannot be read."""
+    from shiftlead import stage_audit_end
+
+    audit = stage_audit_end.audit_in(_flow_doc(store, team), key)
+    return flow3.list_of(audit) if audit is not None else None
+
+
+def _check_list(facts: Facts, root: str, named: Sequence[str], number: int, cap: int) -> tuple[str | None, str]:
+    """A `list:` audit's filing pull request read on the forge and checked (`stage_audit_filing.list_refusal`,
+    TD-3645): `(why the end is refused or None, the head it read)`."""
+    from shiftlead import stage_audit_filing as sf
+
+    ledger_dir, got = _filing_of(facts, root, number)
+    head = got.head if got is not None else ""
+    why = sf.list_refusal(named, got, number, cap, lambda tid: facts.text_at(f"{ledger_dir}/{tid}.md", head))
+    return why, head
+
+
+def _filing_of(facts: Facts, root: str, number: int) -> tuple[str, Any]:
+    """`(the ledger's directory, the filing pull request `number` as the forge gives it, or None)`."""
+    from shiftlead import stage_audit_filing as sf
+
+    ledger_dir = Records.of(root).ledger
+    pr = facts.pull_request(None, number)
+    if pr is None:
+        return ledger_dir, None
+    added = sf.added_entries(pr.files, ledger_dir, lambda f: facts.text_at(f, pr.base) is not None)
+    return ledger_dir, sf.Filing(pr.number, pr.state, pr.head, pr.fork, added, not_ours(pr))
+
+
 def _audit_coverage(store: StageStore, team: str, key: str) -> tuple[bool, int]:
     """Whether `team`'s audit `key` has `coverage:` in the team's flow on the state branch, and its `waive-max`
     (TD-3040)."""
@@ -1200,12 +1232,7 @@ def _check_filing(
     range, `read_from` to its base, in the home's checkout."""
     from shiftlead import stage_audit_filing as sf
 
-    ledger_dir = Records.of(root).ledger
-    pr = facts.pull_request(None, number)
-    got = None
-    if pr is not None:
-        added = sf.added_entries(pr.files, ledger_dir, lambda f: facts.text_at(f, pr.base) is not None)
-        got = sf.Filing(pr.number, pr.state, pr.head, pr.fork, added, not_ours(pr))
+    ledger_dir, got = _filing_of(facts, root, number)
     head = got.head if got is not None else ""
     texts: dict[str, str | None] = {}
 
@@ -1275,6 +1302,8 @@ def _call(
             filing=filing,
             cap=lambda owner, key: _audit_cap(store, owner, key),
             check_filing=lambda named, n, run, cap: _check_filing(facts, root, named, n, run, cap),
+            listed=lambda owner, key: _audit_list(store, owner, key),
+            check_list=lambda named, n, cap: _check_list(facts, root, named, n, cap),
             waive=waive,
             coverage_of=lambda owner, key: _audit_coverage(store, owner, key),
             read_findings=lambda named, n, head: _read_findings(facts, root, store, named, n, head),
