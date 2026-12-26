@@ -2,22 +2,29 @@
  "id": "TD-3638",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3638",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3638",
  "pr": 7031,
- "entered_at": "2026-12-26T04:51:53Z",
+ "entered_at": "2026-12-26T04:59:30Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "15810dc24fd5c4c08fa80c19fe74acf01c237589",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:51:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 15810dc24. 1. build-changing: the sent-back card says the techlead named a project it never named. src/shiftlead/ui/entries_review.py `_sent_back` builds \"it is <place>'s\" from the part's current place, whoever set it. Design \u00a74.9f (*What does not belong comes back*) gives that line only to a part `--looks` placed; one that went through the sorting is to say \"Its techlead says it is not catalog's.\" Reproduced: a note with source back, place \"\" and back.repo catalog, put through `intake.apply_answer` with a part placed at shopfront, draws \"You sent this to catalog. Its techlead says it is shopfront's: we sell nothing.\" That place is the sorter's guess, shown as the techlead's word, and the techlead's --why now follows it as its reason. **Fix it** and a place answer change the part's place too, and draw the same false line. The reader predates this pull request, but this one makes the first such notes, edits this line and adds the why. The fix: name the project from what the techlead said (note[\"place\"], which `rpc_entry_back` sets only for a --looks the home reads, or a field of its own in `back`), never from p[\"place\"]. Add a test that sorts a part sent back with no --looks and reads its card; tests/test_entry_back.py reads the line only for a --looks part, so it passes with the fault. 2. minor: a sent-back part still waiting for the sorting, or `unsorted`, draws no sent-back line at all: `_whole` in entries_review.py passes no `sent_back`, so the person sees their words again with nothing saying why. 3. minor: `_keep_pictures` in src/sessionorc/agent_mail.py compares the reference's repo with the bare name, so an outcome that writes ShiftLead/shiftlead#TD-41 is skipped with no log line and its pictures go after runs_keep_days. Compare the last path segment, or log the skip.",
+   "by": "ao-shiftlead-review-td-3638",
+   "to": "build",
+   "head": "15810dc24fd5c4c08fa80c19fe74acf01c237589",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3638",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:55:19Z",
+    "ended": "2026-12-26T04:59:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 446695,
+      "cache_write": 117769,
+      "input": 12,
+      "output": 8463,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2008
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:59:30Z"
   }
  ],
  "intent": null,
