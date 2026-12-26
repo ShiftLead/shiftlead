@@ -5,21 +5,21 @@
  "object": "7040",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7040",
+ "stage": "build",
+ "holder": null,
  "branch": "bump-cadence-prefix",
  "pr": 7040,
- "entered_at": "2026-12-26T07:14:01Z",
+ "entered_at": "2026-12-26T07:19:22Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "review": {
-   "head": "1b0e935f56c449575a8b21816107387e3a078c95",
+   "head": "bc63e0e33d2af465e04a08c41f2079db60ca0a48",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -51,6 +51,15 @@
    "to": "review",
    "head": "bc63e0e33d2af465e04a08c41f2079db60ca0a48",
    "at": "2026-12-26T07:14:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at bc63e0e33. Both findings of the last read are answered, the pin and the vendored ledgerboard are sound, and the whole-suite precheck is green. One new break comes from the board line itself. 1. build-changing: the new 'Not answers:' line in docs/user_attention/README.md makes Lift the hold refuse on this repo after Not clear. ledgerboard's covers() reads that line, so an item marked Not clear now has the state 'open', not 'decided'. src/sessionorc/board.py:1634-1636 sorts on that state: 'open' is case (d), so the press is refused with 'TD-n's hold is asked on board:<key>: answer it there'. Design \u00a74.4 (Lift the hold is a lift on the press, case (b)) and \u00a74.9c (The person may answer meanwhile, second road) both say this press is taken and closes the item, and that a claim on the item's own key refuses naming its holder. Shown by running: tests/test_not_clear_reanswer.py passes 15 of 15 at this head, but its fixture board has no such line. With the same two texts declared in its BOARD_HEAD, 2 fail: test_lift_the_hold_after_not_clear_lifts_past_a_claim_on_the_entry and test_a_claim_on_the_items_own_key_refuses_both_naming_the_holder, each with the case (d) message. Fix: in that lift, count an open item whose Decided: is a Not clear text (said_not_clear) as decided, and run those tests with the line declared as well as without it. Or change the design so that this road goes away, and stop drawing the press there. Check the merge side too: from reading, not run, ledgerboard's tripwire (src/sessionorc/ledgerboard/__init__.py:10416-10502) with the line declared no longer counts closing such an item '\u2014 lifted' as its answer, so a lift with no suffix would draw tripwire-no-decided. If so, \u00a74.4 should say how that pull request merges, or the line should wait for an upstream fix. Taking the line and its test out of this pull request, and wording \u00a74.4 as still to come by TD-3991, is also enough to ship the pin move. 2. minor: scripts/look_home.py:476's comment says of entry_id.py 'the package imports it'. The ledgerboard package does not; nudge_user_attention.py:145, the reader, does. Say 'the reader imports it'.",
+   "by": "ao-shiftlead-review-job-pr-7040",
+   "to": "build",
+   "head": "bc63e0e33d2af465e04a08c41f2079db60ca0a48",
+   "at": "2026-12-26T07:19:22Z"
   }
  ],
  "closed_at": null
