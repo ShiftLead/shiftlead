@@ -2070,7 +2070,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {%- if e.answer_line %}<div class="qpress {{ 'qp-idle' if e.put_off else 'qp-needs' }}" role="status">{{ cap_first(e.answer_line) }}.</div>{% endif %}
 {%- if e.put_off and whole %}<div class="qpress qp-idle" role="status">{{ cap_first(state_words(e.put_off) if mode == 'card' else e.put_off) }}.</div>{% endif %}
 {%- if e.unnumbered %}{#- takes no press until it has a number (§4.4b) #}
-<div class="row gap wrap mfoot"><span class="st">in {{ e.name }}'s ledger, with no number yet — nothing can be pressed until it has one</span><span class="grow"></span><a class="btn sm ghost" href="{{ e.url }}">Open</a></div>
+<div class="row gap wrap mfoot"><span class="st">in {{ e.name }}'s ledger, with no number yet — nothing can be pressed until it has one</span><span class="grow"></span>{% if not on_repo %}<a class="btn sm ghost" href="{{ e.url }}">Open</a>{% endif %}</div>
 {%- else %}
 {%- if then and not whole %}
 {#- the Repo page's *for you* row and the Inbox's *Later* row: *Asked once TD-n closes* in its answers' place (TD-1950) -#}
