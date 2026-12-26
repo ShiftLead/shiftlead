@@ -2,22 +2,29 @@
  "id": "TD-3637",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3637",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3637",
  "pr": 7098,
- "entered_at": "2026-12-26T18:38:08Z",
+ "entered_at": "2026-12-26T18:40:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8ec3788ea54c1e070b114bcb2d5ab01dc53445f7",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T18:38:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8ec3788ea. Found by reading the code, not by running it. Two to fix, four minor. 1. build-changing: an Add whose answer is lost is added twice. app.js:7315 clears the kept operation id (ENTRY_OP) on every failure: a dropped connection and the 'home restarted while this was under way' end as well as a refusal. The home may have written the note by then (rpc_intake_add saves it before it answers, and dedupes only on that press id). The next press on the same words mints a new id, so it makes a second note, and for a named repo a second hand-off; with a file attached it is refused instead, 'draft ... is already claimed'. Design 4.9f says 'one sent twice is one note', as does the comment above the code. Keep the id unless the home itself refused the Add, and add a test that lands the Add, drops its answer and presses again. 2. build-changing: words kept with a picture cannot be added after an hour. The form now keeps the words and the draft token in localStorage with no end, but the hourly sweep removes an unclaimed draft folder an hour after its last write (ATTACH_PART_IDLE_S, agent_tick.py:10820). Reopened later, the form sends the kept token and draft_folder (agent_common.py:626) refuses the Add: 'no draft ... on this host (swept after an hour unclaimed ...)'. A new Attach in that opening is refused the same way, since attach.open seeds the dead token. The person must find and delete the path by hand, and the picture is gone. 4.9f's new line says a reopened form hands on the files its words still name, while 4.4 'An abandoned form' still says one hour. Decide it in the design (keep such a draft longer, or have the form say the picture is gone and still take the words), then build and test it. 3. minor: the box stays editable while an Add is out, and landed() then blanks the box and the kept words, so anything typed meanwhile (or after closing and reopening the form) is lost. Clear only if the words are still those sent. 4. minor: the Shell dialog's Start has no in-flight guard (app.js, #shellstart), so a double press or a held Enter opens two windows and creates two shells. The New session form has one. 5. minor: Done when asks for browser tests that the page's open box and its terminal are left as they were, and that Resume with changes lands as before. test_entry_form_browser.py checks the scroll only, and its 'plain' stage only counts the pop field on /new?prefilled=1 and never submits. The four shots show the dialog alone, so none shows + Entry and + Session in the top bar, nor the second-row placement on a phone that the UI check claims. 6. minor: the branch conflicts with main in src/shiftlead/briefs/entry.md; rebase and re-read that file's Type line after.",
+   "by": "ao-shiftlead-review-td-3637",
+   "to": "build",
+   "head": "8ec3788ea54c1e070b114bcb2d5ab01dc53445f7",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3637",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T18:38:38Z",
+    "ended": "2026-12-26T18:40:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 905624,
+      "cache_write": 161384,
+      "input": 18,
+      "output": 8645,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6452
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T18:40:46Z"
   }
  ],
  "intent": null,
