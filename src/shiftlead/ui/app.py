@@ -382,6 +382,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _ledger_stamp,  # noqa: F401
     _live_named,  # noqa: F401
     _login_named,  # noqa: F401
+    _moved_checkout,  # noqa: F401
     _moved_fields,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
