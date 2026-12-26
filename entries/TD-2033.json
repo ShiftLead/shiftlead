@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-2033",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
  "entered_at": "2026-12-26T06:56:09Z",
@@ -16,7 +16,7 @@
  },
  "moves": 13,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
+   "head": "208ef2203f33b0c181fba89645551c3e5fbfaf5b",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -2161,6 +2161,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T06:56:09Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-fact-check-td-2033",
+   "to": "merge",
+   "head": "208ef2203f33b0c181fba89645551c3e5fbfaf5b",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:56:31Z",
+    "ended": "2026-12-26T06:58:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 757382,
+      "cache_write": 129784,
+      "input": 18,
+      "output": 8051,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6754
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 108,
+      "output": 46478,
+      "cache_read": 6426916,
+      "cache_write": 469601,
+      "turns": 54,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.9861
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:58:55Z"
   }
  ],
  "intent": null,
@@ -2221,6 +2274,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "208ef2203f33b0c181fba89645551c3e5fbfaf5b",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
