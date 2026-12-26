@@ -207,6 +207,8 @@ def fold_key(ev: dict[str, Any], n: int) -> tuple[Any, ...]:
         return ("usage", str(ev.get("profile")))
     elif kind == "queue":
         return ("queue",)
+    elif kind == "intake":
+        return ("intake",)
     elif kind == "redraw":  # a record's redraw, or every record's (`Run.reading_moved`)
         ids = ev.get("ids")
         return ("redraw", None if ids is None else ",".join(map(str, ids)))

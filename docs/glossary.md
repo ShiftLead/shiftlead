@@ -120,7 +120,7 @@ not mix:
 - **flow** — the path a ledger entry takes from filed to done, written as records: a list of **stages**, a
   list of **audits**, in one file a check must pass (design §4.9c,
   TD-1954). A team runs one flow; the person is in every flow and is no stage. Built in: `design-wise` (the first shape's `td`), `build-review`,
-  `build`. *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul; TD-307), reshaped 2026-11-21 (TD-1954).
+  `build`, and `design-build-review` (*designed, not built*, TD-4122). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul; TD-307), reshaped 2026-11-21 (TD-1954).
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
@@ -131,6 +131,10 @@ not mix:
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
   flow's total cap, `max-moves`, bounds the whole trip. — *proposed* 2026-11-21 (design §4.9c).
+- **known fix** — of a fault that blocks a review: its reviewer can say the one way to mend it, and mending it changes
+  nothing the person was told, goes against nothing settled and is not a fault come back. A flow's `known-fixes` lets a
+  review whose every blocking fault has one go on past its **limit** without the person. — *proposed* 2026-12-25 (design
+  §4.9c, TD-3787; *designed, not built*, TD-4117).
 - **stage's question** — what the person reads when a stage's end sends an entry to them: the decision in one
   sentence, two to four choices each with what it leads to, one of them recommended or none, and a short context. The
   session that ends the stage writes it; where none could, the home's fallback says so (design §4.9c, TD-3378). *Not:*
@@ -458,7 +462,7 @@ not mix:
   composer, not sent). The page writes no file (design §4.9 *Add an entry to the ledger*).
   *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28*.
 - **Entries to review** — the Queue's section of what the person added and the **sorter** proposes a place for, each approved,
-  answered, fixed or dropped before any work starts (design §4.9f; *designed, not built*, TD-3639). *Not:* triage. —
+  answered, fixed or dropped before any work starts (design §4.9f; *built by TD-3639*). *Not:* triage. —
   **decided** 2026-12-21 (Paul).
 - **sorter** — the built-in seat that splits what the person added into entries and proposes where each goes. It runs with
   no tools, so it can only propose (design §4.9f *The sorting*; *Built by TD-3636*). A word for these docs and

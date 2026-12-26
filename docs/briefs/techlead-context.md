@@ -57,7 +57,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   is §4.9c's *Lost* or *Silent*, offered again once by the home — at a second loss an entry or a job
   goes to the person, and an audit waits for its next clock and the person is told — never restarted
   as a crash.
-- **Adding entries** (§4.9f; designed, not built, TD-3500): one form on every page takes the person's words for any repo or
+- **Adding entries** (§4.9f, TD-3500; `ao entry add`, the sorter and the Queue's review are built, the rest designed,
+  not built): one form on every page takes the person's words for any repo or
   none; a sixth built-in seat, the **sorter**, filled by the tick like the three above and started with no tools, splits
   them and proposes a place for each; the person approves each on the Queue before it reaches a techlead. A techlead may
   then be handed words for several entries at once, and sends back a part that is another project's (`ao entry back`).
