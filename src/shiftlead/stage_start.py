@@ -31,7 +31,7 @@ ROLE_OF = {"design": "designer", "build": "grinder", "review": "reviewer"}  # `g
 STAGE_TEMPLATE = Path(__file__).resolve().parent / "briefs" / "stage.md"
 FACTS = {
     "work-pushed": "the entry's branch is pushed and its pull request is open; its precheck is green unless the next "
-    "stage is another build; where a build's next is `merge` or a review, the pull request archives the entry",
+    "stage is another build; where a build's next is `merge` or a review, the pull request {archivefact}",
     "ship": "the pull request's head is the commit you read; give `--findings <n>`, every finding you raised, "
     "0 where it is omitted",
     "changes-wanted": "a reason is given, which is the review, with `--findings <n> --blocking <m>`: every finding "
@@ -48,6 +48,7 @@ CHECK_WAITS_FACT = (
     "it a verdict; and at its head the entry's `Blocked by` adds at least one blocker that holds: an open entry's id, "
     "an `until` after today, an `event (<name>)` whose section is in the entry, or {waitsgate}"
 )
+LAST_STEP = "{laststep}"
 LIVE_CHECK = (
     "\n**This entry is a live check** (`Kind: live-check`): this replaces any building the brief below asks for. You "
     "write no code. You read the live copy and never press it: `ao status -v`, a record's fields, `ao promote status`, "
@@ -360,6 +361,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     if check:
         lines.append(f"- `{CHECK_WAITS}`: {CHECK_WAITS_FACT}")
         lines.append(LIVE_CHECK)
+    elif kind == "build":
+        lines[-1] += LAST_STEP  # nothing in a repo that has not moved (§4.4b *What finishes an entry's work …*)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
         lines.append(ANSWER_WORTH.format(words=_worth_keeping()))

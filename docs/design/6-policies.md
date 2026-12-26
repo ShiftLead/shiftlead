@@ -85,9 +85,9 @@ is agent code and needs no grant; a session doing the same work does.
     with no rate to project by holds nothing at the person's line, while the tool's own limit has no age test, so a window
     last read at 100% holds the start however old the reading, until its reset passes or a newer reading shows room. A window
     at 100% whose reset is **not known** holds it too, as it marks a live session `limited`. A record
-    with no agent (a shell, a command run) has no account and starts at its instant. The line is what a restart and a
-    seat's fill wait for too (*Keeping a team running*, below). The tool's own limit is a timed start's alone: a restart or a
-    fill reads only the line, so on an account with no reserve it goes ahead at the limit (TD-3812).
+    with no agent (a shell, a command run) has no account and starts at its instant. The home's own
+    starts and a person's Restart are held at the same two readings, each in its own way; a person's New session, `ao new`
+    and Resume are not (*Keeping a team running*, *No start into a full account*, below).
   - **How long.** As long as there is no room, with no bound of its own: a window past its reset holds nothing, so a
     wait with a known reset ends there at the latest unless another window is full. The wait writes no `restarts`
     entry and counts toward no ceiling. At 100% with no reset known it lasts until a newer reading shows room; if none
@@ -216,7 +216,69 @@ is agent code and needs no grant; a session doing the same work does.
   run at the home), so a member on an unreachable host is left as it is until its link returns —
   refused, not queued, looked at again on the next tick; the nudge and the seat close run at the
   home and execute on the member's node as any act does. A policy needs no grant and passes no
-  gate; it acts on the record's own fields and never on text a session wrote. The rules:
+  gate; it acts on the record's own fields and never on text a session wrote.
+  **No start into a full account** (TD-3812). An account is full at **the tool's own limit** as it is over **the
+  person's line**, the two readings of *A start waits for its account* (*Start time*, above): a brief sent into either is
+  refused by the tool or paused by the gate. What the home's own starts after the cut-over, and a person's Restart, do
+  there:
+  - **A start on a list of logins takes the first usable one**, and *usable* already leaves out a login at its limit as it
+    does one at its reserve (§4.9d *The logins, in order*). So a seat's fill, the director's, the sorter's, and a
+    stage's, an audit's or a job's launch pass to the next login of the list, and wait only where none is usable: a seat
+    as *no login usable*. This holds with no reserve set, on the home and on a node, whose own launch picks.
+  - **A seat's lost-brief replay picks as its fill does** (rule 1; *designed, not built*, TD-4298: until it lands, one
+    goes to the login its launch record names, held back by that login's line and by the gate's mark, and one on a node
+    whose launch record names none sends that record's list). It is asked for as a fill of that seat is, before anything
+    is closed: the list is the one a fill would read now, with the seat's model. On the home it takes the first usable
+    login of it; on a node it sends the list with no login, whatever login the launch record holds (a move down the list
+    leaves one there), and the node picks.
+    - *With no login*, none usable or none offering the model, nothing is closed or replayed and nothing is counted, and
+      each later tick picks again; a record the tick has already closed for the replay stays pending with the pick's
+      word, *no login usable* or *cannot run*, as its unfillable one, so a question goes round it. A node that refuses
+      the list after the close leaves the record pending the same way (§4.9d *How each one runs*).
+    - *The pick alone holds it.* The gate marks any live unattended session over the person's line, one whose brief was
+      lost among them (*Usage gate*, below), and that mark does not hold this replay, nor does the home's own reading of
+      the last run's account: the mark is about the login the seat would leave, and the pick already leaves out every
+      login over the line or at its limit. The mark goes with the closed run. Where the pick finds none, the mark
+      stands as on any session.
+    - *A move down the list does not take it first.* A built-in seat's or the director's record marked *no hook since
+      launch* is not moved (§4.9e *A session moves down the list*), on the home or a node: a move looks only below the
+      last login and hands over a conversation, and here there is none, while the replay looks at the whole list and
+      says again why the seat was filled.
+  - **A person's Restart** (rule 2; *designed, not built*, TD-4298: until it lands it reads the person's line alone, at the
+    home, of the login or profile the launch record names).
+    - *Of a session launched on a list*, a stage's, an audit's or a job's: it starts on the first usable login of the
+      launch record's `login_list` that offers its `seat_model`, which may be another login, and another tool, than the
+      last run's. That is the list it was launched with, as at a move down the list (§4.9e), and not the team's or the
+      set's as it stands now: a Restart starts the session as its launch record says, so a login taken off the list since
+      can still be picked, while a seat's replay, which stands for a fill, reads the list of now. It is refused where
+      none is usable or none offers the model, in the pick's own words: *<name>: no login usable on kmaster for opus: claude-code:paul: limited*.
+    - *Of any other*, which names one login: it is refused at the tool's own limit, *<name>: its account claude-code:paul
+      is at its limit (week, resets Thu 07:00), so the tool would refuse its brief: restart it after that*, the end
+      reading *(week, no reset known) … restart it once the account has room* where no reset is known; and over the
+      person's line in today's words. The limit is read first.
+    - A press never waits: it is refused, and pressed again. Nothing marks the record. A seat's Restart at its
+      fill ceiling creates nothing, so it reads neither.
+    - **On a node the node answers**, since it holds the login (*The account is read where the session would run*, above):
+      the home asks it over `restart_room {id}` (§4.4a) after every refusal it can make itself and before the close,
+      and waits up to `START_ROOM_WAIT`. With a list the node runs the pick, and the create then sends the
+      list with no login, as a team's launch there does. A node that does not answer, or answers with something else,
+      refuses the press, *<host> did not say whether the account has room: nothing was touched, press again*. One too old
+      to have the method, one that answers a timed start's `start_room` among them, holds nothing, and the create's own
+      answer stands.
+    - **Two of its outcomes are counted** in the log of what the home witnesses (§4.4, `press`): a Restart refused at the
+      tool's own limit (of a session launched on a list, one whose pick names a login as *limited*) that the test before
+      this rule would have let through, and one made on another login than the last run's. That earlier test is the
+      home's reading of the person's line for the launch record's profile. It is kept for this count alone and holds
+      nothing: a refusal it would have made too is not counted, though the limit, read first, gives the words.
+  - **What a person or a session starts by name is not held**: New session, `ao new` and Resume, with no start time, start
+    at once on the login they name, whatever its usage. Whoever starts one chose the login, and may want the session open
+    for when the account has room; at the tool's limit its state reads `limited`, and the gate pauses it as it does any.
+    With a start time it waits, as *A start waits for its account* says.
+  - **The first shape's starts read the person's line alone**: rules 1, 2, 7 and 8's restarts of a member and the
+    fills of a team's own seats. None of them runs after the cut-over (§4.9e *What decides which shape runs*), and they
+    go with the first shape (TD-2056), so they are left as they are.
+
+  The rules:
   1. **Crash restart.** (Never a session whose record is marked `moving`, §4.9e *A session moves down the list*. Never a session started for a stage or an audit of a format-3 flow, TD-1954: one that
      exits is offered again by §4.9c *The home acts only where no session will*, and a clean exit after `ao stage
      end` is no crash.) A supervised member **other than a seat** (an extra seat excepted: restarted here while it holds unread mail or
@@ -324,8 +386,9 @@ is agent code and needs no grant; a session doing the same work does.
      nothing says how it was started), a `working` or `needs-you` one (wait, or Wrap up), a
      suspended one (§4.8a), a `scheduled` one (`ao at`), a seat (rule 3 fills it) — save one whose `restart_ceiling` says `why: fill`, where — after the suspended, superseded and scheduled refusals, and before any other, since it creates nothing — the press clears the mark and leaves the fill to rule 3 (*The ceiling is a rate, not a stop*, TD-1422), a record whose
      name is held by another live record, one whose launch record's stop time has passed (*its
-     stop time has passed — Resume with changes…*), and one whose profile is over its usage line
-     (the gate would pause what the press started). Every refusal is made before anything is
+     stop time has passed — Resume with changes…*), and one whose account is full, at the tool's own limit or over the
+     person's line, with no other login to take (*No start into a full account*, above: the tool would refuse the brief,
+     or the gate would pause what the press started). Every refusal is made before anything is
      touched. A create that fails after the close is told to the person as the press's answer:
      the record stays `closed` with its marks, so the row stands and the press can be made again —
      a run-only record too, since the close a restart makes writes no `run_ended` (§4.9, TD-1149).
