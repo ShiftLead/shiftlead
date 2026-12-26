@@ -282,6 +282,53 @@ with sync_playwright() as p:
         out["parts"] = [s["parts"] for s in sent if "parts" in s]
         out["lines"] = pg.locator(".qrvdone").all_inner_texts()
         out["refused"] = card(pg, "third ready one").locator(".qpnote.bad").all_inner_texts()
+        # a later press on the refused part takes **Approve all**'s why
+        c = card(pg, "third ready one")
+        c.get_by_role("button", name="Fix it").click()
+        c.locator('[data-box=fix] textarea').fill("on a phone too")
+        c.locator('[data-box=fix]').get_by_role("button", name="Send").click()
+        card(pg, "third ready one").locator(".qpbusy").wait_for(timeout=10000)
+        out["after"] = card(pg, "third ready one").locator(".qpnote.bad").all_inner_texts()
+    elif stage == "approve_reread":
+        import pathlib
+        pg.locator("[data-rv=approve-all]").click()
+        pg.locator("[data-rv=approve-yes]").click()
+        done(pg, "second ready one").wait_for()
+        card(pg, "third ready one").locator(".qpnote.bad").wait_for()
+        pg.wait_for_timeout(1000)
+        pathlib.Path(f"{shots}.refused").write_text("x")
+        while not pathlib.Path(f"{shots}.changed").exists():
+            pg.wait_for_timeout(50)
+        pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        card(pg, "third ready one").locator(".qpbusy").wait_for(timeout=10000)
+        out["after"] = card(pg, "third ready one").locator(".qpnote.bad").all_inner_texts()
+    elif stage == "change":
+        # the send fails, the page is loaded again, and **Change answer** puts the box back with what was typed
+        pg.route("**/api/intake/act", lambda r: r.fulfill(
+            status=409, body=json.dumps({"detail": "not in this test"}), content_type="application/json"))
+        def fail_and_change(words, send):
+            send(card(pg, words))
+            card(pg, words).locator(".qhold[data-state^=failed]").wait_for(timeout=15000)
+            pg.reload(wait_until="load")
+            card(pg, words).locator(".qhold[data-state^=failed]").wait_for()
+            card(pg, words).get_by_role("button", name="Change answer").click()
+        def answer(c):
+            c.get_by_role("button", name="Answer…").click()
+            c.locator("[data-box=answer] textarea").fill("my long answer")
+            c.locator("[data-box=answer]").get_by_role("button", name="Send").click()
+        fail_and_change("a question to answer", answer)
+        box = card(pg, "a question to answer").locator("[data-box=answer]")
+        out["answer"] = [box.is_visible(), box.locator("textarea").input_value()]
+        def fix(c):
+            c.get_by_role("button", name="Fix it").click()
+            c.locator("[data-f=place]").select_option("beta")
+            c.locator("[data-f=owner]").select_option("you")
+            c.locator("[data-box=fix] textarea").fill("and on a phone")
+            c.locator("[data-box=fix]").get_by_role("button", name="Send").click()
+        fail_and_change("first ready one", fix)
+        box = card(pg, "first ready one").locator("[data-box=fix]")
+        out["fix"] = [box.is_visible()] + [box.locator(f"[data-f={f}]").input_value()
+                                           for f in ("place", "owner", "words")]
     elif stage == "cancel":
         pg.locator("[data-rv=approve-all]").click()
         pg.locator("[data-rv=approve-no]").click()
@@ -450,7 +497,43 @@ async def test_approve_all_sends_what_was_drawn_and_leaves_a_refused_one_with_it
     assert got["parts"] == [["n-00000001.1", "n-00000001.2", "n-00000001.3"]]
     assert [ln.split(" ")[0] for ln in got["lines"]] == ["Sent", "Sent"]
     assert got["refused"] == ["Not handed over: nobody to take it just now."]
+    assert got["after"] == []
     assert len(_asks(agent, seat)) == 2
+
+
+async def test_approve_all_s_why_goes_once_the_part_reads_otherwise(
+    served, agent, browser_python, tmp_path, monkeypatch
+):
+    url, _ = served
+    _seed()
+    mark = tmp_path / "m"
+    real = agent._intake_hand
+
+    async def hand(note, p):
+        if p["words"] == "third ready one":
+            from sessionorc.agent_common import RpcError
+
+            raise RpcError("nobody to take it just now")
+        return await real(note, p)
+
+    monkeypatch.setattr(agent, "_intake_hand", hand)
+
+    async def reread() -> None:
+        await _until(Path(f"{mark}.refused"))
+        note = intake.read_note("n-00000001")
+        note["parts"][2].update(state="rereading", was="ready", why="", asked_at=_ago(seconds=1))
+        intake.write_note(note)
+        Path(f"{mark}.changed").write_text("x")
+
+    got, _ = await asyncio.gather(_drive(browser_python, url, "approve_reread", str(mark)), reread())
+    assert got["after"] == []
+
+
+async def test_change_answer_after_a_load_puts_the_box_back_with_what_was_typed(served, browser_python):
+    url, _ = served
+    _seed()
+    got = await _drive(browser_python, url, "change")
+    assert got == {"answer": [True, "my long answer"], "fix": [True, "beta", "you", "and on a phone"]}
 
 
 async def test_a_read_that_began_before_an_answer_was_written_does_not_take_its_line(served, browser_python):

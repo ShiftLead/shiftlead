@@ -3066,6 +3066,8 @@
     const had = el && el.contains(document.activeElement);
     forget(rec);
     if (!el) return;
+    // a part of *Entries to review*: its card's own box, filled from what was sent, which holds across a load
+    if (rec.act === "intake" && AO.reviewBack && AO.reviewBack(rec)) return;
     if (rec.box) {
       el.querySelectorAll("details.qdots").forEach((d) => AO.fillMenu(d));  // a ⋯'s items are drawn when asked for
       const x = [...el.querySelectorAll(`[data-act="${rec.box.act}"]`)].find((c) => sameBox(boxOf(c.dataset), rec.box));
@@ -3098,6 +3100,7 @@
     AO.drawAnswer(rec);
     if (had) AO.answerFocus(rec, ".qistart");
     if (wasHeld) holdSaid("ao:holdend");
+    if (rec.act === "intake" && AO.reviewSent) AO.reviewSent(rec.body.part);
     try {
       await AO.timePress(rec.control, async (clock) => {
         const r = await clock.fetch(rec.url, { method: "POST", headers: { "content-type": "application/json" },
@@ -9480,7 +9483,9 @@
     const nothing = { read: () => {}, refresh: () => {} };
     if (!root) return nothing;
     let tag = root.dataset.etag || "", reading = false, again = null, reads = 0;  // `reads`: each one numbered
-    const whys = {};  // part → why **Approve all** could not send it
+    // part → `{why, after, was}`: why **Approve all** could not send it, until a later press on the part is sent or a
+    // read after the refusal shows its card otherwise than the first such read did
+    const whys = {};
     const earlierAsked = () => new URLSearchParams(location.search).has("earlier");
     const cardOf = (part) => root.querySelector(`.qcard[data-card="${CSS.escape(`intake:${part}`)}"]`);
     const keyOfNode = (n) => n.dataset.card || n.dataset.done || "";
@@ -9489,7 +9494,8 @@
     const holds = (card) => card.hasAttribute("data-sending") || sending(card) || !!card.querySelector(".rvbox:not([hidden])")
       || (card.contains(document.activeElement) && /^(SELECT|TEXTAREA|INPUT)$/.test(document.activeElement.tagName));
     function paintWhys() {
-      Object.entries(whys).forEach(([part, why]) => {
+      $$(".qpwhy", root).forEach((x) => x.remove());  // a card kept as it was may still carry one that is over
+      Object.entries(whys).forEach(([part, { why }]) => {
         const card = cardOf(part), row = card && card.querySelector(".mailrow");
         if (!row || row.querySelector(".qpnote.bad")) return;  // the home's own why is drawn already
         const p = document.createElement("p");
@@ -9497,6 +9503,7 @@
         row.querySelector(".qpwords").before(p);
       });
     }
+    const unsay = (part) => { delete whys[part]; paintWhys(); };
     // the new reading put in, what the person holds and what is done kept in its place
     function merge(html, clear, nth) {
       const holder = document.createElement("div");
@@ -9504,6 +9511,13 @@
       const active = document.activeElement, old = $("#qreviewsec", root), kept = [];
       let stale = false;
       let next = $("#qreviewsec", holder);
+      Object.entries(whys).forEach(([part, w]) => {
+        if (nth <= w.after) return;  // a read that began before the refusal says nothing of the part since
+        const card = next && next.querySelector(`[data-card="${CSS.escape(`intake:${part}`)}"]`);
+        const now = card ? card.outerHTML : "";
+        if (w.was === undefined) w.was = now;
+        else if (now !== w.was) delete whys[part];
+      });
       if (old) {
         $$(".qrvgroup", old).forEach((g) => {
           let after = "";
@@ -9555,9 +9569,11 @@
       if (reading) { again = { clear: !!(how.clear || (again && again.clear)) }; return; }
       reading = true;
       const nth = ++reads;
+      // while a why waits for the card as it stood at the refusal, no digest is sent: a 304 would draw nothing
+      const whole = how.clear || Object.values(whys).some((w) => w.was === undefined);
       try {
         const res = await fetch(`/queue/review${earlierAsked() ? "?earlier=1" : ""}`,
-          { cache: "no-store", headers: tag && !how.clear ? { "If-None-Match": tag } : {} });
+          { cache: "no-store", headers: tag && !whole ? { "If-None-Match": tag } : {} });
         if (res.ok) {
           const html = await res.text();
           tag = res.headers.get("ETag") || "";
@@ -9591,6 +9607,7 @@
     }
     // one of the section's own presses, sent as it is made: an operation, waited for where it runs on
     async function send(clock, url, body, msg) {
+      (body.parts || [body.part || body.intake_part]).forEach(unsay);
       const r = await clock.fetch(url, { method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ ...body, op: AO.mintKey(), wait: AO.OP_WAIT }) });
       if (!r.ok) {
@@ -9634,7 +9651,7 @@
       try { got = await send(clock, "/api/intake/approve", { parts }, "intake:all"); } finally { mark(false); }
       (got.results || []).forEach((r) => {
         if (r.sent) done(r.part, AO.reviewSaid(r));
-        else if (r.why) whys[r.part] = r.why.charAt(0).toUpperCase() + r.why.slice(1);
+        else if (r.why) whys[r.part] = { why: r.why.charAt(0).toUpperCase() + r.why.slice(1), after: reads };
       });
     }
     root.addEventListener("click", (e) => {
@@ -9713,6 +9730,27 @@
       read({});
     };
     AO.reviewFailed = () => { tag = ""; read({}); };
+    AO.reviewSent = unsay;
+    // **Undo** and **Change answer** on words or a **Fix it**: the card's box again, holding what was sent. False where
+    // there is no box to open (a button's answer, or a part that no longer offers it, whose words are then said).
+    AO.reviewBack = (rec) => {
+      const b = rec.body, card = cardOf(b.part);
+      const want = b.act === "fix" ? "fix" : b.act === "answer" && typeof b.words === "string" ? "answer" : "";
+      if (!card || !want) return false;
+      const opener = card.querySelector(`button[data-rv="open-${want}"]`);
+      const at = (f) => card.querySelector(`[data-box="${want}"] [data-f="${f}"]`);
+      if (!opener || (b.words !== undefined && !at("words"))) {
+        if (b.words !== undefined) AO.toast(`Not sent: ${b.words}`);
+        return false;
+      }
+      opener.click();
+      ["place", "owner", "words"].forEach((f) => {
+        if (b[f] === undefined || !at(f)) return;
+        at(f).value = b[f];
+        at(f).dispatchEvent(new Event("change", { bubbles: true }));  // Personal hides the owner
+      });
+      return true;
+    };
     window.addEventListener("pageshow", (e) => { if (e.persisted) read({ clear: true }); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) read({}); });
     paintWhys();
