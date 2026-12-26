@@ -2,19 +2,20 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3964",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T23:14:00Z",
+ "entered_at": "2026-12-26T23:19:58Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 2,
   "second-read:ship": 1,
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
+   "head": "b9803ebd621033d63683e8078754ee6d587b9851",
    "stage": "second-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "fact-check": {
    "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
@@ -720,6 +721,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:14:00Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b9803ebd621033d63683e8078754ee6d587b9851. The names the design cites are in the code, the lists in \u00a74.3 allow a member in both, the counts and costs add up but for one, my own simulation gives odds near the design's (6, 28, 66, 78, 89 against 6, 28, 67, 81, 92), the synopsis keeps its shape at 40 lines, and Worth keeping answers all three. One finding blocks. 1. build-changing: \u00a74.9b \"What the model is given\" says the clone's virtualenv is made before the session starts, \"so a model that runs the tests can, and what they import is the case's code\". It does not hold for the head under review. The clone stands on the default branch, the parentless commit; the pull request is the branch `change`. The prompt, which is the real review brief, tells the reviewer to run code only in a new `git clone` under `$SHIFTLEAD_SCRATCH/copies/<name>` at the head. That copy has no virtualenv and the fence has no network: tried here, `pdm sync -G ui -G dev` in a fresh clone with the network refused fails on all 52 packages, with this machine's warm pdm cache. What is left is the clone's own Python run in the copy, and its editable install names the clone's `src`, the base without the change: pytest has no `pythonpath` setting, and the check that stops such a run (TD-3377) merged on 2026-12-17, so in a case pinned before that day the head's tests run against the base's code and say nothing; in a later one they stop and name `pdm sync` as the cure, which cannot run. This is the fault the last round mended for today's code, with the base in today's place, and TD-4134's Done when would pass with it: it tries imports only \"in the clone\". A real review makes its copy's virtualenv from the network, so the set would measure reviewers that cannot test what they read. Say how the head's code is run: for instance the judge makes the review copy at the head, with its virtualenv, in the making step and the paragraph on the forge names it; or the copy's virtualenv can be made in the fence from the cache alone. Then hold it in TD-4134's Done when: in the fence, a test run in a copy at the head, made as the prompt says, imports the head's `src`. 2. minor: \u00a74.9b \"The cost\", the synopsis and TD-4137 give Fable's run as $232; 84 reviews at the $2.77 the same paragraph gives are $232.68, so $233, or give the mean to three places. The last first read's two minors (bare `ao` in the clone is today's code; the making step alone has the source) are still open at this head and I agree with both; they are not counted here.",
+   "by": "ao-shiftlead-second-read-td-3964",
+   "to": "design",
+   "head": "b9803ebd621033d63683e8078754ee6d587b9851",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:14:28Z",
+    "ended": "2026-12-26T23:19:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1309173,
+      "cache_write": 103609,
+      "input": 30,
+      "output": 15719,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5486
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 22,
+      "output": 16522,
+      "cache_read": 876414,
+      "cache_write": 86779,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2248
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:19:58Z"
   }
  ],
  "intent": null,
