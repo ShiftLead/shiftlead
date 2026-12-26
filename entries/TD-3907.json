@@ -2,69 +2,24 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T05:57:49Z",
+ "entered_at": "2026-12-26T06:29:12Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 11,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix it and read again": {
-   "blocked": true
-  },
-  "Go on as it is": "second-read",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "8926197fab0d-f818f5b981b8351f",
-  "ask": "Should the design of the weekly audit of misleading messages get one more fix before it goes on?",
-  "context": "Read #7023 at 02bb48eb2. One finding to fix, two minor. 1 (build-changing), design 4.7 \"What misled a session\", \"Every run first reads what earlier ones left\": the next run cannot learn that a request was declined, so \"declined\" is never recorded and \"A declined cause is not sent again\" never fires. The design looks in the run's own inbox, \"where a reply to an earlier run of its name may have come\", then in the other repo's ledger. A decline is a plain reply that writes nothing to that ledger. An audit run's create asks no keep_mail (stage_start.py:694; design 4.10 \"The name coming back adopts it\": a create that does not ask starts with an empty mailbox). And while the request is open the old session holds the name, so the reply reaches that session, not a later run. With TD-3756 built it lands in the closed record, kept a day at most, and the next run is 7 days on. So a declined cause reads \"open\" for ever. The design also does not say whether an \"open\" cause met again in a later window is sent again, so builders would differ. The text to change: that bullet and \"A declined cause is not sent again\", the Worth keeping line, TD-4125's brief list, and the synopsis line \"does not repeat one that was declined\". Say where the answer really stays (for example the replied-to session writes it somewhere durable), or drop \"declined\" and say when an open cause may be sent again. 2 (minor), design 4.7 \"Everything the run publishes passes the check first\": the check flags the owner's name (tried: a file with `**Owner:** paul` and `decision (paul)` exits 1, \"a name your publish-names lists (Paul)\"), and a flag is \"reworded, never accepted\". The audit filing rules (docs/briefs/auditor.md, \"A finding's entry\") make exactly those lines for a finding only the person can decide, so such an entry cannot be published. Say what the run does with one. 3 (minor), same bullet: its list of what is published leaves out the branch name (tdNNN-<slug>) and a board item file, both of which the audit's filing rules can push to the public repo. Add them, or say the run makes neither.",
-  "answers": {
-   "Fix it and read again \u2014 A session corrects how the audit learns what became of its requests to other repos, settles the two small points, and it is read again.": {
-    "blocked": true
-   },
-   "Go on as it is \u2014 A session takes it to the next read; the audit as designed would never learn of a declined request, and whoever builds it decides whether to ask again.": "second-read",
-   "Not yet \u2014 Nobody works on it and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A weekly audit would read what unattended sessions wrote about tool messages that misled them, file what is still wrong, and send other projects' problems to them as requests.",
-   "rounds": [
-    "First read, 26 December: A lost first run would have lost four weeks of notes. Since answered.",
-    "First read, 26 December: A run waited for answers with nothing to wake it, and an unreadable machine lost notes unsaid. Since answered.",
-    "First read, 26 December: A stopped run dropped its pending requests, the privacy check flagged every commit, and cut notes went uncounted. Since answered.",
-    "Fact check, 26 December: The name scrubbing rewrote the tools' own commands, so messages could not be matched. Since answered.",
-    "First read, 26 December: A later run cannot see that a request was declined, because the reply goes to the earlier session and nothing else records it."
-   ],
-   "open": "How a later run learns a request was declined, and whether to ask again. Smaller, the privacy check rejects your name in an entry, and branch names go unchecked.",
-   "links": [
-    "[Pull request #7023](https://github.com/ShiftLead/shiftlead/pull/7023)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/02bb48eb23c04c024f5131e7fc5b85308022bb19/docs/synopses/TD-3907.md)"
-   ],
-   "full": "Read #7023 at 02bb48eb2. One finding to fix, two minor. 1 (build-changing), design 4.7 \"What misled a session\", \"Every run first reads what earlier ones left\": the next run cannot learn that a request was declined, so \"declined\" is never recorded and \"A declined cause is not sent again\" never fires. The design looks in the run's own inbox, \"where a reply to an earlier run of its name may have come\", then in the other repo's ledger. A decline is a plain reply that writes nothing to that ledger. An audit run's create asks no keep_mail (stage_start.py:694; design 4.10 \"The name coming back adopts it\": a create that does not ask starts with an empty mailbox). And while the request is open the old session holds the name, so the reply reaches that session, not a later run. With TD-3756 built it lands in the closed record, kept a day at most, and the next run is 7 days on. So a declined cause reads \"open\" for ever. The design also does not say whether an \"open\" cause met again in a later window is sent again, so builders would differ. The text to change: that bullet and \"A declined cause is not sent again\", the Worth keeping line, TD-4125's brief list, and the synopsis line \"does not repeat one that was declined\". Say where the answer really stays (for example the replied-to session writes it somewhere durable), or drop \"declined\" and say when an open cause may be sent again. 2 (minor), design 4.7 \"Everything the run publishes passes the check first\": the check flags the owner's name (tried: a file with `**Owner:** paul` and `decision (paul)` exits 1, \"a name your publish-names lists (Paul)\"), and a flag is \"reworded, never accepted\". The audit filing rules (docs/briefs/auditor.md, \"A finding's entry\") make exactly those lines for a finding only the person can decide, so such an entry cannot be published. Say what the run does with one. 3 (minor), same bullet: its list of what is published leaves out the branch name (tdNNN-<slug>) and a board item file, both of which the audit's filing rules can push to the public repo. Add them, or say the run makes neither.",
-   "recommend": "Fix it and read again",
-   "because": "The design promises not to repeat a declined request, which it cannot keep, and the change is confined to one part of the text.",
-   "by": "ao-shiftlead-first-read-td-3907"
-  },
-  "at": "2026-12-26T06:01:42Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix it and read again \u2014 A session corrects how the audit learns what became of its requests to other repos, settles the two small points, and it is read again.",
  "verdicts": {
   "first-read": {
    "head": "02bb48eb23c04c024f5131e7fc5b85308022bb19",
@@ -654,6 +609,15 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T06:01:42Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix it and read again \u2014 A session corrects how the audit learns what became of its requests to other repos, settles the two small points, and it is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-26T06:29:12Z"
   }
  ],
  "intent": null,
@@ -689,5 +653,7 @@
   "ao-shiftlead-fact-check-td-3907": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
