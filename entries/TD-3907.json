@@ -2,17 +2,17 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3907",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T03:13:37Z",
+ "entered_at": "2026-12-26T03:17:19Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5edec779282be804386234248dbb7e387f030b3a",
+   "head": "39ea0a80496f411f8910a31568f3ddf9d3d966f9",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T03:13:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7023 at 39ea0a804. The four findings of the last read are answered. Changes wanted: 2 blocking, 2 minor. 1. BLOCKING (\u00a74.7, the audit brief bullets): nothing says what a run does when the command could not read a host. The command exits 1 and prints the rest, and a run that then ends findings-filed or nothing-found moves read_from to its base (stage_audit.finished), so that host's lines of the window are never read, and the reason form does not say so. Say it: for a host error, end other (the window stays), or go on and name the host in the reason; and say that an adapter with no said, which is always in unread, does not count. 2. BLOCKING (\u00a74.7, another repo's message): \"the run ending its turn between them. An answer that has not come in an hour is waited for no longer\" has nothing that wakes the session at the hour. ao td add sends an ask with the 24 h default bound and takes no --bound; a reply rings, an hour does not; and while TD-3755 is not built any open question of its own keeps the holder from the nudge, Silent and stuck. A brief copied from this leaves the run waiting until its lease lapses or the ask expires, with its end unsaid. Name the wake (one background sleep of an hour beside the ask), or do not wait: send the first cause per repo and leave the rest to the next run. 3. minor (\u00a74.7, Until one run has read): the home records the first run's read_from as a day before its base, not the 28 days the brief reads. If that run files and its filing pull request is closed unmerged, stage_audit.handed_back gives back the day, history now shows findings-filed, and the other 27 days are never read again. 4. minor (TD-3907 Worth keeping, third line): a request unanswered when the run ends is written in the reason as repo and cause, with no number, so whether it was built cannot be looked up from the reasons; say the next run names its number.",
+   "by": "ao-shiftlead-first-read-td-3907",
+   "to": "design",
+   "head": "39ea0a80496f411f8910a31568f3ddf9d3d966f9",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:14:54Z",
+    "ended": "2026-12-26T03:17:19Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1161163,
+      "cache_write": 110639,
+      "input": 26,
+      "output": 7019,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6289
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 17977,
+      "cache_read": 1218382,
+      "cache_write": 149490,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8996
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T03:17:19Z"
   }
  ],
  "intent": null,
