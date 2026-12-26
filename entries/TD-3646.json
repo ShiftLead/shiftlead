@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3646",
+ "holder": null,
  "branch": "build-td-3646",
  "pr": 7017,
  "entered_at": "2026-12-26T02:27:55Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "ffd1cfb21e56db4bd9ad15312404cebd9d5ae1c5",
+   "head": "c72f40f2c9315406b7e03c288d452e02de0d4c52",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -261,6 +261,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:27:55Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at c72f40f2c. The protected files (src/sessionorc/briefs.py, docs/briefs/) and the rest do what TD-3646 and design \u00a74.9c say: the `waste` brief agrees with what a `list:` run is told and what its end checks, it is refused without `list:`, and design-wise passes the check with its four audits. The six findings of the earlier reads are fixed. In a clone at the head, 298 tests of nine modules and 120 of seven more (briefs, primers, audit start and pass) pass, and ruff is clean; cadence/precheck is green on the head. Both sets of Answers in the brief pass the home check of a list, and both screenshots match their lines. Three findings, all minor, the same three the Review stage raised, each checked again and still standing: 1. minor: the branch conflicts with main in docs/design/4.5a-controls.md and docs/design/4.9c-flows.md, text alone, so it needs a rebase before the merge: keep the words main gained from #7018 and #7020, with \"four audits\" and the built Waste audit sentence from this branch. 2. minor: src/shiftlead/briefs/standard/waste.md does not say that the labels in `**Lifts:**` are separated by ` | `; with commas or semicolons the end is refused as leaving out every label, which does not say why. 3. minor: docs/software-factory.md:34 (*Process audit*) still names only docs and tests audits that start after a number of merges; the flow now has a code audit too, and a Waste audit on a clock of days.",
+   "by": "ao-shiftlead-protected-read-td-3646",
+   "to": "merge",
+   "head": "c72f40f2c9315406b7e03c288d452e02de0d4c52",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3646",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:28:55Z",
+    "ended": "2026-12-26T02:31:36Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 230061,
+      "cache_write": 90589,
+      "input": 8,
+      "output": 2797,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8267
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 5702,
+      "cache_read": 664191,
+      "cache_write": 107917,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1103
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:31:36Z"
   }
  ],
  "intent": null,
@@ -308,5 +361,9 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "c72f40f2c9315406b7e03c288d452e02de0d4c52",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
