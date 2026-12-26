@@ -2,18 +2,19 @@
  "id": "TD-3963",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3963",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3963",
  "pr": 7026,
- "entered_at": "2026-12-26T08:08:58Z",
+ "entered_at": "2026-12-26T08:15:00Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -627,6 +633,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:08:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7026 at 0e7b796f. Ready. Checked against the repo: the three Worth keeping answers are there and can be looked up, and the row's pull request is stored again only because no reading reads the state branch's history, which holds; every row with a head is written at the sites TD-4142 names (stage_end.py _apply, with stage_merge.py's refused row through it, stage_job_end.py, stage_job_merge.py) and stage_make.py's rows carry none; no job row on the state branch carries a run (0 of 709) and every entry's record is on design-wise or design-wise-shiftlead; nothing in src reads or validates the field's value; TD-4132's gate has the form of the other live-ref gates; agent-cadence#TD-432 is filed; the synopsis is 37 lines and says nothing the design does not. Three minor findings, the first two the first read's, still open at this head. 1. minor: the 'Defects afterwards' row of \u00a74.9c keeps a join through a design entry's design-stage rows for designs merged before rows named their pull request, but every such pull request is in no table and TD-4133 builds from the section alone, so no script does that join; say it is a reading by hand or drop it. 2. minor: docs/glossary.md 'missed defect' says 'that its reviews passed', while the design counts a defect whether or not a review passed its pull request and says the filer does not judge that. 3. minor: TD-4132's Done when has an id taken with ao td reserve to see the new question, which spends an id only to look; TD-4142's tests already hold that the question is printed, so the pinned script's own output would show the wording.",
+   "by": "ao-shiftlead-second-read-td-3963",
+   "to": "fact-check",
+   "head": "0e7b796f0ade210b50a0eb770c40681c98f014a4",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3963",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:09:57Z",
+    "ended": "2026-12-26T08:15:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2220682,
+      "cache_write": 96017,
+      "input": 48,
+      "output": 15353,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5949
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:15:00Z"
   }
  ],
  "intent": null,
