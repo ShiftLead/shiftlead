@@ -1025,14 +1025,12 @@ def red_pr_rows(
     keyed `red_pr:<repo>:<n>` in the attention store. Every part from the home's reading; it leaves
     when the order does — green, closed, or held by a live record. A sync PR's order (TD-684) has the
     row green or red, *`<repo>` #<n> · sync · <its reason> · <author>*, and leaves when it merges,
-    closes or is held. A live check's lift PR's order (TD-1450) has it whatever its checks, *`<repo>` #<n> ·
-    lift 2h · lifts TD-n event (live) · <author>*, aged from `lift_since` (TD-1578), and so does every lift PR and
-    the gate sweep's board PR (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1854): *`<repo>` #<n> ·
-    lift 2h · lifts TD-n until 2026-11-20 · <author>*, *`<repo>` #<n> · sweep 2h · the gate sweep's board items ·
-    <author>*, aged from `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`).
+    closes or is held. The gate sweep's board PR (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1854)
+    has it whatever its checks: *`<repo>` #<n> · sweep 2h · the gate sweep's board items · <author>*, aged from
+    `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`).
     Another login's PR the person handed over (§4.4 *What a hand-over gives*, TD-3162) has it until a team takes it:
     *`<repo>` #<n> · handed 2h · review and merge it · <author>*, aged from `handed_since`. An
-    unserved repo's rows are its `person_pr_orders`, the gate sweep's lift and sweep orders, whatever
+    unserved repo's rows are its `person_pr_orders`, the gate sweep's sweep orders (a lifts order has no row), whatever
     `teamrun.serviced` says (§5 *The seams*). A filing PR's order draws none (§4.4 *A filing PR nobody holds is a
     work order*, TD-1811): the PR is the person's, its Review row *nobody's*. After the cut-over (`cut_over`, the
     caller's `teamstore.first_shape_off()`) a fork's sync order, which no job takes (`stage_job.fork_sync`, the
@@ -1069,11 +1067,6 @@ def red_pr_rows(
                     continue
                 since = str(e.get("lifts_since") or "")
                 said = [stood("lifts", since, at), str(e.get("lifts_why") or "")]
-            elif e.get("lift"):
-                # a lift PR, an order whatever its checks: the gate it lifts in their place (TD-1578, TD-1854)
-                since = str(e.get("lift_since") or "")
-                lifts = f"lifts {e['entry']} {e.get('gate') or ''}".strip() if e.get("entry") else ""
-                said = [stood("lift", since, at), lifts]
             elif e.get("sweep"):
                 # the gate sweep's board PR, or its record PR, an order whatever its checks: its words in their place
                 # by the mark's value (TD-1854, TD-2225)
@@ -2197,15 +2190,13 @@ def _reason_named(reason: Any) -> str:
 
 
 def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
-    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, the entry and gate a
-    lift waits on, the ids a sweep's words hold, the author."""
+    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, a lifts PR\'s why,
+    the ids a sweep's words hold, the author."""
     named = [f"#{n}", str(e.get("author") or "")]
     if e.get("sync") or e.get("handed"):
         named.append(_reason_named(e.get("reason")))
     elif e.get("lifts"):
         named.append(str(e.get("lifts_why") or ""))
-    elif e.get("lift"):
-        named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
     elif e.get("sweep"):
         named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1])))
     else:
