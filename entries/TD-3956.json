@@ -2,17 +2,17 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3956",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-26T23:46:53Z",
+ "entered_at": "2026-12-26T23:54:02Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "fd607df992863b88a7fb8aece1e22dd76c9eb0b9",
+   "head": "958fdd3024143b3e5e164d06b176796653295b4a",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:46:53Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 958fdd3024143b3e5e164d06b176796653295b4a. The fixes of both earlier rounds are in place, the three screenshots match their lines, and tests/test_homes.py, test_agent_homes.py and test_stage_end.py pass (229). I did not run the whole suite; its precheck is green at this head. Four findings must be fixed, each reproduced with a scratch probe; one is minor. 1. build-changing: rule 13 still reads another home's job on a pull request as held here. In stage_job_tick.py pr_waits, the elsewhere test for jobs sits after the skip of jobs whose record has no pr. A job of the seat for pull requests nobody holds is made with pr null and names its pull request in object, so it is skipped there and read by the later loop over seat.jobs, which asks nothing. Probe: a job pr-8 of a team the other home lists gives {'by': 'job', 'why': 'held', 'holder': <the other home's session>}. That session is not in this home's graph, so stuck.judge reads it as gone and the row is drawn after an hour. The Done when asks for no stuck entry there. Ask elsewhere in that loop too, by the job's object, and test it through pr_waits: the present test covers only a board job, through board_waits. 2. build-changing: the same for an audit's record. The loop over audits in pr_waits never asks elsewhere(team), for the filing the gate still holds or for the fix branch. Probe: a run of a team the other home lists, with a holder and an open pull request on its fix branch, gives {'by': 'audit', 'why': 'held', ...}, and stuck.reading then reports it as gone. The Done when names the audit record. No test covers it. 3. build-changing: a schedule's start is lost where origin fails for a moment. _homes_start turns any exception, a failed push or read among them, into an RpcError; _schedule_homes returns it as a refusal; and _schedule_switched records the reset as left and fired. Probe: one push failing with StateError at the reset leaves the record with schedule_fired and no started mark, so the team waits for the next reset with only a log line. Before this change the schedule needed no origin, and the Done when says a home alone behaves as before but for its file and its writes. Hold the same reset to the next tick for a branch that could not be read or written, as SCHEDULE_WAITS does for a node's link, and probably for the ten minutes' wait too. Keep left for a true refusal. Section 6 Schedule, which says it states the one rule, should say what is done in each case. 4. build-changing: ao repo homes hides the unlisted work it is meant to show. homes.view gives unlisted only where another home is listed, and reads entries' records alone, never jobs'. Probe: a home alone with an open job left by an older Delete: Start is refused, 'ao has work on repo from a home that has not said it is there ... or take its work over', while ao repo homes prints 'no home lists anything here'. The person is never shown the name unlisted that --take-over needs. Design 4.4c and 4.7 have the command print the open records of teams no home lists, and 4.4c names this very case. Read jobs too, and drop the condition on another home. 5. minor: some texts still say that none of this is built. docs/briefs/techlead-context.md line 78 and docs/glossary.md line 306 say 'designed, not built', and the marks in 4.4-host-agent.md line 4976 (which names homes/<id>.json) and 6-policies.md line 2058 (whose first clause is this entry's) cover parts this pull request builds. Say which part is built.",
+   "by": "ao-shiftlead-review-td-3956",
+   "to": "build",
+   "head": "958fdd3024143b3e5e164d06b176796653295b4a",
+   "findings": {
+    "all": 5,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:47:51Z",
+    "ended": "2026-12-26T23:54:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1973389,
+      "cache_write": 220004,
+      "input": 26,
+      "output": 20536,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5656
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 44,
+      "output": 33474,
+      "cache_read": 2808795,
+      "cache_write": 388951,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.343
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:54:02Z"
   }
  ],
  "intent": null,
