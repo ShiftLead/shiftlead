@@ -391,9 +391,14 @@ NEEDING = ("now", "early", "returned")  # the states of a `person_needs` record 
 def _mine(entry: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """A moved entry's `need` where its gate is the person's own, else None."""
     n = entry.get("need")
-    if isinstance(n, Mapping) and str(n.get("person") or "").strip().lower() == PERSON_OWNER:
+    if isinstance(n, Mapping) and persons_own(n):
         return n
     return None
+
+
+def persons_own(need: Mapping[str, Any]) -> bool:
+    """Whether a `need` record's gate names the home's person."""
+    return str(need.get("person") or "").strip().lower() == PERSON_OWNER
 
 
 def _not_clear(need: Mapping[str, Any]) -> bool:

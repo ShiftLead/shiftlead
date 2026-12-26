@@ -223,6 +223,7 @@ def question_open(ref: Ref, readings: Mapping[str, Any], since: datetime | None 
             isinstance(n, Mapping)
             and str(n.get("id")) == ref.key
             and n.get("kind") == "decision"
+            and ledger_mod.persons_own(n)
             and n.get("state") in ledger_mod.NEEDING
         ):
             return True

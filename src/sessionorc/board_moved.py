@@ -222,7 +222,7 @@ def delegate_answer(root: str | Path, tid: str, words: str, delegate: str) -> di
         planned = lb_ledger.plan_answer(led, tid, said, person, delegate=delegate)
         needs = ledgerboard.person_needs([ledger_text, text], datetime.now(UTC).date())
         ours = [n for n in needs if n["id"] == read["id"] and n["kind"] == "decision"]
-        scope = next((n["scope"] for n in ours if n["person"].lower() == person.lower()), None)
+        scope = ours[0]["scope"] if ours else None  # the entry's, whoever holds the gate
         found.update(person=person, scope=scope, answer=said, title=read["title"])
         return planned
 

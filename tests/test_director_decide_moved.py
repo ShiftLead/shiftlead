@@ -205,6 +205,26 @@ async def test_a_recommend_joins_an_entrys_question_and_closes_with_it(agent, tm
     assert mid not in {e.id for e in agent.person_inbox}
 
 
+async def test_a_recommend_on_another_persons_question_is_refused(agent, tmp_path, forge, monkeypatch):
+    readme = GRANTED + "People: paul, kim\n"
+    root = make(tmp_path, forge, {190: question(blocked="decision (kim)")}, readme=readme)
+    d = await seat(agent, root, tmp_path, monkeypatch)
+    monkeypatch.setattr(director_work, "live", lambda p, named, here: ("open", ""))
+    assert [n["person"] for n in _reading(root)["needs"]] == ["kim"]
+    with pytest.raises(RpcError, match="no open question"):
+        await agent.rpc_msg(
+            caller=d, to=["person"], kind="note", text="Take Go.", shows="recommend", about="repo#TD-190", again=True
+        )
+
+
+async def test_an_answer_on_another_holders_gate_still_says_the_entrys_scope(agent, tmp_path, forge, monkeypatch):
+    readme = GRANTED + "People: paul, kim\nAnswered by: any\n"
+    root = make(tmp_path, forge, {190: question(blocked="decision (kim)")}, readme=readme)
+    d = await seat(agent, root, tmp_path, monkeypatch)
+    got = await decide(agent, d)
+    assert (got["person"], got["scope"]) == ("paul", "docs-wording")
+
+
 def test_a_recommend_is_drawn_under_its_entrys_row_and_leaves_its_own_section(tmp_path, forge):
     root = make(tmp_path, forge, {190: question()}, readme=GRANTED)
     note = {
@@ -251,3 +271,42 @@ async def test_a_gap_in_a_moved_repo_with_no_question_seat_is_an_entry_with_a_st
     cli._approved_prose(got)
     said = capsys.readouterr().out
     assert said == "m-gap filed in repo: TD-200, an entry with a step for you (no question seat)\n"
+
+
+def test_the_org_counts_a_recommend_under_a_ledger_row_as_the_inbox_does(tmp_path, forge, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import app as uiapp
+
+    root = make(tmp_path, forge, {190: question()}, readme=GRANTED)
+    home_ = tmp_path / "ui-home"
+    home_.mkdir()
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(home_))
+    note = {
+        "id": "m-rec", "kind": "note", "shows": "recommend", "joins": "repo#TD-190", "text": "Take Go.",
+        "about": "repo#TD-190", "from": "ao-d", "to": [PERSON], "at": now_iso(),
+    }  # fmt: skip
+    answers = {
+        "list": [],
+        "inbox": {"id": PERSON, "entries": [note], "threads": {}, "sends": [], "unread": 0},
+        "repos": {str(root): {"name": "repo", "root": str(root), "ledger": _reading(root)}},
+        "host": {"host": "kmaster", "home": "kmaster", "mode": "home", "home_reachable": True, "links": {}},
+    }
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def call(self, method, **params):
+            return answers.get(method, {})
+
+    monkeypatch.setattr(uiapp, "LocalClient", FakeClient)
+    seen = []
+    real = uiapp.tab_counts
+    monkeypatch.setattr(uiapp, "tab_counts", lambda secs: seen.append(real(secs)) or seen[-1])
+    with TestClient(uiapp.create_app()) as client:
+        assert client.get("/").status_code == 200
+    assert seen and seen[-1]["person_fyi"] == 0

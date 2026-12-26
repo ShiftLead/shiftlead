@@ -3811,6 +3811,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += stuck_rows(None if agent_down else (info or {}).get("stuck"), records=sessions)
         h.needs_cache["rows"] = []  # the host agent down, or nothing waiting: no *asked you* line (TD-354)
         if entries or handed or vs or boards or promos:
+            # a recommendation drawn under a ledger row is no FYI of its own, as on the Inbox (TD-3622)
+            recommended: Collection[str] = ()
+            if any(e.get("shows") == "recommend" for e in entries):
+                recommended = (await h.ledger_view(sessions, entries, handed)).get("recommended") or ()
             secs = inbox_sections(
                 entries,
                 states=state_rows(
@@ -3825,6 +3829,7 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 handed=handed_rows(handed, {s.get("id"): s for s in sessions}, datetime.now(UTC)),
                 cards=await h.queue_cards(),
                 roots=await h.repo_roots(),
+                recommended=recommended,
             )
             # the rollup's *in the Inbox* is the Inbox tab's number (TD-932); *m overdue* still counts both homes
             tabs = tab_counts(secs)
