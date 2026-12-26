@@ -2,19 +2,19 @@
  "id": "TD-3600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3600",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3600",
  "pr": 7077,
- "entered_at": "2026-12-26T15:28:20Z",
+ "entered_at": "2026-12-26T15:34:05Z",
  "counts": {
   "build:work-pushed": 3,
   "review:changes-wanted": 1,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "81f888f8cffa8ee5a07da71920b900617db192dd",
+   "head": "57d5b4feee76e937b9f037de556c434131158561",
    "stage": "review",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T15:28:20Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 57d5b4fee. The protected read's one finding is fixed: the verdict on a numbering head found open now reads the change with -z and with modes. In a clone at this head I amended a real numbering commit eleven ways and ran the old and the new verdict on each: a non-ASCII name, a quoted name, a name with a carriage return, a mode change and code in a parent commit passed before and are refused now; a plain file, a link, an executable, a deletion and a submodule are refused; the untouched commit still passes. The design and history say the same. Read again and agreed: the lock's four steps, the home's own merge with no gate, the landing of one found open, the sweep's build entries. test_numbers.py and test_gate_sweep.py: 100 passed; cadence/precheck on the head is green.",
+   "by": "ao-shiftlead-review-td-3600",
+   "to": "protected-read",
+   "head": "57d5b4feee76e937b9f037de556c434131158561",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T15:28:58Z",
+    "ended": "2026-12-26T15:34:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 326888,
+      "cache_write": 112435,
+      "input": 10,
+      "output": 5171,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0683
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 30,
+      "output": 16963,
+      "cache_read": 1472148,
+      "cache_write": 258569,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7024
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T15:34:05Z"
   }
  ],
  "intent": null,
