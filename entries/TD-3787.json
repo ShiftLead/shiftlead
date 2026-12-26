@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3787",
+ "holder": null,
  "branch": "design-td-3787",
  "pr": 7018,
  "entered_at": "2026-12-26T02:14:51Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:14:51Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 6a67d702c. Ready: 5 findings, all minor, for the builds or the next edit. Checked against the repo: the code the builds name, design-wise's flow file, the record lifetime, and that the Flows page drops unknown keys; the six further designs at 2 in place of 3 recount from the state branch. New: (1) 4.9c 'Every later session' says a later session ends other so the person is asked, but flow3 lets a flow route other to a stage and nothing in the design refuses that beside known-fixes; there the choice goes to a session, not the person. design-wise lists no other, so it is unaffected: TD-4117 should send this end to the person or check rule 9 should refuse the pair. Still standing from the second read, each confirmed: (2) TD-4120's Why cites 'The person's approval stays', which the design does not have; (3) Worth keeping, Stores or adds, names the step at the limit alone, not what every later session on the pull request is told and checks; (4) the synopsis's 'seventh time it comes to you' is for each of the three design reviews, so up to nine send-backs past limits, under the cap of 25 moves; (5) the synopsis's assumptions leave out that a wrong choice in a merged design is still caught while it is built.",
+   "by": "ao-shiftlead-fact-check-td-3787",
+   "to": "merge",
+   "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:15:51Z",
+    "ended": "2026-12-26T02:18:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 487813,
+      "cache_write": 93572,
+      "input": 14,
+      "output": 5937,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4825
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:18:16Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3787": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
