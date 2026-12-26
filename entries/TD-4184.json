@@ -2,18 +2,19 @@
  "id": "TD-4184",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4184",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4184",
  "pr": 7084,
- "entered_at": "2026-12-26T14:36:05Z",
+ "entered_at": "2026-12-26T14:39:56Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:36:05Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at bee677dde. Recounted for myself from the home's report: 4,931 of 8,067 changed lines vendored, 32.73% of them run, 91.39% of our own; the whole 94.66% without them. The 54 entries hold only ledgerboard lines, the nine hashes match the files, and the three paths are the code audit's. Worth keeping: the paths written twice have a reason that holds and a test. The first read's four minors still stand at this head. 4 more, all minor. 1) Not worth keeping if does not say which ledger is counted: \u00a74.9c sends a fault in vendored code to its source's ledger, so a reader of this repo's alone would count none; and 'a line the coverage would have listed as unrun' can only be read from the home's raw report, which each run overwrites. 2) \u00a74.9c says a test holds the two lists to the same paths, 'so a file vendored later joins both'. TD-4288's test catches a path in one list alone; a file vendored at a new path and put in neither is caught by nothing. 3) Synopsis, What it assumes: names only the ledger board's own checks. The design rests the same on agent-cadence's for the launcher, the other measured copy. 4) \u00a74.9c cites '\u00a75' for the launcher's hash; \u00a75 says the launcher is frozen at a commit and names no hash. The hash is in tests/test_cadence_pin.py.",
+   "by": "ao-shiftlead-second-read-td-4184",
+   "to": "fact-check",
+   "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4184",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:36:59Z",
+    "ended": "2026-12-26T14:39:56Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 459825,
+      "cache_write": 67183,
+      "input": 14,
+      "output": 6079,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4102
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:39:56Z"
   }
  ],
  "intent": null,
