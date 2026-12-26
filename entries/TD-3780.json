@@ -2,17 +2,17 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-26T10:15:11Z",
+ "entered_at": "2026-12-26T10:21:33Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9abb4fde596f40b8f37c0ecc89b89499ebf9bf40",
+   "head": "34c67b46f499aad16778555fc8d7e7e491fd45dc",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T10:15:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 34c67b46. Three findings to fix, two minor. 1. build-changing: replacing marked pastes drops words the person typed. \u00a74.3 makes `own` a prompt's text with \"each paste the tool marks replaced by [pasted, n lines]\" (\u00a74.9b and TD-4174 say the same). Every ShiftLead send is a bracketed paste (tmux.py send_prompt), the Focus composer's and `ao send` among them, and Claude Code marks a multi-line one. src/shiftlead/adapters/claude_code/transcript.py:400 already says a marked paste is \"the composer's send, a long paste: its text is what was typed\". On this machine (counts only, 600 newest files) 12 of 799 human-marked prompts are wholly one paste, the smallest 4 lines. Built as written, those messages become \"[pasted, n lines]\". The New session form's opening prompt is lead line plus paste, so it becomes a line the extract then drops. The design must say how a paste the person sent is told from one they pasted in, or keep the text (the 2,000-character cut already bounds it). 2. build-changing: the design never says which profiles are asked. `places(profile=\"\")` returns \"every directory the profile's home holds\", and \u00a74.9b says \"each adapter's `places` names every directory its tool holds\". Logins and profiles keep separate homes (home_env sets CLAUDE_CONFIG_DIR). A builder who calls places() once lists the default home only, and on a host with logins misses most or all sessions. The existing reader (agent.py rpc_conversations, \u00a74.7 Feedback) asks every profile the adapter lists and dedupes by conversation id. Say that here, and say that each conversation carries its profile, which read_transcript needs. 3. build-changing: one `interview` slot cannot hold what deletion depends on. \u00a74.9b keeps the choice and times in preferences.groom.json `interview.past`, \"so a restarted home still deletes it\". prefs_groom.interviewed() replaces `doc[\"interview\"]` on every start (prefs_groom.py:138). A second Interview\u2026 (with or without past sessions) while the first still has past/ erases its entry: the home no longer knows to delete that extract at its propose, exit or 24 hours, its run never reaches past_runs, and its `ao prefs extract` is refused. Keep past per session, or delete and count the old one first, or refuse the second start. TD-4175 needs a test for it. 4. minor: the person's own ShiftLead-started sessions are left out once their record is gone. The lead line is typed before every first prompt, the New session form's too (\u00a74.1), so such a conversation is kept only while a record of the person's own names it; ended.json keeps unattended runs alone. Say so, or keep a way to know them. 5. minor: \u00a74.9b says \"a person whose boards and ledgers hold decisions gets the seed's proposal and no offer\". After a Discard of that proposal a groom pass has concluded and the file is still empty, so every condition holds and the offer is drawn.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "design",
+   "head": "34c67b46f499aad16778555fc8d7e7e491fd45dc",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T10:18:30Z",
+    "ended": "2026-12-26T10:21:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 976377,
+      "cache_write": 101488,
+      "input": 22,
+      "output": 10167,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6053
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 15811,
+      "cache_read": 748724,
+      "cache_write": 109987,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.673
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T10:21:33Z"
   }
  ],
  "intent": null,
