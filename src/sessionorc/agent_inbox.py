@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import os
 import re
 import time
@@ -1224,16 +1225,12 @@ class InboxMixin(OpsMixin):
             name = None
         host = (rec.host if rec else "") or self.host
         context = mail_entry.about if mail_entry is not None else None
-        # an operation on the mail entry (§4.4 *A press is an operation*, TD-3193): the write and its re-read
-        async with self._applying_mark(str(root), f"mail:{entry}", "add", text):
-            try:
-                done = await asyncio.to_thread(
-                    board_mod.add, root, text, str(due or ""), session=name, host=host, context=context
-                )
-            except board_mod.Refused as e:
-                raise RpcError(str(e)) from None
-            log.info("board %s: %s", root, done["message"])
-            await self._reread_board(root)
+        if self._is_moved(root):  # **Make it an entry** (§4.4b): an entry of its own, never a line
+            async with self._applying_mark(str(root), f"mail:{entry}", "add", text):
+                done = await self._make_entry(root, text, str(due or ""), context)
+        else:
+            # an operation on the mail entry (§4.4 *A press is an operation*, TD-3193): the write and its re-read
+            done = await self._board_line(root, entry, text, due, name, host, context)
         out: dict[str, Any] = {"board": str(board), "action": "add", "due": due, **done}
         try:
             out["dismissed"] = (await self.rpc_inbox_dismiss(msg=[entry], caller=caller))["dismissed"]
@@ -1243,6 +1240,78 @@ class InboxMixin(OpsMixin):
             out["dismissed"], out["dismiss_refused"] = [], str(e)
         await self._push_changes()
         return out
+
+    async def _board_line(
+        self,
+        root: Path,
+        entry: str,
+        text: str,
+        due: str | None,
+        name: str | None,
+        host: str,
+        context: str | None,
+    ) -> dict[str, Any]:
+        async with self._applying_mark(str(root), f"mail:{entry}", "add", text):
+            try:
+                done = await asyncio.to_thread(
+                    board_mod.add, root, text, str(due or ""), session=name, host=host, context=context
+                )
+            except board_mod.Refused as e:
+                raise RpcError(str(e)) from None
+            log.info("board %s: %s", root, done["message"])
+            await self._reread_board(root)
+        return done
+
+    def _is_moved(self, root: str | Path) -> bool:
+        """Whether the home's reading of the repo at `root` is a moved ledger's (§4.4b)."""
+        view = self._repos.get(str(root)) or next(
+            (
+                r
+                for k, r in self._repos.items()
+                if isinstance(r, Mapping) and Path(str(r.get("root") or k)) == Path(root)
+            ),
+            None,
+        )
+        return bool(((view or {}).get("ledger") or {}).get("moved"))
+
+    async def _take_id(self, root: str | Path) -> tuple[str, str | None]:
+        """One id of the repo at `root` from the counter, with its take's nonce, for an entry the home files."""
+        view = self._repos.get(str(root)) or {}
+        got = await self.rpc_td_next(repo=str(view.get("name") or Path(root).name), count=1)
+        if not got.get("reserved") or not got.get("ids"):
+            raise RpcError(f"no id could be taken for the entry: {got.get('why') or 'none was given'}")
+        return str(got["ids"][0]), got.get("id_take")
+
+    async def _make_entry(self, root: Path, words: str, due: str, context: str | None) -> dict[str, Any]:
+        tid, take = await self._take_id(root)
+        about = f"It is about {context}." if context else ""
+        try:
+            done = await asyncio.to_thread(
+                board_moved.step_entry, root, tid, words, ledger_mod.PERSON_OWNER, context=about, due=due, take=take
+            )
+        except board_mod.Refused as e:
+            raise RpcError(str(e)) from None
+        log.info("ledger %s: %s", root, done["message"])
+        await self._reread_board(root)
+        return done
+
+    async def _left_answer(self, root: Path, e: MailEntry, answer: str, ref: str) -> dict[str, Any]:
+        """An orphaned question's answer in a moved repo (§4.4b): on the entry `ref` it was about, or one of its own."""
+        question = board_moved.left_question(e.text, list(e.answers or ()))
+        first = " ".join(e.text.strip().split("\n\n", 1)[0].split())
+        write = functools.partial(
+            board_moved.left_answer, root, ledger_mod.PERSON_OWNER, question, answer, about=ref
+        )  # fmt: skip
+        try:
+            done = await asyncio.to_thread(write)
+            if done.get("needs"):
+                tid, take = await self._take_id(root)
+                done = await asyncio.to_thread(write, tid=tid, title=board_moved.title_of(first), take=take)
+        except board_mod.Refused as err:
+            raise RpcError(str(err)) from None
+        log.info("ledger %s: %s", root, done["message"])
+        await self._reread_board(root)
+        return done
 
     def _lease_holders(self, ref: str) -> list[str]:
         """Every live record with an unexpired declared lease on `ref` (design §4.8, `LEASE_TTL`),
@@ -1363,23 +1432,14 @@ class InboxMixin(OpsMixin):
         root, board = self._board_root(str(Path(repo) / workorders.board_rel(repo)))
         first = " ".join(e.text.strip().split("\n\n", 1)[0].split())
         today = datetime.now().date().isoformat()
-        if build:
+        moved = self._is_moved(root)
+        if build and not moved:
             return await self._orphan_decided(e, answer, reason, picked, root, board, first, ref, today)
-        try:
-            done = await asyncio.to_thread(
-                board_mod.add,
-                root,
-                first,
-                today,
-                session=str(o.get("name") or "") or None,
-                host=str(o.get("host") or "") or self.host,
-                context=e.about,
-                answer=answer,
-            )
-        except board_mod.Refused as err:
-            raise RpcError(str(err)) from None
-        log.info("board %s: %s", root, done["message"])
-        await self._reread_board(root)  # read at once, as a press is (§4.4 *Every write the home lands*, TD-1508)
+        if moved:
+            done = await self._left_answer(root, e, answer, ref)
+            board = None
+        else:
+            done = await self._orphan_line(root, e, o, answer, first, today)
         holders = self._lease_holders(ref) if ref else []
         # the asker's own name is a holder too (TD-271): its closed record keeps the note for the
         # next create under the name. A forgotten one is gone, one a holder already is gets one, and
@@ -1387,10 +1447,15 @@ class InboxMixin(OpsMixin):
         r = self._graph().get(e.from_)
         asker = e.from_ if r is not None and not r.superseded_by and e.from_ not in holders else ""
         how = str(o.get("how") or "closed")
+        # where the answer is written: the entry it is on, in a moved repo (§4.4b), with no board line to close
+        where = (
+            f"It is written on {done['id']} of {root.name}'s ledger, as that entry's answered question."
+            if moved
+            else f"It is on {root.name}'s board too — close that line when you have carried it out."
+        )
         text = (
             f"{answer}\n\nThe person's answer to {e.id}, which {o.get('name') or e.from_} asked about {ref} "
-            f'before its session was {how}: "{first[:600]}". It is on {root.name}\'s board too — close that line '
-            "when you have carried it out."
+            f'before its session was {how}: "{first[:600]}". {where}'
         )
         if len(text.encode()) > mail.TEXT_CAP:  # the answer alone is within the cap; the quote is not counted
             text = text.encode()[: mail.TEXT_CAP - 3].decode(errors="ignore") + "…"
@@ -1414,8 +1479,9 @@ class InboxMixin(OpsMixin):
         self._question_end(e, "answered")  # work for the asker's team, if it wound down (§6 rule 8)
         # Nobody is left to report what became of it: the entry's own debt is settled here, and the
         # handed note carries it on to whoever holds the work (§4.10 *Outcomes*).
-        settled = "answered on the board" + (f", sent to {', '.join(sent)}" if sent else "")
-        toast = "written on the board" + (f" · sent to {', '.join(sent)} (holds {ref})" if sent else "")
+        on = f"on {done['id']}" if moved else "on the board"
+        settled = f"answered {on}" + (f", sent to {', '.join(sent)}" if sent else "")
+        toast = f"written {on}" + (f" · sent to {', '.join(sent)} (holds {ref})" if sent else "")
         if mail_refused:
             settled += f"; not sent to {', '.join(holders)}: {mail_refused}"
             toast += f" · not sent to {', '.join(holders)} (holds {ref}): {mail_refused}"
@@ -1433,7 +1499,7 @@ class InboxMixin(OpsMixin):
             "msg": e.id,
             "closed": e.id,
             "closed_reason": reason,
-            "board": str(board),
+            "board": str(board) if board else "",
             **done,
             "sent": sent,
             "delivered": sent,
@@ -1470,6 +1536,27 @@ class InboxMixin(OpsMixin):
             "works": True,
             "note": "closed: nothing more is owed",
         }
+
+    async def _orphan_line(
+        self, root: Path, e: MailEntry, o: Mapping[str, Any], answer: str, first: str, today: str
+    ) -> dict[str, Any]:
+        """The orphaned question's answer as a board line, read at once (§4.4 *Every write the home lands*, TD-1508)."""
+        try:
+            done = await asyncio.to_thread(
+                board_mod.add,
+                root,
+                first,
+                today,
+                session=str(o.get("name") or "") or None,
+                host=str(o.get("host") or "") or self.host,
+                context=e.about,
+                answer=answer,
+            )
+        except board_mod.Refused as err:
+            raise RpcError(str(err)) from None
+        log.info("board %s: %s", root, done["message"])
+        await self._reread_board(root)
+        return done
 
     async def _orphan_decided(
         self,

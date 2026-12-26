@@ -518,3 +518,65 @@ def test_a_record_closes_when_its_entry_was_sent_back_and_one_at_a_build_stage_i
     # a design entry may rightly be at a build stage: with no new line, nothing closes it
     left = stage_acts.choose({**record, "sent_back": 1}, stage_acts.Reading(sent_backs=1, design=True))
     assert left is None or left.case != "sent-back"
+
+
+QUESTION = "Ship it on Friday?\n\nThe tests are green."
+
+
+def test_an_answer_for_a_gone_asker_is_written_on_its_entry_or_an_entry_of_its_own(tmp_path, forge):
+    root = make(tmp_path, forge, {190: entry(190), 191: entry(191, blocked="decision (paul)", body=ask(log=ASKED))})
+    question = board_moved.left_question(QUESTION, ["Yes — ship it", "No — wait"])
+    got = board_moved.left_answer(root, "paul", question, "Yes", about="TD-190")
+    assert got["id"] == "TD-190"
+    text = origin_entry(root, 190)
+    assert "Blocked by:** decision (paul)" in text and 'answered: decision (paul) — by paul; answer "Yes"' in text
+    assert passes(root) == "shiftlead: person left-answer TD-190 (session n/a)"
+    # one that asks something else takes an entry of its own, with its Kind, Fix and Done when
+    assert board_moved.left_answer(root, "paul", question, "Yes", about="TD-191") == {"needs": "entry"}
+    got = board_moved.left_answer(root, "paul", question, "Yes", about="TD-191", tid="TD-192", title="Ship it")
+    assert got["id"] == "TD-192"
+    text = origin_entry(root, 192)
+    assert "**Kind:** build" in text and "**Fix:** Do what the person answered" in text and "**Done when:**" in text
+    assert 'answered: decision (paul) — by paul; answer "Yes"' in text
+    passes(root)
+
+
+async def test_make_it_an_entry_files_a_last_step_and_writes_no_board(agent, tmp_path, forge, monkeypatch):
+    from sessionorc.models import MailEntry
+
+    root = make(tmp_path, forge, {190: entry(190)})
+    await home(agent, root, monkeypatch)
+
+    async def next_id(repo: str = "", count: int = 1, **kw) -> dict:
+        return {"reserved": True, "ids": ["TD-300"], "id_take": None}
+
+    monkeypatch.setattr(agent, "rpc_td_next", next_id)
+    e = MailEntry(id="m-1", from_="system", to=["person"], at="2026-12-01T00:00:00Z", kind="note",
+                  text="Rotate the key by hand. It expires soon.")  # fmt: skip
+    agent.person_inbox.append(e)
+    got = await agent._board_add_one(Path(root), root / "docs" / "user_attention.md", e.text, "", e.id, None)
+    assert got["id"] == "TD-300" and got["dismissed"] == ["m-1"]
+    text = origin_entry(root, 300)
+    assert "**Last step:** Rotate the key by hand. It expires soon." in text and "step (paul)" in text
+    assert not (root / "docs" / "user_attention").exists()
+    assert passes(root) == "shiftlead: person new TD-300 (session n/a)"
+
+
+async def test_the_orphaned_questions_answer_names_the_entry_and_no_board_line(agent, tmp_path, forge, monkeypatch):
+    from sessionorc.models import MailEntry
+
+    root = make(tmp_path, forge, {190: entry(190)})
+    await home(agent, root, monkeypatch)
+
+    async def orphan_repo(e) -> tuple[str, str]:
+        return str(root), ""
+
+    monkeypatch.setattr(agent, "_orphan_repo", orphan_repo)
+    monkeypatch.setattr(agent, "_board_root", lambda board: (Path(root), Path(board)))
+    e = MailEntry(id="m-2", from_="ao-gone", to=["person"], at="2026-12-01T00:00:00Z", kind="ask", text=QUESTION,
+                  about="TD-190", answers=["Yes", "No"])  # fmt: skip
+    e.orphaned = {"ref": "TD-190", "name": "gone", "how": "closed", "repo": str(root)}
+    agent.person_inbox.append(e)
+    got = await agent._answer_orphan_one(e, "Yes", "answered", 0)
+    assert got["id"] and got["note"] == "written on TD-190"
+    assert "answered: decision (paul)" in origin_entry(root, 190)

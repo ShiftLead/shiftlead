@@ -39,6 +39,9 @@ NOT_CLEAR = "Not clear"  # ledgerboard's answer that answers nothing (§4.9c)
 ANSWER_BODY = "The person's answer, written on the entry it answers (design §4.4b), opened and merged by shiftlead."
 DONE_BODY = "**Done…**, pressed by the person: the entry is closed by hand and archived (design §4.4b)."
 DESIGN_BODY = "**Back to design…**, pressed by the person: the entry goes back to its design (design §4.4b)."
+NEW_BODY = "**Make it an entry**, pressed by the person: their row's words as a step of their own (design §4.4b)."
+LEFT_BODY = "The person's answer to a question whose asker is gone, written on an entry (design §4.4b)."
+TITLE_CAP = 80
 ASK_BODY = "A stage's question for the person, written on its entry (design §4.4b, §4.9c), by shiftlead."
 
 
@@ -305,3 +308,110 @@ def ask_locked(
         return lb_ledger.Plan("ask", None, changes, {"id": asked.info["id"], "notes": []})
 
     return _run(root, tid, plan, "ask", ASK_BODY, "", False, clock)
+
+
+def title_of(words: str) -> str:
+    """A filed entry's title from the person's words: their first sentence, cut at a word under `TITLE_CAP`."""
+    said = " ".join(str(words or "").split())
+    first = said.split(". ", 1)[0].rstrip(".")
+    if len(first) <= TITLE_CAP:
+        return first
+    return first[:TITLE_CAP].rsplit(" ", 1)[0] + "…"
+
+
+NeedsEntry = lb_ledger.Unusable  # `plan_left_answer` with no id: the question takes an entry of its own
+
+
+def _file(
+    root: str | Path,
+    planner: Callable[[lb_ledger.Ledger], lb_ledger.Plan],
+    action: str,
+    body: str,
+) -> dict[str, Any]:
+    """A write that files a new entry, or writes one it names: the plan's files landed. Returns the landing's
+    `{commit, message, pr}` with `id`, or `{needs: entry}` where the planner asks for a new entry's id."""
+    root = Path(root)
+
+    def run(clock: _Clock) -> dict[str, Any]:
+        t, want = _tree(root, clock)
+        try:
+            led = _open(t)
+            try:
+                plan = planner(led)
+            except lb_ledger.Unusable as e:
+                if "takes an entry of its own" not in str(e):
+                    raise
+                _reset(t, want)
+                return {"needs": "entry"}
+            _keeps_checks(t, plan)
+            lb_ledger.write(plan.changes)
+            msg = ledgerboard.person_subject(SUBJECT_TOOL, action, [plan.info["id"]])
+            landed = _land(
+                root, t, want, msg, clock, lambda: True, body=body,
+                also=[os.path.relpath(p, t) for p in plan.changes],
+            )  # fmt: skip
+            return {**landed, "id": plan.info["id"]}
+        except (Refused, ledgerboard.Refused, OSError) as e:
+            _reset(t, want)
+            if isinstance(e, Refused):
+                raise
+            raise Refused(str(e)) from None
+
+    with tree_lock(root):
+        clock = _Clock()
+        if shutil.which("gh") is None:
+            raise unreachable("gh is not installed")
+        return _twice(lambda: run(clock))
+
+
+def step_entry(
+    root: str | Path, tid: str, words: str, person: str, *, context: str = "", due: str = "", take: str | None = None
+) -> dict[str, Any]:
+    """**Make it an entry** (§4.4b *The board keeps notes*): the row's `words` as the last step of a new entry `tid`."""
+    said = " ".join(str(words or "").split())
+
+    def plan(led: lb_ledger.Ledger) -> lb_ledger.Plan:
+        step = {"sentence": said, "last": True, "look": False, "context": context or None, "due": due or None,
+                "doer": None}  # fmt: skip
+        return lb_ledger.plan_new(
+            led, tid, title_of(said), [], [("Why", "The person put it on the ledger from their Inbox.")],
+            take=take, step=step, person=person,
+        )  # fmt: skip
+
+    return _file(root, plan, "new", NEW_BODY)
+
+
+def left_answer(
+    root: str | Path,
+    person: str,
+    question: str,
+    words: str,
+    *,
+    about: str = "",
+    tid: str = "",
+    title: str = "",
+    take: str | None = None,
+) -> dict[str, Any]:
+    """**An answer to a question whose asker is gone** (§4.4b): written on the entry the question was about, as its
+    question already `answered`, else on an entry of its own with its `Kind:`, Fix and Done when. `{needs: entry}`
+    where it takes one and `tid` gives no id; the caller takes one from the counter and calls again."""
+    said = " ".join(str(words or "").split())
+
+    def plan(led: lb_ledger.Ledger) -> lb_ledger.Plan:
+        return lb_ledger.plan_left_answer(
+            led, person, question, said, about=about or None, tid=tid or None, title=title or None, take=take
+        )
+
+    return _file(root, plan, "left-answer", LEFT_BODY)
+
+
+def left_question(text: str, answers: list[str]) -> str:
+    """The question file of an orphaned question: its first paragraph the Ask, the rest the Context, its answers."""
+    ask_, _, rest = text.strip().partition("\n\n")
+    out = [f"**Ask:** {' '.join(ask_.split())}"]
+    if context := " ".join(rest.split()):
+        out.append(f"**Context:** {context}")
+    offered = [" ".join(a.split()) for a in answers if a.strip() and "|" not in a]
+    if offered:
+        out.append(f"**Answers:** {' | '.join(offered)}")
+    return "\n\n".join(out)
