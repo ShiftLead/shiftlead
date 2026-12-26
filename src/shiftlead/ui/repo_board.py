@@ -144,6 +144,16 @@ def uncover(col: Mapping[str, Any], covered: Collection[str]) -> None:
             r.pop("yours", None)
 
 
+def add_loose(col: dict[str, Any], rows: Collection[Mapping[str, Any]]) -> None:
+    """Puts a moved repo's entries with no number yet in For you (§4.5 screen 11 *For you*): `ledger_for_you`'s
+    rows marked `unnumbered`, as they are, since no card holds one; in the column's count and kinds, one put off
+    counted nowhere, as any entry's."""
+    col["loose"] = list(rows)
+    col["n"] += sum(1 for x in rows if not x.get("put_off"))
+    words = ("decide" if x.get("why") == "decision" else "yours" for x in rows)
+    col["kinds"] = list(dict.fromkeys([*col["kinds"], *words]))
+
+
 def _lands(cols: list[dict[str, Any]], fold: list[tuple[dict[str, Any], str]]) -> dict[str, dict[str, str]]:
     """Where each `#debt-<kind>` link lands (§4.5 screen 11 *The facet's segments land here*): `{kind: {at,
     row}}`, `at` the element's id and `row` the entry's, the first of that kind in the page's order — a column,
