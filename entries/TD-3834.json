@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3834",
+ "holder": null,
  "branch": "design-td-3834",
  "pr": 7103,
  "entered_at": "2026-12-26T22:44:47Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "7426f17218949353c0f6c6c2350515d2c0b8ce9c",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7426f17218949353c0f6c6c2350515d2c0b8ce9c",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T22:44:47Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "",
+   "by": "ao-shiftlead-fact-check-td-3834",
+   "to": "merge",
+   "head": "7426f17218949353c0f6c6c2350515d2c0b8ce9c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3834",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T22:45:44Z",
+    "ended": "2026-12-26T22:47:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 440142,
+      "cache_write": 85691,
+      "input": 14,
+      "output": 2700,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4138
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T22:47:28Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3834": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7426f17218949353c0f6c6c2350515d2c0b8ce9c",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
