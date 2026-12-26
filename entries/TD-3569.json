@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3569",
+ "holder": null,
  "branch": "design-td-3569",
  "pr": 7088,
  "entered_at": "2026-12-26T16:49:52Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "fe6fd9c67f52c2a284fe3bf60b5f910c0e686900",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "fe6fd9c67f52c2a284fe3bf60b5f910c0e686900",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T16:49:52Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at fe6fd9c67 by refs; no code run. Four minor findings, none blocking. (1) New: src/shiftlead/team_skill.md:248 names a 'Reserve priority' row under the team page's When it runs, which the design removes. TD-4293's Fix and Location do not name the file, and its Done-when grep for 'reserve priority' in src misses it because the words break across lines 247-248. Add team_skill.md to TD-4293 or the build ships a skill naming a control that is gone. The other three stand from the earlier reads, checked again: (2) passages such as \u00a74.9e 'A team on a node' state the rule as built with no 'designed, not built, TD-4293' mark; (3) TD-2544's Fix and Worth keeping leave out the Sessions page's teams line, which design \u00a75 and TD-4293 carry; (4) docs/history/TD-3569.md has no line for \u00a74.9 or \u00a74.9c, whose text the diff edits. The three Worth keeping answers are present and hold; the third can be counted. Not checked: that no team has a reserve set today, since a session may not read the settings.",
+   "by": "ao-shiftlead-fact-check-td-3569",
+   "to": "merge",
+   "head": "fe6fd9c67f52c2a284fe3bf60b5f910c0e686900",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3569",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T16:51:35Z",
+    "ended": "2026-12-26T16:52:49Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 19135,
+      "cache_write": 34814,
+      "input": 2,
+      "output": 216,
+      "turns": 1,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1433
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T16:52:49Z"
   }
  ],
  "intent": null,
@@ -288,5 +334,10 @@
   "ao-shiftlead-fact-check-td-3569": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "fe6fd9c67f52c2a284fe3bf60b5f910c0e686900",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
