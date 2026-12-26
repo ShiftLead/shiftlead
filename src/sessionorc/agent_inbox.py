@@ -1811,7 +1811,7 @@ class InboxMixin(OpsMixin):
                 await self._reread_board(root)
         finally:
             self._board_adding.discard(key)
-        return {"repo": root, "id": id, "decided": " ".join(said.split()), **done}
+        return {"repo": root, "id": id, "decided": " ".join(said.split()), "moved": True, **done}
 
     async def _moved_road(
         self, root: str, name: str, view: Mapping[str, Any], id: str, road: str, words: str, caller: Any
@@ -1862,7 +1862,7 @@ class InboxMixin(OpsMixin):
         finally:
             self._board_adding.discard(key)
         said = LEDGER_ROADS[road] + (f" — {w}" if w else "")
-        return {"repo": root, "id": id, "decided": said, "told": told, "readers": readers, **done}
+        return {"repo": root, "id": id, "decided": said, "told": told, "readers": readers, "moved": True, **done}
 
     def _gate_pair(self, name: str, e: Mapping[str, Any]) -> bool:
         """Whether entry `e` of repo `name` is offered the gate's own pair (`queue.gate_pair`, TD-2186), as the

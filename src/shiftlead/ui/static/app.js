@@ -3693,7 +3693,7 @@
           const res = await act("person", "ledger", want, opPress);
           if (qt) qanswered(); else answered();
           const told = (res.told || []).length ? ` · told ${res.told.join(", ")}` : "";
-          say(`decided: ${res.decided || at.road} — written on the board on origin, ${at.ref}'s work order${told}`, true);
+          say(res.moved ? `${res.decided || at.road} — written on ${at.ref} on origin${told}` : `decided: ${res.decided || at.road} — written on the board on origin, ${at.ref}'s work order${told}`, true);
           if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
           return;
         }
@@ -3735,13 +3735,18 @@
           // a form's Reply (§4.5a **<head>…**, TD-1699): its index beside the words, the head put back by the agent
           if (at.form) { AO.formFilled(m.text, at.begun); want.form = Number(at.form); }
         } else if (notClear) want.not_clear = true;  // **Not clear** (TD-1853): the server writes its fixed words
+        else if (b.dataset.pick) {  // **Not yet ▾** (§4.4b): the day in the box beside the button
+          const day = b.closest("[data-notyet]").querySelector(".notyetdate").value;
+          if (!day) { AO.toast("pick the day to ask again"); return; }
+          want.words = b.dataset.words; want.until = day;
+        }
         else if (b.dataset.words) want.words = b.dataset.words;  // Done, Lift the hold: fixed words (TD-771)
         else if (b.dataset.go) want.go = true;
         else want.answer = Number(b.dataset.index);
         pressed();
         const res = await act("person", "ledger", want, opPress);
         answered();
-        say(`decided: ${res.decided || at.answer} — written on the board on origin, ${at.ref}'s work order`, true);
+        say(res.moved ? `${res.decided || at.answer} — written on ${at.ref} on origin` : `decided: ${res.decided || at.answer} — written on the board on origin, ${at.ref}'s work order`, true);
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
         return;
       }

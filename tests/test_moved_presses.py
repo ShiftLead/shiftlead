@@ -368,7 +368,7 @@ async def test_nothing_is_written_where_a_holder_could_not_be_told(agent, tmp_pa
     root = make(tmp_path, forge, {190: entry(190)})
     where = await home(agent, root, monkeypatch)
 
-    async def untold(tid: str, tell: str) -> tuple[list[str], list[str], list[str]]:
+    async def untold(tid: str, tell: str, repo: str = "") -> tuple[list[str], list[str], list[str]]:
         return [], [], ["w: its inbox is full"]
 
     monkeypatch.setattr(agent, "_tell_holders", untold)

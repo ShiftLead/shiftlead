@@ -33,6 +33,7 @@ from markupsafe import Markup
 
 from sessionorc import (
     adapters,
+    board_moved,
     briefs,
     gitinfo,
     hosts,
@@ -326,6 +327,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     LOOK_KINDS,  # noqa: F401
     MAIL_LIKE,  # noqa: F401
     NEEDS_YOU_ROWS,  # noqa: F401
+    NOT_YET_ANSWERS,  # noqa: F401
     ORG_BILLING,  # noqa: F401
     OWING_CLOSES,  # noqa: F401
     OWING_KINDS,  # noqa: F401
@@ -378,6 +380,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     _ledger_stamp,  # noqa: F401
     _live_named,  # noqa: F401
     _login_named,  # noqa: F401
+    _moved_fields,  # noqa: F401
     _needs_key,  # noqa: F401
     _next_due,  # noqa: F401
     _order_teams,  # noqa: F401
@@ -774,6 +777,8 @@ def road_refusal(org: orgmod.Org, root: str, road: str, host: str) -> str:
     nobody holds (§4.9e)."""
     if teamstore.first_shape_off():
         return ""
+    if road == "done" and board_moved.moved_tree(root):
+        return ""  # the press writes the entry itself: no session reads a line (§4.4b)
     want = Path(root).expanduser().resolve()
     serving = [
         t for t in org.teams.values() if (p := org.checkout(t.repo, host)) and Path(p).expanduser().resolve() == want
@@ -9236,6 +9241,9 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
             if body.get("go"):
                 more["go"] = True
+            elif body.get("until"):
+                # **Not yet** with a day of the person's picking (§4.4b): the home refuses a day not after today
+                more["until"], more["words"] = str(body["until"]).strip(), str(body.get("words") or "").strip()
             elif body.get("answer") is not None:
                 try:
                     more["answer"] = int(body["answer"])
