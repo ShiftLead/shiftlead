@@ -206,7 +206,9 @@ N` exits 0. GitHub will refuse a merge too where the head carries no passing `ca
 agent-cadence and ledgerboard, whoever merges (design §4.9c *What the forge itself refuses on main*, TD-3750; designed,
 not built, TD-3827 turns it on); it asks for nothing else, so the merge check is still run. **Which PRs a review stage reads before they merge is the team's flow's to say** (design §4.9c): a
 review stage reads every PR that comes to it, held or not, except one with `only-when: protected-files`,
-which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*); in a
+which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*), and one nobody
+changed since the reviews passed it and its merge was refused, which goes back to the merge unread (*An unchanged pull
+request is not read again after a refused merge*, TD-3951; designed, not built, TD-4166); in a
 flow with no review stage, the builder's own independent review is the only read. Besides the home's own pull
 request for a press of the person's, two kinds are to merge with no read at all, on their precheck and the merge check:
 the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509),
