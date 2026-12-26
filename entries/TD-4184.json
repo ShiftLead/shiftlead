@@ -2,17 +2,18 @@
  "id": "TD-4184",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4184",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4184",
  "pr": 7084,
- "entered_at": "2026-12-26T14:32:59Z",
+ "entered_at": "2026-12-26T14:36:05Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "fb924c84ff550a907b83cc6b3d7e3498e19bb2bc",
+   "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:32:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at bee677dde. The setting, TD-4288, the 54 entries, the nine hashes and the figures (4,931 of 8,067; 91.39% and 94.66%) check out. All 4 minor. 1) \u00a74.9c says our calling lines are counted and vendored lines leave both figures; the browser files were never measured and their callers (app.js, templates) have no coverage tool. 2) Worth keeping omits the nine new stored hashes and the hash update a replaced browser file now needs. 3) \u00a74.9c gives no home for a fault in a source that is not a registered repo (xterm, fonts), and the synopsis says every such fault is filed with its project. 4) The synopsis calls the fonts the terminal's; IBM Plex Sans is the pages' font.",
+   "by": "ao-shiftlead-first-read-td-4184",
+   "to": "second-read",
+   "head": "bee677dde3155a4be93a8935ea46c4bd489bcca0",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4184",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:34:01Z",
+    "ended": "2026-12-26T14:36:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 832272,
+      "cache_write": 75238,
+      "input": 20,
+      "output": 10807,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4923
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 11392,
+      "cache_read": 1148461,
+      "cache_write": 97615,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6193
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:36:05Z"
   }
  ],
  "intent": null,
