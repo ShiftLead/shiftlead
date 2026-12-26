@@ -1,6 +1,6 @@
 # Written by scripts/vendor_ledgerboard.sh — do not edit by hand.
-tag: v4.1
-commit: 09ccb161adc026eedd14fb611610735f9f990aed
-file: src/sessionorc/ledgerboard/__init__.py 5e00a9ab2b77e58073487d10300ec6695ed959ddb69d325c90b63573aaa985f3
-file: src/sessionorc/ledgerboard/board.py 673c648a87aa0028dc8cd97f360c9294592d9615b096458ba960f9c33cf9a7e7
-file: src/sessionorc/ledgerboard/ledger.py 5c604358d082242d47e0c47ffd9a286d071c0ecbea6373c4fbde9aac7d262984
+tag: v4.2
+commit: 0fe85f8fb95c8705942c041b086ebf8bb763087f
+file: src/sessionorc/ledgerboard/__init__.py 65e912997273ef291fa4f56394b424421b011a9ce60c897ba23a92f95cdcf351
+file: src/sessionorc/ledgerboard/board.py feb62f93ea65b0adaa86c435012ca3e6176f9b738cfed32bc32812ebc966235d
+file: src/sessionorc/ledgerboard/ledger.py e41ebb19ae76120b70940da98d8980240aab8bed4aecf306ea7a856e14f77278
