@@ -4,13 +4,15 @@ and what a run is told. No test here names the audit or a brief for the code's s
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
 import test_stage_audit_filing as sf
 import test_stage_audit_pass as ap
+from test_stage_audit_start import made, wise, world
 
-from shiftlead import flow3, stage_audit, stage_audit_filing, stage_audit_pass, stage_audit_start
+from shiftlead import flow3, stage_audit, stage_audit_filing, stage_audit_pass, stage_audit_start, stage_start
 from shiftlead.stage_audit_end import end_audit
 from shiftlead.stage_audit_filing import Filing, list_refusal
 from shiftlead.stage_end import Refused
@@ -20,6 +22,7 @@ pytestmark = pytest.mark.unit
 NOW = ap.NOW
 store = ap.store
 root = ap.root
+__all__ = ["world"]  # the fixture a run's session is made in
 
 
 def stamp(at: datetime) -> str:
@@ -355,3 +358,51 @@ def test_the_end_reads_the_audits_list_from_the_teams_flow(store):
     assert stage_end._audit_list(store, "t", "docs") == 4
     assert stage_end._audit_list(store, "t", "none") is None
     assert stage_audit_filing.cap_of({"audits": [{"name": "docs", "list": 4}]}, "docs") is None
+
+
+# -- the brief and the built-in's *Waste audit* (TD-3646) ------------------------------------------------------------
+
+
+def waste_brief() -> str:
+    return (flow3.STANDARD_DIR / "waste.md").read_text(encoding="utf-8")
+
+
+def test_the_waste_brief_without_list_is_refused():
+    bad: list[str] = []
+    audit = {"name": "Waste", "model": "opus", "every": "60 days", "brief": "waste"}
+    flow3._audits([audit], ("opus",), "package", None, flow3._read, bad)
+    assert "the `waste` brief needs `list:`" in "\n".join(bad)
+    assert checked(brief="waste") == ""
+
+
+def test_the_builtin_passes_the_check_with_its_waste_audit():
+    got = flow3.check_file(flow3.PACKAGE_DIR / "design-wise" / flow3.FILE)
+    assert got.usable, got.problems
+    want = {"name": "Waste audit", "model": "opus", "every": "60 days", "list": 5, "brief": "waste"}
+    assert wise()["audits"][-1] == want
+
+
+def test_the_waste_brief_names_no_repo():
+    # the tool's own file and branch names are every project's
+    brief = waste_brief().lower().replace(".shiftlead.yml", "").replace("shiftlead/state", "")
+    assert re.findall(r"shiftlead|sessionorc|agent-cadence|ledgerboard|samscrape|contractmatch", brief) == []
+
+
+def test_the_waste_brief_asks_for_each_designs_third_answer_over_180_days():
+    brief = waste_brief()
+    for words in (
+        "design entries archived in the 180 days before this run",
+        "since the audit's last start here where that is longer ago",
+        "`Worth keeping:`",
+        "third answer says what would show the design is not worth keeping",
+        "so is a design with no such section",
+    ):
+        assert words in brief
+
+
+def test_a_waste_runs_prompt_has_the_brief_its_cap_and_its_last_ends_and_no_range(world):
+    listed = {"last": "2026-07-01T00:00:00Z", "ends": [an_end()]}
+    prompt = made(world, "Waste audit", base="c" * 40, listed=listed).launch.prompt
+    assert stage_start._body(waste_brief()) in prompt
+    assert "at most 5 findings" in prompt and "`TD-9`" in prompt and "2026-07-01" in prompt
+    assert "git log --first-parent" not in prompt and "The run counts from" not in prompt
