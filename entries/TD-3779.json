@@ -2,17 +2,17 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3779",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-26T01:05:00Z",
+ "entered_at": "2026-12-26T01:08:13Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2d6b4ccc452319845ad9d5197344389033bebbc7",
+   "head": "b7e63e6da6031bc83d8a48dbb538dbcdbb9fdf6e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:05:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7009 at b7e63e6da6031bc83d8a48dbb538dbcdbb9fdf6e. 4 findings, 1 blocking. 1. build-changing: \"A Go not yet on the review record is waited for ... The next pass after the record lands merges the build\" (design 4.9h, *One rule holds a design*) cannot happen. The pinned check_cadence.py row_reach reads the design's review record at `old`, the build pull request's merge-base with the default branch (`_show(root, old, .../TD-d.md)`; pr_ends), and cadence 3.4.7 says \"rebase after a Go is recorded\". A build branch cut before the record PR merged still reads `Go by: pending` however long the home waits, and nothing in the design updates a build's branch (the update-after-Go covers only the design's conflicting PR). Builds are picked as soon as the design merges and the record pass is daily, so this is the usual case: in a repo with [far-reaching] paths the build waits two days, goes to the person, and *Try the merge again* fails the same way. TD-4111's Done when (\"merges with no question once it is written\"), the synopsis, the PR body and the Worth keeping \"a Go at the step satisfies it\" rest on it. The design needs to say how the build's branch is brought up to the record (e.g. the home merges the default branch in and prechecks, as for a design), or read the Go another way. 2. minor: the design does not say what an answer matching none of the four does. It says the store adds no *Something else*, but a decide takes any text (cadence 3.5.1) and `answer_move` (stagerecord.py) falls back to the *Something else* move, which would then be absent. Also a lift logged `go ahead` or `yes` (Lift the hold, a lifting reply) is not the step's `go`, yet `gatesweep.is_go` reads it as one, so the record pass would write `Go by:` for a design the step did not take as approved. 3. minor: \"the daily pass puts Go by: and Decided: on the review record\" holds only for `Kind: design-first` entries (`gatesweep.record_owed` skips others). A build entry sent back by `design-needs-changing`, then approved at the step, gets no Go by, and reach stops any build that is Part of it. 4. minor: `ao stage end ... --far-reaching` is accepted at any review stage, a build's included, but TD-4106 and the design judge a build by its files alone, so the word is recorded and ignored there. Say it is refused, or that it counts.",
+   "by": "ao-shiftlead-first-read-td-3779",
+   "to": "design",
+   "head": "b7e63e6da6031bc83d8a48dbb538dbcdbb9fdf6e",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T01:05:47Z",
+    "ended": "2026-12-26T01:08:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1024183,
+      "cache_write": 136879,
+      "input": 20,
+      "output": 13048,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7805
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 58,
+      "output": 36607,
+      "cache_read": 3399878,
+      "cache_write": 304060,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9224
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T01:08:13Z"
   }
  ],
  "intent": null,
