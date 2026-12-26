@@ -2,22 +2,29 @@
  "id": "TD-3600",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3600",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3600",
  "pr": 7077,
- "entered_at": "2026-12-26T12:24:02Z",
+ "entered_at": "2026-12-26T12:26:57Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8297a2ff6492cca5b3e526b496f202c42cefecf9",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T12:24:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8297a2ff6. Four findings, two to fix before the merge. Found by reading the code and the pinned merge check, plus one small script for finding 3; I did not run the suite. 1. build-changing: the home's own numbering pull request is not merged when its status could not be written. `_numbers_merge_written` (src/sessionorc/agent_numbers.py) runs the merge gate first and returns unless it says `pass`. With `precheck` set and no `cadence/precheck` on the head, the pinned `check_cadence.py` `_judge` gives `ci` = unknown, so the merge is never asked for. The entry's Done when says \"a failed write of that status stops nothing, and the merge is still asked for\"; \u00a74.4 says \"the merge is asked for all the same\", and \u00a74.4b has this one \"landed as a press is\", which no gate runs on (\"goes around step 5's line on purpose\"). The gate also leaves it open while any other check on the new head is still running, or where the pin's review row does not know a number write (the pin at this head, 2de66dbf, does not call `person_pr_verdict`). Ask for the squash merge directly at the pushed head, as `board._land` does; `gate_and_land`'s `land` refuses a head its gate has not passed, so it cannot be used alone. The test misses this: `test_a_status_that_cannot_be_written_stops_nothing` asserts only that the pull request was opened, and `test_the_one_just_written_is_merged_at_once_with_no_precheck` asserts the gate is called. Add one where the status write failed and the merge is still asked for. 2. build-changing: the primer is left behind. `docs/briefs/techlead-context.md:216` still says the numbering pull request is \"designed, not built, TD-3600\", which this pull request makes false (this repo's rule: the primer changes in the same pull request). 3. minor: `sync.uncounted` (src/sessionorc/sync.py) leaves out lifts heads but not `cadence/numbers`. A numbers precheck that ended with no status reads as a sync run still to be counted, yet the sync pass's `tend_precheck` (numbers=None) never counts it. `_numbers_land` returns before its own count on a conflicting, draft or already judged head, so with `sync.auto` on `_lift_behind_sync` holds back every lifts precheck of that repo while such a pull request stays open and nothing else replaces the run. Leave out NUMBERS_BRANCH there as lifts are. 4. minor: a moved repo's 30-day-old note is closed with the reason \"the gate sweep: its condition no longer holds\" (`_own_board` in src/sessionorc/gatesweep.py). A note has no condition; it is archived for its age. Give it its own words. Checked and agreed: following the design over the Fix on a lift closed unmerged, and the title's 256-character bound, now in \u00a74.4b.",
+   "by": "ao-shiftlead-review-td-3600",
+   "to": "build",
+   "head": "8297a2ff6492cca5b3e526b496f202c42cefecf9",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3600",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T12:24:40Z",
+    "ended": "2026-12-26T12:26:57Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 521864,
+      "cache_write": 140678,
+      "input": 12,
+      "output": 8204,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3939
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T12:26:57Z"
   }
  ],
  "intent": null,
