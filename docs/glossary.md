@@ -156,7 +156,8 @@ not mix:
   its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
   where to look, it files the problems it finds in entries, those of one cause in one entry where its flow batches them,
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
-  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from. *Not:* what a
+  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
+  A repo may add one of its own to a built-in flow (*designed, not built*, TD-4124). *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
 - **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
