@@ -2,17 +2,18 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3907",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T04:52:25Z",
+ "entered_at": "2026-12-26T04:59:08Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4c578b54a9c3ba0f89e1f3ac992c35835ade8597",
+   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:52:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at c7a2ad2b4: ready; two minor findings, both in design \u00a74.7, to carry into TD-4125's brief. (1) minor: a cause the other repo declined is carried only one run, so next week's lines send it again; and a carried 'not sent' cause is passed over only if mended, not if an open entry there now carries it. (2) minor: a run that is lost after sending requests leaves them in no end reason, so 'the reasons give every request a number or say it has none' does not hold, and the Worth keeping count misses them.",
+   "by": "ao-shiftlead-first-read-td-3907",
+   "to": "second-read",
+   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:55:40Z",
+    "ended": "2026-12-26T04:59:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1331181,
+      "cache_write": 116252,
+      "input": 26,
+      "output": 17047,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7686
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 80,
+      "output": 47198,
+      "cache_read": 3979144,
+      "cache_write": 406782,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4972
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:59:08Z"
   }
  ],
  "intent": null,
