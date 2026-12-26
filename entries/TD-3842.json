@@ -2,17 +2,18 @@
  "id": "TD-3842",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3842",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3842",
  "pr": 7020,
- "entered_at": "2026-12-26T01:56:59Z",
+ "entered_at": "2026-12-26T02:03:19Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "bd322ace3b27d1c409f62be2e560a36d1cf8e79c",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "bd322ace3b27d1c409f62be2e560a36d1cf8e79c",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:56:59Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "All minor, read at bd322ace3. Checked against the code: the flow file's keys and moves are ones flow3 reads (also:, refused, takes other); Design review gets the worth-keeping check and the also: text (stage_make design_read, stage_start brief_for); a job's pull request goes to Build then Review (job_stage); a flow of the built-in's name resolves to the package and is listed with the check's problem (stage_tick.flow_file, flow3.check_text); a home on an earlier release runs the team's copy (flow_now); merges_alone holds for Design. Recounted from the stage records: 115 designs, 33 sent back later, 25 by Second read, 10 by Fact-check, 2 by both. The three Worth keeping answers are there, name the one flow file and four sentences, and can be counted. The primer names no flows, so it is not left behind. 1 (minor) \u00a74.9c 'In design-wise ... 115 designs' and docs/history/TD-3842.md: 22 of the 115 ran this repo's own flow design-wise-shiftlead, 93 design-wise; its design stages and models are the same, so the figures stand and the words are loose. 2 (minor) \u00a74.9c and the history 'Fable costs about three times as much a read': no basis is given; seats.WEIGHTS has Fable at four times Sonnet for input, output and cache writes and twice for cache reads, and the design's own medians are 3.00 against 2.10 dollars a design. 3 (minor) docs/synopses/TD-3842.md What it assumes leaves out what the design rests on: that what one review missed on this install's designs, every one of them under three reads, is about what it will miss for another team, and that the person picks the flow only for small designs, since nothing in the flow looks at a design's size. First read's five minors still stand at this head; I agree with each and add nothing to them.",
+   "by": "ao-shiftlead-second-read-td-3842",
+   "to": "fact-check",
+   "head": "bd322ace3b27d1c409f62be2e560a36d1cf8e79c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3842",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T01:58:54Z",
+    "ended": "2026-12-26T02:03:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2327870,
+      "cache_write": 94869,
+      "input": 52,
+      "output": 14868,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5786
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:03:19Z"
   }
  ],
  "intent": null,
