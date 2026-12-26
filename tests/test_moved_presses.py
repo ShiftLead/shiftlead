@@ -4,11 +4,13 @@ agent-cadence's one verdict (`person_pr_verdict`) makes again from its base."""
 
 from __future__ import annotations
 
+import asyncio
 import re
 import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from conftest import park_ticks, served
 
@@ -16,8 +18,9 @@ from sessionorc import board, board_moved, ledgerboard
 from sessionorc import ledger as ledger_mod
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.ledgerboard import ledger as lb_ledger
-from shiftlead import stage_acts
+from shiftlead import cli, stage_acts
 from shiftlead.stagerecord import new_record
+from shiftlead.ui import app as uiapp
 
 README = "# Ledger\n\nLedgerboard: 4\nPeople: paul\n\n"
 TODAY = datetime.now(UTC).date()
@@ -327,7 +330,8 @@ async def test_done_archives_with_no_board_line_and_no_job(agent, tmp_path, forg
         assert not (root / "docs" / "user_attention").exists()
         read_again(agent, root)
         landed = head(root)
-        assert (await road(me, where, "TD-190", "done"))["gone"] is True
+        with pytest.raises(AgentError, match="nothing was written: TD-190 no longer asks in repo's ledger"):
+            await road(me, where, "TD-190", "done")  # pressed again once landed: said, and nothing written twice
     assert head(root) == landed and reading(root)["entries"][0]["id"] == "TD-191"
 
 
@@ -503,7 +507,7 @@ def test_a_stages_question_without_its_mark_passes_the_verdict_and_with_it_does_
     assert re.sub(r" \(#\d+\)$", "", git(root, "log", "-1", "--format=%s", "origin/main")) == subject
 
 
-def test_the_homes_clear_of_a_moved_question_takes_the_gate_and_its_sections_off(tmp_path, forge):
+def test_the_homes_clear_of_a_moved_question_takes_the_gate_off_and_leaves_what_was_asked(tmp_path, forge):
     root = make(tmp_path, forge, {190: entry(190)})
     put_question(root)
     board.clear_question(root, "TD-190", "paul", "abc-1")
@@ -719,3 +723,49 @@ def test_done_and_back_to_design_name_where_their_words_go(moved, where):
     for drawn in (str(macros.controls(row)), str(macros.controls(row, in_menu=True))):
         assert drawn.count(f'data-name="{where.replace(chr(39), "&#39;")}"') == 2
     assert ('data-moved="1"' in str(macros.menu(row))) is moved
+
+
+# -- a press that finds nothing to answer says so (review of #7082) -----------------------------------------
+
+NOTHING = "nothing was written: {} no longer asks in repo's ledger"
+
+
+@pytest.mark.parametrize("road_", ["done", "design"])
+async def test_a_road_on_an_entry_that_is_not_there_is_refused_by_the_home_and_the_command(
+    agent, tmp_path, forge, monkeypatch, capsys, road_
+):
+    root = make(tmp_path, forge, {190: entry(190)})
+    where = await home(agent, root, monkeypatch)
+    monkeypatch.setattr(cli, "_td_repo", lambda repo: ("repo", where))
+    landed = head(root)
+    assert await asyncio.to_thread(cli.main, ["td", road_, "TD-999"]) != 0
+    out = capsys.readouterr()
+    assert NOTHING.format("TD-999") in out.err + out.out
+    assert "sent back to design" not in out.out and "decided line" not in out.out
+    assert head(root) == landed
+
+
+@pytest.mark.parametrize("kw", [{"words": "Hold: wait for me"}, {"go": True}])
+async def test_an_answer_to_a_gate_gone_from_origin_is_refused_on_the_page(agent, tmp_path, forge, monkeypatch, kw):
+    root = make(tmp_path, forge, {190: entry(190, blocked="decision (paul)", body=ask(log=ASKED))})
+    where = await home(agent, root, monkeypatch)
+    # the gate comes off on origin after the page was read: the home's reading still offers the press
+    (root / "docs" / "ledger" / "TD-190.md").write_text(entry(190, body=ask(log=ASKED)))
+    git(root, "commit", "-q", "-am", "the gate comes off elsewhere")
+    git(root, "push", "-q", "origin", "main")
+    landed = head(root)
+    transport = httpx.ASGITransport(app=uiapp.create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as page:
+        got = await page.post("/api/person/ledger", json={"repo": where, "id": "TD-190", **kw})
+    # a refusal, so the toast and the Queue's held answer read *Not sent* with the person's words kept
+    assert got.status_code >= 400 and NOTHING.format("TD-190") in got.json()["detail"]
+    assert head(root) == landed
+
+
+async def test_back_to_design_tried_again_still_names_the_entry_and_no_board(agent, tmp_path, forge, monkeypatch):
+    root = make(tmp_path, forge, {190: entry(190)})
+    where = await home(agent, root, monkeypatch)
+    async with LocalClient() as me:
+        await road(me, where, "TD-190", "design", "rethink it")
+        got = await road(me, where, "TD-190", "design", "rethink it")  # the reading as before, as after a crash
+    assert got["already"] is True and got["moved"] is True and got["decided"] == "back to design — rethink it"

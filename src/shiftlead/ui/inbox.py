@@ -782,8 +782,9 @@ def review_pr(progress: Collection[dict[str, Any]], ref: str) -> int | None:
 def board_choices(roots: Collection[str | Path] | None = None) -> list[dict[str, str]]:
     """The boards *Put on the board* may write to (design §4.5a *Inbox row: FYI*, TD-140): each
     checkout this host's repos registry names that carries a board, as `{label, root, board}` with
-    both paths resolved — the paths `board_edit` resolves against the same registry. On a node the
-    org is the home's (§4.4a), so a node offers none."""
+    both paths resolved — the paths `board_edit` resolves against the same registry. A repo whose
+    ledger has moved (§4.4b) is offered with or without a board, marked `moved`: what is put there is
+    an entry (**Make it an entry**). On a node the org is the home's (§4.4a), so a node offers none."""
     if roots is None:
         if hosts.is_node():
             return []
@@ -800,9 +801,21 @@ def _board_choices(roots: Collection[str | Path]) -> list[dict[str, str]]:
     for r in roots:
         root = Path(r).expanduser().resolve()
         rel = workorders_mod.board_path(root)[1]
-        if rel is not None and (root / rel).exists():
-            out.append({"label": root.name, "root": str(root), "board": str((root / rel).resolve())})
+        moved = _moved_checkout(root)
+        if moved or (rel is not None and (root / rel).exists()):
+            board = str((root / workorders_mod.board_rel(root)).resolve())
+            out.append({"label": root.name, "root": str(root), "board": board, **({"moved": True} if moved else {})})
     return out
+
+
+def _moved_checkout(root: Path) -> bool:
+    """Whether the checkout's ledger declares a moved repo's format (§4.4b). What the form is worded by; the home
+    decides by its own reading of origin, so a checkout not yet pulled words it as before the move."""
+    readme = root / ledger_mod.ledger_path(root) / "README.md"
+    try:
+        return ledger_mod.is_moved(readme.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):  # no ledger directory: not a moved one
+        return False
 
 
 def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:

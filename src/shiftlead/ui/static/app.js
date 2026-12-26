@@ -1945,6 +1945,18 @@
     // the entry's first paragraph, on one line: a board item is one line (§4.4)
     if (text) text.value = String(b.dataset.text || "").split(/\n\s*\n/)[0].split(/\s+/).filter(Boolean).join(" ");
     if (due) due.value = "";
+    // **Make it an entry** (§4.4b): the form's words follow the picked repo, a moved one's an entry
+    const movedPick = () => !!(sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].dataset.moved);
+    const words = () => {
+      const moved = sel && sel.value ? movedPick() : !!b.textContent.includes("entry");
+      const title = $("#boardaddtitle"), pick = $("#bapick"), foot = $("#bafoot");
+      if (title) title.textContent = moved ? "Make it an entry" : "Put on the board";
+      if (pick) pick.textContent = moved ? "repo" : "board";
+      if (go) go.textContent = moved ? "Make it an entry" : "Put it on";
+      if (foot) foot.textContent = moved ? foot.dataset.moved : foot.dataset.board;
+    };
+    words();
+    if (sel) sel.onchange = words;
     dlg.querySelectorAll("[data-bawhen]").forEach((w) => { w.onclick = () => { due.value = boardDue(w.dataset.bawhen); }; });
     return new Promise((resolve) => {
       let done = null;
@@ -1961,7 +1973,7 @@
         // the box's lines joined into the board's one line (§4.4, TD-281)
         const words = text.value.split(/\s+/).filter(Boolean).join(" ");
         const body = { action: "add", msg: b.dataset.msg, board: sel.value, text: words, due: due.value };
-        const miss = !body.board ? "pick a board" : !body.text ? "say what is needed" : !body.due ? "give it a Due date" : "";
+        const miss = !body.board ? (go.textContent === "Put it on" ? "pick a board" : "pick a repo") : !body.text ? "say what is needed" : !body.due ? "give it a Due date" : "";
         if (miss) { err.textContent = miss; err.hidden = false; return; }
         go.disabled = true;
         if (onSend) onSend();  // the row is marked once the form sends (§4.5 screen 6, TD-340)
@@ -1971,7 +1983,7 @@
           done = await act("person", "board", body, { was: (r0 && r0.dataset.sig) || "", msg: b.dataset.msg || "", clock });
           dlg.close("done");
         } catch (e) {
-          err.textContent = `not put on the board: ${e.message}`; err.hidden = false;
+          err.textContent = `${movedPick() ? "not made an entry" : "not put on the board"}: ${e.message}`; err.hidden = false;
           const r = b.closest(".mailrow"); if (r) { AO.unPend(r); delete AO.inflight[r.dataset.msg]; }  // a send again marks it again
           if (onRefused) onRefused();  // the refusal drawn is this send's answer (§4.5 *Responsiveness*, TD-3191)
         } finally { go.disabled = false; }
@@ -3806,9 +3818,10 @@
         // a refused send leaves the dialog open: its refusal is that send's answer, and a send again a press of its own
         const res = await AO.boardAdd(b, pressed, () => AO.pressDrawn(clock, { refused: true }), clock);
         if (!res) return;
+        const made = res.id ? `made ${res.id}` : "on the board";  // an `id` is a moved repo's new entry
         say(res.dismiss_refused
-          ? `on the board, committed — but the entry stayed: ${res.dismiss_refused}`
-          : "on the board — landed on origin; the entry is dismissed", true);
+          ? `${made}, committed — but the entry stayed: ${res.dismiss_refused}`
+          : `${made} — landed on origin; the entry is dismissed`, true);
         if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
         return;
       }

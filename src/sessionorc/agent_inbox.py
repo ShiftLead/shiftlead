@@ -59,6 +59,11 @@ BOARD_HEAD_CHARS = 200
 LEDGER_ROADS = {"done": "done", "design": "back to design"}
 
 
+def _nothing_asks(id: str, name: str) -> str:
+    """The refusal of a press on a moved repo's entry that finds nothing to answer (§4.4b, TD-3596)."""
+    return f"nothing was written: {id} no longer asks in {name}'s ledger — reload, and read its Log"
+
+
 def reply_note(sent: list[dict[str, str]], refused: list[str]) -> str:
     """A board Reply's result in words (§4.5a *Inbox board row → Reply*), which the trail says too."""
     note = "written on the board"
@@ -1782,7 +1787,10 @@ class InboxMixin(OpsMixin):
         d = e.get("default")
         default = d if isinstance(d, int) and not isinstance(d, bool) and 0 <= d < len(answers) else None
         said = self._said(id, answers, default, words, answer, go, form)
-        return await self._moved_press(root, name, id, said, until=until)
+        done = await self._moved_press(root, name, id, said, until=until)
+        if done.get("gone"):
+            raise RpcError(_nothing_asks(id, name))
+        return done
 
     async def _moved_press(self, root: str, name: str, id: str, said: str, *, until: str = "") -> dict[str, Any]:
         """One write of the person's answer on a moved repo's entry, its covered parts' with it: under the press's
@@ -1806,6 +1814,7 @@ class InboxMixin(OpsMixin):
                 except board_mod.Refused as err:
                     raise RpcError(str(err)) from None
                 if done.get("gone"):
+                    await self._reread_board(root)  # the reading that offered the press is behind origin
                     return {"repo": root, "id": id, "gone": True}
                 log.info("ledger %s: %s", root, done.get("message"))
                 await self._reread_board(root)
@@ -1838,14 +1847,20 @@ class InboxMixin(OpsMixin):
             except board_mod.Refused as err:
                 raise RpcError(str(err)) from None
 
+        said = LEDGER_ROADS[road] + (f" — {w}" if w else "")
         key = f"ledger:{root}:{id}"
         if key in self._board_adding:
             raise RpcError(f"{id} is already being decided")
         self._board_adding.add(key)
         try:
             async with self._applying_mark(root, f"ledger:{queue_mod.qid(name, id)}", LEDGER_ROADS[road], w):
-                if (checked := await made(True)).get("gone") or checked.get("already"):
-                    return {"repo": root, "id": id, **checked, "told": [], "readers": []}
+                checked = await made(True)
+                if checked.get("gone"):
+                    await self._reread_board(root)
+                    raise RpcError(_nothing_asks(id, name))
+                if checked.get("already"):
+                    return {"repo": root, "id": id, "decided": said, "told": [], "readers": [], "moved": True,
+                            **checked}  # fmt: skip
                 pressed = "the person" if mine else self._presser_words(str(caller))
                 tell = (f"is closed by {pressed}" if road == "done" else "goes back to design") + (
                     f" — {w}" if w else ""
@@ -1857,11 +1872,12 @@ class InboxMixin(OpsMixin):
                         f"{id} (design §4.4 *The tell*)"
                     )
                 done = await made(False)
-                log.info("ledger %s: %s", root, done.get("message"))
                 await self._reread_board(root)
+                if done.get("gone"):  # archived between the check and the write, the holders already told
+                    raise RpcError(_nothing_asks(id, name))
+                log.info("ledger %s: %s", root, done.get("message"))
         finally:
             self._board_adding.discard(key)
-        said = LEDGER_ROADS[road] + (f" — {w}" if w else "")
         return {"repo": root, "id": id, "decided": said, "told": told, "readers": readers, "moved": True, **done}
 
     def _gate_pair(self, name: str, e: Mapping[str, Any]) -> bool:

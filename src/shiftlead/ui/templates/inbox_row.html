@@ -842,7 +842,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
    by no other, so an open `ask` or `steer`, whose *later* is Snooze, never shows it. It opens the
    page's form (`#boardadd`) with the sender's repo's board, when there is one, and the text. #}
 {% macro put_btn(e) -%}
-<button class="btn sm ghost" data-act="board_add" data-id="person" data-msg="{{ e.id }}" data-board="{{ e.board_default or '' }}" data-text="{{ e.text or '' }}" title="one line on a board, with a Due date — landed on origin — and this entry dismissed">Put on the board</button>
+<button class="btn sm ghost" data-act="board_add" data-id="person" data-msg="{{ e.id }}" data-board="{{ e.board_default or '' }}" data-text="{{ e.text or '' }}" title="{% if e.board_moved %}a new entry in the ledger with these words as your step, with a Due date{% else %}one line on a board, with a Due date{% endif %} — landed on origin — and this entry dismissed">{{ 'Make it an entry' if e.board_moved else 'Put on the board' }}</button>
 {%- endmacro %}
 
 {#- the director's acts (§4.9b *How the person sees the acts*, TD-1936): an act record (`shows: act`) under **Read**
