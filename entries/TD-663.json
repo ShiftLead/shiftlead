@@ -2,16 +2,17 @@
  "id": "TD-663",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-663",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
- "entered_at": "2026-12-26T02:01:47Z",
+ "entered_at": "2026-12-26T02:09:39Z",
  "counts": {
-  "build:work-pushed": 5
+  "build:work-pushed": 5,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "dc9364430c5a6855b8ad4937a9104b926cb067c6",
+   "head": "58cb28cb95de4ee82b6a1177c7fa5be864347272",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -481,6 +482,70 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:01:47Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 58cb28cb9. 5 findings, 2 blocking, both small. The three findings of the last review are fixed: Accept refuses a file changed since the proposal, the director proposes nothing where the person's preferences were not read, and \"last pass\" is the director's own. test_prefs_groom (32), test_person_only, test_director_prompt_trigger, test_director_preferences, test_slow_home, test_director_work, test_director_merge, test_help, test_modes, test_row_controls and test_design_doc pass; precheck is green; both screenshots match their lines. BLOCKING 1. Core names a tool. rpc_prefs_interview (src/sessionorc/agent_settings.py:2675 and :2682) hard-codes \"claude-code\", as the login to look up and as the adapter to create on. Design \u00a74.3 (4.3-adapter-contract.md:3) keeps tool names out of core, main's src/sessionorc has \"claude-code\" only in comments and docstrings, and rpc_director_brief in the same file refuses without a launch \"since this code names no tool\". Fix: have the client (cli.py cmd_prefs_verb and ui/app.py's prefs_interview) hand the adapter, or take the launch as rpc_director_brief does; look the login up by that adapter; refuse with neither. \u00a74.9b *The interview* should say the same. BLOCKING 2. A design line is false once this merges. docs/design/5-configuration.md:138 (`director:`) still says of `groom every`: \"nothing acts on it until TD-663 builds the groom pass\". The entry's Log (2026-12-04) names \u00a75 among the marks this pull request takes off. The diff took off the org.yml one and missed this one. NOT BLOCKING 3. The director's `base` is read after the fill, not before it. agent_tick.py _fill calls prefs_groom.digest(own) once `await self._replay(...)` has returned, but the prompt read the file inside that call. An edit saved while the session launches gives `base` the newer digest, so a proposal written from the older text passes Accept and writes over the edit once it is committed. The window is a launch's length. Read the digest before _replay: an edit in between is then refused, the safe side. (By reading, not reproduced.) NOT BLOCKING 4. An interview can have only one proposal accepted. prefs_groom._base always gives the interview its starting digest, so after Accept a second `ao prefs propose` from the same session carries the old base and Accept refuses it as changed, though the change was its own accepted proposal. I confirmed the stale base with a short script. The director's road has the guard (`at > groomed`); on an accepted conclusion, set interview.base to the accepted text's digest where that interview made it. NOT BLOCKING 5. From a node, `ao prefs accept|propose|interview` sends the node's own layer path as `target` (cli.py _prefs_target) and the home reads it on its own disk. Where the two paths differ, propose and interview keep the digest \"absent\", so Accept on the Inbox refuses a sound proposal as changed, and `accept` says the path is not a git clone. It never overwrites. Send no target from a node, or have the home resolve it. (By reading, not reproduced.)",
+   "by": "ao-shiftlead-review-td-663",
+   "to": "build",
+   "head": "58cb28cb95de4ee82b6a1177c7fa5be864347272",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:03:53Z",
+    "ended": "2026-12-26T02:09:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 510413,
+      "cache_write": 159710,
+      "input": 12,
+      "output": 8842,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5567
+      }
+     },
+     "claude-sonnet-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-5": {
+      "input": 196,
+      "output": 89945,
+      "cache_read": 15581107,
+      "cache_write": 752817,
+      "turns": 98,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0273
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:09:39Z"
   }
  ],
  "intent": null,
