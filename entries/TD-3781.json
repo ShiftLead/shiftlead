@@ -2,22 +2,29 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3781",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-26T10:52:21Z",
+ "entered_at": "2026-12-26T10:55:08Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "88be5b66f34888e4965eeb208eab39a38142f8d4",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T10:52:21Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 88be5b66f34888e4965eeb208eab39a38142f8d4. 9 findings, 5 build-changing. \"\u00a7\" is docs/design/4.9i-director-training.md unless named. BUILD-CHANGING 1. Training can be walked around by leaving --source off. \u00a7In training has the home refuse the director's reply \"with --source\" (or ao board decide) and claims a brief a person replaced, or a model that forgets, \"answers nothing\". A plain `ao msg --reply-to <id> \"...\"` from the director carries no source: src/sessionorc/agent_mail.py (~1989-2007) makes source optional and nothing else there requires it of the director. It answers and closes the asker's question with no refusal, no \"Answered for you\" and no record line. TD-4179's tests cover only \"a sourced reply\" and \"one with no kind\". Say what the home does with ANY director reply to a passed question while its kind is in training or unnamed, --pick included, and test it. 2. ao board decide in training has no road. \u00a7What training covers says it is in training; \u00a7In training refuses it \"recommend it, with ao msg --pass-up\". A board line is not an ask or steer in the director's inbox, so it cannot be passed up (\u00a74.9b: --pass-up is the addressee's alone). Today's road is `ao msg person --shows recommend --about board:<key>` (briefs/director.md), which gets no --topic/--why, no pick to take or correct and no record line. So a builder either refuses with a command that fails or invents a recommendation path. Say which road, and whether it is counted. 3. A stale change cannot be set aside by itself. \u00a7A proposal is a list of changes: a change whose `replaces` is gone \"can only be set aside\", and TD-4183 tests that. The only control in \u00a74.5a's Preferences page row, and in \u00a7The Preferences page, is \"Set the rest aside\", which drops every unanswered change (prefs_discard). Name a per-change control in both, or say the stale change drops itself. Also say whether \"the rest\" includes changes picked in the browser but not saved. 4. Disagreeing with a proposed \"no\" keeps the no. \u00a7The interview proposes refused things under Not so, drawn \"You said no to this\". \u00a7What an answer leaves in the file sends Disagree on a new line to \"the line under Not so\", which is exactly what the person is disagreeing with. The table needs a row for a change proposed under Not so (drop it, leaving nothing), and TD-4182 a test. 5. \"Not worth keeping if\" cannot be looked up as written (docs/ledger/TD-3781.md). It reads \"put back\" off `ao prefs training`, but \u00a7The record keeps only \"since when it has been where it is\" and \u00a7ao prefs training prints in training or let out and since when. A kind let out and put back reads like one never let out. Keep and print each kind's let-out and put-back days, or name a measure the command shows. MINOR 6. Worth keeping's \"Stores or adds\" says a line per question recommended on and one setting. It leaves out the lines for the director's own answers (\u00a7The record), the permission recommendations the home holds by prompt id, and the sooner groom pass (TRAIN_GROOM), which is an added step. 7. \u00a74.5a: the row \"preferences proposed\" now says \"To be Review alone\", while \u00a7The Preferences page and TD-4183 take away only Accept and Discard, so Open file's fate reads two ways. That row and the \"answered for you\" and \"passed up\" rows also have the new sentence run on with no full stop (\"replaces the row To be\", \"checkout of it) The director's rows\", \"are the passer's The director's pass\"). 8. Synopsis (\"you are offered it once\") and the PR body do not match \u00a7Letting a kind out: after Keep asking me the offer comes back when ten more are counted. 9. TD-3781 Fix item 1 asks for the recommendation on each question that would reach the person. \u00a7What training covers leaves out questions sessions put to the person directly (shown only with director.work on, and not counted). The synopsis says so, but docs/history/TD-3781.md records no decision to narrow the entry. Checked and found sound: the PNG mockups against the design's words; the synopsis's shape and length; precheck green on this head.",
+   "by": "ao-shiftlead-first-read-td-3781",
+   "to": "design",
+   "head": "88be5b66f34888e4965eeb208eab39a38142f8d4",
+   "findings": {
+    "all": 9,
+    "blocking": 5
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T10:52:36Z",
+    "ended": "2026-12-26T10:55:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 711989,
+      "cache_write": 138080,
+      "input": 16,
+      "output": 4191,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6655
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T10:55:08Z"
   }
  ],
  "intent": null,
