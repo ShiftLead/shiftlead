@@ -2,17 +2,17 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3956",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-26T22:50:37Z",
+ "entered_at": "2026-12-26T22:57:45Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b26677b8a223b74892eb615778c0fde9b9e51bbd",
+   "head": "fd607df992863b88a7fb8aece1e22dd76c9eb0b9",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T22:50:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at fd607df992863b88a7fb8aece1e22dd76c9eb0b9. The new tests pass and the three screenshots match their lines. Five findings must be fixed (each checked against the code; 2, 3 and 4 also by a scratch test), two are minor. 1. build-changing: `team_moved_on` was not changed, though the entry's Fix and \u00a74.4c (*An entry that names a team is that team's on whichever home it is*) say it reads this home's teams and every listed one's. `stage_pass.py` still passes `teams=teams_on(read)`, the ledger's declared names (`stage_fetch.py:249`). So a `Team:` line naming a team that is declared but that no home lists (one deleted) still closes the record, and nobody can take the entry. The test for this Done-when case, `test_a_team_line_naming_the_others_team_moves_the_entry_there`, hands the tuple in itself and passes without the change; no record, branch or pull request moves in it. Pass the listed teams in, and test the move through reconcile. 2. build-changing: a home that finds `taken` goes on acting when its own push fails. `homes._settle` writes the file before `step` returns, and only StateMoved and StateRefused are caught, so a plain StateError (origin away between the read and the push) loses `stop`, `end` and the note. `_homes_step` then returns None, `_stage_repo` goes on with the previous reading, and the team still reads as mine. Reproduced: after another home's take-over, with the push failing, the pass ran, the started mark stood and nobody was told. \u00a74.4c says it stops before its pass takes any act. The same loss reaches a started team another home lists, where this home has another write due. Return the result whatever the write does, and keep the new reading. 3. build-changing: a Delete can put the deleted name back on the list for good. `_homes_step` reads the settings and copies the marks before it waits for `_homes_lock`; a step that begins during the Delete's push then runs with the old ones, and `_settle` lists the team again as stopped. Reproduced: after the Delete the file held `ao: stopped`, and the next step kept it. The name is then taken on every other home, with no team left here to delete. Read the settings and the marks inside the lock. 4. build-changing: on a home whose set-up teams are all another home's or nobody's, rule 13 is never read again. `_stage_repo` returns at `if not args[\"teams\"]`, before `_board_waits` and `_pr_waits` are written, and `_unteamed_waits` skips the repo because settings name it. Until TD-3960 that is every second home with a team set up. A home whose team was stopped by a take-over or another's list keeps its last readings frozen (*held* by a session since ended), so work the other home now has is reported stuck here, against the Done when's *no stuck entry however long they sit*; on one restarted since, nothing is read, so work of a team no home lists is never told of. Take the unteamed reading there. 5. build-changing: the filter that keeps a pass off another home's records has no test. With the `not elsewhere(t)` filter in `agent_stage.py` `_stage_repo` taken out, all 310 tests of the files that use the stage pass and the homes mixin still pass. The Done when asks for a pass of one home changing no record, job, audit or flow copy of the other's team, nor a record of a team nobody lists; only the job seat's half is tested. 6. minor: `stage_end._not_this_homes` returns None for an audit's end, so a session's `ao stage end` on an audit whose team another home has taken over is not refused, though the lease (`audit:<team>/<audit>`) names the team. \u00a74.4c excepts no kind. 7. minor: the Team page now waits for the homes' step. `rpc_team_show` calls `_homes_whose` and `_homes_refusal`, both behind `_homes_lock`, which the step holds through its push (git's bound is 60 s), so a slow origin holds up a page read. The kept reading (`_homes_read`, `_homes_refused`) would answer it.",
+   "by": "ao-shiftlead-review-td-3956",
+   "to": "build",
+   "head": "fd607df992863b88a7fb8aece1e22dd76c9eb0b9",
+   "findings": {
+    "all": 7,
+    "blocking": 5
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T22:51:03Z",
+    "ended": "2026-12-26T22:57:45Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 968464,
+      "cache_write": 197413,
+      "input": 16,
+      "output": 15768,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0884
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 15410,
+      "cache_read": 1389527,
+      "cache_write": 186453,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0778
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T22:57:45Z"
   }
  ],
  "intent": null,
