@@ -426,7 +426,7 @@ def decided_by(entry: dict[str, Any], who: str) -> bool:
 def _page(entry: dict[str, Any]) -> str:
     """The page's kind for an entry (§4.4 *Repo facts*, TD-418), tested in this order so each has
     one: *for you* — what waits on the person, and only that (TD-367): blocked by `decision (paul)`
-    (an Owner holds nothing, TD-1375); *blocked* — `Blocked by:` holds any item other than a `decision (…)` (an open
+    (an Owner holds nothing, TD-1375); *blocked* — `Blocked by:` holds any item other than a `decision (…)` or a `step (…)` (an open
     id, a cross-repo or unreadable one), whatever the Kind and whatever decision stands beside it — an `until`
     or `event` gate aside, which the kinds read past so they say what a waiting entry is (TD-1395);
     or some open entry names it in `Part of:` (`parts_open`, TD-1130);
@@ -441,7 +441,7 @@ def _page(entry: dict[str, Any]) -> str:
     if not entry.get("moved") and decided_by(entry, PERSON_OWNER):
         return "for-you"
     blocks = [b for b in entry.get("blocked_by") or [] if not is_gate(b)]  # read past a wait (TD-1395)
-    if any(not b.startswith("decision (") for b in blocks) or entry.get("parts_open"):
+    if any(not b.startswith(("decision (", "step (")) for b in blocks) or entry.get("parts_open"):
         return "blocked"
     kind = str(entry.get("kind") or "")
     if kind == "design-first":

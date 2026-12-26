@@ -14,6 +14,7 @@ from test_queue import NOW, _cards, _entry, _repo
 
 from sessionorc import ledger, settle
 from shiftlead import cardtext, teamrun
+from shiftlead.ui import org as org_mod
 from shiftlead.ui import ticket
 from shiftlead.ui.app import board_in_full, ledger_for_you, templates
 from shiftlead.ui.common import short_date
@@ -360,6 +361,49 @@ def test_after_not_clear_the_item_says_it_is_being_rewritten(tmp_path):
     _root, r = _moved(tmp_path, _q(1, "q", body=_ask(log=_answered(1, "Not clear"))))
     e = _by_id(r)["TD-001"]
     assert ledger.put_off(e) == "being rewritten — you can still answer it as it was"
+
+
+@pytest.mark.unit
+def test_three_days_after_not_clear_the_item_comes_back_as_any_unacted_answer(tmp_path):
+    _root, r = _moved(tmp_path, _q(1, "q", body=_ask(log=_answered(3, "Not clear"))))
+    e = _by_id(r)["TD-001"]
+    assert (e["need"]["state"], ledger.put_off(e)) == ("returned", "")
+    assert ledger.classify(e)["counts"] == "for-you"
+    assert ledger.answer_line(e["need"], TODAY) == "you answered “Not clear” 3 days ago, and nobody has acted on it"
+
+
+@pytest.mark.unit
+def test_each_bar_hovers_parts_add_up_to_its_segment(tmp_path):
+    covering = _ask().replace("**Lifts:**", "**Covers:** TD-007\n\n**Lifts:**")
+    step = "**Last step:** Deploy it.\n\n"
+    _root, r = _moved(
+        tmp_path,
+        _q(1, "a question", body=covering),
+        _q(2, "a step", "step (paul)", step),
+        _q(3, "mine to start", "", Owner="person"),
+        _q(4, "put off", body=_ask(log=_answered(1, "Not clear"))),
+        _q(5, "answered", body=_ask(log=_answered(1, "Go"))),
+        _q(6, "on another", "TD-003"),
+        _q(7, "covered", Part_of="TD-001"),
+        _q(8, "not yet", body=_ask(), **{"Asks_again": _day(-9)}),
+    )
+    r["ledger"]["by_kind"] = ledger.counts(r["ledger"]["entries"])
+    titles = org_mod.repo_facet(r, NOW)["ledger"]["kind_titles"]
+    for kind in ("for-you", "blocked"):
+        total, _, parts = titles[kind].partition(": ")
+        got = [int(n) for n in re.findall(r"(?:^|, )(\d+) ", parts)]
+        assert int(total.split()[0]) == sum(got) == r["ledger"]["by_kind"][kind], titles[kind]
+    assert "1 yours to do" in titles["for-you"]
+    for words in ("on another entry's question", "put off or being rewritten", "answered, waiting for a session"):
+        assert words in titles["blocked"]
+
+
+@pytest.mark.unit
+def test_another_persons_step_is_placed_and_counted_as_their_decision_is(tmp_path):
+    step = "**Last step:** Deploy it.\n\n"
+    _root, r = _moved(tmp_path, _q(1, "s", "step (heather)", step), _q(2, "d", "decision (heather)", _ask()))
+    got = [(e["for_page"], ledger.classify(e)["counts"]) for e in r["ledger"]["entries"]]
+    assert got == [("other", "other"), ("other", "other")]
 
 
 @pytest.mark.unit
