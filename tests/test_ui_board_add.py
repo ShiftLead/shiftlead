@@ -154,5 +154,74 @@ def test_the_script_opens_the_form_and_draws_a_refusal_in_it():
     assert '$("#boardadd")' in fn and 'action: "add"' in fn
     # an operation (TD-3193): the row's signature as the rows carry it, and the press's clock (TD-3242)
     assert 'act("person", "board", body, { was: (r0 && r0.dataset.sig) || "", msg: b.dataset.msg || "", clock })' in fn
-    assert "err.textContent = `not put on the board: ${e.message}`" in fn
+    assert 'movedPick() ? "not made an entry" : "not put on the board"' in fn
     assert 'if (action === "board_add")' in js and "await AO.boardAdd(b, pressed, " in js
+
+
+def moved_repo(tmp_path, name: str, board: str | None = None):
+    root = repo(tmp_path, name, board)
+    (root / "docs" / "ledger").mkdir(parents=True)
+    (root / "docs" / "ledger" / "README.md").write_text("# Ledger\n\nLedgerboard: 4\nPeople: paul\n")
+    return root
+
+
+@pytest.mark.unit
+def test_a_moved_repo_is_offered_with_or_without_a_board_and_its_button_makes_an_entry(tmp_path, monkeypatch):
+    """§4.5a *Inbox row: FYI* in a moved repo (§4.4b, review of #7082): the button and the form say **Make it
+    an entry**, and a moved repo that keeps no board is in the form's pick."""
+    a, m = repo(tmp_path, "alpha", "# Board\n"), moved_repo(tmp_path, "moved")
+    host(tmp_path, monkeypatch, repos=[a, m])
+    from shiftlead.ui import app as uiapp
+
+    board = str(m.resolve() / "docs/user_attention.md")
+    assert uiapp.board_choices()[1] == {"label": "moved", "root": str(m.resolve()), "board": board, "moved": True}
+    f = repo(tmp_path, "onefile")  # a ledger that is one file declares its format in itself
+    (f / "docs").mkdir(exist_ok=True)
+    (f / "docs" / "technical_debt.md").write_text("# Ledger\n\nLedgerboard: 4\nPeople: paul\n")
+    assert [c["label"] for c in uiapp.board_choices([f]) if c.get("moved")] == ["onefile"]
+    Fake.fleet = [rec("ao-w1", "idle", repo=str(m)), rec("ao-w2", "idle", repo=str(a))]
+    Fake.inbox = {
+        "entries": [entry("m-1", "note", text="x"), entry("m-2", "note", from_="ao-w2", text="y")],
+        "trail": [{"id": "t-1", "sid": "ao-w1", "kind": "stalled", "text": "z", "last": "2026-09-19T09:00:00Z"}],
+    }
+    monkeypatch.setattr(uiapp, "LocalClient", Fake)
+    with TestClient(uiapp.create_app()) as c:
+        page = c.get("/inbox").text
+        fyi = c.get("/api/person/inbox").json()["html"]["fyi"]
+
+    def button(msg: str) -> str:
+        at = fyi.index(f'data-act="board_add" data-id="person" data-msg="{msg}"')
+        return fyi[at : fyi.index("</button>", at)]
+
+    for msg in ("m-1", "t-1"):
+        assert button(msg).endswith(">Make it an entry") and "a new entry in the ledger" in button(msg)
+    assert button("m-2").endswith(">Put on the board") and "one line on a board" in button("m-2")
+    assert f'<option value="{board}"' in page and 'data-moved="1"' in page
+    assert ">Put it on</button>" in page  # a mix: the script words the form by the pick
+
+
+@pytest.mark.unit
+def test_with_every_repo_moved_the_form_reads_make_it_an_entry(tmp_path, monkeypatch):
+    host(tmp_path, monkeypatch, repos=[moved_repo(tmp_path, "moved")])
+    from shiftlead.ui import app as uiapp
+
+    Fake.fleet, Fake.inbox = [], {"entries": [entry("m-1", "note", from_="system", text="x")], "trail": []}
+    monkeypatch.setattr(uiapp, "LocalClient", Fake)
+    with TestClient(uiapp.create_app()) as c:
+        page = c.get("/inbox").text
+        fyi = c.get("/api/person/inbox").json()["html"]["fyi"]
+    form = page[page.index('id="boardadd"') : page.index("</dialog>", page.index('id="boardadd"'))]
+    assert 'id="boardaddtitle">Make it an entry<' in form and ">Make it an entry</button>" in form
+    assert "pick a repo" in form and "On the board" not in form and "Put it on" not in form
+    assert ">Make it an entry</button>" in fyi
+
+
+@pytest.mark.unit
+def test_a_failed_make_it_an_entry_says_so_on_its_row():
+    from shiftlead.ui import ops
+
+    op = {"id": "o1", "words": "add", "error": "no id could be taken", "state": "failed", "target": "mail:m-1"}
+    for moved, head in ((True, "not made an entry"), (False, "not put on the board")):
+        row = {"id": "m-1", "board_moved": moved}
+        ops.lay_mail([row], [op])
+        assert row["op_err"]["words"] == f"{head}: no id could be taken"

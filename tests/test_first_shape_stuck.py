@@ -257,6 +257,28 @@ async def test_the_stuck_pass_reports_a_line_nobody_holds_from_the_stage_pass_re
     assert row["reason"] == {"state": "job", "why": "no_team", "repo": "fx"} and row["repo"] == "fx"
 
 
+async def test_an_answered_entry_nobody_holds_is_reported_as_a_line_is(home):  # noqa: F811
+    """§4.4b: in a moved repo the order is the entry, keyed `board:<repo>#TD-n`, its job's wait read by the `TD-n`."""
+    _mark()
+    home._read_cut_over()
+    put(home)
+    entry = {"id": "TD-190", "moved": True, "title": "t", "blocked_by": ["decision (paul)"]}
+    entry["need"] = {"answered": {"words": "Hold: later", "date": "2026-11-09"}}
+    reading = {**sboard(lines=()), "ledger": {"entries": [entry]}}
+    (name,) = home._repos
+    home._repos[name] = reading
+    key = "board:fx#TD-190"
+    since = SNOW - timedelta(hours=2)
+    home._host_rec["stuck_open"] = {key: {"at": since.strftime("%Y-%m-%dT%H:%M:%SZ"), "repo": "fx"}}
+    home._board_waits = {"fx": {"TD-190": {"why": "no_team"}}}
+    await home._stuck_pass(SNOW)
+    row = home._host_rec["stuck"][key]
+    assert row["reason"] == {"state": "job", "why": "no_team", "repo": "fx"} and row["repo"] == "fx"
+    home._repos[name] = {**reading, "ledger": {"error": "unreadable"}}
+    await home._stuck_pass(SNOW)
+    assert key in home._host_rec["stuck"], "a ledger nobody read keeps the row"
+
+
 async def _own_the_pass(agent) -> None:
     """Park the fixture's ticks and let a stage pass one of them started finish, so this test's reading is the only
     one written to `_board_waits` (a tick's own pass reads the real home and races it)."""

@@ -25,6 +25,7 @@ from shiftlead.stagerecord import StageStore, StateMoved
 
 LOST_TWICE = "two job sessions in a row were lost or went silent"
 PR_CLOSED = "its pull request was closed unmerged, and its line is still decided"
+ANSWER_PR_CLOSED = "its pull request was closed unmerged, and its answer still stands"
 CARRY_PR_CLOSED = "its pull request was closed unmerged, and what it was to carry is on no branch"
 
 
@@ -131,10 +132,12 @@ def make(
     kind: str = "",
     reason: str = "",
     doc: Mapping[str, Any] | None = None,
+    asked: Mapping[str, Any] | None = None,
 ) -> Made:
     """Write `act` on the job `key`, if a fresh read under the lock still chooses it. `seat`, `obj`, `team` and
     `opened_at` make the record of an object with none, or one whose record closed (a new job, written over it), and a
-    pull request's `kind` and a sync's `reason` are kept on it (`stage_job.new_job`). An offer's session is created
+    pull request's `kind` and a sync's `reason` are kept on it (`stage_job.new_job`); `asked`, an answered entry's
+    `need` as read now, is kept on every offer's record, for the brief (§4.4b). An offer's session is created
     with the lock let go (§4.9c act 5); a silent holder is ended before it is, since a live session holds the name."""
     offering: tuple[dict[str, Any], Mapping[str, Any] | None, str | None] | None = None
     freed = False
@@ -152,6 +155,8 @@ def make(
                 return Made(False, f"{seat} {obj} is not the job {key}")
         else:
             record = dict(found)
+        if asked is not None and starts:
+            record = {**record, "asked": dict(asked)}
         held = record.get("holder")
         if act.name == "pass":
             got = _pass(store, record, s, doc or {}, reach)
@@ -166,11 +171,12 @@ def make(
             except Exception as e:  # noqa: BLE001 — nothing is started beside it; the next pass tries again
                 return Made(False, f"the silent session could not be ended: {e}")
             offering = ({**record, "holder": None}, deepcopy(found), None)  # the old holder is ended already
-        elif act.case == "object-gone":
+        elif act.case in ("object-gone", "answered-again"):
             got = _gone(store, record)
         elif act.case == "pr-closed":
             carry = record.get("kind") == stage_job.CARRY
-            got = _to_person(store, record, CARRY_PR_CLOSED if carry else PR_CLOSED)
+            closed_why = ANSWER_PR_CLOSED if stage_job.is_answer(record.get("object")) else PR_CLOSED
+            got = _to_person(store, record, CARRY_PR_CLOSED if carry else closed_why)
         elif act.case == "stage-gone":
             moved = {**stage_job.moved(record, str(record["team"])), "holder": None}  # its holder ended first
             store.put_job(moved, "its stage left the flow: offered afresh")

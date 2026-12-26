@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>What changed, mockup</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark;--bg:#0f1216;--fg:#e6e9ee;--muted:#929cab;--line:#2a313a;--card:#171b21;--link:#7fb2f0;--edge:#3a424d;--pri:#3b4450}
+@media(prefers-color-scheme:light){:root{color-scheme:light;--bg:#f4f5f7;--fg:#1c2128;--muted:#5f6673;--line:#dfe3e8;--card:#fff;--link:#1f5fa8;--edge:#cbd0d6;--pri:#d8dde4}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:980px;padding:16px 20px 60px}a{color:var(--link);text-decoration:none}
+h1{font-size:20px;margin:10px 0 12px}h2{font-size:17px;margin:26px 0 6px}h3{font-size:15px;margin:14px 0 2px}
+.ask{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;color:var(--muted)}
+.b{font:inherit;color:var(--fg);border:1px solid var(--edge);background:none;border-radius:7px;padding:5px 12px;min-height:36px;font-weight:500}
+.b.main{background:var(--pri);border-color:var(--pri);font-weight:600}
+input{font:inherit;width:56px;color:var(--fg);background:var(--card);border:1px solid var(--edge);border-radius:7px;padding:5px 8px;min-height:36px}
+.repo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px 14px;margin-bottom:12px}
+.hd{display:flex;flex-wrap:wrap;gap:0 12px;align-items:baseline}.hd b{font-size:17px}.m{color:var(--muted);font-size:14px}
+p{margin:0 0 4px;max-width:84ch}ul{margin:0;padding-left:18px;max-width:84ch}li{margin-bottom:4px}
+summary{cursor:pointer;color:var(--link);font-size:14px;margin-top:12px;min-height:28px}.r{display:grid;grid-template-columns:70px 1fr;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:14px}
+@media(max-width:640px){.b,input{min-height:44px}main{padding-inline:16px}}
+</style></head><body><main>
+<a href="#">‹ Queue</a>
+<h1>What changed</h1>
+<div class="ask"><button class="b main">Since Dec 25, 12:20</button><span>or the last</span><input value="7" aria-label="days"><span>days</span><button class="b">Write it</button></div>
+<h2>Dec 22, 08:14 to Dec 25, 12:20</h2>
+<p><b>In short.</b> Temporary files moved to disk, so a full memory drive no longer stops sessions. Most of what was found was in the test suites, and most of it is fixed. Samscrape gained one new source.</p>
+<h2>By repo</h2>
+<section class="repo"><div class="hd"><b>shiftlead</b><span class="m">ao-grind</span><span class="m">42 finished · 31 issues found · 18 fixed, 9 of them found in this period · 5 asked for · 2 set aside</span></div>
+<h3>What changed</h3><ul><li>Sessions keep their temporary files on disk now, each in a folder of its own (<a href="#">TD-3981</a>).</li><li>A build that finds its design wrong goes back to design by itself (<a href="#">TD-3852</a>).</li></ul>
+<h3>Found</h3><ul><li>Some links on the message pages open the wrong repo (<a href="#">TD-3998</a>). It is still open.</li><li>30 others, 22 of them small gaps in the tests.</li></ul>
+<h3>Fixed</h3><ul><li>A folder that could not be listed kept old copies from being cleared (<a href="#">TD-3989</a>). It was found and fixed in this period.</li><li>17 others.</li></ul>
+<details open><summary>What this was written from</summary><p class="m">Finished</p><div class="r"><a href="#">TD-3981</a><span>Live sessions' temporary files fill the memory drive</span></div><div class="r"><a href="#">TD-3852</a><span>A build cannot send its entry back to design</span></div><div class="r"><a href="#">TD-3989</a><span>A folder that cannot be listed keeps a copy from being released</span></div><a href="#" class="m">+39 more finished</a><p class="m" style="margin-top:12px">Set aside</p><div class="r"><a href="#">TD-3790</a><span>A second colour for the restart row</span></div><a href="#" class="m">+1 more set aside</a><p class="m" style="margin-top:12px">Found</p><div class="r"><a href="#">TD-3998</a><span>Some links on the message pages open the wrong repo · open</span></div><div class="r"><a href="#">TD-3989</a><span>A folder that cannot be listed keeps a copy from being released · fixed</span></div><a href="#" class="m">+29 more found</a><p class="m" style="margin-top:12px">Asked for</p><div class="r"><a href="#">TD-3975</a><span>A list of finished work waiting to go live</span></div><a href="#" class="m">+4 more asked for</a><p class="m" style="margin-top:12px">Other changes</p><div class="r"><a href="#">#6941</a><span>Docs audit: the promote page matches the code</span></div><a href="#" class="m">+11 more other changes</a></details></section>
+<section class="repo"><div class="hd"><b>samscrape</b><span class="m">sam</span><span class="m">6 finished · 4 issues found · 3 fixed</span></div>
+<h3>What changed</h3><ul><li>Notices from a sixth site are read each morning.</li></ul><h3>Found</h3><ul><li>One site changed its page, and its notices came in with no dates. It is still open.</li><li>3 others.</li></ul><h3>Fixed</h3><ul><li>3 small ones, none you would notice.</li></ul><details><summary>What this was written from</summary></details></section>
+<p class="m">Nothing changed in pneuma-ops, guardians-demo.</p><p class="m">Not read: work_history, no checkout on this machine.</p>
+<h2>Earlier briefs</h2><p><a href="#">Dec 15, 09:02 to Dec 22, 08:14</a></p><p><a href="#">Dec 8, 09:02 to Dec 15, 09:02</a></p>
+</main></body></html>

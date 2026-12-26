@@ -265,7 +265,7 @@ def test_team_show_reads_this_hosts_logins_with_the_teams_reserve(agent, monkeyp
         return {"team": kw["team"]}
 
     agent.rpc_tools, agent.rpc_gate = tools, gate
-    agent._graph, agent._host_rec = (lambda: {}), {}
+    agent._graph, agent._host_rec, agent._intent_sent = (lambda: {}), {}, set()
     agent._usage, agent._usage_acct = {}, {}
     held = {"tools": [{"adapter": "claude", "accounts": [], "logins": [{"name": "far"}]}]}
     agent._node_tools = {"laptop": {"read": held}, "box": {"too_large": True}}

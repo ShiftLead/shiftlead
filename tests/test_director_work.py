@@ -163,7 +163,8 @@ async def _director(agent, person, tmp_path) -> str:
 
 
 def _work(on: bool, watch: str = "1h") -> None:
-    settings_mod.save({"director": {"work": "on" if on else "off", "watch": watch}})
+    # `groom` off: the seed's pass, due on a director never groomed, is test_prefs_groom's
+    settings_mod.save({"director": {"work": "on" if on else "off", "watch": watch, "groom": "off"}})
 
 
 async def test_the_work_grant_follows_the_setting_and_never_set_grants(agent, tmp_path):

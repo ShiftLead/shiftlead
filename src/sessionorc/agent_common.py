@@ -688,6 +688,24 @@ def claim_draft(folder: Path, by: str, now: datetime) -> None:
         tmp.unlink(missing_ok=True)
 
 
+def claim_entries(folder: Path, repo: str, ids: list[str], now: datetime) -> None:
+    """The ledger entries a hand-off became, written into its draft folder's claim (§4.9f *Pictures outlive their
+    note*, TD-3638): `repo` and `entries`, added to any already there, so the sweep keeps the folder while one is
+    open. A folder with no claim is claimed now. Replaced whole, under a temporary name."""
+    claim = read_draft_claim(folder) or {"by": "", "at": now.isoformat()}
+    had = claim.get("entries") or []
+    claim |= {"repo": repo, "entries": list(dict.fromkeys([*had, *ids]))}
+    claim.pop("closed_at", None)
+    write_draft_claim(folder, claim)
+
+
+def write_draft_claim(folder: Path, claim: dict[str, Any]) -> None:
+    """A draft folder's claim replaced whole, under a temporary name."""
+    tmp = folder / f".{paths.DRAFT_CLAIM}.{os.getpid()}.{time.monotonic_ns()}.tmp"
+    tmp.write_text(json.dumps(claim) + "\n", encoding="utf-8")
+    os.replace(tmp, folder / paths.DRAFT_CLAIM)
+
+
 def read_draft_claim(folder: Path) -> dict[str, Any] | None:
     """A draft folder's claim, or None where it has none; one that cannot be read is a claim by
     nobody, kept rather than swept as unclaimed (the person's files are the safe direction)."""

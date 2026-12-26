@@ -81,16 +81,28 @@ def filed_in_run(given: Iterable[Mapping[str, Any]], holder: str, started_at: An
     return out
 
 
-def filing_refusal(outcome: str, filed: Sequence[str], filing: int | None, cap: int | None) -> str | None:
+def filing_refusal(
+    outcome: str, filed: Sequence[str], filing: int | None, cap: int | None, listed: int | None = None
+) -> str | None:
     """Why `--filing` does not go with the end (§4.9c *Findings that share a cause share an entry*, TD-3038), or None:
-    it is `findings-filed`'s alone, under `batch:` alone, and there it goes with an entry named, and an entry named
-    with it."""
+    it is `findings-filed`'s alone, under `batch:` or `list:` alone (`listed`, the audit's `list:`), and there it goes
+    with an entry named, and an entry named with it; under `list:` always, its list being the one entry (TD-3645)."""
     if filing is not None and outcome != "findings-filed":
         return "`--filing` goes with `findings-filed` alone"
     if outcome != "findings-filed":
         return None
+    if listed is not None:
+        if filing is None or len(filed) != 1:
+            return (
+                "under `list:` `findings-filed` names its one entry and its filing pull request: `ao stage end "
+                'findings-filed --filing <n> --reason "TD-n"`, the pull request open and adding that entry alone'
+            )
+        return None
     if filing is not None and cap is None:
-        return "`--filing` is for an audit with `batch:`; this audit files as before, with no filing pull request"
+        return (
+            "`--filing` is for an audit with `batch:` or `list:`; this audit files as before, "
+            "with no filing pull request"
+        )
     if cap is None:
         return None
     if filing is not None and not filed:
@@ -252,6 +264,8 @@ def end_audit(
     filing: int | None = None,
     cap: Callable[[str, str], int | None] = lambda _team, _key: None,
     check_filing: Callable[[Sequence[str], int, Mapping[str, Any], int], tuple[str | None, str]] | None = None,
+    listed: Callable[[str, str], int | None] = lambda _team, _key: None,
+    check_list: Callable[[Sequence[str], int, int], tuple[str | None, str]] | None = None,
     waive: str | None = None,
     coverage_of: Callable[[str, str], tuple[bool, int]] = lambda _team, _key: (False, 0),
     read_findings: Callable[[Sequence[str], int | None, str | None], Any] | None = None,
@@ -265,7 +279,9 @@ def end_audit(
 
     `filing` is `--filing <n>`; `cap(team, key)` the audit's `batch:` cap (None: no `batch:`); `check_filing(named,
     n, run, cap)` reads the filing pull request and returns `(why it is refused or None, the head it read)`
-    (`stage_audit_filing.refusal`, TD-3038).
+    (`stage_audit_filing.refusal`, TD-3038). `listed(team, key)` is the audit's `list:` (None: none) and
+    `check_list(named, n, cap)` its check, as `check_filing`'s (`stage_audit_filing.list_refusal`, TD-3645); an accepted
+    end of such an audit that reads its range is kept in the record's `ends`.
 
     `waive` is the text of `--waive <file>`; `coverage_of(team, key)` whether the audit has `coverage:` and its
     `waive-max`; `read_findings(named, filing, filing_head)` the findings the coverage check reads
@@ -297,8 +313,8 @@ def end_audit(
                 raise Refused(NOT_RECORDED)
             raise Refused("this run is not yours" if run.get("holder") else "the run is over")
         filed = named(said) if outcome == "findings-filed" else []
-        batch = cap(owner, key)
-        if refused := filing_refusal(outcome, filed, filing, batch):
+        batch, one = cap(owner, key), listed(owner, key)
+        if refused := filing_refusal(outcome, filed, filing, batch, one):
             raise Refused(refused)
         if refused := stage_audit.end_refusal(outcome, said, filed, fix_pr):
             raise Refused(refused)
@@ -329,10 +345,15 @@ def end_audit(
                     "entries whose ids `ao td reserve` gave you since the run started"
                 )
         head = None
-        if filing is not None and batch is not None:
-            if check_filing is None:
+        if filing is not None and (batch is not None or one is not None):
+            if one is not None:
+                if check_list is None:
+                    raise Refused("the filing pull request could not be read: try again")
+                why, head = check_list(filed, filing, one)
+            elif check_filing is None:
                 raise Refused("the filing pull request could not be read: try again")
-            why, head = check_filing(filed, filing, run, batch)
+            else:
+                why, head = check_filing(filed, filing, run, batch)
             if why:
                 raise Refused(why)
         measures, waive_max = coverage_of(owner, key)
@@ -370,6 +391,8 @@ def end_audit(
             person=person,
             waived=waived,
             fix_pr=fix_pr,
+            listed=one is not None,
+            entry=filed[0] if one is not None and filed else None,
         )
         if pr is not None and fixes is not None:
             job = fix_job(fix_pr, owner, key, fixes, str(branch), ended["ended"]["at"])

@@ -189,6 +189,14 @@ class SyncMixin:
         clones = hosts.local_host().repos()
         on = await asyncio.to_thread(self._sync_on)
         for root in list(self._repos):
+            try:  # the gate sweep's lifts, first and whether or not the policy is on (§4.4, TD-3632)
+                await self._lifts_repo(root)
+            except Exception:  # noqa: BLE001 — the next pass tries again
+                log.exception("lifts: the pass over %s failed", root)
+            try:  # numbers for entries filed without one, whether or not the policy is on (§4.4b, TD-3600)
+                await self._numbers_repo(root)
+            except Exception:  # noqa: BLE001 — the next pass tries again
+                log.exception("numbers: the pass over %s failed", root)
             try:
                 await self._sync_repo(root, on.get(Path(root).name, True), clones)
             except Exception:  # noqa: BLE001 — the next pass tries again

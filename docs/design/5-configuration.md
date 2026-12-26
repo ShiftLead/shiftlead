@@ -32,13 +32,16 @@
   - **`set_settings`**, a person's own, refused to a session as `inbox_pause` is: `usage_gate`, `usage`,
     `settle`, `unattended_keep` (TD-3025), `unattended_ok` (TD-3522), `spend`, `sweep`, `person`, `notify` (`telegram` and `push`), `director`'s `level` and `groom`,
     `scale.suites` (TD-2591), `repos.<repo>`'s `promote`, `pull`, `sync`, `sweep` and `director` (its `level`), and a team's running
-    settings under `teams.<team>` (`schedule`, `until`, `reserve`, `balance`, and before the cut-over `on_work`,
+    settings under `teams.<team>` (`schedule`, `until`, `balance`, and before the cut-over `on_work`,
     `flow`, `size` and `max`). `ao gate`, `ao schedule`,
     `ao team until` (§4.7) and the Settings page (§4.5 screen 8) all write through it.
   - **`personal_set`** (*designed, not built*, TD-3640), the Settings page's *Personal repo* row, a person's own: `personal`,
     after the checks of §4.9f *The Personal repo*. **`repo_about`** (TD-3634), the Repo page's **✎**, the
     same: `repos.<repo>.about`, a line of at most 300 characters, emptied to remove the key; `set_settings` refuses it.
   - **`set_reach`**, through `ao connect` (§4.7): `reach`, which `set_settings` refuses.
+  - **`setup_set`** and **`setup_keep`** (*designed, not built*, TD-3999), a person's own: `setup`. **`setup_use`**, and the
+    home's taking of `person` keys by itself (TD-3999): the keys §4.9g says follow the person, `permissions`,
+    `builtins.default.models` and `usage_gate` among them (TD-4000).
   - **The team page's and the Built-in seats page's own calls** (`team_new`, `team_set`, `team_delete`,
     `team_switch`, `builtins_new`, `builtins_set`, `builtins_delete` and `repo_builtins`, §4.9d): the rest of
     `teams.<team>` after the cut-over, `builtins` and `repos.<repo>.builtins`.
@@ -56,15 +59,16 @@
   - **`login_account`**, and a `tools` read whose pass joins a login, when an account's last login joins another
     account (§4.2b *A login changes account*): the account it left's `usage_gate` reserve, moved to the account
     joined, kept or dropped.
-  - **The person's hand**: `permissions`, `scale.live`, and `director`'s fields but `level` and
+  - **The person's hand**: `scale.live`, and `director`'s fields but `level` and
     `groom` (`work` and `watch`, TD-1934; `delegate`, `merge_paths`, `review`, `digest_at`, TD-1936, `delegate`'s `direct`
-    TD-1938), which no call writes; and
+    TD-1938), which no call writes; `permissions`, which no call writes but the person's **Use here** (`setup_use`, above;
+    *designed, not built*, TD-4000), one role at a time, so that the person goes on writing it by hand too; and
     `reach`, which `set_reach` writes too but the person may write by hand (§4.5b *The setting*): no call walks a
     person to every route (`ao connect cloudflare` is not built, TD-656). A hand
     edit of any key is read on the next tick, each key as written: a plain `on:` or `off:` is the key `on` or `off`,
     never YAML 1.1's boolean, so the switches below read as they are typed (TD-2739); and a call's write keeps a hand edit that parses, reading the file
     before it rewrites it; a file a hand left unparseable reads as empty to `set_settings` and `set_reach`, so
-    their next write replaces it and the hand's keys are lost. A key a call writes, `reach` aside, is changed
+    their next write replaces it and the hand's keys are lost (the `setup_*` calls write nothing to such a file, §4.9g). A key a call writes, `reach` aside, and `permissions` with it, is changed
     through that call while the agent runs, so the two never cross.
 
   A node holds a replica the home sends it (*Nodes*, below), never a writer of its own. **The line it
@@ -121,7 +125,6 @@ teams:                                        # per team, by the name org.yml or
   ao-grind:
     schedule: {start: reset, profile: grind, window: week}   # §6 *Schedule* (TD-133)
     until: "2026-09-26T06:00:00-06:00"        # §6 *Team stop time*: every member and seat stops here
-    reserve: 10                               # §6 *Usage gate*: added to grind's reserve for this team's own sessions, never a built-in seat's or a job's (§4.9d; designed, not built, TD-2624)
     on_work: start                            # §6 rule 8: start | ask | off, when a wound-down team's lanes, or a finished member's lane, gain work; start when absent
     flow: build-review                        # §4.9c: which of the team's flows it runs now; absent, the first
     balance: {prs: 10, oldest: 2d, review: true}   # §6 *Balance*: over any of these the team's members take no new claim; absent, no rule
@@ -131,10 +134,11 @@ permissions:                                  # TD-636, §4.9b *The director sea
   grinder: {allow: ["Bash(pdm run test:*)", "Bash(gh pr view:*)"], deny: ["Bash(rm -rf:*)"]}
 scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per host, the most live sessions of every kind on it, past which no td-max extra starts and an idle extra seat is closed for a start that needs the room; absent, the machine's (half its memory at ~0.5 GB a session, capped at twice its cores); `scale.migrated: <date>`, home-owned, stamped by the one-time write of `max: off` for the teams defined before td-max, so it never runs twice; `scale.suites: {<host>: <n>}` (TD-2511, §6 *Suites at once*): per host, the most full test suites at a time, 1 or more; absent, the smaller of half the sessions' unit's memory limit over 3 GB and its cores over 4, never below one
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
-director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (saved, printed by `ao prefs` and drawn by the Director card; nothing acts on it until TD-663 builds the groom pass). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
+director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (how long after the director's last concluded groom pass the next is due, §6 rule 3 `groom`; printed by `ao prefs` and drawn by the Director card). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest
 repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
 personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
+setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
 person:                                       # the person's own — nothing here reaches a policy
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
@@ -163,13 +167,22 @@ reach:                                        # §4.5b *The setting*: the person
 
   `spend.weights` holds the API's list prices of 2026-12-25 as its default, a key per model family Claude Code reports, at its current model's price, and one per older model whose price differs; and, for Gemini CLI, a key per model id its families stand for, that is each id Google serves or routes to another model (Google's prices, read 2026-12-23; Claude's were read 2026-12-21); and, for Grok Build, a `grok` family key at Grok 4.7's price with a key for each model priced otherwise (xAI's prices, read 2026-12-25) — the values above, the design's own, `as_of` the date they were taken (a newer list price, or a new model's, is put right here and in the code by a pull request that moves `as_of`; the person's own price is a settings change and replaces its key's), a key matched as a prefix, the longest first, where **a key that ends in a version number is that version's alone**, its dated ids included (`claude-opus-5` is not `claude-opus-5-6`'s), so a family's price, the shipped one or the person's, covers its current models and any newer one no key names, `cache_write` at twice `input` (the one-hour write a Claude Code session makes, §4.2a) and Haiku's `cache_read` at a tenth of its input; Haiku's dearer rate past a 100k prompt is not modelled, so its figure there reads low; a Gemini key has no `cache_write` (the adapter reports none), a Gemini id carries its version before its family so no key covers a whole family and a model none names is drawn unweighed (so are Gemma 4, which Google serves on a free tier only, and `gemini-4-carbon`, `gemini-4-neon`, `gemini-4-hydrogen` and `gemini-helium`, which Google prices and no Gemini CLI release read, up to 0.76's nightly, offers: none is in a family either); `gemini-3.1-pro`'s and `gemini-3-pro`'s rate is 3.1 Pro's lower tier (prompts of 200k tokens or less), so a figure past that reads low; `gemini-3-pro`, `gemini-2.5-pro`, `gemini-2.5-flash`, `gemini-3.7-flash` and `gemini-3.5-flash` are priced at the model Google now routes each to (3.1 Pro, 3.8 Flash, 3.5 Flash-Lite, 3.8 Flash, 3.6 Flash); the 3.8 and 3.6 Flash prices are those of the last days of 2026, which Google doubles on 2027-01-01; a Grok turn is weighed only where the tool put no cost on it (§4.3 *What the log gives*), at xAI's rate for prompts under 200k tokens, which doubles past that (Fast's by half as much again), so such a figure reads low; a Grok key has no `cache_write` (xAI names no write price); `grok-4.7-build-fast` is Grok 4.7 Fast's id as the tool lists it; the person's own values replace them whole per key, and a key with a kind missing weighs that kind at its `input`, the safe side, as `prices:` does (§4.2a). The figure is *API-equivalent* (§4.4 *Spend per seat*), and a weight changed applies from then on: a written row is not re-weighed.
   `usage_gate:` is keyed by **account**, the usage key `<adapter>:<account>` the reading is kept under (§4.2a, §6 *A reserve is the account's*, TD-1581), never by profile. A metered account's reserve is an amount per window (§6 *Usage gate*) — `"claude-code:grind-api": {day: "$5", week: "$20"}` or `{day: "2M tok"}` — read against the account's spend (§4.2a), where a subscription account's is a percent; the unit says which, and one that does not fit the account's billing is refused, naming it. An account absent under `usage_gate:` has no line on any window; a team absent under `teams:` has
-  no schedule, no stop time and no priority, and starts the team, or the member, when work appears (`on_work: start`); a repo absent under `repos:` promotes by hand, is pulled (§6 *Pull*: `pull: false` is the opt-out), and has its mechanical sync PRs merged at the home (§6 *Sync*: `sync: {auto: false}` is the opt-out).
+  no schedule and no stop time, and starts the team, or the member, when work appears (`on_work: start`); a repo absent under `repos:` promotes by hand, is pulled (§6 *Pull*: `pull: false` is the opt-out), and has its mechanical sync PRs merged at the home (§6 *Sync*: `sync: {auto: false}` is the opt-out).
+  **A `reserve` under a team is not read** (§6 *A team has no reserve of its own*, TD-2544; *designed, not built*, TD-4293): a file that still
+  holds one works as if it did not, the host agent's `settings` read names it (`migrate`, as it names a `ui.yml`), and
+  `ao settings`, the Settings page and the Sessions page's teams line say *migrate: teams.<team>.reserve is no longer
+  read — a team has no reserve of its own; take the line out of settings.yml*, until the person does. Each of the three
+  draws every line of `migrate`, each in the line's own words, so a leftover `reserve` is never told as a `ui.yml`, and
+  a file with both is told of both. Nothing else takes the key out, but for the
+  cut-over's move, which writes a team without it, and `set_settings` refuses one sent to it as a key it does not know.
   **A team after the cut-over** (§4.9d, TD-1153): written by the switch-over window's move and the team page's own
   calls (below), and read by the stage pass, the team page and `ao team`, `teams.<team>` is the whole of a switched
   team, and gains `repo` (a registered checkout's name),
   `host`, `logins` (logins as `<tool>:<name>` in the order they are tried, §4.2b), `at_once` (the most sessions per stage,
   by stage key; absent, 1), `most` (the most stage and audit sessions for the team; absent, no team limit)
-  and `label` (what the person reads in place of the name);
+  and `label` (what the person reads in place of the name), and `approvals` (which work comes to the person at an
+  approval step, by stage key: `every`, `far-reaching` or `never`; absent, as the flow says; §4.9h *The team's setting*;
+  *designed, not built*, TD-4109);
   `flow` names the one format-3 flow the team runs, by its name (§4.9c has no flow id); `schedule` names a
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
@@ -271,7 +284,7 @@ reach:                                        # §4.5b *The setting*: the person
   editor and read by the home on each ask (§4.5 *Saved prompts*, TD-3247, built by TD-3248). ShiftLead
   writes nothing there but the two prompts it makes with the folder where there is none, **+ New**'s empty file, and,
   on the person's press alone, a default prompt's new version or a default they do not have (§4.5 *An update is offered,
-  never made*, TD-3382; *designed, not built*, TD-3876). ShiftLead keeps no history of the folder; a person who wants one keeps it in git.
+  never made*, TD-3382; *designed, not built*, TD-3876). ShiftLead keeps no history of the folder; a person who wants one keeps it in git, or shares their setup (§4.9g), which writes here what another machine changed (*designed, not built*, TD-3999).
 - Per repo: `.shiftlead.yml` (checked in). A repo's `.agentorc.yml`, its name while the project was
   `agentorc`, is read by nothing; `ao org check` names a registered checkout that holds only it (TD-553):
 
@@ -337,11 +350,23 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   **`flows:`** is checked with the flow it sets, not as this file loads: a wrong one is a problem of that flow, whose team
   keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
   TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
-  audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644).
+  audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644). A block there that writes
+  `name:` adds an audit of the repo's own, its `brief:` a path in the repo (*designed, not built*, TD-4124; §4.9c *A repo adds an
+  audit of its own to a built-in flow*).
 
   **`about:`** (TD-3634) is a string, read as one line and cut at 300 characters; any other value is refused by name. Unset or empty, the README's first
   paragraph stands in (§4.9f *The accounts*). A live copy older than TD-3634 does not know the key and refuses the whole
   file, so a repo writes it only once the live copy that serves it carries that build, on its node as well as on the home.
+
+  **`promote.each_home`** (*designed, not built*: read from TD-3958, acted on from TD-3971) is `true` or `false`, any other
+  value refused by name. `true` says that `run` installs a copy of the home it runs on, so with several homes on the repo
+  each promotes its own; absent or `false`, the live copy is one for all of them and one home promotes it (§4.4c *Work that
+  belongs to no team*). With one home it changes nothing. A live copy older than TD-3958 does not know the key and refuses
+  the whole file, so a repo writes it only once the live copy of every home that has the repo
+  registered carries that build. This repo's is to be `true`, set by TD-3971.
+
+  **Which code host a repo is on** is no key of this file: it is agent-cadence's `forge`, in `docs/cadence.toml` or the
+  machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114).
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
@@ -514,7 +539,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   command still sees), `{board}`
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
-  and the board's own reader says the Inbox is then the channel; in a repo that has moved to `Ledgerboard: 4`, §4.4b *What a session is told follows its repo* says what it and the passages on writing to the person read, *designed, not built*, TD-3623), `{ledger}` (the resolved ledger, a file or a
+  and the board's own reader says the Inbox is then the channel; in a repo that has moved to `Ledgerboard: 4`, §4.4b *What a session is told follows its repo* says what it and the passages on writing to the person read, each a slot of its own), `{ledger}` (the resolved ledger, a file or a
   v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (a phrase: *read docs/cadence.md §1–§4*), `{cadence_guide}` (a block: *What the cadence's guide slot holds*, below) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —
   and the repo's own, each with its sentence: `{test}` (*no test command: run what the repo's README
@@ -700,7 +725,7 @@ teams:
       - {role: grinder, count: 2, name: grinder-ao, lane: free-pick}
 roles:
   grinder: {profile: grind}
-director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The director seat*: the org's one seat of no team, trigger `prompt` (with `asks` and `groom`, TD-657; `groom` designed, not built: TD-663); absent, none. `brief`: a file that replaces the package's director.md, a relative path read beside this file (~/.shiftlead/briefs/director.md under the default home, TD-2025); absent, the package's. After the cut-over `profile:` gives way to `model:` and an ordered `logins:` (§4.9e *The launch on a login*, TD-2068)
+director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The director seat*: the org's one seat of no team, trigger `prompt` (with `asks` and `groom`, TD-657; `watch`, TD-1934; and `brief`, *designed, not built*, TD-4033); absent, none. `brief`: a file that replaces the package's director.md, a relative path read beside this file (~/.shiftlead/briefs/director.md under the default home, TD-2025); absent, the package's. After the cut-over `profile:` gives way to `model:` and an ordered `logins:` (§4.9e *The launch on a login*, TD-2068)
 ```
 
 A repo without the file gets defaults: `adapter: claude-code`, worktrees under

@@ -423,6 +423,18 @@ def test_a_live_checks_merge_closes_its_record_with_no_carried_and_its_next_chec
     assert got.made and started == [("build", Work(TID, live_check=True))]  # a new branch: none carried over
 
 
+def test_a_merge_behind_a_last_step_closes_the_record_and_asks_nobody(store):
+    """§4.9c *A build may leave the person's last step* (TD-3598): the entry stays open behind the step, and what is
+    typed in place of Done brings it back by the flow's way in, with a record of its own."""
+    put(store, holder=None, pr=4, branch="td7-work", last_step=4, waits="merging", merging={"head": "a" * 40})
+    assert act_on(store, CHECKED).made
+    closed = store.entry(TID)
+    assert closed["closed_at"] and closed["carried"] is None and closed["waits"] is None and not closed.get("intent")
+    got, started, _ = offer_it(store, replace(READY, carried_open=True))  # the gate applied: pickable again
+    assert got.made and started == [("build", Work(TID))]
+    assert not store.entry(TID)["closed_at"] and not store.entry(TID).get("last_step")
+
+
 @pytest.mark.parametrize("where", ["asked", "intent"])
 def test_a_live_check_merged_by_hand_clears_the_homes_own_question_first(store, monkeypatch, where):
     put(store, pr=4, check_waits=4, waits="person" if where == "asked" else None, **{where: {"nonce": "n1"}})

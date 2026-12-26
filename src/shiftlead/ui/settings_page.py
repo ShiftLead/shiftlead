@@ -1129,6 +1129,7 @@ def director_card(
     checkouts: list[str],
     names: Mapping[str, str] | None = None,
     grants: list[dict[str, Any]] | None = None,
+    groom: Any = None,
 ) -> dict[str, Any]:
     """The **Director** card (§4.5a *Settings page*, §4.9b *A level the person sets*, *Preferences, in layers*;
     TD-662), drawn only where `org.yml` defines `director:` (`defined`): the org's **level** (each of the three with
@@ -1141,7 +1142,10 @@ def director_card(
     and under them, display only, the layers in the order the director reads them (`prefs.listing`), each with its
     file. Each repo is named as the repo readings name it (`names`, `{name: root}`, `queue.repo_roots`'), else by its
     directory's last component — the name its override is kept under and the director's reads look it up by (TD-1509).
-    `read` is false where the director is not defined or the host agent gave no `director` (an older build)."""
+    `read` is false where the director is not defined or the host agent gave no `director` (an older build). `groom`
+    is the home's groom state (`host`'s `prefs`, TD-663): the last pass's conclusion, a proposal standing, a fill that
+    proposed nothing yet, and the remembered answers waiting for a pass (*3 remembered*), drawn beside **Groom now**
+    and **Interview**."""
     from shiftlead import prefs
 
     d = reading if isinstance(reading, Mapping) else {}
@@ -1174,6 +1178,10 @@ def director_card(
         "digest_default": settings_mod.DIGEST_AT,
         "repos": [{"name": n, "level": str(over.get(n) or "")} for n in named],
         "layers": [layer.as_dict() for layer in prefs.listing(checkouts)],
+        "groomed": str((groom or {}).get("groomed") or "") if isinstance(groom, Mapping) else "",
+        "proposed": isinstance(groom, Mapping) and isinstance(groom.get("proposal"), Mapping),
+        "unproposed": str((groom or {}).get("unproposed") or "") if isinstance(groom, Mapping) else "",
+        "remembered": int((groom or {}).get("remembered") or 0) if isinstance(groom, Mapping) else 0,
     }
 
 

@@ -85,13 +85,22 @@ def conflicts(why: str | None) -> bool:
     return text.startswith(CONFLICT) or any(say in text for say in _CONFLICT_SAYS)
 
 
-def gate_and_land(root: Path | str) -> tuple[Gate, Land]:
+def call(root: str, host_config: Path | None = None):
+    """The `shiftlead.home_calls` entry point's call, as every home call module has one: `gate_and_land`, for the
+    lifts pass (`sessionorc.agent_lifts`, TD-3632)."""
+    return gate_and_land(root, host_config=host_config)
+
+
+def gate_and_land(root: Path | str, host_config: Path | str | None = None) -> tuple[Gate, Land]:
     """The repo's real `Gate` and `Land`. The gate's script runs on the pull request then and there, and what it passed
     is kept for the merge: the head, and the trailers where the pinned tree composes the squash. `land` merges only a
     head the gate passed, at that head, and a composed squash only where it was composed for that head. A pin that
     composes none merges bare, as the sync pass does. A gate that cannot say whether the tree composes raises, which
     `run` reads as no reading. `land` reads the pull request's `mergeable` before it merges and again when the merge
-    fails: `CONFLICTING` is `CONFLICT`, and `UNKNOWN` or no read merges, or keeps the merge's own answer."""
+    fails: `CONFLICTING` is `CONFLICT`, and `UNKNOWN` or no read merges, or keeps the merge's own answer.
+    `host_config` is the home's `host-log.toml`, handed to the merge check for a gate sweep's lifts (§4.4, the pass
+    in `sessionorc.agent_lifts`); only a pin with that verdict takes the option."""
+    extra = {} if host_config is None else {"host_config": host_config}
     passed: dict[int, tuple[str, str | None]] = {}
 
     def gate(pr: int, head: str) -> Mapping[str, Any] | None:
@@ -100,13 +109,13 @@ def gate_and_land(root: Path | str) -> tuple[Gate, Land]:
         if composes is None:
             raise RuntimeError(why or "whether the tree composes the squash could not be read")
         if not composes:
-            got = cadence.check(root, pr, sync.GATE_TIMEOUT)
+            got = cadence.check(root, pr, sync.GATE_TIMEOUT, **extra)
             if got is not None and got.get("verdict") == "pass":
                 passed[pr] = (head, None)
             return got
         with tempfile.TemporaryDirectory(prefix="stage-merge-") as d:
             file = Path(d) / "gate"
-            got = cadence.check(root, pr, sync.GATE_TIMEOUT, trailers=file)
+            got = cadence.check(root, pr, sync.GATE_TIMEOUT, trailers=file, **extra)
             if got is not None and got.get("verdict") == "pass":
                 passed[pr] = (head, file.read_text(encoding="utf-8"))  # a pass with no trailers raises: no reading
             return got

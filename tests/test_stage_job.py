@@ -272,7 +272,7 @@ def test_a_red_and_a_filing_pr_ask_for_a_job() -> None:
     }
 
 
-def test_a_sync_lift_and_sweep_pr_each_ask_for_a_job_on_their_own_stamp_and_kind() -> None:
+def test_a_sync_lifts_and_sweep_pr_each_ask_for_a_job_on_their_own_stamp_and_kind() -> None:
     orders = [
         red(
             1,
@@ -282,13 +282,13 @@ def test_a_sync_lift_and_sweep_pr_each_ask_for_a_job_on_their_own_stamp_and_kind
             reason="src/x.py is not in the lock",
             fork=False,
         ),
-        red(2, lift=True, lift_since="2026-11-21T00:00:00Z", red_since=None, reason="kept off a lift"),
+        red(2, lifts=[{"id": "TD-1"}], lifts_since="2026-11-21T00:00:00Z", red_since=None, reason="kept off a lifts"),
         red(3, sweep=True, sweep_since="2026-11-20T00:00:00Z", red_since=None),
         red(4, sweep="record", sweep_since="2026-11-19T00:00:00Z", red_since=None),  # TD-2225
     ]
     assert pr_objects(orders, {}, {}) == {
         "pr-1": PrObject("2026-11-22T00:00:00Z", "sync", "src/x.py is not in the lock"),
-        "pr-2": PrObject("2026-11-21T00:00:00Z", "lift"),
+        "pr-2": PrObject("2026-11-21T00:00:00Z", "lifts"),
         "pr-3": PrObject("2026-11-20T00:00:00Z", "sweep"),
         "pr-4": PrObject("2026-11-19T00:00:00Z", "record"),
     }
@@ -307,12 +307,12 @@ def test_another_logins_sync_and_a_sync_draft_ask_for_a_job() -> None:
     assert {k: o.kind for k, o in got.items()} == {"pr-1": "sync", "pr-2": "sync"}
 
 
-def test_a_lift_pr_whose_entry_is_pickable_is_still_the_jobs() -> None:
-    prs = [row(12, "lift/TD-2053/until-2026-11-24", filing_head="sha12")]
+def test_a_lifts_pr_whose_entry_is_pickable_is_still_the_jobs() -> None:
+    prs = [row(12, "lifts/2026-11-24T0607Z", filing_head="sha12")]
     work = entries_work(["TD-2053"], {}, prs)
     assert work == set()
-    lift = red(12, lift=True, lift_since="2026-11-24T00:00:00Z", red_since=None)
-    assert pr_objects([lift], {}, {}, work=work) == {"pr-12": PrObject("2026-11-24T00:00:00Z", "lift")}
+    lifts = red(12, lifts=[{"id": "TD-2053"}], lifts_since="2026-11-24T00:00:00Z", red_since=None)
+    assert pr_objects([lifts], {}, {}, work=work) == {"pr-12": PrObject("2026-11-24T00:00:00Z", "lifts")}
 
 
 def test_a_pr_a_record_names_is_that_records() -> None:
@@ -359,7 +359,7 @@ def test_order_offers_the_first_keys_before_older_objects_but_after_begun_record
 
 def test_a_pull_requests_job_keeps_its_kind_and_a_syncs_its_reason() -> None:
     assert new_job("unheld-pull-requests", 12, "t", "x", kind="red")["kind"] == "red"
-    assert "reason" not in new_job("unheld-pull-requests", 12, "t", "x", kind="lift", reason="ignored")
+    assert "reason" not in new_job("unheld-pull-requests", 12, "t", "x", kind="lifts", reason="ignored")
     got = new_job("unheld-pull-requests", 12, "t", "x", kind="sync", reason="conflicting")
     assert (got["kind"], got["reason"]) == ("sync", "conflicting")
     assert "kind" not in new_job("board-answers", "9099da3b", "t", "x")
@@ -518,3 +518,11 @@ def test_a_handed_pr_asks_for_a_job_of_its_own_kind_unless_an_entrys_work_or_a_r
     assert work == {12} and stage_work.entry_work("TD-2053", prs).state == "take"
     assert set(pr_objects([green, its_red], {}, {}, work=work)) == {"pr-13"}
     assert set(pr_objects([green, its_red], {"TD-7": waiting("TD-7", pr=12)}, {})) == {"pr-13"}
+
+
+def test_a_closed_job_of_the_retired_kind_lift_still_reads() -> None:
+    """TD-3633: no order makes a `lift` job any more, and a record of one already closed is left readable."""
+    record = {**new_job("unheld-pull-requests", 12, "t", "x", kind="lifts"), "kind": "lift", "closed_at": "y"}
+    assert pr_objects([], {}, {"pr-12": record}) == {}
+    with pytest.raises(ValueError):
+        new_job("unheld-pull-requests", 12, "t", "x", kind="lift")

@@ -128,8 +128,10 @@ def _call(argv: list[str], origin: str, state_file: Path) -> int:
                 "number": int(n),
                 "state": pr["state"].upper(),
                 "headRefName": pr["head"],
-                "files": [],
+                "files": [{"path": f} for f in pr.get("files", [])],
                 "body": pr.get("body", ""),
+                "author": {"login": pr.get("author", "me")},
+                "isCrossRepository": pr.get("fork", False),
                 "closedAt": pr.get("closed_at"),
                 "mergedAt": pr.get("merged_at"),
             }

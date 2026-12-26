@@ -117,6 +117,7 @@ html.phonefocus body { padding: 0; }
 /* the bar wraps rather than widening the page, and no reading is squeezed: `fitUsage` says what gives way (TD-296 #9) */
 .wordmark { font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: var(--t-title); color: var(--topfg); } .wordmark b { color: #9ec5ff; font-weight: 500; }
 .tabs { display: flex; gap: 2px; } .tab { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 4px; color: var(--topdim); font-weight: 500; white-space: nowrap; } .tab.on { background: var(--tab-on); color: #fff; }
+.tabs .repomenu { display: flex; } .repomenu > summary.tab { cursor: pointer; } details.more.repomenu .menu { max-height: 70vh; overflow-y: auto; max-width: calc(100vw - 16px); overflow-wrap: anywhere; }  /* Repos ▾, the way to a Repo page (TD-4128) */
 /* §4.5a Sessions top bar **the bar's three groups** (TD-931, built by TD-932): the places (the tabs, each number
    after its word), the readings (one dim monospace strip, hairline dividers, nothing shaped like a button) and the
    tools (Settings, ◐ and ? as borderless glyphs at the bar's button height, then + New ▾). The readings and the
@@ -810,7 +811,7 @@ details.side .kv { margin-top: 10px; } details.side .kv dd .grants, details.side
   /* a phone's bar is two rows (§4.5a *the bar's three groups* **Widths**, TD-3167): the places across the first, no
      wordmark; the readings at the left of the second, the tools at its right, and the host is left off */
   .topbar { padding-inline: 10px; } .topbar :is(.wordmark, .grow, #hostchip, #shellform) { display: none; }
-  .tabs { flex: 1 1 100%; } .tab { flex: 1 1 auto; justify-content: center; }
+  .tabs { flex: 1 1 100%; } .tab, .tabs .repomenu { flex: 1 1 auto; justify-content: center; } .repomenu > summary.tab { flex: 1; }
   .barend { flex: 1 1 100%; column-gap: 8px; } .readings { flex: 1 1 0; }
   .grid { grid-template-columns: 1fr; }
 }
@@ -914,6 +915,8 @@ html.phonefocus .nsheet.full.open { top: calc(var(--vvt, 0px) + env(safe-area-in
 .nsheet .shhead { padding: 0 16px 10px; border-bottom: 1px solid var(--line); }
 .nsheet .shhead .t { font-weight: 600; } .nsheet .shhead .s { font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
 .nsheet .shchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .nsheet .shchips:empty { display: none; }
+.nsheet .shrepos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 8px 16px; }
+.nsheet .shrepos a { overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; color: var(--fg); text-decoration: none; }
 .nsheet .shacts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 12px 10px 8px; }
 .nsheet .act { min-height: 68px; border: 0; border-radius: 10px; background: none; color: var(--fg); display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; font: inherit; font-size: var(--t-small); cursor: pointer; padding: 6px 2px 0; }
 .nsheet .act .ic { width: 38px; height: 38px; border-radius: 19px; background: var(--hover); display: grid; place-items: center; font-size: var(--t-title); }
@@ -1253,6 +1256,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .repopage .bclaim { border-top: 1px solid var(--line2); border-left: 3px solid var(--working); }  /* claimed: green */
 .repopage .bdoing { padding: 0 10px 6px 8px; font-size: var(--t-small); overflow-wrap: anywhere; }
 .repopage .brow > * { margin: 4px 6px; }
+.repopage .bcol > .brow { border-top: 1px solid var(--line2); }  /* For you's entry with no number yet: no card draws its line (TD-4093) */
 .repopage .bcol .rrow { padding: 7px 10px; gap: 4px 8px; flex-wrap: wrap; }
 .repopage .bcol .rtitle { white-space: normal; flex: 1 1 100%; }
 .repopage .bblocked { border-top: 1px solid var(--line2); }
@@ -1583,7 +1587,9 @@ a.qstate:hover, a.qstatus:hover { text-decoration: none; color: var(--link); }
 .qrow .qmail { padding-left: 2ch; }
 .qmail > * { margin: 4px 0; }
 .qmention { font-style: italic; }
-.qmail details.more:not(.qdots) { display: none; }  /* every row's Snooze: the Queue has no Snooze (§4.5 screen 12) */
+.qmail details.more:not(.qdots):not([data-notyet]) { display: none; }  /* every row's Snooze: the Queue has no Snooze (§4.5 screen 12) */
+.notyetpair { display: inline-flex; align-items: stretch; gap: 4px; max-width: 100%; }  /* **Not yet** and its ▾ */
+details.more[data-notyet] .menu label { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }  /* **Not yet ▾** (§4.4b) */
 /* the three verbs (§4.5 screen 12 *Three verbs*, TD-914): the Answer row's buttons, the recommended one outlined
    with no caption, what each leads to beside it; the ⋯, one mark always drawn, its menu the page's `details.more` */
 /* a button and what it leads to stay together; a consequence with no room beside its button goes under it (TD-3269) */
@@ -2235,6 +2241,21 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .setarea .page.setpage :is(input.input, input.setin).setnum:not([type="checkbox"]) { width: 6em; }  /* a number or a short label, over the `auto` above */
 .setarea .btn.link { background-color: transparent; border-color: transparent; color: var(--link); padding: 0 4px; }
 .setarea .warn-word, .setarea .unsaved { color: var(--warn-fg); }
+/* *Find a setting* (§4.5 screen 16, TD-4127): a box under the page head, its results a list under it that pushes the
+   page down, never over it; what a press lands on is ringed until the next */
+.setarea .findset { display: flex; flex-direction: column; gap: 4px; }
+.setarea .page .findset input.input.findin[type="search"] { width: 100%; max-width: 40em; }
+.findhits { display: flex; flex-direction: column; max-width: 40em; max-height: 50vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 4px; background: var(--card); }
+.findhits[hidden] { display: none; }
+.findhit { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 6px 10px; color: var(--fg); text-decoration: none; }
+.findhit + .findhit { border-top: 1px solid var(--line); }
+.findhit:hover { background: var(--hover); text-decoration: none; }
+.findhit .findwhere { font-size: var(--t-small); }
+.findnone { padding: 6px 10px; }
+.setarea .findmark { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 4px; scroll-margin: calc(var(--barh) + 12px) 0; }
+@media (max-width: 720px), (pointer: coarse) {
+  .findhit { min-height: 40px; box-sizing: border-box; align-content: center; }
+}
 /* a setting that is on or off is a switch */
 .setarea input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 30px; height: 18px; margin: 0 4px 0 0; vertical-align: -4px;
   border: 1px solid var(--border); border-radius: 9px; background: var(--hover); cursor: pointer; transition: background-color .12s; }
@@ -2764,3 +2785,35 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qcard .qsent .qanswers > :not(.qistart), .qcard .qsent .sugg:not(.qanswers) { display: none; }
 .qhold .qhn { display: inline-block; font-variant-numeric: tabular-nums; text-align: right; }
 .qhold .qhsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* *Entries to review* (§4.9f, TD-3639): its cards are the ticket card's, drawn from plain records */
+.qreview { margin-top: 18px; }
+.qreview h3 { margin: 0; font-size: var(--t-body); }
+.qrvhead { align-items: center; margin: 12px 0 8px; }
+.qrvcards { display: flex; flex-direction: column; gap: 8px; }
+.qrvgroup[hidden] { display: none; }
+.qcard.tkt.qplain { border: 1px solid var(--tk); border-radius: 12px; background: var(--card); }
+.qcard.tkt.qplain > .qbody { padding: 10px 14px 12px; }
+.qplain .mailrow { display: block; margin: 0; padding: 0; border: 0; background: none; min-width: 0; }
+.qptitle { font-weight: 600; overflow-wrap: anywhere; }
+.qpmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--t-small); color: var(--muted); margin-top: 3px; }
+.qppri { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-small); color: var(--muted); min-width: 0; }
+.qppri select.input { width: auto; min-width: 0; }
+.qpnote { margin: 6px 0 0; font-size: var(--t-small); font-weight: 600; overflow-wrap: anywhere; }
+.qpnote.bad { color: var(--stalled-fg); }
+.qpwords { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); font-size: var(--t-small); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 84ch; }
+.qpq { margin: 10px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.qplain .qanswers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.rvbox { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-width: 720px; }
+.rvbox[hidden], .rvwho[hidden] { display: none; }
+.rvbox textarea.input { width: 100%; }
+.qcard .qholding .rvbox, .qcard .qsent .rvbox, .qcard .qsent .qanswers { display: none; }
+.qrvdone, .qrvline { padding: 6px 14px; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+.qrvdone { border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.qrvdone b, .qrvline b { color: var(--fg); font-weight: 500; }
+.qrvearlier { margin-top: 12px; }
+.qrvearlier > summary { cursor: pointer; padding: 4px 0; }
+@media (hover: none), (pointer: coarse) {
+  .qreview .btn, .qreview select.input, .qrvearlier > summary { min-height: 44px; }
+  .qpq a { display: inline-block; min-width: 40px; padding: 10px 0; }
+}

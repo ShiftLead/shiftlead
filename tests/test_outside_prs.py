@@ -11,7 +11,7 @@ from conftest import park_ticks
 from sessionorc import reports, seams, sync, workorders
 from sessionorc.agent_tick import ORPHAN_AFTER, TickMixin
 from sessionorc.store import AttentionStore
-from shiftlead import cli, teamrun
+from shiftlead import teamrun
 from shiftlead.ui.inbox import red_pr_rows
 from shiftlead.ui.org import repo_facet
 
@@ -192,13 +192,6 @@ async def test_another_logins_red_pr_is_no_order_until_handed_over_and_draws_no_
 
 
 @pytest.mark.unit
-def test_ao_repo_names_no_lift_outside_the_orgs():
-    lift = {"number": 9, "branch": "lift/TD-7/live"}
-    assert cli._lifts({"prs": {"open": [lift]}}) == {"TD-7": [9]}
-    for over in ({"fork": True}, {"outside": MALLORY}, {"outside": reports.LOGIN_UNREAD}):
-        assert cli._lifts({"prs": {"open": [{**lift, **over}]}}) == {}
-
-
 async def test_a_handed_green_pr_is_an_order_at_the_next_reading_and_on_the_inbox_until_a_team_services_it(
     home, monkeypatch
 ):

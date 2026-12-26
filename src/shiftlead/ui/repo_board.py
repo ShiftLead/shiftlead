@@ -12,6 +12,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
 
+from sessionorc import ledger
 from sessionorc.models import is_ended, owner_word
 from shiftlead import flowdefs, repoconfig
 from shiftlead import org as orgmod
@@ -141,6 +142,16 @@ def uncover(col: Mapping[str, Any], covered: Collection[str]) -> None:
     for r in [*col["claimed"], *(r for g in col["groups"] for r in g["rows"])]:
         if r["id"] in covered:
             r.pop("yours", None)
+
+
+def add_loose(col: dict[str, Any], rows: Collection[Mapping[str, Any]]) -> None:
+    """Puts a moved repo's entries with no number yet in For you (§4.5 screen 11 *For you*): `ledger_for_you`'s
+    rows marked `unnumbered`, as they are, since no card holds one; in the column's count and kinds, one put off
+    counted nowhere, as any entry's."""
+    col["loose"] = list(rows)
+    col["n"] += sum(1 for x in rows if not x.get("put_off"))
+    words = ("decide" if x.get("why") == "decision" else "yours" for x in rows)
+    col["kinds"] = list(dict.fromkeys([*col["kinds"], *words]))
 
 
 def _lands(cols: list[dict[str, Any]], fold: list[tuple[dict[str, Any], str]]) -> dict[str, dict[str, str]]:
@@ -343,7 +354,8 @@ def board(
             "more": len(rows) - n_sent,
             "blocked": blocked if bwhole else [],
             "n_blocked": len(blocked),
-            "n": len(every) + len(col["orders"]),
+            # a moved repo's question put off is drawn in its place and counted nowhere (§4.4b)
+            "n": sum(1 for x in every if not ledger.put_off(x["ext"])) + len(col["orders"]),
             "kinds": kinds,
         }
 

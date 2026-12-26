@@ -734,3 +734,20 @@ async def test_a_draft_left_unclaimed_by_a_stopped_home_is_claimed_at_the_start(
         assert json.loads((folder / paths.DRAFT_CLAIM).read_text())["by"] == f"intake:{got['id']}"
         agent._prune_runs(datetime.now(UTC) + timedelta(days=2), set(), set())
         assert folder.is_dir()
+
+
+@pytest.mark.integration
+async def test_when_a_part_started_waiting_anew_is_kept(agent, tmp_path):
+    """The Queue counts its two minutes from the press that set a part waiting again (§4.9f, TD-3639)."""
+    _registry(tmp_path, "shop")
+    await park_ticks(agent)
+    async with LocalClient() as person:
+        nid = (await person.call("intake_add", words="one thing"))["id"]
+        await person.call("intake_act", part=f"{nid}.0", act="sort_again")
+        assert intake.read_note(nid)["since"]
+        note = intake.read_note(nid)
+        intake.apply_answer(note, [intake.new_part(nid, 1, "one thing", state="ready", place="shop")])
+        intake.write_note(note)
+        got = await person.call("intake_act", part=f"{nid}.1", act="fix", words="on a phone")
+    assert got["state"] == "rereading" and got["place"] == "shop"
+    assert intake.read_note(nid)["parts"][0]["asked_at"]

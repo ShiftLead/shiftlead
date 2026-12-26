@@ -1,0 +1,28 @@
+{% import "plain_card.html" as pc %}
+{# The Queue's **Entries to review** (design §4.9f *Entries to review*, §4.5a *Queue page, Entries to review*;
+   TD-3639): above the first group, drawn only while a part or an unsorted note waits, or where **Earlier** was asked
+   for. Re-read whole with `GET /queue/review`, which the page merges card by card. No `.qgroup`: the picks, the find
+   and the moves pass it by. #}
+{% if why %}<div class="warn">Entries to review could not be read: {{ why }}</div>{% endif %}
+{% if r %}
+{% for nid in r.unreadable %}<div class="warn">What you added as {{ nid }} cannot be read: it is left as it is in the intake folder.</div>{% endfor %}
+{% if r.left or r.sorting or earlier %}
+<section class="rsec qreview" id="qreviewsec">
+  <div class="row gap rsh"><span class="h2">Entries to review</span>{% if r.left %} <span class="qsub qrvcount">{{ r.left }} of {{ r.of }} left</span>{% endif %}</div>
+  {% if r.sorting %}<div class="qsub qrvsorting">{{ r.sorting }} being sorted</div>{% endif %}
+  {% for key, name in (('ready', 'Ready to send'), ('clarify', 'Please clarify'), ('unsorted', 'Not sorted yet')) %}
+  {% set cards = r.groups[key] %}
+  <div class="qrvgroup" data-rvgroup="{{ key }}"{% if not cards %} hidden{% endif %}>
+    <div class="row gap wrap qrvhead"><h3>{{ name }}</h3> <span class="qsub">{{ cards | length }}</span><span class="grow"></span>
+      {%- if key == 'ready' and r.approve | length > 1 %}<span class="qrvall"><button type="button" class="btn sm" data-rv="approve-all" data-parts='{{ r.approve | tojson }}'{{ help_attr('review-approve-all') }}>Approve all {{ r.approve | length }}</button></span>{% endif %}</div>
+    <div class="qrvcards">{% for c in cards %}{{ pc.card(c, r.repos) }}{% endfor %}</div>
+  </div>
+  {% endfor %}
+  {% if r.earlier %}
+  <details class="qrvearlier" id="qrvearlier"{% if earlier %} open{% endif %}><summary{{ help_attr('review-earlier') }}>Earlier <span class="qsub">14 days</span></summary>
+    {% for e in r.earlier %}<div class="qrvline" data-part="{{ e.part }}"><span>{{ e.said }}</span> <b>{{ e.title }}</b>{% if e.link %} {% if e.href %}<a href="{{ e.href }}">{{ e.link }}</a>{% else %}<span class="mono">{{ e.link }}</span>{% endif %}{% endif %}{% if e.back %} <button type="button" class="btn sm ghost" data-rv="bring_back" data-part="{{ e.part }}">Bring back</button>{% endif %}<div class="qsub">{{ e.words }}</div></div>{% endfor %}
+  </details>
+  {% elif earlier %}<div class="qsub">Nothing was added in the last 14 days.</div>{% endif %}
+</section>
+{% endif %}
+{% endif %}

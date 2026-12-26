@@ -46,7 +46,9 @@ log = logging.getLogger(__name__)
 # Put on the board; a ledger entry's decide, its roads and its lift, and the lift with its reply; and an orphaned
 # question's answer — a Reply or a suggested answer (`msg`), or Go with it (`inbox_go_with_it`) — which opens one on
 # its mail entry alone (TD-3242): any other `msg` or Go with it opens none and is answered at its end, as before, as
-# is a **Not clear** (`inbox_not_clear`). A page's press of any of them is taken once for its `id` (`presses`)
+# is a **Not clear** (`inbox_not_clear`). The preferences row's Accept (a fetch and a commit) and the Director card's
+# Interview (a session's start) are two more (TD-663). A page's press of any is taken once for its `id`
+# (`presses`)
 PRESS_RPCS = frozenset(
     {
         "board_edit",
@@ -63,6 +65,8 @@ PRESS_RPCS = frozenset(
         "intake_approve",
         "notice_offer",
         "notice_dismiss",
+        "prefs_accept",
+        "prefs_interview",
     }
 )
 WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms

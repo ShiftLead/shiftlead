@@ -161,6 +161,7 @@ def test_the_repo_page_keeps_it_in_its_stages_column_and_the_segment_lands_there
 
 def _claimer(name: str, ref: str, *, age: timedelta = timedelta(0), source: str = "declared", **over: Any) -> Session:
     at = (datetime.now(UTC) - age).isoformat()
+    over.setdefault("repo", "/w/r")
     s = Session(id=f"ao-{name}", name=name, kind="agent", dir="/w", adapter="shell", host="h", **over)
     s.progress = [ProgressEntry(ref=ref, status="claimed", source=source, at=at)]
     return s

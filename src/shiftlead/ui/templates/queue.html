@@ -12,6 +12,9 @@
 {#- the bar (§4.5 screen 12 *The page holds still*, §4.5a *Queue page: the bar, Refresh*; TD-1761): what changed
     since the page was drawn, counted and not drawn; **Refresh** draws it #}
 <div class="qbar" id="qbar" role="status"><span class="qbarlive">● live</span> <span class="qbarw">· up to date</span><button type="button" class="btn sm qrefresh" id="qrefresh"{{ help_attr('queue-bar') }} hidden>Refresh</button></div>
+{#- what the person added and has yet to approve (§4.9f *Entries to review*, TD-3639): its own read, since it
+    reads nothing of the ledger's and is merged card by card #}
+<div id="qreview" data-etag="{{ review_etag }}">{{ review_html }}</div>
 {#- the part, rendered once, and its validator (§4.5 *Responsiveness* rule 4) #}
 <div id="queuelists" data-etag="{{ part_etag }}">{{ part_html }}</div>
 {% from "queue_row.html" import menu_template %}{{ menu_template() }}

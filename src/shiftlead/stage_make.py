@@ -73,6 +73,7 @@ class Made:
     # the start was held for want of room on its host (§4.9 *Room on a host*, TD-2512): the refusal's `room`, nothing
     # written, no refusal of the act; the next pass offers it again
     room: dict[str, Any] | None = None
+    claim_refused: str = ""  # an offer's new session's claim was refused, in the home's words (§4.9c act 5, TD-4130)
 
 
 MOVED = "the state branch moved under the offer; nothing was written, and it is chosen again"
@@ -94,6 +95,15 @@ def _close(store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[st
     _ended(record, "close", run)
     record.update(closed_at=_now(), holder=None, waits=None, intent=None, asked=None)
     store.put_entry(record, "closed: the entry is archived")
+    return Made(True)
+
+
+def _sent_back(
+    store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], *, run: Run = None
+) -> Made:
+    _ended(record, "sent-back", run)
+    record.update(closed_at=_now(), holder=None, waits=None, intent=None, asked=None)
+    store.put_entry(record, "closed: the entry went back to design")
     return Made(True)
 
 
@@ -262,32 +272,40 @@ def _team_moved(
 
 
 CHECKED_WHY = "its entry waits behind the blocker its live check merged"
+STEP_WHY = "its entry waits on the person's last step"
 
 
 def _check_merged(
     store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], person: str, *, run: Run = None
 ) -> Made:
-    """A live check's `check-waits` merged: its record closes with the entry open behind its blocker, writing no
-    `carried`, so the next check starts a fresh branch (§4.9c *A live check under a flow*). A question this record
+    """A live check's `check-waits` merged, or a build's pull request that left its entry behind the person's last
+    step: the record closes with the entry open, writing no `carried`, so what comes next starts a fresh branch (§4.9c
+    *A live check under a flow*, *A build may leave the person's last step*). A question this record
     asked, landed or still an intent, is cleared first in the team move's order: the record marked `clearing`, the
     pull request, then the close. `clear_question` touches only a gate whose nonce the entry's Log names, so an intent
     that never landed clears nothing, and a `decision` the check's own pull request wrote stands."""
     nonce = (
         record.get("clearing") or (record.get("asked") or {}).get("nonce") or (record.get("intent") or {}).get("nonce")
     )
+    step = record.get("last_step") == record.get("pr")
     if nonce:
         if record.get("clearing") != nonce:
             record["clearing"] = nonce
             store.put_entry(record, "its live check merged: its question is to be cleared")
         try:
-            store.clear_question(str(record["id"]), person, str(nonce), CHECKED_WHY)
+            store.clear_question(str(record["id"]), person, str(nonce), STEP_WHY if step else CHECKED_WHY)
         except board.Refused as e:
             return Made(False, f"the question could not be cleared: {e}")
-    _ended(record, "check-merged", run)
+    _ended(record, "step-merged" if step else "check-merged", run)
     record.update(
         closed_at=_now(), holder=None, waits=None, intent=None, asked=None, clearing=None, carried=None, merging=None
     )
-    store.put_entry(record, "closed: its live check merged, the entry waits behind its blocker")
+    store.put_entry(
+        record,
+        "closed: merged, the entry waits on the person's last step"
+        if step
+        else "closed: its live check merged, the entry waits behind its blocker",
+    )
     return Made(True)
 
 
@@ -419,6 +437,7 @@ _ASKS: dict[str, Callable[..., Made]] = {
 
 _RECONCILE: dict[str, Callable[..., Made]] = {
     "close": _close,
+    "sent-back": _sent_back,
     "renumbered": _renumbered,
     "land-intent": _land_intent,
     "adopt-gate": _adopt_gate,
@@ -972,6 +991,16 @@ def _rebuilt(record: Mapping[str, Any], doc: Mapping[str, Any], key: str) -> boo
     return any(st is not None and st.get("does") == "build" for st in stages)
 
 
+def _design_read(record: Mapping[str, Any], doc: Mapping[str, Any]) -> bool:
+    """Whether the entry's latest `work-pushed` row is a design stage's, so a review stage now reads a design (§4.9c
+    *A design says what would make it not worth keeping*)."""
+    for row in reversed(record.get("history") or []):
+        if isinstance(row, Mapping) and row.get("outcome") == "work-pushed":
+            st = _stage_or_none(dict(doc), str(row.get("from")))
+            return st is not None and st.get("does") == "design"
+    return False
+
+
 def offer(
     store: StageStore,
     tid: str,
@@ -1024,9 +1053,11 @@ def offer(
         came, answer = _came(record, key) if record is not None and not first else (None, None)
         listed = () if first else tuple(x for x in (record or {}).get("set_aside") or [] if isinstance(x, Mapping))
         rebuilt = not first and _rebuilt(record or {}, doc, key)
+        design_read = not first and _design_read(record or {}, doc)
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
     try:
-        work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt)
+        work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt,
+                    design_read=design_read)  # fmt: skip
         holder = start(key, work)
     except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
@@ -1037,12 +1068,13 @@ def offer(
     sums = _spent_at_offer(spent, holder, tid)
     try:
         if refused := claim(holder, tid):
-            return Made(False, f"the claim was refused: {refused}", end=holder)
+            return Made(False, f"the claim was refused: {refused}", end=holder, claim_refused=refused)
         with store.locked():  # the second look: each reading has the content the offer read, else nothing is written
             if moved := _second_look(store, store.entry(tid) != was, team, copy, look):
                 return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
             if record is None or first:
                 record = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
+                record["sent_back"] = s.sent_backs
             else:  # a count a loss left stands, so the next loss is the second
                 record.update(holder=holder, offers=max(int(record.get("offers") or 0), 1))
             before = dict(record.get("spent_before") or {})

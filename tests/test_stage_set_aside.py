@@ -472,6 +472,17 @@ def test_from_build_to_design_to_its_end_and_back_to_a_build(repo):  # noqa: F81
     assert work.rebuilt and work.branch is None and [x["pr"] for x in work.set_aside] == [5]
 
 
+def test_a_review_offered_after_a_design_is_told_it_reads_one(repo):  # noqa: F811
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(record(holder="me", stage="design", pr=5, branch="design-td-190-5", team="t"), "test")
+    ready = Reading(may_start=True, within_size=True, design=True)
+    rec = store.entry(TID)
+    row = {"from": "design", "outcome": "work-pushed", "to": "first-read"}
+    store.put_entry({**rec, "stage": "first-read", "holder": None, "history": [row]}, "test")
+    assert _offered(store, ready).design_read
+
+
 def test_a_crash_between_two_closes_loses_neither(repo):  # noqa: F811
     forge = Forge(repo)
     forge.add(5)

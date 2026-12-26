@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import brief as brief_mod
+from sessionorc import hosts, prefs_groom
 from shiftlead import layers
 
 PACKAGE = Path(__file__).parent / "briefs" / brief_mod.PREFS_FILE
@@ -72,6 +73,16 @@ def own(roots: Iterable[Path | str] | None = None) -> tuple[Path | None, str]:
     if not mine:
         return None, layers.NO_LAYER
     return layers.path_of(mine[-1], brief_mod.PREFS_FILE), ""
+
+
+def home_target() -> dict[str, str]:
+    """`{target}`, the person's preferences file as this machine's layers name it, for a `prefs_*` call. `{}` with no
+    layer of theirs, and at a node: the home reads the path on its own disk, so a node's names nothing there (§4.9b
+    *Grown and groomed*)."""
+    if hosts.is_node():
+        return {}
+    mine, _why = own()
+    return {"target": str(mine)} if mine is not None else {}
 
 
 def own_spec(roots: Iterable[Path | str] | None = None) -> dict[str, Any]:
@@ -147,3 +158,28 @@ def source_file(source: Any, roots: Iterable[Path | str] | None = None) -> str |
             if root.name == repo:
                 return str(root / REPO_REL)
     return None
+
+
+def interview_prompt() -> str:
+    """`interview.md` filled (§4.9b *The interview*): `{layers}` each layer's path and text as it stands, and
+    `{gaps}` the gaps the last groom pass named — the `--why` of the director's proposal standing, else of its last
+    one concluded; an interview's proposal is no pass and names no gaps (review of #5163, finding 3)."""
+    text = (Path(__file__).parent / "briefs" / "interview.md").read_text(encoding="utf-8")
+    parts = []
+    for layer in listing():
+        head = f"### {layer.who}: {layer.path or layer.note}"
+        if layer.path is not None and layer.exists:
+            try:
+                body = layer.path.read_text(encoding="utf-8").strip() or "(empty)"
+            except OSError as e:
+                body = f"(not read: {e})"
+        else:
+            body = "(none written)" if layer.path is not None else "(none)"
+        parts.append(f"{head}\n\n{body}")
+    state = prefs_groom.read()
+    standing = state.get("proposal")
+    why = (standing.get("why") if isinstance(standing, dict) and standing.get("director") else None) or state.get(
+        "last_why"
+    )
+    gaps = why or "none named yet: the director has not groomed your preferences — take the package's headings"
+    return text.replace("{layers}", "\n\n".join(parts)).replace("{gaps}", gaps)

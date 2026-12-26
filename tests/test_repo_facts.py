@@ -613,17 +613,17 @@ def test_ao_repo_prints_the_numbers_and_says_could_not_look(repo, monkeypatch, c
     row = "pickable     pr:1728  High    grinders     sync dev-cadence 517a2b5 · sync since 2026-10-14T09:00:00Z: green"
     assert row in out and out.index("pr:1728") < out.index("board:0123abcd") < out.index("pickable     pr:1573")
     assert out.count("pr:1728  High") == 1
-    # a live check's lift PR is counted once, as a lift and never as a red PR too, and its line prints its
-    # entry's priority (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1450, TD-1588)
-    lift = {"id": "pr:1900", "title": "lift TD-1450 event (live)", "for_page": "pickable", "pickable": "yes",
-            "work_order": True, "pr_order": True, "priority": "Medium", "pr": 1900, "lift": True,
-            "lift_since": "2026-10-15T09:00:00Z", "entry": "TD-1450", "gate": "event (live)"}  # fmt: skip
+    # a pass's lifts PR is counted once, as lifts and never as a red PR too, and its line prints its own priority
+    # (§4.4 *One left open is a session's after an hour*, TD-3509)
+    lift = {"id": "pr:1900", "title": "ledger: gate sweep — 1 gate lifted", "for_page": "pickable", "pickable": "yes",
+            "work_order": True, "pr_order": True, "priority": "Medium", "pr": 1900,
+            "lifts": [{"id": "TD-1450", "gate": "event (live)"}], "lifts_since": "2026-10-15T09:00:00Z"}  # fmt: skip
     reading[str(repo)]["pr_orders"] = {"orders": [sync, red, lift], "told": {}}
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
     assert "1 sync PR to land, 1 lift PR to take, 1 red PR nobody holds: 1 pickable" in out
-    row = "pickable     pr:1900  Medium  grinders     lift TD-1450 event (live) · lift since 2026-10-15T09:00:00Z"
-    assert f"{row}: lifts TD-1450 event (live)" in out and "pr:1900  High" not in out
+    row = "pickable     pr:1900  Medium  grinders     ledger: gate sweep — 1 gate lifted · lifts since"
+    assert f"{row} 2026-10-15T09:00:00Z: lifts 1 gate · review and merge it" in out and "pr:1900  High" not in out
     # the gate sweep's board PR is a sweep order, counted apart from the red ones (§4.4, §4.7, TD-1854)
     sweep = {"id": "pr:1951", "title": "Gate sweep 2026-11-15", "for_page": "pickable", "pickable": "yes",
              "work_order": True, "pr_order": True, "priority": "Medium", "pr": 1951, "sweep": True,
@@ -686,11 +686,7 @@ def test_ao_repo_marks_a_live_check_and_lists_the_ones_that_wait(repo, monkeypat
         e("TD-026", "live-check", "low", "yes", [13], blocked=["event (live)", "until 2099-01-01"]),
     ]
 
-    def pr(n, branch, **kw):
-        return {"number": n, "title": f"lift {n}", "branch": branch, "author": "x", "created": "", **kw}
-
-    prs = [pr(41, "lift/TD-022/live-2"), pr(43, "lift/TD-022/live"), pr(44, "lift/TD-021/live", draft=True)]
-    prs += [pr(45, "lift/TD-021/live", fork=True), pr(46, "lift/TD-021/livefoo"), pr(47, "lift/TD-021/until")]
+    prs: list[dict] = []
     reading = {str(repo): {"name": "r", "root": str(repo), "prs": {"open": prs}, "ledger": {"entries": entries}}}
     monkeypatch.setattr(
         cli,
@@ -703,7 +699,7 @@ def test_ao_repo_marks_a_live_check_and_lists_the_ones_that_wait(repo, monkeypat
     assert "pickable     TD-020  High    grinder      live check #1051: check TD-020" in out
     assert out.index("pickable     TD-020") < out.index("pickable     TD-010")
     said = "grinder waits: The build is live.  live check, not live"
-    assert f"blocked      TD-022  High    {said} #7 #8, lift #41 #43 open: check TD-022" in out
+    assert f"blocked      TD-022  High    {said} #7 #8: check TD-022" in out
     assert f"blocked      TD-021  Low     {said} (no PR on its Kind: line): check TD-021" in out
     assert out.index("blocked      TD-022") < out.index("blocked      TD-021") and "TD-023" not in out
     assert "pickable     TD-025  Low     grinder      live check, not live #12: check TD-025" in out
@@ -776,22 +772,22 @@ def test_ao_repo_says_an_unserved_repo_first_and_carries_serve(repo, monkeypatch
     pages = [(e["for_page"], e["pickable"]) for e in got["ledger"]["entries"]]
     assert pages == [("unserved", "no")] * 3 + [("for-you", "no")]
     assert got["person_orders"] == []
-    # but the gate sweep's lift and sweep orders, the person's there and never pickable (§4.7, TD-1854)
-    lift = {"id": "pr:1950", "title": "TD-1: lift until 2026-11-20", "pr": 1950, "lift": True,
-            "lift_since": "2026-11-15T09:00:00Z", "entry": "TD-1", "gate": "until 2026-11-20"}  # fmt: skip
+    # but the gate sweep's lifts and sweep orders, the person's there and never pickable (§4.7, TD-1854)
     sweep = {"id": "pr:1951", "title": "Gate sweep", "pr": 1951, "sweep": True, "sweep_since": "2026-11-15T10:00:00Z"}
     record = {"id": "pr:1960", "title": "Record", "pr": 1960, "sweep": "record", "sweep_since": "2026-11-16T10:00:00Z"}
     gated = json.loads(json.dumps(original))
-    gated[str(repo)]["pr_orders"] = {"orders": [], "person": [lift, sweep, record]}
+    lifts = {"id": "pr:1970", "title": "Lifts", "pr": 1970, "lifts": [{"id": "TD-1", "gate": "until 2026-11-20"}],
+             "lifts_since": "2026-11-17T10:00:00Z"}  # fmt: skip
+    gated[str(repo)]["pr_orders"] = {"orders": [], "person": [sweep, record, lifts]}
     reading.clear()
     reading.update(gated)
     assert cli.main(["repo"]) == 0
     out = capsys.readouterr().out
+    said = "lifts since 2026-11-17T10:00:00Z: lifts 1 gate · review and merge it"
+    assert f"  the person's · pr:1970  Lifts · {said}" in out
     assert "1 lift PR to take, 1 sweep PR to take, 1 record PR to take: 0 pickable" in out
     said = "record since 2026-11-16T10:00:00Z: the gate sweep's record of designs' Go"
     assert f"  the person's · pr:1960  Record · {said}" in out  # its own words (TD-2225)
-    said = "lift since 2026-11-15T09:00:00Z: lifts TD-1 until 2026-11-20"
-    assert f"  the person's · pr:1950  TD-1: lift until 2026-11-20 · {said}" in out
     said = "sweep since 2026-11-15T10:00:00Z: the gate sweep's board items"
     assert f"  the person's · pr:1951  Gate sweep · {said}" in out
     assert "grinders" not in out
@@ -800,9 +796,9 @@ def test_ao_repo_says_an_unserved_repo_first_and_carries_serve(repo, monkeypatch
     assert cli.main(["--json", "repo"]) == 0
     got = json.loads(capsys.readouterr().out)[0]
     assert [(e["id"], e["for_page"], e["pickable"]) for e in got["person_orders"]] == [
-        ("pr:1950", "unserved", "no"),
         ("pr:1951", "unserved", "no"),
         ("pr:1960", "unserved", "no"),
+        ("pr:1970", "unserved", "no"),
     ]
     reading.clear()
     reading.update(json.loads(json.dumps(original)))
@@ -1539,60 +1535,37 @@ def test_the_repo_reading_keeps_completed_from_the_history_and_the_prs(repo, mon
     assert again["completed"] == full["completed"]
 
 
-def test_a_lift_branch_is_stamped_lift_since_at_its_first_reading_and_kept(tmp_path, monkeypatch):
-    """TD-1450, TD-1854, design §4.4 *A PR the gate sweep opens is the team's at once*: an open PR on any
-    lift head `lift_of` reads carries `lift` and `lift_since`, the first reading that saw it, kept while it
-    stays open — an `until-<date>` head's only from its UTC day; a sweep head carries `sweep` (its kind) and
-    `sweep_since`; a decision's head and any other branch carry neither, and are read by the filing rule."""
+def test_a_sweep_branch_is_stamped_at_its_first_reading_and_a_single_lifts_old_head_is_not(tmp_path, monkeypatch):
+    """TD-1854, TD-3633, design §4.4 *A PR the gate sweep opens is the team's at once*: a sweep head carries `sweep`
+    (its kind) and `sweep_since`, kept while it stays open; a single lift's old `lift/` head carries neither and is
+    read by the filing rule, as any other branch is."""
     t0 = datetime(2026, 11, 15, 12, tzinfo=UTC)
-    names = {5: "lift/TD-1450/live", 6: "lift/TD-1450/live-2", 7: "lift/TD-9/live-td31", 8: "lift/TD-9/livefoo",
-             9: "lift/TD-9/until", 10: "b10", 11: "lift/TD-9/until-2026-11-15", 12: "lift/TD-9/until-2026-11-16",
-             13: "lift/TD-9/decision-paul", 14: "sweep/2026-11-15",
-             15: "notices/shiftlead-ledgerboard-sweep-2026-11-15",
-             16: "sweep/cleanup", 17: "notices/x"}  # fmt: skip
+    names = {5: "lift/TD-1450/live", 9: "lift/TD-9/until", 10: "b10", 14: "sweep/2026-11-15",
+             15: "notices/shiftlead-ledgerboard-sweep-2026-11-15", 16: "sweep/cleanup", 17: "notices/x"}  # fmt: skip
     prs = [_pr(n, "open", t0, headRefName=b, headRefOid=f"h{n}") for n, b in names.items()]
     _fake_gh(monkeypatch, prs, [])
     monkeypatch.setattr(reports, "pr_files", lambda d, n, t: ["docs/ledger/TD-9.md"])
     first = reports.pr_reading(tmp_path, t0, filing=["docs/ledger"])
     by = {p["number"]: p for p in first["open"]}
-    assert all((by[n]["lift"], by[n]["lift_since"]) == (True, t0.isoformat()) for n in (5, 6, 7, 8, 9, 11))
-    assert by[12]["lift"] is True and "lift_since" not in by[12]  # before its day: no order yet
-    assert all("lift" not in by[n] and "lift_since" not in by[n] for n in (10, 13, 14, 15, 16, 17))
+    assert all("lift" not in by[n] and "lift_since" not in by[n] for n in names)
     assert (by[14]["sweep"], by[15]["sweep"]) == ("sweep", "notices") and by[14]["sweep_since"] == t0.isoformat()
-    assert all("sweep" not in by[n] for n in (10, 13, 16, 17))
+    assert all("sweep" not in by[n] for n in (5, 9, 10, 16, 17))
     # the filing rule reads every head but the gate sweep's (one predicate, TD-1854)
-    assert all("filing" not in by[n] for n in (5, 9, 11, 12, 14, 15))
-    assert all("filing" in by[n] for n in (10, 13, 16, 17))
-    later = t0 + timedelta(days=1)
-    second = reports.pr_reading(tmp_path, later, old=first)
-    got = {p["number"]: p.get("lift_since") for p in second["open"]}
-    assert got[5] == t0.isoformat() and got[12] == later.isoformat()
+    assert all("filing" not in by[n] for n in (14, 15))
+    assert all("filing" in by[n] for n in (5, 9, 10, 16, 17))
+    second = reports.pr_reading(tmp_path, t0 + timedelta(days=1), old=first)
     assert {p["number"]: p.get("sweep_since") for p in second["open"]}[15] == t0.isoformat()
 
 
 @pytest.mark.unit
-def test_lift_of_and_sweep_of_read_each_head_the_gate_sweep_writes():
-    """TD-1854, design §4.4: `lift_of` reads `(TD-n, gate, live)` — a dated `until` the gate `until <date>`, a
-    dateless one `until`, any other name an event (`until-<not a date>` among them), live only for the reserved
-    names; a decision's head none. `sweep_of` reads the two sweep heads whole, with a calendar date."""
-    assert reports.lift_of("lift/TD-1450/live-td31") == ("TD-1450", "event (live-td31)", True)
-    assert reports.lift_of("lift/TD-1/live") == ("TD-1", "event (live)", True)
-    assert reports.lift_of("lift/TD-1/live-2") == ("TD-1", "event (live-2)", True)
-    assert reports.lift_of("lift/TD-1/livefoo") == ("TD-1", "event (livefoo)", False)
-    assert reports.lift_of("lift/TD-1/until-2026-11-20") == ("TD-1", "until 2026-11-20", False)
-    assert reports.lift_of("lift/TD-1/until") == ("TD-1", "until", False)
-    assert reports.lift_of("lift/TD-1/until-foo") == ("TD-1", "event (until-foo)", False)
-    assert reports.lift_of("lift/TD-1/until-2026-13-45") == ("TD-1", "event (until-2026-13-45)", False)
-    for none in ("lift/TD-1450/decision-paul", None, "lift/TD-1/Live", "lift/TD-1/a_b", "x/lift/TD-1/live"):
-        assert reports.lift_of(none) is None, none
-    assert reports.lift_day("lift/TD-1/until-2026-11-20") == "2026-11-20"
-    assert reports.lift_day("lift/TD-1/until") is None
+def test_sweep_of_reads_each_head_the_gate_sweep_writes():
+    """TD-1854, design §4.4: `sweep_of` reads the sweep heads whole, with a calendar date."""
     assert reports.sweep_of("sweep/2026-11-15") == "sweep"
     assert reports.sweep_of("notices/shiftlead-ledgerboard-sweep-2026-11-15") == "notices"
     for none in ("sweep/cleanup", "sweep/2026-02-30", "notices/x", "notices/shiftlead-paul-person", None):
         assert reports.sweep_of(none) is None, none
-    assert reports.gate_head("sweep/2026-11-15") and reports.gate_head("lift/TD-1/until")
-    assert not reports.gate_head("lift/TD-1/decision-paul") and not reports.gate_head("sweep/foo")
+    assert reports.gate_head("sweep/2026-11-15")
+    assert not reports.gate_head("lift/TD-1/until") and not reports.gate_head("sweep/foo")
 
 
 def test_a_live_check_with_an_open_part_is_on_no_list_and_a_waiting_one_is_blocked():

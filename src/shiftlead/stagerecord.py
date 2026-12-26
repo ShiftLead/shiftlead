@@ -65,7 +65,8 @@ OTHER_ANSWER = f"{OTHER} — a session takes your words back to the stage that a
 _ID = re.compile(entryid.ID)
 CLOSED = "closed"
 _COPY = re.compile(rf"{CLOSED}/(?P<id>{entryid.ID})@(?P<day>\d{{4}}-\d\d-\d\d)(?:-(?P<n>[2-9]|[1-9]\d+))?\.json")
-JOB_KEY = re.compile(r"board-[0-9a-f]{8}|pr-[1-9]\d{0,6}")  # a built-in seat's job (§4.9d *How each one runs*)
+# a built-in seat's job (§4.9d *How each one runs*)
+JOB_KEY = re.compile(rf"board-[0-9a-f]{{8}}|answer-{entryid.ID}|pr-[1-9]\d{{0,6}}")
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -200,6 +201,7 @@ def new_record(
         "history": [],
         "intent": None,
         "closed_at": None,
+        "sent_back": 0,  # the entry's `sent back to design` lines when this record was written (§4.4b)
         "spent_before": {},
         "flow_hash": None,
     }
@@ -770,11 +772,23 @@ class StageStore:
     @staticmethod
     def _job_path(key: str) -> str:
         if not JOB_KEY.fullmatch(key):
-            raise ValueError(f"a job's key is board-<item id> or pr-<number>, not {key!r}")
+            raise ValueError(f"a job's key is board-<item id>, answer-TD-<n> or pr-<number>, not {key!r}")
         return f"jobs/{key}.json"
 
     def job(self, key: str) -> dict[str, Any] | None:
-        return self._json(self.tip(), self._job_path(key))
+        """The job's record by its key, an answer job's else by its entry's number written another way, as `entry`
+        reads one (`answer-TD-042` for the record filed `answer-TD-42`): its session's reference is the normalized
+        one. The record's `id` is the ledger's; a caller that found it so goes on with it."""
+        tip = self.tip()
+        got = self._json(tip, self._job_path(key))
+        tid = key.removeprefix("answer-")
+        if got is None and tid != key:
+            n = entryid.number(tid)
+            kept = (p for p in self._list(tip, "jobs") if (s := Path(p).stem).startswith("answer-") and
+                    JOB_KEY.fullmatch(s) and entryid.number(s.removeprefix("answer-")) == n)  # fmt: skip
+            same = list(kept)
+            got = self._json(tip, same[0]) if len(same) == 1 else None
+        return got
 
     def jobs(self) -> dict[str, dict[str, Any]]:
         """Every job record on the branch, read back whole, by key."""

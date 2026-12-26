@@ -26,6 +26,8 @@ from sessionorc import (
     hosts,
     ledgerboard,
     mail,
+    paths,
+    person_words,
     seat_send,
     unanswered,
     workorders,
@@ -409,6 +411,7 @@ class MailMixin:
         builds: Any = None,
         shows: str | None = None,
         again: Any = None,
+        remember: Any = None,
     ) -> dict[str, Any]:
         """`ao msg <to>… "…" [--kind] [--about] [--reply-to]` (design §4.10): put an attributed
         entry in each addressee's inbox. Nothing is typed anywhere. Gated by §4.10's graph, never
@@ -439,7 +442,10 @@ class MailMixin:
         other; a reply that lifts with none (`ao msg`'s) lifts the set as read at the answer.
 
         `about` is one ref, or a list of them on the director seat's sends alone, and `shows` a director note's kind
-        (§4.9b *The director works for the person*, TD-1934): `_director_checks` reads each ref live at the send."""
+        (§4.9b *The director works for the person*, TD-1934): `_director_checks` reads each ref live at the send.
+
+        `remember` is the person's **Remember this** tick (§4.9b *Remember this*, TD-663): on their reply to a question
+        the director passed, or an Overrule of a director's sourced answer, and refused on any other send."""
         if lift_first is not None:
             # §4.4 *The outcome's lift and reply* (TD-1879): the home's own input, which `ledger_lift_reply` alone
             # passes — named here so the dispatcher's skew rule never drops it into a plain reply
@@ -499,6 +505,7 @@ class MailMixin:
                 director=extra or None,
                 fp=fp,
                 fold=fold,
+                remember=bool(remember),
             )
         except RpcError as e:
             if extra and str(e).startswith(mail.PERSON_FULL_LEAD):
@@ -800,6 +807,65 @@ class MailMixin:
             "read_when": read_when,
             "repeat": True,
         }
+
+    @staticmethod
+    def _may_remember(
+        sender: str, kind: str, replied: MailEntry | None, overrule: str, records: dict[str, Session]
+    ) -> None:
+        """**Remember this** (design §4.9b *Remember this*, TD-663) rides on the person's reply alone, to a question
+        whose `passes` name the director — a pass to it, or its own pass on to the person — or on an Overrule of a
+        director's sourced answer; refused on any other send, naming why."""
+        if sender != PERSON or kind != "reply" or replied is None:
+            raise RpcError("Remember this is on the person's reply alone (design §4.9b *Remember this*)")
+
+        def director(addr: str) -> bool:
+            r = records.get(addr)
+            return r is not None and (r.seat or {}).get("trigger") == "prompt" and not r.builtin
+
+        named = [str(p.get("to") or "") for p in replied.passes] + [str(p.get("by") or "") for p in replied.passes]
+        if any(director(a) for a in named if a and a != PERSON) or (overrule and director(overrule)):
+            return
+        raise RpcError(
+            "Remember this is on a reply to a question the director passed, or an Overrule of its answer "
+            "(design §4.9b *Remember this*)"
+        )
+
+    @staticmethod
+    def _remembered(replied: MailEntry, overrule: str, records: dict[str, Session]) -> dict[str, str]:
+        """What a remembered answer answers (§4.9b *Remember this*, review of #5163): the question's words and its
+        asking repo, and on an Overrule the director's answer it overruled (the *answered for you* FYI's text) and that
+        answer's source — carried on the reply, since the question's own copies age out long before the groom pass
+        reads it. Empty values are left out."""
+        got: dict[str, Any]
+        if overrule and replied.answered:
+            asker = str(replied.answered.get("asker") or "")
+            asked = records.get(asker)
+            words = replied.answered.get("question")
+            question = next(
+                (
+                    e
+                    for e in reversed(asked.outbox if asked is not None else [])
+                    if e.root == replied.root and (e.id == replied.root or e.text == words)
+                ),
+                None,
+            )
+            got = {
+                "question": words,
+                "repo": (question.repo if question is not None else None) or replied.repo,
+                "about": replied.about,
+                "asked_by": asker,
+                "overruled": replied.text,
+                "source": replied.answered.get("source"),
+            }
+        else:
+            got = {
+                "question": replied.text,
+                "repo": replied.repo,
+                "about": replied.about,
+                "asked_by": replied.from_,
+                "restated": (replied.recommend or {}).get("question"),
+            }
+        return {k: str(v) for k, v in got.items() if v}
 
     def _no_pr_to_a_fact_check_seat(self, kind: str, pr: Any, to: Any) -> None:
         """An `ask` carrying `pr` to a fact-check seat is refused at send, whoever sends it, the person
@@ -1842,6 +1908,7 @@ class MailMixin:
         director: dict[str, Any] | None = None,
         fp: str | None = None,
         fold: bool = False,
+        remember: bool = False,
         _dry: bool = False,
         _lifting: dict[str, str] | None = None,
     ) -> dict[str, Any]:
@@ -2022,6 +2089,13 @@ class MailMixin:
                     raise RpcError("that is not one of the suggested answers, word for word (design §4.10)")
                 if _lifting is not None or _dry or lift_first is not None:  # never the orphan road from a lift
                     raise RpcError(f"{reply_to}'s asker is gone (design §4.10)")
+                if remember:
+                    # its answer goes to the board and the reference's holders, never the director: said, not dropped
+                    # (§4.9b *Remember this*, review of #5163)
+                    raise RpcError(
+                        f"{reply_to}'s asker is gone, so its answer goes to the board and reaches no director: "
+                        "Remember this is not kept on it — answer without the tick (design §4.9b *Remember this*)"
+                    )
                 return await self._answer_orphan(replied, text, "replied", answer)
             if not named and replied.answered:
                 # A reply to an *answered for you* FYI (§4.9b) — the Overrule path — goes to the
@@ -2040,6 +2114,10 @@ class MailMixin:
             if overrule:
                 same_set = {overrule: None}
             copies = [x for x in same_set if x not in (sender, PERSON, *named)]
+        remembered: dict[str, str] | None = None
+        if remember:
+            self._may_remember(sender, kind, replied, overrule, records)
+            remembered = self._remembered(replied, overrule, records)  # type: ignore[arg-type]
         # -- a reply may *pick* one of the answers the entry it answers carries (§4.10, TD-070) ----
         # **The home checks it**: `answer` must index the `answers` of the entry `reply_to` names
         # and `text` must equal that answer exactly — or be that answer, a blank line, and the
@@ -2395,6 +2473,8 @@ class MailMixin:
             entry.entry = carried
         if lifts:
             entry.lift = lifts
+        entry.remember = bool(remember)  # the person's tick, on every copy (§4.9b *Remember this*, TD-663)
+        entry.remembered = remembered  # and what it answers, so the pass reads it alone (review of #5163)
         if _dry:
             return {}  # every check held; nothing lands (`_lifting_reply`'s first run)
         if lift_first is not None:
@@ -2507,6 +2587,8 @@ class MailMixin:
                 self._mark(settle.id, outcome=new, was=None)
             else:
                 self._mark(settle.id, outcome=new)
+            if settle.handed_entry and state == "done":
+                self._keep_pictures(settle, text)
         if onto is not None and onto.outcome:
             # a question on a handed entry's thread takes its `blocked` outcome up: the entry owes again,
             # the outcome kept as the entry's own `was` for its next outcome to take (TD-1694)
@@ -2974,6 +3056,19 @@ class MailMixin:
                 open=e.id,
             )
 
+    def _repo_moved(self, s: Session | None) -> tuple[bool | None, bool | None]:
+        """(moved, keeps a board) of the repo of the session spoken to (§4.4b *What a session is told follows its
+        repo*): its `repo`, else its `dir`, as this host's disk holds it. (None, None) where the home cannot read
+        it: no session, one of another host, or a checkout that does not read."""
+        root = (s.repo or s.dir) if s is not None and (s.host or self.host) == self.host else None
+        if not root:
+            return None, None
+        moved = ledger_mod.checkout_moved(root)
+        return moved, None if moved is None else workorders.board_path(root)[0] != "absent"
+
+    def _wrapup_for(self, s: Session) -> str:
+        return person_words.wrapup(self._repo_moved(s)[0])
+
     def _check_person_depth(self, sender: str, *, question: bool) -> None:
         """The person inbox's depths (design §4.10 *The numbers*): it fills exactly when the person
         has been away, so the refusal is a redirect to the channel with a `Due:` date.
@@ -2997,9 +3092,10 @@ class MailMixin:
         elif per is not None and sum(1 for e in counted if e.from_ == sender) >= per:
             full = f"{mail.PERSON_FULL_LEAD} {per} {what} from {sender}"
         if full:
+            moved, board = self._repo_moved(self.sessions.get(sender))
             raise RpcError(
-                f"{full}: the person is away — write the line on user_attention.md with a Due: date, "
-                f"the channel that reaches an absent person (design §4.10)"
+                f"{full}: the person is away — {person_words.full_inbox(moved, question=question, board=board)} "
+                "(design §4.10)"
             )
 
     def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:
@@ -3031,6 +3127,33 @@ class MailMixin:
             self.person_store.save(self.person_inbox)
         if fields.get("outcome"):
             self._look_back(msg_id, fields["outcome"])
+
+    def _keep_pictures(self, handed: MailEntry, text: str) -> None:
+        """The entries a hand-off's outcome names, written into its draft folder's claim, so the sweep keeps the
+        pictures while one is open (design §4.9f *Pictures outlive their note*, TD-3638). A write that fails is
+        logged, never the caller's: the outcome stands."""
+        repo = str((handed.entry or {}).get("repo") or "")
+        ids: list[str] = []
+        others: list[str] = []
+        for m in entryid.REF_RE.finditer(text):
+            # the repo's name alone or as the forge writes it, `<owner>/<name>`
+            named = (m["repo"] or "").lstrip("([{`'\"*").rsplit("/", 1)[-1]
+            if not named or named.casefold() == repo.casefold():
+                ids.append(m["id"].upper())
+            else:
+                others.append(m[0])
+        if handed.draft and repo and others:
+            log.info("%s: %s name another repo than %s, so keep no pictures", handed.id, ", ".join(others), repo)
+        if not (handed.draft and repo and ids):
+            return
+        folder = paths.attachments_dir() / handed.draft
+        if not folder.is_dir():
+            log.warning("%s: its pictures' folder %s is gone, so no entry keeps it", handed.id, handed.draft)
+            return
+        try:
+            agent_common.claim_entries(folder, repo, ids, datetime.now(UTC))
+        except OSError as e:
+            log.warning("%s: could not keep the pictures for %s: %s", handed.id, ", ".join(ids), e)
 
     def _look_back(self, handed: str, outcome: dict[str, Any]) -> None:
         """**The seat's outcome ends the wait** (design §4.10 *A look*, §4.5a **Send to reviewer**,
@@ -3473,6 +3596,15 @@ class MailMixin:
                         boards[e.id] = name if root else ""
                     if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
                         live.add(e.id)
+                # the repo whose claims an orphaned question's answer reaches, as the press reads it (TD-4130): only
+                # where the stamp's path alone would name another
+                names = queue_mod.repo_roots(self._repos)
+                claims: dict[str, str] = {}
+                for e in held:
+                    if isinstance(e.orphaned, dict) and e.open:
+                        repo = boards.get(e.id) or mail.claim_repo(e.orphaned, names)
+                        if repo != mail.claim_repo(e.orphaned):
+                            claims[e.id] = repo
                 review = settings_mod.director(settings_mod.load())["review"]
                 box = {
                     "id": PERSON,
@@ -3503,9 +3635,10 @@ class MailMixin:
                                         **(e.orphaned or {}),
                                         **({"board": boards[e.id]} if e.id in boards else {}),
                                         **({"live_check": True} if e.id in live else {}),
+                                        **({"claim_repo": claims[e.id]} if e.id in claims else {}),
                                     }
                                 }
-                                if e.id in boards or e.id in live
+                                if e.id in boards or e.id in live or e.id in claims
                                 else {}
                             ),
                         }

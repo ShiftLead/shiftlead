@@ -130,6 +130,7 @@ def test_the_built_in_design_wise_batches_each_audit_by_cause_at_most_five():
         ("Docs audit", 5),
         ("Tests audit", 5),
         ("Code audit", 5),
+        ("Waste audit", None),  # it files one list, never a batch
     ]
     assert flow3.check(wise()).usable
 

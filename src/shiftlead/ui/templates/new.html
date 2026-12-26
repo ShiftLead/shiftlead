@@ -18,6 +18,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
   {% if prefill.why and prefill.press == 'start' %}<div class="warn" id="resumewhy">⚠ Start session could not be one press: {{ prefill.why }} — the form is filled in as it would have started; change what needs changing and Start.</div>
   {%- elif prefill.why %}<div class="warn" id="resumewhy">⚠ Resume could not be one press: {{ prefill.why }} — the form is filled in from that session; change what needs changing and Start.</div>{% endif %}
   <form method="post" action="/new" class="col gap"{% if prefill.prefilled %} data-prefilled="1"{% endif %}>
+    {%- if intake_part %}<input type="hidden" name="intake_part" value="{{ intake_part }}"><input type="hidden" name="draft" value="{{ intake_draft }}">{% endif %}
     {#- design §4.5a New session **the form** (TD-277; TD-284 slice 1): asked in the order a
         person starts a session — who (Name, Host, Role, Profile), where (Team, Project, the
         directory, Where), the job (Lane, At, Until, the opening prompt), who may act on it

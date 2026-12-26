@@ -57,6 +57,7 @@ from sessionorc import (
     naming,
     ownscope,
     paths,
+    prefs_groom,
     readcount,
     reports,
     roomwait,
@@ -266,6 +267,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     cache_restarts,  # noqa: F401
     cap_window,  # noqa: F401
     claim_draft,  # noqa: F401
+    claim_entries,  # noqa: F401
     closer_of,
     draft_folder,  # noqa: F401
     ended_unheld,
@@ -295,6 +297,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     stat_dir,  # noqa: F401
     subagents_live,  # noqa: F401
     tick_ready,  # noqa: F401
+    write_draft_claim,  # noqa: F401
     write_model_file,  # noqa: F401
 )
 from sessionorc.agent_director import DirectorMixin
@@ -305,11 +308,13 @@ from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
 from sessionorc.agent_inbox import InboxMixin
 from sessionorc.agent_intake import IntakeMixin
+from sessionorc.agent_lifts import LiftsMixin
 from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
 from sessionorc.agent_nodetools import NodeToolsMixin
 from sessionorc.agent_notify import NotifyMixin
+from sessionorc.agent_numbers import NumbersMixin
 from sessionorc.agent_panes import PaneEndMixin, pane_ends
 from sessionorc.agent_promote import PromoteMixin
 from sessionorc.agent_rank import RankMixin
@@ -699,6 +704,8 @@ class HostAgent(
     SorterMixin,
     PromoteMixin,
     SyncMixin,
+    LiftsMixin,
+    NumbersMixin,
     SpendMixin,
     ShapeMixin,
     ScaleMixin,
@@ -885,6 +892,8 @@ class HostAgent(
         # (§4.4 *Work already begun is counted apart*): in memory, each pass's reading whole, a repo with none yet
         # keeping the marks its stored reading carries
         self._taken: dict[str, dict[str, dict[str, Any]]] = {}
+        # by repo name: the entries whose stage's start was refused its claim, `{<id>: why}` (§4.9c act 5, TD-4130)
+        self._claims_refused: dict[str, dict[str, str]] = {}
         # The container supervisor (§4.4a "The home supervises it", step 3c.3): per container node,
         # what the tick is doing about a down link — `{doing, since, attempts, next}` — and the one
         # action in flight. `container_runner` is the seam the suite replaces.
@@ -1940,6 +1949,8 @@ class HostAgent(
             out["waiting"] = work.waiting_of(self.person_inbox)
             out["notify"] = self._notify_view()
             out["push"] = self._push_view()  # the Push card's devices and key (§4.10, TD-1302); absent on a node
+            # the director's groom pass: the proposal standing, the last conclusion, the remembered (§4.9b, TD-663)
+            out["prefs"] = self.prefs_view()
             out["ci_spells"] = self._ci_spells_view()  # the *CI not starting* rows' spells (§4.4, TD-687)
             # the *temporary space low* rows' spells (§4.6 *Told before the pool is full*, TD-2083)
             out["disk_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("disk_low") or {}).items())}
@@ -3534,11 +3545,17 @@ class HostAgent(
         # **Additive** (TD-2686): two carries can reach one receiver (a resume's loop over two ended records, then its
         # same-id `replaced`), and the heal carries again into a receiver that holds the first carry's copy, so
         # nothing the receiver holds is written over or doubled
+        # a remembered answer outlives a fill as it outlives the sweep (§4.9b *Remember this*, TD-663): the director's
+        # seat is read on either record, since a fill's new record may not carry it yet
+        before = prefs_groom.read_before()
+        seat = old if (old.seat or {}).get("trigger") == "prompt" else new
         held_in = {e.id for e in new.inbox}
         held_out = {e.id for e in new.outbox}
         mine = director_work.director_seat(old)  # the director's answers and asks, kept for a --for (TD-1938)
         moved_in = [
-            self._copy(e) for e in old.inbox if e.id not in held_in and self._keep(e, now, inbox=True, director=mine)
+            self._copy(e)
+            for e in old.inbox
+            if e.id not in held_in and self._keep_in(seat, e, now, before, director=mine)
         ]
         held = frozenset(e.id for e in self.person_inbox)
         moved_out = [
@@ -4768,6 +4785,8 @@ class HostAgent(
         submitted, and `manager` the home's reading of the team's manager, handed to a node (`_wind_down_after`,
         §4.9a *A wind-down closes its members*, TD-1898)."""
         s = self._get(id)
+        if wrapup and text == WRAPUP_PROMPT:
+            text = await asyncio.to_thread(self._wrapup_for, s)  # in the words of its repo (§4.4b)
         if key:
             first = self._keyed_send(s, caller, str(key))
             if first is not None:
@@ -6410,26 +6429,37 @@ class HostAgent(
         return balance_mod.refusal(s.team, mark)
 
     def _lease_holder(self, s: Session, entry: ProgressEntry) -> dict[str, str] | None:
-        """The other live record holding an unexpired declared claim on `entry.ref`, if any. Read and
+        """The other live record holding an unexpired declared claim on `entry.ref` of `s`'s repo, if any. Read and
         acted on in one loop step, so two claims a moment apart get one grant and one refusal."""
-        for o, _claimed, at in self._live_claims(entry.ref):
+        for o, _claimed, at in self._live_claims(entry.ref, self._claim_repo(s)):
             if o.id != s.id:
                 return {"session": o.id, "at": at}
         return None
 
-    def _live_claims(self, ref: str | None = None) -> Iterator[tuple[Session, str, str]]:
-        """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given, as
-        `(record, the reference, the claim's instant)`: the one test a claim is refused by (`_lease_holder`) and an
-        entry is marked *under way* by (§4.4 *Work already begun is counted apart*)."""
+    def _claim_repo(self, s: Session) -> str:
+        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`)."""
+        return mail.claim_repo(s, queue_mod.repo_roots(self._repos))
+
+    def _live_claims(self, ref: str | None = None, repo: str = "") -> Iterator[tuple[Session, str, str]]:
+        """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given and
+        in the repo `repo` where one is, as `(record, the reference less its repo, the claim's instant)`: the one test
+        a claim is refused by (`_lease_holder`) and an entry is marked *under way* by (§4.4 *Work already begun is
+        counted apart*)."""
         now = datetime.now(UTC)
+        want = mail.claim_key(ref, repo) if ref is not None else None
         for o in self._graph().values():
             if is_ended(o):
                 continue
+            theirs = self._claim_repo(o)
             for e in o.progress:
-                if (ref is None or e.ref == ref) and e.status == "claimed" and e.source == "declared":
-                    with contextlib.suppress(ValueError):
-                        if now - _parse(e.at) < LEASE_TTL:
-                            yield o, e.ref, e.at
+                if e.status != "claimed" or e.source != "declared":
+                    continue
+                key = mail.claim_key(e.ref, theirs)
+                if not mail.same_claim(want or (repo.casefold(), key[1]), e.ref, theirs):
+                    continue
+                with contextlib.suppress(ValueError):
+                    if now - _parse(e.at) < LEASE_TTL:
+                        yield o, key[1], e.at
 
     async def _ending(self, s: Session, status: str, why: str | None, source: str, caller: Any) -> dict[str, Any]:
         """The two ways a run ends by the session's own word (design §4.9a): **`none`** — I

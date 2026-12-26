@@ -82,7 +82,7 @@ def _own_words(c: Mapping[str, Any]) -> list[tuple[str, str, str]]:
     block = ticket.block(c)
     css, lines = block["css"], block["lines"]
     wait = c.get("wait") or {}
-    if css == "waiting" and str(wait.get("phrase") or "").startswith("waits until "):
+    if css == "waiting" and ticket.WAIT_DATED.match(str(wait.get("phrase") or "")):
         out.append((str(block["word"]), str(block["word"]), ""))
     for ln in lines:
         text = str(ln.get("text") or "")
@@ -113,10 +113,12 @@ def _own_words(c: Mapping[str, Any]) -> list[tuple[str, str, str]]:
 def _wait_names(phrase: str) -> str:
     """What a wait's words name: a date, an event's words, ids, a `#n`, a person's name. Its own wording is not."""
     p = phrase.strip()
-    if p in ("waits until then", "settling", "waits on an event") or p == "blocked: no lane takes it":
+    if p in ("waits until then", "asks you again then", "settling", "waits on an event"):
         return ""
-    if m := re.match(r"waits until (.+)$", p):
-        return m.group(1)
+    if p == "blocked: no lane takes it":
+        return ""
+    if m := re.match(rf"{ticket.WAIT_DATED.pattern}(.+)$", p):
+        return m.group(2)
     if m := re.match(r"waits on (.+?)(?: \(not live (#\d+)\))?$", p):
         return f"{m.group(1)} {m.group(2) or ''}"
     if p.startswith("blocked: "):

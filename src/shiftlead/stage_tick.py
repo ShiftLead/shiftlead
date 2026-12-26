@@ -505,6 +505,9 @@ def run(
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
         got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs))
     got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local))
+    fresh = now or datetime.now(UTC)
+    refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
+    got = dataclasses.replace(got, start_refused=refused)
     if pr_orders is None:
         return got
     started = [t for t in teams if served and stage_start.team_started(host_teams, t)]
@@ -1033,6 +1036,7 @@ def _audits(
         measured: Mapping[str, Any] | None = None,
         started_at: str | None = None,
         size: Mapping[str, Any] | None = None,
+        listed: Mapping[str, Any] | None = None,
     ) -> str | None:
         got_org = org()
         teamdef = got_org.teams.get(team) if got_org is not None else None
@@ -1055,6 +1059,7 @@ def _audits(
             measured=measured,
             started_at=started_at,
             size=size,
+            listed=listed,
             place=place,
             flow_dir=flow_dir,
         )
@@ -1089,6 +1094,8 @@ def _audits(
         other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
         close_fix=stage_audit_pass.close_fix(root),
         size=code_size.reader(root),
+        born=stage_audit_pass.born(root, ref),
+        entry_open=stage_audit_pass.entry_open(root, ref, ledger.ledger_path(root)),
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form

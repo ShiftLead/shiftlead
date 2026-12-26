@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from _v3board import item, ref_of, write_board
+from conftest import old_brief
 
 from sessionorc import board, ledgerboard, workorders
 from shiftlead import repoconfig
@@ -384,6 +385,6 @@ def test_the_briefs_close_anothers_work_with_carried_to():
     work name the option, so no session types *see TD-n* again."""
     top = Path(__file__).parents[1]
     for rel in ("src/shiftlead/briefs/grinder.md",):  # a design stage closes no line (TD-2521)
-        text = (top / rel).read_text(encoding="utf-8")
+        text = old_brief(top / rel)
         assert "ao board edit done" in text and "--carried-to TD-n" in text, rel
         assert '--why "see TD-n"' not in text and '--why "carried to TD-n"' not in text, rel

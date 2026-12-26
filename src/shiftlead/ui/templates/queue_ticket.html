@@ -101,7 +101,7 @@
             (`AO.fillMenu`), as a header card's are; a lift draws them whole beside it #}
         {%- set keys = [] %}
         {%- if not t.lift_here or t.archived %}{% for name in names %}{% if name in ('Back to design…', 'Done…', 'Open') %}{% set _ = keys.append({'Back to design…': 'design', 'Done…': 'done', 'Open': 'open'}[name]) %}{% endif %}{% endfor %}{% endif %}
-        {%- if names or drawn %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own='{{ own | list | tojson }}'{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
+        {%- if names or drawn %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own='{{ own | list | tojson }}'{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if t.moved %} data-moved="1"{% endif %}{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
           {%- if single %}{{ proxies(drawn[0][2]) }}{% endif %}
           {%- if up and not page %}<button type="button" role="menuitem" class="qmove" data-move="top">Move to top</button><button type="button" role="menuitem" class="qmove" data-move="up">Move up</button><button type="button" role="menuitem" class="qmove" data-move="down">Move down</button>{% endif %}
           {%- if live and t.lift_here %}<button role="menuitem" type="button" data-act="ledger" data-id="person" data-repo="{{ t.repo }}" data-ref="{{ t.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ go_attrs(t.id, t.go_builds) }}>{{ go_now(t.id, t.go_builds).label }}</button>
@@ -109,7 +109,7 @@
         </div></details>{% endif %}
       </span>
       <span class="qbreak"></span>
-      {% set rp, hash, tid = (lead.show or '').rpartition('#') %}<span class="qid mono">{{ rp }}{% if hash %}<wbr><span class="qtid">#{{ tid }}</span>{% else %}{{ tid }}{% endif %}</span><span class="qheldw" aria-hidden="true"{{ help_attr('card-held') }}>held</span><span class="qpword p-{{ v.pcls }}">{{ v.priority }}</span>
+      {% set rp, hash, tid = (lead.show or '').rpartition('#') %}<span class="qid mono">{{ rp }}{% if hash %}<wbr><span class="qtid">#{{ tid }}</span>{% else %}{{ tid }}{% endif %}</span><span class="qheldw" aria-hidden="true"{{ help_attr('card-held') }}>held</span><span class="qpword p-{{ v.pcls }}">{{ v.priority }}{% if v.design_first %} <span class="qdfirst">· design first</span>{% endif %}</span>
       {#- each wrapper is always there, empty or not, so a patch has its place for what it says (app.js `HEAD_PARTS`) #}
       <span class="qsaid">{% if v.why %}<b class="qwhy1">{{ v.why }}</b>{% endif %}
       {%- if up and c.status in ('blocked', 'waiting') %}<span class="qsword meta">{{ c.status }}</span>{% endif %}</span>
@@ -153,7 +153,7 @@
 {%- set href = card_path(c.id) %}{% set ti = ticket_item(x.m.html, 'do', href) %}
 <div class="qcard qstep edge-{{ c.edge or 'ended' }} g-kept st-{{ (c.status or '') | replace(' ', '-') }} wants{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}" data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if w.director %} data-director{% endif %} data-lead="{{ t.qid }}" data-item="{{ x.m.item }}" data-entries='{{ v.entries | tojson }}'{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
   <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}" data-done tabindex="-1">
-    <a class="qid mono" href="{{ href }}" data-cardhref title="{{ t.title }}">{{ t.show }}</a><span class="qpword p-{{ v.pcls }}">{{ v.priority }}</span>
+    <a class="qid mono" href="{{ href }}" data-cardhref title="{{ t.title }}">{{ t.show }}</a><span class="qpword p-{{ v.pcls }}">{{ v.priority }}{% if v.design_first %} <span class="qdfirst">· design first</span>{% endif %}</span>
   </div>
   <div class="qsec qsec-do" data-sec="do"><section class="qask" data-want="do"><div class="qmail inboxrows">{{ ti.html }}</div></section></div>
 </div>

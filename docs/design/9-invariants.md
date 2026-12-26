@@ -41,7 +41,7 @@
    the tmux server runs outside the user manager's subtree (§4.1), so no stop of the host agent, the
    UI or the person's user manager ends a session.
 9. Nothing keys on a session's role, team or project but what this invariant names: policies key on `unattended`, `supervised` (§6), the
-    schedule and a team's own settings (§5 `teams.<team>`: the stop time, the reserve, `on_work` — the badge says which sessions a person's setting is about, and grants nothing), and so do the person's `permissions:` rules per role (§5, §4.9b *The director seat*: the role badge only selects which rule applies to an unattended member's prompt, the host answers the prompt, and the session is granted nothing — a preset still sets nothing on the record beyond its start defaults), acting RPCs key on grants and `controllers`, displays key on the report channels
+    schedule and a team's own settings (§5 `teams.<team>`: the stop time, `on_work` — the badge says which sessions a person's setting is about, and grants nothing), and so do the person's `permissions:` rules per role (§5, §4.9b *The director seat*: the role badge only selects which rule applies to an unattended member's prompt, the host answers the prompt, and the session is granted nothing — a preset still sets nothing on the record beyond its start defaults), acting RPCs key on grants and `controllers`, displays key on the report channels
    (§4.8). A preset sets defaults at start and is a badge afterwards; `team` and `project` are
    badges from the start (§4.9), and the Sessions page's grouping is derived from `controllers` and
    the badge on each tick, never stored. **One named exception:** the message gate's sideways
@@ -124,7 +124,10 @@
     (§4.9a) is the same kind of word under the same rule: the session's own, never derived, and acted on by its controller or, for a supervised member,
     by the host agent's tick under §6 *Keeping a team running* rule 2, never inferred by the core.
 15. The org's **graph, intent and mail have one writer, the home host agent**; a session's
-    **observed state has one writer, its node** (§4.4a). `controllers`, grants, team,
+    **observed state has one writer, its node** (§4.4a). Where several homes work one repo, each is this for its own
+    org, and a stage record on the repo's branch has one writer too, its team's home (but for the tidy
+    of closed records and a person's take-over; §4.4c, *designed, not built*,
+    TD-2033). `controllers`, grants, team,
     `unattended`, `supervised` and the supervision marks (§6), stop time, reports, inboxes, `sends`,
     tallies, wake budgets and `suspended` (§4.8a) change only at the home, and every gate reads them there; `state`, pane, exit code,
     usage and `wrapup_sent_at` change only on the node that owns the session's tmux

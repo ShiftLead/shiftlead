@@ -17,11 +17,12 @@ from typing import Any
 import pytest
 import test_board
 import test_ledger_lift_press
+import test_prefs_groom
 from slow_home import SlowHome
 from test_ask_lift import _worker
 from test_ledger_lift_reply import _stopped
 
-from sessionorc import agent_ops, board, intake
+from sessionorc import agent_ops, board, intake, prefs_groom
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import ARG_LIMIT
 from shiftlead import stage_job, stage_tick
@@ -149,12 +150,27 @@ async def _intake_approve(agent, tmp_path, monkeypatch, forge, me) -> dict[str, 
     return {"parts": [f"{nid}.1"]}
 
 
+def _layer_file(tmp_path: Path) -> Path:
+    _up, _clone, target = test_prefs_groom._layer(tmp_path)
+    return target
+
+
+async def _prefs_accept(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    target = _layer_file(tmp_path)
+    prefs_groom.propose("- Mine.\n", "1 added", "person", base=prefs_groom.ABSENT)
+    return {"target": str(target)}
+
+
+async def _prefs_interview(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return {"prompt": "interview", "adapter": "claude-code"}
+
+
 # an intake's press waits in its write of the note
 INTAKE = ("intake_add", "intake_act", "intake_approve")
 
 
 # what each session press waits in, held beside the board's writes: a start's tmux pane, a close's kill
-HOLDS = {"create": "_start", "close": "tmux.kill_session"}
+HOLDS = {"create": "_start", "close": "tmux.kill_session", "prefs_interview": "_start"}
 # a notice's press waits in its write of the record, which `sessionorc` reaches through the entry point
 NOTICES = ("notice_offer", "notice_dismiss")
 
@@ -162,6 +178,8 @@ NOTICES = ("notice_offer", "notice_dismiss")
 def _held(agent, kind: str) -> tuple[tuple[Any, str], ...]:
     if kind in INTAKE:
         return ((intake, "write_note"),)
+    if kind == "prefs_accept":  # the layer clone's fetch and commit
+        return ((prefs_groom, "commit_to_layer"),)
     if kind in NOTICES:
         return ((stage_tick, "notice_press"),)
     if kind not in HOLDS:
@@ -184,6 +202,8 @@ CASES: dict[str, Case] = {
     "intake_add": _intake_add,
     "intake_act": _intake_act,
     "intake_approve": _intake_approve,
+    "prefs_accept": _prefs_accept,
+    "prefs_interview": _prefs_interview,
 }
 
 
