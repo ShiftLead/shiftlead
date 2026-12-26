@@ -2,17 +2,17 @@
  "id": "TD-3622",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3622",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3622",
  "pr": 7102,
- "entered_at": "2026-12-26T20:25:50Z",
+ "entered_at": "2026-12-26T20:30:30Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "5b2fbb7b0e231e3c67335d0eacf0b3e97fa32803",
+   "head": "6d821dfd5ddac32e17a21c1dacafb68b73f8986b",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:25:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6d821dfd5. The delegated answer itself holds: one landed write, the act record, each refusal and the old repo's road; the PR's own new tests, test_person_words and test_director_decide pass here, and the precheck is green on the head. One thing to fix. 1. build-changing: a recommend is taken on another person's question. `director_work.question_open` (src/sessionorc/director_work.py) tests id, kind and state, never the record's `person`. Design 4.4b and the entry's Fix say it is taken where the entry's `decision` is the person's to answer, and the refusal text says \"open question of yours\". Reproduced: with `People: paul, kim` and `decision (kim)` in state `now`, `question_open` answers True, while `ledger_for_you` draws no row, so the note is accepted and stands as a loose FYI item about a question that is not the person's. `_director_notes` closes by the same function, so it stays until that other person answers. Fix: also require the record's `person` to be the home's person, as `ledger._mine` does, with a test that the send is refused. 2. minor: `board_moved.delegate_answer` returns `scope: None` where the person answered for is not the gate's holder. It looks the scope up by that person, but the need record carries the holder's name. Reproduced with `Answered by: any`, a grant for paul and `decision (kim)`: the answer lands under docs-wording and the reply says scope None. Take the scope from the entry's decision record. 3. minor: the Org page's `inbox_sections` call (src/shiftlead/ui/app.py:3814) is not given `recommended`, so its first paint counts a recommendation drawn under a ledger row as FYI. With the same note, `tab_counts` gives person_fyi 1 without `recommended` and 0 with it, as the Inbox passes it. The comment above that call says the two numbers cannot drift apart. 4. minor: two design passages are left behind. 4.7's `ao repo --json` text does not say each question's `scope` and `granted` (only 4.4b does), though 4.7 says both for `ao board list --json`. 4.9b's gap passage still says that with no question seat it is one `act` line and `filed` names its `board:<key>`, with no word of the moved repo's step entry. 5. minor: the UI check gives page_widths for /queue and /settings, not the Inbox, whose ledger row changed too; the body says that row was not read in a browser. Measure the Inbox at the same widths with a row no card holds.",
+   "by": "ao-shiftlead-review-td-3622",
+   "to": "build",
+   "head": "6d821dfd5ddac32e17a21c1dacafb68b73f8986b",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3622",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:26:05Z",
+    "ended": "2026-12-26T20:30:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 635001,
+      "cache_write": 147806,
+      "input": 14,
+      "output": 10328,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5161
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 11864,
+      "cache_read": 1292714,
+      "cache_write": 162172,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7933
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:30:30Z"
   }
  ],
  "intent": null,
