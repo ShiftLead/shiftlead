@@ -16,13 +16,58 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix it and read again": {
+   "blocked": true
+  },
+  "Drop the test": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "29d3becdc062-7391882b129db703",
+  "ask": "TD-3964: the reviewer test's design could let a tested model run today's code instead of the old code, so should it be fixed?",
+  "context": "Read at 7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133. One finding blocks. 1. build-changing (design \u00a74.9b \"The answers are out of reach on this machine\" and \"What the model is given\"; TD-4134 Fix 2 and Done when): nothing says how today's code is imported in the fence without replacing the case's code. The bound virtualenv is an editable install whose .pth names <checkout>/src (checked: _editable_impl_shiftlead.pth), and no checkout is in the fence, so `ao` and the host agent need PYTHONPATH pointing at the copy. TD-4134 says to build round `look_home.py --agent`, whose child_env (scripts/look_home.py:351) sets PYTHONPATH=SRC, and nothing under src/ strips it from panes. PYTHONPATH wins over the clone virtualenv's editable install, so the reviewer's `python -c` and, on a case pinned before TD-3377's stop (2026-12-17; pyproject has no pytest `pythonpath`), its test run silently import today's code, later fixes included: a defect can look fixed, and no call names the running code, so the attempt is not marked outside. On later cases the tests stop with TD-3377's refusal, against \"so a model that runs the tests can\". Say that only the sessions' `ao`, hook and host agent see the copy (not through an inherited PYTHONPATH), and have TD-4134's Done when hold that, in the clone inside the fence, python and pytest import the clone's src. 2. minor: TD-4134's Done when refuses an adapter with no `attempt_lost`, but \u00a74.9b refuses only a missing `attempt_home` and `attempt_hosts`, and \u00a74.3 calls `attempt_lost` optional without saying a run is refused without it. 3. minor: the synopsis's \"What it assumes\" leaves out that the tool runs on a sign-in without its renewing part (or on the token from the environment). The design says it is untried, and TD-4134 ends design-needs-changing if neither runs. 4. minor: `--sheet` writes a file, and `--read` files marks under \"the sheet's name\", but no place is named for the sheet or whether it is committed; \"Worth keeping\" names only the set, a table and the run records. Checked and holding: the review counts, send-backs and mean prices from shiftlead/state at b289e2b4c; 2,606 from TD-3515; Opus nine in ten within 12 minutes (11.2); the simulated odds (my rerun: 6/28/63/78/88 against 6/28/67/81/92, with a distribution of my own); build-review's flow; the synopsis's length; precheck green.",
+  "answers": {
+   "Fix it and read again \u2014 A session adds a sentence to the design and a check to the build entry, mends three small points, and the design is read again.": {
+    "blocked": true
+   },
+   "Not yet \u2014 Nobody works on it, the design stays unmerged, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Drop the test \u2014 A session archives the entry and closes its open pull request, so which model reviews builds stays unmeasured; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A design for a test run by hand: models review past changes with known faults, to see which faults each would stop and so which should review builds.",
+   "rounds": [
+    "First read, 26 December: The closed space each model ran in still held earlier attempts' files and history. Since fixed.",
+    "First read, 26 December: The closed space could still reach the live dashboard and its current records. Since fixed.",
+    "First read, 26 December: Rule-reading commands failed inside the closed space, and runs made on different days could not be compared. Since fixed.",
+    "Fact check, 26 December: The cost of a test run on the cheaper model was understated by about 40 percent. Since fixed.",
+    "First read, 26 December: Nothing keeps today's program code from replacing the old code the model is reviewing, so a fault could look already fixed. Open."
+   ],
+   "open": "How the test's own tools run inside the closed space without the model's tests using today's code. Also three minor gaps in the wording.",
+   "links": [
+    "[Pull request #7027](https://github.com/ShiftLead/shiftlead/pull/7027)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133/docs/synopses/TD-3964.md)"
+   ],
+   "full": "Read at 7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133. One finding blocks. 1. build-changing (design \u00a74.9b \"The answers are out of reach on this machine\" and \"What the model is given\"; TD-4134 Fix 2 and Done when): nothing says how today's code is imported in the fence without replacing the case's code. The bound virtualenv is an editable install whose .pth names <checkout>/src (checked: _editable_impl_shiftlead.pth), and no checkout is in the fence, so `ao` and the host agent need PYTHONPATH pointing at the copy. TD-4134 says to build round `look_home.py --agent`, whose child_env (scripts/look_home.py:351) sets PYTHONPATH=SRC, and nothing under src/ strips it from panes. PYTHONPATH wins over the clone virtualenv's editable install, so the reviewer's `python -c` and, on a case pinned before TD-3377's stop (2026-12-17; pyproject has no pytest `pythonpath`), its test run silently import today's code, later fixes included: a defect can look fixed, and no call names the running code, so the attempt is not marked outside. On later cases the tests stop with TD-3377's refusal, against \"so a model that runs the tests can\". Say that only the sessions' `ao`, hook and host agent see the copy (not through an inherited PYTHONPATH), and have TD-4134's Done when hold that, in the clone inside the fence, python and pytest import the clone's src. 2. minor: TD-4134's Done when refuses an adapter with no `attempt_lost`, but \u00a74.9b refuses only a missing `attempt_home` and `attempt_hosts`, and \u00a74.3 calls `attempt_lost` optional without saying a run is refused without it. 3. minor: the synopsis's \"What it assumes\" leaves out that the tool runs on a sign-in without its renewing part (or on the token from the environment). The design says it is untried, and TD-4134 ends design-needs-changing if neither runs. 4. minor: `--sheet` writes a file, and `--read` files marks under \"the sheet's name\", but no place is named for the sheet or whether it is committed; \"Worth keeping\" names only the set, a table and the run records. Checked and holding: the review counts, send-backs and mean prices from shiftlead/state at b289e2b4c; 2,606 from TD-3515; Opus nine in ten within 12 minutes (11.2); the simulated odds (my rerun: 6/28/63/78/88 against 6/28/67/81/92, with a distribution of my own); build-review's flow; the synopsis's length; precheck green.",
+   "recommend": "Fix it and read again",
+   "because": "The fix is small, and without it some results could be silently wrong.",
+   "by": "ao-shiftlead-first-read-td-3964"
+  },
+  "at": "2026-12-26T08:51:26Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -615,45 +660,7 @@
    "at": "2026-12-26T08:51:26Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "TD-3964: the reviewer test's design could let a tested model run today's code instead of the old code, so should it be fixed?",
-  "context": "Read at 7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133. One finding blocks. 1. build-changing (design \u00a74.9b \"The answers are out of reach on this machine\" and \"What the model is given\"; TD-4134 Fix 2 and Done when): nothing says how today's code is imported in the fence without replacing the case's code. The bound virtualenv is an editable install whose .pth names <checkout>/src (checked: _editable_impl_shiftlead.pth), and no checkout is in the fence, so `ao` and the host agent need PYTHONPATH pointing at the copy. TD-4134 says to build round `look_home.py --agent`, whose child_env (scripts/look_home.py:351) sets PYTHONPATH=SRC, and nothing under src/ strips it from panes. PYTHONPATH wins over the clone virtualenv's editable install, so the reviewer's `python -c` and, on a case pinned before TD-3377's stop (2026-12-17; pyproject has no pytest `pythonpath`), its test run silently import today's code, later fixes included: a defect can look fixed, and no call names the running code, so the attempt is not marked outside. On later cases the tests stop with TD-3377's refusal, against \"so a model that runs the tests can\". Say that only the sessions' `ao`, hook and host agent see the copy (not through an inherited PYTHONPATH), and have TD-4134's Done when hold that, in the clone inside the fence, python and pytest import the clone's src. 2. minor: TD-4134's Done when refuses an adapter with no `attempt_lost`, but \u00a74.9b refuses only a missing `attempt_home` and `attempt_hosts`, and \u00a74.3 calls `attempt_lost` optional without saying a run is refused without it. 3. minor: the synopsis's \"What it assumes\" leaves out that the tool runs on a sign-in without its renewing part (or on the token from the environment). The design says it is untried, and TD-4134 ends design-needs-changing if neither runs. 4. minor: `--sheet` writes a file, and `--read` files marks under \"the sheet's name\", but no place is named for the sheet or whether it is committed; \"Worth keeping\" names only the set, a table and the run records. Checked and holding: the review counts, send-backs and mean prices from shiftlead/state at b289e2b4c; 2,606 from TD-3515; Opus nine in ten within 12 minutes (11.2); the simulated odds (my rerun: 6/28/63/78/88 against 6/28/67/81/92, with a distribution of my own); build-review's flow; the synopsis's length; precheck green.",
-  "answers": {
-   "Fix it and read again \u2014 A session adds a sentence to the design and a check to the build entry, mends three small points, and the design is read again.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, the design stays unmerged, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Drop the test \u2014 A session archives the entry and closes its open pull request, so which model reviews builds stays unmeasured; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A design for a test run by hand: models review past changes with known faults, to see which faults each would stop and so which should review builds.",
-   "rounds": [
-    "First read, 26 December: The closed space each model ran in still held earlier attempts' files and history. Since fixed.",
-    "First read, 26 December: The closed space could still reach the live dashboard and its current records. Since fixed.",
-    "First read, 26 December: Rule-reading commands failed inside the closed space, and runs made on different days could not be compared. Since fixed.",
-    "Fact check, 26 December: The cost of a test run on the cheaper model was understated by about 40 percent. Since fixed.",
-    "First read, 26 December: Nothing keeps today's program code from replacing the old code the model is reviewing, so a fault could look already fixed. Open."
-   ],
-   "open": "How the test's own tools run inside the closed space without the model's tests using today's code. Also three minor gaps in the wording.",
-   "links": [
-    "[Pull request #7027](https://github.com/ShiftLead/shiftlead/pull/7027)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133/docs/synopses/TD-3964.md)"
-   ],
-   "full": "Read at 7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133. One finding blocks. 1. build-changing (design \u00a74.9b \"The answers are out of reach on this machine\" and \"What the model is given\"; TD-4134 Fix 2 and Done when): nothing says how today's code is imported in the fence without replacing the case's code. The bound virtualenv is an editable install whose .pth names <checkout>/src (checked: _editable_impl_shiftlead.pth), and no checkout is in the fence, so `ao` and the host agent need PYTHONPATH pointing at the copy. TD-4134 says to build round `look_home.py --agent`, whose child_env (scripts/look_home.py:351) sets PYTHONPATH=SRC, and nothing under src/ strips it from panes. PYTHONPATH wins over the clone virtualenv's editable install, so the reviewer's `python -c` and, on a case pinned before TD-3377's stop (2026-12-17; pyproject has no pytest `pythonpath`), its test run silently import today's code, later fixes included: a defect can look fixed, and no call names the running code, so the attempt is not marked outside. On later cases the tests stop with TD-3377's refusal, against \"so a model that runs the tests can\". Say that only the sessions' `ao`, hook and host agent see the copy (not through an inherited PYTHONPATH), and have TD-4134's Done when hold that, in the clone inside the fence, python and pytest import the clone's src. 2. minor: TD-4134's Done when refuses an adapter with no `attempt_lost`, but \u00a74.9b refuses only a missing `attempt_home` and `attempt_hosts`, and \u00a74.3 calls `attempt_lost` optional without saying a run is refused without it. 3. minor: the synopsis's \"What it assumes\" leaves out that the tool runs on a sign-in without its renewing part (or on the token from the environment). The design says it is untried, and TD-4134 ends design-needs-changing if neither runs. 4. minor: `--sheet` writes a file, and `--read` files marks under \"the sheet's name\", but no place is named for the sheet or whether it is committed; \"Worth keeping\" names only the set, a table and the run records. Checked and holding: the review counts, send-backs and mean prices from shiftlead/state at b289e2b4c; 2,606 from TD-3515; Opus nine in ten within 12 minutes (11.2); the simulated odds (my rerun: 6/28/63/78/88 against 6/28/67/81/92, with a distribution of my own); build-review's flow; the synopsis's length; precheck green.",
-   "recommend": "Fix it and read again",
-   "because": "The fix is small, and without it some results could be silently wrong.",
-   "by": "ao-shiftlead-first-read-td-3964"
-  },
-  "at": "2026-12-26T08:51:26Z",
-  "nonce": "29d3becdc062-7391882b129db703",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-3964": {
