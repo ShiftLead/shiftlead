@@ -131,6 +131,10 @@ not mix:
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
   flow's total cap, `max-moves`, bounds the whole trip. — *proposed* 2026-11-21 (design §4.9c).
+- **known fix** — of a fault that blocks a review: its reviewer can say the one way to mend it, and mending it changes
+  nothing the person was told, goes against nothing settled and is not a fault come back. A flow's `known-fixes` lets a
+  review whose every blocking fault has one go on past its **limit** without the person. — *proposed* 2026-12-25 (design
+  §4.9c, TD-3787; *designed, not built*, TD-4117).
 - **stage's question** — what the person reads when a stage's end sends an entry to them: the decision in one
   sentence, two to four choices each with what it leads to, one of them recommended or none, and a short context. The
   session that ends the stage writes it; where none could, the home's fallback says so (design §4.9c, TD-3378). *Not:*
