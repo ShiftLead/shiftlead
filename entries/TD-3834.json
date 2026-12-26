@@ -2,22 +2,29 @@
  "id": "TD-3834",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3834",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3834",
  "pr": 7103,
- "entered_at": "2026-12-26T19:19:20Z",
+ "entered_at": "2026-12-26T19:23:08Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "f17f96e3ed094f97052f1e2698785e0de525997c",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T19:19:20Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7103 at f17f96e3e. 2 findings, both to fix. 1. build-changing: the split \"held where its press records an answer / asks first where it hands the step on\" leaves out a press that does both kinds. A line whose `Doer:` names another repo or team draws the `hand` form whether or not the Doer resolves (ui/inbox.py board_hand_of; inbox_row.html board_session). Where it does not resolve, resolves to the board's own, or the send is refused first, ui/app.py's hand route falls back to the `decide` write-back, so the press records an answer. The page does not hold it and asks first (AO.holdKind leaves out `hand`). The new text in \u00a74.5 screen 12 (*What is held*), \u00a74.4 and the \u00a74.5a row says a press that records an answer by `decide` is held, and names the unheld one as the press that \"hands the step to another repo's or team's seat\". A builder could hold the fallback or not. Say that the `hand` form is what is unheld and asks first, including when it falls back to the decide. The synopsis needs the same correction: \"Where the step names another repo or team, it hands the step straight to that team's tech lead\" is not so in these cases. 2. build-changing (false statement): docs/synopses/TD-3834.md, *What it rules out*: \"Any change on the Inbox and the repo page, where both still ask first.\" A moved repo's step press (`ledger_session` in inbox_row.html) has no `data-confirm`, and app.js adds none for `ledger`, so on the Inbox it asks nothing. Only the board forms ask there. Reword to say each page does what it does today.",
+   "by": "ao-shiftlead-first-read-td-3834",
+   "to": "design",
+   "head": "f17f96e3ed094f97052f1e2698785e0de525997c",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3834",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T19:21:14Z",
+    "ended": "2026-12-26T19:23:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 638285,
+      "cache_write": 97086,
+      "input": 18,
+      "output": 6080,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.513
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T19:23:08Z"
   }
  ],
  "intent": null,
