@@ -3143,9 +3143,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 why = ", ".join(e.get("failing") or []) or ("conflicting" if e.get("conflicting") else "red")
                 said = f" · red since {e.get('red_since') or '?'}: {why}"
                 if e.get("lifts"):  # a pass's lifts PR left open (§4.4, TD-3509)
-                    n_, why_ = len(e["lifts"]), e.get("lifts_why")
-                    gates_ = f"{n_} gate{'' if n_ == 1 else 's'}"
-                    said = f" · lifts since {e.get('lifts_since') or '?'}: lifts {gates_} · {why_}"
+                    said = f" · lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
                 if e.get("lift"):  # a lift PR, at its entry's priority (§4.4, TD-1450, TD-1854)
                     said = f" · lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
                 if e.get("sweep"):  # the gate sweep's board PR or its record PR (§4.4, TD-1854, TD-2225)
@@ -3161,7 +3159,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
             for e in teamrun.person_pr_orders(r):
                 said = f"lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
                 if e.get("lifts"):
-                    said = f"lifts since {e.get('lifts_since') or '?'}: {len(e['lifts'])} gates · {e.get('lifts_why')}"
+                    said = f"lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
                 if e.get("sweep"):
                     word, what = workorders.sweep_words(e)
                     said = f"{word} since {e.get('sweep_since') or '?'}: {what}"

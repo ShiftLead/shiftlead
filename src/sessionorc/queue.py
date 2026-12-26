@@ -265,6 +265,13 @@ def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
     return out
 
 
+def first_by_key(held: Iterable[str], index: Mapping[str, tuple[str, ...]]) -> str:
+    """The `<repo>#TD-n` among `held` whose open card in `card_index` is first by its key, "" where none is on a card:
+    the entry a lifts PR's item and stuck row go by (§4.4 *The sweep's lifts land together*)."""
+    placed = [q for q in held if q in index]
+    return min(placed, key=lambda q: index.get(RANK + index[q][0], ("~", ""))[0]) if placed else ""
+
+
 def pr_refs(name: str, prs: Mapping[str, Any] | None) -> dict[str, str]:
     """`{<repo>#<n>: <repo>#TD-n}`: the entry each of a repo's PRs names (§4.5 screen 6 *Every item that needs the
     person draws on a card*, TD-1468) — an open PR's by its branch, else its title; then a PR of its month

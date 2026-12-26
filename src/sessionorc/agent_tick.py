@@ -1054,17 +1054,33 @@ class TickMixin:
         and what of it the person already has — the entries and pull requests open questions, gates and board items
         name, and those an Inbox row of the person's names (§6 rule 13 *Left to the person*)."""
         at = str(reading.get("root") or root)
-        names = {Path(root).name, str(reading.get("name") or Path(root).name)}
+        name = str(reading.get("name") or Path(root).name)
+        names = {Path(root).name, name}
         entries, numbers = stuck_mod.with_the_person(reading, names)
         return {
             "peers": {a: r for a, r in graph.items() if r.repo == root},
             "names": stuck_mod.pr_entries(reading.get("prs")),
+            "lifts": self._lifts_entries(name, reading),
             "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
             "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
             "prs": numbers
             | {o["pr"] for o in workorders.red_row_orders(reading, at, graph.values())}
             | stuck_mod.ci_listed(self._host_rec.get("ci_spells"), root),
         }
+
+    def _lifts_entries(self, name: str, reading: dict[str, Any]) -> dict[int, list[str]]:
+        """What each open lifts PR of a repo holds up, `<repo>#TD-n`, the one its item is drawn on first (§6 rule 13
+        *its entry*): first by its card's key, else, with none on a card, the body's order."""
+        out: dict[int, list[str]] = {}
+        index: dict[str, tuple[str, ...]] | None = None
+        for row in (reading.get("prs") or {}).get("open") or ():
+            if not (isinstance(row, dict) and row.get("lifts") and isinstance(row.get("number"), int)):
+                continue
+            if held := [queue_mod.qid(name, i) for i in workorders.lifts_held_up(reading, row["lifts"])]:
+                index = queue_mod.card_index(self._queue) if index is None else index
+                first = queue_mod.first_by_key(held, index) or held[0]
+                out[row["number"]] = [first, *(q for q in held if q != first)]
+        return out
 
     def _stuck_pr(
         self,
@@ -1083,7 +1099,9 @@ class TickMixin:
         `asked` set in its `stuck_open` entry, whose `at` the first tick of none moves."""
         n, carried = int(row["number"]), bool(wait.get("by"))
         why = str(wait.get("why") or "")
-        entry = stuck_mod.own_entry(wait.get("entry")) or facts["names"].get(n, "")
+        lifts = [] if wait.get("entry") else facts["lifts"].get(n, [])  # a lifts PR names no entry itself
+        first = lifts[0].rpartition("#")[2] if lifts else ""
+        entry = stuck_mod.own_entry(wait.get("entry") or first) or facts["names"].get(n, "")
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (
@@ -1138,6 +1156,8 @@ class TickMixin:
         if got is None:
             return opened, None, (False, None)
         got |= {"repo": repo, "pr": n}
+        if lifts:
+            got["lifts_held"] = lifts
         if carried and wait.get("entry"):
             got |= {"entry": str(wait["entry"]), "stage": str(wait.get("stage") or "")}
         if queued:

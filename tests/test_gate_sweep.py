@@ -283,6 +283,21 @@ def test_a_lift_the_check_fails_is_left_out_and_asked_about_once_and_lifted_once
     assert not any("Lift of" in line for line in later["applied"])
 
 
+def test_an_event_that_stops_passing_before_the_merge_is_not_in_the_second_writing(repo, tmp_path):
+    """*What stops it*: the home closes a conflicting PR and sweeps again, and that pass reads each check anew."""
+    root, _ = repo
+    _add_entries(root, TD_9=_until(9))
+    _swept(root)
+    assert "- lift: TD-7 event (x-merged)" in _prs(root)["1"]["body"]
+    _set_prs(root, {"1": {**_prs(root)["1"], "state": "closed"}})
+    _git("--git-dir", str(root.parent / "r-origin.git"), "branch", "-D", LIFTS)
+    (tmp_path / "checks.json").write_text(json.dumps({"checks": [{**PASSED, "outcome": "not yet", "evidence": None}]}))
+    _swept(root, now=NOW.replace(hour=9))
+    [second] = [p for p in _prs(root).values() if p["state"] == "open" and p["head"].startswith("lifts/")]
+    assert re.findall(r"^- lift: (\S+)", second["body"], re.M) == ["TD-9"]
+    assert "gate lifted" not in _branch(root, second["head"], "docs/ledger/TD-7.md")
+
+
 def test_a_gate_an_open_pr_of_the_orgs_own_holds_is_left_alone_and_the_others_lifted(repo):
     root, _ = repo
     _add_entries(root, TD_9=_until(9))

@@ -1064,7 +1064,7 @@ def red_pr_rows(
             elif e.get("lifts"):
                 # a pass's lifts PR left open an hour (§4.4, TD-3509): the Queue's one item, on the card of the first
                 # entry it holds up, and no Inbox row; with none, nothing
-                held_up = lifts_held_up(r, e["lifts"])
+                held_up = workorders_mod.lifts_held_up(r, e["lifts"])
                 if not held_up:
                     continue
                 since = str(e.get("lifts_since") or "")
@@ -1117,30 +1117,14 @@ def red_pr_rows(
     return out
 
 
-def lifts_held_up(r: Mapping[str, Any], lifts: Iterable[Mapping[str, Any]]) -> list[str]:
-    """The ids of the entries a lifts PR holds up (§4.4 *The sweep's lifts land together*, TD-3509): those of its
-    body's `- lift:` lines that are open on main and still carry the gate named."""
-    entries = {str(x.get("id")): x for x in (r.get("ledger") or {}).get("entries") or () if isinstance(x, Mapping)}
-    out = []
-    for lift in lifts:
-        gates = (entries.get(str(lift.get("id"))) or {}).get("gates") or {}
-        gate = str(lift.get("gate") or "")
-        dates = {f"until {d}" for d in gates.get("until") or ()}
-        events = {f"event ({x.get('name')})" for x in gates.get("events") or ()}
-        if gate in dates | events:
-            out.append(str(lift["id"]))
-    return list(dict.fromkeys(out))
-
-
 def lifts_homed(sections: Mapping[str, list[dict[str, Any]]]) -> None:
     """A lifts PR's rows after their homing, in place (§4.4 *In a repo no team services… it shows on the Queue,
     once*): one no card holds is dropped before any section or count, so never an Inbox row; a homed one names the
-    other entries it holds up; and a stuck row for that PR is drawn on its card too (§6 rule 13 *its entry*)."""
-    homed: dict[tuple[str, int], dict[str, Any]] = {}
+    other entries it holds up. A stuck row for such a PR carries the same list and is left as homed (§6 rule 13)."""
     for rows in sections.values():
         kept = []
         for e in rows:
-            if (held_up := e.get("lifts_held")) is not None:
+            if e.get("row") == "red_pr" and (held_up := e.get("lifts_held")) is not None:
                 if e.get("home") != "queue":
                     continue
                 if others := [q.partition("#")[2] for q in held_up if q != e.get("on_row")]:
@@ -1152,16 +1136,8 @@ def lifts_homed(sections: Mapping[str, list[dict[str, Any]]]) -> None:
                         "named": [*e["named"], *others],
                         "find": f"{e['find']} {also}",
                     }
-                homed[(str(e.get("repo")), int(e["pr"]))] = e
             kept.append(e)
         rows[:] = kept
-    for rows in sections.values():
-        for i, e in enumerate(rows):
-            w = e.get("work") if e.get("row") == "stuck" and isinstance(e.get("work"), Mapping) else None
-            if not w or not isinstance(w.get("pr"), int):
-                continue
-            if at := homed.get((str(w.get("repo") or ""), w["pr"])):
-                rows[i] = {**e, **{k: at[k] for k in ("home", "on_card", "on_row")}}
 
 
 def fork_pr_rows(
@@ -1882,6 +1858,8 @@ def stuck_rows(
                 **({"waiting_until": until, "until_words": _left(until, at)} if until else {}),
                 "find": " ".join(x for x in (name, "stuck", what, why) if x),
                 **({"board_repo": repo} if board else {}),
+                # the entries a lifts PR holds up, which home its row as they do its item (§6 rule 13 *its entry*)
+                **({"lifts_held": list(v["lifts_held"])} if v.get("lifts_held") else {}),
                 # its words are a line under the actor's own pending row, never a row (`stuck_onto_holders`)
                 **({"under_pending": True} if reason.get("state") == "needs_you" else {}),
             }

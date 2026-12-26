@@ -296,11 +296,14 @@ class LiftsMixin:
             return  # nothing closed, nothing marked: the next pass tries again while the hour lasts
         e = await self._lift_put(root, branch, verdict="rewritten", why="", pr=int(pr["number"]))
         if e is not None:
-            await self._lift_rewritten(root, branch, e, pr)
+            await self._lift_rewritten(root, branch, e, pr, fetched=True)
 
-    async def _lift_rewritten(self, root: str, branch: str, e: dict[str, Any], pr: dict[str, Any] | None) -> None:
+    async def _lift_rewritten(
+        self, root: str, branch: str, e: dict[str, Any], pr: dict[str, Any] | None, *, fetched: bool = False
+    ) -> None:
         """A *rewritten* entry's close, then the sweep that follows it, each tried again on a later pass until made.
-        One no longer among the open PRs was closed, by the home before it stopped or by someone."""
+        One no longer among the open PRs was closed, by the home before it stopped or by someone. The sweep runs on a
+        clone fetched first: `fetched` where this pass just did, else fetched here, and not swept where that fails."""
         if not e.get("closed"):
             if pr is not None:
                 if not self._lift_young(pr):
@@ -313,6 +316,9 @@ class LiftsMixin:
                 log.info("lifts: %s #%s closed to be written again", Path(root).name, pr["number"])
             if await self._lift_put(root, branch, closed=True) is None:
                 return
+        if not fetched and not (await asyncio.to_thread(workorders.fetch_origin, root)).ok:
+            log.warning("lifts: %s: not swept again, origin could not be fetched", root)
+            return
         await self._lift_resweep(root)
 
     async def _lift_resweep(self, root: str) -> None:

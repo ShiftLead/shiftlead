@@ -1930,9 +1930,11 @@ is agent code and needs no grant; a session doing the same work does.
          **Left to the person.** A pull request is not read while the person already has it, on its entry's card or
          on an Inbox row: one need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
-         names none has only its own number (a pass's lifts pull request reads the
-         entry its Queue item is drawn on, §4.4 *The sweep's lifts land together*, so its stuck row is never the Inbox's
-         while it holds an entry up). It is left to the person while any of these holds:
+         names none has only its own number. A pass's lifts pull request (§4.4 *The sweep's lifts land together*) reads,
+         in every served repo and whether or not a Queue item is drawn for it, the entry among those it holds up whose
+         card is first by its key, else, with none on a card, the first its body names; its stuck row is drawn on that
+         card, and is the Inbox's only where no card holds any of them. It is left to the person while any of these
+         holds:
          - the record that carries it waits on the person;
          - an open `ask` or `steer` in the person inbox is about its entry or about the pull request itself,
            filtered by repo and snooze as a line's are (*Never stuck*, below). It is about the entry when its

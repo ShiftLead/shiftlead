@@ -1113,6 +1113,21 @@ def lifts_why(pr: dict[str, Any]) -> str:
     return str(pr.get("lifts_why") or "") or "review and merge it"
 
 
+def lifts_held_up(r: Mapping[str, Any], lifts: Iterable[Mapping[str, Any]]) -> list[str]:
+    """The ids of the entries a lifts PR holds up (§4.4 *The sweep's lifts land together*, TD-3509): those of its
+    body's `- lift:` lines that are open on main and still carry the gate named."""
+    entries = {str(x.get("id")): x for x in (r.get("ledger") or {}).get("entries") or () if isinstance(x, Mapping)}
+    out = []
+    for lift in lifts:
+        gates = (entries.get(str(lift.get("id"))) or {}).get("gates") or {}
+        gate = str(lift.get("gate") or "")
+        dates = {f"until {d}" for d in gates.get("until") or ()}
+        events = {f"event ({x.get('name')})" for x in gates.get("events") or ()}
+        if gate in dates | events:
+            out.append(str(lift["id"]))
+    return list(dict.fromkeys(out))
+
+
 def mark_lifts(prs: list[dict[str, Any]], entries: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The open PRs with, on a lifts PR whose head is still its entry's (`entries`, the reading's `lifts` by branch),
     the home's word on it as `lifts_why`: *the merge check refused it: <rows>*, *the merge check gave no answer:

@@ -33,7 +33,6 @@ from sessionorc.queue import (  # noqa: F401 — the home's
     KEPT,
     LOOSE,
     PERSON,
-    RANK,
     SYNOPSIS_KEY,
     TD_REF,
     _key_sort,
@@ -41,6 +40,7 @@ from sessionorc.queue import (  # noqa: F401 — the home's
     card_entries,
     card_index,
     context_pr,
+    first_by_key,
     first_ref,
     held_refs,
     kept_or_loose,
@@ -172,11 +172,9 @@ def item_home(
 def lifts_home(held_up: Iterable[str], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]) -> dict[str, Any]:
     """Where a lifts PR's item is drawn (§4.4 *In a repo no team services… it shows on the Queue, once*): the card,
     among those of the entries it holds up, first by its key; no mention on any other row. `inbox` where no such
-    entry is on a card, a row the page then drops."""
-    placed = [q for q in held_up if q in index]
-    if not placed:
+    entry is on a card: its item is a row the page then drops, and its stuck row the Inbox's."""
+    if not (first := first_by_key(held_up, index)):
         return inbox
-    first = min(placed, key=lambda q: index.get(RANK + index[q][0], ("~", ""))[0])
     card, row = index[first][:2]
     return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "lifts", "ref": first}}
 
@@ -234,7 +232,8 @@ def _item_home(
     pr`) — with no `repo` it stays in the Inbox; one naming neither stays in the Inbox, and so does every row where
     `index` is empty (a home that serves no Queue).
 
-    A stuck row (§6 rule 13 *What the person sees*, TD-1497) is homed by its work's refs (`work.about`, then
+    A stuck row for a lifts PR (`lifts_held`) is homed as that PR's item is (`lifts_home`). Any other stuck row (§6
+    rule 13 *What the person sees*, TD-1497) is homed by its work's refs (`work.about`, then
     `work.refs`, a bare one `work.repo`'s), on the card of the first an open card holds, `tied.by: stuck`; one whose
     refs no open card holds stays in the Inbox — never a kept or a loose card.
 
@@ -300,6 +299,8 @@ def _item_home(
         refs, by = own_refs(_refs(str(e.get("entry") or "")), e.get("repo")), "about"
         if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
             refs, by = [str(named_by)], "pr"
+    elif kind == "stuck" and (held_up := e.get("lifts_held")) is not None:
+        return lifts_home(held_up, index, inbox)
     elif kind == "stuck":
         # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
         # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the

@@ -379,7 +379,12 @@ async def test_a_fetch_that_fails_closes_nothing_and_is_tried_again(agent, out):
 async def test_a_restart_between_the_mark_and_the_sweep_finishes_it(agent, out):
     _set(agent, None, _entry(verdict="rewritten", closed=True))  # closed, its sweep never run
     await agent._lifts_repo(ROOT)
-    assert _names(out) == ["resweep"]
+    assert _names(out) == ["fetch", "resweep"], "a later pass fetches again before it sweeps"
+    out["calls"].clear()
+    out["fetch"] = False
+    await agent._lifts_repo(ROOT)
+    assert _names(out) == ["fetch"] and _kept(agent)["verdict"] == "rewritten", "a failed fetch sweeps nothing"
+    out["fetch"] = True
     out["calls"].clear()
     _set(agent, _pr(), _entry(verdict="rewritten"))  # marked, the close never made
     await agent._lifts_repo(ROOT)

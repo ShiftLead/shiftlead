@@ -153,15 +153,6 @@ def test_with_no_card_it_is_drawn_and_counted_nowhere(index):
     assert sections == {"needs": []}
 
 
-def test_a_stuck_row_for_it_goes_to_its_items_card():
-    [row] = inbox.red_pr_rows({"/r": _reading()}, [], now=NOW)
-    home = ui_queue.item_home(row, _index("TD-7"))
-    stuck = {"row": "stuck", "home": "inbox", "work": {"repo": "r", "pr": 5}}
-    sections = {"needs": [{**row, **home}, stuck]}
-    inbox.lifts_homed(sections)
-    assert sections["needs"][1]["on_card"] == queue_mod.qid("r", "TD-7")
-
-
 def test_an_unserved_repos_orders_are_the_persons(monkeypatch):
     orders, _, _ = workorders.red_prs([_row()], [], NOW, {}, AFTER)
     r = _reading(pr_orders={"orders": [], "person": orders}, seams={})
