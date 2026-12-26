@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, entryid, ledgerboard, naming
+from sessionorc import adapters, entryid, ledgerboard, naming, witness
 from sessionorc import reading as reading_mod
 from sessionorc.instants import instant, must
 from sessionorc.models import (
@@ -1365,36 +1365,75 @@ ORPHAN_HOW = {"closed": "was closed", "forgotten": "was forgotten", "cancelled":
 _NOT_LIVE = ("exited", "closed", "scheduled")  # a record that holds no lease on anything (§4.8)
 
 
-def lease_holders(ref: str, records: Iterable[Mapping[str, Any]], now: datetime) -> list[Mapping[str, Any]]:
-    """Every live record, as the `list` RPC hands it over, with an unexpired declared lease on
-    `ref` (design §4.8, `LEASE_TTL`) — the reading `_lease_holders` makes at the home when the
-    person's answer is mailed, made again here from the records a page or `ao inbox` already holds. Inside a
-    reading the records' claims are read once, at the first ask's `now`, however many refs are asked of them
-    (TD-3410); what it answers is read, never written."""
+def claim_repo(record: Any, names: Mapping[str, str] | None = None) -> str:
+    """The repo a record's claims are in (design §4.8 *A claim is a lease*, TD-4130): the name the readings give the
+    registered checkout its `repo`, else its `dir`, is in (`names`, `{name: root}`), else the last component of its
+    `repo`, so a node's checkout of one name is the same repo. `record` is a record or its view; "" for one in no
+    repo, whose claims meet every repo's."""
+    get = record.get if isinstance(record, Mapping) else lambda k: getattr(record, k, None)
+    for path in (get("repo"), get("dir")) if names else ():
+        if path and (got := witness.repo_named(str(path), names.values())):
+            return next((n for n, r in names.items() if r == got[0]), got[1])
+    return str(get("repo") or "").rstrip("/").rsplit("/", 1)[-1]
+
+
+def claim_key(ref: str, repo: str = "") -> tuple[str, str]:
+    """What two claims are compared by (§4.8 *A claim is a lease*, TD-4130): the repo and the reference together,
+    `ref` written in `repo` (a claimer's `claim_repo`). `<repo>#TD-n` is that repo's wherever it is written. A repo of
+    "" is one that is not known."""
+    if (m := entryid.REF_RE.fullmatch(ref)) and m["repo"]:
+        return m["repo"].rpartition("/")[2].casefold(), entryid.norm_any(m["id"])
+    return repo.casefold(), ref
+
+
+def same_claim(want: tuple[str, str], ref: str, repo: str) -> bool:
+    """Whether a claim on `ref` by a record of `repo` is a claim on `want` (`claim_key`'s): the reference, and the repo
+    wherever both say one."""
+    theirs = claim_key(ref, repo)
+    return theirs[1] == want[1] and (not want[0] or not theirs[0] or theirs[0] == want[0])
+
+
+def lease_holders(
+    ref: str, records: Iterable[Mapping[str, Any]], now: datetime, repo: str = ""
+) -> list[Mapping[str, Any]]:
+    """Every live record, as the `list` RPC hands it over, with an unexpired declared lease on `ref` of the repo
+    `repo` (design §4.8, `LEASE_TTL`; a bare `ref` with no `repo` is every repo's) — the reading `_lease_holders`
+    makes at the home when the person's answer is mailed, made again here from the records a page or `ao inbox`
+    already holds. Inside a reading the records' claims are read once, at the first ask's `now`, however many refs
+    are asked of them (TD-3410); what it answers is read, never written."""
+    want = claim_key(ref, repo)
     if reading_mod.memo() is None or not isinstance(records, Collection):
-        return _leases(records, now, ref).get(ref, [])
-    return reading_mod.once_of("mail.leases", (records,), lambda: _leases(records, now)).get(ref, [])
+        claims = _leases(records, now, want[1])
+    else:
+        claims = reading_mod.once_of("mail.leases", (records,), lambda: _leases(records, now))
+    out: list[Mapping[str, Any]] = []
+    for theirs, r in claims.get(want[1], []):
+        if (not want[0] or not theirs or theirs == want[0]) and r not in out:
+            out.append(r)
+    return out
 
 
 def _leases(
     records: Iterable[Mapping[str, Any]], now: datetime, only: str | None = None
-) -> dict[str, list[Mapping[str, Any]]]:
-    """The live records by each ref they hold an unexpired declared lease on, in the records' order; of `only` alone
-    where it is given."""
-    out: dict[str, list[Mapping[str, Any]]] = {}
+) -> dict[str, list[tuple[str, Mapping[str, Any]]]]:
+    """The live records by each reference they hold an unexpired declared lease on, each with the claim's repo, in the
+    records' order; of the reference `only` alone where it is given."""
+    out: dict[str, list[tuple[str, Mapping[str, Any]]]] = {}
     for r in records:
         if not isinstance(r, Mapping) or r.get("state") in _NOT_LIVE:
             continue
+        repo = claim_repo(r)
         for p in r.get("progress") or ():
             if not isinstance(p, Mapping) or p.get("status") != "claimed" or not isinstance(p.get("ref"), str):
                 continue
-            if only is not None and p["ref"] != only:
+            theirs, ref = claim_key(p["ref"], repo)
+            if only is not None and ref != only:
                 continue
             if (p.get("source") or "declared") != "declared":
                 continue
             at = instant(p.get("at"))
-            if at is not None and now - at < LEASE_TTL and r not in (held := out.setdefault(p["ref"], [])):
-                held.append(r)
+            if at is not None and now - at < LEASE_TTL:
+                out.setdefault(ref, []).append((theirs, r))
     return out
 
 
@@ -1450,7 +1489,7 @@ def orphan_standing(e: Mapping[str, Any], records: Iterable[Mapping[str, Any]], 
             "build": True,
             "title": title,
         }
-    held = lease_holders(ref, records, now) if ref else []
+    held = lease_holders(ref, records, now, claim_repo(o)) if ref else []
     holders = [{"id": str(r.get("id") or ""), "name": str(r.get("name") or r.get("id") or "")} for r in held]
     names = ", ".join(h["name"] for h in holders)
     if lacks:

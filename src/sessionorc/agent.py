@@ -890,6 +890,8 @@ class HostAgent(
         # (§4.4 *Work already begun is counted apart*): in memory, each pass's reading whole, a repo with none yet
         # keeping the marks its stored reading carries
         self._taken: dict[str, dict[str, dict[str, Any]]] = {}
+        # by repo name: the entries whose stage's start was refused its claim, `{<id>: why}` (§4.9c act 5, TD-4130)
+        self._start_refused: dict[str, dict[str, str]] = {}
         # The container supervisor (§4.4a "The home supervises it", step 3c.3): per container node,
         # what the tick is doing about a down link — `{doing, since, attempts, next}` — and the one
         # action in flight. `container_runner` is the seam the suite replaces.
@@ -6423,26 +6425,37 @@ class HostAgent(
         return balance_mod.refusal(s.team, mark)
 
     def _lease_holder(self, s: Session, entry: ProgressEntry) -> dict[str, str] | None:
-        """The other live record holding an unexpired declared claim on `entry.ref`, if any. Read and
+        """The other live record holding an unexpired declared claim on `entry.ref` of `s`'s repo, if any. Read and
         acted on in one loop step, so two claims a moment apart get one grant and one refusal."""
-        for o, _claimed, at in self._live_claims(entry.ref):
+        for o, _claimed, at in self._live_claims(entry.ref, self._claim_repo(s)):
             if o.id != s.id:
                 return {"session": o.id, "at": at}
         return None
 
-    def _live_claims(self, ref: str | None = None) -> Iterator[tuple[Session, str, str]]:
-        """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given, as
-        `(record, the reference, the claim's instant)`: the one test a claim is refused by (`_lease_holder`) and an
-        entry is marked *under way* by (§4.4 *Work already begun is counted apart*)."""
+    def _claim_repo(self, s: Session) -> str:
+        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`)."""
+        return mail.claim_repo(s, queue_mod.repo_roots(self._repos))
+
+    def _live_claims(self, ref: str | None = None, repo: str = "") -> Iterator[tuple[Session, str, str]]:
+        """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given and
+        in the repo `repo` where one is, as `(record, the reference less its repo, the claim's instant)`: the one test
+        a claim is refused by (`_lease_holder`) and an entry is marked *under way* by (§4.4 *Work already begun is
+        counted apart*)."""
         now = datetime.now(UTC)
+        want = mail.claim_key(ref, repo) if ref is not None else None
         for o in self._graph().values():
             if is_ended(o):
                 continue
+            theirs = self._claim_repo(o)
             for e in o.progress:
-                if (ref is None or e.ref == ref) and e.status == "claimed" and e.source == "declared":
-                    with contextlib.suppress(ValueError):
-                        if now - _parse(e.at) < LEASE_TTL:
-                            yield o, e.ref, e.at
+                if e.status != "claimed" or e.source != "declared":
+                    continue
+                key = mail.claim_key(e.ref, theirs)
+                if not mail.same_claim(want or (repo.casefold(), key[1]), e.ref, theirs):
+                    continue
+                with contextlib.suppress(ValueError):
+                    if now - _parse(e.at) < LEASE_TTL:
+                        yield o, key[1], e.at
 
     async def _ending(self, s: Session, status: str, why: str | None, source: str, caller: Any) -> dict[str, Any]:
         """The two ways a run ends by the session's own word (design §4.9a): **`none`** — I

@@ -2790,6 +2790,12 @@ def _card(
         "repos": sorted({open_[q]["repo"] for q in members}),
         "members": members,
         "passed_over": [],
+        # the card's entries whose stage's start was refused its claim (§4.5a *Queue card: start refused*, TD-4130)
+        "start_refused": [
+            {"qid": q, "why": str(open_[q]["start_refused"]).partition(" (a lease")[0]}
+            for q in members
+            if open_[q].get("start_refused")
+        ],
     }
 
 

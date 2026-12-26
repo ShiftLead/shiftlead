@@ -709,6 +709,7 @@ def start(
 
 
 UNANSWERED = "its create did not answer"
+CLAIM_REFUSED = "its claim was refused: "  # the closer of a session whose claim was refused begins so (`ending`)
 
 
 def _end_unanswered(call: Any, got: StageLaunch) -> None:

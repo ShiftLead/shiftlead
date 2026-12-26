@@ -3063,7 +3063,7 @@ def _board_holder(
     its work order `order`, as `(name, ref)` — the session `board_reply` hands its note to — or
     `("", "")`."""
     for ref in [*(r.get("refs") or ()), *([order] if order else [])]:
-        held = mail_mod.lease_holders(str(ref), records, now)
+        held = mail_mod.lease_holders(str(ref), records, now, str(r.get("repo") or Path(str(r.get("root") or "")).name))
         if held:
             return str(held[0].get("name") or held[0].get("id") or ""), str(ref)
     return "", ""

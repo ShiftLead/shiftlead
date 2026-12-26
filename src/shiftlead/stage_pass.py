@@ -70,6 +70,12 @@ class Reach:
     # the forge as the act that sets a build's work aside reads and closes it (§4.9c); None reads it with no login, so
     # every pull request's owner is unread and nothing of another's is closed
     forge: ForgeFacts | None = None
+    # closes a new session whose claim was refused, its record saying why (§4.9c act 5, TD-4130); None closes it by
+    # `end`
+    end_refused: Callable[[str, str], Any] | None = None
+    # the home's memory of the offers whose claim was refused, `{<id>: (when, why)}`, which `step` reads and writes;
+    # None remembers none
+    refusals: dict[str, tuple[datetime, str]] | None = None
 
 
 def reach_for(
@@ -101,6 +107,7 @@ def reach_for(
         start=start,
         claim=lambda holder, tid: stage_start.claim(call, holder, tid),
         end=lambda holder: stage_start.end(call, holder),
+        end_refused=lambda holder, why: stage_start.end(call, holder, why),
         finish=lambda holder, stamp: stage_start.finish(call, holder, stamp),
         close_ended=lambda holder, why: stage_start.close_ended(call, holder, why),
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
@@ -128,6 +135,7 @@ class Step:
     resting: bool = False
 
 
+CLAIM_RETRY = timedelta(hours=1)  # an offer whose claim was refused is made again no sooner than this (TD-4130)
 LANDING_RETRY = timedelta(hours=1)  # a refused landing is tried again no sooner than this after its last try
 LAND = Act("reconcile", "land-intent")
 
@@ -237,6 +245,11 @@ def step(
             return Step(f.tid, act=act, made=Made(True, str(got.get("answer") or "left")))
         s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at the two hours, as the act's write reads
         act = choose(record, s)
+    if reach.refusals is not None and (refused := reach.refusals.get(f.tid)) is not None:
+        if act is None or act.name != "offer":
+            del reach.refusals[f.tid]
+        elif f.now - refused[0] < CLAIM_RETRY:  # no session is started: the refusal stands as it was (§4.9c act 5)
+            return Step(f.tid, act=act, made=Made(False, f"the claim was refused: {refused[1]}"))
     if act is None:
         return Step(f.tid, resting=rests)
     if act == stage_merge.MERGING and not f.gates:  # an unserved repo's gate is not run: it stays `merging` (TD-2936)
@@ -261,10 +274,18 @@ def step(
         )
     if room is not None and at is not None and act.name == "offer" and (made.made or made.room is not None):
         room.take_stage(at)  # a start held for room keeps its place (§4.9 *Room on a host*, TD-2512)
+    if act.name == "offer" and reach.refusals is not None:
+        if made.claim_refused:
+            reach.refusals[f.tid] = (f.now, made.claim_refused)
+        elif made.made:
+            reach.refusals.pop(f.tid, None)
     if not made.end:
         return Step(f.tid, act=act, made=made, moved=made.moved)
     try:
-        reach.end(made.end)
+        if made.claim_refused and reach.end_refused is not None:
+            reach.end_refused(made.end, stage_start.CLAIM_REFUSED + made.claim_refused)
+        else:
+            reach.end(made.end)
     except Exception:  # noqa: BLE001 — the act is written; the session left running is reported, never raised
         log.exception("ending %s after the stage act on %s failed", made.end, f.tid)
         return Step(f.tid, act=act, made=made, unended=made.end, moved=made.moved)
@@ -688,6 +709,7 @@ class RepoState:
     told: dict[str, tuple[str, ...]] = field(default_factory=dict)
     spells: dict[tuple[str, str], Spell] = field(default_factory=dict)  # by (team, entry): an act refused alike
     tries: dict[str, datetime] = field(default_factory=dict)  # by entry: when its stage record's landing was last tried
+    refusals: dict[str, tuple[datetime, str]] = field(default_factory=dict)  # by entry: `Reach.refusals`
 
 
 STANDING_PASSES = 3  # a refusal the same on this many passes running, over at least STANDING_SPAN, is standing
@@ -774,6 +796,8 @@ class RepoPass:
     # the entries whose work has begun, `{<id>: {by, …, why}}` (`stage_tick.run`, §4.4 *Work already begun is counted
     # apart*), read once every sweep is done; None where the records or the pull requests were not read
     taken: Mapping[str, Mapping[str, Any]] | None = None
+    # the entries whose offer the home refused a claim within `CLAIM_RETRY`, `{<id>: why}` (§4.9c act 5, TD-4130)
+    start_refused: Mapping[str, str] | None = None
     # what the job and audit records that wait on the person draw (`stage_notices.notices`, §4.4b, TD-3599); None
     # where they were not read
     notices: list[dict[str, Any]] | None = None
@@ -919,7 +943,7 @@ def _repo_team(
     repo = facts(team, flow, records) if flow is not None else None
     if flow is None or repo is None:
         return None
-    got_reach = reach(team, flow.doc)
+    got_reach = replace(reach(team, flow.doc), refusals=state.refusals)
     got = open_sweep(
         store,
         repo,

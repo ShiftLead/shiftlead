@@ -698,17 +698,25 @@ def mark_no_lane(led: dict[str, Any], lanes: Collection[tuple[list[str], str]]) 
     return {**led, "entries": ents, "by_kind": by_kind, "no_lane": marked}
 
 
-def mark_taken(led: dict[str, Any], taken: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+def mark_taken(
+    led: dict[str, Any], taken: Mapping[str, Mapping[str, Any]], refused: Mapping[str, str] | None = None
+) -> dict[str, Any]:
     """A ledger reading marked for the work already begun (design §4.4 *Work already begun is counted apart*): a new
     reading whose entries are copies with any old `taken` dropped and `taken` set from `taken`, `{<id>: mark}`. The
     reading given is never changed; one with `error`, or none, is returned as it is. `by_kind` is not rebuilt here:
-    `mark_no_lane`, which the home calls next, rebuilds it over the marks."""
+    `mark_no_lane`, which the home calls next, rebuilds it over the marks. `refused` sets `start_refused`, the words
+    of a claim refused a stage's start, the same way (§4.9c act 5)."""
     if not isinstance(led, dict) or led.get("error") or not isinstance(led.get("entries"), list):
         return led
-    ents = [{k: v for k, v in e.items() if k != "taken"} if isinstance(e, dict) else e for e in led["entries"]]
+    ents = [
+        {k: v for k, v in e.items() if k not in ("taken", "start_refused")} if isinstance(e, dict) else e
+        for e in led["entries"]
+    ]
     for e in ents:
         if isinstance(e, dict) and (mark := taken.get(str(e.get("id")))):
             e["taken"] = dict(mark)
+        if isinstance(e, dict) and (why := (refused or {}).get(str(e.get("id")))):
+            e["start_refused"] = why
     return {**led, "entries": ents}
 
 
