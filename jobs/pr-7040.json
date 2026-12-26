@@ -5,17 +5,17 @@
  "object": "7040",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-7040",
+ "stage": "review",
+ "holder": null,
  "branch": "bump-cadence-prefix",
  "pr": 7040,
- "entered_at": "2026-12-26T06:38:33Z",
+ "entered_at": "2026-12-26T07:14:01Z",
  "counts": {
-  "build:work-pushed": 1,
+  "build:work-pushed": 2,
   "review:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "review": {
@@ -42,6 +42,15 @@
    "to": "build",
    "head": "1b0e935f56c449575a8b21816107387e3a078c95",
    "at": "2026-12-26T06:38:33Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-7040",
+   "to": "review",
+   "head": "bc63e0e33d2af465e04a08c41f2079db60ca0a48",
+   "at": "2026-12-26T07:14:01Z"
   }
  ],
  "closed_at": null
