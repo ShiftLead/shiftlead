@@ -52,6 +52,7 @@ grep the directory, read a section by its file.
 - **§4.9e** [The switch-over: one window from profiles and members to logins and flows](design/4.9e-switch-over.md) — the switch-over (built by TD-1976's builds): three commands and an answers file, the window's steps, work in flight, going back, and the launch on a login.
 - **§4.9f** [Adding entries: in the person's own words, sorted, approved, filed](design/4.9f-adding-entries.md) — the Add entry form on every page, the sorter that splits a note and places it, the Queue's Entries to review, and the Personal repo (designed, not built).
 - **§4.9g** [Your setup: what follows the person to another machine](design/4.9g-your-setup.md) — which definitions and settings follow the person, by a shared copy in their cadence layer, what waits for their press, and the shared list of logins (designed, not built).
+- **§4.9h** [Your approval: a step of a flow where the person answers on a design](design/4.9h-your-approval.md) — the step where a design waits for the person's Go, what is far-reaching, how a team turns it off, and what the home does after a Go (designed, not built).
 - **§4.10** [Messages between sessions](design/4.10-messages.md) — mail between sessions and to the person: kinds, bounds, outcomes, threads, looks.
 - **§5** [Configuration](design/5-configuration.md) — the settings file, the repo's `.shiftlead.yml`, and where each setting lives.
 - **§6** [Policies (the tdgrind supervisor, generalized)](design/6-policies.md) — the tick's policies: usage gates, run windows, restarts, promote, balance.

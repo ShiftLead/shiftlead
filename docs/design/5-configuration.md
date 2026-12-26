@@ -174,7 +174,9 @@ reach:                                        # §4.5b *The setting*: the person
   team, and gains `repo` (a registered checkout's name),
   `host`, `logins` (logins as `<tool>:<name>` in the order they are tried, §4.2b), `at_once` (the most sessions per stage,
   by stage key; absent, 1), `most` (the most stage and audit sessions for the team; absent, no team limit)
-  and `label` (what the person reads in place of the name);
+  and `label` (what the person reads in place of the name), and `approvals` (which work comes to the person at an
+  approval step, by stage key: `every`, `far-reaching` or `never`; absent, as the flow says; §4.9h *The team's setting*;
+  *designed, not built*, TD-4109);
   `flow` names the one format-3 flow the team runs, by its name (§4.9c has no flow id); `schedule` names a
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
@@ -715,7 +717,7 @@ teams:
       - {role: grinder, count: 2, name: grinder-ao, lane: free-pick}
 roles:
   grinder: {profile: grind}
-director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The director seat*: the org's one seat of no team, trigger `prompt` (with `asks` and `groom`, TD-657); absent, none. `brief`: a file that replaces the package's director.md, a relative path read beside this file (~/.shiftlead/briefs/director.md under the default home, TD-2025); absent, the package's. After the cut-over `profile:` gives way to `model:` and an ordered `logins:` (§4.9e *The launch on a login*, TD-2068)
+director: {profile: grind, brief: briefs/director.md}   # TD-636, §4.9b *The director seat*: the org's one seat of no team, trigger `prompt` (with `asks` and `groom`, TD-657; `watch`, TD-1934; and `brief`, *designed, not built*, TD-4033); absent, none. `brief`: a file that replaces the package's director.md, a relative path read beside this file (~/.shiftlead/briefs/director.md under the default home, TD-2025); absent, the package's. After the cut-over `profile:` gives way to `model:` and an ordered `logins:` (§4.9e *The launch on a login*, TD-2068)
 ```
 
 A repo without the file gets defaults: `adapter: claude-code`, worktrees under

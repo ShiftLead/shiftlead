@@ -104,6 +104,9 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   session wrote** — text a session wrote is only ever text; a control comes from a structured
   field. The ledger records the person's constraint in these words: *nothing on a page is a
   control that parses what an agent printed* (TD-071).
+- **A design waits for the person's Go** (§4.9h; *designed, not built*, TD-3779): a step in a flow, on by default in
+  `design-wise`, that a team turns off or narrows to far-reaching designs on its team page. On *Go* a
+  short session brings the pull request up to date and the home merges it.
 - **What follows the person to another machine** (§4.9g; *designed, not built*, TD-3503): a shared copy of their setup in
   their own cadence layer, `shiftlead/setup/`, compared item by item with what the home reads. Saved prompts and page
   settings are to be taken by themselves; permission rules, flows, roles, briefs, seat models and reserves wait for the
