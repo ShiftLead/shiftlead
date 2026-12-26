@@ -13,13 +13,59 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": {
   "to": "design",
   "count": "first-read:changes-wanted"
  },
- "answers": null,
- "asked": null,
+ "answers": {
+  "Fix the two gaps": {
+   "blocked": true
+  },
+  "Go on as it is": "second-read",
+  "Drop it": {
+   "archive": true
+  },
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "17db51dd22ae-fb7c8fdec1b7429e",
+  "ask": "Shall the design for a flow where you approve every design and build go back once more for two fixes?",
+  "context": "First read of #7080 (TD-4155) at 22fa0e622. 3 findings, 2 blocking. 1. build-changing. The sweeper seat merges its own pull requests past the step. src/shiftlead/briefs/sweeper.md line 29: \"Every other change is a PR of its own, reviewed and merged as a docs PR\" through {merge} (line 28 does the same for a stamp PR). The sweeper is a built-in seat of a switched team (design 4.9d, the table of built-in seats). While it holds its pull request that is no job, so TD-4285's job rule never reaches it. On hands-on a sweep's change that is not records only (a doc, a memory file) would land with nobody asked. 4.9h says the opposite: any other pull request no entry holds is merged by hand by the person, and nothing reaches the default branch that they have not approved. No build (TD-4284 to TD-4286) touches that brief. Say what the sweeper does on such a flow (for example it leaves the pull request to the person, told so at launch) and file it in a build; or name it in the table and the synopsis as something that does not wait. 2. build-changing. \"Records\" takes in a protected file that steers the home. 4.9h and TD-4285 pass a pull request whose every file is \"the ledger's\", and docs/ledger/log-sources.toml is under the ledger's directory (the code's Records.ledger is docs/ledger, stage_end.py). It is in this repo's held:, and design 4.4 (The source) has it read before it merges, since it decides what the host-log reading yields. A builder matching the directory lets a change to it merge unasked, after Protected files read; a builder matching entry files does not. The table's reason, \"does none of it\", is not true of it, and 4.9h already leaves memory out for steering sessions. Say which files count (entry files and the archive, board items, review records), or that a held: path is never a record, and give TD-4285 a test. 3. minor. 4.9d's new sentence (and docs/history/TD-4155.md under 4.9d) says a job in a flow with a step on its build route goes to the person once reviewed unless it changes only records. It leaves out the step's word: at never, or far-reaching with no matching file, it passes, as 4.9h and TD-4285's test say. Add \"where that step runs for it\". Checked and held: the flow's four audits are design-wise's and its stage names are as claimed against the built-ins; the 1,488 builds figure reproduces from the ledger; the synopsis is within its 40 lines.",
+  "answers": {
+   "Fix the two gaps \u2014 a session mends the design for both, and the reviews read it again": {
+    "blocked": true
+   },
+   "Go on as it is \u2014 a session does the second review now, and the two gaps may reach the builds unless a later review catches them": "second-read",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Drop it \u2014 the home archives the entry and closes the open pull request; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A new built-in way of working for people who cannot risk an agent's mistake. After the reviews, each design and each finished build waits for your Go. Nothing is built yet.",
+   "rounds": [
+    "First read, 26 December: The promise that an entry can be planned first did not hold.",
+    "First read, 26 December: An entry found to need no design had no built way to reach building.",
+    "First read, 26 December: Build and review sessions were not reliably told of your approval step, and a team switching over lost audit settings.",
+    "First read, 26 December: The weekly tidy-up session can merge its own changes unasked, and a protected settings file counts as a mere record."
+   ],
+   "open": "The design needs to say whether the weekly tidy-up session's changes wait for you, and which files count as records that pass without asking.",
+   "links": [
+    "[Pull request #7080](https://github.com/ShiftLead/shiftlead/pull/7080)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/22fa0e622b4c721614f463b1bf42827fc37602d7/docs/synopses/TD-4155.md)"
+   ],
+   "full": "First read of #7080 (TD-4155) at 22fa0e622. 3 findings, 2 blocking. 1. build-changing. The sweeper seat merges its own pull requests past the step. src/shiftlead/briefs/sweeper.md line 29: \"Every other change is a PR of its own, reviewed and merged as a docs PR\" through {merge} (line 28 does the same for a stamp PR). The sweeper is a built-in seat of a switched team (design 4.9d, the table of built-in seats). While it holds its pull request that is no job, so TD-4285's job rule never reaches it. On hands-on a sweep's change that is not records only (a doc, a memory file) would land with nobody asked. 4.9h says the opposite: any other pull request no entry holds is merged by hand by the person, and nothing reaches the default branch that they have not approved. No build (TD-4284 to TD-4286) touches that brief. Say what the sweeper does on such a flow (for example it leaves the pull request to the person, told so at launch) and file it in a build; or name it in the table and the synopsis as something that does not wait. 2. build-changing. \"Records\" takes in a protected file that steers the home. 4.9h and TD-4285 pass a pull request whose every file is \"the ledger's\", and docs/ledger/log-sources.toml is under the ledger's directory (the code's Records.ledger is docs/ledger, stage_end.py). It is in this repo's held:, and design 4.4 (The source) has it read before it merges, since it decides what the host-log reading yields. A builder matching the directory lets a change to it merge unasked, after Protected files read; a builder matching entry files does not. The table's reason, \"does none of it\", is not true of it, and 4.9h already leaves memory out for steering sessions. Say which files count (entry files and the archive, board items, review records), or that a held: path is never a record, and give TD-4285 a test. 3. minor. 4.9d's new sentence (and docs/history/TD-4155.md under 4.9d) says a job in a flow with a step on its build route goes to the person once reviewed unless it changes only records. It leaves out the step's word: at never, or far-reaching with no matching file, it passes, as 4.9h and TD-4285's test say. Add \"where that step runs for it\". Checked and held: the flow's four audits are design-wise's and its stage names are as claimed against the built-ins; the 1,488 builds figure reproduces from the ledger; the synopsis is within its 40 lines.",
+   "recommend": "Fix the two gaps",
+   "because": "Both gaps let work reach the main code without your approval, which this flow exists to prevent, and both are small to mend.",
+   "by": "ao-shiftlead-first-read-td-4155"
+  },
+  "at": "2026-12-26T14:51:12Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {
   "first-read": {
@@ -418,45 +464,7 @@
    "at": "2026-12-26T14:51:12Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Shall the design for a flow where you approve every design and build go back once more for two fixes?",
-  "context": "First read of #7080 (TD-4155) at 22fa0e622. 3 findings, 2 blocking. 1. build-changing. The sweeper seat merges its own pull requests past the step. src/shiftlead/briefs/sweeper.md line 29: \"Every other change is a PR of its own, reviewed and merged as a docs PR\" through {merge} (line 28 does the same for a stamp PR). The sweeper is a built-in seat of a switched team (design 4.9d, the table of built-in seats). While it holds its pull request that is no job, so TD-4285's job rule never reaches it. On hands-on a sweep's change that is not records only (a doc, a memory file) would land with nobody asked. 4.9h says the opposite: any other pull request no entry holds is merged by hand by the person, and nothing reaches the default branch that they have not approved. No build (TD-4284 to TD-4286) touches that brief. Say what the sweeper does on such a flow (for example it leaves the pull request to the person, told so at launch) and file it in a build; or name it in the table and the synopsis as something that does not wait. 2. build-changing. \"Records\" takes in a protected file that steers the home. 4.9h and TD-4285 pass a pull request whose every file is \"the ledger's\", and docs/ledger/log-sources.toml is under the ledger's directory (the code's Records.ledger is docs/ledger, stage_end.py). It is in this repo's held:, and design 4.4 (The source) has it read before it merges, since it decides what the host-log reading yields. A builder matching the directory lets a change to it merge unasked, after Protected files read; a builder matching entry files does not. The table's reason, \"does none of it\", is not true of it, and 4.9h already leaves memory out for steering sessions. Say which files count (entry files and the archive, board items, review records), or that a held: path is never a record, and give TD-4285 a test. 3. minor. 4.9d's new sentence (and docs/history/TD-4155.md under 4.9d) says a job in a flow with a step on its build route goes to the person once reviewed unless it changes only records. It leaves out the step's word: at never, or far-reaching with no matching file, it passes, as 4.9h and TD-4285's test say. Add \"where that step runs for it\". Checked and held: the flow's four audits are design-wise's and its stage names are as claimed against the built-ins; the 1,488 builds figure reproduces from the ledger; the synopsis is within its 40 lines.",
-  "answers": {
-   "Fix the two gaps \u2014 a session mends the design for both, and the reviews read it again": {
-    "blocked": true
-   },
-   "Go on as it is \u2014 a session does the second review now, and the two gaps may reach the builds unless a later review catches them": "second-read",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
-    "wait": true
-   },
-   "Drop it \u2014 the home archives the entry and closes the open pull request; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A new built-in way of working for people who cannot risk an agent's mistake. After the reviews, each design and each finished build waits for your Go. Nothing is built yet.",
-   "rounds": [
-    "First read, 26 December: The promise that an entry can be planned first did not hold.",
-    "First read, 26 December: An entry found to need no design had no built way to reach building.",
-    "First read, 26 December: Build and review sessions were not reliably told of your approval step, and a team switching over lost audit settings.",
-    "First read, 26 December: The weekly tidy-up session can merge its own changes unasked, and a protected settings file counts as a mere record."
-   ],
-   "open": "The design needs to say whether the weekly tidy-up session's changes wait for you, and which files count as records that pass without asking.",
-   "links": [
-    "[Pull request #7080](https://github.com/ShiftLead/shiftlead/pull/7080)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/22fa0e622b4c721614f463b1bf42827fc37602d7/docs/synopses/TD-4155.md)"
-   ],
-   "full": "First read of #7080 (TD-4155) at 22fa0e622. 3 findings, 2 blocking. 1. build-changing. The sweeper seat merges its own pull requests past the step. src/shiftlead/briefs/sweeper.md line 29: \"Every other change is a PR of its own, reviewed and merged as a docs PR\" through {merge} (line 28 does the same for a stamp PR). The sweeper is a built-in seat of a switched team (design 4.9d, the table of built-in seats). While it holds its pull request that is no job, so TD-4285's job rule never reaches it. On hands-on a sweep's change that is not records only (a doc, a memory file) would land with nobody asked. 4.9h says the opposite: any other pull request no entry holds is merged by hand by the person, and nothing reaches the default branch that they have not approved. No build (TD-4284 to TD-4286) touches that brief. Say what the sweeper does on such a flow (for example it leaves the pull request to the person, told so at launch) and file it in a build; or name it in the table and the synopsis as something that does not wait. 2. build-changing. \"Records\" takes in a protected file that steers the home. 4.9h and TD-4285 pass a pull request whose every file is \"the ledger's\", and docs/ledger/log-sources.toml is under the ledger's directory (the code's Records.ledger is docs/ledger, stage_end.py). It is in this repo's held:, and design 4.4 (The source) has it read before it merges, since it decides what the host-log reading yields. A builder matching the directory lets a change to it merge unasked, after Protected files read; a builder matching entry files does not. The table's reason, \"does none of it\", is not true of it, and 4.9h already leaves memory out for steering sessions. Say which files count (entry files and the archive, board items, review records), or that a held: path is never a record, and give TD-4285 a test. 3. minor. 4.9d's new sentence (and docs/history/TD-4155.md under 4.9d) says a job in a flow with a step on its build route goes to the person once reviewed unless it changes only records. It leaves out the step's word: at never, or far-reaching with no matching file, it passes, as 4.9h and TD-4285's test say. Add \"where that step runs for it\". Checked and held: the flow's four audits are design-wise's and its stage names are as claimed against the built-ins; the 1,488 builds figure reproduces from the ledger; the synopsis is within its 40 lines.",
-   "recommend": "Fix the two gaps",
-   "because": "Both gaps let work reach the main code without your approval, which this flow exists to prevent, and both are small to mend.",
-   "by": "ao-shiftlead-first-read-td-4155"
-  },
-  "at": "2026-12-26T14:51:12Z",
-  "nonce": "17db51dd22ae-fb7c8fdec1b7429e",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-design-td-4155": {
