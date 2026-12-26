@@ -2,19 +2,19 @@
  "id": "TD-3623",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3623",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3623",
  "pr": 7079,
- "entered_at": "2026-12-26T18:12:05Z",
+ "entered_at": "2026-12-26T18:21:02Z",
  "counts": {
   "build:work-pushed": 5,
   "review:changes-wanted": 2,
-  "review:ship": 2,
+  "review:ship": 3,
   "protected-read:refused": 2
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b1687e19b23379005f34030f2cb9d29cbde01e32",
+   "head": "50df72fecfd46bf583fa3e332ab4f38aaca0330a",
    "stage": "review",
    "outcome": "ship"
   },
@@ -577,6 +577,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T18:12:05Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 50df72fec. Nothing blocks and I raise no finding. The last review's one minor finding is fixed: the Inbox row: state row of design 4.5a now says the end of Reopen and push's prompt follows the record's repo. The merge of main conflicted only in the opening paragraph of design 4.4b, and it now names TD-3596 and TD-3623 as built. Checked: nine roles' briefs, free-pick and laneless, for Ledgerboard 2 and 3 with a board directory, a board file and none, are byte for byte those of main at d93765586; the same briefs for a moved repo leave no slot unfilled and name no way to write a question or a step on the board. About 1,190 tests pass on the head over the changed test files and those near them (not the whole suite, whose precheck is green), and ruff is clean.",
+   "by": "ao-shiftlead-review-td-3623",
+   "to": "protected-read",
+   "head": "50df72fecfd46bf583fa3e332ab4f38aaca0330a",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T18:12:20Z",
+    "ended": "2026-12-26T18:21:02Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 458566,
+      "cache_write": 122723,
+      "input": 12,
+      "output": 5514,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1838
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 90,
+      "output": 48217,
+      "cache_read": 5104759,
+      "cache_write": 613846,
+      "turns": 45,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.8964
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T18:21:02Z"
   }
  ],
  "intent": null,
