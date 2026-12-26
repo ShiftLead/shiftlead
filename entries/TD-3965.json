@@ -2,17 +2,17 @@
  "id": "TD-3965",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3965",
+ "stage": "design",
+ "holder": null,
  "branch": "td3965-protected-tests",
  "pr": 7029,
- "entered_at": "2026-12-26T06:23:35Z",
+ "entered_at": "2026-12-26T06:28:29Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "6e9f7ffe0716a3964d38dfeba569036c632f8ce6",
+   "head": "eeb4670df79e2abd1b845ee23faeee9e3cc5dd30",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T06:23:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3965 (#7029) read at eeb4670df. 3 findings, 1 blocking. 1. build-changing: the starting test named for \"mail never wakes a person's session\" holds only half the rule. \u00a74.9c *This repo's set* and TD-4140's Fix cut it from test_a_persons_session_is_never_woken_by_mail (tests/test_mail.py), which only calls `wait`. The doorbell, which types into the pane, has its own gate (src/sessionorc/agent_wake.py:148, `_bell_blocked`): remove it and that test still passes. The person's-session case that does cover it is the last block of test_the_doorbell_rings_only_where_it_may (tests/test_doorbell.py). A builder following TD-4140 would meet its Done when with the doorbell unprotected, while the board item tells Paul mail never waking their sessions gets the closer read. Name both cases in the Fix (and tests/test_doorbell.py in Location), and ask that the protected file fail with either gate taken out. 2. minor: the review questions do not protect the count. They ask only whether a *new* line is true. A build can delete or rewrite an earlier line (an old `too-tight`, say), add its own, and pass \"Still there with two too-tight lines?\". Have the *Changed* question also ask that the lines already there are unaltered. 3. minor: \"design-wise reads it twice\" does not hold for one removal the design lists. `held:` is read at the default branch (stage_fetch.protected_at) and .shiftlead.yml is not in it, so a pull request that only takes tests/protected/** off `held:`, with no line under Left, passes Protected read unread. Review alone catches it. Say so, or list .shiftlead.yml under `held:` in TD-4140.",
+   "by": "ao-shiftlead-first-read-td-3965",
+   "to": "design",
+   "head": "eeb4670df79e2abd1b845ee23faeee9e3cc5dd30",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3965",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:25:19Z",
+    "ended": "2026-12-26T06:28:29Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2043166,
+      "cache_write": 130917,
+      "input": 38,
+      "output": 12520,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8533
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 10486,
+      "cache_read": 986929,
+      "cache_write": 108354,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.637
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:28:29Z"
   }
  ],
  "intent": null,
