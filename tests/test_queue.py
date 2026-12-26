@@ -515,3 +515,16 @@ def test_a_press_mark_is_laid_over_a_copy_of_the_reading():
     assert [e.get("applying", {}).get("answer") for e in got["ledger"]["entries"]] == [None, "blue"]
     assert applying_words({"act": "decide"}) == "answered — applying"
     assert applying_words({"act": "snooze"}) == "applying snooze"
+
+
+def test_a_design_first_entrys_card_says_so_beside_its_priority(tmp_path):
+    """§4.9f *Whether a design comes first* (TD-3639): a filed entry of that kind says *design first*."""
+    from shiftlead.ui.queue import queue_view
+    from shiftlead.ui.ticket import view
+
+    a, ra = _repo(tmp_path, "alpha", [_entry(1, "a design", Priority="High", Kind="design-first"),
+                                      _entry(2, "a build", Priority="Low", Kind="build")])  # fmt: skip
+    cards = _cards({a: ra})
+    drawn = queue_view(cards, NOW)
+    got = {c["id"]: view(c)["design_first"] for c in drawn["up_next"]}
+    assert got == {"alpha#TD-001": True, "alpha#TD-002": False}
