@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3864",
+ "holder": null,
  "branch": "design-td-3864",
  "pr": 7106,
  "entered_at": "2026-12-26T20:08:41Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:08:41Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 37a6fe90a: ready, 6 minor findings, none blocking. The claims on the code hold (the push with --no-verify, a hook refusal read as 'origin could not be reached', the script's SIGTERM handling and exit codes). (1) \u00a74.4 'How it is searched' takes every GIT_* out and commits in an empty repo with no identity named: tried, commit-tree fails 'Author identity unknown' where no global one is set, so every search there would be 'not searched'; TD-4301 should pass one. (2) The person's answer is not always pushed by the home's own pull request: a person's session records one with agent-cadence lift. (3) \u00a74.4's list of witness kinds does not name secret-refused, and TD-4301's Done when asks no test of that record. (4) Neither \u00a74.4 nor TD-4302 says whether a flow with a finding is witnessed once or again at each pass or offer. (5) The synopsis says no way to let a text through is offered; a line ending betterleaks:allow passes, unrecorded. (6) Worth keeping's third answer: the transcript half cannot be looked up, as transcripts are not kept twelve months. The branch now holds 13,767 commits, consistent with the dated 13,736.",
+   "by": "ao-shiftlead-fact-check-td-3864",
+   "to": "merge",
+   "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3864",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:09:28Z",
+    "ended": "2026-12-26T20:12:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 974493,
+      "cache_write": 102622,
+      "input": 24,
+      "output": 11724,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6252
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:12:07Z"
   }
  ],
  "intent": null,
@@ -161,5 +207,10 @@
   "ao-shiftlead-fact-check-td-3864": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "37a6fe90ade0a6a9201a1c502bca2b8103b315d8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
