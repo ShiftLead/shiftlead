@@ -258,7 +258,7 @@ def _no_team_reserve() -> bool:
 # and names that build right after the phrase that names it.
 _UNBUILT_2544 = [
     ("4.2", "no team has a reserve of its own (§6 *A team has no reserve of its own*, TD-2544;"),
-    ("4.5a", "with nothing in its place: no team has a reserve of its own (§6 *A team has no reserve of its own*, TD-2544;"),
+    ("4.5a", "no team has a reserve of its own (§6 *A team has no reserve of its own*, TD-2544;"),
     ("4.5a", "the account's line and no team's (§6 *A team has no reserve of its own*, TD-2544;"),
     ("4.7", "**There is no `ao team reserve`** (§6 *A team has no reserve of its own*, TD-2544;"),
     ("4.9d", "`reserve`, which no team has, §6 *A team has no reserve of its own*;"),
