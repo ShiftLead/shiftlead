@@ -5,16 +5,17 @@
  "object": "7038",
  "team": "ao-grind",
  "flow": null,
- "stage": "build",
- "holder": "ao-shiftlead-job-pr-7038",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261226T041612Z",
  "pr": 7038,
- "entered_at": "2026-12-26T04:50:43Z",
+ "entered_at": "2026-12-26T04:59:02Z",
  "counts": {
-  "fact-check:changes-wanted": 1
+  "fact-check:changes-wanted": 1,
+  "build:work-pushed": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "fact-check": {
@@ -32,6 +33,15 @@
    "to": "build",
    "head": "945a951dbe3bf001eb05904578f03fcdb9359749",
    "at": "2026-12-26T04:50:43Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "#7038: all three fact-check wording findings fixed at 500edf58a; precheck green. No code-change entry needed.",
+   "by": "ao-shiftlead-job-pr-7038",
+   "to": "fact-check",
+   "head": "500edf58a3c4bffb6e4714396d1636c40c19013a",
+   "at": "2026-12-26T04:59:02Z"
   }
  ],
  "closed_at": null,
