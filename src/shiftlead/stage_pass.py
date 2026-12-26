@@ -246,10 +246,15 @@ def step(
         s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at the two hours, as the act's write reads
         act = choose(record, s)
     if reach.refusals is not None and (refused := reach.refusals.get(f.tid)) is not None:
-        if act is None or act.name != "offer":
+        # forgotten for another act, an offer made or the hour over, never for a pass that takes no act: a full stage
+        # or a team starting nothing says nothing of the refusal (§4.9c act 5)
+        if f.now - refused[0] >= CLAIM_RETRY or (act is not None and act.name != "offer"):
             del reach.refusals[f.tid]
-        elif f.now - refused[0] < CLAIM_RETRY:  # no session is started: the refusal stands as it was (§4.9c act 5)
-            return Step(f.tid, act=act, made=Made(False, f"the claim was refused: {refused[1]}"))
+        else:
+            # where room alone hides the offer, the refusal is read as it was, so one that stands comes to be told
+            wanted = act or choose(record, replace(s, within_size=True))
+            if wanted is not None and wanted.name == "offer":  # no session is started
+                return Step(f.tid, act=wanted, made=Made(False, f"the claim was refused: {refused[1]}"))
     if act is None:
         return Step(f.tid, resting=rests)
     if act == stage_merge.MERGING and not f.gates:  # an unserved repo's gate is not run: it stays `merging` (TD-2936)

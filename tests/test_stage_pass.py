@@ -1582,3 +1582,31 @@ def test_a_refused_claim_starts_no_new_session_for_an_hour_and_the_closed_record
     assert ending.closer_words({"closer": closer}) == (
         "closed by the tick · its claim was refused: TD-7 is claimed by ao-x since 2026-11-23T11:00:00Z"
     )
+
+
+@pytest.mark.parametrize("meanwhile", [{"within_size": False}, {"may_start": False}])
+def test_a_refused_claim_rests_its_hour_past_a_pass_that_could_start_nothing(store, meanwhile):
+    """TD-4130 (§4.9c act 5): another entry holding the stage's one place, or a team that starts nothing for a while,
+    says nothing of the refusal: the hour's rest is kept, and no second session is made inside it."""
+    world = World(refused="TD-7 is claimed by ao-x")
+    starts: list[str] = []
+    refusals: dict[str, tuple[datetime, str]] = {}
+    world.reach = replace(world.reach, start=lambda key, _work: starts.append(key) or "s2", refusals=refusals)
+    record = put(store, holder=None)
+    open_ = {"may_start": True, "within_size": True}
+    first = step(store, record, facts(**open_), world.reach)
+    shut = step(store, record, facts(**{**open_, **meanwhile}, now=NOW + timedelta(minutes=1)), world.reach)
+    again = step(store, record, facts(**open_, now=NOW + timedelta(minutes=2)), world.reach)
+    assert starts == ["build"], "no session is made inside the hour"
+    assert TID in refusals and (again.made.made, again.made.why) == (False, first.made.why)
+    if "within_size" in meanwhile:  # room alone hides the offer: the refusal is read as it was, so it comes to be told
+        assert (shut.made.made, shut.made.why) == (False, first.made.why)
+
+
+def test_a_remembered_refusal_is_forgotten_once_its_hour_is_over_with_no_room(store):
+    """TD-4130: a stage still full at the hour's end leaves nothing remembered."""
+    refusals = {TID: (NOW, "TD-7 is claimed by ao-x")}
+    world = World()
+    world.reach = replace(world.reach, refusals=refusals)
+    later = facts(may_start=True, within_size=False, now=NOW + stage_pass.CLAIM_RETRY)
+    assert step(store, put(store, holder=None), later, world.reach).act is None and refusals == {}
