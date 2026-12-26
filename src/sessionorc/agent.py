@@ -266,6 +266,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     cache_restarts,  # noqa: F401
     cap_window,  # noqa: F401
     claim_draft,  # noqa: F401
+    claim_entries,  # noqa: F401
     closer_of,
     draft_folder,  # noqa: F401
     ended_unheld,
@@ -295,6 +296,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     stat_dir,  # noqa: F401
     subagents_live,  # noqa: F401
     tick_ready,  # noqa: F401
+    write_draft_claim,  # noqa: F401
     write_model_file,  # noqa: F401
 )
 from sessionorc.agent_director import DirectorMixin
