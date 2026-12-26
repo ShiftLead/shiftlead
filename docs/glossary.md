@@ -120,7 +120,7 @@ not mix:
 - **flow** — the path a ledger entry takes from filed to done, written as records: a list of **stages**, a
   list of **audits**, in one file a check must pass (design §4.9c,
   TD-1954). A team runs one flow; the person is in every flow and is no stage. Built in: `design-wise` (the first shape's `td`), `build-review`,
-  `build`. *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul; TD-307), reshaped 2026-11-21 (TD-1954).
+  `build`, and `design-build-review` (*designed, not built*, TD-4122). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul; TD-307), reshaped 2026-11-21 (TD-1954).
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
@@ -131,6 +131,10 @@ not mix:
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
   flow's total cap, `max-moves`, bounds the whole trip. — *proposed* 2026-11-21 (design §4.9c).
+- **known fix** — of a fault that blocks a review: its reviewer can say the one way to mend it, and mending it changes
+  nothing the person was told, goes against nothing settled and is not a fault come back. A flow's `known-fixes` lets a
+  review whose every blocking fault has one go on past its **limit** without the person. — *proposed* 2026-12-25 (design
+  §4.9c, TD-3787; *designed, not built*, TD-4117).
 - **stage's question** — what the person reads when a stage's end sends an entry to them: the decision in one
   sentence, two to four choices each with what it leads to, one of them recommended or none, and a short context. The
   session that ends the stage writes it; where none could, the home's fallback says so (design §4.9c, TD-3378). *Not:*
@@ -227,6 +231,8 @@ not mix:
 - **Queue** — the person's page of **cards**, one per effort, ranked by the person (design §4.5 screen 12, §4.4 *The Queue*, TD-748): where a TD is, and whether the org works what the person thinks matters first. *Not:* the Inbox, which keeps what names no TD; nor a message queue.
 - **card** — on the Queue, one connected component of the open ledgers' `Blocked by:` and `Part of:` ids, across repos and teams, with no exception: an entry and everything it joins, headed by its **top entry** (the open root parent with the best key, else the design the rest follow, else the entry with no open blocker). *Not:* a session's card on the Sessions page, which is a session's.
 - **kept card**, **loose card** — on the Queue, where an item that needs the person draws when no open card holds its entry (design §4.5 screen 12, TD-1453): a *kept* card is the completed card its entry is on, drawn as a card at the head of Recently completed while the item is open; a *loose* card is made for a ref no card holds (an unread repo's entry, an id found nowhere), keyed by the item's entry ref, else by its PR when it names only a PR tied to no entry and drawn at the end of In progress. *Not:* an open card, which the ledger makes.
+- **what was done** — a finished entry's summary for the person: a few plain sentences in the archived entry's `What was done:` section, written by the session whose pull request closes it (design §4.5g; *designed, not built*, TD-3745). *Not:* the `Resolved:` line (where the lasting content is), synopsis (a design's page, written before it is built). — *proposed* 2026-12-25 (the designer).
+- **Completed** — `/completed`, the page of every finished entry of every repo, found by words, repo and date (design §4.5g; *designed, not built*, TD-3745). *Not:* Recently completed (the Queue's group, a month at most). — *proposed* 2026-12-25 (the designer).
 - **part** — a ledger entry that names its one parent in **`Part of:`**, in the same ledger: a design's build or live check, or a feature's subtask (cadence §2.4, design §4.4 *Rows*, TD-1129). Its parent is not pickable while it is open and archives with the last of its parts (§4.9c); on a Queue card it hangs under its parent, the only thing indentation means. *Not:* a blocker, which is named in `Blocked by:` and drawn as *after TD-n*; nor a *slice* of one entry's work.
 - **rank** — the person's order of the cards, which is the pick order by convention (design §4.8): a key per entry, its line in the rank file (`docs/ledger/rank.yml`, named from the ledger's path) when the person has moved its card, else implicit from Priority, Type and id. *Not:* Priority, which still orders every card the person has not moved; nor the order Up next is drawn in, where the repos take **turns**: every repo's 1, then every repo's 2 (design §4.5 screen 12 *The repos take turns*).
 - **Waiting** — of a Queue card: nobody can pick it now and the person is not what holds it up — every open member that is not the person's own waits on a date, an event, settling, a live build or something past the org's reach (design §4.4 *Waiting*, TD-909). Unnumbered, it does not move, and draws what it waits for where Up next draws the number. *Not:* the status word *waiting*, nor *Waiting on them*, an answered question in a card's Read.
