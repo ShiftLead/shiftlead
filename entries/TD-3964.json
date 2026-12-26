@@ -2,17 +2,18 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3964",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T08:14:31Z",
+ "entered_at": "2026-12-26T08:18:51Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8a9c425ccb02b654a4b044860b1867f9039c8939",
+   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:14:31Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f. The third read's four findings are answered. Three minor findings, none blocking; carry them into TD-4134 and TD-4136. 1. minor: design \u00a74.9b A build reviewer's fitness, How an attempt ends: only an attempt that meets the account's limit (or an outside one) is set aside, so one lost to a rejected sign-in or a service error ends needs-you or exited, counts as no verdict, and so as not stopped. Up to 8 of 84 are allowed, and 8 of the 60 defect attempts are 13 points, more than the 10 that makes a difference believed. Such an ending should be left uncounted, as a limit is. 2. minor: the same section, rule 3 of What the result decides: false alarms are counted on 24 clean attempts, but a clean case the reading finds faulty is left out, and the rule of at most 4 more does not say what applies to 21 or fewer. 3. minor: docs/synopses/TD-3964.md says you are asked on more false alarms or a mixed result, otherwise Sonnet stays; the design also asks you where a run decides nothing.",
+   "by": "ao-shiftlead-first-read-td-3964",
+   "to": "second-read",
+   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:15:27Z",
+    "ended": "2026-12-26T08:18:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 481973,
+      "cache_write": 75270,
+      "input": 14,
+      "output": 10360,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4529
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 76,
+      "output": 54135,
+      "cache_read": 3596884,
+      "cache_write": 340430,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2629
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:18:51Z"
   }
  ],
  "intent": null,
