@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-td-3600",
  "branch": "build-td-3600",
  "pr": 7077,
  "entered_at": "2026-12-26T15:34:05Z",
@@ -14,7 +14,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 7,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -386,7 +386,19 @@
     }
    }
   },
-  "ao-shiftlead-protected-read-td-3600": {}
+  "ao-shiftlead-protected-read-td-3600": {
+   "claude-opus-5-6": {
+    "input": 24,
+    "output": 10594,
+    "cache_read": 1298377,
+    "cache_write": 144704,
+    "turns": 11,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.6293
+    }
+   }
+  }
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null
