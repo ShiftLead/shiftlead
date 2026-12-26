@@ -2,19 +2,19 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3907",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T07:11:12Z",
+ "entered_at": "2026-12-26T07:16:26Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
+   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -720,6 +720,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T07:11:12Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at 41e7d7a5e, five minor findings, none blocking; the design's claims hold against the code (the audit record's read_from and given_back, the end's reason kept on the record, the reason's TD-n check, one open request a seat, RFC 3339 windows, batch's cause form, the brief under held paths). (1) Still open from the first read: main's \u00a74.4c (TD-3958) has an audit go on from another team's last run, while \u00a74.7 tests the first range on one team's record alone, so a team that takes the audit up reads 27 days again; \u00a74.7 needs a line. (2) Still open: the pull request conflicts with main (\u00a74.5a's rows among six files main changed) and needs a rebase before it can merge. (3) Still open: docs/briefs/auditor.md has a run search docs/ledger/ 'not archive/', while \u00a74.7 passes over a cause this repo archived Dropped; TD-4125's part of the supplement should say the design's rule holds. (4) Worth keeping's count names no moment: entries the later of the eight runs file cannot be archived Resolved at the eighth run's end, so 'fewer than five built' reads differently by when it is counted; say when, such as 30 days after the eighth. (5) \u00a74.7 has every end's reason open with the seven counts, and an other end's reason is the notice the person reads (person_reason), so that notice opens with zeros before its cause; let an other end lead with the cause.",
+   "by": "ao-shiftlead-second-read-td-3907",
+   "to": "fact-check",
+   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T07:11:32Z",
+    "ended": "2026-12-26T07:16:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2099404,
+      "cache_write": 128310,
+      "input": 38,
+      "output": 13876,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0282
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 50,
+      "output": 18328,
+      "cache_read": 2627502,
+      "cache_write": 117497,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.139
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T07:16:26Z"
   }
  ],
  "intent": null,
