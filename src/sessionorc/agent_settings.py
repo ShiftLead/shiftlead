@@ -2637,6 +2637,7 @@ class SettingsMixin:
                 if isinstance(e, prefs_groom.Stale):
                     prefs_groom.stale(str(standing.get("at") or ""))
                 raise RpcError(str(e)) from None
+            prefs_groom.accepted(str(standing.get("by") or ""), str(standing["text"]))
             done = prefs_groom.concluded_only("accepted", str(standing.get("at") or ""))
         await self._push_changes()
         return {"committed": sha, "path": str(path), "concluded": done}
@@ -2657,29 +2658,37 @@ class SettingsMixin:
         return {"concluded": done}
 
     async def rpc_prefs_interview(
-        self, prompt: str = "", login: str | None = None, target: str | None = None, caller: Any = None
+        self,
+        prompt: str = "",
+        adapter: str = "",
+        login: str | None = None,
+        target: str | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """**Interview** on the Director card (`ao prefs interview`, §4.5a, §4.9b *The interview*, TD-663): the person's
         own interactive session `interview`, in the person's home directory (`~`, never `~/.shiftlead`, the home's state
         that interview.md tells it never to write; review of #5163), started on `prompt` — `interview.md` filled by the
-        client, which reads the layers — and on `login`, after the switch-over the last-used claude-code login where
-        none is named. A person's own: a session asks the person, it starts no interview. The created record."""
+        client, which reads the layers — on the tool `adapter` the client names, as this code names none (§4.3), and on
+        `login`, after the switch-over the login last used for that tool where none is named. A person's own: a session
+        asks the person, it starts no interview. The created record."""
         agent_common.person_only(caller, "start the preferences interview", "§4.9b", self._graph())
         if self.mode != "home":
             raise RpcError("prefs_interview runs at the home (design §4.9b): this host is a node")
         if not isinstance(prompt, str) or not prompt.strip():
             raise RpcError("the interview starts on interview.md filled: its prompt is empty (design §4.9b)")
+        if not isinstance(adapter, str) or not adapter:
+            raise RpcError("prefs_interview: name the tool to start the interview on (design §4.9b *The interview*)")
         if not login and self._first_shape_off:  # type: ignore[attr-defined]
             # after the switch-over a session the person starts launches on a login (§4.9e *The launch on a login*):
-            # the last-used claude-code login, as `ao new` takes it, on either road (review of #5163, finding 2)
-            login = (await self.rpc_last_login()).get("claude-code")  # type: ignore[attr-defined]
+            # the one last used for its tool, as `ao new` takes it, on either road (review of #5163, finding 2)
+            login = (await self.rpc_last_login()).get(adapter)  # type: ignore[attr-defined]
             if not login:
-                raise RpcError("no claude-code login was used here yet: start a session on one first (design §4.9e)")
+                raise RpcError(f"no {adapter} login was used here yet: start a session on one first (design §4.9e)")
         more = {"login": str(login)} if login else {}
         base = prefs_groom.digest(self._prefs_path(target))  # the file the client filled the prompt from
         self._op_start("prefs_interview", "session:interview")  # type: ignore[attr-defined]  # a start (§4.4)
         got = await self.rpc_create(
-            name="interview", dir=str(Path.home()), adapter="claude-code", prompt=prompt, caller=caller, **more
+            name="interview", dir=str(Path.home()), adapter=adapter, prompt=prompt, caller=caller, **more
         )
         prefs_groom.interviewed(str(got["id"]), base)
         return got

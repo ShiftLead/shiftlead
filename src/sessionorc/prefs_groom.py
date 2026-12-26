@@ -120,7 +120,8 @@ def standing() -> dict[str, Any] | None:
 def _base(doc: dict[str, Any], by: str, director: bool, now_base: str | None) -> str | None:
     """What a proposal by `by` was written from (§4.9b): the director's, the file as its groom fill read it, while
     no director pass has concluded since that fill — so an interview accepted meanwhile is not written over; the
-    interview's, the file as it started; anyone else's, and either where that reading is unknown, `now_base`."""
+    interview's, the file as it started, or its last accepted proposal; anyone else's, and either where that reading
+    is unknown, `now_base`."""
     if director:
         fill = doc.get("filled") if isinstance(doc.get("filled"), dict) else {}
         at, groomed = instant(fill.get("at")), instant(doc.get("groomed"))
@@ -139,6 +140,23 @@ def interviewed(by: str, base: str | None) -> None:
         doc = read()
         doc["interview"] = {"by": by, "base": base}
         _write(doc)
+
+
+def accepted(by: str, text: str) -> None:
+    """Accept wrote `text`, proposed by `by`, to the person's file: where `by` is the interview, its next proposal is
+    written from that text, so it is the interview's `base` from here (§4.9b) — else a second proposal of the same
+    session would be refused as though someone else had changed the file."""
+    with _LOCK:
+        doc = read()
+        talk = doc.get("interview")
+        if isinstance(talk, dict) and talk.get("by") == by:
+            talk["base"] = _digest(_file_text(text).encode("utf-8"))
+            _write(doc)
+
+
+def _file_text(text: str) -> str:
+    """A proposal's text as it is written to a file: ending in one newline where it ended in none."""
+    return text if text.endswith("\n") else text + "\n"
 
 
 def stale(at: str) -> None:
@@ -169,7 +187,7 @@ def propose(text: str, why: str, by: str, director: bool = False, base: str | No
         )
     with _LOCK:
         paths.home().mkdir(parents=True, exist_ok=True)
-        _atomic_write(proposed_file(), text if text.endswith("\n") else text + "\n")
+        _atomic_write(proposed_file(), _file_text(text))
         doc = read()
         doc["proposal"] = {
             "why": line,
@@ -382,7 +400,7 @@ def commit_to_layer(target: Path, text: str, why: str, base: str | None) -> str:
         before = None
     except OSError as e:
         raise Refused(f"could not read {_tilde(target)}: {e}") from None
-    new = text if text.endswith("\n") else text + "\n"
+    new = _file_text(text)
     if before != new.encode("utf-8") and base != _digest(before):
         why_stale = (
             "has changed since this proposal was written"

@@ -6037,6 +6037,11 @@ class TickMixin:
         # waited (the seat running, held, paused) would leave the next interval due with nothing changed since this
         # fill (§4.9b *Woken by the home*, review of #5164)
         seen_now = self._watch_digest(s) if cause and cause.get("by") == "watch" and "seen" in cause else None
+        # the person's file as this fill reads it, for Accept: taken before the launch, so an edit saved while the
+        # session starts is refused at Accept rather than written over (§4.9b, review of #5163)
+        prefs_base = None
+        if cause and cause.get("by") == "groom":
+            prefs_base = prefs_groom.digest(((s.seat or {}).get("prefs") or {}).get("own"))
         await self._replay(
             s, "fill", mark={"for": "seat_due"} if said else None, closing=said, keep_mail=True, **on_login
         )
@@ -6051,8 +6056,7 @@ class TickMixin:
             self._save(new)
             if cause.get("by") == "groom":
                 # kept at the home, so a fill that proposed nothing comes again (§6 rule 3 `groom`, review of #5163)
-                own = ((s.seat or {}).get("prefs") or {}).get("own")
-                prefs_groom.filled(cause, prefs_groom.digest(own))  # the file this fill reads, for Accept
+                prefs_groom.filled(cause, prefs_base)
 
     async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
         """The director's second closing line (§4.9b *Its first read*, *A level the person sets*, TD-662): the level in

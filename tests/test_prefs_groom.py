@@ -6,6 +6,7 @@ stays in the director's inbox until a pass concludes."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import subprocess
 from datetime import UTC, datetime, timedelta
@@ -14,11 +15,14 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 
-from sessionorc import director_work, mail, paths, prefs_groom, reports
+from sessionorc import director_work, hosts, mail, paths, prefs_groom, reports
 from sessionorc import settings as settings_mod
 from sessionorc.agent_tick import filled_for
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import MailEntry
+from shiftlead import cli
+from shiftlead import prefs as prefs_mod
+from shiftlead import profiles as profiles_mod
 
 SHELL = {"adapter": "agentshell", "argv": ["bash", "--norc", "--noprofile"], "unattended": True, "supervised": True}
 PROPOSED = "## Spending\n\n- Spend an hour before asking me about a test fixture.\n"
@@ -487,7 +491,7 @@ async def test_the_interview_is_the_persons_own(agent, tmp_path):
         w = await _make(person, tmp_path, "w", team="ao-grind")
         async with LocalClient(caller=w) as wc:
             with pytest.raises(AgentError, match="a person's own act"):
-                await wc.call("prefs_interview", prompt="interview")
+                await wc.call("prefs_interview", prompt="interview", adapter="hookstub")
         assert "prefs_interview" in mail.PERSON_ONLY
         await person.call("kill", id=w)
 
@@ -502,7 +506,8 @@ async def test_after_the_switch_over_the_interview_launches_on_the_last_used_log
         return {"id": "ao-interview"}
 
     monkeypatch.setattr(agent, "rpc_create", create)
-    await agent.rpc_prefs_interview(prompt="interview")
+    await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub")
+    assert created[-1]["adapter"] == "hookstub", "the tool the client named: the home names none (§4.3)"
     assert "login" not in created[-1], "before the switch-over: the profile, no login"
     # in the person's home directory, never `~/.shiftlead`, which interview.md tells it never to write (review of
     # #5163, second round, finding 4)
@@ -514,13 +519,13 @@ async def test_after_the_switch_over_the_interview_launches_on_the_last_used_log
         return last
 
     monkeypatch.setattr(agent, "rpc_last_login", last_login)
-    with pytest.raises(Exception, match="no claude-code login was used here yet"):
-        await agent.rpc_prefs_interview(prompt="interview")
-    last["claude-code"] = "claude-code:work"
-    await agent.rpc_prefs_interview(prompt="interview")
-    assert created[-1]["login"] == "claude-code:work"
-    await agent.rpc_prefs_interview(prompt="interview", login="claude-code:other")
-    assert created[-1]["login"] == "claude-code:other", "a named login stands"
+    with pytest.raises(Exception, match="no hookstub login was used here yet"):
+        await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub")
+    last["hookstub"] = "hookstub:work"
+    await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub")
+    assert created[-1]["login"] == "hookstub:work"
+    await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub", login="hookstub:other")
+    assert created[-1]["login"] == "hookstub:other", "a named login stands"
 
 
 def test_an_interviews_proposal_is_drawn_as_its_sessions_not_the_directors():
@@ -751,7 +756,7 @@ async def test_the_interviews_proposal_is_held_to_the_file_as_it_started(agent, 
         return {"id": "ao-interview"}
 
     monkeypatch.setattr(agent, "rpc_create", create)
-    await agent.rpc_prefs_interview(prompt="interview", target=str(target))
+    await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub", target=str(target))
     target.write_text("- Mine.\n- And this.\n")
     _git(clone, "commit", "-qam", "by hand")
     now = prefs_groom.digest(target)
@@ -761,6 +766,94 @@ async def test_the_interviews_proposal_is_held_to_the_file_as_it_started(agent, 
         prefs_groom.commit_to_layer(target, PROPOSED, "x", got["base"])
     # a session with no reading of its own is held to the file at its propose
     assert prefs_groom.propose(PROPOSED, "1 added", "person", base=now)["base"] == now
+
+
+async def test_the_interview_starts_on_no_tool_the_client_did_not_name(agent):
+    with pytest.raises(Exception, match="name the tool"):
+        await agent.rpc_prefs_interview(prompt="interview")
+
+
+async def test_an_interview_can_have_a_second_proposal_accepted(agent, tmp_path, monkeypatch):
+    """Its own accepted proposal is what the next is written from, never a change by someone else; an edit committed
+    after that acceptance is still refused."""
+    await park_ticks(agent)
+    _up, clone, target = _committed(tmp_path, "- Mine.\n")
+
+    async def create(**kw):
+        return {"id": "ao-interview"}
+
+    monkeypatch.setattr(agent, "rpc_create", create)
+    await agent.rpc_prefs_interview(prompt="interview", adapter="hookstub", target=str(target))
+    async with LocalClient() as person:
+        prefs_groom.propose("- Mine.\n- One.", "1 added", "ao-interview", base=prefs_groom.digest(target))
+        await person.call("prefs_accept", target=str(target))
+        _git(clone, "push", "-q")
+        prefs_groom.propose("- Mine.\n- Two.\n", "1 added", "ao-interview", base=prefs_groom.digest(target))
+        await person.call("prefs_accept", target=str(target))
+        assert target.read_text() == "- Mine.\n- Two.\n"
+        target.write_text("- Mine.\n- By hand.\n")
+        _git(clone, "commit", "-qam", "by hand")
+        prefs_groom.propose(PROPOSED, "1 added", "ao-interview", base=prefs_groom.digest(target))
+        with pytest.raises(AgentError, match="has changed since this proposal was written"):
+            await person.call("prefs_accept", target=str(target))
+
+
+async def test_the_fill_reads_the_persons_file_before_the_session_launches(agent, tmp_path, monkeypatch):
+    """An edit saved while the director launches is not the file its prompt read, so Accept refuses rather than
+    writing over it."""
+    await park_ticks(agent)
+    target = tmp_path / "preferences.md"
+    target.write_text("- Mine.\n")
+    before = prefs_groom.digest(target)
+
+    async def replay(s, *a, **kw):
+        target.write_text("- Mine.\n- Saved during the launch.\n")
+        agent.sessions[s.id] = dataclasses.replace(s)
+
+    async def on_login(s):
+        return {}
+
+    async def reads(s, cause):
+        return ""
+
+    async def refused(*a):
+        return False
+
+    monkeypatch.setattr(agent, "_replay", replay)
+    monkeypatch.setattr(agent, "_builtin_login", on_login)
+    monkeypatch.setattr(agent, "_director_reads", reads)
+    monkeypatch.setattr(agent, "_start_refused", refused)
+    async with LocalClient() as person:
+        d = await _make(person, tmp_path, "director", prompt="brief", seat={"trigger": "prompt"})
+        await person.call("kill", id=d)
+    rd = agent.sessions[d]
+    rd.seat = {**rd.seat, "prefs": {"own": str(target)}}
+    rd.seat_due = {"at": _iso(datetime.now(UTC)), "by": "groom", "groom": "first", "due": "first"}
+    await agent._fill(rd, datetime.now(UTC), list(agent.sessions.values()))
+    assert prefs_groom.read()["filled"]["base"] == before
+
+
+@pytest.mark.parametrize("node", [False, True])
+def test_a_node_sends_no_path_of_its_own_layer_file(monkeypatch, tmp_path, node):
+    """The home reads the path on its own disk (§4.9b *Grown and groomed*)."""
+    target = tmp_path / "preferences.md"
+    monkeypatch.setattr(prefs_mod, "own", lambda roots=None: (target, ""))
+    monkeypatch.setattr(hosts, "is_node", lambda: node)
+    assert prefs_mod.home_target() == ({} if node else {"target": str(target)})
+
+
+def test_ao_prefs_interview_names_the_tool(monkeypatch, capsys):
+    sent: list[tuple[str, dict]] = []
+
+    def call_sync(method, **kw):
+        sent.append((method, kw))
+        return {"id": "ao-interview", "dir": "~"}
+
+    monkeypatch.setattr(cli, "call_sync", call_sync)
+    monkeypatch.setattr(prefs_mod, "interview_prompt", lambda: "interview")
+    monkeypatch.setattr(prefs_mod, "home_target", dict)
+    assert cli.main(["prefs", "interview"]) == 0
+    assert sent == [("prefs_interview", {"prompt": "interview", "adapter": profiles_mod.DEFAULT_ADAPTER})]
 
 
 def test_accept_is_refused_where_no_reading_was_kept_unless_the_file_already_says_it(tmp_path):
@@ -795,3 +888,23 @@ def test_every_preferences_press_has_a_route():
     from shiftlead.ui.app import PERSON_ACTIONS
 
     assert {"prefs_accept", "prefs_discard", "prefs_groom", "prefs_interview"} <= set(PERSON_ACTIONS)
+
+
+async def test_the_cards_interview_press_names_the_tool(agent, monkeypatch):
+    """The page's road hands the home the tool too, as `ao prefs interview` does (§4.3)."""
+    import httpx
+
+    from shiftlead.ui.app import create_app
+
+    sent: list[dict] = []
+
+    async def interview(**kw):
+        sent.append(kw)
+        return {"id": "ao-interview", "name": "interview"}
+
+    monkeypatch.setattr(agent, "rpc_prefs_interview", interview)
+    monkeypatch.setattr(prefs_mod, "interview_prompt", lambda: "interview")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()), base_url="http://t") as ac:
+        got = await ac.post("/api/person/prefs_interview", json={})
+    assert got.json()["ok"], got.text
+    assert sent[0]["adapter"] == profiles_mod.DEFAULT_ADAPTER and sent[0]["prompt"] == "interview"

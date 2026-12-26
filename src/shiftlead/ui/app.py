@@ -9337,19 +9337,16 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # own interactive session in the home directory with `interview.md` filled, its Focus opened by the page
             from shiftlead import prefs as prefs_mod
 
-            more: dict[str, Any] = {}
-            if await asyncio.to_thread(teamstore.first_shape_off):
-                last = await call("last_login") or {}
-                login = last.get("claude-code") if isinstance(last, dict) else None
-                if not login:
-                    raise HTTPException(409, "no claude-code login was used here yet: start a session on one first")
-                more["login"] = str(login)
             prompt = await asyncio.to_thread(prefs_mod.interview_prompt)
-            mine, _why = await asyncio.to_thread(prefs_mod.own)
-            if mine is not None:
-                more["target"] = str(mine)
+            more: dict[str, Any] = await asyncio.to_thread(prefs_mod.home_target)
             # the person's own (§4.9b, review of #5163), a start: an operation (§4.4)
-            s = await call("prefs_interview", prompt=prompt, **more, **_press_args(body))
+            s = await call(
+                "prefs_interview",
+                prompt=prompt,
+                adapter=profiles_mod.DEFAULT_ADAPTER,
+                **more,
+                **_press_args(body),
+            )
             if running := _still_running(s):  # its id is the operation's result, which the page waits for
                 return JSONResponse({"ok": True, **running})
             return JSONResponse({"ok": True, "id": s["id"], "name": s.get("name")})
@@ -9362,9 +9359,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
             more = {"at": str(body["at"])} if action != "prefs_groom" and body.get("at") else {}
             if action == "prefs_accept":
-                mine, _why = await asyncio.to_thread(prefs_mod.own)
-                if mine is not None:
-                    more["target"] = str(mine)
+                more.update(await asyncio.to_thread(prefs_mod.home_target))
                 more.update(_press_args(body))  # a fetch and a commit: an operation (§4.4)
             got = await call(action, **more)
             return JSONResponse({"ok": True, **got})

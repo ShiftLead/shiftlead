@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import brief as brief_mod
-from sessionorc import prefs_groom
+from sessionorc import hosts, prefs_groom
 from shiftlead import layers
 
 PACKAGE = Path(__file__).parent / "briefs" / brief_mod.PREFS_FILE
@@ -73,6 +73,16 @@ def own(roots: Iterable[Path | str] | None = None) -> tuple[Path | None, str]:
     if not mine:
         return None, layers.NO_LAYER
     return layers.path_of(mine[-1], brief_mod.PREFS_FILE), ""
+
+
+def home_target() -> dict[str, str]:
+    """`{target}`, the person's preferences file as this machine's layers name it, for a `prefs_*` call. `{}` with no
+    layer of theirs, and at a node: the home reads the path on its own disk, so a node's names nothing there (§4.9b
+    *Grown and groomed*)."""
+    if hosts.is_node():
+        return {}
+    mine, _why = own()
+    return {"target": str(mine)} if mine is not None else {}
 
 
 def own_spec(roots: Iterable[Path | str] | None = None) -> dict[str, Any]:

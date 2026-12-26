@@ -4037,12 +4037,6 @@ def cmd_director(args: argparse.Namespace) -> int:
     return _attach(args, str(s["id"]), s)
 
 
-def _prefs_target() -> dict[str, str]:
-    """`{target}` the person's preferences file as the layers name it, `{}` with no layer of theirs."""
-    mine, _why = prefs_mod.own()
-    return {"target": str(mine)} if mine is not None else {}
-
-
 def cmd_prefs_verb(args: argparse.Namespace) -> int:
     """`ao prefs groom|interview|accept|discard|propose` (design §4.7, §4.9b *Grown and groomed*, TD-663): the first
     four a person's own, refused to a session as `set_settings` is; `propose <file> --why "<line>"` the director
@@ -4056,7 +4050,7 @@ def cmd_prefs_verb(args: argparse.Namespace) -> int:
             text = pathlib.Path(args.file).expanduser().read_text(encoding="utf-8")
         except OSError as e:
             raise AgentError(f"cannot read {args.file}: {e}") from None
-        got = call_sync("prefs_propose", text=text, why=args.why, **_prefs_target())
+        got = call_sync("prefs_propose", text=text, why=args.why, **prefs_mod.home_target())
         return emit(args, got, lambda: print(f"proposed: {got['proposal']['why']} — the person's Inbox shows it"))
     if args.file or args.why:
         raise AgentError(f"ao prefs {verb} takes no file and no --why")
@@ -4070,7 +4064,7 @@ def cmd_prefs_verb(args: argparse.Namespace) -> int:
         got = call_sync("prefs_discard", **at)
         return emit(args, got, lambda: print("discarded: the groom pass is concluded"))
     if verb == "accept":
-        got = call_sync("prefs_accept", **at, **_prefs_target())
+        got = call_sync("prefs_accept", **at, **prefs_mod.home_target())
         return emit(
             args,
             got,
@@ -4078,7 +4072,12 @@ def cmd_prefs_verb(args: argparse.Namespace) -> int:
         )
     # interview: the person's own interactive session in the home directory (§4.9b *The interview*), refused to a
     # session by the home (`prefs_interview` is person-only)
-    got = call_sync("prefs_interview", prompt=prefs_mod.interview_prompt(), **_prefs_target())
+    got = call_sync(
+        "prefs_interview",
+        prompt=prefs_mod.interview_prompt(),
+        adapter=teams.profiles.DEFAULT_ADAPTER,
+        **prefs_mod.home_target(),
+    )
     return emit(args, got, lambda: print(f"{got['id']}  ({got.get('dir')})\nattach: tmux attach -t {got['id']}"))
 
 

@@ -162,7 +162,7 @@ async def _prefs_accept(agent, tmp_path, monkeypatch, forge, me) -> dict[str, An
 
 
 async def _prefs_interview(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
-    return {"prompt": "interview"}
+    return {"prompt": "interview", "adapter": "claude-code"}
 
 
 # an intake's press waits in its write of the note
