@@ -389,3 +389,19 @@ moved = '''
 say so in the entry's Log (`ledger.py note`)'''
 old = '''
 say so on docs/user_attention.md'''
+
+[archivefact]
+moved = '''
+archives the entry, or leaves it open behind `step (<person>)` with its **Last step:** and nothing else in `Blocked by`'''
+old = '''
+archives the entry'''
+
+[laststep]
+moved = "\n\n**A step only the person can take stays on the entry.** Archive the entry in your pull request, unless its work ends with a step only the person can take, one no session may do (a deploy, a promote, a look). Then leave it open and write that step on it, `agent-cadence run ledger.py step TD-n --last-step \"…\"` (`--look` for a look), with nothing else in its `Blocked by`: the person's **Done** archives it. A last step holds whatever waits on the entry, so where something waiting on it, or the design it is part of, needs only the merge, make the step an entry of its own, `ledger.py new --id TD-n --title \"…\" --why <file> --last-step \"…\"` (its id from `ao td reserve`), and archive this one."
+old = ""
+
+[gatefix]
+moved = '''
+the ledger's archive writer gates each live check `Blocked by:` TD-m as it archives it, so write no such gate; the PR that archives that fix entry TD-m (its last build's) appends its own PR to that check's `Kind:` line (`ledger.py set TD-n --kind "live-check #<old> #<this>"`) in a commit after the PR is opened'''
+old = '''
+the PR that archives that fix entry TD-m (its last build's) adds `event (live-td<m>)`, section and gate, to each open live check `Blocked by:` TD-m, and appends its own PR to that check's `Kind:` line (`ledger.py set TD-n --kind "live-check #<old> #<this>"`) in a commit after the PR is opened'''

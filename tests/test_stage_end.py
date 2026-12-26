@@ -99,6 +99,9 @@ class Fake:
     def fetched_head(self, _branch):
         return self.fetched
 
+    def text_at(self, _path, _ref):
+        return None
+
     def pull_request(self, _branch, _number):
         return self.pr
 
@@ -1528,3 +1531,92 @@ def test_an_audits_filing_pull_request_is_read_on_the_forge_with_whose_it_is(tmp
     why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1", "TD-2"], 7, {}, 5)
     assert why == "TD-2: #7 does not add its file" and at == head, "TD-2 is at the base: only TD-1 is added"
     assert ("docs/ledger/TD-2.md", "main") in reads
+
+
+# -- a moved repo's last step (§4.4b *What finishes an entry's work stays on it*, TD-3598) --------------------
+
+README = "# Ledger\n\nLedgerboard: 4\nPeople: paul\n"
+STEPPED = (
+    "## TD-7: A build\n\n**Priority:** Low\n**Kind:** {kind}\n**Blocked by:** {blocked}\n\n**Why:** It.\n\n{extra}"
+)
+LAST = "**Last step:** Deploy the Worker.\n"
+NOT_LAST = "**Step:** Deploy the Worker.\n"
+
+
+def _moved(blocked="step (paul)", extra=LAST, *, readme=README, kind="build", base_blocked="", **pr):
+    at = {
+        ("docs/ledger/README.md", BASE_SHA): readme,
+        ("docs/ledger/TD-7.md", BASE_SHA): STEPPED.format(kind=kind, blocked=base_blocked, extra=""),
+        ("docs/ledger/TD-7.md", HEAD): STEPPED.format(kind=kind, blocked=blocked, extra=extra),
+    }
+    pr = {"files": ("src/x.py", "docs/ledger/TD-7.md"), "base": BASE_SHA, **pr}
+    return Checked(_pr(**pr), files=at)
+
+
+def test_a_moved_repos_build_ends_work_pushed_behind_a_last_step_in_place_of_the_archive():
+    store = _store()
+    assert _end(store, "work-pushed", facts=_moved())["went"] == "review"
+    assert store.record["last_step"] == 9 and store.record["pr"] == 9
+
+
+@pytest.mark.parametrize(
+    ("blocked", "extra", "readme"),
+    [
+        ("step (paul), TD-8", LAST, README),  # another blocker
+        ("step (paul), until 2999-01-01", LAST, README),
+        ("step (paul)", NOT_LAST, README),  # a Step that is not the last
+        ("step (paul)", "", README),  # no sentence
+        ("step (sam)", LAST, README),  # a person the ledger does not name
+        ("", LAST, README),  # no gate
+        ("step (paul)", LAST, "# Ledger\n\nLedgerboard: 3\nPeople: paul\n"),  # a repo that has not moved
+    ],
+)
+def test_work_pushed_is_refused_as_unarchived_where_the_entry_is_not_left_to_a_last_step_alone(blocked, extra, readme):
+    store = _store()
+    with pytest.raises(Refused, match="does not archive TD-7"):
+        _end(store, "work-pushed", facts=_moved(blocked, extra, readme=readme))
+    assert store.writes == 0
+
+
+def test_a_later_work_pushed_that_archives_clears_the_last_step_mark():
+    store = _store(last_step=9)
+    _end(store, "work-pushed", facts=_moved(files=("docs/ledger/archive/TD-7.md",)))
+    assert store.record["last_step"] is None
+
+
+@pytest.mark.parametrize(
+    ("blocked", "extra"),
+    [
+        ("step (paul)", LAST + "\n**Answers:** Works | Not right: <what>\n\n**Lifts:** Works\n"),
+        ("step (paul)", NOT_LAST),
+        ("decision (paul)", "**Ask:** Keep it?\n\n**Answers:** Keep — a | Drop — b\n\n**Lifts:** Keep\n"),
+    ],
+)
+def test_check_waits_in_a_moved_repo_takes_a_persons_gate_with_its_sentence_and_no_board_item(blocked, extra):
+    store = _store()
+    facts = _moved(blocked, extra, kind="live-check #40", files=("docs/ledger/TD-7.md",))
+    assert _end(store, "check-waits", "a look", facts)["went"] == "merge"
+    assert store.record["check_waits"] == 9 and store.record["last_step"] is None
+
+
+@pytest.mark.parametrize(
+    ("blocked", "extra"),
+    [
+        ("step (paul)", ""),
+        ("decision (paul)", ""),
+        ("decision (paul)", "**Ask:** Keep it?\n"),  # no answer that lifts
+        ("step (sam)", LAST),
+    ],
+)
+def test_check_waits_in_a_moved_repo_is_refused_on_a_gate_that_does_not_hold(blocked, extra):
+    store = _store()
+    facts = _moved(blocked, extra, kind="live-check #40", files=("docs/ledger/TD-7.md",))
+    with pytest.raises(Refused, match="with its sentence on the entry"):
+        _end(store, "check-waits", "a look", facts)
+    assert store.writes == 0
+
+
+def test_an_old_repos_check_waits_takes_no_step():
+    facts = _waits("step (paul)", extra={("docs/ledger/TD-7.md", HEAD): LIVE.format(blocked="step (paul)") + LAST})
+    with pytest.raises(Refused, match="with its open `decide` item"):
+        _end(_store(), "check-waits", "a look", facts)
