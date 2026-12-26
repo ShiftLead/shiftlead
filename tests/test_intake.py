@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 
-from sessionorc import agent_common, intake, mail, paths
+from sessionorc import agent_common, intake, mail, paths, presses
 from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
 
@@ -171,6 +171,22 @@ async def test_a_note_is_on_disk_before_the_call_answers_and_one_id_is_one_note(
 
 
 @pytest.mark.integration
+async def test_an_add_cut_short_runs_again_and_writes_one_note(agent, tmp_path):
+    """§4.4 *A press sent twice is carried out once*: a home stopped under an Add leaves its line with no end, and the
+    same id again finds the note it wrote, or writes the one it did not."""
+    _registry(tmp_path, "alpha")
+    async with LocalClient() as person:
+        first = await person.call("intake_add", words="w", op="op-lost", wait=5)
+        for oid in ("op-lost", "op-unwritten"):  # begun, never ended: after the write, and before it
+            presses.Presses().begin(oid, "intake_add", "intake:new", "now")
+        agent._presses_file = presses.Presses()
+        again = await person.call("intake_add", words="w", op="op-lost", wait=5)
+        other = await person.call("intake_add", words="v", op="op-unwritten", wait=5)
+    assert again["id"] == first["id"] != other["id"]
+    notes, bad = intake.read_notes()
+    assert bad == [] and sorted(n["words"] for n in notes) == ["v", "w"]
+
+
 async def test_a_note_one_byte_over_is_refused_with_nothing_written(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
     await park_ticks(agent)

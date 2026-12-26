@@ -64,6 +64,9 @@ def attachments_dir() -> Path:
 ATTACH_PIECE_BYTES = 2 * 1024 * 1024
 # A `.part` nothing has written to for this long goes on the hourly sweep (§4.6 *Run-log retention*).
 ATTACH_PART_IDLE_S = 3600
+# An Add entry draft nothing claimed goes once nothing in it was written for this long (§4.4 *The Add entry form's
+# draft*): the form keeps its words in the browser, and a person comes back to them the same day.
+DRAFT_IDLE_S = 86400
 # An upload's `.part`, `<safe name>.<upload>.part`, the upload id `secrets.token_hex(8)`.
 UPLOAD_PART = re.compile(r".+\.[0-9a-f]{16}\.part")
 # The Add entry form's draft folder, `attachments/<draft>/` (§4.4 *The Add entry form's draft*, TD-630):

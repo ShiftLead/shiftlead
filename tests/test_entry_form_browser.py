@@ -50,7 +50,90 @@ with sync_playwright() as p:
     errors = []
     pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.goto(url + "/queue", wait_until="load")
-    if stage == "words":
+
+    def shell():
+        got = ctx.request.post(url + "/shell", form={"dir": sys.argv[3]}, headers={"Accept": "application/json"})
+        return got.json()["id"]
+
+    def lose(route):  # the home takes the press and answers it; the page never hears the answer
+        route.fetch()
+        route.abort()
+
+    if stage == "lost":
+        form(pg)
+        pg.set_input_files("#entryattachfile", sys.argv[3])
+        pg.wait_for_function("document.querySelector('#entrywhat').value.includes('/draft-')")
+        pg.route("**/api/entry/add", lose)
+        pg.click("#entryadd")
+        pg.wait_for_selector("#entryerr:not([hidden])")
+        out["kept"] = pg.input_value("#entrywhat") != ""
+        pg.unroute("**/api/entry/add")
+        pg.click("#entryadd")
+        pg.wait_for_selector("#entrydlg:not([open])", state="attached")
+        out["after"] = pg.input_value("#entrywhat")
+        out["toast"] = pg.inner_text("#toasts")
+    elif stage == "gone":
+        form(pg)
+        pg.fill("#entrywhat", "see this:")
+        pg.set_input_files("#entryattachfile", sys.argv[3])
+        pg.wait_for_function("document.querySelector('#entrywhat').value.includes('/draft-')")
+        pg.keyboard.press("Escape")
+        folder = __import__("pathlib").Path(pg.input_value("#entrywhat").split()[-1]).parent
+        __import__("shutil").rmtree(folder)  # the sweep's removal of a draft nothing claimed
+        form(pg)
+        pg.wait_for_selector("#entrygone:not([hidden])")
+        out["gone"] = [pg.inner_text("#entrygone"), pg.input_value("#entrywhat").strip()]
+        pg.set_input_files("#entryattachfile", sys.argv[3])  # a new file starts a new draft
+        pg.wait_for_function("document.querySelector('#entrywhat').value.includes('/draft-')")
+        pg.click("#entryadd")
+        pg.wait_for_selector("#entrydlg:not([open])", state="attached")
+    elif stage == "typed":
+        form(pg)
+        pg.fill("#entrywhat", "the first thing")
+        held = []
+        pg.route("**/api/entry/add", lambda r: held.append(r))
+        pg.click("#entryadd")
+        pg.wait_for_timeout(300)
+        pg.fill("#entrywhat", "the second thing")
+        held[0].continue_()
+        pg.wait_for_function("document.querySelector('#toasts').textContent.includes('Added')")
+        out["box"] = [pg.input_value("#entrywhat"), pg.locator("#entrydlg[open]").count()]
+        pg.reload(wait_until="load")
+        form(pg)
+        out["reloaded"] = pg.input_value("#entrywhat")
+    elif stage == "double":
+        pg.click("#newmenu > summary")
+        pg.click("#shellbtn")
+        pg.fill("#shelldir", sys.argv[3])
+        sent = []
+        ctx.on("request", lambda r: sent.append(r.url) if r.method == "POST" and r.url.endswith("/shell") else None)
+        with ctx.expect_page() as made:
+            pg.evaluate("() => { const b = document.querySelector('#shellstart'); b.click(); b.click(); }")
+        made.value.wait_for_url("**/focus/**", timeout=15000)
+        out["sent"] = [len(sent), len(ctx.pages)]
+    elif stage == "focus":
+        pg.goto(url + "/focus/" + shell(), wait_until="load")
+        pg.wait_for_selector("#term .xterm-screen")
+        pg.click("#cbtext")
+        pg.fill("#compose", "half a prompt")
+        pg.evaluate("() => { window.wasTerm = document.querySelector('#term .xterm'); window.wasPage = 1; }")
+        form(pg)
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("#entrydlg:not([open])", state="attached")
+        out["left"] = [pg.is_visible("#compose"), pg.input_value("#compose"), pg.evaluate(
+            "() => window.wasPage === 1 && window.wasTerm === document.querySelector('#term .xterm')")]
+    elif stage == "resume":
+        sid = shell()
+        got = ctx.request.post(url + f"/api/sessions/{sid}/kill", data={})
+        assert got.ok, got.text()
+        got = ctx.request.post(url + f"/api/sessions/{sid}/resume", data={"form": True})
+        pg.goto(url + got.json()["form"], wait_until="load")
+        out["pop"] = pg.locator("[name=pop]").count()
+        pg.wait_for_selector("form[action='/new'] button[type=submit]:not([disabled])")
+        pg.click("form[action='/new'] button[type=submit]")
+        pg.wait_for_url("**/focus/**", timeout=15000)
+        out["landed"] = [len(ctx.pages), "window=1" in pg.url]
+    elif stage == "words":
         pg.evaluate("document.body.style.minHeight = '3000px'; scrollTo(0, 500)")
         at = pg.evaluate("scrollY")
         pg.keyboard.press("e")
@@ -154,9 +237,6 @@ with sync_playwright() as p:
         w.wait_for_url("**/focus/**", timeout=15000)
         pg.wait_for_url(url + "/queue")
         out["window"] = w.url.endswith("window=1")
-    elif stage == "plain":
-        pg.goto(url + "/new?prefilled=1", wait_until="load")
-        out["pop"] = pg.locator("[name=pop]").count()
     out["errors"] = errors
     ctx.close()
     b.close()
@@ -268,9 +348,49 @@ async def test_a_session_opens_in_a_window_and_the_forms_tab_goes_back(served, a
     assert [s for s in agent.sessions.values() if s.name == "winsess"]
 
 
-async def test_a_form_reached_another_way_lands_as_before(served, browser_python):
+async def test_resume_with_changes_lands_in_its_own_tab_as_before(served, tmp_path, browser_python):
     url, _ = served
-    assert await _drive(browser_python, url, "plain") == {"pop": 0}
+    assert await _drive(browser_python, url, "resume", str(tmp_path)) == {"pop": 0, "landed": [1, False]}
+
+
+async def test_the_form_leaves_a_focus_pages_open_composer_and_terminal(served, tmp_path, browser_python):
+    url, _ = served
+    got = await _drive(browser_python, url, "focus", str(tmp_path))
+    assert got["left"] == [True, "half a prompt", True]
+
+
+async def test_an_add_whose_answer_is_lost_is_one_note_when_pressed_again(served, agent, tmp_path, browser_python):
+    url, _ = served
+    shot = tmp_path / "shelf.png"
+    shot.write_bytes(b"png")
+    got = await _drive(browser_python, url, "lost", str(shot))
+    assert got["kept"] is True and got["after"] == "" and "Added." in got["toast"]
+    notes, bad = intake.read_notes()
+    assert bad == [] and len(notes) == 1
+
+
+async def test_a_swept_picture_is_said_and_the_words_are_still_taken(served, tmp_path, browser_python):
+    url, _ = served
+    shot = tmp_path / "shelf.png"
+    shot.write_bytes(b"png")
+    got = await _drive(browser_python, url, "gone", str(shot))
+    assert got["gone"][0].startswith("The files you attached are no longer kept")
+    assert got["gone"][1] == "see this:"
+    ((note, *_), bad) = intake.read_notes()
+    assert bad == [] and note["words"].startswith("see this:") and len(note["files"]) == 1
+
+
+async def test_words_typed_while_an_add_is_out_stay(served, browser_python):
+    url, _ = served
+    got = await _drive(browser_python, url, "typed")
+    assert got == {"box": ["the second thing", 1], "reloaded": "the second thing"}
+    ((note, *_), _bad) = intake.read_notes()
+    assert note["words"] == "the first thing"
+
+
+async def test_start_pressed_twice_opens_one_shell(served, tmp_path, browser_python):
+    url, _ = served
+    assert await _drive(browser_python, url, "double", str(tmp_path)) == {"sent": [1, 2]}
 
 
 def test_the_toast_says_what_the_home_did():

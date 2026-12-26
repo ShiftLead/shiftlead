@@ -5562,11 +5562,12 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return JSONResponse(await attach_piece(call, {"draft": draft}, file, upload, offset, total, cancel))
 
     @app.get("/api/entry/form")
-    async def api_entry_form():
+    async def api_entry_form(draft: str = ""):
         """§4.9f *The form* (TD-3637): what **Goes to** holds — every repo the home reads that has a ledger, in the
         registry's order, each with whether it has a techlead (the line where it has none) and the machine its team runs
-        on where that is another — and whether **Personal** is one of them."""
-        reading = await call("intake")
+        on where that is another — and whether **Personal** is one of them. With `draft`, the form's kept token, also
+        `draft_gone`: the home no longer holds its files."""
+        reading = await call("intake", **({"draft": draft} if draft else {}))
         roots = {Path(p).name: p for p in hosts.local_host().repos()}
 
         def has_ledger(repo: str) -> bool:
@@ -5577,7 +5578,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 return True
 
         places = [p for p in reading.get("places") or () if await asyncio.to_thread(has_ledger, p["repo"])]
-        return {"places": places, "personal": bool(reading.get("personal"))}
+        gone = {"draft_gone": bool(reading.get("draft_gone"))} if draft else {}
+        return {"places": places, "personal": bool(reading.get("personal")), **gone}
 
     @app.post("/api/entry/add")
     async def api_entry_add(request: Request):

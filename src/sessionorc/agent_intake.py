@@ -193,16 +193,22 @@ class IntakeMixin:
 
     # -- reading -----------------------------------------------------------------------------------
 
-    async def rpc_intake(self, caller: Any = None) -> dict[str, Any]:
+    async def rpc_intake(self, draft: str = "", caller: Any = None) -> dict[str, Any]:
         """What the Queue's **Entries to review** and `ao entry list` read: every note of the last 14 days, oldest
-        first, with its parts, the words drawn and `techlead` saying whether the part's place can be handed to."""
+        first, with its parts, the words drawn and `techlead` saying whether the part's place can be handed to. With
+        `draft`, the form's kept token, `draft_gone` says whether this host no longer holds that folder."""
         agent_common.person_only(caller, "read the intake", SECTION, self._graph())  # type: ignore[attr-defined]
         notes, bad = await asyncio.to_thread(intake.read_notes)
         views = [self._intake_view(n) for n in notes]
         for n, view in zip(notes, views, strict=True):
             for p, shown in zip(n["parts"], view["parts"], strict=True):
                 shown["away"] = await self._intake_away(n, p)
+        gone = {}
+        if draft:
+            held = paths.DRAFT.fullmatch(str(draft)) and (paths.attachments_dir() / str(draft)).is_dir()
+            gone = {"draft_gone": not held}
         return {
+            **gone,
             "rev": self.__dict__.get("_intake_rev", 0),
             "personal": self._personal_set(),
             "repos": list(self._intake_repos()),

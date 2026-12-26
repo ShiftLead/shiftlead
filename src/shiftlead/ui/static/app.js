@@ -1751,6 +1751,7 @@
     return {
       attach,
       open(draft) { opened++; held = { draft: draft || "" }; },
+      forget() { held.draft = ""; },
       draft: () => held.draft,
     };
   };
@@ -4521,13 +4522,15 @@
     dlg.showModal(); box.focus(); box.select();
   });
   $("#shellstart") && $("#shellstart").addEventListener("click", () => {
-    const dlg = $("#shelldlg"), d = $("#shelldir").value.trim(), err = $("#shellerr");
-    if (!d) return;
+    const dlg = $("#shelldlg"), d = $("#shelldir").value.trim(), err = $("#shellerr"), start = $("#shellstart");
+    if (!d || start.disabled) return;
+    start.disabled = true;  // one shell to a press: a second while this one is out opens nothing
     store.set("lastdir", d);
     const fd = new FormData(); fd.append("dir", d);
-    AO.startWindow("shell_start", "/shell", fd, `opening a shell in ${d}…`, (why) => { err.textContent = why; err.hidden = !why; }, () => dlg.close());
+    AO.startWindow("shell_start", "/shell", fd, `opening a shell in ${d}…`, (why) => { err.textContent = why; err.hidden = !why; }, () => dlg.close())
+      .finally(() => { start.disabled = false; });
   });
-  $("#shelldir") && $("#shelldir").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#shellstart").click(); } });
+  $("#shelldir") && $("#shelldir").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) $("#shellstart").click(); } });
 
   // ---- countdowns and ages tick locally; transitions arrive as deltas, never from the clock ----
   function fmtAge(iso) {
@@ -7225,6 +7228,29 @@
     const place = () => places.find((p) => p.repo === to.value) || null;
     const typed = () => (named && nameBox.value.trim() ? nameBox.value : "");
     const save = () => { keep(ENTRY_WORDS, words.value); keep(ENTRY_DRAFT, draft()); };
+    const gone = (m) => { put("#entrygone", m); $("#entrygone").hidden = !m; };
+    // the paths of draft `d`'s files in `text`; a stored name holds these characters alone (`paths.safe_name`)
+    const filesIn = (text, d) => (d ? text.match(new RegExp(`[^\\s]*/${d}/[A-Za-z0-9._-]+`, "g")) || [] : []);
+    // the draft is no longer the form's: `paths` of its files leave the box, and the next file starts a new one
+    function dropDraft(paths) {
+      words.value = paths.reduce((t, p) => t.split(p).join(""), words.value);
+      if (attach) attach.forget();
+      save();
+    }
+    // the home removes a draft nothing claimed after a day: the form says so and still takes the words (§4.9f)
+    async function checkDraft() {
+      const d = kept(ENTRY_DRAFT); if (!d) return;
+      let v;
+      try {
+        const r = await fetch(`/api/entry/form?draft=${encodeURIComponent(d)}`);
+        if (!r.ok) return;  // not known: an Add then says what the home says, and this is asked again
+        v = await r.json();
+      } catch (e) { return; }
+      if (!v.draft_gone || kept(ENTRY_DRAFT) !== d) return;
+      dropDraft(filesIn(words.value, d));
+      gone("The files you attached are no longer kept, so they were taken out of the box. Attach them again, or add the words as they are.");
+      state();
+    }
     function state() {
       const long = AO.entryLong(words.value);
       put("#entrylong", long); $("#entrylong").hidden = !long;
@@ -7292,7 +7318,16 @@
     typeSel.addEventListener("change", readPlan);
     // checked as typed, debounced as New session's name field is (§4.5a *New session: name field → holder*)
     nameBox.addEventListener("input", () => { named = true; clearTimeout(nameBox._t); nameBox._t = setTimeout(readPlan, 250); });
-    const landed = () => { keep(ENTRY_WORDS, ""); keep(ENTRY_DRAFT, ""); keep(ENTRY_OP, ""); words.value = ""; };
+    const keptOp = () => { try { return JSON.parse(kept(ENTRY_OP) || "null"); } catch (e) { return null; } };
+    // `sent` landed, with draft `d`: the box is emptied only if it still holds what was sent. Words typed since stay,
+    // without the sent files, which are the note's now. Answers whether it emptied the box.
+    const landed = (sent, d) => {
+      gone("");
+      if (words.value !== sent) { dropDraft(filesIn(sent, d)); return false; }
+      keep(ENTRY_WORDS, ""); keep(ENTRY_DRAFT, ""); words.value = "";
+      if (attach) attach.forget();
+      return true;
+    };
     add.addEventListener("click", () => AO.timePress("intake_add", async (clock) => {
       if (busy) return;
       busy = true; state(); say("");
@@ -7300,8 +7335,7 @@
         team: v && !$("#entryteamrow").hidden ? teamSel.value : "", draft: draft() };
       // one Add, one operation: the same words sent again are one note (§4.4 *A press is an operation*)
       const key = JSON.stringify(body);
-      let was = null;
-      try { was = JSON.parse(kept(ENTRY_OP) || "null"); } catch (e) { was = null; }
+      const was = keptOp();
       const op = was && was.key === key ? was.op : AO.mintKey();
       keep(ENTRY_OP, JSON.stringify({ op, key }));
       AO.opMineAdd(op);
@@ -7312,20 +7346,24 @@
         got = await r.json();
         if (!r.ok) throw new Error(got.detail || "refused");
         if (got.state === "running") got = await AO.opAnswer(got, { clock }) || {};
-      } catch (e) { busy = false; keep(ENTRY_OP, ""); state(); return say(e.message); }
-      busy = false; landed(); state();
-      dlg.close();
+      // the id is kept whatever failed: an answer can be lost after the note was written, and the home carries a
+      // press of this id out once, running it again where nothing was written
+      } catch (e) { busy = false; state(); say(e.message); return checkDraft(); }
+      if ((keptOp() || {}).op === op) keep(ENTRY_OP, "");
+      busy = false;
+      const emptied = landed(body.words, body.draft); state();
+      if (emptied) dlg.close();
       AO.toast(AO.entryAdded(got), true);
     }));
     go.addEventListener("click", () => AO.timePress("entry_session", async (clock) => {
       goBusy = true; go.disabled = true;
-      const back = (m) => { goBusy = false; go.disabled = false; say(m); };
-      const sent = words.value;
+      const back = (m) => { goBusy = false; go.disabled = false; say(m); return checkDraft(); };
+      const sent = words.value, sentDraft = draft();
       let r, got;
       const op = AO.mintKey();
       AO.opMineAdd(op);
       try {
-        r = await clock.fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo: to.value, type: typeSel.value, priority: prioritySel.value, words: sent, draft: draft(), name: typed(), op, wait: AO.OP_WAIT }) });
+        r = await clock.fetch("/api/entry/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ repo: to.value, type: typeSel.value, priority: prioritySel.value, words: sent, draft: sentDraft, name: typed(), op, wait: AO.OP_WAIT }) });
         got = await r.json();
       } catch (e) { return back(`the page could not ask: ${e.message}`); }
       if (!r.ok) return back(got.detail || "refused");
@@ -7335,7 +7373,7 @@
         catch (e) { return back(e.message); }
         if (!got.id) return back(AO.START_LOST);
       }
-      goBusy = false; landed();
+      goBusy = false; landed(sent, sentDraft);
       try { localStorage.setItem(AO.draftKey(got.id), got.text); } catch (_) { /* no storage: Focus opens with an empty composer */ }
       // …and Focus opens it, filled and focused, once: a draft the person folded stays on the bar (TD-500)
       try { sessionStorage.setItem("ao.draft.open", got.id); } catch (_) { /* no storage: it waits on the bar */ }
@@ -7357,6 +7395,8 @@
         asked++; named = false; busy = false; goBusy = false;
         words.value = kept(ENTRY_WORDS);
         if (attach) attach.open(kept(ENTRY_DRAFT));
+        gone("");
+        checkDraft();
         nameBox.value = ""; nameBox.placeholder = ""; nameBox.classList.remove("bad"); $("#entryline").classList.remove("bad");
         typeSel.value = "debt"; prioritySel.value = "medium"; say("");
         to.innerHTML = "<option value=\"\">Sort it for me</option>"; places = []; drawPlace();
