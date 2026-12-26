@@ -2,19 +2,19 @@
  "id": "TD-3951",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3951",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3951",
  "pr": 7066,
- "entered_at": "2026-12-26T10:02:33Z",
+ "entered_at": "2026-12-26T10:06:06Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "878d701fd340845311de07f633b619e6964198f8",
+   "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -302,6 +302,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T10:02:33Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at c6639ba44. Done when is met: the rule, the refusals it covers, its bound and the filed build TD-4166; the guardians-devenv figures recomputed from its state branch agree (its records have moved on by one round). Two minor findings. (1) docs/briefs/techlead-context.md, the review-stage sentence: 'except one with only-when..., which reads only..., and one nobody changed since...' reads the second 'one' as another stage; it means a pull request, which never reaches the stage. Make it a sentence of its own. (2) docs/synopses/TD-3951.md, What it assumes: 'ShiftLead's own work met the case twice in a month', but one of the two is a job's (design: 'one entry's and one job's'), which the rule does not cover, so it would have saved once.",
+   "by": "ao-shiftlead-first-read-td-3951",
+   "to": "second-read",
+   "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3951",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T10:03:09Z",
+    "ended": "2026-12-26T10:06:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 931754,
+      "cache_write": 108396,
+      "input": 22,
+      "output": 10576,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6326
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 36316,
+      "cache_read": 3018451,
+      "cache_write": 274142,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7617
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T10:06:06Z"
   }
  ],
  "intent": null,
