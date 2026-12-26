@@ -345,13 +345,13 @@ def repo_facet(
     entries = led.get("entries")
     open_ = prs.get("open")
     oldest = _age(open_[0].get("created"), now) if open_ else ""
-    # a filing PR's row is no red PR, nor a gate sweep's lift or sweep PR: the facet's count and its hover leave
+    # a filing PR's row is no red PR, nor a gate sweep's lifts or sweep PR: the facet's count and its hover leave
     # them out (§4.4, TD-1811, TD-1854)
     red = [
         {**x, "age": _age(x["since"], now)}
         for x in teamrun.red_prs(r, fleet, now)
         # nor is a green one the person handed over, but a handed one that is red still counts (TD-3162)
-        if x["word"] not in ("filing", "lift", "lifts", "sweep") and x.get("red_since")
+        if x["word"] not in ("filing", "lifts", "sweep") and x.get("red_since")
     ]
     # CI that never started, counted apart from red (§4.4, TD-686): the person's, not a lane's
     not_run = [p for p in open_ or [] if isinstance(p, dict) and p.get("checks") == "not_run"]

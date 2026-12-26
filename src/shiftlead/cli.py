@@ -2691,14 +2691,14 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         # a red PR nobody holds is a work order too (§4.4, TD-613), counted pickable as a decided line is
         reds = teamrun.pr_orders(r)
         syncs = [e for e in reds if e.get("sync")]  # a sync PR's order, counted apart (TD-684)
-        # the gate sweep's lift and sweep PRs, counted apart, an unserved repo's the person's (TD-1450, TD-1854)
+        # the gate sweep's lifts and sweep PRs, counted apart, an unserved repo's the person's (TD-1450, TD-1854)
         gates = [*reds, *teamrun.person_pr_orders(r)]
-        lifts = [e for e in gates if e.get("lift") or e.get("lifts")]
+        lifts = [e for e in gates if e.get("lifts")]
         sweeps = [e for e in gates if e.get("sweep") and e.get("sweep") != "record"]
         records = [e for e in gates if e.get("sweep") == "record"]  # the sweep's record PRs, counted apart (TD-2225)
         filings = [e for e in reds if e.get("filing")]  # and a filing PR's, apart from the red ones (TD-1811)
         handed = [e for e in reds if e.get("handed")]  # one the person handed over, green or red, apart too (TD-3162)
-        kinds = ("sync", "lift", "lifts", "sweep", "handed", "filing")
+        kinds = ("sync", "lifts", "sweep", "handed", "filing")
         n = len([e for e in reds if not any(e.get(k) for k in kinds)])
         decided += f", {len(syncs)} sync PR{'' if len(syncs) == 1 else 's'} to land" if syncs else ""
         decided += f", {len(lifts)} lift PR{'' if len(lifts) == 1 else 's'} to take" if lifts else ""
@@ -2798,7 +2798,7 @@ def _unserved_lanes(r: dict[str, Any]) -> None:
     reading its lane here finds nothing in it, and the first line's *unserved: <the lack>* is its lane note. The
     counts move by `counts`: what a session could take leaves its count for `unserved`, and every other keeps its
     own, so they add up to the open entries (§4.7, TD-3487). The PRs, the board and the doing log are read as in
-    any repo. The gate sweep's lift and sweep orders there are the person's, carried as `person_orders`, each
+    any repo. The gate sweep's lifts and sweep orders there are the person's, carried as `person_orders`, each
     `for_page: unserved` (TD-1854)."""
     led = r.get("ledger") or {}
     kinds = led.get("by_kind")
@@ -2813,7 +2813,7 @@ def _unserved_lanes(r: dict[str, Any]) -> None:
                 kinds["unserved"] = int(kinds.get("unserved") or 0) + 1
         if e.get("for_page") in UNSERVED_KINDS:
             e["for_page"], e["pickable"] = "unserved", "no"
-    # but for the gate sweep's lift and sweep orders, the person's there, never pickable (§4.7, TD-1854)
+    # but for the gate sweep's lifts and sweep orders, the person's there, never pickable (§4.7, TD-1854)
     r["person_orders"] = [{**e, "for_page": "unserved", "pickable": "no"} for e in teamrun.person_pr_orders(r)]
 
 
@@ -2832,25 +2832,10 @@ def _repo_list(e: dict[str, Any]) -> str:
     return "blocked" if ledger_mod.only_timed(e) else ""
 
 
-def _lifts(r: dict[str, Any]) -> dict[str, list[int]]:
-    """Each live check's open lift PRs (§4.7 `ao repo`, §4.9b, TD-1452), by entry id, from the repo reading's
-    open-PR list — the list the work orders read, no new forge call: a PR whose branch is
-    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or one outside the org's left out as the
-    orders leave them out."""
-    out: dict[str, list[int]] = {}
-    for p in (r.get("prs") or {}).get("open") or []:
-        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or workorders.theirs(p):
-            continue
-        if (got := reports.lift_of(p.get("branch"))) and got[2]:  # a live check's gate alone (TD-1854)
-            out.setdefault(got[0], []).append(int(p["number"]))
-    return {k: sorted(v) for k, v in out.items()}
-
-
-def _live_mark(e: dict[str, Any], lifts: list[int] | None = None) -> str:
+def _live_mark(e: dict[str, Any]) -> str:
     """The words before a live check's title (design §4.9b, TD-323, TD-1452): *live check* and the build's
     PRs from its `Kind:` line, so a pick says it is a read and not a build; *not live #n* while the
-    reading says its build is not live — words beside the gate, which alone holds — and *lift #n open*
-    (*lift #a #b open*) while an open PR lifts its gate."""
+    reading says its build is not live — words beside the gate, which alone holds."""
     if e.get("kind") != "live-check":
         return ""
     prs = " ".join(f"#{n}" for n in e.get("built") or [])
@@ -2859,8 +2844,6 @@ def _live_mark(e: dict[str, Any], lifts: list[int] | None = None) -> str:
         if e.get("live") == "yes"
         else f"live check, not live {prs or '(no PR on its Kind: line)'}"
     )
-    if lifts:
-        words += f", lift {' '.join(f'#{n}' for n in lifts)} open"
     return f"{words}: "
 
 
@@ -3145,8 +3128,6 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 said = f" · red since {e.get('red_since') or '?'}: {why}"
                 if e.get("lifts"):  # a pass's lifts PR left open (§4.4, TD-3509)
                     said = f" · lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
-                if e.get("lift"):  # a lift PR, at its entry's priority (§4.4, TD-1450, TD-1854)
-                    said = f" · lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
                 if e.get("sweep"):  # the gate sweep's board PR or its record PR (§4.4, TD-1854, TD-2225)
                     word, what = workorders.sweep_words(e)
                     said = f" · {word} since {e.get('sweep_since') or '?'}: {what}"
@@ -3158,14 +3139,12 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 print(f"  {'pickable':<12} {e['id']}  {prio:<6}  {'grinders':<11}  {e.get('title') or ''}{said}")
             # an unserved repo's gate sweep PRs are the person's, never a lane's (§4.7, §5 *The seams*, TD-1854)
             for e in teamrun.person_pr_orders(r):
-                said = f"lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
                 if e.get("lifts"):
                     said = f"lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
-                if e.get("sweep"):
+                else:
                     word, what = workorders.sweep_words(e)
                     said = f"{word} since {e.get('sweep_since') or '?'}: {what}"
                 print(f"  the person's · {e['id']}  {e.get('title') or ''} · {said}")
-            lifts = _lifts(r)
             for kind in ("pickable", "design", "blocked"):
                 ids = [e for e in (r.get("ledger") or {}).get("entries") or [] if _repo_list(e) == kind]
                 # the pick order is the rank (design §4.4 *The Queue*, §4.8 *Choosing in a free-pick lane*,
@@ -3190,7 +3169,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
                     at = f" · up next {e['place']}" if e.get("place") else ""
                     if at and e.get("lane_order_may_differ"):
                         at += " (lane order may differ)"
-                    mark = _live_mark(e, lifts.get(e["id"]))
+                    mark = _live_mark(e)
                     print(f"  {kind:<12} {e['id']}  {prio:<6}  {owner:<11}  {mark}{e['title']}{at}")
             for h in r.get("holds", []):
                 pr = f" → #{h['pr']}" if h.get("pr") else ""
@@ -4357,7 +4336,6 @@ def _pr_wait(args: argparse.Namespace) -> int:
     a `--head` that is no sha) with the why. A call of its own
     connection to the `pr_wait` RPC, which a Ctrl-C ends; the reading's refresh is the wake. A connection
     the home drops under it (a promote's restart) is remade for the time left, as `ao wait`'s is."""
-    from sessionorc import reports
 
     gone = reports.PR_WAIT_EXIT["gone"]
     if args.head and not re.fullmatch(r"[0-9a-fA-F]{7,40}", args.head):

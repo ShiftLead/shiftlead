@@ -259,7 +259,7 @@ def pr_rows(
     conflicting — its word, how long, and past `ORPHAN_AFTER` whose it is among `fleet`'s records
     (`teamrun.red_prs`, TD-613), or a filing PR the reading lists, its word *filing* and its age since `created`
     (§4.4 *A filing PR nobody holds is a work order*, TD-1811), or a PR the gate sweep opened that the reading
-    lists, its word *lift* or *sweep*, its age since its stamp and the gate it lifts in its tag's title (§4.4 *A PR
+    lists, its word *lifts* or *sweep*, its age since its stamp and what it holds in its tag's title (§4.4 *A PR
     the gate sweep opens is the team's at once*, TD-1854), or one the person handed over, its word *handed*, its age
     since the press and its order's reason in the title (§4.4 *What a hand-over gives*, TD-3162);
     `not_run` for one whose CI never started

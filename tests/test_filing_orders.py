@@ -63,7 +63,7 @@ def test_a_filing_pr_green_pending_or_with_no_checks_passes_once_open_a_day(chec
         {"draft": True},
         {"fork": True},
         {"sync": True, "sync_since": T0.isoformat()},
-        {"branch": "lift/TD-9/live", "lift": True, "lift_since": T0.isoformat()},
+        {"branch": "lifts/2026-11-05T0607Z", "lifts": [{"id": "TD-9"}], "lifts_since": T0.isoformat()},
         {"filing": False},
         {"filing_head": "older"},  # `filing` read at another head: not yet read at this one
         {"held_head": "older"},  # `held` unread at this head
@@ -428,10 +428,11 @@ def test_the_grinder_brief_carries_the_gate_sweep_takers_steps_by_head():
     text = (Path(__file__).parents[1] / "src/shiftlead/briefs/grinder.md").read_text()
     start = text.index("**A PR the gate sweep opens**")
     path = text[start : text.index("**A filing PR** (a `pr:<n>` order marked *filing*", start)]
-    for step in ("`sweep/<date>`", "`notices/<repo>-sweep-<date>`", "read as a filing PR", "`read_open`",
-                 "send no second ask", "`cadence-review:`", "Where it names none, you merge it", "`ledger.py lift TD-n", "keeping both sides' item files",
-                 "**every lift but a live one**", "**a `host-log` gate's lift**", "never re-run",
-                 "event_checks.py --json`", "never the exit code", "*impossible*", "never a drop",
-                 "*The home's gate sweep (design §4.4, TD-1376) lifts …*", "no staleness test",
-                 "edit cannot be re-done", "**A live check's lift**", "*not yet* is never merged"):  # fmt: skip
+    for step in ("`lifts/<time>`", "`sweep/<date>`", "`notices/<repo>-sweep-<date>`", "read as a filing PR",
+                 "`read_open`", "send no second ask", "`cadence-review:`", "Where it names none, you merge it",
+                 "`agent-cadence run ledger.py lift TD-n", "keeps both sides' item files", "**a lifts PR**",
+                 "does not read *passed*", "leave every `- lift:` line", "event_checks.py --json`",
+                 "never the exit code", "no staleness test", "edit cannot be re-done"):  # fmt: skip
         assert step in path, step
+    for gone in ("lift/TD-n", "**A live check's lift**", "**every lift but a live one**"):
+        assert gone not in text, gone

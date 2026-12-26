@@ -3284,8 +3284,8 @@ def test_the_grinder_preset_takes_a_decided_board_line_first_with_its_four_outco
     text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/grinder.md").read_text()
     assert "A decided board line comes next" in text and "Take it before every other order and any entry" in text
     # the pick order (§4.4 *A filing PR nobody holds is a work order*, TD-1854): sync, board, red/lift/sweep, filing
-    order = "sync orders, decided board lines, red, lift and sweep orders, filing orders, then the lane's entries"
-    assert order in text and "lists no `pr:<n>` order nobody holds (a sync, red, lift, sweep or filing PR's)" in text
+    order = "sync orders, decided board lines, red, lifts and sweep orders, filing orders, then the lane's entries"
+    assert order in text and "lists no `pr:<n>` order nobody holds (a sync, red, lifts, sweep or filing PR's)" in text
     assert "`ao progress claim board:<key>`" in text and "`ao progress done board:<key> --pr <n>`" in text
     for outcome in (
         "needs nothing but the line closed",
