@@ -99,12 +99,16 @@ def short(tid: str) -> str:
     return written(number(tid), prefix_of(tid))
 
 
-def same(a: Any, b: Any) -> bool:
-    """Two ids of one repo one entry, by number where both are ids in any case (`TD-9` and `td-009`, `TD-4` and
-    `SL-004`), else as written."""
+def same(a: Any, b: Any, prefixes: Sequence[str] | None = None) -> bool:
+    """Two ids of one repo one entry, by number where both are ids in any case with one prefix (`TD-9` and `td-009`)
+    or with two that the repo lists (`TD-4` and `SL-004`), else as written: `PR-12` is not `TD-012`. `prefixes` are the
+    repo's (`prefixes_of`); a caller that knows no repo leaves them out, and every known repo's are read."""
     a, b = str(a or ""), str(b or "")
     if is_id(a) and is_id(b):
-        return number(a) == number(b)
+        one, two = prefix_of(a), prefix_of(b)
+        names = all_prefixes() if prefixes is None else prefixes
+        if one == two or (one in names and two in names):
+            return number(a) == number(b)
     return a == b
 
 
@@ -140,20 +144,52 @@ def learn(repos: Mapping[Any, Any]) -> None:
         led = reading.get("ledger") or {}
         got = tuple(led.get("prefixes") or ())
         if len(got) > 1:
-            _REPO_PREFIXES[name], _REPO_IDS[name] = got, tuple(led.get("ids") or ())
+            _REPO_PREFIXES[name.casefold()], _REPO_IDS[name.casefold()] = got, tuple(led.get("ids") or ())
         elif got:  # read, with no name of its own; a reading that could not be made keeps what was known
-            _REPO_PREFIXES.pop(name, None)
-            _REPO_IDS.pop(name, None)
+            _REPO_PREFIXES.pop(name.casefold(), None)
+            _REPO_IDS.pop(name.casefold(), None)
+
+
+def _key(repo: str | None) -> str:
+    """A repo's key here: the last component of its name or root, whatever its case (a claim's is casefolded)."""
+    return str(repo or "").rstrip("/").rpartition("/")[2].casefold()
+
+
+def named_repos() -> dict[str, dict[str, list[str]]]:
+    """`{name: {prefixes, ids}}` of each known repo with a name of its own: what the home tells a node, which reads no
+    repo facts and reads its own sessions' branches (§4.4)."""
+    return {n: {"prefixes": list(p), "ids": list(_REPO_IDS.get(n, ()))} for n, p in _REPO_PREFIXES.items()}
+
+
+def take_named(repos: Mapping[Any, Any]) -> None:
+    """A node's `learn`: the home's `named_repos`, whole, in place of what was known."""
+    _REPO_PREFIXES.clear()
+    _REPO_IDS.clear()
+    for name, got in repos.items():
+        if isinstance(got, Mapping) and got.get("prefixes"):
+            _REPO_PREFIXES[str(name)] = tuple(got["prefixes"])
+            _REPO_IDS[str(name)] = tuple(got.get("ids") or ())
 
 
 def prefixes_of(repo: str | None) -> tuple[str, ...]:
     """The prefixes prose of `repo` is read for: its own and `TD`; `TD` alone for no repo or one not known."""
-    return _REPO_PREFIXES.get(str(repo or "").rpartition("/")[2], PREFIXES)
+    return _REPO_PREFIXES.get(_key(repo), PREFIXES)
 
 
 def held_of(repo: str | None) -> tuple[str, ...]:
     """The ids the ledger of a repo with a name of its own holds: what a branch of its prefix is looked up in."""
-    return _REPO_IDS.get(str(repo or "").rpartition("/")[2], ())
+    return _REPO_IDS.get(_key(repo), ())
+
+
+def as_held(tid: str, repo: str | None) -> str:
+    """`tid`, an id read in text that is stored or was sent as written, as `repo`'s ledger spells the entry of its
+    number (§4.4 *A number the ledger does not hold yet*: a mail sent before the filing merge says `TD-6` of what is
+    `SL-006`). Unchanged for a repo with no name of its own, for a prefix it does not list, and for a number its ledger
+    does not hold."""
+    held = held_of(repo)
+    if not held or prefix_of(tid) not in prefixes_of(repo):
+        return tid
+    return spelled(tid, held)
 
 
 def all_prefixes() -> tuple[str, ...]:

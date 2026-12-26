@@ -6,7 +6,7 @@ A session is a tmux session, with or without a repo, with or without an agent (d
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -2070,22 +2070,30 @@ class Session:
             self.shells, self.shells_at = [], None  # nor a shell task (§4.2 *A background shell task*, TD-766)
             self.pendings, self.kept = [], None  # nor a prompt, nor the state beneath one (TD-950)
 
+    def _prefixes(self) -> tuple[str, ...]:
+        """The prefixes of this record's repo (`entryid.prefixes_of`): a main checkout's record has no `repo`."""
+        return entryid.prefixes_of(self.repo or self.dir)
+
+    def _is_ref(self, a: str, b: str) -> bool:
+        """Two references of this record one entry (`entryid.same`, by its repo's prefixes)."""
+        return entryid.same(a, b, self._prefixes())
+
     def report_progress(self, entry: ProgressEntry) -> bool:
         """Upsert a `progress` entry by reference, in place so the lane order the session declared
         survives. Returns False when §9 invariant 10 refuses the write: what the session declared is
         never overwritten by what the agent derived or scraped."""
-        return _upsert(self.progress, entry)
+        return _upsert(self.progress, entry, self._prefixes())
 
     def note_review(self, entry: ProgressEntry) -> bool:
         """The tick's derived `entry`, where it is refused over a declared claim on its reference,
         leaves its PR beside the claim as `review_pr` (§4.8, TD-150). True when that changed. Only
         the tick calls it: an RPC's refused entry is refused, and says so (`refused`)."""
-        old = next((e for e in self.progress if entryid.same(e.ref, entry.ref)), None)
+        old = next((e for e in self.progress if entryid.same(e.ref, entry.ref, self._prefixes())), None)
         return old is not None and _note_review(old, entry)
 
     def report_finding(self, entry: FindingEntry) -> bool:
         """Upsert a `findings` entry by reference; same invariant-10 rule as `report_progress`."""
-        return _upsert(self.findings, entry)
+        return _upsert(self.findings, entry, self._prefixes())
 
     def retire_branch_claims(self, refs: Iterable[str]) -> bool:
         """Drop the derived, PR-less `claimed` entries named in `refs`. Returns True if any went.
@@ -2113,9 +2121,9 @@ class Session:
         return len(self.progress) != before
 
 
-def _upsert(entries: list[Any], entry: Any) -> bool:
+def _upsert(entries: list[Any], entry: Any, prefixes: Sequence[str]) -> bool:
     for i, old in enumerate(entries):
-        if not entryid.same(old.ref, entry.ref):  # one record, one repo: an entry is its number
+        if not entryid.same(old.ref, entry.ref, prefixes):  # one record, one repo: an entry is its number
             continue
         if old.source == "declared" and entry.source != "declared":
             return False

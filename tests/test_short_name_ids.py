@@ -8,13 +8,14 @@ from types import SimpleNamespace
 import pytest
 from _v3board import write_board
 from conftest import park_ticks
+from test_link import FakeMux
 
 from sessionorc import agent_stage, entryid, entryref, mail, reports, seams, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
 from sessionorc.agent_common import RpcError
-from sessionorc.models import Session
-from shiftlead import cli
+from sessionorc.models import ProgressEntry, Session
+from shiftlead import cli, stage_end, stage_work
 
 NOW = datetime(2026, 12, 25, tzinfo=UTC)
 
@@ -129,6 +130,7 @@ async def test_claims_of_any_spelling_are_one_claim_and_a_number_not_held_is_res
     root = tmp_path / "r"
     root.mkdir()
     agent._repos[str(root)] = _facts(root, "TD-003", "SL-004")
+    entryid.learn(agent._repos)  # as the home's reading does
     first, second = (
         Session(id=i, name=i, kind="interactive", adapter="claude-code", dir=str(root), repo=str(root))
         for i in ("ao-r-a", "ao-r-b")
@@ -202,6 +204,7 @@ async def test_two_repos_on_one_short_name_each_hold_their_own_claim(agent, tmp_
 
 
 def test_a_claim_before_the_merge_is_found_by_the_entrys_new_spelling():
+    entryid.learn({"/x/r": {"name": "r", "ledger": {"prefixes": ["SL", "TD"]}}})
     at = datetime.now(UTC).isoformat()
     record = {"id": "a", "state": "working", "repo": "/x/r", "progress": [
         {"ref": "TD-006", "status": "claimed", "at": at}]}  # fmt: skip
@@ -296,7 +299,106 @@ def test_a_boards_context_is_read_by_its_repos_names(tmp_path):
 @pytest.mark.parametrize("about", ["TD-006", "SL-006"])
 def test_a_question_asked_before_the_merge_is_settled_by_the_entrys_close(about):
     asked = {"at": "2026-12-01T10:00:00Z", "about": about}
-    closed = {"completed": [{"id": "SL-006", "closed": "2026-12-02T10:00:00Z", "pr": 5}], "ledger": {"entries": []}}
+    led = {"prefixes": ["SL", "TD"], "entries": []}
+    closed = {"completed": [{"id": "SL-006", "closed": "2026-12-02T10:00:00Z", "pr": 5}], "ledger": led}
     assert mail.work_settles(asked, closed, None) == ("settled", 5)
     archived = [{"id": "SL-006", "fields": {"resolved": "2026-12-03"}}]
-    assert mail.work_settles(asked, {"ledger": {"entries": []}}, archived) == ("settled", None)
+    assert mail.work_settles(asked, {"ledger": led}, archived) == ("settled", None)
+
+
+# -- a branch of two ids, a board's bare ref, mail sent before the merge -----------------------------------------
+
+
+def _row(number: int, branch: str) -> dict:
+    return {"number": number, "branch": branch, "state": "open", "head": "h", "filing_head": "h", "filing": False}
+
+
+@pytest.mark.parametrize("branch", ["sl-4-sl-5", "td-4-sl-5"])
+@pytest.mark.parametrize("tid", ["SL-004", "SL-005"])
+def test_a_branch_of_two_short_name_ids_is_neither_entrys_work(branch, tid):
+    entryid.learn({"/x/r": _facts(SimpleNamespace(name="r", __str__=lambda: "/x/r"), "SL-004")})
+    assert len(stage_work.named_ids(branch, tid)) == 2
+    assert stage_work.entry_work(tid, [_row(1, branch)]).state == "none"
+    assert stage_work.aside_work(tid, [_row(1, branch)]) == []
+
+
+def test_a_stages_pushed_branch_of_two_short_name_ids_is_refused():
+    facts = SimpleNamespace(branch=lambda: "sl-4-sl-5")
+    with pytest.raises(stage_end.Refused, match="does not name SL-004 alone"):
+        stage_end._pushed_pr({"id": "SL-004"}, facts)
+
+
+def test_a_branch_of_one_short_name_id_is_still_the_entrys_work():
+    assert stage_work.entry_work("SL-004", [_row(1, "sl-4-x")]).state == "take"
+    assert stage_work.entry_work("SL-004", [_row(1, "td-4-x")]).state == "take"
+
+
+@pytest.mark.parametrize("written", ["SL-004", "SL-4", "TD-4", "r#SL-4"])
+def test_a_boards_bare_short_name_ref_covers_its_entry(written):
+    entryid.learn({"/x/r": {"name": "r", "ledger": {"prefixes": ["SL", "TD"], "ids": ["SL-004"]}}})
+    entries = {"r#SL-004": {"id": "SL-004", "repo": "r"}}
+    linked = queue_mod.open_refs(entries)
+    assert queue_mod.covers([written], (), "r", entries, linked) == {"r#SL-004"}
+    item = {"kind": "decide", "key": "board:k", "refs": [written]}
+    (line,) = queue_mod._board_lines({"r": [{"items": [item]}]})
+    assert line["refs"] == [written]
+
+
+def test_a_mail_sent_before_the_filing_merge_stays_on_its_entry():
+    entryid.learn({"/x/r": {"name": "r", "ledger": {"prefixes": ["SL", "TD"], "ids": ["SL-006"]}}})
+    index = {"r#SL-006": ("card", "r#SL-006")}
+    assert queue_mod.held_refs("TD-006", "", index, "r")[0] == ["r#SL-006"]
+    assert queue_mod.held_refs("", "about r#TD-6 again", index, "r")[0] == ["r#SL-006"]
+    assert queue_mod.first_ref("TD-006", "", "r") == "r#SL-006"
+    question = {"to": ["person"], "about": "TD-006", "repo": "r"}
+    assert queue_mod.holds_row(question, queue_mod.OnRow("r#SL-006", "r"), queue_mod.open_refs(["r#SL-006"]))
+
+
+def test_a_repo_with_no_prefix_line_keeps_two_prefixes_apart():
+    s = Session(id="a", name="a", kind="agent", adapter="claude-code", dir="/x/r", repo="/x/r")
+    for ref in ("PR-12", "TD-012"):
+        assert s.report_progress(ProgressEntry(ref=ref, status="claimed", source="declared"))
+    assert [e.ref for e in s.progress] == ["PR-12", "TD-012"]
+    at = datetime.now(UTC).isoformat()
+    record = {"id": "a", "state": "working", "repo": "/x/r",
+              "progress": [{"ref": "PR-012", "status": "claimed", "at": at}]}  # fmt: skip
+    assert mail.lease_holders("TD-012", [record], datetime.now(UTC), "r") == []
+    assert entryid.same("TD-9", "td-009") and not entryid.same("PR-12", "TD-012")
+
+
+# -- a node ----------------------------------------------------------------------------------------------------------
+
+
+async def test_a_node_reads_its_sessions_short_name_branch_by_what_the_home_sends(agent, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    entryid.learn({"/x/r": {"name": "r", "ledger": {"prefixes": ["SL", "TD"], "ids": ["SL-004"]}}})
+    mux = FakeMux()
+    agent._link_muxes["node"], agent._intent_sent["node"] = mux, {}
+    try:
+        await agent._push_repo_ids("node")
+    finally:
+        del agent._link_muxes["node"], agent._intent_sent["node"]
+    ((method, params),) = mux.sent
+    assert method == "repo_ids"
+
+    entryid.take_named({})  # a node: nothing of its own read
+    agent.mode = "node"
+    sent: list = []
+    s = Session(id="ao-n", name="n", kind="agent", adapter="claude-code", dir=str(tmp_path / "r"), host=agent.host)
+    s.git = {"branch": "sl-4-x"}
+    agent.sessions[s.id] = s
+
+    async def send_derived(_live, progress, _findings, _retire):
+        sent.extend(e.ref for e in progress)
+
+    monkeypatch.setattr(agent, "_send_derived", send_derived)
+    monkeypatch.setattr(reports, "_prs", lambda _d: [])
+    monkeypatch.setattr(reports, "holds_directory", lambda _s: {s.id})
+    monkeypatch.setattr(agent, "home_reachable", lambda: True)
+    try:
+        await agent._from_home(method, params)
+        await agent._derive_reports(datetime.now(UTC))
+    finally:
+        agent.sessions.pop(s.id)
+        agent.mode = "home"
+    assert sent == ["SL-004"]

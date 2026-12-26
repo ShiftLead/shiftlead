@@ -336,11 +336,18 @@ def own_refs(found: Iterable[str], repo: str | None) -> list[str]:
     elsewhere*, TD-1509): a row that names its repo never draws on another repo's card; with no `repo` it is read as
     no repo's (§4.5 screen 6 *A mail item's bare ref is its sender's repo's*, TD-1541) — only the refs written
     qualified are kept, so a bare one matches no key, the one choke point every reader of a mail item's refs
-    shares."""
+    shares. Each is then spelled as its repo's ledger has it (`held_spelling`)."""
     found = list(found)
     if not repo:
-        return [r for r in found if "#" in r]
-    return list(dict.fromkeys(r if "#" in r else f"{repo}#{r}" for r in found))
+        return list(dict.fromkeys(held_spelling(r) for r in found if "#" in r))
+    return list(dict.fromkeys(held_spelling(r if "#" in r else f"{repo}#{r}") for r in found))
+
+
+def held_spelling(q: str) -> str:
+    """A `<repo>#<id>` with its id as that repo's ledger spells the entry (`entryid.as_held`): what every lookup by a
+    card's or an entry's qid is made with."""
+    repo, _, tid = q.rpartition("#")
+    return f"{repo}#{entryid.as_held(tid, repo)}" if repo and entryid.is_id(tid) else q
 
 
 def _repo_name(root: Any) -> str:
@@ -875,12 +882,13 @@ def _civil(v: Any) -> date | None:
 def _line_qid(ref: str, repo: str, refs_open: Mapping[str, str]) -> str | None:
     """A board line's ref as an entry across repos: a bare `TD-n` its own board's repo's, a qualified one through
     the open members' index, else as written where it names a repo by its name (TD-1355, TD-1371)."""
-    got = refs(ref)
+    got = refs(ref, repo)
     if not got:
         return None
     if "#" not in got[0]:
-        return qid(repo, got[0])
-    return refs_open.get(got[0]) or got[0]
+        return qid(repo, entryid.as_held(got[0], repo))
+    found = held_spelling(got[0])
+    return refs_open.get(found) or found
 
 
 def parent_qid(member: Mapping[str, Any]) -> str | None:
@@ -1086,7 +1094,7 @@ def lift_ask_target(repos: Mapping[str, Mapping[str, Any]], ref: str, repo: str 
     )
     if root is None:
         return None
-    tid = m.group("id").upper()
+    tid = entryid.as_held(m.group("id").upper(), name)
     open_: dict[str, dict[str, Any]] = {}
     for n, r in rs.by_name.items():
         for e in r["ledger"]["entries"]:
@@ -1156,7 +1164,7 @@ def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list
                             "decided": str(d.get("date") or "") if d else None, "by": it.get("decided_by"),
                             "delegate": it.get("decided_delegate"), "scope": it.get("decided_scope"),
                             "said": str(d.get("text") or "") if d else "",
-                            "refs": [str(r) for r in it.get("refs") or () if refs(r)],
+                            "refs": [str(r) for r in it.get("refs") or () if refs(r, repo)],
                             "parts": [str(p) for p in it.get("parts") or ()], "closed": None, "to": [],
                             "gate": lb._context_gate(str(it.get("context") or ""))[1],
                             "at": int(it.get("at") or 0), "session": str(it.get("session") or ""),
@@ -1387,7 +1395,8 @@ def _carried_rank(ln: Mapping[str, Any]) -> int:
     """A closed line's place among same-day answers (§4.4 *One line answers*, TD-2020): the highest `TD-m` number
     its `Closed:` carries it to, 0 where it carries to none. A later answer is carried to an entry filed later, so
     the higher number is the newer answer; the board keeps no time of day."""
-    return max((int(m["n"]) for t in ln.get("to") or () if (m := TD_REF.search(str(t)))), default=0)
+    found = (re.search(entryid.ID, str(t)) for t in ln.get("to") or ())  # ids alone: read by their shape
+    return max((entryid.number(m[0]) for m in found if m), default=0)
 
 
 def board_hold(

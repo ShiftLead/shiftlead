@@ -1520,7 +1520,8 @@ def _other_spellings(index: Mapping[str, Any], id: str) -> list[str]:
         repo, _, held = k.partition("#")
         if not held or ":" in repo or (want and repo.rpartition("/")[2].casefold() != want):
             continue
-        if entryid.same(held, tid) and entryid.prefix_of(tid) in (entryid.PREFIX, entryid.prefix_of(held)):
+        # `held` is a card's, so its prefix is one its repo lists
+        if entryid.same(held, tid, (entryid.PREFIX, entryid.prefix_of(held))):
             found.add(v[1])
     return sorted(found)
 

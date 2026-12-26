@@ -758,13 +758,14 @@ def work_settles(
         return None
     ref = about.upper()
     ledger = reading.get("ledger") or {}
-    if any(entryid.same(x.get("id"), ref) for x in ledger.get("entries") or () if isinstance(x, Mapping)):
+    names = tuple(ledger.get("prefixes") or entryid.PREFIXES)
+    if any(entryid.same(x.get("id"), ref, names) for x in ledger.get("entries") or () if isinstance(x, Mapping)):
         return None  # open again (reopened), whatever its history says
     asked = must(at)
     closes = [
         c
         for c in reading.get("completed") or ()
-        if isinstance(c, Mapping) and entryid.same(c.get("id"), ref) and c.get("closed")
+        if isinstance(c, Mapping) and entryid.same(c.get("id"), ref, names) and c.get("closed")
     ]
     if closes:  # the closing commit's time is read: it alone decides
         c = max(closes, key=lambda c: must(c["closed"]))
@@ -773,7 +774,7 @@ def work_settles(
             return ("settled", pr if isinstance(pr, int) and not isinstance(pr, bool) else None)
         return None
     for a in archived or ():
-        if isinstance(a, Mapping) and entryid.same(a.get("id"), ref):
+        if isinstance(a, Mapping) and entryid.same(a.get("id"), ref, names):
             day = _resolved_day((a.get("fields") or {}).get("resolved"))
             if day is not None and day > _local_day(at):
                 return ("settled", None)
@@ -1396,7 +1397,7 @@ def same_claim(want: tuple[str, str], ref: str, repo: str) -> bool:
     short name*: `TD-6` claimed before the merge is `SL-006`); where a side says no repo, only as written."""
     theirs = claim_key(ref, repo)
     if want[0] and theirs[0]:
-        return theirs[0] == want[0] and entryid.same(theirs[1], want[1])
+        return theirs[0] == want[0] and entryid.same(theirs[1], want[1], entryid.prefixes_of(want[0]))
     return theirs[1] == want[1]
 
 

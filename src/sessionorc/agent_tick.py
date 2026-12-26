@@ -6447,7 +6447,10 @@ class TickMixin:
                 self._archived.pop(r, None)
                 self._ledger_branch.pop(r, None)
             self._repos.update(changed)
+            named = entryid.named_repos()
             entryid.learn(changed)
+            if entryid.named_repos() != named:
+                await self._push_repo_ids()  # type: ignore[attr-defined]
             for (
                 r
             ) in changed:  # in the pass that first reads a number's entry (§4.4 *A number the ledger does not hold*)
@@ -6496,7 +6499,8 @@ class TickMixin:
                 }
             ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
             for o, ref, _at in self._live_claims(repo=str(reading.get("name") or name)):
-                tid = next((i for i in ids if entryid.same(i, ref)), ref)  # by number: claimed before the merge
+                listed = entryid.prefixes_of(name)
+                tid = next((i for i in ids if entryid.same(i, ref, listed)), ref)  # by number: claimed before the merge
                 if tid in ids:
                     taken.setdefault(tid, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
             taken.update(answer)
@@ -8782,8 +8786,8 @@ class TickMixin:
                     s.ledger or reports.LEDGER_DEFAULT,
                     left,
                     reviews,
-                    # the repo, only where its ids carry a short name (§4.4)
-                    *([s.repo] if len(entryid.prefixes_of(s.repo)) > 1 else []),
+                    # the repo, only where its ids carry a short name (§4.4); a main checkout's record has no `repo`
+                    *([s.repo or s.dir] if len(entryid.prefixes_of(s.repo or s.dir)) > 1 else []),
                 )
                 for s, branch, pend, left, reviews in due
             ),

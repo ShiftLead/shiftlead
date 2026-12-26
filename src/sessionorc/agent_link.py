@@ -16,6 +16,7 @@ from sessionorc import (
     adapters,
     agent_common,
     containers,
+    entryid,
     hosts,
     link,
     mail,
@@ -292,7 +293,7 @@ class LinkMixin:
         from it (the home's `host_shot`, TD-300); `branch`, whether a checkout here has a local branch
         (the home's `host_branch`, Add entry's name test, TD-1064); `stage_worktree`, a stage session's
         branch, heads and origin (the home's `stage_end`, TD-2085). Beside them what the
-        home hands down: `read`, `intent`, `settings`, `usage` and `usage_reading`."""
+        home hands down: `read`, `intent`, `settings`, `repo_ids`, `usage` and `usage_reading`."""
         if method == "ping":
             return "pong"
         if method == "act":
@@ -304,6 +305,10 @@ class LinkMixin:
             return None
         if method == "settings":
             await self._take_settings(params.get("doc"))
+            return None
+        if method == "repo_ids":  # each named repo's prefixes and ids, whole (§4.4)
+            if self.mode != "home" and isinstance(repos := params.get("repos"), dict):
+                entryid.take_named(repos)
             return None
         if method == "usage":
             self._take_usage(params)

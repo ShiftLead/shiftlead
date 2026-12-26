@@ -483,7 +483,7 @@ def _pushed_pr(record: dict[str, Any], facts: Facts) -> PullRequest:
     branch = record.get("branch") or facts.branch()
     if not branch:
         raise Refused("this worktree is on no branch: work on the entry's branch and push it")
-    if not record.get("branch") and stage_work.branch_ids(branch, (entryid.prefix_of(tid),), (tid,)) != {tid}:
+    if not record.get("branch") and stage_work.named_ids(branch, tid) != {tid}:
         raise Refused(f"the branch {branch} does not name {tid} alone: an entry's branch holds its id and no other")
     pr = facts.pull_request(branch, record.get("pr"))
     if pr is None:

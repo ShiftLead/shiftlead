@@ -6152,8 +6152,11 @@ class HostAgent(
                 "another reference, or claim it anyway with --force",
                 holder=holder,
             )
-        claimed_at = next((e.at for e in s.progress if entryid.same(e.ref, entry.ref) and e.status == "claimed"), None)
-        was = next((e.status for e in s.progress if entryid.same(e.ref, entry.ref)), None)
+        mine = s._prefixes()
+        claimed_at = next(
+            (e.at for e in s.progress if entryid.same(e.ref, entry.ref, mine) and e.status == "claimed"), None
+        )
+        was = next((e.status for e in s.progress if entryid.same(e.ref, entry.ref, mine)), None)
         applied = s.report_progress(entry)
         if applied and status == "done" and entry.source == "declared" and self.mode != "node":
             try:
@@ -6381,7 +6384,7 @@ class HostAgent(
         if number is None:
             raise RpcError(f"a slice is a merged PR: ao progress done {ref} --pr <n> --slice")
         claim = next(
-            (e for e in s.progress if entryid.same(e.ref, ref) and e.source == "declared" and e.status == "claimed"),
+            (e for e in s.progress if e.status == "claimed" and e.source == "declared" and s._is_ref(e.ref, ref)),
             None,
         )
         if claim is None:
@@ -6422,7 +6425,7 @@ class HostAgent(
             if ref.startswith("#"):
                 return None
             if any(
-                entryid.same(e.ref, ref) and e.status == "claimed" for e in s.progress
+                entryid.same(e.ref, ref, s._prefixes()) and e.status == "claimed" for e in s.progress
             ):  # declared or from its branch
                 return None
             # after the cut-over a stage's session carries its one entry on: the home offers it no new one while the
