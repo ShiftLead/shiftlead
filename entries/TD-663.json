@@ -2,21 +2,21 @@
  "id": "TD-663",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-663",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
- "entered_at": "2026-12-22T17:35:14Z",
+ "entered_at": "2026-12-26T02:01:47Z",
  "counts": {
-  "build:work-pushed": 4
+  "build:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Something else: Hold until 2026-12-26; then rebase, fix the Accept-overwrite finding, and continue.",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "dc9364430c5a6855b8ad4937a9104b926cb067c6",
@@ -421,6 +421,66 @@
    "to": "build",
    "head": null,
    "at": "2026-12-22T17:35:14Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-663",
+   "to": "review",
+   "head": "58cb28cb95de4ee82b6a1177c7fa5be864347272",
+   "run": {
+    "session": "ao-shiftlead-build-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:47:39Z",
+    "ended": "2026-12-26T02:01:47Z",
+    "models": {
+     "claude-opus-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 15513178,
+      "cache_write": 279034,
+      "input": 152,
+      "output": 59318,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2609
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-5": {
+      "input": 700,
+      "output": 178046,
+      "cache_read": 55107579,
+      "cache_write": 665973,
+      "turns": 341,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 19.913
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:01:47Z"
   }
  ],
  "intent": null,
