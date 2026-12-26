@@ -2,18 +2,19 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3907",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T04:59:08Z",
+ "entered_at": "2026-12-26T05:07:41Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:59:08Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at c7a2ad2b4: ready. Checked against the repo: the audit records' history on the state branch, the first run's start commit, the end's reading of entry ids, the one open request a seat, and the publish check, which passes ordinary entries. I agree with the first read's two minor findings. Three more, all minor, for TD-4125's brief. (1) minor: a finished session with a request open to another repo is not closed until TD-3756 is built (design \u00a74.9c act 5), so the audit's session keeps its name until that repo answers, which today is at its merge; TD-4125 neither waits on TD-3756 nor says what a run does when the last one still holds the name. (2) minor: Worth keeping's first line says nothing is stored, yet each request's state is kept from run to run in the ends' reasons on the state branch; the reason holds, since the sender's record is forgotten, but the line should name it. (3) minor: the synopsis's What it assumes leaves out that keeping private words out rests on the audit obeying its brief and on a check that knows only the names this install lists; its second bullet, on Gemini and Grok, is a fact of the design and no assumption.",
+   "by": "ao-shiftlead-second-read-td-3907",
+   "to": "fact-check",
+   "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:02:13Z",
+    "ended": "2026-12-26T05:07:41Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2093301,
+      "cache_write": 113572,
+      "input": 42,
+      "output": 15427,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8532
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:07:41Z"
   }
  ],
  "intent": null,
