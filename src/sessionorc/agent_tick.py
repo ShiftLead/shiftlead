@@ -1066,7 +1066,8 @@ class TickMixin:
         entries, numbers = stuck_mod.with_the_person(reading, names)
         return {
             "peers": {a: r for a, r in graph.items() if r.repo == root},
-            "names": stuck_mod.pr_entries(reading.get("prs")),
+            "name": name,
+            "names": stuck_mod.pr_entries(name, reading.get("prs")),
             "lifts": self._lifts_entries(name, reading),
             "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
             "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
@@ -1108,7 +1109,8 @@ class TickMixin:
         why = str(wait.get("why") or "")
         lifts = [] if wait.get("entry") else facts["lifts"].get(n, [])  # a lifts PR names no entry itself
         first = lifts[0].rpartition("#")[2] if lifts else ""
-        entry = stuck_mod.own_entry(wait.get("entry") or first) or facts["names"].get(n, "")
+        named = stuck_mod.own_entry(wait.get("entry") or first)  # a lifts line or a record may spell it `TD-n`
+        entry = entryid.as_held(named, facts["name"]) or facts["names"].get(n, "")
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (

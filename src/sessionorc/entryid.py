@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from functools import cache
+from functools import cache, lru_cache
 from typing import Any
 
 from sessionorc import ledgerboard as lb
@@ -181,6 +181,12 @@ def held_of(repo: str | None) -> tuple[str, ...]:
     return _REPO_IDS.get(_key(repo), ())
 
 
+@lru_cache(maxsize=64)
+def _by_number(held: tuple[str, ...]) -> dict[int, str]:
+    """`held` by number, made once a reading: `as_held` is asked of every entry of one."""
+    return {number(i): norm(i) for i in held if is_id(i)}
+
+
 def as_held(tid: str, repo: str | None) -> str:
     """`tid`, an id read in text that is stored or was sent as written, as `repo`'s ledger spells the entry of its
     number (§4.4 *A number the ledger does not hold yet*: a mail sent before the filing merge says `TD-6` of what is
@@ -189,7 +195,7 @@ def as_held(tid: str, repo: str | None) -> str:
     held = held_of(repo)
     if not held or not is_id(tid) or prefix_of(tid) not in prefixes_of(repo):
         return tid
-    return spelled(tid, held)
+    return _by_number(held).get(number(tid)) or norm(tid)
 
 
 def all_prefixes() -> tuple[str, ...]:

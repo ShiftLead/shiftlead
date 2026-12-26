@@ -59,8 +59,10 @@ ANY_PR = re.compile(r"#(\d+)")
 
 
 def qid(repo: str, tid: str) -> str:
-    """An entry across repos: `shiftlead#TD-769`, the id written `TD-NNN`."""
-    return f"{repo}#{ledger_mod._norm(tid)}"
+    """An entry across repos: `shiftlead#TD-769`, the id written `TD-NNN` and spelled as that repo's ledger has the
+    entry (`entryid.as_held`): a `Part of:`, a `<repo>#` blocker and a lift line are typed by hand, and `TD-4` there is
+    the `SL-004` the ledger holds."""
+    return f"{repo}#{entryid.as_held(ledger_mod._norm(tid), repo)}"
 
 
 # an entry named in a mail item, a board line's `Context:` or a PR's title: `TD-n`, or `<repo>#TD-n`, the

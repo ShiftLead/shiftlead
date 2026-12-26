@@ -470,15 +470,15 @@ def pr_key(repo: str, number: int) -> str:
     return f"{PR}{repo}#{number}"
 
 
-def _own(found: Iterable[str], names: Iterable[str]) -> set[str]:
+def _own(found: Iterable[str], names: Iterable[str], name: str) -> set[str]:
     """The entries among `found` (`queue.refs`') that are the repo's own, bare: a bare `TD-n`, or one qualified by one
-    of the repo's `names`."""
+    of the repo's `names`; each as the ledger of the repo (`name`) spells it (`entryid.as_held`)."""
     mine = {n.lower() for n in names}
     out = set()
     for ref in found:
         repo, _, tid = ref.rpartition("#")
         if not repo or repo.lower() in mine:
-            out.add(tid)
+            out.add(entryid.as_held(tid, name))
     return out
 
 
@@ -487,15 +487,15 @@ def own_entry(tid: Any) -> str:
     return normalize_ref(str(tid)) if tid else ""
 
 
-def pr_entries(prs: Mapping[str, Any] | None) -> dict[int, str]:
-    """The entry each of a repo's pull requests names, by number (`queue.pr_refs`), in `own_entry`'s form; one naming
-    another repo's entry has none."""
+def pr_entries(name: str, prs: Mapping[str, Any] | None) -> dict[int, str]:
+    """The entry each of the pull requests of the repo `name` names, by number (`queue.pr_refs`, whose prefixes and
+    held ids are the repo's), in `own_entry`'s form; one naming another repo's entry has none."""
     from sessionorc import queue as queue_mod  # `queue` reaches this module through `rank` and `store`
 
     out: dict[int, str] = {}
-    for key, ref in queue_mod.pr_refs("r", prs).items():
+    for key, ref in queue_mod.pr_refs(name, prs).items():
         repo, _, tid = ref.rpartition("#")
-        if repo == "r":
+        if repo == name:
             out[int(key.rpartition("#")[2])] = own_entry(tid)
     return out
 
@@ -554,9 +554,10 @@ def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[s
     from sessionorc import queue as queue_mod
 
     names = list(names)
+    name = str(reading.get("name") or "")
     rows = [e for e in (reading.get("ledger") or {}).get("entries") or () if isinstance(e, Mapping)]
     if any(e.get("moved") for e in rows):
-        return _with_the_person_moved(rows, names)
+        return _with_the_person_moved(rows, names, name)
     entries = {
         own_entry(e.get("id"))
         for e in (reading.get("ledger") or {}).get("entries") or ()
@@ -570,20 +571,15 @@ def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[s
             if it.get("kind") in ("watch", "fyi"):
                 continue
             context = str(it.get("context") or " ".join(str(r) for r in it.get("refs") or ()))
-            named = queue_mod.refs(context, str(reading.get("name") or ""))
-            entries |= _own(
-                [
-                    *named,
-                    *(r for p in it.get("parts") or () for r in queue_mod.refs(str(p), str(reading.get("name") or ""))),
-                ],
-                names,
-            )
+            named = queue_mod.refs(context, name)
+            parts = (r for p in it.get("parts") or () for r in queue_mod.refs(str(p), name))
+            entries |= _own([*named, *parts], names, name)
             if not named and (n := queue_mod.context_pr(context)) is not None:
                 prs.add(n)
     return entries, prs
 
 
-def _with_the_person_moved(rows: list[Mapping[str, Any]], names: list[str]) -> tuple[set[str], set[int]]:
+def _with_the_person_moved(rows: list[Mapping[str, Any]], names: list[str], name: str) -> tuple[set[str], set[int]]:
     """`with_the_person` in a moved repo (§4.4b *A pull request the person already has is not stuck work too*): an
     entry carrying a person's gate, a `step` as well as a `decision`, a covered part's too, whatever its state; and
     what the `Context:` of another entry's `need` names, unless that record reads `answered`, a session's move."""
@@ -600,8 +596,8 @@ def _with_the_person_moved(rows: list[Mapping[str, Any]], names: list[str]) -> t
         if not isinstance(need, Mapping) or need.get("state") == "answered":
             continue
         context = str(need.get("context") or "")
-        named = queue_mod.refs(context)
-        entries |= _own(named, names)
+        named = queue_mod.refs(context, name)
+        entries |= _own(named, names, name)
         if not named and (n := queue_mod.context_pr(context)) is not None:
             prs.add(n)
     return entries, prs

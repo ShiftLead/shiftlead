@@ -1149,14 +1149,16 @@ def lifts_held_up(r: Mapping[str, Any], lifts: Iterable[Mapping[str, Any]]) -> l
     """The ids of the entries a lifts PR holds up (§4.4 *The sweep's lifts land together*, TD-3509): those of its
     body's `- lift:` lines that are open on main and still carry the gate named."""
     entries = {str(x.get("id")): x for x in (r.get("ledger") or {}).get("entries") or () if isinstance(x, Mapping)}
+    prefixes = tuple((r.get("ledger") or {}).get("prefixes") or entryid.PREFIXES)
     out = []
-    for lift in lifts:
-        gates = (entries.get(str(lift.get("id"))) or {}).get("gates") or {}
+    for lift in lifts:  # a line's id may be in the spelling the entry had before its repo took a name
+        tid = next((i for i in entries if entryid.same(i, lift.get("id"), prefixes)), "")
+        gates = (entries.get(tid) or {}).get("gates") or {}
         gate = str(lift.get("gate") or "")
         dates = {f"until {d}" for d in gates.get("until") or ()}
         events = {f"event ({x.get('name')})" for x in gates.get("events") or ()}
         if gate in dates | events:
-            out.append(str(lift["id"]))
+            out.append(tid)
     return list(dict.fromkeys(out))
 
 
