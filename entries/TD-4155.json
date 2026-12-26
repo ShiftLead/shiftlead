@@ -2,17 +2,17 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4155",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-26T14:18:34Z",
+ "entered_at": "2026-12-26T14:22:33Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "97634e055fef98ec0f4d420da9c09a85da8453ee",
+   "head": "8476905bd5b03e00220e6e037e24b9b1b8113ba0",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T14:18:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7080 at 8476905bd. The second read's three fixes are in the text. Two findings to fix, two minor. 1. build-changing: the build question's facts, when a person narrows the build step. Design \u00a74.9h \"The reviewer writes it, and the builder gives it the facts\" tells the build stage and each review stage the words only where the \"step will ask\", and TD-4284 says \"by the word it is run by\". Under `far-reaching` (which \u00a74.9h lets the person pick on a build's step, and the synopsis offers) a build is far-reaching \"by its files alone\", and no files exist when the build session is launched. One builder tells them whenever the word is not `never`, another only under `every`; with the second, the step later asks and the PR body holds none of what was tested or left out. TD-4284's Done when tests only `never`, no step and the design route. Say what build and review sessions are told under `far-reaching` (and `protected-files`), as the table under \"One rule holds a design\" does for design stages, and test it. 2. build-changing: \"the audits of the fullest flow\" is not so in a repo that sets them. A repo's audit settings are written per built-in flow name (\u00a74.9c \"A repo sets a built-in flow's audits without copying it\": \"Nothing is set for a flow the team does not run\"; flow3.py lays `flows.<name>` alone). This repo's .shiftlead.yml has them under `flows: design-wise:` only: the docs audit's `touching` and `fixes`, the tests audit's `touching` and `coverage`, the code audit's `touching` and `size`. A team switched to hands-on would silently lose coverage measuring and the fixes, in the flow meant for work where mistakes cost most. \u00a74.9h \"The audits are design-wise's\", the synopsis, the entry's Context and the board item all say otherwise, and TD-4286's \"its audits equal design-wise's\" compares the package files only. Either hands-on reads design-wise's settings where it has none of its own (a build in TD-4286), or say that they do not carry, where the person decides and where the flow is picked. 3. minor: unread file list. \u00a74.9h \"What passes the step on a build's route\" says a PR whose file list could not be read \"is not such a pull request\", which reads as: the step runs and asks. TD-4285 says it waits, asks nobody and passes nothing. Say \"waits for the next pass\" in the design. 4. minor: \u00a74.9c \"A design begun after a build starts clean\", bullet \"From there it is a design like any other\", still says \"`no-design-needed` sends it back to *Build*\". On hands-on it goes to the person. Say \"where the flow sends it there, and else to the person\".",
+   "by": "ao-shiftlead-first-read-td-4155",
+   "to": "design",
+   "head": "8476905bd5b03e00220e6e037e24b9b1b8113ba0",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T14:19:18Z",
+    "ended": "2026-12-26T14:22:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1238896,
+      "cache_write": 137035,
+      "input": 24,
+      "output": 11573,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7878
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 66,
+      "output": 37726,
+      "cache_read": 3780866,
+      "cache_write": 285101,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8959
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T14:22:33Z"
   }
  ],
  "intent": null,
