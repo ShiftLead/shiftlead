@@ -2,20 +2,20 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3907",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T08:00:40Z",
+ "entered_at": "2026-12-26T08:06:58Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 3,
-  "second-read:ship": 2,
+  "second-read:ship": 3,
   "fact-check:changes-wanted": 1,
   "fact-check:refused": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
+   "head": "aec04f1d09c57de5997663a8236c007d2715ab00",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -938,6 +938,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:00:40Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at aec04f1d0: four minor findings, none blocking. The code and records the design names are there and behave as it says (the audit record's path and kept end reason, the first run's one-day rule, a range given back, the name check at a start, one open request a seat, ao-grind on the built-in design-wise). (1) and (2) are the first read's, still in the text: \u00a74.7's said reply holds up to 4 MiB a host in one line capped at 8 MiB (sessionorc/client.py LINE_LIMIT), and \u00a74.7 carries dated attributions that belong in docs/history/TD-3907.md. (3) \u00a74.9c keeps two sentences TD-4124 makes false, with no designed mark and not in TD-4124's Fix: 'the flows: of a repo's .shiftlead.yml only sets keys of a built-in's audits' (near line 88) and, under the build flow, 'It has no audits. A repo sets a built-in's audits and adds none' (near line 3302), whose advice to run design-wise or a copy no longer follows; mark both and name them in TD-4124. (4) The audit runs under batch:, so the home refuses a findings-filed end unless each entry has a Cause: line of a path at the filing head plus words found in that file, and Findings: lines citing it (\u00a74.9c Findings that share a cause share an entry). \u00a74.7 uses 'cause' for another form (the command and the message's first words, in the end's reason) and TD-4125's list for the brief does not say the entry's Cause: is the source path and the message's words; say so there, or the first run learns it from a refusal.",
+   "by": "ao-shiftlead-second-read-td-3907",
+   "to": "fact-check",
+   "head": "aec04f1d09c57de5997663a8236c007d2715ab00",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:01:31Z",
+    "ended": "2026-12-26T08:06:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2725571,
+      "cache_write": 122267,
+      "input": 52,
+      "output": 17220,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1906
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 94,
+      "output": 36325,
+      "cache_read": 5177639,
+      "cache_write": 252751,
+      "turns": 47,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.5333
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:06:58Z"
   }
  ],
  "intent": null,
