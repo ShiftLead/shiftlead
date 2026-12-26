@@ -10,7 +10,7 @@ import pytest
 from conftest import park_ticks
 
 import shiftlead
-from sessionorc import agent_lifts, cadence, gatesweep, promote, seams, sync, witness, workorders
+from sessionorc import agent_lifts, cadence, gatesweep, promote, reports, seams, sync, witness, workorders
 
 HEAD, BASE = "a" * 40, "b" * 40
 ROOT = "/r/shiftlead"
@@ -252,6 +252,30 @@ async def test_a_precheck_that_cannot_start_waits_uncounted_and_says_why_and_a_r
     _set(agent, _pr(checks="green"))  # run again to green, by a session or the person
     await agent._lifts_repo(ROOT)
     assert "land" in _names(out)
+
+
+def _skipped_head() -> dict:
+    """The row of a head whose one check run was skipped (`ci.yml`'s `test` on a branch of this repo), as the
+    reading folds it."""
+    rollup = [{"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": "SKIPPED"}]
+    checks, failing = reports.fold_checks(rollup)
+    return _pr(checks=checks, failing=failing, prechecked=reports.prechecked(rollup))
+
+
+async def test_a_head_whose_only_check_was_skipped_is_prechecked_before_the_gate(agent, out):
+    out["command"] = ("pytest", None)
+    _set(agent, _skipped_head())
+    await agent._lifts_repo(ROOT)
+    assert ("start", 7, HEAD) in out["calls"] and "gate" not in _names(out)
+
+
+async def test_a_green_lift_in_a_repo_with_no_precheck_is_gated_and_worded_as_the_gates(agent, out):
+    out["gate"] = None
+    _set(agent, _skipped_head())
+    await agent._lifts_repo(ROOT)
+    assert "start" not in _names(out) and "gate" in _names(out)
+    [row] = workorders.mark_lifts([_skipped_head()], agent._repos[ROOT]["lifts"])
+    assert workorders.lifts_why(row) == "the merge check gave no answer: the merge check gave no reading"
 
 
 async def test_a_precheck_that_records_nothing_is_counted_in_the_lifts_entry(agent, monkeypatch):

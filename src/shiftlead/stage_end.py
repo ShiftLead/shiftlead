@@ -512,7 +512,8 @@ def _decide_open(facts: Facts, records: Records, tid: str, gate: str, ref: str) 
         item = ledgerboard.parse_item(facts.text_at(f"{records.board}/{name}", ref) or "", name)
         if item is None or item.kind != "decide" or item.closed is not None:
             continue
-        ref_of, named = ledgerboard._item_gate(item)
+        with ledgerboard.prefixed((entryid.prefix_of(tid),)):  # the Context names the entry as its heading does
+            ref_of, named = ledgerboard._item_gate(item)
         if ref_of and ledgerboard._num(ref_of) == ledgerboard._num(tid) and " ".join(str(named).split()) == gate:
             return True
     return False

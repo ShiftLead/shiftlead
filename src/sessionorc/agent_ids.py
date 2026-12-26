@@ -18,11 +18,13 @@ import sys
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from sessionorc import cadence, entryid, entryref, hosts, ledgerboard, mail, paths
 from sessionorc import ledger as ledger_mod
+from sessionorc import queue as queue_mod
 from sessionorc import seams as seams_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.models import PERSON, now_iso
@@ -189,18 +191,12 @@ class IdsMixin:
     def _entry_repos(self) -> dict[str, entryref.Repo]:
         """Each repo the home reads, by name, with what it knows of its ids (design §4.4 *An entry's id carries its
         repo's short name*)."""
-        out: dict[str, entryref.Repo] = {}
-        for root, facts in self._repos.items():
-            led = facts.get("ledger") or {}
-            name, remote = Path(root).name, str(facts.get("remote") or "")
+
+        def given(root: str, remote: str) -> Callable[[], list[str]]:
             key = settle_key(root, remote)
-            out[name] = entryref.Repo(
-                name,
-                tuple(led.get("prefixes") or entryid.PREFIXES),
-                tuple(led.get("ids") or ()),
-                lambda key=key: [str(g.get("id")) for g in given_of(key)],
-            )
-        return out
+            return lambda: [str(g.get("id")) for g in given_of(key)]
+
+        return entryref.repos_of(self._repos, given)
 
     def _typed_ref(self, ref: str, root: str | None) -> str:
         """A reference typed as an id in a call made in the repo at `root`, as it is stored (`entryref.typed`)."""
@@ -217,8 +213,9 @@ class IdsMixin:
         if not ids:
             return False
         changed = False
+        name = next((n for n, r in queue_mod.repo_roots(self._repos).items() if r == root), Path(root).name)
         for s in self._graph().values():
-            if s.repo != root:
+            if self._claim_repo(s) != name:  # a main checkout's session has no `repo`, only its `dir`
                 continue
             mine = False
             for e in [*s.progress, *s.findings]:
@@ -236,7 +233,7 @@ class IdsMixin:
         """A caller in words (`mail.presser_words`), read from the one graph now: the road's *closed by …*."""
         return mail.presser_words(by, self._graph())
 
-    async def _tell_holders(self, tid: str, tell: str) -> tuple[list[str], list[str], list[str]]:
+    async def _tell_holders(self, tid: str, tell: str, repo: str = "") -> tuple[list[str], list[str], list[str]]:
         """The tell, `_ledger_road`'s first step (design §4.4 *The tell*, TD-905, TD-1297): a `note` from the
         person, `about` the id, to each **unattended** live holder of a declared lease (`_lease_holders`),
         saying the entry `<tell>` (the road's words) and asking it to drop the entry with them as its
@@ -247,13 +244,15 @@ class IdsMixin:
         graph = self._graph()
         holders: list[str] = []
         prs: set[int] = set()
-        for addr in self._lease_holders(tid):
+        for addr in self._lease_holders(tid, repo):
             r = graph.get(addr)
             if r is None or not r.unattended:
                 continue  # an interactive holder is the person's own, and is told nothing
             holders.append(addr)
+            want, theirs = mail.claim_key(tid, repo), self._claim_repo(r)
             for p in r.progress:
-                if p.ref == tid and p.status == "claimed" and p.source == "declared" and (p.pr or p.review_pr):
+                mine = mail.same_claim(want, p.ref, theirs)
+                if mine and p.status == "claimed" and p.source == "declared" and (p.pr or p.review_pr):
                     prs.add(int(p.pr or p.review_pr))
         seats: dict[str, int] = {}
         for addr, r in graph.items():

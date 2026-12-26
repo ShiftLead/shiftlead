@@ -3,15 +3,18 @@ the home and the `ao` command read, key and write them. The scratch repo's ledge
 `TD-003` and `SL-004`."""
 
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
+from _v3board import write_board
 from conftest import park_ticks
 
-from sessionorc import entryid, entryref, reports, seams
+from sessionorc import agent_stage, entryid, entryref, mail, reports, seams, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
 from sessionorc.agent_common import RpcError
 from sessionorc.models import Session
+from shiftlead import cli
 
 NOW = datetime(2026, 12, 25, tzinfo=UTC)
 
@@ -168,3 +171,132 @@ async def test_two_repos_on_one_short_name_keep_apart(agent, tmp_path):
     finally:
         for s in records:
             agent.sessions.pop(s.id)
+
+
+# -- across repos --------------------------------------------------------------------------------------------------
+
+
+def _checkout_session(agent, tmp_path, name: str, *ids: str, prefixes=("SL", "TD")) -> Session:
+    """A session in the main checkout of a repo `name`: its record has a `dir` and no `repo`."""
+    root = tmp_path / name
+    root.mkdir()
+    agent._repos[str(root)] = _facts(root, *ids, prefixes=prefixes)
+    s = Session(id=f"ao-{name}", name=name, kind="interactive", adapter="claude-code", dir=str(root), host=agent.host)
+    agent.sessions[s.id] = s
+    return s
+
+
+async def test_two_repos_on_one_short_name_each_hold_their_own_claim(agent, tmp_path):
+    await park_ticks(agent)
+    one, two = (_checkout_session(agent, tmp_path, n, "SL-004") for n in ("one", "two"))
+    try:
+        for s in (one, two):
+            await agent.rpc_progress(s.id, "SL-4")
+            assert [e.ref for e in s.progress] == ["SL-004"]
+        assert agent._lease_holders("SL-004", "one") == [one.id]
+        records = [{**s.to_dict(), "claim_repo": agent._claim_repo(s)} for s in (one, two)]
+        assert [r["id"] for r in mail.lease_holders("SL-4", records, datetime.now(UTC), "two")] == [two.id]
+    finally:
+        for s in (one, two):
+            agent.sessions.pop(s.id)
+
+
+def test_a_claim_before_the_merge_is_found_by_the_entrys_new_spelling():
+    at = datetime.now(UTC).isoformat()
+    record = {"id": "a", "state": "working", "repo": "/x/r", "progress": [
+        {"ref": "TD-006", "status": "claimed", "at": at}]}  # fmt: skip
+    assert mail.lease_holders("SL-6", [record], datetime.now(UTC), "r") == [record]
+    assert mail.lease_holders("SL-6", [record], datetime.now(UTC), "other") == []
+
+
+async def test_a_number_of_another_repo_in_about_is_stored_qualified_and_two_listers_are_named(agent, tmp_path):
+    await park_ticks(agent)
+    mine = _checkout_session(agent, tmp_path, "mine", "SL-004")
+    board = _checkout_session(agent, tmp_path, "board", "LB-004", prefixes=("LB", "TD"))
+    third = None
+    try:
+
+        async def about(ref: str) -> str:
+            got = await agent.rpc_msg(
+                text=f"fyi {len(agent._repos)} {ref}", to="person", kind="note", about=ref, caller=mine.id
+            )
+            return got["entry"]["about"]
+
+        assert await about("TD-4") == "SL-004"
+        assert await about("LB-4") == "board#LB-004"
+        third = _checkout_session(agent, tmp_path, "third", "LB-001", prefixes=("LB", "TD"))
+        with pytest.raises(RpcError, match="board and third both list LB"):
+            await about("LB-4")
+    finally:
+        for s in (mine, board, third):
+            if s:
+                agent.sessions.pop(s.id)
+
+
+# -- the command line ----------------------------------------------------------------------------------------------
+
+
+def test_ao_rank_finds_the_card_of_a_number_typed_by_another_name(tmp_path, monkeypatch, capsys):
+    sent: list[dict] = []
+    cards = [{"id": f"r#{i}", "order": [f"r#{i}"], "group": "up_next", "repos": ["r"]} for i in ("TD-003", "SL-004")]
+    facts = {"/x/r": _facts(tmp_path, "TD-003", "SL-004")}
+
+    def call(method, **p):
+        if method == "queue":
+            return {"cards": cards}
+        if method == "repos":
+            return facts
+        sent.append(p)
+        return {"moved": True, "card": p["ids"][0], "entries": 1, "place": 1}
+
+    monkeypatch.setattr(cli, "call_sync", call)
+    monkeypatch.setattr(cli, "_td_repo", lambda repo: ("/x/r", "/x/r"))
+    assert cli.main(["rank", "TD-4", "--above", "sl-3"]) == 0
+    assert sent[0]["ids"] == ["r#SL-004"] and sent[0]["next"] == "r#TD-003"
+    assert cli.main(["rank", "XY-4", "--top"]) != 0
+    assert "no repo lists the prefix XY" in capsys.readouterr().err
+
+
+async def test_stage_show_takes_a_number_by_any_of_the_repos_names(agent, tmp_path, monkeypatch):
+    await park_ticks(agent)
+    s = _checkout_session(agent, tmp_path, "r", "TD-003", "SL-004")
+    asked: list[dict] = []
+
+    def show(**kw):
+        asked.append(kw)
+        return {"id": kw["tid"]}
+
+    monkeypatch.setattr(agent_stage, "stage_calls", lambda: SimpleNamespace(show=show))
+    try:
+        assert await agent.rpc_stage_show(id=s.id, entry="TD-4") == {"id": "SL-004"}
+        with pytest.raises(RpcError, match="XY"):
+            await agent.rpc_stage_show(id=s.id, entry="XY-4")
+    finally:
+        agent.sessions.pop(s.id)
+    assert [k["tid"] for k in asked] == ["SL-004"]
+
+
+def test_a_rank_line_names_its_entry(tmp_path):
+    _ledger(tmp_path, "SL", _entry("TD-003"), _entry("SL-004"))
+    (tmp_path / "docs" / "ledger" / "rank.yml").write_text("SL-004: 0|5\n")
+    got = {e["id"]: e for e in _read(tmp_path)["entries"]}
+    assert got["SL-004"]["lined"] and got["SL-004"]["key"] == "0|5" and not got["TD-003"]["lined"]
+
+
+def test_a_boards_context_is_read_by_its_repos_names(tmp_path):
+    root = tmp_path / "mine"
+    root.mkdir()
+    write_board(root, "# User attention\n\nPeople: paul\n\n## Needs the user\n\n"
+                "- [ ] act 2026-12-01 (n/a) — read UTF-8 output. Context: SL-004. Due: 2026-12-02.\n")  # fmt: skip
+    entryid.learn({str(root): {"name": "mine", "ledger": {"prefixes": ["SL", "TD"], "ids": ["SL-004"]}}})
+    got = workorders.read_boards(root, fetch=False)
+    assert got["boards"][0]["items"][0]["refs"] == ["SL-004"]
+
+
+@pytest.mark.parametrize("about", ["TD-006", "SL-006"])
+def test_a_question_asked_before_the_merge_is_settled_by_the_entrys_close(about):
+    asked = {"at": "2026-12-01T10:00:00Z", "about": about}
+    closed = {"completed": [{"id": "SL-006", "closed": "2026-12-02T10:00:00Z", "pr": 5}], "ledger": {"entries": []}}
+    assert mail.work_settles(asked, closed, None) == ("settled", 5)
+    archived = [{"id": "SL-006", "fields": {"resolved": "2026-12-03"}}]
+    assert mail.work_settles(asked, {"ledger": {"entries": []}}, archived) == ("settled", None)

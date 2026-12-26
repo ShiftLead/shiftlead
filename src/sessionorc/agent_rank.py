@@ -87,7 +87,8 @@ class RankMixin:
         # the order as the page draws it, the moves not yet landed applied: the neighbours are that order's
         shown = list(self._queue_ranked(self._queue or {}).get("cards") or [])
         cards = list((self._queue or {}).get("cards") or [])
-        want = [str(q) for q in ids or () if q]
+        want = [self._typed_ref(str(q), None) for q in ids or () if q]  # type: ignore[attr-defined]
+        prev, next = (self._typed_ref(str(q), None) if q else q for q in (prev, next))  # type: ignore[attr-defined]
         with self.rank_store.lock:
             state = self.rank_store.load()
             try:

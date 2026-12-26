@@ -542,6 +542,10 @@
       {%- endfor %}
       {% if s.state != 'scheduled' %}<button type="button" class="shrow red" data-for="fkill"><span class="gl" aria-hidden="true">✕</span><span>Kill</span></button>{% endif %}
     </div>
+    {#- §4.5a *Focus, narrow: the sheet* (TD-4128): a phone's Focus draws no top bar, so the Repo pages are here -#}
+    {%- set repo_names = repo_menu() %}{% if repo_names %}
+    <nav class="shrepos" aria-label="Repo pages"><span class="meta">Repo pages</span>
+      {%- for n in repo_names %}<a href="/repo/{{ n | urlencode }}">{{ n }}</a>{% endfor %}</nav>{% endif %}
   </div>
   {#- a card of the sheet opened on its own (§4.5a *the sheet*): the side panel's very card, moved in while it is open -#}
   <div class="nsheet full" id="fcardsheet" role="dialog" aria-modal="true" aria-label="a card">

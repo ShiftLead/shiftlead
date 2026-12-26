@@ -6495,11 +6495,12 @@ class TickMixin:
                     if isinstance(e, dict) and (e.get("taken") or {}).get("by") in ("stage", "pr")
                 }
             ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
-            for o, ref, _at in self._live_claims():
-                if ref in ids:
-                    taken.setdefault(ref, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
+            for o, ref, _at in self._live_claims(repo=str(reading.get("name") or name)):
+                tid = next((i for i in ids if entryid.same(i, ref)), ref)  # by number: claimed before the merge
+                if tid in ids:
+                    taken.setdefault(tid, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
             taken.update(answer)
-        reading["ledger"] = ledger_mod.mark_taken(led, taken)
+        reading["ledger"] = ledger_mod.mark_taken(led, taken, self._claims_refused.get(name))
 
     def _switched_repos(self) -> set[str]:
         """The repos some switched team names (§4.4 *What the stage passes tell it*): the stage pass's last reading of
@@ -6693,7 +6694,7 @@ class TickMixin:
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
                     }
-                    person = [o for o in got if o.get("lift") or o.get("lifts") or o.get("sweep")]
+                    person = [o for o in got if o.get("lifts") or o.get("sweep")]
                     told = {n: v for n, v in told_was.items() if n not in gates}
                     told |= {n: v for n, v in got_told.items() if n in gates}
                     notes = [(sid, p) for sid, p in got_notes if str(p["number"]) in gates]
@@ -10776,6 +10777,39 @@ def sweep_roots(repos: Mapping[Any, Any] | None) -> list[str]:
     return sorted({str(r.get("root") or k) for k, r in (repos or {}).items() if isinstance(r, Mapping)})
 
 
+def _entries_archived(repo: str, ids: list[str]) -> bool:
+    """Whether every one of `ids` is in the archive of `repo`'s ledger, as the home's checkout holds it. A repo the
+    home does not read, a ledger that cannot be read and an id that is not archived are all *no*: the person's
+    pictures are the safe direction."""
+    root = next((r for r in hosts.local_host().repos() if Path(r).name == repo), None)
+    if root is None:
+        return False
+    _led, text, archive, faults = ledger_mod.read_pair(ledger_mod.ledger_path(root), ledger_mod.fs_io(root))
+    if text is None or faults:
+        return False
+    archived = {entryid.number(e["id"]) for e in ledgerboard.entries(archive or "")}
+    return all(entryid.number(i) in archived for i in ids)
+
+
+def _prune_filed(folder: Path, claim: dict[str, Any], now: datetime, keep: int, rm: _Removal) -> None:
+    """A draft folder whose claim names entries (§4.9f *Pictures outlive their note*, TD-3638): kept while one is
+    open, then `keep` days from the sweep that first found them all archived, written as `closed_at`; under `0` kept.
+    A reopened entry takes `closed_at` off again."""
+    if keep <= 0:
+        return
+    closed = _entries_archived(str(claim.get("repo") or ""), [str(i) for i in claim["entries"]])
+    at = instant(claim.get("closed_at"))
+    if not closed or at is None:
+        if rm.dry or closed == (at is not None):
+            return
+        claim = {k: v for k, v in claim.items() if k != "closed_at"} | (
+            {"closed_at": now.isoformat()} if closed else {}
+        )
+        agent_common.write_draft_claim(folder, claim)
+    elif at < now - timedelta(days=keep) and not rm.rmtree(folder):
+        log.info("pruned draft %s (its entries have been archived %d days)", folder.name, keep)
+
+
 def _prune_drafts(
     now: datetime,
     keep: int,
@@ -10788,7 +10822,8 @@ def _prune_drafts(
     for `ATTACH_PART_IDLE_S`, whatever `keep`; one claimed by a hand (`by: hand:<ask id>`) is removed
     `keep` days after its `at`, and kept under `0`; one claimed by a session lives as that session's
     own folder does — kept while its id is in `live_ids` (`None`: nothing is known, so kept), its
-    files then going by age and the folder, claim and all, once nothing else is left. A claim that
+    files then going by age and the folder, claim and all, once nothing else is left; one whose claim
+    names `entries` goes by them (`_prune_filed`). A claim that
     cannot be read is kept: the person's files are the safe direction. `rm` (a dry run's) records instead.
     `still_live` reads the records again just before a session's draft loses a file (TD-2124)."""
     rm = rm or _Removal()
@@ -10805,8 +10840,11 @@ def _prune_drafts(
                     log.info("pruned draft %s (unclaimed, nothing written for an hour)", folder.name)
                 continue
             by = str(claim.get("by") or "")
+            if claim.get("entries"):  # a hand-off's pictures: kept while an entry it became is open (§4.9f)
+                _prune_filed(folder, claim, now, keep, rm)
+                continue
             if by.startswith("intake:"):  # a note's own folder: kept while the note is (§4.9f)
-                gone = not claim.get("entries") and not intake.note_file(by[len("intake:") :]).exists()
+                gone = not intake.note_file(by[len("intake:") :]).exists()
                 if gone and not rm.rmtree(folder):
                     log.info("pruned draft %s (its note is gone)", folder.name)
                 continue

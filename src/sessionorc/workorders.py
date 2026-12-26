@@ -515,6 +515,13 @@ def carried(board: ledgerboard.Board) -> list[dict[str, Any]]:
 def read_boards(
     root: str | Path, *, fetch: bool = True, board: str | Path | None = None, fetched: Fetched | None = None
 ) -> dict[str, Any]:
+    """`_read_boards` with the repo's own prefixes, so a `Context:` naming `SL-4` reads it as an entry (§4.4 *Whose
+    prefixes a bare id is read by*)."""
+    with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):
+        return _read_boards(root, fetch=fetch, board=board, fetched=fetched)
+
+
+def _read_boards(root: str | Path, *, fetch: bool, board: str | Path | None, fetched: Fetched | None) -> dict[str, Any]:
     """The repo's board as the host agent keeps it (design §4.4 *Each reading has one owner*, *The
     boards*, TD-615), read in-process through ledgerboard (TD-585), whole, by `load_board()` (v3.0, TD-1881):
     `{boards: [...], today}`, each board `{label, board, root, source, fetch_note, fetch_case, fetch_why, items,
@@ -967,18 +974,10 @@ def theirs(pr: dict[str, Any]) -> bool:
     return bool(pr.get("outside") or pr.get("fork"))
 
 
-def is_lift_order(pr: dict[str, Any]) -> bool:
-    """A lift PR the gate sweep opened (design §4.4 *A PR the gate sweep opens is the team's at once*, TD-1437,
-    TD-1854): a head `reports.lift_of` reads (the reading's `lift`, stamped `lift_since` — an `until-<date>`
-    head's only from its day), not a draft and not outside the org's (`theirs`). Whatever its checks:
-    its taker runs its precheck and takes the step its head names. Pure: the row's stamps alone."""
-    lift = bool(pr.get("lift")) and bool(pr.get("lift_since")) and reports.lift_of(pr.get("branch")) is not None
-    return lift and not pr.get("draft") and not theirs(pr)
-
-
 def is_sweep_order(pr: dict[str, Any]) -> bool:
     """A sweep PR the gate sweep opened (§4.4, TD-1854): a head `reports.sweep_of` reads (the reading's `sweep`,
-    stamped `sweep_since`), not a draft and not outside the org's, whatever its checks. Pure, as `is_lift_order`."""
+    stamped `sweep_since`), not a draft and not outside the org's (`theirs`), whatever its checks.
+    Pure: the row's stamps alone."""
     sweep = bool(pr.get("sweep")) and bool(pr.get("sweep_since")) and reports.sweep_of(pr.get("branch")) is not None
     return sweep and not pr.get("draft") and not theirs(pr)
 
@@ -986,7 +985,7 @@ def is_sweep_order(pr: dict[str, Any]) -> bool:
 def is_lifts_order(pr: dict[str, Any]) -> bool:
     """A pass's lifts PR left open an hour (§4.4 *One left open is a session's after an hour*, TD-3509): a head
     `reports.lifts_of` reads, the reading's `lifts` (the gates its body names, one at least) and `lifts_since`, not
-    a draft and not outside the org's. Whatever its checks. Pure, as `is_lift_order`."""
+    a draft and not outside the org's. Whatever its checks. Pure, as `is_sweep_order`."""
     lifts = bool(pr.get("lifts")) and bool(pr.get("lifts_since")) and reports.lifts_of(pr.get("branch"))
     return lifts and not pr.get("draft") and not theirs(pr)
 
@@ -1008,11 +1007,11 @@ def _held_names_a_path(pr: dict[str, Any]) -> bool:
 def is_gate_order(pr: dict[str, Any], reads: dict[str, list[dict[str, Any]]] | None = None) -> bool:
     """The one test of a PR the gate sweep opened (§4.4 *A PR the gate sweep opens is the team's at once*,
     TD-1854), which `red_prs`, `red_holders` and the reading's `pr_orders.gate` all call: `is_lifts_order`, which a
-    `held:` path does not keep back, or `is_lift_order` or `is_sweep_order` and, where its `held` names a path, no
-    read of it open (`read_open`)."""
+    `held:` path does not keep back, or `is_sweep_order` and, where its `held` names a path, no read of it open
+    (`read_open`)."""
     if isinstance(pr, dict) and is_lifts_order(pr):
         return True
-    if not isinstance(pr, dict) or not (is_lift_order(pr) or is_sweep_order(pr)):
+    if not isinstance(pr, dict) or not is_sweep_order(pr):
         return False
     return not (_held_names_a_path(pr) and read_open(pr, reads))
 
@@ -1094,12 +1093,6 @@ def sweep_words(pr: dict[str, Any]) -> tuple[str, str]:
     return ("record", RECORD_CONTEXT) if pr.get("sweep") == "record" else ("sweep", SWEEP_CONTEXT)
 
 
-def lift_context(pr: dict[str, Any]) -> str:
-    """A lift order's words beside its URL: the gate it lifts on its entry, `lifts TD-n until 2026-11-20`."""
-    tid, gate, _ = reports.lift_of(pr.get("branch")) or ("", "", False)
-    return f"lifts {tid} {gate}" if tid else ""
-
-
 def lifts_why(pr: dict[str, Any]) -> str:
     """Why a lifts PR is still open (§4.4 *Why it is open*), the first that holds: the failing checks,
     *conflicting*, the home's word on the head (the reading's `lifts_why`, `mark_lifts`), else *review and merge
@@ -1137,7 +1130,8 @@ def mark_lifts(prs: list[dict[str, Any]], entries: Mapping[str, Any]) -> list[di
     for p in prs:
         e = entries.get(p.get("branch")) if isinstance(p, dict) and p.get("branch") else None
         if isinstance(e, Mapping) and e.get("head") == p.get("head") and e.get("why"):
-            waiting = reports.unprechecked(p)
+            # a *green* head may be one no precheck ever touches (a repo with none), so only a precheck's own reason
+            waiting = reports.unprechecked(p) and (p.get("checks") == "none" or e.get("precheck_why"))
             word = None
             if e.get("verdict") == "refused":
                 word = "the merge check refused it"
@@ -1176,9 +1170,6 @@ def pr_note(pr: dict[str, Any]) -> str:
         return (
             f"sync PR #{pr['number']} has been open since {pr.get('sync_since')}: {sync_reason(pr)} — fix it or say why"
         )
-    if is_lift_order(pr):
-        since = pr.get("lift_since")
-        return f"lift PR #{pr['number']} has been open since {since}: {lift_context(pr)} — take it or say why"
     if is_lifts_order(pr):
         return (
             f"lifts PR #{pr['number']} has been open since {pr.get('lifts_since')}: {lifts_context(pr)} "
@@ -1197,41 +1188,39 @@ def pr_note(pr: dict[str, Any]) -> str:
 
 
 def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> dict[str, Any]:
-    """A red PR nobody holds as the lanes and the pages read an entry: `pr:<n>`, the PR's title, High,
-    pickable, its `Context` the URL and the failing checks. `pr_order` marks it, and every `free-pick`
-    lane takes it: the grinders' pick list (§4.9b *No anchor seat*, TD-757). A sync PR's (TD-684) is marked `sync`, with
-    `sync_since`, its `reason` (`sync_reason`), which is its `Context` beside the URL, and the reading's `fork`
-    (`true|false`; a fork's sync is still an order, the person's, and a seat takes no fork's). A lift PR's
-    (TD-1450, TD-1854) is marked `lift`, with `lift_since`, its `entry` and `gate`; its priority is its entry's,
-    from `priorities` (the repo's ledger, by id, lower-case as the reading keeps it), High where it is not there,
-    and its `Context` the URL and the gate. A sweep PR's (TD-1854) is marked `sweep`, with `sweep_since`,
-    Medium, its `Context` the URL and *the gate sweep's board items*; a record PR's (TD-2222) the same, its mark
-    `record` and its `Context` *the gate sweep's record of designs' Go* (`sweep_words`). A handed-over PR's (TD-3162)
-    is marked `handed`, with `handed_since` and its `reason` (`handed_reason`), High, its `Context` the URL and *handed
-    over: <reason>*."""
+    """A red PR nobody holds as the lanes and the pages read an entry: `pr:<n>`, the PR's title, High, pickable, its
+    `Context` the URL and the failing checks. `pr_order` marks it, and every `free-pick` lane takes it: the grinders'
+    pick list (§4.9b *No anchor seat*, TD-757). A sync PR's (TD-684) is marked `sync`, with `sync_since`, its
+    `reason` (`sync_reason`), which is its `Context` beside the URL, and the reading's `fork` (`true|false`; a fork's
+    sync is still an order, the person's, and a seat takes no fork's). A lifts PR's (TD-3509) is marked `lifts`, the
+    gates its body names, with `lifts_since` and `lifts_why`; its priority is the highest among the entries it lifts
+    in `priorities` (the repo's ledger, by id, lower-case as the reading keeps it), High where one is not there, and
+    its `Context` the URL and why it is open. A sweep PR's (TD-1854) is marked `sweep`, with `sweep_since`, Medium,
+    its `Context` the URL and *the gate sweep's board items*; a record PR's (TD-2222) the same, its mark `record` and
+    its `Context` *the gate sweep's record of designs' Go* (`sweep_words`). A handed-over PR's (TD-3162) is marked
+    `handed`, with `handed_since` and its `reason` (`handed_reason`), High, its `Context` the URL and *handed over:
+    <reason>*."""
     failing = list(pr.get("failing") or [])
     sync = is_sync_order(pr)
-    lift = not sync and is_lift_order(pr)
-    lifts = not sync and not lift and is_lifts_order(pr)
-    sweep = not sync and not lift and not lifts and is_sweep_order(pr)
-    handed = not sync and not lift and not lifts and not sweep and is_handed_order(pr)
-    filing = not sync and not lift and not lifts and not sweep and not handed and filing_row(pr)
+    lifts = not sync and is_lifts_order(pr)
+    sweep = not sync and not lifts and is_sweep_order(pr)
+    handed = not sync and not lifts and not sweep and is_handed_order(pr)
+    filing = not sync and not lifts and not sweep and not handed and filing_row(pr)
     since = str(pr.get("created") or "")
-    why = sync_reason(pr) if sync else lift_context(pr) if lift else sweep_words(pr)[1] if sweep else ""
+    why = sync_reason(pr) if sync else sweep_words(pr)[1] if sweep else ""
     why = lifts_context(pr) if lifts else why
     if handed:
         why = f"handed over: {handed_reason(pr)}"
     if filing:
         why = f"filing, open since {since[:10]}, nobody holds it: review and merge it, or close it if superseded"
-    tid, gate, _ = (reports.lift_of(pr.get("branch")) or ("", "", False)) if lift else ("", "", False)
-    priority = str((priorities or {}).get(tid) or "high").capitalize() if lift else "High"
+    priority = "High"
     if lifts:  # the highest among the entries it lifts
         got = [str((priorities or {}).get(x["id"]) or "high").capitalize() for x in pr["lifts"]]
         priority = min(got, key=lambda p: PRIORITY_RANK.get(p, 0))
     priority = "Medium" if filing or sweep else priority
     red = [", ".join(failing), "conflicting" * bool(pr.get("conflicting"))]
     red += ["CI never ran"] if pr.get("checks") == "not_run" else []  # ordered by its conflict alone (TD-686)
-    own = sync or lift or lifts or sweep or handed or filing  # every kind but a red one words itself
+    own = sync or lifts or sweep or handed or filing  # every kind but a red one words itself
     context = " · ".join(filter(None, [str(pr.get("url") or ""), *([why] if own else red)]))
     return {
         "id": f"{PR_PREFIX}{pr['number']}",
@@ -1260,7 +1249,6 @@ def pr_order(pr: dict[str, Any], priorities: dict[str, str] | None = None) -> di
             if sync
             else {}
         ),
-        **({"lift": True, "lift_since": pr.get("lift_since"), "entry": tid, "gate": gate} if lift else {}),
         **(
             {"lifts": list(pr["lifts"]), "lifts_since": pr.get("lifts_since"), "lifts_why": lifts_why(pr)}
             if lifts
@@ -1296,8 +1284,8 @@ def red_prs(
     at once, whatever its checks but *pending*; its idle holders are told and passed over as a red
     PR's, keyed on `sync_since` in place of `red_since`. Sync orders come first in the list.
 
-    A PR the gate sweep opened (`is_gate_order`, TD-1450, TD-1854) is one the same way, keyed on `lift_since`
-    or `sweep_since`, whatever its checks, pending included; a lift's priority its entry's in `priorities`
+    A PR the gate sweep opened (`is_gate_order`, TD-1854, TD-3509) is one the same way, keyed on `lifts_since`
+    or `sweep_since`, whatever its checks, pending included; a lifts PR's priority its entries' in `priorities`
     (`pr_order`). A PR on a head the gate sweep opens (`reports.gate_head`) that `is_gate_order` does not pass
     is no order of any rule, red or filing (§4.4 *One predicate decides*). A PR with none of the stamps is
     skipped.
@@ -1328,12 +1316,11 @@ def red_prs(
         gate = not sync and reports.gate_head(pr.get("branch"))
         if gate and not is_gate_order(pr, reads):
             continue  # the gate sweep's head, not its order now: never a red or filing order (TD-1854)
-        lift = gate and is_lift_order(pr)
         lifts = gate and is_lifts_order(pr)
-        sweep = gate and not lift and not lifts
+        sweep = gate and not lifts
         handed = not sync and not gate and handed_row(pr)
         filing = not sync and not gate and filing_after is not None and filing_row(pr)
-        since = pr.get("sync_since") if sync else pr.get("lift_since") if lift else pr.get("red_since")
+        since = pr.get("sync_since") if sync else pr.get("red_since")
         since = pr.get("lifts_since") if lifts else since
         since = pr.get("sweep_since") if sweep else pr.get("created") if filing else since
         since = pr.get("handed_since") if handed else since

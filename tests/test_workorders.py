@@ -548,7 +548,7 @@ OUTSIDE = ("author mallory is not the home's", reports.LOGIN_UNREAD)
 @pytest.mark.parametrize("why", OUTSIDE)
 def test_a_pr_outside_the_orgs_is_no_order_of_any_kind_and_no_note(why):
     """TD-3150, design §4.4 *Another login's PR is no work order either*, *While the home's login is unread*: red past
-    the bound, a sync red or green, a lift, a sweep or a filing PR, held or not; the same rows with no `outside` are
+    the bound, a sync red or green, a lifts, a sweep or a filing PR, held or not; the same rows with no `outside` are
     each an order, and a fork's sync stays the person's."""
     later, stamp = T0 + 3 * HOUR, T0.isoformat()
     gate = {"url": "", "title": "", "checks": "green", "failing": [], "head": "h"}
@@ -556,7 +556,7 @@ def test_a_pr_outside_the_orgs_is_no_order_of_any_kind_and_no_note(why):
         _red(),
         _sync(2),
         _sync(3, checks="red", failing=["test"], red_since=stamp),
-        {**gate, "number": 4, "branch": "lift/TD-7/live", "lift": True, "lift_since": stamp},
+        {**gate, "number": 4, "branch": "lifts/2026-11-05T0607Z", "lifts": [{"id": "TD-7"}], "lifts_since": stamp},
         {**gate, "number": 5, "branch": "sweep/2026-12-12", "sweep": "sweep", "sweep_since": stamp},
         {**gate, "number": 6, "branch": "file-it", "filing": True, "filing_head": "h", "created": stamp},
     ]
@@ -653,7 +653,7 @@ async def test_an_unserved_repo_has_no_red_pr_order_and_tells_no_holder(agent, t
 
 async def test_an_unserved_repo_keeps_the_gate_sweeps_orders_alone_as_the_persons(agent, tmp_path):
     """TD-1854, design §4.4 *A PR the gate sweep opens is the team's at once*, §5 *The seams*: in an unserved
-    repo the reading keeps the lift and sweep orders, and only those, under `pr_orders.person`, never
+    repo the reading keeps the lifts and sweep orders, and only those, under `pr_orders.person`, never
     `orders`, so `teamrun.pr_orders` reads none and `person_pr_orders` those; `gate` lists their numbers in
     either repo; a red PR's holder is told nothing there, and its memory is carried as it was. A red PR nobody
     holds, an order in a served repo, is in neither list (TD-1885), and a gate PR's idle holder is told once there,
@@ -665,10 +665,11 @@ async def test_an_unserved_repo_keeps_the_gate_sweeps_orders_alone_as_the_person
     await park_ticks(agent)
     root = str(tmp_path / "repo")
     holder = _rec("ao-holder", git={"branch": "b1"}, repo=root, host=agent.host)
-    lifter = _rec("ao-lifter", git={"branch": "lift/TD-1450/live-2"}, repo=root, host=agent.host)
+    lifter = _rec("ao-lifter", git={"branch": "lifts/2026-11-05T0707Z"}, repo=root, host=agent.host)
     agent.sessions[holder.id], agent.sessions[lifter.id] = holder, lifter
     lacks = [{"key": "gate", "words": "unserved: no gate (no scripts/check_cadence.py) — cure"}]
-    prs = [_red(1, branch="b1"), _red(2, branch="b2"), _lift(), _lift(1901, name="live-2"), _sweep()]
+    other = _lifts(1901, branch="lifts/2026-11-05T0707Z")
+    prs = [_red(1, branch="b1"), _red(2, branch="b2"), _lifts(), other, _sweep()]
     told = {"1": {"red_since": "x", "at": "y"}}
     agent._repos[root] = {
         "name": "repo", "root": root, "prs": {"open": prs}, "seams": {"serve": {"ok": False, "lacks": lacks}},
@@ -812,53 +813,22 @@ async def test_a_red_pr_rows_snooze_is_kept_by_repo_and_number(agent):
     assert got["row"] == "red_pr:samscrape:802|red_pr" and agent.attention_snoozed[got["row"]] == "2030-01-01"
 
 
-def _lift(n=1900, name="live", since=T0, checks="green", **kw):
-    pr = {"number": n, "title": f"lift TD-1450 event ({name})", "url": f"https://github.com/o/r/pull/{n}"}
-    return {**pr, "branch": f"lift/TD-1450/{name}", "author": "a", "checks": checks, "failing": [], "lift": True,
-            "lift_since": since.isoformat(), **kw}  # fmt: skip
+def _lifts(n=1900, gates=("TD-1450",), since=T0, checks="green", **kw):
+    pr = {"number": n, "title": "ledger: gate sweep — 1 gate lifted", "url": f"https://github.com/o/r/pull/{n}"}
+    lifts = [{"id": tid, "gate": "event (live)"} for tid in gates]
+    return {**pr, "branch": "lifts/2026-11-05T0607Z", "author": "a", "checks": checks, "failing": [], "lifts": lifts,
+            "lifts_since": since.isoformat(), **kw}  # fmt: skip
 
 
 @pytest.mark.unit
-def test_a_lift_pr_is_an_order_from_its_first_reading_whatever_its_checks():
-    """TD-1450, design §4.4 *A PR the gate sweep opens is the team's at once*: a `lift/TD-n/live` PR (and
-    `live-2`, `live-td5`) is a `pr:` order at once, pending and not_run included, its priority its entry's,
-    its `Context` the URL and the gate; a draft, a fork and a decision's head are not (TD-1854: every lift head
-    `lift_of` reads is one, `livefoo` and a dateless `until` among them)."""
-    prio = {"TD-1450": "medium"}
-    for name in ("live", "live-2", "live-td5"):
-        for checks in ("green", "pending", "not_run", "red"):
-            (o,) = workorders.red_prs([_lift(name=name, checks=checks)], [], T0, {}, HOUR, prio)[0]
-            assert (o["id"], o["lift"], o["entry"], o["gate"]) == ("pr:1900", True, "TD-1450", f"event ({name})")
-            assert o["context"] == f"https://github.com/o/r/pull/1900 · lifts TD-1450 event ({name})", name
-            assert o["priority"] == "Medium" and o["pickable"] == "yes" and o["lift_since"] == T0.isoformat()
-            assert "sync" not in o
-    # an entry the ledger does not hold is High, as every other order
-    (o,) = workorders.red_prs([_lift()], [], T0, {}, HOUR)[0]
-    assert o["priority"] == "High"
-    for pr in (_lift(draft=True), _lift(fork=True), _lift(branch="lift/TD-1450/decision-paul")):
-        assert workorders.red_prs([pr], [], T0 + 3 * HOUR, {}, HOUR, prio)[0] == [], pr
-    for name, gate in (("livefoo", "event (livefoo)"), ("until", "until"), ("until-2026-11-20", "until 2026-11-20")):
-        (o,) = workorders.red_prs([_lift(name=name)], [], T0, {}, HOUR, prio)[0]
-        assert (o["gate"], o["context"].split(" · ")[1]) == (gate, f"lifts TD-1450 {gate}"), name
-    # not stamped by the reading: no order
-    assert workorders.red_prs([_lift(lift=False)], [], T0 + 3 * HOUR, {}, HOUR)[0] == []
-    # a red draft lift is a red draft: no order, as any draft
-    red_draft = _lift(draft=True, checks="red", red_since=T0.isoformat())
-    assert workorders.red_prs([red_draft], [], T0 + 3 * HOUR, {}, HOUR)[0] == []
-
-
-@pytest.mark.unit
-def test_a_held_lift_pr_is_no_order_and_its_idle_holder_is_told_then_passed_over_on_lift_since():
-    working = _rec(state="working", progress=[ProgressEntry(ref="pr:1900")])
-    assert workorders.red_prs([_lift()], [working], T0 + 3 * HOUR, {}, HOUR) == ([], {}, [])
-    holder = _rec(progress=[ProgressEntry(ref="pr:1900")])
-    orders, told, notes = workorders.red_prs([_lift()], [holder], T0 + HOUR, {}, HOUR)
-    assert orders == [] and [(sid, p["number"]) for sid, p in notes] == [("ao-g1", 1900)]
-    assert told == {"1900": {"red_since": T0.isoformat(), "at": (T0 + HOUR).isoformat()}}
-    note = workorders.pr_note(notes[0][1])
-    assert note.startswith("lift PR #1900 has been open since") and "lifts TD-1450 event (live)" in note
-    orders, kept, notes = workorders.red_prs([_lift()], [holder], T0 + 2 * HOUR, told, HOUR)
-    assert [o["id"] for o in orders] == ["pr:1900"] and orders[0]["lift"] and notes == []
+def test_a_single_lifts_old_head_is_an_ordinary_pull_request():
+    """TD-3633, design §4.4 *The sweep's lifts land together*: nothing opens `lift/TD-n/<gate>` any more, so such a
+    head is read by the red and filing rules as any other, and is no order of the gate sweep's."""
+    old = _red(branch="lift/TD-1450/live")
+    assert not reports.gate_head(old["branch"])
+    assert not workorders.is_gate_order({**old, "lift": True, "lift_since": T0.isoformat()})
+    (o,) = workorders.red_prs([old], [], T0 + 3 * HOUR, {}, HOUR)[0]
+    assert o["id"] == "pr:1573" and "lift" not in o
 
 
 def _sweep(n=1950, branch="sweep/2026-11-15", since=T0, checks="green", **kw):
@@ -886,7 +856,7 @@ def test_a_sweep_pr_is_one_medium_order_at_once_keyed_on_sweep_since_whatever_it
             "Medium",
         )
         assert o["context"] == "https://github.com/o/r/pull/1950 · the gate sweep's board items"
-        assert "lift" not in o and "filing" not in o
+        assert "lifts" not in o and "filing" not in o
     for pr in (_sweep(draft=True), _sweep(fork=True), _sweep(sweep=None)):
         assert workorders.red_prs([pr], [], T0 + 3 * HOUR, {}, HOUR)[0] == [], pr
     # a head under the prefix that sweep_of does not read is the filing rule's, never this one's
@@ -901,25 +871,25 @@ def test_a_sweep_pr_is_one_medium_order_at_once_keyed_on_sweep_since_whatever_it
 
 
 @pytest.mark.unit
-def test_a_forks_lift_or_sweep_pr_is_no_gate_order_and_has_no_holder():
-    """TD-2632, design §4.4 *A PR the gate sweep opens is the team's at once*: a lift or sweep PR is never a
-    fork's, since anyone's fork can name its branch `lift/TD-n/live`. `red_prs` skips a fork again on its own,
+def test_a_forks_lifts_or_sweep_pr_is_no_gate_order_and_has_no_holder():
+    """TD-2632, design §4.4 *A PR the gate sweep opens is the team's at once*: a lifts or sweep PR is never a
+    fork's, since anyone's fork can name its branch as one. `red_prs` skips a fork again on its own,
     so these read the predicates and `red_holders` (which the pages' *held by* reads) directly."""
-    for own, fork in ((_lift(), _lift(fork=True)), (_sweep(), _sweep(fork=True))):
+    for own, fork in ((_lifts(), _lifts(fork=True)), (_sweep(), _sweep(fork=True))):
         assert workorders.is_gate_order(own) and not workorders.is_gate_order(fork), fork["branch"]
-    assert workorders.is_lift_order(_lift()) and not workorders.is_lift_order(_lift(fork=True))
+    assert workorders.is_lifts_order(_lifts()) and not workorders.is_lifts_order(_lifts(fork=True))
     assert workorders.is_sweep_order(_sweep()) and not workorders.is_sweep_order(_sweep(fork=True))
     holder = _rec(progress=[ProgressEntry(ref="pr:1900"), ProgressEntry(ref="pr:1950")])
-    for pr in (_lift(), _sweep()):
+    for pr in (_lifts(), _sweep()):
         assert workorders.red_holders([pr], [holder], T0, HOUR) == {str(pr["number"]): ["ao-g1"]}
         assert workorders.red_holders([{**pr, "fork": True}], [holder], T0, HOUR) == {}, pr["branch"]
 
 
 @pytest.mark.unit
 def test_a_gate_head_that_is_no_order_now_is_never_a_red_or_filing_order():
-    """TD-1854 (*One predicate decides*): an `until-<date>` lift before its day (no `lift_since`) red past
+    """TD-1854 (*One predicate decides*): a lifts PR in its first hour (no `lifts_since`) red past
     `ORPHAN_AFTER` is no red order, and a held sweep PR with a read open is none either, nor listed held."""
-    early = _lift(name="until-2026-11-20", lift_since=None, checks="red", red_since=T0.isoformat())
+    early = _lifts(lifts_since=None, checks="red", red_since=T0.isoformat())
     assert workorders.red_prs([early], [], T0 + 30 * HOUR, {}, HOUR)[0] == []
     assert not workorders.is_gate_order(early)
     holder = _rec(progress=[ProgressEntry(ref="pr:1900")])
@@ -934,16 +904,16 @@ def test_a_gate_head_that_is_no_order_now_is_never_a_red_or_filing_order():
     assert not workorders.filing_row(_sweep(filing=True))
 
 
-async def test_the_tick_gives_a_lift_order_its_entrys_priority_from_the_ledger(agent, tmp_path):
+async def test_the_tick_gives_a_lifts_order_its_entrys_priority_from_the_ledger(agent, tmp_path):
     """TD-1588, design §4.4 *A PR the gate sweep opens is the team's at once* (TD-1450): the tick's `_red_prs`
-    reads each entry's priority from the repo's ledger reading, so a lift PR whose entry is Medium is a
+    reads each entry's priority from the repo's ledger reading, so a lifts PR whose entry is Medium is a
     Medium order, and one whose entry the ledger does not hold is High."""
     from conftest import park_ticks
 
     await park_ticks(agent)
     root = str(tmp_path / "repo")
     entries = [{"id": "TD-1450", "priority": "medium"}, {"id": "TD-9", "priority": "low"}, "not an entry"]
-    prs = [_lift(), _lift(1901, branch="lift/TD-77/live")]
+    prs = [_lifts(), _lifts(1901, gates=("TD-77",))]
     agent._repos[root] = {"name": "repo", "root": root, "prs": {"open": prs}, "ledger": {"entries": entries}}
     await agent._red_prs(T0 + HOUR)
     got = {o["id"]: o["priority"] for o in agent._repos[root]["pr_orders"]["orders"]}
@@ -1151,14 +1121,15 @@ def test_a_handed_pr_waits_as_a_draft_or_while_its_checks_do_and_is_then_no_othe
 @pytest.mark.unit
 def test_a_handed_sync_or_gate_sweep_pr_keeps_its_own_kind():
     over = {"handed": True, "handed_since": T0.isoformat()}
-    lift = {"branch": "lift/TD-7/live", "lift": True, "lift_since": T0.isoformat()}
+    lifts = {"branch": "lifts/2026-11-05T0607Z", "lifts": [{"id": "TD-7", "gate": "until"}],
+             "lifts_since": T0.isoformat()}  # fmt: skip
     sweep = {"branch": "sweep/2026-11-15", "sweep": "sweep", "sweep_since": T0.isoformat()}
-    prs = [_sync(1, **over), _sync(2, draft=True, **over), _handed(3, **lift), _handed(4, **sweep)]
+    prs = [_sync(1, **over), _sync(2, draft=True, **over), _handed(3, **lifts), _handed(4, **sweep)]
     orders = workorders.red_prs(prs, [], T0, {}, HOUR)[0]
-    assert [[k for k in ("sync", "lift", "sweep", "handed") if o.get(k)] for o in orders] == [
-        ["sync"], ["sync"], ["lift"], ["sweep"]]  # fmt: skip
+    assert [[k for k in ("sync", "lifts", "sweep", "handed") if o.get(k)] for o in orders] == [
+        ["sync"], ["sync"], ["lifts"], ["sweep"]]  # fmt: skip
     # one the sync rule or the sweep's rule holds back now waits on that rule, never a `handed` order meanwhile
-    early = _handed(5, branch="lift/TD-7/until-2099-01-01", lift=True)
+    early = _handed(5, branch="lifts/2026-11-05T0607Z", lifts=lifts["lifts"])
     held_back = [_sync(6, sync_home=True, **over), early]
     assert workorders.red_prs(held_back, [], T0 + 9 * HOUR, {}, HOUR)[0] == []
 

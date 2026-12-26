@@ -24,6 +24,25 @@ class Repo:
     given: Callable[[], Iterable[str]] = field(default=lambda: (), compare=False)
 
 
+def repos_of(
+    facts: Mapping[str, Mapping[str, object]], given: Callable[[str, str], Callable[[], Iterable[str]]] | None = None
+) -> dict[str, Repo]:
+    """The `Repo` of each of the home's repo facts (`{root: reading}`, as the `repos` RPC serves them), by name.
+    `given` makes a repo's `Repo.given` from its root and remote; the home alone holds those."""
+    out: dict[str, Repo] = {}
+    for root, reading in facts.items():
+        led = reading.get("ledger")
+        led = led if isinstance(led, Mapping) else {}
+        name = root.rstrip("/").rpartition("/")[2]
+        out[name] = Repo(
+            name,
+            tuple(led.get("prefixes") or entryid.PREFIXES),
+            tuple(led.get("ids") or ()),
+            given(root, str(reading.get("remote") or "")) if given else lambda: (),
+        )
+    return out
+
+
 def named(repos: Iterable[Repo]) -> bool:
     """Whether any repo has a short name. Where none does, every id is read as it was before there were any."""
     return any(len(r.prefixes) > 1 for r in repos)

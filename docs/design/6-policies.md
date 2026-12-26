@@ -892,7 +892,7 @@ is agent code and needs no grant; a session doing the same work does.
      team's `rest` (§4.4 *In a team's lanes*). A grinder's claim of the line, taken while it was still
      `free-pick`'s, is a lease like any other and stands when the line leaves its lane: it does the fallback's
      work (§4.9a), carrying *One more round* or *Hold*, never dropping it. The line is still `High` and still a work
-     order, taken first; and **every red PR nobody holds**, a work order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), the same: the grinders' pick list takes both first (§4.9b *No anchor seat*); every filing PR nobody holds past `FILING_AFTER` is one too, at *Medium*, after the red, lift and sweep orders and before the lane's entries (§4.4 *A filing PR nobody holds is a work order*, TD-1804) — so an
+     order, taken first; and **every red PR nobody holds**, a work order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), the same: the grinders' pick list takes both first (§4.9b *No anchor seat*); every filing PR nobody holds past `FILING_AFTER` is one too, at *Medium*, after the red, lifts and sweep orders and before the lane's entries (§4.4 *A filing PR nobody holds is a work order*, TD-1804) — so an
      evaluation, a decision and a live check whose gate stands match no lane, and a ledger
      with no header lines at all gives a `free-pick` lane everything it has unblocked; a lane of
      references gains nothing, and any other lane word matches nothing until a role gives it a
@@ -1995,6 +1995,12 @@ is agent code and needs no grant; a session doing the same work does.
          a pull request may rest overnight as its author means, and a draft parks one for longer. The person's own
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
+     - **With several homes on one repo** (*designed, not built*, TD-2033; §4.4c *Stuck work another home has*) a
+       decided line or a pull request that another home has is not read here: one carried by a record of a team
+       another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
+       another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
+       the home that does the shared work. A session here that holds one no record carries is still its actor. It is kept
+       in `stuck_open` with `asked` set, as one left to the person is.
      - **Acting.** `_stuck_pass` runs after rule 3's pass in the same tick, so `unfillable` holds this
        tick's words, and reads the repo readings (`_repos`) as the tick finds them — the detached repo pass's
        last readings, loaded from disk at a restart, stale but good — so a reading is absent only for a repo
@@ -2750,7 +2756,9 @@ is agent code and needs no grant; a session doing the same work does.
   in no branch list or PR base picker, and a branch protection rule never refuses it; it must not be
   matched by a tag protection rule. It says which commit is live, so on a public repo that is public
   too. It assumes one home per origin: a second home that promotes the same repo reads the first's tag
-  as someone else's, below.
+  as someone else's, below. (*Designed, not built*, TD-3958: with several homes on one repo, only the one that does its
+  shared work pushes the tag, §4.4c *Work that belongs to no team*; and it alone promotes a repo whose live copy is one for
+  all homes, TD-3971.)
   **The home tags only a commit a run finished at** (TD-1554; Fable's F132 form, Paul's Hold on TD-1437). A
   run **finishes** when it concludes — `check` reads its commit, the run has ended, and its smoke, where the
   run's tree's block has `smoke:`, has passed (*The smoke*, below) — and the conclusion then writes **`done`**,
@@ -2846,7 +2854,7 @@ is agent code and needs no grant; a session doing the same work does.
   is, by review. A push that lands, or an adoption that changes the lease (the tag put at the live
   commit by hand reads at once too), clears that repo's last-swept day (the event runner's `_swept_on`,
   §4.4), or, while its sweep is running, adds it to `_resweep`, which clears its day when that run
-  ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lift PR is
+  ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lifts PR is
   written from the clone as last fetched. GitHub and GitLab both answer `file-contains` at a tag (the
   forge reader resolves a ref by name).
   **The live copy is read as installed** (TD-3344). `check` reads which commit is live, not whether the venv
@@ -3303,7 +3311,7 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past a second is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
+      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past two seconds (*designed, not built*, TD-4156: past one until then) is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
@@ -3771,9 +3779,11 @@ is agent code and needs no grant; a session doing the same work does.
   calls reach `shiftlead`, since `sessionorc` never imports it; a call that fails is no reading, and the
   pass judges no sync PR of that repo that turn,
   that is not a draft and not `conflicting`, and whose `checks` read *green* — or, in a repo that
-  sets `precheck` (*The precheck on main*, *Where `precheck` is read*), read *none* with no
-  `cadence/precheck` on its head: no workflow runs on a PR there, so step 4's precheck is what makes
-  it green, and the *green* test applies after it (TD-1033). Only one that is
+  sets `precheck` (*The precheck on main*, *Where `precheck` is read*), *none*. **In such a repo a head
+  with no `cadence/precheck` status is unprechecked, whether it reads *none* or *green*** (TD-4164): a
+  workflow whose jobs are all skipped on the PR folds to *green*, and no check there stands for the
+  status the gate asks for, so step 4's precheck comes first and the *green* test applies after it
+  (TD-1033). The lifts pass below asks the same. Only one that is
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
 

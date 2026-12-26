@@ -1203,6 +1203,11 @@ def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     without its label ("" where none), `session` the item's session (None where it names none), `due` its `Due:`,
     `context_refs` every ref of its `Context:` as written, `refs` its entry refs (`TD-n`, `<repo>#TD-n`), the
     item's reference as `key` and its id as `id`."""
+    with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):  # its `Context:`, by the repo's ids
+        return _find_line(root, line, key)
+
+
+def _find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     root = Path(root)
     if not workorders.is_work_order(str(key or "")):
         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
@@ -1511,7 +1516,7 @@ def _lists_other(it: ledgerboard.BoardItem, tid: str | Iterable[str], gate: str,
         try:
             if ledgerboard._num(x) in want:
                 continue
-            path, archived = led.entry_file(lb_ledger.tid_of(x))
+            path, archived = led.entry_file(_typed_tid(x))
         except (ledgerboard.Refused, ValueError):
             continue
         if not archived and ledgerboard._carried(led.read(path), gate) is not None:
@@ -1546,8 +1551,8 @@ def lift_on_press(
     case (d)'s *TD-n's hold is asked on board:<key>: answer it there*, case (b)'s holder, or ledgerboard's own."""
     root = Path(root)
     try:
-        tid = lb_ledger.tid_of(str(id or "").upper())
-        bids = [lb_ledger.tid_of(str(b or "").upper()) for b in builds or ()]
+        tid = _typed_tid(id)
+        bids = [_typed_tid(b) for b in builds or ()]
     except ledgerboard.Refused as e:
         raise Refused(str(e)) from None
     bids = [b for b in dict.fromkeys(bids) if b != tid]
@@ -1556,6 +1561,13 @@ def lift_on_press(
     with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _lift_on_press(root, tid, answer, dict(held or {}), entry_holder, clock, bids))
+
+
+def _typed_tid(tid: Any) -> str:
+    """A typed id at the ledger's width, whatever its prefix: which prefixes the ledger lists is said by the read of
+    the entry's file (§4.4 *An entry's id carries its repo's short name*)."""
+    got = str(tid or "").upper()
+    return lb_ledger.tid_of(got, (got.partition("-")[0], ledgerboard.TD_PREFIX))
 
 
 def _lift_on_press(

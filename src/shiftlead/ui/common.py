@@ -100,6 +100,16 @@ templates.env.globals["role_svg"] = role_svg
 # Whether a record has ended, asked by a template as Python asks it (`{% if s is ended %}`; TD-3425)
 templates.env.tests["ended"] = is_ended
 templates.env.globals["DEAD"] = DEAD
+
+
+def repo_menu() -> list[str]:
+    """The registered repos' names, sorted, for the ways to a Repo page from every page (§4.5a *top bar: Repos*):
+    this host's repos registry, as New session's pick reads it, with a team or none; a checkout's name is its folder's,
+    as the `repos` reading names it, and two of one name are one."""
+    return sorted({Path(r).name for r in hosts.local_host().repos()}, key=str.casefold)
+
+
+templates.env.globals["repo_menu"] = repo_menu
 # The size of a Focus attachment's piece (§4.4 *Attachment drop*, TD-478), served on the Attach button
 # so the page slices by the host agent's own constant.
 templates.env.globals["attach_piece"] = paths.ATTACH_PIECE_BYTES
@@ -502,7 +512,7 @@ templates.env.globals["md"] = md
 # person — dates in words, bare ids in the card's own repo, no raw markup — formatted where they are drawn, so the
 # reading (`ledgerboard`, `sessionorc/queue.py`) and every other page keep their words
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-_WAITS_UNTIL = re.compile(r"^waits until (\d{4}-\d\d-\d\d)$")
+_DATED_STATE = re.compile(r"^(waits until|you said not yet, asks again) (\d{4}-\d\d-\d\d)$")
 
 
 def short_date(d: Any, due: bool = False, today: date_cls | None = None) -> str:
@@ -538,12 +548,12 @@ def short_date(d: Any, due: bool = False, today: date_cls | None = None) -> str:
 
 
 def state_words(state: Any, today: date_cls | None = None) -> str:
-    """A row's state word as the Queue draws it: *waits until <ISO date>* with the date in words, every other state
-    passed through (the reading bakes the date into `row.state`)."""
+    """A row's state word as the Queue draws it: *waits until <ISO date>* and a put-off item's *asks again <ISO
+    date>* with the date in words, every other state passed through (the reading bakes the date into `row.state`)."""
     s = str(state or "")
-    m = _WAITS_UNTIL.match(s)
-    got = short_date(m.group(1), today=today) if m else ""
-    return f"waits until {got}" if got else s
+    m = _DATED_STATE.match(s)
+    got = short_date(m.group(2), today=today) if m else ""
+    return f"{m[1]} {got}" if got else s
 
 
 def bare_id(ref: Any, own: Any) -> str:

@@ -122,6 +122,10 @@ class ServeMixin:
         # §4.3 *A record with no agent* (TD-665): derived here from the adapter, a node's own
         # records included, never stored — every reader keys on it, never on an adapter's name
         v["agent"] = adapters.has_agent(s.adapter)
+        # §4.8 *A claim is a lease* (TD-4130): the repo its claims are in, resolved where the checkouts' names are,
+        # so a page's line of who holds a reference goes by the pair the home's mail goes by
+        if any(e.status == "claimed" for e in s.progress):
+            v["claim_repo"] = self._claim_repo(s)  # type: ignore[attr-defined]
         # §4.3 *Unattended work needs a usage reading and a limit* (TD-3522): what the person has not allowed of what
         # the tool lacks, here so a session reads it too — the `settings` RPC is a person's own
         live = s.tool_lacks and s.unattended and s.state != "closed"
