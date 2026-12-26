@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import board as board_mod
-from sessionorc import cadence, director_merge, director_work, reports, workorders
+from sessionorc import board_moved, cadence, director_merge, director_work, reports, workorders
 from sessionorc import held as held_mod
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
@@ -24,6 +24,9 @@ from sessionorc.instants import must
 from sessionorc.models import PERSON, MailEntry, Session, has_work, now_iso
 
 FULL_SHA = re.compile(r"[0-9a-f]{40}")
+# the two commands for a delegate's answer name each other where the repo is the other kind (§4.7, TD-3622)
+MOVED_REPO = "{repo} has moved to Ledgerboard: 4: answer its entry with `ao decide {repo}#TD-n` (design §4.4b)"
+OLD_REPO = "{repo} has not moved to Ledgerboard: 4: answer its board line with `ao board decide {repo} board:<key>`"
 READY_FIELDS = ("waits_merge", "evidence", "reader_pass", "ready", "read_head")
 
 
@@ -251,25 +254,15 @@ class DirectorMixin:
         delegated form, `plan_edit` given `by` the person and `delegate` the seat's name, and landed by the
         write-back's own PR; on success the act record, a `note --shows act` from the seat to the person, `--about
         board:<key>`."""
-        me = self._graph().get(str(caller)) if caller is not None else None  # type: ignore[attr-defined]
-        if me is None or not director_work.director_seat(me):
-            raise RpcError(board_mod.NOT_DIRECTOR)
-        doc = settings_mod.load()
-        if "decide" not in settings_mod.director(doc)["delegate"]:
-            raise RpcError(board_mod.DECIDE_NOT_DELEGATED)
-        if not settings_mod.director_works(doc) or not has_work(me.capabilities):
-            raise RpcError(director_work.WORK_OFF)
-        if for_ != PERSON:
-            raise RpcError("ao board decide answers --for person (design §4.7)")
-        why = " ".join(str(why or "").split())
-        if not why:
-            raise RpcError("ao board decide needs --why: the preference or decision that covers it (design §4.7)")
-        if not " ".join(str(answer or "").split()):
-            raise RpcError("ao board decide needs --answer: one of the item's own answers (design §4.7)")
+        me, why = self._delegate_checks(answer, why, for_, caller, "ao board decide", "one of the item's own answers")
         r = director_work.by_name(self._repos).get(str(repo))  # type: ignore[attr-defined]
         root = str((r or {}).get("root") or "")
         if r is None or not root or not Path(root).is_dir() or workorders.board_path(root)[1] is None:
+            if r is not None and self._is_moved(root):  # type: ignore[attr-defined]
+                raise RpcError(MOVED_REPO.format(repo=repo))
             raise RpcError(f"{board_mod.NO_BOARD}: {repo} (design §4.9b)")
+        if self._is_moved(root):  # type: ignore[attr-defined]
+            raise RpcError(MOVED_REPO.format(repo=repo))
         self._board_served(Path(root))  # type: ignore[attr-defined]
         name = str(me.name or me.id)
         try:
@@ -281,6 +274,62 @@ class DirectorMixin:
         ref = str(done.get("key") or key)
         mid = self._decide_record(me, r, ref, why, done)
         return {**done, "repo": str(r.get("name")), "act": mid}
+
+    # -- ao decide --------------------------------------------------------------------------------------------------
+
+    def _delegate_checks(
+        self, answer: str, why: str, for_: str, caller: Any, command: str, offers: str
+    ) -> tuple[Session, str]:
+        """What `ao board decide` and `ao decide` refuse alike, in §4.7's order: *not the director*, *decide not
+        delegated*, *director.work is off*, `--for person`, and a `--why` and an `--answer`. The seat's record and the
+        why on one line."""
+        me = self._graph().get(str(caller)) if caller is not None else None  # type: ignore[attr-defined]
+        if me is None or not director_work.director_seat(me):
+            raise RpcError(board_mod.NOT_DIRECTOR)
+        doc = settings_mod.load()
+        if "decide" not in settings_mod.director(doc)["delegate"]:
+            raise RpcError(board_mod.DECIDE_NOT_DELEGATED)
+        if not settings_mod.director_works(doc) or not has_work(me.capabilities):
+            raise RpcError(director_work.WORK_OFF)
+        if for_ != PERSON:
+            raise RpcError(f"{command} answers --for person (design §4.7)")
+        why = " ".join(str(why or "").split())
+        if not why:
+            raise RpcError(f"{command} needs --why: the preference or decision that covers it (design §4.7)")
+        if not " ".join(str(answer or "").split()):
+            raise RpcError(f"{command} needs --answer: {offers} (design §4.7)")
+        return me, why
+
+    async def rpc_entry_decide(
+        self, ref: str, answer: str = "", why: str = "", for_: str = "", caller: Any = None
+    ) -> dict[str, Any]:
+        """`ao decide <repo>#TD-n --answer "<label>" --for person --why "<line>"` (design §4.4b *A delegate's answer*,
+        §4.7, TD-3622): the director seat's answer to the question a moved repo's entry holds, under the same grant,
+        delegation and toggle as `ao board decide`. ledgerboard's `plan_answer` writes it with the person as `by` and
+        the seat as the delegate, refusing in its own words, and it lands as a press; on success the act record,
+        `--about <repo>#TD-n`, drawn on the entry's card. A repo not moved is refused, naming `ao board decide`."""
+        me, why = self._delegate_checks(answer, why, for_, caller, "ao decide", "one of the entry's own answers")
+        p = director_work.parse(str(ref))
+        if p is None or p.kind != "entry":
+            raise RpcError(f"{ref!r} is no entry: name it <repo>#TD-n (design §4.7)")
+        r = director_work.by_name(self._repos).get(str(p.repo))  # type: ignore[attr-defined]
+        root = str((r or {}).get("root") or "")
+        if r is None or not root or not Path(root).is_dir():
+            raise RpcError(f"{director_merge.UNKNOWN_REPO}: {p.repo} is not a registered repo (design §4.7)")
+        if not self._is_moved(root):  # type: ignore[attr-defined]
+            raise RpcError(OLD_REPO.format(repo=p.repo))
+        self._board_served(Path(root))  # type: ignore[attr-defined]
+        name = str(me.name or me.id)
+        try:
+            done = await asyncio.to_thread(board_moved.delegate_answer, root, p.key, str(answer), name)
+        except board_mod.Refused as e:
+            raise RpcError(str(e)) from None
+        if done.get("gone"):
+            raise RpcError(f"{p.ref} is not an open entry: archived or missing on origin (design §4.4b)")
+        log.info("ledger %s: %s (the director, for %s)", root, done.get("message"), done.get("person"))
+        await self._reread_board(root)  # type: ignore[attr-defined]
+        mid = self._decide_record(me, r, p.ref, why, {**done, "text": done.get("title")})
+        return {**done, "repo": str(r.get("name")), "id": p.key, "act": mid}
 
     # -- the act record and the digest ------------------------------------------------------------------------------
 

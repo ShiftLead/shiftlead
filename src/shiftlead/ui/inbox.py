@@ -55,7 +55,7 @@ from sessionorc.agent_common import (
 )
 from sessionorc.client import call_sync
 from sessionorc.instants import instant
-from sessionorc.models import DEAD, PERSON, entry_open, is_ended, is_live, normalize_ref, open_prompts
+from sessionorc.models import DEAD, PERSON, entry_closed, entry_open, is_ended, is_live, normalize_ref, open_prompts
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
@@ -3725,6 +3725,7 @@ def inbox_sections(
     snoozed: Collection[dict[str, Any]] = (),
     roots: Mapping[str, str] | None = None,
     entries_open: Mapping[str, Mapping[str, Any]] | None = None,
+    recommended: Collection[str] = (),
     archived_week: int = 0,
 ) -> dict[str, Any]:
     """Design §4.5 screen 6: the person inbox split into the page's three sections, plus what is
@@ -3932,11 +3933,12 @@ def inbox_sections(
         ]
     lifts_homed(out)  # a lifts PR's item: on its one card or nowhere, never the Inbox's (§4.4, TD-3632)
     # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
-    director_joins(out)
+    director_joins(out, recommended)
     # each act a digest lists, linked to its card, else to its PR (§4.9b *How the person sees the acts*, TD-1936)
     digest_acts(out)
     # the rows the Director filter picks, and whether any open director mail stands (§4.9b, TD-1935)
-    director_open = mark_director(out, director_senders(fleet))
+    # a recommendation drawn under a ledger row stands too, though no section's row carries it (TD-3622)
+    director_open = mark_director(out, director_senders(fleet)) or bool(recommended)
     # a stuck row and its actor's own pending or stopped holder's row: one counted item for one cause (TD-1497)
     stuck_onto_holders(out, lambda r: board_waiting_on(r, fleet, at, starting))
     # several stuck rows with one actor and reason on one surface read once (§6 rule 13, TD-1497)
@@ -4834,7 +4836,23 @@ def ledger_for_you(
         if group is not None:
             groups.append(group)
     entries_open = {q: {**v, "open_work": list(v["open_work"])} for q, v in cross["entries"].items()}
-    return {"n": sum(g["n"] for g in groups), "groups": groups, "entries": entries_open}
+    said = sorted(str(s["id"]) for g in groups for row in g["rows"] for s in row.get("director_recommends") or ())
+    return {
+        "n": sum(g["n"] for g in groups),
+        "groups": groups,
+        "entries": entries_open,
+        **({"recommended": said} if said else {}),
+    }
+
+
+def _director_says(questions: Iterable[Mapping[str, Any]], ref: str) -> list[dict[str, Any]]:
+    """The director's open recommendations on the question entry `ref` (`<repo>#TD-n`) holds, each `{id, text, repo}`,
+    drawn under its row (§4.4b *A delegate's answer*, TD-3622)."""
+    return [
+        {"id": e.get("id"), "text": e.get("text") or "", "repo": e.get("text_repo") or ""}
+        for e in questions
+        if e.get("shows") == "recommend" and e.get("joins") == ref and not entry_closed(e)
+    ]
 
 
 def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -4977,10 +4995,12 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             and ledger_mod.decided_by(dict(e), ledger_mod.PERSON_OWNER)
             and not queue_mod.lift_case_d({**e, "repo": name}, boards, opens, repo_key, held_of)
         )
+        says = _director_says(questions, f"{name}#{e['id']}")
         rows.append(
             {
                 "row": "ledger",
                 "id": e["id"],
+                "director_recommends": says,  # drawn under its question (§4.4b *A delegate's answer*, TD-3622)
                 "row_id": f"ledger:{name}:{e['id']}",  # the row's `data-msg` and fold key: an id is per repo
                 # its operations' target, as `ops.ledger_target` names it: the row's `data-target` (TD-3199)
                 "op_target": f"ledger:{queue_mod.qid(name, e['id'])}",
