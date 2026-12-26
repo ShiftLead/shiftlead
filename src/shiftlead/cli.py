@@ -33,6 +33,7 @@ from sessionorc import (
     logins,
     naming,
     paths,
+    person_words,
     prefs_groom,
     promote,
     reports,
@@ -4428,7 +4429,7 @@ def cmd_progress(args: argparse.Namespace) -> int:
         if args.action == "none":
             return emit(args, s, lambda: print(f"{s['id']}: out of work — {s['out_of_work']['why']}"))
         want = s["restart_wanted"]
-        early = " (early — your controller will put it on the board, not act on it)" if want.get("early") else ""
+        early = " (early — your controller will take it to the person, not act on it)" if want.get("early") else ""
         decided = f"\n  {s['decided']}" if s.get("decided") else ""  # what the record made of it (§4.9a)
         return emit(args, s, lambda: print(f"{s['id']}: restart wanted{early} — {want['why']}{decided}"))
     if not args.ref:
@@ -7446,7 +7447,8 @@ def cmd_ui(args: argparse.Namespace) -> int:
 def skill_text() -> str:
     """The `ao` skill (design §4.7, TD-019): front matter + rules, shipped with the package so it can
     be printed anywhere `ao` runs — `ao --skill > .claude/skills/ao/SKILL.md` installs it in a repo."""
-    return resources.files("shiftlead").joinpath("skill.md").read_text(encoding="utf-8")
+    # the skill belongs to no repo until it is asked for, so its passages say both roads (§4.4b)
+    return person_words.fill(resources.files("shiftlead").joinpath("skill.md").read_text(encoding="utf-8"), None)
 
 
 def team_skill_text() -> str:

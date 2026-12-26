@@ -4785,6 +4785,8 @@ class HostAgent(
         submitted, and `manager` the home's reading of the team's manager, handed to a node (`_wind_down_after`,
         §4.9a *A wind-down closes its members*, TD-1898)."""
         s = self._get(id)
+        if wrapup and text == WRAPUP_PROMPT:
+            text = await asyncio.to_thread(self._wrapup_for, s)  # in the words of its repo (§4.4b)
         if key:
             first = self._keyed_send(s, caller, str(key))
             if first is not None:

@@ -115,7 +115,9 @@ def test_open_a_session_starts_the_types_role_interactive_in_a_new_worktree_with
     # part 2, TD-1664): the create carries them, and none of this start's values
     from shiftlead import repoconfig
 
-    assert kw["start_context"] == repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
+    assert kw["start_context"] == repoconfig.entry_text(
+        *(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), moved=False
+    )
     assert "its repo is the repo in your first message's values" in kw["start_context"]
     assert "samscrape" not in kw["start_context"] and words not in kw["start_context"]
     # …and the composer holds the values block, then the person's words
@@ -141,7 +143,9 @@ def test_a_repo_no_team_services_starts_plain_with_no_badge(tmp_path, monkeypatc
         r.json()["text"]
         == "Add entry values — repo: samscrape, Type: debt, Priority: medium, ledger: docs/technical_debt.md"
     )
-    assert kw["start_context"] == repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
+    assert kw["start_context"] == repoconfig.entry_text(
+        *(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), moved=False
+    )
 
 
 def test_two_open_a_session_starts_of_different_teams_on_one_project_may_mail_each_other(tmp_path, monkeypatch):
@@ -690,7 +694,9 @@ def test_the_form_draws_priority_beside_type_with_medium_selected_and_both_ways_
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt", "priority": "High", "words": ""})
     assert r.status_code == 200, r.text
     (kw,) = created
-    assert kw["start_context"] == repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
+    assert kw["start_context"] == repoconfig.entry_text(
+        *(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), moved=False
+    )
     assert r.json()["text"].startswith("Add entry values — repo: samscrape, Type: debt, Priority: high,")
     bad = c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt", "priority": "urgent"})
     assert bad.status_code == 400 and "not 'urgent'" in bad.json()["detail"] and len(created) == 1
@@ -714,7 +720,7 @@ def test_open_a_session_puts_the_persons_entry_md_after_the_packages_and_a_faile
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "feature", "words": "x"})
     assert r.status_code == 200, r.text
     (kw,) = created
-    package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
+    package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), moved=False)
     assert kw["start_context"] == f"{package}\n\n{mine.head()}\n\nmine entry.md"
     assert kw["start_parts"] == [
         {"source": "package", "text": package},

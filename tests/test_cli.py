@@ -15,7 +15,7 @@ import types
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
-from conftest import pane_line, run_hook, wait_for_sync, wait_screen
+from conftest import old_brief, pane_line, run_hook, wait_for_sync, wait_screen
 
 from sessionorc import mail
 from sessionorc import settings as settings_mod
@@ -1016,7 +1016,7 @@ def test_the_skill_gives_a_send_to_an_unreachable_record_the_exit_code_it_has(mo
 def test_the_grinder_preset_says_a_board_line_is_named_with_its_due_date():
     """TD-220 slice 5 (design §4.5 screen 6 *The board's horizon*): the Inbox draws a line not yet due
     only as far as the person's mode reaches, so a worker that names one says when it is due."""
-    text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/grinder.md").read_text()
+    text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/grinder.md")
     assert "*on the board, due <date>*" in text and "is dated today" in text
 
 
@@ -1111,16 +1111,16 @@ def test_the_presets_ask_for_the_shape_of_a_message_to_the_person():
     in the same words in every preset whose session writes to the person, and in the designer's."""
     root = pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "briefs"
     for name in ("techlead.md", "manager.md", "grinder.md", "designer.md"):  # the designer a preset since TD-309
-        assert SHAPE in (root / name).read_text(encoding="utf-8"), name
+        assert SHAPE in old_brief(root / name), name
         # TD-566 (§4.10 *A subject on every entry*): a headline beside the first-paragraph rule
-        assert SHAPE + SUBJECT in (root / name).read_text(encoding="utf-8"), name
+        assert SHAPE + SUBJECT in old_brief(root / name), name
         # TD-916: `--about`; TD-1848: the rules the writers check replace *its second, what each answer leads to*
-        assert SHAPE + SUBJECT + QUESTION + RULES in (root / name).read_text(encoding="utf-8"), name
-        assert "what each answer leads to" not in (root / name).read_text(encoding="utf-8"), name
+        assert SHAPE + SUBJECT + QUESTION + RULES in old_brief(root / name), name
+        assert "what each answer leads to" not in old_brief(root / name), name
     # since TD-310 the repo's designer brief is the template's `{repo}` supplement, so it says it no
     # longer: the rule is in the template around it, once (§4.8 *Role names*)
     designer = pathlib.Path(__file__).parents[1] / "docs" / "briefs" / "designer-ao-1.md"
-    assert SHAPE not in designer.read_text(encoding="utf-8")
+    assert SHAPE not in old_brief(designer)
 
 
 def test_every_brief_that_writes_to_the_person_teaches_the_rules_its_writers_check():
@@ -1141,11 +1141,11 @@ def test_every_brief_that_writes_to_the_person_teaches_the_rules_its_writers_che
         "fact-checker",
         "entry",
     ):
-        text = (root / f"{name}.md").read_text(encoding="utf-8")
+        text = old_brief(root / f"{name}.md")
         assert text.count(RULES) == 1, name
         assert text.count(RULES + NOT_CLEAR) == 1, name  # TD-1853: Not clear, in the same place
         assert (PASSED_UP in text) == (name == "techlead"), name  # the passer's road is the techlead's
-    director = (repo / "docs/briefs/director.md").read_text(encoding="utf-8")
+    director = old_brief(repo / "docs/briefs/director.md")
     assert RULES + NOT_CLEAR in director  # a whole brief, no template
     for rel in (
         "docs/briefs/builder.md",
@@ -1154,11 +1154,11 @@ def test_every_brief_that_writes_to_the_person_teaches_the_rules_its_writers_che
         "docs/briefs/auditor.md",
         "src/shiftlead/briefs/grinder.stage.md",
     ):
-        text = (repo / rel).read_text(encoding="utf-8")
+        text = old_brief(repo / rel)
         assert RULES not in text and "what each answer leads to" not in text, rel
-    primer = (repo / "docs/briefs/techlead-context.md").read_text(encoding="utf-8")
+    primer = old_brief(repo / "docs/briefs/techlead-context.md")
     assert "*Text a person reads is checked at its writer*" in primer and "each answer leads to" not in primer
-    skill = (repo / "src/shiftlead/skill.md").read_text(encoding="utf-8")
+    skill = old_brief(repo / "src/shiftlead/skill.md")
     assert "- **Text the person reads is checked at its writer** (§4.10)" in skill
     assert "the person's **Not clear** on one sends it back to its writer to rewrite" in primer
     assert "back in the passer's inbox to rewrite its `--question` and pass up again" in primer
@@ -1314,7 +1314,7 @@ def test_the_manager_brief_leaves_the_seat_the_wanted_restart_and_the_nudge_to_t
     """TD-103 slice (5), design §6 *Keeping a team running* rules 2–4: the tick fills and closes
     the techlead seat, carries out a wanted restart and sends the idle nudge, so the preset does
     none of them by hand (each would race the tick); it reads the marks the tick leaves."""
-    text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md").read_text()
+    text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md")
     assert "ao new --keep-mail" not in text and "ao new --supervised" not in text
     assert "**The host agent keeps the seat**" in text and "`seat_due`" in text and "why: fill" in text
     assert "restart_blocked" in text and "**the host agent sends it one fixed line**" in text
@@ -1327,7 +1327,7 @@ def test_the_manager_brief_announces_a_wind_down_as_a_note_and_boards_only_what_
     inbox, two lines — what the run merged, and each member's search — and the board carries only
     what waits on the person. The 23:47Z line was two hundred counted words whose one act was a PR
     waiting on its reader, which is never on the board and never in the note."""
-    text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md").read_text()
+    text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md")
     assert "ran out of work at <t>. Merged this run: #a, #b (or: nothing)." in text
     assert "<member>: <what it looked for and did not find, from the `why` on its record>; <member>: …" in text
     assert "a `note`, two lines, nothing else in it" in text
@@ -2423,7 +2423,7 @@ def test_progress_restart_is_the_third_ending(subprocess_agent, tmp_path, capsys
     assert cli.main(["progress", "restart", "--why", "context is long; the ledger still has work"]) == 0
     out = capsys.readouterr().out.strip()
     assert out == (
-        f"{sid}: restart wanted (early — your controller will put it on the board, not act on it) "
+        f"{sid}: restart wanted (early — your controller will take it to the person, not act on it) "
         "— context is long; the ledger still has work\n  early: nothing reported done this run"
     )
     rec = call_sync("get", id=sid)
@@ -3099,7 +3099,7 @@ def test_ao_restart_prints_the_new_records_line_and_a_refusal_in_the_agents_word
     monkeypatch.setattr(cli, "call_sync", lambda method, **params: seat)
     assert cli.main(["restart", "ao-x-tl"]) == 0
     assert capsys.readouterr().out == "tl · fills exhausted cleared — rule 3 fills it when it is due\n"
-    manager = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md").read_text()
+    manager = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/manager.md")
     assert "on the board once — the person's press is its restart row's Restart, or `ao restart <id>`." in manager
 
 
@@ -3124,7 +3124,7 @@ def test_the_briefs_send_another_repos_work_to_its_question_seat():
     and a board `act` line only where that repo has no question seat, its text naming the cause."""
     root = pathlib.Path(__file__).parents[1]
     for name in ("grinder.md", "designer.md", "manager.md"):
-        brief = (root / "src/shiftlead/briefs" / name).read_text()
+        brief = old_brief(root / "src/shiftlead/briefs" / name)
         assert "**Work you meet in another repo** is that repo's" in brief, name
         assert '`ao td add --repo <repo> "<what, and why>"`' in brief, name
         assert (
@@ -3132,7 +3132,7 @@ def test_the_briefs_send_another_repos_work_to_its_question_seat():
             in brief
         ), name
         assert "*<repo> has no question seat, so no session here can file it*" in brief, name
-    design = (root / "docs/design/4.7-cli.md").read_text()
+    design = old_brief(root / "docs/design/4.7-cli.md")
     assert "**Work a session meets in another repo goes this way** (TD-1544)" in design
 
 
@@ -3281,7 +3281,7 @@ def test_the_grinder_preset_takes_a_decided_board_line_first_with_its_four_outco
     """TD-384 slice 3 (design §4.9a *What a session does with a decided line*): the work order is
     claimed as `board:<key>` before any entry, ends one of four ways in a PR that closes the line, and
     an unclaimed one keeps the lane from out of work."""
-    text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/grinder.md").read_text()
+    text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/grinder.md")
     assert "A decided board line comes next" in text and "Take it before every other order and any entry" in text
     # the pick order (§4.4 *A filing PR nobody holds is a work order*, TD-1854): sync, board, red/lift/sweep, filing
     order = "sync orders, decided board lines, red, lifts and sweep orders, filing orders, then the lane's entries"
@@ -3305,7 +3305,7 @@ def test_the_grinder_preset_takes_a_decided_board_line_first_with_its_four_outco
 def test_designer_template_takes_a_designs_answer():
     """TD-1705 step 5 (design §4.9a *A design's answer*): the shipped designer brief names a design's answer
     among its work orders as its own: Go in one PR, a round or a Hold filed and carried before the round."""
-    text = (pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/designer.md").read_text()
+    text = old_brief(pathlib.Path(__file__).parents[1] / "src/shiftlead/briefs/designer.md")
     assert "**A design's answer** among your work orders" in text
     assert "close the line `--carried-to` it in a ledger PR of its own before the round" in text
 

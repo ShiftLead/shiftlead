@@ -42,7 +42,7 @@ from typing import Any
 import yaml
 
 from sessionorc import brief as brief_mod
-from sessionorc import cadence, entryid, paths, workorders
+from sessionorc import cadence, entryid, paths, person_words, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
@@ -255,6 +255,7 @@ LAYOUT_SLOTS = (
     "{design_dir}",
     "{cadence_rules}",
     "{cadence_guide}",
+    *person_words.SLOTS,
 )
 GUIDE_SLOT = "{cadence_guide}"
 PR_PLACEHOLDER = "{pr}"
@@ -273,6 +274,7 @@ MERGE_FALLBACK = (
     "Where the line is refused because --trailers is unrecognized or squash-message is not a choice "
     f"(a pin older than agent-cadence TD-233), merge with gh pr merge {PR_PLACEHOLDER} --squash."
 )
+NO_BOARD = "no board: this repo keeps none"
 NO_TEST = "no test command: run what the repo's README says"
 NO_LINT = "no lint command: keep to the style of the code around the change"
 NO_DESIGN_DIR = "no design directory: the README and the code say what is true"
@@ -342,6 +344,25 @@ def cadence_guide(name: str, *, copies: bool, source: bool, cfg: RepoConfig) -> 
         f"These are the rules work here goes by: agent-cadence's one-page guide for your role. {_FOLLOW} Read a "
         f"rule's page with `{rule}`, and find a procedure {procedure}.\n\n{guide_text(text)}"
     )
+
+
+def moved_repo(cfg: RepoConfig) -> bool:
+    """Whether `cfg`'s repo has moved (`ledger.is_moved`, the one test, §4.4b), its ledger read as the config was
+    (`cfg.read`, a node's across the link): a directory's `README.md`, else the file. No ledger is not moved; a read
+    that fails otherwise goes up, as `layout`'s seams do, since a replay would keep what was guessed."""
+    if cfg.root is None:
+        return False
+    led = cfg.ledger if cfg.ledger.endswith(".md") else f"{cfg.ledger}/{lb.LEDGER_README}"
+    path = cfg.root / led
+    try:
+        text = path.read_text(encoding="utf-8") if cfg.read is None else cfg.read(path)
+    except (FileNotFoundError, NotADirectoryError, IsADirectoryError, UnicodeDecodeError):
+        return False
+    except OSError as e:
+        if any(why in str(e) for why in THERE_REFUSALS):
+            return False
+        raise
+    return text is not None and ledger_mod.is_moved(text)
 
 
 def layout(cfg: RepoConfig, guide: str | None = None) -> dict[str, str]:
@@ -414,14 +435,18 @@ def layout(cfg: RepoConfig, guide: str | None = None) -> dict[str, str]:
     block = {}
     if guide is not None:
         block[GUIDE_SLOT] = cadence_guide(guide, copies=not (source or by_pin), source=source, cfg=cfg)
+    moved = moved_repo(cfg)
+    # unset: the v3 board's directory where the checkout holds one, else the v2 file (ledgerboard v3.0, TD-1881)
+    held = f"{workorders.BOARD_DIR.as_posix()}/" if there(f"{workorders.BOARD_DIR.as_posix()}/README.md") else None
+    board = cfg.board or held or str(workorders.BOARD)
+    if moved and not held and not there(board):
+        board = NO_BOARD  # a moved repo may keep none (§4.4b *The board keeps notes, and a repo may have none*)
     return {
         **block,
+        **{"{" + name + "}": person_words.passage(name, moved) for name in person_words.PASSAGES},
         "{gate}": gate,
         "{merge}": merge,
-        # unset: the v3 board's directory where the checkout holds one, else the v2 file (ledgerboard v3.0, TD-1881)
-        "{board}": cfg.board
-        or (f"{workorders.BOARD_DIR.as_posix()}/" if there(f"{workorders.BOARD_DIR.as_posix()}/README.md") else None)
-        or str(workorders.BOARD),
+        "{board}": board,
         "{ledger}": cfg.ledger,
         "{ledger_check}": ledger_check,
         "{test}": cfg.commands.get("test") or NO_TEST,
@@ -521,11 +546,16 @@ def _with(text: str, added: str) -> str:
     return f"{text}\n\n{added.strip()}" if added.strip() else text
 
 
-def entry_text(repo: str, type_: str, priority: str, ledger: str, added: str = "") -> str:
+def entry_text(
+    repo: str, type_: str, priority: str, ledger: str, added: str = "", *, moved: bool | None = None, raw: bool = False
+) -> str:
     """`entry.md` with its four slots filled: the rules a drafter of a new ledger entry follows. `added`, the
     person's own `entry.md` additions (`shiftlead.layers.addition`, §4.8 *The person's own additions*, TD-1016),
-    follows it, unfilled — a slot word the person writes is theirs; `""` adds nothing."""
+    follows it, unfilled — a slot word the person writes is theirs; `""` adds nothing. `moved` is the repo's
+    (§4.4b, None: both roads); `raw` leaves the passage slots for a `compose` that fills them."""
     text = resources.files("shiftlead").joinpath("briefs", ENTRY_TEMPLATE).read_text(encoding="utf-8")
+    if not raw:
+        text = person_words.fill(text, moved)
     for slot, value in zip(ENTRY_SLOTS, (repo, type_, priority, ledger), strict=True):
         text = text.replace(slot, value)
     return _with(text.strip(), added)
@@ -880,7 +910,7 @@ class Role:
                 text = text.replace(STAGE_PLACEHOLDER, _stage_text(stage, read) if stage else NO_STAGE)
                 slots[STAGE_PLACEHOLDER] = {"file": str(stage)} if stage else {"text": NO_STAGE}
         if self.template is not None and ENTRY_PLACEHOLDER in text:  # the techlead's template alone carries it
-            handed = entry_text(*(HANDED_ENTRY[slot] for slot in ENTRY_SLOTS))
+            handed = entry_text(*(HANDED_ENTRY[slot] for slot in ENTRY_SLOTS), raw=True)
             text = text.replace(ENTRY_PLACEHOLDER, handed)
             slots[ENTRY_PLACEHOLDER] = {"text": handed}
         if WORTH_PLACEHOLDER in text:
@@ -906,6 +936,11 @@ class Role:
                 self.config if self.config is not None else RepoConfig(root=self.root),
                 guide=self.guide if GUIDE_SLOT in named else None,
             )
+            # the passages first: one may name a layout slot (`{gate}`), which is then filled with the others
+            for slot in (s for s in named if s in person_words.SLOTS):
+                text = text.replace(slot, given[slot])
+                slots[slot] = {"text": given[slot]}
+            named = [slot for slot in LAYOUT_SLOTS if slot in text]
             # `{pr}` after the commands, so the `{pr}` a `{gate}` or `{merge}` carries is filled too; the guide's text
             # after it, since nothing of it is changed
             filled = [(slot, given[slot]) for slot in named if slot != GUIDE_SLOT]

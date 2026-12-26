@@ -533,7 +533,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   command still sees), `{board}`
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
-  and the board's own reader says the Inbox is then the channel; in a repo that has moved to `Ledgerboard: 4`, §4.4b *What a session is told follows its repo* says what it and the passages on writing to the person read, *designed, not built*, TD-3623), `{ledger}` (the resolved ledger, a file or a
+  and the board's own reader says the Inbox is then the channel; in a repo that has moved to `Ledgerboard: 4`, §4.4b *What a session is told follows its repo* says what it and the passages on writing to the person read, each a slot of its own), `{ledger}` (the resolved ledger, a file or a
   v2 directory, §4.4 *Either layout*), `{ledger_check}`, `{cadence_rules}` (a phrase: *read docs/cadence.md §1–§4*), `{cadence_guide}` (a block: *What the cadence's guide slot holds*, below) —
   the cadence's, with no sentence for an absent one, since an unserved repo composes no brief —
   and the repo's own, each with its sentence: `{test}` (*no test command: run what the repo's README
