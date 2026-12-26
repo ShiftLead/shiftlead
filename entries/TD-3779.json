@@ -2,17 +2,17 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3779",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-26T00:23:23Z",
+ "entered_at": "2026-12-26T00:26:24Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "a40a2c4e5d57850650d3de3e6ff1ea5c7ef65af9",
+   "head": "2d6b4ccc452319845ad9d5197344389033bebbc7",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:23:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7009 at 2d6b4ccc452319845ad9d5197344389033bebbc7. Six findings, three to fix before this ships. 1. build-changing. A Go can stand over changed builds. \u00a74.9h \"A Go is for the design as the person read it\" and TD-4108 take the patch-id with the whole ledger left out, and the design's build entries (their Fix and Done when, and any new one) are ledger files. A later Design session can rewrite or add builds after the Go; the patch is unchanged, so the step passes as go and nobody is asked. Leave out only what the home or the question itself writes (the design entry's own file, the board), or say why the builds are not part of what was approved. 2. build-changing. TD-3779 \"Worth keeping\", third line: \"most of its teams are set to never in settings.yml\" is met by the design's own migration, since \u00a74.9h \"What an existing team gets\" (TD-4111) has the home write never for every team already on design-wise. The test reads as failed on day one. Count only teams where the person picked never, or only teams the home did not write. 3. build-changing. TD-3610 is left wrong. It is still open and unblocked, and unbuilt: docs/briefs/designer-ao-1.md holds no gate for a far-reaching design (its line 7 says the builds need no Go). Yet \u00a74.9h \"One rule holds a design\" and TD-4111 say the brief \"loses what TD-3610 put there\" and \"keeps it until then\", and Worth keeping's Replaces line names it. A grinder can still take TD-3610 and add the gate, and TD-4111's builder cannot tell whether to write it. TD-3779's Fix point 4 asks what happens to TD-3610: say it (close it here, or build it first and block TD-4111 on it). 4. minor. Worth keeping \"Stores or adds\" leaves out what the design also stores or adds: the reviewer's reach {stage, by, why} on the stage record (--far-reaching), the far-reaching words added to design and design-review prompts, and the home's merge commit pushed to the branch after a Go. 5. minor. \u00a74.9h says the reach row \"still stops a build whose design nobody asked them about\", including one merged by hand or outside the flow. The pinned check_cadence.py row_reach reads na where the design has no review record or no Reach: line, so such a build is not stopped. Narrow the sentence to designs with a record that has a Reach: line. 6. minor. The glossary's \"stage\" entry still says a stage is design, build or review, on one model, done by a fresh session, and \u00a74.9c \"A stage is one kind of work, one model, one fresh session\" has no pointer to the approval step, which has neither. Checked and holding: the 79 design commits and 50 of 87 far-reaching records at 08bb4e6d6; record_owed/is_go take a Go logged as answer \"Go\"; the precheck on the head is green.",
+   "by": "ao-shiftlead-first-read-td-3779",
+   "to": "design",
+   "head": "2d6b4ccc452319845ad9d5197344389033bebbc7",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:23:39Z",
+    "ended": "2026-12-26T00:26:24Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 960262,
+      "cache_write": 125116,
+      "input": 20,
+      "output": 8674,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6833
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 18830,
+      "cache_read": 1826726,
+      "cache_write": 160944,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0148
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:26:24Z"
   }
  ],
  "intent": null,
