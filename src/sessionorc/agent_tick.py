@@ -46,6 +46,7 @@ from sessionorc import (
     mail,
     naming,
     paths,
+    prefs_groom,
     reports,
     roomwait,
     teamstore,
@@ -243,6 +244,9 @@ def filled_for(cause: dict[str, Any] | None) -> str | None:
         what = ", ".join(str(i) for i in cause.get("filing") or []) or None
         if cause.get("ready"):
             what = "ready " + ", ".join(str(i) for i in cause["ready"])
+    elif cause["by"] == "groom":
+        # the director's groom pass (§4.9b *Grown and groomed*, TD-663): `first` is the seed's
+        what = "the first pass: seed it" if (cause.get("due") or cause.get("groom")) == "first" else None
     else:
         what = cause.get("member")
     return f"{FILLED_FOR}{cause['by']}" + (f" — {what}" if what else "")
@@ -5414,7 +5418,7 @@ class TickMixin:
             and r.id not in self.unfillable
         )
 
-    def _prompt_causes(self, s: Session, records: list[Session]) -> list[dict[str, Any]]:
+    def _prompt_causes(self, s: Session, records: list[Session], now: datetime | None = None) -> list[dict[str, Any]]:
         """What the director seat is filled for (§6 rule 3, §4.9b *The director seat*, TD-642), in this order:
         `asks` — each question passed up to it, by id; then `prompt` — each unattended supervised record of
         the org, neither superseded nor suspended, never itself, with a permission no rule of the person's
@@ -5422,7 +5426,8 @@ class TickMixin:
         permission on its stack, keyed by member and the prompt's own id (`prompt`: its `tool_use_id`, else
         its text). An interactive record's
         prompt is the person's alone, as is one only its terminal answers; an unsupervised unattended record's
-        fills nothing, though `permit` may answer it (TD-2528)."""
+        fills nothing, though `permit` may answer it (TD-2528). Then, the director's alone at the home, `groom`
+        (`prefs_groom.groom_cause`, §4.9b *Grown and groomed*, TD-663)."""
         causes: list[dict[str, Any]] = [{"by": "asks", "ask": i} for i in s.asks_ids(home=self.host)]
         # a repo's prompts seat reads the unattended sessions of its repo alone (§4.9d, TD-2065), by checkout name
         mine = (Path(str(s.repo)).name if s.repo else "") if s.builtin == "prompts" else None
@@ -5453,6 +5458,14 @@ class TickMixin:
             watch = self._watch_cause(s, records, datetime.now(UTC))
             if watch is not None:
                 causes.append(watch)
+        if s.builtin is None and self.mode == "home":
+            # the director's groom pass, last: a question or a prompt waits on it, a pass on nobody (§6 rule 3 `groom`,
+            # TD-663) — keyed by when it came due, so it is filled once per due and never while its proposal stands
+            groom = prefs_groom.groom_cause(
+                settings_mod.director(settings_mod.load())["groom"], now or datetime.now(UTC)
+            )
+            if groom is not None:
+                causes.append(groom)
         return causes
 
     def _ready_cause(self, s: Session, records: list[Session], now: datetime) -> dict[str, Any] | None:
@@ -5664,7 +5677,7 @@ class TickMixin:
         seat = s.seat or {}
         trigger = seat.get("trigger")
         if trigger in ("team", "prompt"):
-            causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records)
+            causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records, now)
 
             def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
                 if "ready" in a or "ready" in b:
@@ -5676,7 +5689,7 @@ class TickMixin:
                         and a.get("by") == b.get("by")
                         and set(b.get("ready") or ()) <= set(a.get("ready") or ())
                     )
-                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since"))
+                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since", "groom"))
 
             kept = [e for e in s.seat_filled if isinstance(e, dict) and any(same(e, c) for c in causes)]
             if kept != s.seat_filled:
@@ -6036,6 +6049,10 @@ class TickMixin:
                 was = (s.watch_seen or {}).get("digest") if isinstance(s.watch_seen, dict) else None
                 new.watch_seen = {"at": now_iso(), "digest": seen_now, "was": was}
             self._save(new)
+            if cause.get("by") == "groom":
+                # kept at the home, so a fill that proposed nothing comes again (§6 rule 3 `groom`, review of #5163)
+                own = ((s.seat or {}).get("prefs") or {}).get("own")
+                prefs_groom.filled(cause, prefs_groom.digest(own))  # the file this fill reads, for Accept
 
     async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
         """The director's second closing line (§4.9b *Its first read*, *A level the person sets*, TD-662): the level in
