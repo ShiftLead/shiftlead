@@ -2,19 +2,19 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3964",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T23:10:28Z",
+ "entered_at": "2026-12-26T23:14:00Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7d6b1d4df9cdf70e4290cfe06508b1e5fdc80133",
+   "head": "b9803ebd621033d63683e8078754ee6d587b9851",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
@@ -667,6 +667,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:10:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at b9803ebd621033d63683e8078754ee6d587b9851. The last first read's four findings are answered: today's code is an install of its own with no PYTHONPATH (nothing under src/ sets one or VIRTUAL_ENV, and a non-default scratch home does write the sessions' bin), TD-4134's Done when holds it, a run is refused without any of the three adapter members in \u00a74.9b, \u00a74.3 and TD-4134 alike, the synopsis names the untried sign-in, and the sheet's place is said. Two minor findings, none blocking; carry them into TD-4134. 1. minor: \u00a74.9b Today's code and the case's are kept apart covers imports, not the bare ao command: ao typed in the clone is the sessions' bin link to today's code, and so is the host agent it talks to, so a reviewer who tries a case's command by name can see a listed defect already fixed, and the outside check does not count it (\u00a74.9b says only that running code holds later fixes, as a way to the answers). Say so in the fence's limits, or tell the session in the prompt paragraph to try the case's commands with pdm run. 2. minor: \u00a74.9b and TD-4134 step 3 say the running code is installed from the running checkout in the fence's file system, whose list holds no checkout; say the making step alone is given the source (or a wheel built outside), and that no attempt's fence has it.",
+   "by": "ao-shiftlead-first-read-td-3964",
+   "to": "second-read",
+   "head": "b9803ebd621033d63683e8078754ee6d587b9851",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:11:26Z",
+    "ended": "2026-12-26T23:14:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 420554,
+      "cache_write": 77984,
+      "input": 14,
+      "output": 4183,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3958
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 130,
+      "output": 92640,
+      "cache_read": 6193448,
+      "cache_write": 555870,
+      "turns": 65,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7695
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:14:00Z"
   }
  ],
  "intent": null,
