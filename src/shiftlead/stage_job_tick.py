@@ -1,7 +1,8 @@
 """The two built-in seats' passes over their jobs as the tick takes them (design §4.9d *How each one runs*, TD-2053).
 
 `run` is called by `stage_tick.run` after the repo's teams' pass, with the parts of the home's repo reading the jobs
-read: its work orders (the board's open decided lines), its pull request orders, its boards and its pull request rows.
+read: its work orders (the board's open decided lines, a moved repo's answered entries),
+its pull request orders, its boards and its pull request rows.
 It makes each seat's trigger (`stage_job.board_objects`, `pr_objects`), one `JobFacts`, and takes
 `stage_job_pass.seat_pass` for each seat. `reach_for` is how a job's act reaches the world: its session launched by
 `stage_job_start.launch` on the seat's model (`builtinstore`, the set the repo uses) and created through the host
@@ -122,8 +123,9 @@ def board_waits(
     cannot: Callable[[], str | None],
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
 ) -> dict[str, dict[str, Any]]:
-    """What each open decided line's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the line's eight
-    hex digits: `{why: person}` for a record that waits on the person (not reported), `{why: merging}` for one that
+    """What each work order's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the decided line's eight
+    hex digits, or by the `TD-n` of a moved repo's answered entry (§4.4b): `{why: person}` for a record that
+    waits on the person (not reported), `{why: merging}` for one that
     waits on the home's merge, `{why: held, holder}` for one whose holder is named; for a line with no record, or one
     with no holder that waits on nothing, the first of `{why: no_team}` (no team of the repo is started),
     `{why: review}` (a record at a later stage of its team's flow, a review's, which the seat's one job never holds
@@ -138,10 +140,10 @@ def board_waits(
     out: dict[str, dict[str, Any]] = {}
     for o in orders:
         oid = str(o.get("id") or "")
-        if not oid.startswith(workorders.PREFIX):
+        if (key := stage_job.order_key(o)) is None:
             continue
-        line = oid[len(workorders.PREFIX) :]
-        r = seat.get(f"board-{line}") or {}
+        line = oid.removeprefix(workorders.PREFIX)
+        r = seat.get(key) or {}
         if r and elsewhere(r.get("team")):
             out[line] = {"why": "elsewhere"}
         elif r.get("waits") in ("person", "merging"):

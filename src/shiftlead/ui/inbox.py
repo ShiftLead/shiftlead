@@ -1812,7 +1812,8 @@ def stuck_rows(
     A `board:` entry (a decided line waiting on a session, TD-1497 slice 2) is a row here too, keyed by its line's
     `board:<key>` with `board_repo` its repo's name, its work *the decided line on <repo>'s board* and no actor for
     a team read whole (its name the team's, no **Open**); `stuck_onto_boards` lays it on the line's own row where the
-    page holds one, which is then drawn in its place.
+    page holds one, which is then drawn in its place. A moved repo's answered
+    entry is keyed `board:<repo>#TD-n`, its work *your answer on <repo>'s TD-n*, and has no line to be drawn on (§4.4b).
 
     A `pr:<repo>#<n>` entry (an open pull request, after the cut-over, TD-3152) is a row here: its work *<repo>'s PR
     #<n>*, with *(<TD-n>, <stage>)* where a stage record carries it, on that entry's card, else on the card of the entry
@@ -1845,7 +1846,8 @@ def stuck_rows(
         if board:
             # a decided line: its work is the line (`stuck_onto_boards` names it from the row); a team read whole
             # has no actor, its name the team's (§6 rule 13 *What the person sees*)
-            work = {"about": "", "refs": [], "repo": repo}
+            tid = key.partition("#")[2]  # `board:<repo>#TD-n`: a moved repo's answered entry, no line (§4.4b)
+            work = {"about": tid, "refs": [tid] if tid else [], "repo": repo}
             if not repo or not isinstance(reason, Mapping):
                 continue
             if not isinstance(actor, Mapping):
@@ -1855,7 +1857,9 @@ def stuck_rows(
         since = str(v.get("since") or "")
         aid = str(actor.get("id") or "")
         name = str(actor.get("name") or aid)
-        if board:
+        if board and work.get("about"):
+            what = f"your answer on {repo}'s {work['about']}"
+        elif board:
             what = f"the decided line on {repo}'s board"
         elif pr:
             by = ", ".join(str(x) for x in (v.get("entry"), v.get("stage")) if x)
