@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3951",
+ "holder": null,
  "branch": "design-td-3951",
  "pr": 7066,
  "entered_at": "2026-12-26T10:11:30Z",
@@ -16,7 +16,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -30,6 +30,11 @@
   "second-read": {
    "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -409,6 +414,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T10:11:30Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at c6639ba44: no build-changing finding. The design's claims about the merge gate, the stage record rows, the home's left-out rows and the head the offer reads agree with the code. Two minor findings stand. (1) docs/briefs/techlead-context.md, the review-stage sentence: 'and one nobody changed since' reads as another stage but means a pull request; make it a sentence of its own. (2) docs/synopses/TD-3951.md, What it assumes: 'ShiftLead's own work met the case twice in a month' counts a job's (pr-6079), which the rule does not cover; only one entry (TD-2620) met it, so say once.",
+   "by": "ao-shiftlead-fact-check-td-3951",
+   "to": "merge",
+   "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3951",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T10:11:55Z",
+    "ended": "2026-12-26T10:14:15Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1244268,
+      "cache_write": 111615,
+      "input": 26,
+      "output": 10204,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.673
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T10:14:15Z"
   }
  ],
  "intent": null,
@@ -456,5 +502,10 @@
   "ao-shiftlead-fact-check-td-3951": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c6639ba44a855c29a8bf094679271e79a8e88201",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
