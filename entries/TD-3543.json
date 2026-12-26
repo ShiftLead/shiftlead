@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3543",
+ "holder": null,
  "branch": "design-td-3543",
  "pr": 7092,
  "entered_at": "2026-12-26T20:28:20Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "3900d31f118a50ec6d7fce019ebc35c2d851c640",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "3900d31f118a50ec6d7fce019ebc35c2d851c640",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:28:20Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 3900d31f; three findings, all minor, each raised by an earlier read and confirmed here, none new. Checked: containers.up, decide, start_agent, Runner.cancel, the switch-over's stop and start, the host record, TD-3772's install check (which makes 'one that is not installed is set up' true once built; TD-4295 waits on it), the walk's cancel, the synopsis's shape, and in devcontainer CLI 0.89.0 that the definition's remoteUser is taken last, then the label's, .Config.User, root. (1) Synopsis: the seven minutes of 2026-12-22 was a stopped, intact container, which today's code starts with no build (TD-3539), and the synopsis does not say the case is now rare. (2) Synopsis and \u00a74.4a: with the definition there, a build runs only when no container carries the node's label, so the container a look finds is one somebody made anew by hand; What it assumes does not say the cut takes it in place of the one the build would have made, and it gets a working agent only if it has the node's own mounts. (3) \u00a74.4a 'What follows': the 30 s holds for an agent already installed, not for one that has to be set up.",
+   "by": "ao-shiftlead-fact-check-td-3543",
+   "to": "merge",
+   "head": "3900d31f118a50ec6d7fce019ebc35c2d851c640",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3543",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:29:10Z",
+    "ended": "2026-12-26T20:31:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1210655,
+      "cache_write": 110974,
+      "input": 26,
+      "output": 10142,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6664
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:31:08Z"
   }
  ],
  "intent": null,
@@ -607,6 +653,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "3900d31f118a50ec6d7fce019ebc35c2d851c640",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
