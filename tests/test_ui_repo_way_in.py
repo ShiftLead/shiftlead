@@ -48,7 +48,12 @@ def test_no_registered_repo_says_so(monkeypatch):
 @pytest.fixture
 def forges():
     before = rendermod._forges
-    rendermod.set_forges([("alpha", "o/alpha", "github", "https://github.com/o/alpha"), ("zeta", None, "", "")])
+    rendermod.set_forges(
+        [
+            ("alpha", "o/alpha", "github", "https://github.com/o/alpha"),
+            ("zeta", "o/zeta", "github", "https://github.com/o/zeta"),
+        ]
+    )
     yield
     rendermod.set_forges(before)
 
@@ -89,6 +94,21 @@ def links(text: str, repo: str) -> list[tuple[str, str]]:
         ("on the **nosuch** Repo page", "alpha", []),
         ("Repo page of `nosuch`", "alpha", []),
         ("It is **done.** Repo page: press it", "alpha", [("/repo/alpha", "Repo page")]),
+        # an origin path names its repo, known or not, plain or in code; a bracketed name is not read
+        ("Edit the line on the o/zeta Repo page", "alpha", [("/repo/zeta", "o/zeta Repo page")]),
+        ("the `o/zeta` Repo page", "alpha", [("/repo/zeta", "Repo page")]),
+        ("Repo page of o/zeta.", "alpha", [("/repo/zeta", "Repo page of o/zeta")]),
+        ("Repo page of `o/zeta`", "alpha", [("/repo/zeta", "Repo page")]),
+        ("the nosuch/zeta Repo page", "alpha", []),
+        ("the `nosuch/zeta` Repo page", "alpha", []),
+        ("Repo page of nosuch/zeta", "alpha", []),
+        ("the ~/w/zeta Repo page", "alpha", []),
+        ("the `~/w/zeta` Repo page", "alpha", []),
+        ("the Repo page of ~/w/zeta", "alpha", []),
+        ("the (zeta) Repo page", "alpha", []),
+        ("the Repo page of (zeta)", "alpha", []),
+        ("Edit it (the Repo page)", "alpha", [("/repo/alpha", "Repo page")]),
+        ("Done. (Repo page)", "alpha", [("/repo/alpha", "Repo page")]),
         ("Edit it on the Repo page", "", []),
         ("Edit it on the Repo pages", "alpha", []),
         ("the code says `the Repo page`", "alpha", []),
@@ -107,6 +127,27 @@ def test_a_reference_beside_a_repo_page_is_still_a_link(forges):
     html = rendermod.render("alpha#12 and the Repo page, then #13", repo="alpha")
     assert 'href="https://github.com/o/alpha/pull/12"' in html and 'href="/repo/alpha"' in html
     assert 'href="https://github.com/o/alpha/pull/13"' in html
+
+
+def test_a_long_text_of_namings_draws_in_time_in_its_length(forges, monkeypatch):
+    """Only the words near a naming are read for it (§4.10): every word of a text is read a bounded number of times,
+    not once for each run of it."""
+    read: list[int] = []
+    plain = rendermod.plain
+    monkeypatch.setattr(rendermod, "plain", lambda t: read.append(len(t)) or plain(t))
+    pattern = rendermod._PAGE
+
+    class Counted:
+        def finditer(self, line):
+            read.append(len(line))
+            return pattern.finditer(line)
+
+    monkeypatch.setattr(rendermod, "_PAGE", Counted())
+    for text in ("Repo page\n" * 1500, "**x** Repo page " * 1000, "alpha#1 the Repo page " * 700):
+        read.clear()
+        rendermod.render.cache_clear()
+        rendermod.render(text, repo="alpha")
+        assert sum(read) < 100 * len(text)
 
 
 def test_the_phones_focus_has_the_pages_in_its_sheet(registry, tmp_path, monkeypatch):

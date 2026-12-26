@@ -222,26 +222,36 @@ def _read_run(run: str, repo: str) -> list[_Ref]:
 
 
 # a Repo page named in a text (§4.10 *A Repo page named is a link*, TD-4128): `<repo> Repo page`, `<repo>'s Repo page`,
-# `Repo page of <repo>`, or the text's own repo's where no repo is named. A name may stand in straight or curly quotes
+# `Repo page of <repo>`, or the text's own repo's where no repo is named. A name, or an origin path, may stand in
+# straight or curly quotes. A path after *of* or *for* leaves a sentence's stop out
+_PAGE_AFTER = r"[A-Za-z0-9][\w-]*(?:\.[\w-]+)*(?:/[\w-]+(?:\.[\w-]+)*)*"
 _PAGE = re.compile(
-    r"(?<![\w./#-])(?:(?P<before>[A-Za-z0-9][\w.-]*)(?P<shut>[\"”])?(?:'s|’s)? )?(?P<words>Repo page)"
-    r"(?: (?:of|for) (?P<open>[\"“])?(?P<after>[A-Za-z0-9][\w-]*(?:\.[\w-]+)*))?(?![\w-])"
+    rf"(?<![\w./#-])(?:(?P<before>{_REPO})(?P<shut>[\"”])?(?:'s|’s)? )?(?P<words>Repo page)"
+    rf"(?: (?:of|for) (?P<open>[\"“])?(?P<after>{_PAGE_AFTER}))?(?![\w-])"
 )
-# the words that come before *Repo page* and name no repo: the page is then the text's own repo's
-_PAGE_WORDS = frozenset(("a", "that", "the", "this", "its", "your"))
+# all that may stand before *Repo page* where the text names no repo and so means its own: nothing, a sentence's end,
+# or one of these words, with an opening bracket or quote between
+_PAGE_OWN = re.compile(
+    r"(?:\A|[.!?][)\]\"'”’]*\s|(?<![\w./#-])(?:a|that|the|this|its|your)\s)[\s(\[\"'“‘]*\Z", re.IGNORECASE
+)
+# how many characters on each side of a run are read for the repo a Repo page is named with: a name and its marks,
+# with room to spare. Reading all the words around every run took time in the square of a long text
+_NEAR = 200
 
 
 def _page(m: re.Match[str], repo: str) -> tuple[int, int, Forge] | None:
     """The span of one naming of a Repo page that is drawn as a link, and the repo whose page it is. None where it
-    names a repo this host does not know (a word after *of* or *for* is read as a name), or names none and the text
-    has no repo of its own."""
+    names a repo this host does not know (whatever follows *of* or *for* is read as a name), where the words before
+    it are none that leave it the text's own repo's, or where the text has no repo of its own."""
     before, after = m.group("before"), m.group("after")
     if after and (f := _resolve(after)):
         return m.start("words"), m.end() if not m.group("open") else m.end("words"), f
     if before and (f := _resolve(before)):
         return m.start() if not m.group("shut") else m.start("words"), m.end("words"), f
-    # a word that ends a sentence names nothing
-    if after or (before and not before.endswith(".") and before.lower() not in _PAGE_WORDS):
+    if after or m.string.startswith((" of ", " for "), m.end("words")):
+        return None
+    at = m.start("words")
+    if not _PAGE_OWN.search(m.string[max(0, at - _NEAR) : at]):
         return None
     own = _resolve(repo) if repo else None
     return (m.start("words"), m.end("words"), own) if own else None
@@ -270,6 +280,16 @@ def _words(text: str, repo: str, head: str, tail: str) -> str:
     return "".join(out)
 
 
+def _before(head: str, run: str, pos: int) -> str:
+    """The `_NEAR` characters shown before `run[pos]`."""
+    return (head + run[max(0, pos - _NEAR) : pos])[-_NEAR:]
+
+
+def _after(run: str, pos: int, tail: str) -> str:
+    """The `_NEAR` characters shown from `run[pos]` on."""
+    return (run[pos : pos + _NEAR] + tail)[:_NEAR]
+
+
 def _run(run: str, repo: str | None, links: bool, head: str, tail: str) -> str:
     """A plain run escaped, its references drawn as links where `repo` is a string and `links` is on. `head` and
     `tail` are `_words`'."""
@@ -278,13 +298,13 @@ def _run(run: str, repo: str | None, links: bool, head: str, tail: str) -> str:
     out, pos = [], 0
     for r in _read_run(run, repo):
         # a new tab everywhere: the Queue's own script takes a plain press on a `/queue#…` one into the page
-        between = _words(run[pos : r.start], repo, head + run[:pos], run[r.start :] + tail)
+        between = _words(run[pos : r.start], repo, _before(head, run, pos), _after(run, r.start, tail))
         out.append(
             f'{between}<a class="reflink" href="{escape(r.href)}" title="{escape(r.title)}"'
             f' target="_blank" rel="noopener noreferrer">{escape(run[r.start : r.end])}</a>'
         )
         pos = r.end
-    out.append(_words(run[pos:], repo, head + run[:pos], tail))
+    out.append(_words(run[pos:], repo, _before(head, run, pos), tail[:_NEAR]))
     return "".join(out)
 
 
@@ -362,6 +382,20 @@ def _forms(text: str) -> list[str]:
     return [m.group(0) for _, run in _plain_runs(text) for m in _matches(run)]
 
 
+def _around(text: str, matches: list[re.Match[str]], head: str, tail: str) -> list[tuple[str, str]]:
+    """For each part of `text` in turn (a plain run, a construct of `matches`, a run, and so on) the words shown
+    before and after it, `_NEAR` characters of each. Each part is read once, however many there are."""
+    cuts = [0, *(at for m in matches for at in m.span()), len(text)]
+    shown = [plain(text[a:b]) for a, b in zip(cuts, cuts[1:], strict=False)]
+    heads = [head[-_NEAR:]]
+    for part in shown[:-1]:
+        heads.append((heads[-1] + part)[-_NEAR:])
+    tails = [tail[:_NEAR]]
+    for part in reversed(shown[1:]):
+        tails.append((part + tails[-1])[:_NEAR])
+    return list(zip(heads, reversed(tails), strict=True))
+
+
 def inline(
     text: str, origin: str | None = None, links: bool = True, repo: str | None = None, head: str = "", tail: str = ""
 ) -> str:
@@ -370,19 +404,16 @@ def inline(
     text's own, for its references; None reads none. `head` and `tail` are the words shown around `text`,
     for a Repo page it names."""
 
-    def around(start: int, end: int, part: str) -> tuple[str, str]:
-        """The words shown before and after `part`, which is `text[start:end]` or its contents; read only where
-        `part` names a Repo page."""
-        return (head + plain(text[:start]), plain(text[end:]) + tail) if "Repo page" in part else ("", "")
+    matches = list(_INLINE.finditer(text))
+    around = _around(text, matches, head, tail) if repo is not None and "Repo page" in text else None
 
-    def run(start: int, end: int) -> str:
-        part = text[start:end]
-        return _run(part, repo, links, *around(start, end, part))
+    def run(i: int, start: int, end: int) -> str:
+        return _run(text[start:end], repo, links, *(around[i] if around else ("", "")))
 
     out: list[str] = []
     pos = 0
-    for m in _INLINE.finditer(text):
-        out.append(run(pos, m.start()))
+    for i, m in enumerate(matches):
+        out.append(run(2 * i, pos, m.start()))
         pos = m.end()
         if m.group("code"):
             out.append(f"<code>{escape(m.group('ctext'))}</code>")
@@ -391,10 +422,9 @@ def inline(
             out.append(got if got is not None else escape(m.group(0)))
         else:
             tag = "strong" if m.group("strong") is not None else "em"
-            body = m.group(tag)
-            inner = inline(body, origin, links, repo, *around(m.start(), m.end(), body))
+            inner = inline(m.group(tag), origin, links, repo, *(around[2 * i + 1] if around else ("", "")))
             out.append(f"<{tag}>{inner}</{tag}>")
-    out.append(run(pos, len(text)))
+    out.append(run(2 * len(matches), pos, len(text)))
     return "".join(out)
 
 
@@ -402,12 +432,18 @@ def _lines(lines: list[str], origin: str | None, links: bool = True, repo: str |
     """The lines of one paragraph or list item, a break between two. A repo named on one line names the Repo page
     of the next."""
     rows = [x.strip() for x in lines]
+    named = repo is not None and any("Repo page" in x for x in rows)
+    shown = [plain(x) for x in rows] if named else []
+    heads = [""]
+    for part in shown[:-1]:
+        heads.append(f"{heads[-1]}{part} "[-_NEAR:])
+    tails = [""]
+    for part in reversed(shown[1:]):
+        tails.append(f" {part}{tails[-1]}"[:_NEAR])
+    tails.reverse()
     out = []
     for i, x in enumerate(rows):
-        head = tail = ""
-        if "Repo page" in x:
-            head = "".join(f"{plain(r)} " for r in rows[:i])
-            tail = "".join(f" {plain(r)}" for r in rows[i + 1 :])
+        head, tail = (heads[i], tails[i]) if named else ("", "")
         out.append(inline(x, origin, links, repo, head, tail))
     return "<br>".join(out)
 
