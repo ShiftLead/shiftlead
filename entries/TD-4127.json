@@ -2,17 +2,18 @@
  "id": "TD-4127",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4127",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4127",
  "pr": 7073,
- "entered_at": "2026-12-26T11:34:10Z",
+ "entered_at": "2026-12-26T11:41:31Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ccca48e82c9fb2ae44c4091d56dcc010b5d1d710",
+   "head": "33a4278b4b59923437a559006fc8a492c72750b3",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T11:34:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 33a4278b4. Ready; two minor findings. The last round's three findings are fixed: a field and a button put into the source of each of the six pages, inside each form and outside, are now caught by the coverage test; every entry with a fallback says what draws it; the words reported missing find their entries. 1. minor: on Flows the coverage test sees only controls that carry `data-fl` (`_tags` in tests/test_settings_find.py reads those names from flows.js), so a control flows.js drew without one would be missed, as would one drawn by app.js or team.js. Design 4.5 *Find a setting* says the test fails on any field or button the six pages can draw. Every control flows.js writes today carries `data-fl`, so nothing is missing from the search now. 2. minor: at desk width the results list is wider than the field above it (600 px against 480 px in the desk screenshot), since both are 40em at different type sizes. Checked: tests/test_settings_find.py passes (94); on a scratch home, not switched, at 1440 and 390 px, all 77 entries opened by `#find=` either landed ringed and in view or said what draws them, with no sideways overflow and no page errors; Enter and Esc work from all six pages; the four screenshots match their lines. scripts/page_widths.py reported small targets on all six pages here, the unchanged top bar among them; measured directly at 390, 844 and 820 px touch windows the find field is 40 px high with 16 px type, so it is not counted. Not checked in this round: a switched home's landings, which TD-4177 holds.",
+   "by": "ao-shiftlead-review-td-4127",
+   "to": "protected-read",
+   "head": "33a4278b4b59923437a559006fc8a492c72750b3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4127",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T11:35:32Z",
+    "ended": "2026-12-26T11:41:31Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 415109,
+      "cache_write": 92456,
+      "input": 12,
+      "output": 6619,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9551
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 38,
+      "output": 17558,
+      "cache_read": 2218531,
+      "cache_write": 141846,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9298
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T11:41:31Z"
   }
  ],
  "intent": null,
