@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3639",
+ "holder": null,
  "branch": "build-td-3639",
  "pr": 7003,
  "entered_at": "2026-12-26T01:48:15Z",
@@ -14,7 +14,7 @@
  },
  "moves": 8,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "2857d42e55c42426685cc21199e39fca79d1c879",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2857d42e55c42426685cc21199e39fca79d1c879",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:48:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2857d42e5. The protected files hold: intake's new fields (repos, away, no_techlead, since, asked_at) are read by the section and match \u00a74.9f; queue.py's design_first is one flag; the techlead primer is true. The entry's browser, record, intake and queue tests and lint pass here, and the four screenshots match the UI check. Two findings, both minor. (1) entries_review._asks_seen fills no button on *Is this TD-n?*, while \u00a74.9f's new rule says the one answer that carries the part on is filled (*No, send it*, or *No, it is new*): fill it, or say in \u00a74.9f that this question fills none; no test holds either. (2) docs/history/TD-3639.md has only the first build's three facts; the rules the later reviews added to \u00a74.9f (when Approve all's why goes, a refused or unreachable read, a team member line refused on Start session) have no dated line.",
+   "by": "ao-shiftlead-protected-read-td-3639",
+   "to": "merge",
+   "head": "2857d42e55c42426685cc21199e39fca79d1c879",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3639",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T01:48:28Z",
+    "ended": "2026-12-26T01:54:09Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 317083,
+      "cache_write": 119396,
+      "input": 10,
+      "output": 4500,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1086
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T01:54:09Z"
   }
  ],
  "intent": null,
@@ -444,5 +490,10 @@
   "ao-shiftlead-protected-read-td-3639": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2857d42e55c42426685cc21199e39fca79d1c879",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
