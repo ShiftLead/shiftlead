@@ -340,11 +340,12 @@ def board_read(reading: Any) -> str:
 def orders(reading: Mapping[str, Any], repo: str = "") -> list[dict[str, Any]]:
     """A repo reading's work orders as rule 13 reads them: its decided board lines (`board_orders`) and, in a moved
     repo, each entry on whose gate an answer stands (§4.4b, `workorders.answer_orders`), keyed
-    `board:<repo>#TD-n` since an entry's id names no one repo, its `ref` the `TD-n` a session claims."""
+    `board:<repo>#TD-n` since an entry's id names no one repo, its `ref` the `TD-n` a session claims,
+    spelled as a claim spells it."""
     answers = [
         {
             "id": f"board:{repo}#{o['id']}",
-            "ref": o["id"],
+            "ref": own_entry(o["id"]),
             "entry": workorders.entry({**o, "refs": [o["id"]]}),
         }
         for o in workorders.answer_orders(reading)

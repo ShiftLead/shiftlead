@@ -5,9 +5,10 @@ A job's session holds its work order's reference (`board:<8 hex>`, `pr:<n>`), no
 request the job was given read on the forge as closed and not merged, it closes the record as Reconcile closes one whose
 object is gone; from the session the record last named, after Reconcile closed it, it is answered as a repeat, *the
 job is closed*. `work-pushed` is checked as a build stage's is — the branch pushed, its pull request open on
-this repo at the worktree's head, its precheck green — except that no entry is archived, a job having none; and, for a
-board answer, that the pull request closes the decided line (it moves the line's file into the board's archive); for a
-pull request nobody holds, that it is the one the job was given. Accepted, the record stands in its team's flow as a
+this repo at the worktree's head, its precheck green — except that no entry need be archived; and, for a board answer,
+that the pull request closes the decided line (it moves the line's file into the board's archive); for a moved
+repo's answered entry, what `_check_answer` reads; for a pull request nobody holds, that it is the one the job was
+given. Accepted, the record stands in its team's flow as a
 record of the stage that takes `other` entries would: it takes that stage's `work-pushed` destination, counted against
 the flow's limits and its cap on moves as an entry's move is. A job goes only to that stage, to a review stage and to
 `merge`; any other destination, a limit or the cap reached, and `other` send the job to the person: the record keeps why
@@ -34,6 +35,7 @@ The tick offers a review stage's session on a job (`stage_job.choose`, `stage_jo
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -166,8 +168,9 @@ def _file_name(pr: PullRequest, facts: Any, ledger_dir: str, tid: str) -> str:
 
 
 def _check_covers(pr: PullRequest, facts: Any, tid: str, ledger_dir: str, head: str | None, base: str | None) -> None:
-    """A part the entry covered at the base, open at the head with that decision, is covered at the head or refused:
-    nothing may be left holding a gate that no question asks."""
+    """A part the entry covered at the base, open at the head with that decision, is covered at the head, or was let
+    go and asked a question of its own (§4.4b), or is refused: nothing may be left holding a gate that no question
+    asks."""
     if base is None or not (record := ledgerboard.entries(base)):
         return
     for person in ledgerboard.parse_gates(record[0]["blocked_raw"], moved=True)["decisions"]:
@@ -179,10 +182,28 @@ def _check_covers(pr: PullRequest, facts: Any, tid: str, ledger_dir: str, head: 
             above = ledgerboard.entries(head)[0] if head is not None and ledgerboard.entries(head) else None
             if above is not None and ledgerboard._covered(part, person, above, {above["id"]: head}):
                 continue
+            was = facts.text_at(f"{ledger_dir}/{_file_name(pr, facts, ledger_dir, part)}.md", pr.base)
+            if _asked_anew(was, text, gate):
+                continue
             raise Refused(
                 f"{part} is left with {gate} at pull request #{pr.number}'s head and nothing covers it: "
                 f"`ledger.py applied {tid}` takes it off, or ask again with it in `Covers`"
             )
+
+
+def _asked_anew(base: str | None, head: str, gate: str) -> bool:
+    """Whether the part's `gate` was let go and then written anew with a question of its own: the Log lines the pull
+    request adds hold a `gate applied` and after it a `gate added`, and the entry has its `**Ask:**`."""
+    old = Counter((x["date"], x["text"]) for x in ledgerboard.log_lines(base or ""))
+    let_go = False
+    for line in ledgerboard.log_lines(head):
+        if old[(line["date"], line["text"])]:
+            old[(line["date"], line["text"])] -= 1
+        elif line["kind"] == "gate-applied" and line["gate"].lower() == gate.lower():
+            let_go = True
+        elif line["kind"] == "gate-added" and line["gate"].lower() == gate.lower() and let_go:
+            return ledgerboard._gate_written(head, ledgerboard.entries(head)[0], "decision")["sentence"] is not None
+    return False
 
 
 def _check_pushed(
@@ -192,7 +213,8 @@ def _check_pushed(
     filing: Iterable[str] = (),
     ledger_dir: str = "docs/ledger",
 ) -> PullRequest:
-    """`work-pushed`'s fact for a job: a build stage's, no entry archived, and the job's own pull request."""
+    """`work-pushed`'s fact for a job: a build stage's, no entry's archive asked for, and the job's own pull request
+    or, for an answered entry, `_check_answer`'s."""
     seat, obj = str(record.get("seat")), str(record.get("object"))
     carry = record.get("kind") == stage_job.CARRY  # a pull request of its own: its object is closed
     given = int(obj) if seat == "unheld-pull-requests" and not carry else None

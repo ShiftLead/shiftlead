@@ -260,6 +260,18 @@ def test_asking_again_keeps_the_parts_covered_and_offered_to_nobody(tmp_path):
     assert next(e for e in r["ledger"]["entries"] if e["id"] == "TD-191")["covered_by"]
 
 
+@pytest.mark.parametrize("road", ["applied", "release"])
+def test_a_part_let_go_may_be_asked_its_own_question_in_the_same_pull_request(tmp_path, road):
+    root = covering(tmp_path)
+    facts = Facts(root)
+    lb_ledger.write((applied(root) if road == "applied" else asked_again(root, release=["TD-191"])).changes)
+    lb_ledger.write(lb_ledger.plan_ask(opened(root), "TD-191", ASK, session=ME, today=NOW.date()).changes)
+    facts.head = Facts(root).base
+    facts.files = ("docs/ledger/TD-190.md", "docs/ledger/TD-191.md")
+    assert "decision (paul)" in facts.head["docs/ledger/TD-191.md"]
+    assert end(facts)["went"] == "review"
+
+
 def test_a_covered_part_left_with_a_gate_and_no_cover_is_refused(tmp_path):
     root = covering(tmp_path)
     facts = Facts(root, applied(root))
@@ -363,6 +375,11 @@ def test_stuck_reads_an_answered_entry_as_a_decided_line(tmp_path):
     assert got[0]["entry"]["id"] == "TD-190" and got[0]["entry"]["work_order"]
     rows = inbox.stuck_rows({got[0]["id"]: {"repo": "m", "reason": {"why": "no_team", "team": "core"}}}, now=NOW)
     assert rows[0]["work"]["about"] == "TD-190" and "your answer on m's TD-190" in str(rows[0])
+
+
+def test_stuck_names_an_entry_below_100_as_its_claim_does(tmp_path):
+    root = write_ledger(tmp_path, {8: entry(8, "decision (paul)", answered())})
+    assert [o["ref"] for o in stuck.orders(reading(root), "m")] == ["TD-008"]
 
 
 def test_a_pull_request_the_person_has_is_not_stuck_work(tmp_path):
