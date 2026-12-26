@@ -2,17 +2,18 @@
  "id": "TD-3638",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3638",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3638",
  "pr": 7031,
- "entered_at": "2026-12-26T06:05:07Z",
+ "entered_at": "2026-12-26T06:14:53Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "15810dc24fd5c4c08fa80c19fe74acf01c237589",
+   "head": "d5634252b5dc97552bcd87b5022c682894e8adac",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T06:05:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d5634252b. The three findings of the last review are fixed: the sent-back line names only the techlead's --looks, it is drawn on a part waiting or unsorted, and <owner>/<repo>#TD-n keeps the pictures; each has a test or assertion that covers it. tests/test_entry_back.py and tests/test_intake.py pass here (49), and the head's precheck is green. The four screenshots match the lines that cite them. 1. minor: src/sessionorc/agent_tick.py _entries_archived reads and parses the repo's whole ledger and archive once for every kept folder, on each hourly sweep. One read of this repo's (3071 archived entries) took 1.4 s here on a busy machine, so the cost grows with the hand-offs whose pictures are kept. Read each repo's archive once a pass and hand it to _prune_filed.",
+   "by": "ao-shiftlead-review-td-3638",
+   "to": "protected-read",
+   "head": "d5634252b5dc97552bcd87b5022c682894e8adac",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3638",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:07:03Z",
+    "ended": "2026-12-26T06:14:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 408903,
+      "cache_write": 99078,
+      "input": 12,
+      "output": 6089,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9963
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 10247,
+      "cache_read": 866402,
+      "cache_write": 124916,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3776
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:14:53Z"
   }
  ],
  "intent": null,
