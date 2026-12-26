@@ -1931,9 +1931,11 @@ is agent code and needs no grant; a session doing the same work does.
          **Left to the person.** A pull request is not read while the person already has it, on its entry's card or
          on an Inbox row: one need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
-         names none has only its own number (from TD-3632, *designed, not built*, a pass's lifts pull request reads the
-         entry its Queue item is drawn on, §4.4 *The sweep's lifts land together*, so its stuck row is never the Inbox's
-         while it holds an entry up). It is left to the person while any of these holds:
+         names none has only its own number. A pass's lifts pull request (§4.4 *The sweep's lifts land together*) reads,
+         in every served repo and whether or not a Queue item is drawn for it, the entry among those it holds up whose
+         card is first by its key, else, with none on a card, the first its body names; its stuck row is drawn on that
+         card, and is the Inbox's only where no card holds any of them. It is left to the person while any of these
+         holds:
          - the record that carries it waits on the person;
          - an open `ask` or `steer` in the person inbox is about its entry or about the pull request itself,
            filtered by repo and snooze as a line's are (*Never stuck*, below). It is about the entry when its
@@ -3775,8 +3777,7 @@ is agent code and needs no grant; a session doing the same work does.
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
 
-  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509; *designed, not
-  built*, TD-3632), by step 4's precheck and with entries of their own, whether or not this policy is on for
+  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509), by step 4's precheck and with entries of their own, whether or not this policy is on for
   the repo and whether or not a team services it, and in no unserved one. **So it does a pull request that gives numbers
   to entries filed without one**, where it finds one open (§4.4b *Giving the number*; *designed, not built*, TD-3600).
 

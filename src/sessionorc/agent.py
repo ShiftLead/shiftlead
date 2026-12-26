@@ -306,6 +306,7 @@ from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
 from sessionorc.agent_inbox import InboxMixin
 from sessionorc.agent_intake import IntakeMixin
+from sessionorc.agent_lifts import LiftsMixin
 from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
@@ -700,6 +701,7 @@ class HostAgent(
     SorterMixin,
     PromoteMixin,
     SyncMixin,
+    LiftsMixin,
     SpendMixin,
     ShapeMixin,
     ScaleMixin,

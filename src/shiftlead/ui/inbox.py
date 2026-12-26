@@ -1061,6 +1061,14 @@ def red_pr_rows(
                 # a sync PR the home did not merge, green or red, its reason in place of the checks (TD-684)
                 since = str(e.get("sync_since") or "")
                 said = ["sync", str(e.get("reason") or "")]
+            elif e.get("lifts"):
+                # a pass's lifts PR left open an hour (§4.4, TD-3509): the Queue's one item, on the card of the first
+                # entry it holds up, and no Inbox row; with none, nothing
+                held_up = workorders_mod.lifts_held_up(r, e["lifts"])
+                if not held_up:
+                    continue
+                since = str(e.get("lifts_since") or "")
+                said = [stood("lifts", since, at), str(e.get("lifts_why") or "")]
             elif e.get("lift"):
                 # a lift PR, an order whatever its checks: the gate it lifts in their place (TD-1578, TD-1854)
                 since = str(e.get("lift_since") or "")
@@ -1102,9 +1110,34 @@ def red_pr_rows(
                     "named": _pr_named(e, n),
                     "find": " ".join(x for x in (repo, f"#{n}", "red PR", str(e.get("title") or ""), text) if x),
                     **({"sweep": e["sweep"]} if e.get("sweep") else {}),  # the mark's value, never True (TD-2225)
+                    # the entries a lifts PR holds up, which home its item (`queue.lifts_home`, `lifts_homed`)
+                    **({"lifts_held": [queue_mod.qid(repo, i) for i in held_up]} if e.get("lifts") else {}),
                 }
             )
     return out
+
+
+def lifts_homed(sections: Mapping[str, list[dict[str, Any]]]) -> None:
+    """A lifts PR's rows after their homing, in place (§4.4 *In a repo no team services… it shows on the Queue,
+    once*): one no card holds is dropped before any section or count, so never an Inbox row; a homed one names the
+    other entries it holds up. A stuck row for such a PR carries the same list and is left as homed (§6 rule 13)."""
+    for rows in sections.values():
+        kept = []
+        for e in rows:
+            if e.get("row") == "red_pr" and (held_up := e.get("lifts_held")) is not None:
+                if e.get("home") != "queue":
+                    continue
+                if others := [q.partition("#")[2] for q in held_up if q != e.get("on_row")]:
+                    also = f"also holds up {', '.join(others)}"
+                    e = {
+                        **e,
+                        "text": f"{e['text']} · {also}",
+                        "parts": [*e["parts"], " · ", also],
+                        "named": [*e["named"], *others],
+                        "find": f"{e['find']} {also}",
+                    }
+            kept.append(e)
+        rows[:] = kept
 
 
 def fork_pr_rows(
@@ -1867,6 +1900,8 @@ def stuck_rows(
                 **({"waiting_until": until, "until_words": _left(until, at)} if until else {}),
                 "find": " ".join(x for x in (name, "stuck", what, why) if x),
                 **({"board_repo": repo} if board else {}),
+                # the entries a lifts PR holds up, which home its row as they do its item (§6 rule 13 *its entry*)
+                **({"lifts_held": list(v["lifts_held"])} if v.get("lifts_held") else {}),
                 # its words are a line under the actor's own pending row, never a row (`stuck_onto_holders`)
                 **({"under_pending": True} if reason.get("state") == "needs_you" else {}),
             }
@@ -2167,6 +2202,8 @@ def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
     named = [f"#{n}", str(e.get("author") or "")]
     if e.get("sync") or e.get("handed"):
         named.append(_reason_named(e.get("reason")))
+    elif e.get("lifts"):
+        named.append(str(e.get("lifts_why") or ""))
     elif e.get("lift"):
         named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
     elif e.get("sweep"):
@@ -3884,6 +3921,7 @@ def inbox_sections(
             }
             for e in rows
         ]
+    lifts_homed(out)  # a lifts PR's item: on its one card or nowhere, never the Inbox's (§4.4, TD-3632)
     # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
     director_joins(out)
     # each act a digest lists, linked to its card, else to its PR (§4.9b *How the person sees the acts*, TD-1936)
