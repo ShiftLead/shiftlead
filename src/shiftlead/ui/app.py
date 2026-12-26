@@ -5562,12 +5562,14 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         return JSONResponse(await attach_piece(call, {"draft": draft}, file, upload, offset, total, cancel))
 
     @app.get("/api/entry/form")
-    async def api_entry_form(draft: str = ""):
+    async def api_entry_form(draft: str = "", press: str = ""):
         """§4.9f *The form* (TD-3637): what **Goes to** holds — every repo the home reads that has a ledger, in the
         registry's order, each with whether it has a techlead (the line where it has none) and the machine its team runs
         on where that is another — and whether **Personal** is one of them. With `draft`, the form's kept token, also
-        `draft_gone`: the home no longer holds its files."""
-        reading = await call("intake", **({"draft": draft} if draft else {}))
+        `draft_gone` (the home no longer holds its files) and `draft_used` (they went with something already); with
+        `press`, the id of an Add never seen to land, also `press`: what became of it."""
+        asked = {k: v for k, v in (("draft", draft), ("press", press)) if v}
+        reading = await call("intake", **asked)
         roots = {Path(p).name: p for p in hosts.local_host().repos()}
 
         def has_ledger(repo: str) -> bool:
@@ -5578,8 +5580,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 return True
 
         places = [p for p in reading.get("places") or () if await asyncio.to_thread(has_ledger, p["repo"])]
-        gone = {"draft_gone": bool(reading.get("draft_gone"))} if draft else {}
-        return {"places": places, "personal": bool(reading.get("personal")), **gone}
+        said = {k: reading[k] for k in ("draft_gone", "draft_used", "press") if k in reading}
+        return {"places": places, "personal": bool(reading.get("personal")), **said}
 
     @app.post("/api/entry/add")
     async def api_entry_add(request: Request):
@@ -9074,7 +9076,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def hand_of(body: Mapping[str, Any]) -> dict[str, Any]:
         """A live look's **Not right** hands its entry on in the same press (§4.5 screen 12 *After an answer*, *What
         follows an answer*; TD-3496): the page sends `hand: {repo, head}`, and this adds the repo's teams, as the Add
-        entry form's the hand-off does; where they cannot be read, the reason in its place."""
+        entry form's hand-off does; where they cannot be read, the reason in its place."""
         sent = body.get("hand")
         if not isinstance(sent, dict):
             return {}

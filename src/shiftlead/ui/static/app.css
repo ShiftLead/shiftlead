@@ -800,7 +800,7 @@ details.side .kv { margin-top: 10px; } details.side .kv dd .grants, details.side
   .focus .side.rail { width: 100%; } .focus .siderail { flex-direction: row; flex-wrap: wrap; } .focus .railbtn { width: 44px; height: 44px; }
   /* a phone's bar is two rows (§4.5a *the bar's three groups* **Widths**, TD-3167): the places across the first, no
      wordmark; the readings at the left of the second, the tools at its right, and the host is left off */
-  .topbar { padding-inline: 10px; } .topbar :is(.wordmark, .grow, #hostchip, #shellform) { display: none; }
+  .topbar { padding-inline: 10px; } .topbar :is(.wordmark, .grow, #hostchip) { display: none; }
   .tabs { flex: 1 1 100%; } .tab, .tabs .repomenu { flex: 1 1 auto; justify-content: center; } .repomenu > summary.tab { flex: 1; }
   .barend { flex: 1 1 100%; column-gap: 8px; } .readings { flex: 1 1 0; }
   .grid { grid-template-columns: 1fr; }

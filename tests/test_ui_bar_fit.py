@@ -184,7 +184,7 @@ def test_the_stylesheet_gives_the_chip_no_width_of_its_own_and_the_strip_its_row
 
 def test_the_stylesheet_gives_a_phones_bar_two_rows_a_finger_high():
     phone = next(b for b in CSS.split("\n@media (max-width: 720px) {")[1:] if ".wordmark" in b.split("\n}\n", 1)[0])
-    assert ".topbar :is(.wordmark, .grow, #hostchip, #shellform) { display: none; }" in phone
+    assert ".topbar :is(.wordmark, .grow, #hostchip) { display: none; }" in phone
     assert ".tabs { flex: 1 1 100%; }" in phone and ".barend { flex: 1 1 100%;" in phone
     touch = "\n@media (max-width: 720px), (pointer: coarse) {\n  .topbar { padding-block: 4px; row-gap: 0; }"
     block = CSS.split(touch, 1)[1].split("\n}\n", 1)[0]

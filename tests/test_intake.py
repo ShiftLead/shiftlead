@@ -767,3 +767,24 @@ async def test_when_a_part_started_waiting_anew_is_kept(agent, tmp_path):
         got = await person.call("intake_act", part=f"{nid}.1", act="fix", words="on a phone")
     assert got["state"] == "rereading" and got["place"] == "shop"
     assert intake.read_note(nid)["parts"][0]["asked_at"]
+
+
+async def test_each_teams_machine_is_said_for_the_pick(agent, tmp_path):
+    """§4.9f *Files and a team on another machine*: **Team** moves the line, so the reading names each team's host."""
+    repos = _registry(tmp_path, "alpha")
+    async with LocalClient() as person:
+        await _techlead(agent, person, repos["alpha"], "near")
+        far = await _techlead(agent, person, repos["alpha"], "far")
+        agent.sessions[far].host = "node1"
+        (place,) = (await person.call("intake"))["places"]
+    assert place["team_away"] == {"near": "", "far": "node1"}
+
+
+async def test_intake_says_what_became_of_an_unheard_add(agent, tmp_path):
+    """§4.9f *The words are not lost*: the form asks by the press's id before it sends the words again."""
+    _registry(tmp_path, "alpha")
+    async with LocalClient() as person:
+        assert (await person.call("intake", press="op-none"))["press"] == {"state": "nothing"}
+        added = await person.call("intake_add", words="w", op="op-one", wait=5)
+        said = (await person.call("intake", press="op-one"))["press"]
+    assert said == {"state": "added", **added}

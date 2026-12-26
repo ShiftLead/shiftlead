@@ -7237,19 +7237,54 @@
       if (attach) attach.forget();
       save();
     }
-    // the home removes a draft nothing claimed after a day: the form says so and still takes the words (§4.9f)
-    async function checkDraft() {
-      const d = kept(ENTRY_DRAFT); if (!d) return;
+    // What the home says of an Add never seen to land and of the kept draft (§4.9f *The words are not lost*). With
+    // `heard`, an Add that did land is taken as landed now; without it, that is left for the next press or opening.
+    // Answers `{state}`: "" where the box may be sent, else why not: "added" (with `got` and `emptied`), "running",
+    // "unknown" (with `why`) or "dropped" (its files left the box).
+    async function ask(heard) {
+      const was = keptOp(), d = kept(ENTRY_DRAFT);
+      if (!was && !d) return { state: "" };
+      const q = new URLSearchParams({ ...(was ? { press: was.op } : {}), ...(d ? { draft: d } : {}) });
       let v;
       try {
-        const r = await fetch(`/api/entry/form?draft=${encodeURIComponent(d)}`);
-        if (!r.ok) return;  // not known: an Add then says what the home says, and this is asked again
+        const r = await fetch(`/api/entry/form?${q}`);
         v = await r.json();
-      } catch (e) { return; }
-      if (!v.draft_gone || kept(ENTRY_DRAFT) !== d) return;
+        if (!r.ok) throw new Error(v.detail || "refused");
+      } catch (e) { return was ? { state: "unknown", why: e.message } : { state: "" }; }
+      const got = (was && v.press) || {};
+      if (got.state === "running") return { state: "running" };
+      if (got.state === "added") {
+        if (!heard || (keptOp() || {}).op !== was.op) return { state: "" };  // or the press's own answer settled it
+        keep(ENTRY_OP, "");
+        const emptied = landed(was.words, was.draft); state();
+        return { state: "added", got, emptied };
+      }
+      // a draft nothing claimed goes after a day; one a lost answer's press claimed takes no second press
+      if (!(v.draft_gone || v.draft_used) || kept(ENTRY_DRAFT) !== d) return { state: "" };
       dropDraft(filesIn(words.value, d));
-      gone("The files you attached are no longer kept, so they were taken out of the box. Attach them again, or add the words as they are.");
+      gone(v.draft_gone
+        ? "The files you attached are no longer kept, so they were taken out of the box. Attach them again, or add the words as they are."
+        : "The files you attached were already sent with an earlier press, so they were taken out of the box.");
       state();
+      return { state: "dropped" };
+    }
+    let asking = null;  // the one ask out with `heard`: an opening and a press share its answer
+    const settle = () => asking || (asking = ask(true).finally(() => { asking = null; }));
+    // what a press or an opening says of an Add that had landed and left words in the box, or of one not accounted for
+    const CHANGED = "The box holds what you changed since: take out what is already added before you press Add again.";
+    function held(s) {
+      if (s.state === "added" && !s.emptied) gone(`Your last Add went through. ${AO.entryAdded(s.got)} ${CHANGED}`);
+      if (s.state === "running") say("Your last Add is still under way. Press again in a moment.");
+      if (s.state === "unknown") say(`the page could not ask what became of your last Add: ${s.why}`);
+    }
+    // may a press send the box? Where an earlier Add is not accounted for, the home is asked first
+    async function free() {
+      if (!keptOp()) return true;
+      const s = await settle();
+      if (!s.state) return true;
+      held(s);
+      if (s.state === "added" && s.emptied) { dlg.close(); AO.toast(AO.entryAdded(s.got), true); }
+      return false;
     }
     function state() {
       const long = AO.entryLong(words.value);
@@ -7257,7 +7292,9 @@
       add.disabled = busy || !words.value.trim() || !!long;
       const p = place();
       // a picture for a team on another machine is taken, with the line that says so (§4.9f *Files and a team…*)
-      const away = p && p.away && draft() ? `Its team runs on ${p.away} and cannot see the picture. Say what it shows.` : "";
+      const picked = $("#entryteamrow").hidden ? "" : teamSel.value;
+      const host = p ? (picked && p.team_away && picked in p.team_away ? p.team_away[picked] : p.away) : "";
+      const away = host && draft() ? `Its team runs on ${host} and cannot see the picture. Say what it shows.` : "";
       put("#entryaway", away); $("#entryaway").hidden = !away;
     }
     function drawPlace() {
@@ -7298,6 +7335,7 @@
         teamSel.value = ts.includes(was) ? was : "";
       }
       $("#entryteamrow").hidden = ts.length < 2;
+      state();
       // a name that is not free: its reason stands in place of the line, and the button is disabled
       put("#entryline", v.name_why || v.line || "");  // the server's whole sentence, the page wrapping nothing
       $("#entryline").classList.toggle("bad", !!v.name_why); nameBox.classList.toggle("bad", !!v.name_why);
@@ -7316,8 +7354,10 @@
     words.addEventListener("input", () => { save(); state(); });
     to.addEventListener("change", drawPlace);
     typeSel.addEventListener("change", readPlan);
+    teamSel.addEventListener("change", state);
     // checked as typed, debounced as New session's name field is (§4.5a *New session: name field → holder*)
     nameBox.addEventListener("input", () => { named = true; clearTimeout(nameBox._t); nameBox._t = setTimeout(readPlan, 250); });
+    // the Add not yet seen to land: its id, and the words and draft it was sent with
     const keptOp = () => { try { return JSON.parse(kept(ENTRY_OP) || "null"); } catch (e) { return null; } };
     // `sent` landed, with draft `d`: the box is emptied only if it still holds what was sent. Words typed since stay,
     // without the sent files, which are the note's now. Answers whether it emptied the box.
@@ -7331,13 +7371,13 @@
     add.addEventListener("click", () => AO.timePress("intake_add", async (clock) => {
       if (busy) return;
       busy = true; state(); say("");
+      if (!(await free())) { busy = false; state(); return; }
       const v = to.value, body = { words: words.value, place: v, priority: v ? prioritySel.value : "",
         team: v && !$("#entryteamrow").hidden ? teamSel.value : "", draft: draft() };
-      // one Add, one operation: the same words sent again are one note (§4.4 *A press is an operation*)
-      const key = JSON.stringify(body);
-      const was = keptOp();
-      const op = was && was.key === key ? was.op : AO.mintKey();
-      keep(ENTRY_OP, JSON.stringify({ op, key }));
+      // one id until an Add lands: one the home never heard of, or did not finish, is sent again under it, so a
+      // late arrival of the first is the same note (§4.4 *A press is an operation*)
+      const op = (keptOp() || {}).op || AO.mintKey();
+      keep(ENTRY_OP, JSON.stringify({ op, words: body.words, draft: body.draft }));
       AO.opMineAdd(op);
       let got;
       try {
@@ -7346,9 +7386,8 @@
         got = await r.json();
         if (!r.ok) throw new Error(got.detail || "refused");
         if (got.state === "running") got = await AO.opAnswer(got, { clock }) || {};
-      // the id is kept whatever failed: an answer can be lost after the note was written, and the home carries a
-      // press of this id out once, running it again where nothing was written
-      } catch (e) { busy = false; state(); say(e.message); return checkDraft(); }
+      // the id is kept whatever failed: an answer can be lost after the note was written
+      } catch (e) { busy = false; state(); say(e.message); return ask(false); }
       if ((keptOp() || {}).op === op) keep(ENTRY_OP, "");
       busy = false;
       const emptied = landed(body.words, body.draft); state();
@@ -7356,8 +7395,10 @@
       AO.toast(AO.entryAdded(got), true);
     }));
     go.addEventListener("click", () => AO.timePress("entry_session", async (clock) => {
-      goBusy = true; go.disabled = true;
-      const back = (m) => { goBusy = false; go.disabled = false; say(m); return checkDraft(); };
+      if (goBusy) return;
+      goBusy = true; go.disabled = true; say("");
+      if (!(await free())) { goBusy = false; go.disabled = false; return; }
+      const back = (m) => { goBusy = false; go.disabled = false; say(m); return ask(false); };
       const sent = words.value, sentDraft = draft();
       let r, got;
       const op = AO.mintKey();
@@ -7392,11 +7433,15 @@
     }
     return {
       open(repo) {
-        asked++; named = false; busy = false; goBusy = false;
+        asked++; named = false;  // `busy` and `goBusy` stand: a press still out is out though the form was closed
         words.value = kept(ENTRY_WORDS);
         if (attach) attach.open(kept(ENTRY_DRAFT));
         gone("");
-        checkDraft();
+        settle().then((s) => {
+          if (s.state !== "added") return;  // running and unknown are a press's to say
+          held(s);
+          if (s.emptied) gone(`Your last Add went through. ${AO.entryAdded(s.got)}`);
+        });
         nameBox.value = ""; nameBox.placeholder = ""; nameBox.classList.remove("bad"); $("#entryline").classList.remove("bad");
         typeSel.value = "debt"; prioritySel.value = "medium"; say("");
         to.innerHTML = "<option value=\"\">Sort it for me</option>"; places = []; drawPlace();

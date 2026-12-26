@@ -72,6 +72,97 @@ with sync_playwright() as p:
         pg.wait_for_selector("#entrydlg:not([open])", state="attached")
         out["after"] = pg.input_value("#entrywhat")
         out["toast"] = pg.inner_text("#toasts")
+    elif stage in ("reopen", "edited"):
+        # the answer is lost, the page reloaded: the picks are back at their defaults
+        form(pg)
+        pg.select_option("#entryto", "alpha")
+        pg.fill("#entrywhat", "a slow query")
+        if sys.argv[3]:
+            pg.set_input_files("#entryattachfile", sys.argv[3])
+            pg.wait_for_function("document.querySelector('#entrywhat').value.includes('/draft-')")
+        sent = []
+        pg.on("request", lambda r: sent.append(r.url) if r.url.endswith("/api/entry/add") else None)
+        held = []
+        if stage == "edited":  # the answer is lost after the person typed more
+            pg.route("**/api/entry/add", lambda r: held.append(r))
+            pg.click("#entryadd")
+            pg.wait_for_timeout(300)
+            pg.fill("#entrywhat", pg.input_value("#entrywhat") + " and a second")
+            held[0].fetch()
+            held[0].abort()
+        else:
+            pg.route("**/api/entry/add", lose)
+            pg.click("#entryadd")
+        pg.wait_for_selector("#entryerr:not([hidden])")
+        pg.unroute("**/api/entry/add")
+        pg.reload(wait_until="load")
+        form(pg)
+        pg.wait_for_selector("#entrygone:not([hidden])")
+        out["said"] = pg.inner_text("#entrygone")
+        out["box"] = pg.input_value("#entrywhat")
+        out["sent"] = len(sent)
+        pg.fill("#entrywhat", "another thing")
+        pg.click("#entryadd")
+        pg.wait_for_selector("#entrydlg:not([open])", state="attached")
+    elif stage == "unsent":  # the home never had it: the next press sends it, under the same id
+        form(pg)
+        pg.fill("#entrywhat", "a slow query")
+        ids = []
+        pg.on("request", lambda r: ids.append(r.post_data_json["op"]) if r.url.endswith("/api/entry/add") else None)
+        pg.route("**/api/entry/add", lambda r: r.abort())
+        pg.click("#entryadd")
+        pg.wait_for_selector("#entryerr:not([hidden])")
+        pg.unroute("**/api/entry/add")
+        pg.reload(wait_until="load")
+        form(pg)
+        pg.select_option("#entryto", "alpha")
+        pg.click("#entryadd")
+        pg.wait_for_selector("#entrydlg:not([open])", state="attached")
+        out["ids"] = [len(ids), len(set(ids))]
+    elif stage == "claimed":  # a draft something else claimed: the form lets it go and takes the words
+        form(pg)
+        pg.fill("#entrywhat", "see this:")
+        pg.set_input_files("#entryattachfile", sys.argv[3])
+        pg.wait_for_function("document.querySelector('#entrywhat').value.includes('/draft-')")
+        pg.keyboard.press("Escape")
+        folder = __import__("pathlib").Path(pg.input_value("#entrywhat").split()[-1]).parent
+        (folder / "claimed.json").write_text('{"by": "someone", "at": "2026-12-26T00:00:00+00:00"}')
+        form(pg)
+        pg.wait_for_selector("#entrygone:not([hidden])")
+        out["said"] = [pg.inner_text("#entrygone"), pg.input_value("#entrywhat").strip()]
+        pg.click("#entryadd")
+        pg.wait_for_selector("#entrydlg:not([open])", state="attached")
+    elif stage == "teams":  # the picture's line follows the Team pick
+        pg.route("**/api/entry/form*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(
+            {"places": [{"repo": "alpha", "techlead": True, "no_techlead": "", "away": "",
+                         "team_away": {"near": "", "far": "node1"}}], "personal": False})))
+        pg.route("**/api/entry/plan*", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(
+            {"teams": [{"team": "near"}, {"team": "far"}], "default": "entry-1", "line": "", "name_why": ""})))
+        form(pg)
+        pg.set_input_files("#entryattachfile", sys.argv[3])
+        pg.wait_for_function("document.querySelector('#entrywhat').value.includes('/draft-')")
+        pg.select_option("#entryto", "alpha")
+        pg.wait_for_selector("#entryteamrow:not([hidden])")
+        seen = [pg.locator("#entryaway").is_visible()]
+        for t in ("far", "near"):
+            pg.select_option("#entryteam", t)
+            seen.append(pg.locator("#entryaway").is_visible())
+        out["away"] = seen
+    elif stage == "again":  # closed and opened while Open a session is out: no second press
+        form(pg)
+        pg.select_option("#entryto", "alpha")
+        pg.wait_for_function("document.querySelector('#entryname').value !== ''")
+        pg.evaluate("document.querySelector('#entryfold').open = true")
+        held = []
+        pg.route("**/api/entry/session", lambda r: held.append(r))
+        pg.click("#entrygo")
+        pg.wait_for_timeout(300)
+        pg.keyboard.press("Escape")
+        form(pg)
+        pg.select_option("#entryto", "alpha")
+        pg.wait_for_function("document.querySelector('#entryname').value !== ''")
+        out["again"] = [pg.is_disabled("#entrygo"), len(held)]
+        held[0].abort()
     elif stage == "gone":
         form(pg)
         pg.fill("#entrywhat", "see this:")
@@ -393,6 +484,60 @@ async def test_start_pressed_twice_opens_one_shell(served, tmp_path, browser_pyt
     assert await _drive(browser_python, url, "double", str(tmp_path)) == {"sent": [1, 2]}
 
 
+@pytest.mark.parametrize("picture", [False, True])
+async def test_an_add_whose_answer_is_lost_is_one_note_after_a_reload(served, agent, tmp_path, browser_python, picture):
+    url, seat = served
+    shot = tmp_path / "shelf.png"
+    shot.write_bytes(b"png")
+    got = await _drive(browser_python, url, "reopen", str(shot) if picture else "")
+    assert got["said"].startswith("Your last Add went through. Handed to alpha.")
+    assert got["box"] == "" and got["sent"] == 1
+    notes, bad = intake.read_notes()
+    assert bad == [] and [n["words"].startswith("a slow query") for n in notes] == [True, False]
+    assert len(_asks(agent, seat)) == 1
+
+
+async def test_words_changed_after_an_add_that_landed_are_not_added_unseen(served, browser_python):
+    url, _ = served
+    got = await _drive(browser_python, url, "edited")
+    assert "take out what is already added" in got["said"]
+    assert got["box"] == "a slow query and a second" and got["sent"] == 1
+    notes, _bad = intake.read_notes()
+    assert [n["words"] for n in notes] == ["a slow query", "another thing"]
+
+
+async def test_an_add_the_home_never_had_is_sent_under_the_same_id(served, browser_python):
+    url, _ = served
+    assert (await _drive(browser_python, url, "unsent"))["ids"] == [2, 1]
+    ((note, *rest), _bad) = intake.read_notes()
+    assert rest == [] and note["place"] == "alpha"
+
+
+async def test_a_claimed_draft_leaves_the_box_and_the_words_are_taken(served, tmp_path, browser_python):
+    url, _ = served
+    shot = tmp_path / "shelf.png"
+    shot.write_bytes(b"png")
+    got = await _drive(browser_python, url, "claimed", str(shot))
+    assert got["said"] == [
+        "The files you attached were already sent with an earlier press, so they were taken out of the box.",
+        "see this:",
+    ]
+    ((note, *_), _bad) = intake.read_notes()
+    assert note["words"].strip() == "see this:"
+
+
+async def test_the_pictures_line_follows_the_team_pick(served, tmp_path, browser_python):
+    url, _ = served
+    shot = tmp_path / "shelf.png"
+    shot.write_bytes(b"png")
+    assert (await _drive(browser_python, url, "teams", str(shot)))["away"] == [False, True, False]
+
+
+async def test_a_form_opened_again_does_not_start_a_second_session(served, browser_python):
+    url, _ = served
+    assert (await _drive(browser_python, url, "again"))["again"] == [True, 1]
+
+
 def test_the_toast_says_what_the_home_did():
     """§4.9f *The form*: a hand-off refused after the note was kept says it is in the Queue, never *Handed to*."""
     import shutil
@@ -434,7 +579,13 @@ async def test_intake_says_what_each_repo_would_take(served, agent):
     async with LocalClient() as person:
         places = {p["repo"]: p for p in (await person.call("intake"))["places"]}
         added = await person.call("intake_add", words="w", place="alpha")
-    assert places["alpha"] == {"repo": "alpha", "techlead": True, "no_techlead": "", "away": ""}
+    assert places["alpha"] == {
+        "repo": "alpha",
+        "techlead": True,
+        "no_techlead": "",
+        "away": "",
+        "team_away": {"grind": ""},
+    }
     assert places["beta"]["techlead"] is False and "no techlead" in places["beta"]["no_techlead"]
     assert added["handed"] is True and added["waits_start"] is False
 
