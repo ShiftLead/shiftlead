@@ -7720,7 +7720,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument(
         "--filing",
         type=int,
-        help="an audit's filing pull request under batch:, with findings-filed and the entries it adds",
+        help="an audit's filing pull request under batch: or list:, with findings-filed and the entries it adds",
     )
     q.add_argument(
         "--waive",
