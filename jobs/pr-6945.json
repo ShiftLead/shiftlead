@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "td4004-tests-audit-unheld",
  "pr": 6945,
- "entered_at": "2026-12-26T14:00:27Z",
+ "entered_at": "2026-12-26T14:00:45Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
    "at": "2026-12-26T14:00:27Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
+   "at": "2026-12-26T14:00:45Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "c53ef611b7f0e8af72a2f6ffedb141ef77c3f715",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
