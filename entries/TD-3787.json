@@ -2,22 +2,29 @@
  "id": "TD-3787",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3787",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3787",
  "pr": 7018,
- "entered_at": "2026-12-26T01:31:12Z",
+ "entered_at": "2026-12-26T01:36:13Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "b622e8bfa11831c64e9ff1e707d6a9e0fac5d264",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:31:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b622e8bfa. 6 findings, 3 blocking. BLOCKING 1. The person's approval, which the design leans on, is not there. \u00a74.9c \"Where it is on\" says a build still asks because \"no person looks at it ... where a design comes to them for approval\". The synopsis says \"Your approval of a finished design (TD-3779) stays\" and that passed-off choices are met there. design-wise has no approval step: TD-3779 is open (#7009), its builds are held by decision (paul), and by that design a team already on the flow keeps the step off until the person turns it on (TD-4111). TD-4119, which switches known-fixes on, is blocked only by TD-4117 and TD-4118. So a design that went past its limit merges with nobody approving it, and the card's line and \"Ask me from now on\" go when it merges. Either make the switch-on wait for the step and say what holds where a team has it off, or argue the rule without the approval and tell the person that plainly (rationale, \"What it assumes\", \"The person sees it\", the rejected second model). BLOCKING 2. \"Worth keeping: Not worth keeping if\" cannot be looked up. \"Changes wanted\" and \"Drop it\" are TD-3779's approval answers: unbuilt, and off for this repo's teams until turned on, so the first count stays 0 whatever happens. No row records that an answer was \"over one of those fixes\". Give a measure the records hold without that step. BLOCKING 3. The synopsis says \"With three more, those 24 questions would have been about 3\", and Worth keeping says the fix \"is known, 24 of 30\". 24 is the plain answers, not known fixes: the design's figure holds only \"had each of those 24 been marked known\". Several fail its own test 1 by their answer lines, e.g. TD-3501 (\"kept with your answer, or says it shows alone\"), TD-3270 (\"refuse such requests ... or says why some are safe\"), TD-3454 (\"marks or drops the trial runs' rows\"). Say it is the most that could have gone on. MINOR 4. \u00a74.9c \"With 2 in place of 3, four more would have been\": by the design's own rule a ship does not restart a move's count, and counting that way over the state branch gives six more (also TD-2512 and TD-3253 among them). MINOR 5. \"A row since their last answer\" (the card's line, the panel, TD-4120's approval lines) drops earlier fixes after any answer, one to the next session's \"end with other\" included, though counts restart only at a limit's answer. The next send-back can then go on while \"Ask me from now on\" is refused and the approval omits what was fixed. \u00a74.9c's \"one line for each such send-back\" does not say \"since the last answer\"; TD-4120 does. MINOR 6. \"Walk an entry\" going on past a limit is only in TD-4118: \u00a74.5 and \u00a74.5a's \"Flows page: Walk an entry\" row, which says it counts each move against its limit and the cap, are unchanged. Checked and holding: 37 questions, 30/7, 24 plain + 5 + 1 open; the \"again 0/1/2/4\" counts (counted until the stage ships); TD-2522, TD-3500 and TD-2033 as the three still asked with 3.",
+   "by": "ao-shiftlead-first-read-td-3787",
+   "to": "design",
+   "head": "b622e8bfa11831c64e9ff1e707d6a9e0fac5d264",
+   "findings": {
+    "all": 6,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T01:31:49Z",
+    "ended": "2026-12-26T01:36:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1373133,
+      "cache_write": 112710,
+      "input": 28,
+      "output": 13041,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7186
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T01:36:13Z"
   }
  ],
  "intent": null,
