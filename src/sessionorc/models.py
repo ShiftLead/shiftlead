@@ -981,13 +981,15 @@ def normalize_context(context: Any) -> int | None:
     return n
 
 
-def reference_of(about: str | None) -> str | None:
+def reference_of(about: str | None, repo: str | None = None) -> str | None:
     """The canonical reference `about` names, or None when it has neither machine-readable shape
     (design §4.10 *A question about a reference outlives its asker*): `normalize_ref` passes any
-    other text through, so the test is the shape, not the call. A session's id or prose is None."""
+    other text through, so the test is the shape, not the call. A session's id or prose is None. With `repo`, the
+    mail's, an id is as that repo's ledger spells the entry of its number (`entryid.as_held`): a sent mail is not
+    rewritten, so one sent before the filing merge says `TD-6` of what is `SL-006` (§4.4)."""
     r = " ".join(str(about or "").split())
     if re.fullmatch(entryid.ANY_ID, r, re.I) or re.fullmatch(r"#?\d{1,6}", r):
-        return normalize_ref(r)
+        return entryid.as_held(normalize_ref(r), repo)
     return None
 
 

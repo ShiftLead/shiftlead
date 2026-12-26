@@ -435,11 +435,14 @@ def asked_refs(person_inbox: Iterable[MailEntry], root: str, roots: Mapping[str,
     return {normalize_ref(q["ref"]) for qs in work.waiting_of(mine).values() for q in qs}
 
 
-def asked_about(order: Mapping[str, Any], asked: set[str]) -> bool:
+def asked_about(order: Mapping[str, Any], asked: set[str], repo: str | None = None) -> bool:
     """Whether a work order's line is one the person is asked about: its `Context:` (its `refs`) a bare `TD-n`
-    among `asked` — a PR, a repo-qualified ref, more than one ref or no `Context:` has no such question."""
+    among `asked` — a PR, a repo-qualified ref, more than one ref or no `Context:` has no such question. The line
+    is read as `repo`'s ledger spells its entry, as the questions are."""
     refs = [str(r) for r in (order.get("entry") or {}).get("refs") or ()]
-    return len(refs) == 1 and bool(_BARE_TD.fullmatch(refs[0])) and normalize_ref(refs[0]) in asked
+    if len(refs) != 1 or not _BARE_TD.fullmatch(refs[0]):
+        return False
+    return entryid.as_held(normalize_ref(refs[0]), repo) in asked
 
 
 # -- an open pull request, after the cut-over (§6 rule 13 *An open pull request, after the cut-over*, TD-3152) ------
@@ -492,11 +495,16 @@ def about_pr(e: MailEntry, number: int) -> bool:
 
 def own_question(r: Session, entry: str, number: int | None) -> bool:
     """Whether a session has an open `ask` or `steer` of its own (its `outbox`) about what it holds: the entry, or the
-    pull request."""
+    pull request. The entry and the question's are compared as the repo's ledger spells them."""
+
+    def about_entry(e: MailEntry) -> bool:
+        repo = e.repo or r.repo
+        return reference_of(e.about, repo) == entryid.as_held(own_entry(entry), repo)
+
     return any(
         e.open
         and e.kind in ("ask", "steer")
-        and ((entry and reference_of(e.about) == own_entry(entry)) or (number is not None and about_pr(e, number)))
+        and ((entry and about_entry(e)) or (number is not None and about_pr(e, number)))
         for e in r.outbox
     )
 

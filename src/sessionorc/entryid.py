@@ -187,7 +187,7 @@ def as_held(tid: str, repo: str | None) -> str:
     `SL-006`). Unchanged for a repo with no name of its own, for a prefix it does not list, and for a number its ledger
     does not hold."""
     held = held_of(repo)
-    if not held or prefix_of(tid) not in prefixes_of(repo):
+    if not held or not is_id(tid) or prefix_of(tid) not in prefixes_of(repo):
         return tid
     return spelled(tid, held)
 

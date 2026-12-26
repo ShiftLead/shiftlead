@@ -1212,7 +1212,7 @@ class TickMixin:
                 key = o["id"]
                 held = stuck_mod.holders(key, peers, now)
                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], key))), default=None)
-                muted = stuck_mod.asked_about(o, asked)
+                muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
                 if muted:
@@ -4048,6 +4048,7 @@ class TickMixin:
         what the team's `on_work` says. Never on a node, and never after the cut-over (§4.9e)."""
         o = e.orphaned if isinstance(e.orphaned, dict) else {}
         team, name, ref = str(o.get("team") or ""), str(o.get("name") or ""), str(o.get("ref") or "")
+        ref = entryid.as_held(ref, str(o.get("repo") or ""))  # stamped before the filing merge, maybe
         if self.mode != "home" or self._first_shape_off or not (team and name and ref):
             return
         try:
