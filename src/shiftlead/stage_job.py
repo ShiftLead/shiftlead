@@ -127,6 +127,7 @@ class JobReading:
     seat_busy: bool = False
     nothing_to_read: bool = False  # at an `only-when` review stage, its pull request touching no protected file
     head: str | None = None  # that pull request's head, as the files were read at
+    answered_again: bool = False  # an answer job's entry is read with another question or answer than its record keeps
 
 
 @dataclass(frozen=True)
@@ -200,7 +201,8 @@ def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
     if waits == "person":
         return None  # the person's: their **Offer it again** clears it (§4.4b)
     if waits == "merging":
-        return None  # the home's own merge closes the record itself
+        # merged, and the entry answered anew since the record's offer: that job is done, and this answer is a new one
+        return "answered-again" if s.own_pr == "merged" and s.answered_again else None
     if not s.stage_known:
         return "stage-gone"  # as team-moved, its holder ended first: a fresh job session, never the person
     if not record.get("holder") and not s.team_started and s.first_started and s.first_started != record.get("team"):
@@ -310,6 +312,17 @@ def order(
         key=lambda p: (p[0], p[1], p[2]),
     )
     return [str(r["id"]) for r in begun_first] + [k for *_, k in rest]
+
+
+# what of an answered entry's `need` tells one question and answer from the next
+ASKED_BY = ("sentence", "context", "answers", "answered")
+
+
+def answered_again(record: Mapping[str, Any], need: Mapping[str, Any]) -> bool:
+    """Whether the entry's `need` as read now is another question or answer than the one `record` was last offered
+    with (its `asked`): asked again and answered before a pass read the entry without one, its key is the same."""
+    asked = record.get("asked")
+    return bool(asked) and any(asked.get(k) != need.get(k) for k in ASKED_BY)
 
 
 def _open(record: object) -> bool:

@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc.models import Session, is_ended
+from sessionorc.models import Session, is_ended, normalize_ref
 from shiftlead import flow3, stage_job, stage_job_make, stage_start
 from shiftlead.stage_acts import cannot_nudge
 from shiftlead.stage_fetch import judged_files
@@ -151,7 +151,8 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
         read, s = _session(f, h)
         if not read:
             return None
-        holder = holder_on(s, lane_of(record), f.now, open_ask=h in f.open_asks, disk_full=f.disk_full)
+        ref = normalize_ref(lane_of(record))  # a claim's row holds it so, where a ledger may write `TD-8`
+        holder = holder_on(s, ref, f.now, open_ask=h in f.open_asks, disk_full=f.disk_full)
     head, nothing = None, False
     if doc is not None and f.root is not None and not record.get("holder") and not record.get("waits"):
         head, files = judged_files(f.root, record, doc, f.rows, f.protected)
@@ -202,6 +203,8 @@ def step(
     s = reading_on(record, key, f, seat_busy=seat_busy)
     if s is None:
         return JobStep(key, read=False)
+    if record is not None and isinstance(asked_at, stage_job.AnswerObject):
+        s = replace(s, answered_again=stage_job.answered_again(record, asked_at.need))
     act = stage_job.choose(record, s)
     if act is not None and act.name == "nudge" and record is not None and s.holder is not None:
         h = s.holder

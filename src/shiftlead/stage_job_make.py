@@ -171,7 +171,7 @@ def make(
             except Exception as e:  # noqa: BLE001 — nothing is started beside it; the next pass tries again
                 return Made(False, f"the silent session could not be ended: {e}")
             offering = ({**record, "holder": None}, deepcopy(found), None)  # the old holder is ended already
-        elif act.case == "object-gone":
+        elif act.case in ("object-gone", "answered-again"):
             got = _gone(store, record)
         elif act.case == "pr-closed":
             carry = record.get("kind") == stage_job.CARRY

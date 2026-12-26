@@ -89,8 +89,9 @@ def _asked_lines(record: Mapping[str, Any]) -> str:
     lines = [f"- The entry: **{record.get('object')}** {asked.get('title') or ''}".rstrip()]
     lines.append(f"- The {what}{' (a last step)' if asked.get('last') else ''}: {asked.get('sentence') or ''}")
     lines.append(f"- What was answered, by {who} on {answered.get('date')}: {answered.get('words') or ''}")
-    if asked.get("doer"):
-        lines.append(f"- The step's `Doer:`: {asked['doer']}")
+    if doer := asked.get("doer"):  # `ledgerboard.doer_value`'s pair, a list once the record is read back
+        kind, name = doer
+        lines.append(f"- The step's `Doer:`: {f'team {name}' if kind == 'team' else name}")
     if covers := asked.get("covers"):
         lines.append(f"- The open parts it covers: {', '.join(str(c) for c in covers)}")
     return "\n".join(lines)

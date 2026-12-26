@@ -136,7 +136,8 @@ def _check_answer(pr: PullRequest, facts: Any, tid: str, ledger_dir: str) -> Non
     entry is archived, or no gate of the person's on it holds an answer — it is gone, or asked again — and each part
     the base's `Covers:` named that keeps a `decision` of the person's is still named by the entry that carries it."""
     base_dir = ledger_dir.strip("/")
-    path, gone = f"{base_dir}/{tid}.md", f"{base_dir}/archive/{tid}.md"
+    name = _file_name(pr, facts, base_dir, tid)
+    path, gone = f"{base_dir}/{name}.md", f"{base_dir}/archive/{name}.md"
     if path not in pr.files and gone not in pr.files:
         raise Refused(f"pull request #{pr.number} does not change {tid}: take what was answered off it, or ask again")
     head, base = facts.text_at(path, pr.head), facts.text_at(path, pr.base)
@@ -154,6 +155,16 @@ def _check_answer(pr: PullRequest, facts: Any, tid: str, ledger_dir: str) -> Non
     _check_covers(pr, facts, tid, base_dir, head, base)
 
 
+def _file_name(pr: PullRequest, facts: Any, ledger_dir: str, tid: str) -> str:
+    """What the entry's file is named: its id as written, else padded to the ledger's width, as `stage_fetch.entry_on`
+    looks for it (`TD-42`'s file may be `TD-042.md`): the first the base holds or the pull request changes."""
+    for name in dict.fromkeys((tid, entryid.norm(tid))):
+        path = f"{ledger_dir}/{name}.md"
+        if path in pr.files or facts.text_at(path, pr.base) is not None:
+            return name
+    return tid
+
+
 def _check_covers(pr: PullRequest, facts: Any, tid: str, ledger_dir: str, head: str | None, base: str | None) -> None:
     """A part the entry covered at the base, open at the head with that decision, is covered at the head or refused:
     nothing may be left holding a gate that no question asks."""
@@ -162,7 +173,7 @@ def _check_covers(pr: PullRequest, facts: Any, tid: str, ledger_dir: str, head: 
     for person in ledgerboard.parse_gates(record[0]["blocked_raw"], moved=True)["decisions"]:
         gate = f"decision ({person})"
         for part in ledgerboard._gate_written(base, record[0], "decision")["covers"]:
-            text = facts.text_at(f"{ledger_dir}/{part}.md", pr.head)
+            text = facts.text_at(f"{ledger_dir}/{_file_name(pr, facts, ledger_dir, part)}.md", pr.head)
             if ledgerboard._carried(text, gate, moved=True) is None:
                 continue
             above = ledgerboard.entries(head)[0] if head is not None and ledgerboard.entries(head) else None

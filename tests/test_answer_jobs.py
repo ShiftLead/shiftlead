@@ -6,16 +6,21 @@ as a decided line is."""
 from __future__ import annotations
 
 import copy
+import json
+import subprocess
 import threading
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from sessionorc import ledger, settle, stuck, workorders
+from sessionorc import ledger, models, settle, stuck, workorders
 from sessionorc.ledgerboard import ledger as lb_ledger
-from shiftlead import stage_job, stage_job_end, stage_job_start, stage_notices
+from sessionorc.models import ProgressEntry, Session
+from shiftlead import stage_job, stage_job_end, stage_job_pass, stage_job_start, stage_notices
 from shiftlead.stage_end import PullRequest, Refused
+from shiftlead.stagerecord import StageStore
 from shiftlead.ui import inbox
 
 pytestmark = pytest.mark.unit
@@ -274,16 +279,81 @@ def test_the_call_is_the_jobs_only_where_the_job_record_says_so():
     assert not stage_job_end.answer_ref(Store(unrecorded, {"holder": ME}), "TD-190", ME, leased=True)
 
 
+@pytest.mark.parametrize("doer, said", [("team db", "team db"), ("samscrape", "samscrape")])
+def test_the_brief_prints_a_steps_doer_as_written(tmp_path, doer, said):
+    step = f"\n**Step:** Press it.\n\n**Log:**\n- {day(2)}: gate added: step (paul)\n" + (
+        f'- {day(1)}: answered: step (paul) — by paul; answer "Have a session do it"\n'
+    )
+    root = write_ledger(tmp_path, {190: entry(190, "step (paul)", step, Doer=doer)})
+    got = objects(reading(root))["answer-TD-190"]
+    record = stage_job.new_job("board-answers", "TD-190", "core", day(1))
+    record["asked"] = json.loads(json.dumps({**got.need, "title": got.title}))  # as the state branch keeps it
+    assert f"The step's `Doer:`: {said}\n" in stage_job_start.brief_of("board-answers", "", record)
+
+
 def test_the_brief_gives_the_question_the_words_and_the_ways_to_end(tmp_path):
     got = objects(one(tmp_path, words="Hold: after the audit", extra="\n**Covers:** TD-191\n"))["answer-TD-190"]
     record = stage_job.new_job("board-answers", "TD-190", "core", day(1))
-    record["asked"] = {**got.need, "title": got.title, "covers": ["TD-191"], "doer": "team db"}
+    record["asked"] = {**got.need, "title": got.title, "covers": ["TD-191"]}
     text = stage_job_start.brief_of("board-answers", "", record)
-    for said in ("TD-190", "Do it?", "Hold: after the audit", "team db", "TD-191", "applied TD-190",
+    for said in ("TD-190", "Do it?", "Hold: after the audit", "TD-191", "applied TD-190",
                  "ask TD-190", "have a session do it", "only you can do this", "--release"):  # fmt: skip
         assert said in text, said
     told = stage_job_start.told(record, team="core", adds_review=False)
     assert "asked again" in told and "no entry is archived" not in told
+
+
+def git_store(tmp_path: Path) -> StageStore:
+    origin, clone = tmp_path / "origin.git", tmp_path / "clone"
+    for args in (["init", "-q", "--bare", str(origin)], ["clone", "-q", str(origin), str(clone)]):
+        subprocess.run(["git", *args], check=True, capture_output=True)
+    store = StageStore(clone)
+    store.ensure_branch()
+    return store
+
+
+@pytest.mark.parametrize("n", [8, 42])
+def test_a_job_on_an_id_below_100_is_found_by_the_sessions_own_spelling(tmp_path, n):
+    me, lane = f"ao-repo-job-answer-td-{n}", models.normalize_ref(f"TD-{n}")
+    assert lane != f"TD-{n}"
+    store = git_store(tmp_path)
+    record = {**stage_job.new_job("board-answers", f"TD-{n}", "core", day(1)), "holder": me, "offers": 1}
+    store.put_job(record, "offered")
+    assert stage_job_end.answer_ref(store, lane, me) and stage_job_end.answer_ref(store, lane, me, leased=True)
+    root = write_ledger(tmp_path / "w", {n: entry(n, "decision (paul)", answered())})
+    led = root / "docs" / "ledger"
+    (led / f"TD-{n}.md").rename(led / f"{lane}.md")  # the file is padded where the id is not
+    plan = lb_ledger.plan_applied(opened(root), f"TD-{n}", "did it", me, today=NOW.date())
+    got = stage_job_end.end_job(store, lane, me, "work-pushed", "", FLOW, Facts(root, plan), board=BOARD)
+    assert got["went"] == "review" and got["entry"] == f"TD-{n}"
+    assert [k for k in store.jobs()] == [f"answer-TD-{n}"], "written under its own id"
+
+
+def test_the_pass_reads_a_holders_claim_below_100_as_the_claim_spells_it():
+    old = (datetime(2026, 12, 20, tzinfo=UTC) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    s = Session(id="j", name="j", kind="agent", adapter="claude-code", dir="/r", state="idle", unattended=True,
+                created=old, turn_at=NOW.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                progress=[ProgressEntry(ref="TD-008", at=old)])  # fmt: skip
+    record = {**stage_job.new_job("board-answers", "TD-8", "core", day(1)), "holder": "j"}
+    facts = stage_job_pass.JobFacts(now=NOW, live={"answer-TD-8"}, sessions={"j": s}, started=("core",))
+    got = stage_job_pass.reading_on(record, "answer-TD-8", facts, seat_busy=False)
+    assert got.holder.lease_lapsed
+
+
+def test_a_question_asked_and_answered_again_before_a_pass_read_the_gap_is_offered(tmp_path):
+    first = objects(one(tmp_path / "a"))["answer-TD-190"]
+    again = objects(one(tmp_path / "b", words="Go", back=0))["answer-TD-190"]
+    asked = json.loads(json.dumps({**first.need, "title": first.title}))
+    record = {**stage_job.new_job("board-answers", "TD-190", "core", day(1)), "waits": "merging", "pr": 41,
+              "asked": asked}  # fmt: skip
+    assert not stage_job.answered_again(record, first.need), "the answer the job was offered with"
+    assert stage_job.answered_again(record, again.need)
+    s = stage_job.JobReading(own_pr="merged", may_start=True, answered_again=True)
+    assert stage_job.choose(record, s) == stage_job.JobAct("reconcile", "answered-again")
+    assert stage_job.choose(record, replace(s, answered_again=False)) is None, "a reading from before the merge"
+    assert stage_job.choose(record, replace(s, own_pr="open")) is None
+    closed = stage_job.closed(record)
+    assert stage_job.choose(closed, s) == stage_job.JobAct("offer", "new")
 
 
 def test_stuck_reads_an_answered_entry_as_a_decided_line(tmp_path):

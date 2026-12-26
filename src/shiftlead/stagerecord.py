@@ -776,7 +776,19 @@ class StageStore:
         return f"jobs/{key}.json"
 
     def job(self, key: str) -> dict[str, Any] | None:
-        return self._json(self.tip(), self._job_path(key))
+        """The job's record by its key, an answer job's else by its entry's number written another way, as `entry`
+        reads one (`answer-TD-042` for the record filed `answer-TD-42`): its session's reference is the normalized
+        one. The record's `id` is the ledger's; a caller that found it so goes on with it."""
+        tip = self.tip()
+        got = self._json(tip, self._job_path(key))
+        tid = key.removeprefix("answer-")
+        if got is None and tid != key:
+            n = entryid.number(tid)
+            kept = (p for p in self._list(tip, "jobs") if (s := Path(p).stem).startswith("answer-") and
+                    JOB_KEY.fullmatch(s) and entryid.number(s.removeprefix("answer-")) == n)  # fmt: skip
+            same = list(kept)
+            got = self._json(tip, same[0]) if len(same) == 1 else None
+        return got
 
     def jobs(self) -> dict[str, dict[str, Any]]:
         """Every job record on the branch, read back whole, by key."""
