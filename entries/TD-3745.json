@@ -2,18 +2,19 @@
  "id": "TD-3745",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3745",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3745",
  "pr": 6963,
- "entered_at": "2026-12-26T02:27:47Z",
+ "entered_at": "2026-12-26T02:32:47Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "310ac470d872687e0a135f14998a2954c850127a",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "310ac470d872687e0a135f14998a2954c850127a",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:27:47Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready (read at 310ac470): the design answers the entry's seven questions and its Worth keeping lines hold against the repo \u2014 the summary is not stored anywhere today, the page Completed reads the archive the home already keeps in memory, and the figures check (1,203 archived entries with no 'archived: Resolved' line; the 600-character cut; the five readers of the Resolved text; the 12,000 prompt cap). The first read's six minor findings stand and go to the builds. Three more, all minor: 1) \u00a74.5g cites \u00a74.9c 'Outcomes, and the facts they are checked on', a name \u00a74.9c does not have; the table is under 'An outcome is the session's word, checked'. 2) docs/history/TD-3745.md has lines under \u00a74.5g, \u00a74.7 and \u00a74.5e only, though the pull request also changes \u00a74.9c (work-pushed now needs the summary), \u00a74.5 screen 12, \u00a74.5a, \u00a74.5f and \u00a74.4, so the history of \u00a74.9c does not show the new stage-end fact. 3) The synopsis's 'What it assumes' leaves out that older entries can be found by their words: 1,203 of them have only a date and a pull request number as closing words, so the page's find reaches those by title alone; if that is not enough, the old entries need summaries after all.",
+   "by": "ao-shiftlead-second-read-td-3745",
+   "to": "fact-check",
+   "head": "310ac470d872687e0a135f14998a2954c850127a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3745",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:28:01Z",
+    "ended": "2026-12-26T02:32:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1867848,
+      "cache_write": 127509,
+      "input": 36,
+      "output": 18005,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1342
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:32:47Z"
   }
  ],
  "intent": null,
