@@ -2,20 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2033",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-26T05:19:58Z",
+ "entered_at": "2026-12-26T05:23:35Z",
  "counts": {
   "design:work-pushed": 16,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:ship": 2,
   "fact-check:refused": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
+   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -1838,6 +1838,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T05:19:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready, read at b14f0f4e. Three minor findings, none changes what the builds do. (1) The branch now conflicts with main in one row of docs/design/4.5a-controls.md (Team page: the route map): keep both additions, main's held-audit words from TD-4101 and this design's 'run by <name>'. (2) \u00a74.4c 'The account is read again once an hour' ties the re-read to the homes' step's hourly write, which by the same section is made only after an hour with nothing changed, and never by a home with nothing to list: a busy or empty home may keep a stale account. TD-3956 should re-read on its own hourly clock. (3) The Worth keeping section on TD-2033 leaves out what the design also keeps on a home: the told-once marks of the account note and the quiet-home note, and TD-4141's list of lifts that could not be written.",
+   "by": "ao-shiftlead-first-read-td-2033",
+   "to": "second-read",
+   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:20:42Z",
+    "ended": "2026-12-26T05:23:35Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 591340,
+      "cache_write": 97847,
+      "input": 16,
+      "output": 4912,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4997
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 462,
+      "output": 274439,
+      "cache_read": 25404929,
+      "cache_write": 2053627,
+      "turns": 231,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 13.5003
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:23:35Z"
   }
  ],
  "intent": null,
