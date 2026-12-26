@@ -2,17 +2,17 @@
  "id": "TD-4162",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4162",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4162",
  "pr": 7069,
- "entered_at": "2026-12-26T23:42:52Z",
+ "entered_at": "2026-12-26T23:48:09Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4f47f7835153ca7950dfc0b929a13553c9e9ef17",
+   "head": "44d34535cf403449aafce17fe92ad04f551fdec0",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -185,6 +185,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:42:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #7069 at 44d34535c. The first read's seven findings are answered. 5 findings, 1 blocking. Design only, no code. BUILD-CHANGING 1. TD-4167 gains `decision (paul)` and the pull request files no board item for it. This repo is Ledgerboard: 2, so the merge gate refuses it: `agent-cadence run check_cadence.py --pr 7069` fails the `gates` row (\"TD-4167 gains decision (paul) and no open decide item on this repo's board asks it\", cadence \u00a73.4.3). Without the item Paul is also not asked for the Go, nor for the comparison of the cards that TD-4162's Done when still owes and that TD-4167's Context carries. Earlier design PRs (#7029, #6874, #7020) each committed one under docs/user_attention/. File it with `board_edit.py add` as the failed row prints, with TD-4167's Ask, Answers, Lifts and context. MINOR 2. The explainer is a new row with a model pick on the Built-in seats page (TD-4167 step 1), but \u00a74.5a's row \"Built-in seats page: the seats\" still lists five seats and the sorter, and \u00a74.9d \"The store\" lists the `models` keys and package models without `explainer`. 3. \u00a74.9i \"How to tell\": the three counts run \"from `explained` until now\". A Tell me more or Start session pressed while the explainer still has the question is left out, so an answer then pressed on the card counts as answered on the card alone, though the person had already taken it to a session. The wait can exceed an hour. 4. TD-4162 \"Worth keeping\", Replaces: it says the recommended answer's one line on the card goes behind a link. \u00a74.9i \"The card\" says that line is not drawn at all. 5. \u00a74.9i \"Tell me more\" covers \"a question of an entry or a board line\", names the session `with-td-<n>` and has it run `agent-cadence lift TD-n`. A board line that names no entry (which \"What is explained\" allows for) has no TD-n, and the design does not say whether it keeps Start session.",
+   "by": "ao-shiftlead-first-read-td-4162",
+   "to": "design",
+   "head": "44d34535cf403449aafce17fe92ad04f551fdec0",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4162",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:43:48Z",
+    "ended": "2026-12-26T23:48:09Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1911782,
+      "cache_write": 153659,
+      "input": 32,
+      "output": 17190,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9778
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 18144,
+      "cache_read": 1881985,
+      "cache_write": 148403,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9633
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:48:09Z"
   }
  ],
  "intent": null,
