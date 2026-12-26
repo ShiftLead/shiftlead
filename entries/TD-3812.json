@@ -2,18 +2,19 @@
  "id": "TD-3812",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3812",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3812",
  "pr": 7096,
- "entered_at": "2026-12-26T19:05:33Z",
+ "entered_at": "2026-12-26T19:11:40Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T19:05:33Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at a13e36e7. The design meets TD-3812's Done when: \u00a76 says what each start does at the tool's own limit with no reserve set and that the node answers for its own sessions, and TD-4298 is filed for the build. Checked against the code: the pick does leave out a login at its limit with no reserve (the tools read marks it limited from the account's reading, and the pick's word for it is 'limited', apart from 'at its reserve'); a person's Restart and the lost-brief replay do read only the person's line today; the move down the list does run before the gate and rule 1 in the tick; the press log is kept thirteen months and already has presses recorded inside their own call; the service journal here reaches back four days. The three Worth keeping answers hold, and the count can be looked up. The synopsis keeps its shape and says nothing the design does not. 1 finding, minor. 1. minor: \u00a76 'With no login' and 'The pick alone holds it' say that where no login is usable nothing is closed and the gate's mark stands, and the synopsis says the seat 'is left as it is'. For a seat on a node the home cannot know that before the close: agent_tick.py _node_seat_list returns None only for 'cannot run' (the node's report offers the model on no login, or the model is held back there), never for usage. So a node's seat whose every login is full, which the mark leaves running today, is closed under this design and left pending. The section's last sentence on a node's refusal after the close covers the outcome, but the two sentences before it read as true of every host, and TD-4298's Done when has no case for a node's seat with no login usable (closed once, pending, nothing counted, sent again each tick). The first read's four minor findings are not answered at this head and still stand; I checked its first two against the code and the text and agree with them.",
+   "by": "ao-shiftlead-second-read-td-3812",
+   "to": "fact-check",
+   "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3812",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T19:06:25Z",
+    "ended": "2026-12-26T19:11:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2395403,
+      "cache_write": 123669,
+      "input": 46,
+      "output": 17009,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1385
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T19:11:40Z"
   }
  ],
  "intent": null,
