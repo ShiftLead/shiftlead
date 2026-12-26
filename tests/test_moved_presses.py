@@ -644,3 +644,78 @@ def test_the_drawn_session_button_and_date_box_send_the_words_and_the_day():
     assert 'data-words="have a session do it"' in session and ">Have a session do it</button>" in session
     box = str(macros.not_yet(row, "btn sm answer"))
     assert 'data-words="not yet"' in box and 'data-pick="1"' in box and 'min="2026-12-02"' in box
+
+
+def lines_before(days: int, *lines: str) -> str:
+    """Log lines `days` old, as an earlier press left them."""
+    day = (TODAY - timedelta(days=days)).isoformat()
+    return "\n".join(f"- {day}: {x}" for x in lines)
+
+
+@pytest.mark.parametrize(
+    "age, back, words",
+    [
+        (31, -1, "Not yet"),  # its day has come: put off a second time
+        (25, 5, "Not yet"),  # pressed while it waits: 30 days from this press
+        (6, None, "Hold: later"),  # a `returned` answer given again
+    ],
+    ids=["day-come", "waiting", "returned"],
+)
+async def test_an_older_line_with_the_same_words_is_replaced(agent, tmp_path, forge, monkeypatch, age, back, words):
+    if back is None:
+        fields, line = "", f'answered: decision (paul) — by paul; answer "{words}"'
+    else:
+        day = (TODAY + timedelta(days=back)).isoformat()
+        fields = f"\n**Asks again:** {day}\n"
+        line = f'kept waiting: decision (paul) — by paul; answer "{words}"; asks again {day}'
+    log = f"{lines_before(40, 'gate added: decision (paul)')}\n{lines_before(age, line)}"
+    text = entry(190, blocked="decision (paul)", body=ask(log=log))
+    if fields:
+        text = text.replace("**Status:** Open", f"**Status:** Open\n**Asks again:** {day}")
+    root = make(tmp_path, forge, {190: text})
+    where = await home(agent, root, monkeypatch)
+    landed = head(root)
+    async with LocalClient() as me:
+        got = await press(me, where, "TD-190", words=words)
+    assert not got.get("already") and head(root) != landed
+    written = origin_entry(root, 190).rstrip().splitlines()[-1]
+    assert written.startswith(f"- {TODAY.isoformat()}: ") and f'answer "{words}"' in written
+    if back is not None:
+        assert written.endswith(f"asks again {(TODAY + timedelta(days=30)).isoformat()}")
+    passes(root)
+
+
+@pytest.mark.parametrize("words, old", [("", "rethink it"), ("rethink", "rethink it"), ("rethink it", "rethink it")])
+async def test_an_earlier_send_back_is_not_this_press(agent, tmp_path, forge, monkeypatch, words, old):
+    log = lines_before(25, f"sent back to design — by paul; {old}")
+    made = entry(190, blocked="TD-191", Kind="design-first", Owner="designer", body=f"\n**Log:**\n{log}\n")
+    root = make(tmp_path, forge, {190: made, 191: entry(191)})
+    where = await home(agent, root, monkeypatch)
+    async with LocalClient() as me:
+        got = await road(me, where, "TD-190", "design", words)
+    assert not got.get("already")
+    assert origin_entry(root, 190).count("sent back to design") == 2
+    passes(root)
+
+
+async def test_other_words_the_same_day_send_back_again(agent, tmp_path, forge, monkeypatch):
+    root = make(tmp_path, forge, {190: entry(190, blocked="TD-191"), 191: entry(191)})
+    where = await home(agent, root, monkeypatch)
+    async with LocalClient() as me:
+        await road(me, where, "TD-190", "design", "rethink it")
+        read_again(agent, root)
+        got = await road(me, where, "TD-190", "design", "rethink")  # a start of the first press's words
+    assert not got.get("already")
+    assert origin_entry(root, 190).count("sent back to design") == 2
+
+
+@pytest.mark.parametrize("moved, where", [(True, "r's ledger"), (False, "r's board")])
+def test_done_and_back_to_design_name_where_their_words_go(moved, where):
+    from shiftlead.ui import app  # noqa: F401 — sets the templates' globals
+    from shiftlead.ui.common import templates
+
+    macros = templates.env.get_template("queue_row.html").module
+    row = {"id": "TD-190", "title": "t", "repo": "r", "page": "pickable", "needs": None, "moved": moved}
+    for drawn in (str(macros.controls(row)), str(macros.controls(row, in_menu=True))):
+        assert drawn.count(f'data-name="{where.replace(chr(39), "&#39;")}"') == 2
+    assert ('data-moved="1"' in str(macros.menu(row))) is moved

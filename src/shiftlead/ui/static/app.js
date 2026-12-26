@@ -1438,8 +1438,8 @@
   AO.fillMenu = function (d) {
     const mark = d && d.querySelector && $("summary", d), m = d && $(".menu", d);
     if (!mark || !m || mark.dataset.menu === undefined) return false;
-    const { menu, repo = "", ref = "", quote = "" } = mark.dataset;
-    const rec = JSON.stringify([menu, repo, ref, quote]);
+    const { menu, repo = "", ref = "", quote = "", moved = "" } = mark.dataset;
+    const rec = JSON.stringify([menu, repo, ref, quote, moved]);
     if (mark.dataset.filled === rec) return false;
     const tpl = document.getElementById("qmenutpl");
     if (!tpl) return false;
@@ -1452,7 +1452,7 @@
         x.setAttribute("href", `/repo/${repo}#${ref}`);
         x.title = `${ref} on the ${repo} Repo page`;
       } else {
-        Object.assign(x.dataset, { repo, ref, quote, name: `${repo || "the repo"}'s board` });
+        Object.assign(x.dataset, { repo, ref, quote, name: `${repo || "the repo"}'s ${moved ? "ledger" : "board"}` });
       }
       if (off) { x.setAttribute("aria-disabled", "true"); if (x.tagName === "BUTTON") x.disabled = true; }
       x.setAttribute("data-lazyitem", "1");

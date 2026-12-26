@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 import shutil
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -167,29 +168,30 @@ def answer(
     """**Any answer of the person's** (§4.4b's table): `plan_answer`, one write to the entry (with its covered parts',
     and the live checks' where a last step archives it). `by` is the person, `until` a **Not yet**'s day. Returns the
     landing's `{commit, message, pr, outcome, archived}`, `{gone}` for a gate or an entry that is no more, or
-    `{already}` where the Log's last line says these words already (a press landed before a crash). `holder` is the
-    live session holding the entry: a press that replaces an answer that stands is refused, naming it, but one after
-    **Not clear**, which answered nothing (§4.4b *An answer nobody has acted on*)."""
+    `{already}` where the Log's last line is the one this press would write, its day, words and a **Not yet**'s day
+    alike (a press landed before a crash): an older line, or one asking again on another day, is replaced. `holder`
+    is the live session holding the entry: a press that replaces an answer that stands is refused, naming it, but one
+    after **Not clear**, which answered nothing (§4.4b *An answer nobody has acted on*)."""
     said = " ".join(str(words or "").split())
     if board.said_not_clear(said):  # the page's fixed words are a moved ledger's own **Not clear**
         said = NOT_CLEAR
 
     def plan(led: lb_ledger.Ledger, path: str, text: str) -> lb_ledger.Plan | dict[str, Any]:
-        last = _last_line(text, "answered", "kept-waiting", "gate-added", "asked-again")
-        if last is not None and last["kind"] in ("answered", "kept-waiting"):
-            back = str(last.get("asks_again") or "")
-            if str(last.get("label") or "") == said and (not until or back == until):
-                return {"already": True}
         gates = ledgerboard.gate_items(ledgerboard.parse_gates(ledgerboard.entries(text)[0]["blocked_raw"], moved=True))
         mine = next((g for g in gates if g.startswith(("decision (", "step (")) and by.lower() in g.lower()), None)
         if mine is None:
             return {"gone": True}
+        planned = lb_ledger.plan_answer(led, tid, said, by, until=until or None)
+        kinds = ("answered", "kept-waiting", "gate-added", "asked-again")
+        new, last = planned.changes.get(path), _last_line(text, *kinds)
+        if new is not None and last is not None and ledgerboard.log_lines(new)[-1] == last:
+            return {"already": True}
         off = ledgerboard.ledger_not_answers(led.texts()[0])
         stands = ledgerboard.answer_standing(text, mine, off)
         if holder is not None and stands is not None and not ledgerboard._answers_nothing(stands["words"], off):
             name = str(holder.get("name") or holder.get("id") or "a session")
             raise Refused(f"{tid} is being acted on by {name}: press again once it lands, or tell {name}")
-        return lb_ledger.plan_answer(led, tid, said, by, until=until or None)
+        return planned
 
     return _press(root, tid, plan, "answer", ANSWER_BODY)
 
@@ -222,13 +224,16 @@ def design(
     def plan(led: lb_ledger.Ledger, path: str, text: str) -> lb_ledger.Plan | dict[str, Any]:
         fields = ledgerboard.entries(text)[0]["fields"]
         sent = _last_line(text, "sent-back")
-        said = " ".join(str(words or "").split())
-        if (
-            sent is not None
-            and ledgerboard.first_word(fields.get("kind")) == "design-first"
-            and str(sent.get("why") or "").startswith(said)
-        ):
-            return {"already": True}
+        if sent is not None and ledgerboard.first_word(fields.get("kind")) == "design-first":
+            # the line this press would write, as `design_entry` words it (a press landed before a crash)
+            why = [" ".join(str(words or "").split()), f"open pull request #{pr}" if pr is not None else ""]
+            this = (
+                datetime.now(UTC).date().isoformat(),
+                by or f"the person's session {session}",
+                "; ".join(x for x in why if x),
+            )
+            if (sent["date"], sent["by"], str(sent.get("why") or "")) == this:
+                return {"already": True}
         return lb_ledger.plan_design(led, tid, by=by or None, session=session or None, words=words or None, pr=pr)
 
     return _press(root, tid, plan, "design", DESIGN_BODY, session=session, check=check)

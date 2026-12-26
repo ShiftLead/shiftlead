@@ -378,7 +378,7 @@
   {%- elif how == 'ledger' %}
   {{ not_clear(e, how, 'btn sm answer') }}
   {%- if e.moved and e.later is none %}{{ not_yet(e, 'btn sm answer') }}{% endif %}
-  <button class="btn sm ghost" type="button" data-act="ledger_reply" data-id="person" data-said="{{ answer_said('ledger', e) }}" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-quote="{{ e.id }} {{ e.title }}" data-name="{{ e.name }}'s board"{{ help_attr('card-answers') }}>Answer…</button>
+  <button class="btn sm ghost" type="button" data-act="ledger_reply" data-id="person" data-said="{{ answer_said('ledger', e) }}" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-quote="{{ e.id }} {{ e.title }}" data-name="{{ ledger_where(e) }}"{{ help_attr('card-answers') }}>Answer…</button>
   {%- elif e['from'] not in ('person', 'system') %}
   {%- if how == 'mail' %}{{ not_clear(e, how, 'btn sm answer') }}{% endif %}
   <button class="btn sm ghost" type="button" data-act="reply" data-id="person" data-msg="{{ e.id }}" data-from="{{ e['from'] }}" data-name="{{ e.from_name or e['from'] }}" data-quote="{{ e.text }}" data-when-note="{{ e.reply_when or '' }}"{{ help_attr('card-answers') }}>Answer…</button>
@@ -2027,7 +2027,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 {% macro press_line(e, app, ans) -%}
 {#- a running press's rest of the line, after its words: the whole line again for a page that did not press it
     (`op_by`'s words, TD-3242), which `AO.drawOpBy` draws in its place -#}
-{%- set rest %}{% if app %}: {% if app.answer %}{{ 'you' if (app.actor or 'person') == 'person' else app.actor }} {{ 'answered' if app.act == 'decide' else 'wrote' }} &ldquo;{{ app.answer }}&rdquo; — {% endif %}landing on {{ e.name }}'s board{% endif %}{% endset %}
+{%- set rest %}{% if app %}: {% if app.answer %}{{ 'you' if (app.actor or 'person') == 'person' else app.actor }} {{ 'answered' if app.act == 'decide' else 'wrote' }} &ldquo;{{ app.answer }}&rdquo; — {% endif %}landing on {{ ledger_where(e) }}{% endif %}{% endset %}
 {%- set s -%}
 {%- if app %}{{ e.applying_words or 'answered — applying' }}{{ rest }}
 {%- elif ans.kind == 'handed' and not ans.until %}handed to {{ ans.name }}{% if ans.age %}, {{ ago(ans.at, ans.age) }}{% endif %} — {% if ans.outcome %}{{ ans.name }} could not do it: {{ ans.outcome.text or 'blocked' }}{% else %}its outcome ends this hold{% endif %}
@@ -2136,7 +2136,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="row gap wrap mfoot">
   {%- if app %}
   {#- a press landing (§4.4 *A press is drawn as it lands*, TD-1508): what was pressed, and where it lands -#}
-  <span class="st">{% if app.answer %}you {{ 'answered' if app.act == 'decide' else 'wrote' }} &ldquo;{{ app.answer }}&rdquo; — {% endif %}landing on {{ e.name }}'s board</span>
+  <span class="st">{% if app.answer %}you {{ 'answered' if app.act == 'decide' else 'wrote' }} &ldquo;{{ app.answer }}&rdquo; — {% endif %}landing on {{ ledger_where(e) }}</span>
   {%- elif ans and ans.kind == 'handed' %}
   {#- a step handed by Have a session do it (§4.5 screen 12 *Three verbs: Have a session do it*, TD-1660): the seat
       it went to, and what ends the hold -#}

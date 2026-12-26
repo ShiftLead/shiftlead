@@ -23,11 +23,11 @@
    the two say each thing one way. **Done…** on a row that is not *yours to do* (that row's own **Done** sends
    *done*), never on a design with open builds; **Back to design…** on a *pickable*, *live check* or id-blocked
    row; each a box for one line of words, then the ledger row's road (`ledger` with `road`): the home tells the
-   holders, then writes the decided line. `root` is the checkout the press names the repo by (a Queue row's repo is its name). #}
+   holders, then writes the decided line, or in a moved repo the entry (§4.4b). `root` is the checkout the press names the repo by (a Queue row's repo is its name). #}
 {% macro controls(r, root='', in_menu=False) %}{% if r and not r.archived and r.id %}{% set b = 'role="menuitem"' | safe if in_menu else 'class="btn sm ghost"' | safe %}
-  {%- set repo = root or r.repo %}{% set board = (r.repo or 'the repo') ~ "'s board" %}
-  {%- set done %}{% if r.needs != 'owner' and not r.builds_open and not r.covered_by %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-said="It is closed." data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-done') }}>Done…</button>{% endif %}{% endset %}
-  {%- set design %}{% if not r.covered_by and (r.page in ('pickable', 'live-check') or (r.page == 'blocked' and r.blocked_open)) %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="design" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ board }}"{{ help_attr('row-back-to-design') }}>Back to design…</button>{% endif %}{% endset %}
+  {%- set repo = root or r.repo %}{% set where = (r.repo or 'the repo') ~ ("'s ledger" if r.moved else "'s board") %}
+  {%- set done %}{% if r.needs != 'owner' and not r.builds_open and not r.covered_by %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="done" data-said="It is closed." data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ where }}"{{ help_attr('row-done') }}>Done…</button>{% endif %}{% endset %}
+  {%- set design %}{% if not r.covered_by and (r.page in ('pickable', 'live-check') or (r.page == 'blocked' and r.blocked_open)) %}<button {{ b }} type="button" data-act="ledger" data-id="person" data-road="design" data-repo="{{ repo }}" data-ref="{{ r.id }}" data-quote="{{ r.id }} {{ r.title }}" data-name="{{ where }}"{{ help_attr('row-back-to-design') }}>Back to design…</button>{% endif %}{% endset %}
   {#- inline the Inbox's order; in the ⋯ the design's (§4.5 screen 12 *Three verbs: ⋯*) #}
   {%- if in_menu %}{{ design }}{{ done }}{% else %}<span class="qctl">{{ done }}{{ design }}</span>{% endif %}
 {%- endif %}{% endmacro %}
@@ -60,7 +60,7 @@
   {#- the mark alone, its items filled from the page's `menu_template` on the first open (`AO.fillMenu`; §4.5 *Page
       loads*: *Each fixed text once a page*, TD-3299): `data-menu` the items in order, with what they act on #}
   {%- set keys = [] %}{% for n in names %}{% set _ = keys.append({'Back to design…': 'design', 'Done…': 'done', 'Open': 'open'}[n]) %}{% endfor %}
-  <details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="the team's controls: {{ names | join(', ') }}" data-menu="{{ keys | join(',') }}" data-repo="{{ r.repo }}" data-ref="{{ r.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ r.id }} {{ r.title }}"{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}></div></details>
+  <details class="more qdots"><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="the team's controls: {{ names | join(', ') }}" data-menu="{{ keys | join(',') }}" data-repo="{{ r.repo }}" data-ref="{{ r.id }}"{% if r.moved %} data-moved="1"{% endif %}{% if 'design' in keys or 'done' in keys %} data-quote="{{ r.id }} {{ r.title }}"{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}></div></details>
   {%- endif %}
 {%- endif %}{% endmacro %}
 
@@ -68,7 +68,7 @@
 
 {# the items a mark-alone ⋯ is filled from, sent once by each page that draws `menu` (the Queue, a card's page, the
    Repo page; §4.5 *Page loads*: *Each fixed text once a page*, TD-3299): drawn by the same macros on a placeholder
-   row, so no item's markup is written twice; `AO.fillMenu` sets each clone's repo, ref, quote, board and Open's link #}
+   row, so no item's markup is written twice; `AO.fillMenu` sets each clone's repo, ref, quote, where its words go and Open's link #}
 {% macro menu_template() %}<template id="qmenutpl">{{ controls({'id': 'TD-0', 'title': '', 'repo': '', 'page': 'pickable'}, in_menu=True) }}{{ open_item('', 'TD-0') }}</template>{% endmacro %}
 
 {#- a lift button's title, confirm and `data-builds` (§4.4 *Go now lifts the design and its builds*, TD-2027): on a
