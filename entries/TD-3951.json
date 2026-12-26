@@ -2,18 +2,19 @@
  "id": "TD-3951",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3951",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3951",
  "pr": 7066,
- "entered_at": "2026-12-26T09:27:53Z",
+ "entered_at": "2026-12-26T09:33:37Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "878d701fd340845311de07f633b619e6964198f8",
    "stage": "first-read",
    "outcome": "ship"
+  },
+  "second-read": {
+   "head": "878d701fd340845311de07f633b619e6964198f8",
+   "stage": "second-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:27:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3951, #7066 read at 878d701fd340845311de07f633b619e6964198f8. Changes wanted for one false figure; the rule itself holds against the code. Three findings, one blocking. 1. build-changing: the readings were 92, not 88. Counted from guardians-devenv's stage records at the state branch commit f7a93c4 (186 records), the 50 rounds were: 26 Build rounds of one reading and a pass; 20 Design rounds of three readings; 2 Design rounds sent back at the first read; 1 Design round sent back at the third; 1 Build round sent back at its review. That is 88 readings that passed and 4 that sent the entry back, 92 in all. So \"Sessions then read those commits 88 times\", \"Four of the 88 readings sent the entry back\" and \"one blocking fault in 88 readings\" in \u00a74.9c are false, and so are the same figure in docs/history/TD-3951.md (\"88 readings by sessions ... 4 of the 88\"), the synopsis (\"88 repeat readings ... sent work back 4 times\"), TD-4166's Why and the pull request's body. Say 92 readings, 88 of which passed, in each place. Every other figure I recounted is right: 50, all on deploy alone, 27 and 23, 26 passes, 46 merged, 9 minutes, 16 and 4 pushed, 3 at most on TD-056 and TD-082, and in this repo 53, 39 and one entry and one job. 2. minor: the synopsis rules out \"A setting to turn it off\", which the design never weighs: its Rejected list holds four other things. Add it to the design's Rejected with its reason, or take the bullet out; the page's fourth rejected choice the person would weigh, the home trying the merge again by itself, is not there. 3. minor: the primer is left behind. docs/briefs/techlead-context.md says a review stage reads every pull request that comes to it but an only-when one; add that an unchanged pull request after a refused merge goes back to the merge unread (designed, not built, TD-4166), as the page does for other designed rules. Checked and found right: the refused row carries the head the merge was to make, so a moved head fails condition 2 (stage_merge.run); a person's answer writes an answer row, so condition 1 sends it to the reviews; a passed only-when stage writes its own ship row and verdict, so merging names the last stage as the design says; the refusal is counted on that stage's refused and the fourth goes to the person (stage_end.goes); a move to merge spends no max-moves; a repeated end is answered merge. Worth keeping: the failed list is stored beside a sentence that already holds it, and the reason holds, since the sentence is for people. The first read's two minor findings stand for TD-4166 and are not yet noted on it.",
+   "by": "ao-shiftlead-second-read-td-3951",
+   "to": "design",
+   "head": "878d701fd340845311de07f633b619e6964198f8",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3951",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:28:09Z",
+    "ended": "2026-12-26T09:33:37Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1280590,
+      "cache_write": 93375,
+      "input": 30,
+      "output": 14655,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3366
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:33:37Z"
   }
  ],
  "intent": null,
