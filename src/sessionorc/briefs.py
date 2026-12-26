@@ -27,6 +27,7 @@ STANDARD = {
     "docs": "audit",
     "tests": "audit",
     "code": "audit",
+    "waste": "audit",
 }
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 KIND_LINE = re.compile(r"kind:\s*([a-z]+)")

@@ -271,11 +271,13 @@ def _audits(
                 )
         if "list" in a:
             bad += [f"{name}: {why} (rule 10)" for why in _list_problems(a)]
+        elif a.get("brief") == "waste":
+            bad.append(f"{name}: the `waste` brief needs `list:`: it brings the person one list (rule 10)")
         if "size" in a and (why := code_size.problem(a["size"])) is not None:
             bad.append(f"{name}: `size:` {why} (rule 10)")
         if not a.get("brief"):
             bad.append(
-                f"{name}: an audit needs a `brief:`: docs, tests, code, or a brief of the person's own (rule 10)"
+                f"{name}: an audit needs a `brief:`: docs, tests, code, waste, or a brief of the person's own (rule 10)"
             )
         elif why := _brief_problem(a["brief"], "audit", place, flow_dir, read):
             bad.append(f"{name}: {why} (rule 10)")
