@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-build-td-3623",
  "branch": "build-td-3623",
  "pr": 7079,
  "entered_at": "2026-12-26T14:56:21Z",
@@ -12,7 +12,7 @@
   "review:changes-wanted": 2
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -212,14 +212,14 @@
  "spent_before": {
   "ao-shiftlead-build-td-3623": {
    "claude-sonnet-5-6": {
-    "input": 146,
-    "output": 71904,
-    "cache_read": 17186625,
-    "cache_write": 311996,
-    "turns": 69,
+    "input": 206,
+    "output": 88562,
+    "cache_read": 20406436,
+    "cache_write": 444340,
+    "turns": 97,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 3.686
+     "\u2248$": 4.704
     }
    }
   },
