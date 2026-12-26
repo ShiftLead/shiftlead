@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3646",
+ "holder": null,
  "branch": "build-td-3646",
  "pr": 7017,
  "entered_at": "2026-12-26T01:53:22Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "ffd1cfb21e56db4bd9ad15312404cebd9d5ae1c5",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ffd1cfb21e56db4bd9ad15312404cebd9d5ae1c5",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:53:22Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ffd1cfb21. The protected files (src/sessionorc/briefs.py, docs/briefs/) and the rest do what TD-3646 and design \u00a74.9c say: the `waste` brief agrees with what a `list:` run is told and with what its end checks, the brief is refused without `list:`, and design-wise passes `ao flow check` with its Waste audit. At the head the 298 tests of nine modules pass, 29 more in the primer, briefs-named and audit-start modules pass, and lint is clean. Both screenshots match their lines. Six findings, all minor. The Review stage raised four, and all still stand at this head: 1. waste.md says the repo rules are \"below\", but they come above it in the prompt. 2. 4.9c-flows.md:1306 still says design-wise \"has a third, the Code audit\"; it has a fourth. 3. The `list: <n>` bullet of \u00a74.9c says no code reads the brief name; flow3.py `_audits` and flows.js `listFor` do. 4. docs/briefs/auditor.md gives the waste audit \"read the diff\", and that run has no diff. New: 5. The docstring at src/shiftlead/stage_audit_start.py:5 still lists the audit briefs as `docs`, `tests`, `code`, without `waste`. 6. The branch now conflicts with main in the Log of docs/ledger/TD-4102.md alone, since #7019 lifted that entry gate: take the copy on main and write the TD-3646 note again with `ledger.py note`.",
+   "by": "ao-shiftlead-protected-read-td-3646",
+   "to": "merge",
+   "head": "ffd1cfb21e56db4bd9ad15312404cebd9d5ae1c5",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3646",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T01:57:08Z",
+    "ended": "2026-12-26T02:00:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 312292,
+      "cache_write": 89902,
+      "input": 10,
+      "output": 3243,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8466
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:00:08Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-3646": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ffd1cfb21e56db4bd9ad15312404cebd9d5ae1c5",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
