@@ -1,8 +1,10 @@
-This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where a switched team's repo rules are named*): what this repo asks of a run of any of its flow's three audits, beyond the brief around it. Your run is the one your lane names, `audit:ao-grind/docs-audit`, `audit:ao-grind/tests-audit` or `audit:ao-grind/code-audit`: read the common part and your audit's part, and leave the others. The person is Paul.
+This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where a switched team's repo rules are named*): what this repo asks of a run of any of its flow's four audits, beyond the brief around it. Your run is the one your lane names, `audit:ao-grind/docs-audit`, `audit:ao-grind/tests-audit`, `audit:ao-grind/code-audit` or `audit:ao-grind/waste-audit`: read the common part and your audit's part, and leave the others. The person is Paul.
 
 ## Every run
 
-**The reading rule** is `AGENTS.md`'s: never read `docs/design/` or the ledger whole; read the diff, then only the sections and entries it names or touches.
+**The common part is the docs, tests and code audits'**, which count a range of pull requests and file an entry a finding or a cause. **The waste audit** takes from it only *The reading rule* and *How the filing pull request lands*, and there only the independent fact-check and its `cadence-review:` comment: it counts no range, files one entry, the list, as its brief says, and ends with its filing pull request open, which the home merges. Its own part is at the end.
+
+**The reading rule** is `AGENTS.md`'s: never read `docs/design/` or the ledger whole; read the diff, then only the sections and entries it names or touches. The waste audit has no diff: only the never-read-whole half holds for it.
 
 **Which pull requests your run counts.** The ones your run's own part above names: the first-parent commits after its `read_from` up to and including its base, narrowed by the audit's `touching:` pathspecs, as the command it gives you lists them (design §4.9c *The run reads from `read_from` to its base*). This repo squash-merges, so each commit is one pull request, its subject ending `(#n)`; a run offered again keeps its range.
 
@@ -66,3 +68,11 @@ pdm run vulture src --exclude '*/ledgerboard/*,*/agent_cadence.py' --ignore-deco
 ```
 
 **A name on that list is not unused where an entry point or a decorator reaches it** (an adapter's class is on it), nor where any road above does: check each before you file it.
+
+## If your run is the waste audit
+
+**Your area: how the whole project works**, as your brief says. It is read across three repos, from this one alone:
+
+- **This repo** at your run's base.
+- **agent-cadence and ledgerboard**, by their registered checkouts (`ao repo --all --json` gives each repo's `root`), read at origin's default branch (`git -C <path> fetch origin`, then `git -C <path> show origin/HEAD:<file>`, `git -C <path> log origin/HEAD`). Never write there, check out or branch: theirs name none, so what crosses the three is found by your run alone.
+- **Where a ruling is found**: the design history (`docs/history/` and the frozen `docs/design-history.md`, read by `scripts/history.py <section> --grep <id>` or `grep`) and `docs/decisions/`, beside the board's archive and the ledger's.

@@ -1483,3 +1483,62 @@ async def test_a_red_pr_row_snoozed_still_keeps_the_stuck_row_away(home):
     got = inbox_sections([], states=rows, attention_snoozed={"red_pr:fx:5|red_pr": "2099-01-01T00:00:00Z"})
     assert got["needs"] == [] and [e["row"] for e in got["snoozed"]] == ["red_pr"]
     assert await read(home) == {}, "the rule reads the order, never its row's snooze"
+
+
+def lifts_reading(home, **seven) -> dict:
+    """A repo with a lifts PR open past its hour, holding up TD-9 and TD-7, in that order in its body (design §4.4
+    *The sweep's lifts land together*)."""
+    row = pr(5, title="ledger: gate sweep — 2 gates lifted", branch="lifts/2026-11-10T0607Z")
+    row["lifts"] = [{"id": "TD-9", "gate": "until 2026-11-05"}, {"id": "TD-7", "gate": "event (x-merged)"}]
+    nine = {"id": "TD-9", "gates": {"until": ["2026-11-05"], "events": []}}
+    entry = {"id": "TD-7", "gates": {"until": [], "events": [{"name": "x-merged"}]}, **seven}
+    return prs(home, row, entries=[nine, entry])
+
+
+def lifts_cards(*first_to_last: str) -> dict:
+    """A queue reading whose cards are keyed in the order given."""
+    from sessionorc.queue import qid
+
+    ids = [qid("fx", t) for t in first_to_last]
+    return {"cards": [{"id": q, "key": str(k), "top": {"qid": q}, "rows": []} for k, q in enumerate(ids)]}
+
+
+@pytest.mark.parametrize("order", [("TD-7", "TD-9"), ("TD-9", "TD-7")], ids=["7-first", "9-first"])
+async def test_a_serviced_repos_lifts_stuck_row_is_on_the_first_held_card_and_never_the_inboxs(home, order):
+    """§6 rule 13: a team services the repo, so no Queue item is drawn, and the row is homed by what it holds up."""
+    from sessionorc import queue as queue_mod
+    from shiftlead.ui.inbox import inbox_sections, red_pr_rows, stuck_rows
+
+    w = member("w", "working")
+    put(home, w)
+    home._queue = lifts_cards(*order)
+    reading = lifts_reading(home)
+    assert red_pr_rows({ROOT: reading}, [w.to_dict()], now=NOW, cut_over=True) == []
+    got = await read(home)
+    first, other = (queue_mod.qid("fx", t) for t in order)
+    assert got["pr:fx#5"]["lifts_held"] == [first, other]
+    index = queue_mod.card_index(home._queue)
+    sections = inbox_sections([], now=NOW, states=stuck_rows(got, now=NOW), cards=index)
+    [row] = [r for r in sections["needs"] if r.get("row") == "stuck"]
+    assert (row["home"], row["on_card"]) == ("queue", first)
+
+
+async def test_a_lifts_stuck_row_with_no_card_stays_in_the_inbox(home):
+    from shiftlead.ui.inbox import inbox_sections, stuck_rows
+
+    put(home, member("w", "working"))
+    home._queue = None
+    lifts_reading(home)
+    got = await read(home)
+    sections = inbox_sections([], now=NOW, states=stuck_rows(got, now=NOW), cards={})
+    assert [r["home"] for r in sections["needs"] if r.get("row") == "stuck"] == ["inbox"]
+
+
+@pytest.mark.parametrize("by", ["gate", "question"])
+async def test_a_lifts_pr_is_left_to_the_person_by_its_first_held_entry(home, by):
+    put(home, member("w", "working"))
+    home._queue = lifts_cards("TD-7", "TD-9")
+    lifts_reading(home, **({"blocked_by": ["decision (paul)"]} if by == "gate" else {}))
+    if by == "question":
+        home.person_inbox.append(person_ask("m-l", about="TD-7", repo="fx"))
+    assert "pr:fx#5" not in await read(home)

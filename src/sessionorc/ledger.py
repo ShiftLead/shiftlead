@@ -357,6 +357,13 @@ def _not_clear(need: Mapping[str, Any]) -> bool:
     return need.get("state") == "answered" and words.strip().rstrip(".").lower() == lb.NOT_CLEAR
 
 
+def is_early(entry: Mapping[str, Any]) -> bool:
+    """Whether a moved entry's question or step is the person's and not yet pressing: its record reads `early`, a
+    blocker in flight (§4.4b). Such an item is drawn whole and counted nowhere (`queue.asked`)."""
+    n = _mine(entry)
+    return n is not None and n.get("state") == "early"
+
+
 def put_off(entry: Mapping[str, Any]) -> str:
     """The line of a moved entry's item that is drawn with its controls and counted nowhere (§4.4b): a `waiting`
     question or step, *you said not yet, asks again <date>*, or one the person answered **Not clear**, *being

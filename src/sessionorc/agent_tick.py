@@ -46,6 +46,7 @@ from sessionorc import (
     mail,
     naming,
     paths,
+    prefs_groom,
     reports,
     roomwait,
     teamstore,
@@ -243,6 +244,9 @@ def filled_for(cause: dict[str, Any] | None) -> str | None:
         what = ", ".join(str(i) for i in cause.get("filing") or []) or None
         if cause.get("ready"):
             what = "ready " + ", ".join(str(i) for i in cause["ready"])
+    elif cause["by"] == "groom":
+        # the director's groom pass (§4.9b *Grown and groomed*, TD-663): `first` is the seed's
+        what = "the first pass: seed it" if (cause.get("due") or cause.get("groom")) == "first" else None
     else:
         what = cause.get("member")
     return f"{FILLED_FOR}{cause['by']}" + (f" — {what}" if what else "")
@@ -1054,17 +1058,33 @@ class TickMixin:
         and what of it the person already has — the entries and pull requests open questions, gates and board items
         name, and those an Inbox row of the person's names (§6 rule 13 *Left to the person*)."""
         at = str(reading.get("root") or root)
-        names = {Path(root).name, str(reading.get("name") or Path(root).name)}
+        name = str(reading.get("name") or Path(root).name)
+        names = {Path(root).name, name}
         entries, numbers = stuck_mod.with_the_person(reading, names)
         return {
             "peers": {a: r for a, r in graph.items() if r.repo == root},
             "names": stuck_mod.pr_entries(reading.get("prs")),
+            "lifts": self._lifts_entries(name, reading),
             "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
             "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
             "prs": numbers
             | {o["pr"] for o in workorders.red_row_orders(reading, at, graph.values())}
             | stuck_mod.ci_listed(self._host_rec.get("ci_spells"), root),
         }
+
+    def _lifts_entries(self, name: str, reading: dict[str, Any]) -> dict[int, list[str]]:
+        """What each open lifts PR of a repo holds up, `<repo>#TD-n`, the one its item is drawn on first (§6 rule 13
+        *its entry*): first by its card's key, else, with none on a card, the body's order."""
+        out: dict[int, list[str]] = {}
+        index: dict[str, tuple[str, ...]] | None = None
+        for row in (reading.get("prs") or {}).get("open") or ():
+            if not (isinstance(row, dict) and row.get("lifts") and isinstance(row.get("number"), int)):
+                continue
+            if held := [queue_mod.qid(name, i) for i in workorders.lifts_held_up(reading, row["lifts"])]:
+                index = queue_mod.card_index(self._queue) if index is None else index
+                first = queue_mod.first_by_key(held, index) or held[0]
+                out[row["number"]] = [first, *(q for q in held if q != first)]
+        return out
 
     def _stuck_pr(
         self,
@@ -1083,7 +1103,9 @@ class TickMixin:
         `asked` set in its `stuck_open` entry, whose `at` the first tick of none moves."""
         n, carried = int(row["number"]), bool(wait.get("by"))
         why = str(wait.get("why") or "")
-        entry = stuck_mod.own_entry(wait.get("entry")) or facts["names"].get(n, "")
+        lifts = [] if wait.get("entry") else facts["lifts"].get(n, [])  # a lifts PR names no entry itself
+        first = lifts[0].rpartition("#")[2] if lifts else ""
+        entry = stuck_mod.own_entry(wait.get("entry") or first) or facts["names"].get(n, "")
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (
@@ -1138,6 +1160,8 @@ class TickMixin:
         if got is None:
             return opened, None, (False, None)
         got |= {"repo": repo, "pr": n}
+        if lifts:
+            got["lifts_held"] = lifts
         if carried and wait.get("entry"):
             got |= {"entry": str(wait["entry"]), "stage": str(wait.get("stage") or "")}
         if queued:
@@ -3001,7 +3025,8 @@ class TickMixin:
         """The event runner (design §4.4 *An entry says what it waits for*, TD-1376), detached: once a UTC day,
         each registered root the home can sweep (`gatesweep.eligible`: pinned, a split ledger, a tree that
         holds the scripts) is swept in a thread, one root at a time, every registered root's board read beside
-        its own (`gatesweep.sweep`). Its lifts and board items arrive as PRs the home opens and never merges;
+        its own (`gatesweep.sweep`). Its board items arrive as PRs the home opens and never merges, its lifts as one the
+        lifts pass lands (`agent_lifts`, §4.4 *The home lands it*);
         the reading is logged, never stored. A root is marked swept for the day whatever its run said, so a
         failing one is tried again tomorrow, not every tick; why a root is not swept is logged once while it
         lasts (`_sweep_quiet`)."""
@@ -3009,22 +3034,27 @@ class TickMixin:
         try:
             roots = list(self._repos)
             for root in roots:
-                if not gatesweep_mod.due(self._swept_on.get(root), today):
-                    continue
+                if not gatesweep_mod.due(self._swept_on.get(root), today) or root in self._sweeping:
+                    continue  # one a lifts rewrite is sweeping is due again on the next tick
                 self._swept_on[root] = today
                 self._sweeping.add(root)
                 try:
                     await self._sweep_root(root, roots, today, by)
                 finally:
-                    self._sweeping.discard(root)
-                    if root in self._resweep:  # its live ref moved while it ran: due again on the next tick
-                        self._resweep.discard(root)
-                        self._swept_on.pop(root, None)
+                    self._sweep_done(root)
         except Exception:  # noqa: BLE001 — a detached task: log it, and tomorrow's pass tries again
             log.exception("the gate sweep pass failed")
 
-    async def _sweep_root(self, root: str, roots: list[str], today: date, by: str) -> None:
-        """One root's run of the event runner (`_sweep_pass`)."""
+    def _sweep_done(self, root: str) -> None:
+        """A sweep of `root` is over; one whose live ref moved while it ran is due again on the next tick."""
+        self._sweeping.discard(root)
+        if root in self._resweep:
+            self._resweep.discard(root)
+            self._swept_on.pop(root, None)
+
+    async def _sweep_root(self, root: str, roots: list[str], today: date, by: str, *, again: bool = False) -> None:
+        """One root's run of the event runner (`_sweep_pass`), or the one that writes a closed lifts PR again
+        (`again`, §4.4 *What stops it*)."""
         ok, why = await asyncio.to_thread(gatesweep_mod.eligible, root)
         if not ok:
             if (root, str(why)) not in self._sweep_quiet:
@@ -3038,6 +3068,8 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — one root's bad origin is that root's host-log `error`, not the pass's
             log.warning("the host-log arguments for %s could not be read", root, exc_info=True)
             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
+        followed = self._lift_closed(root)
+        lifts = await self._lift_sweep_args(root, again)
         got, why = await asyncio.to_thread(
             lambda r=root, o=others, h=host: gatesweep_mod.sweep(
                 r,
@@ -3046,8 +3078,10 @@ class TickMixin:
                 today_local=date.today(),  # noqa: DTZ011 — a board's date is the person's
                 by=by,
                 host=h,
+                **lifts,
             )
         )
+        await self._lift_pass_ended(root, followed if got is not None else set())
         if got is None:
             log.warning("%s: the gate sweep gave no reading — %s", root, why)
             return
@@ -5414,7 +5448,7 @@ class TickMixin:
             and r.id not in self.unfillable
         )
 
-    def _prompt_causes(self, s: Session, records: list[Session]) -> list[dict[str, Any]]:
+    def _prompt_causes(self, s: Session, records: list[Session], now: datetime | None = None) -> list[dict[str, Any]]:
         """What the director seat is filled for (§6 rule 3, §4.9b *The director seat*, TD-642), in this order:
         `asks` — each question passed up to it, by id; then `prompt` — each unattended supervised record of
         the org, neither superseded nor suspended, never itself, with a permission no rule of the person's
@@ -5422,7 +5456,8 @@ class TickMixin:
         permission on its stack, keyed by member and the prompt's own id (`prompt`: its `tool_use_id`, else
         its text). An interactive record's
         prompt is the person's alone, as is one only its terminal answers; an unsupervised unattended record's
-        fills nothing, though `permit` may answer it (TD-2528)."""
+        fills nothing, though `permit` may answer it (TD-2528). Then, the director's alone at the home, `groom`
+        (`prefs_groom.groom_cause`, §4.9b *Grown and groomed*, TD-663)."""
         causes: list[dict[str, Any]] = [{"by": "asks", "ask": i} for i in s.asks_ids(home=self.host)]
         # a repo's prompts seat reads the unattended sessions of its repo alone (§4.9d, TD-2065), by checkout name
         mine = (Path(str(s.repo)).name if s.repo else "") if s.builtin == "prompts" else None
@@ -5453,6 +5488,14 @@ class TickMixin:
             watch = self._watch_cause(s, records, datetime.now(UTC))
             if watch is not None:
                 causes.append(watch)
+        if s.builtin is None and self.mode == "home":
+            # the director's groom pass, last: a question or a prompt waits on it, a pass on nobody (§6 rule 3 `groom`,
+            # TD-663) — keyed by when it came due, so it is filled once per due and never while its proposal stands
+            groom = prefs_groom.groom_cause(
+                settings_mod.director(settings_mod.load())["groom"], now or datetime.now(UTC)
+            )
+            if groom is not None:
+                causes.append(groom)
         return causes
 
     def _ready_cause(self, s: Session, records: list[Session], now: datetime) -> dict[str, Any] | None:
@@ -5664,7 +5707,7 @@ class TickMixin:
         seat = s.seat or {}
         trigger = seat.get("trigger")
         if trigger in ("team", "prompt"):
-            causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records)
+            causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records, now)
 
             def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
                 if "ready" in a or "ready" in b:
@@ -5676,7 +5719,7 @@ class TickMixin:
                         and a.get("by") == b.get("by")
                         and set(b.get("ready") or ()) <= set(a.get("ready") or ())
                     )
-                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since"))
+                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since", "groom"))
 
             kept = [e for e in s.seat_filled if isinstance(e, dict) and any(same(e, c) for c in causes)]
             if kept != s.seat_filled:
@@ -6024,6 +6067,11 @@ class TickMixin:
         # waited (the seat running, held, paused) would leave the next interval due with nothing changed since this
         # fill (§4.9b *Woken by the home*, review of #5164)
         seen_now = self._watch_digest(s) if cause and cause.get("by") == "watch" and "seen" in cause else None
+        # the person's file as this fill reads it, for Accept: taken before the launch, so an edit saved while the
+        # session starts is refused at Accept rather than written over (§4.9b, review of #5163)
+        prefs_base = None
+        if cause and cause.get("by") == "groom":
+            prefs_base = prefs_groom.digest(((s.seat or {}).get("prefs") or {}).get("own"))
         await self._replay(
             s, "fill", mark={"for": "seat_due"} if said else None, closing=said, keep_mail=True, **on_login
         )
@@ -6036,6 +6084,9 @@ class TickMixin:
                 was = (s.watch_seen or {}).get("digest") if isinstance(s.watch_seen, dict) else None
                 new.watch_seen = {"at": now_iso(), "digest": seen_now, "was": was}
             self._save(new)
+            if cause.get("by") == "groom":
+                # kept at the home, so a fill that proposed nothing comes again (§6 rule 3 `groom`, review of #5163)
+                prefs_groom.filled(cause, prefs_base)
 
     async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
         """The director's second closing line (§4.9b *Its first read*, *A level the person sets*, TD-662): the level in
@@ -6369,6 +6420,9 @@ class TickMixin:
                 # and the sync pass's outcomes are the pass's (§6 *Sync*, TD-685)
                 if (so := (self._repos.get(r) or {}).get("sync")) is not None:
                     v.setdefault("sync", so)
+                # and the lifts PRs' entries are the sweep's and the lifts pass's (§4.4, TD-3632)
+                if (lf := (self._repos.get(r) or {}).get("lifts")) is not None:
+                    v.setdefault("lifts", lf)
                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:
@@ -6613,6 +6667,7 @@ class TickMixin:
                 prs = sync_mod.mark(
                     prs, r.get("sync") or {}, self._sync_covers(root, sync_on.get(Path(root).name, True), at)
                 )
+                prs = workorders.mark_lifts(prs, r.get("lifts") or {})  # why a lifts PR is still open (TD-3632)
                 old = r.get("pr_orders") or {}
                 mine = [x for x in records if x.repo == root]
                 key, pr_reads = keys.get(root) or [], fresh.get(root) or {}
@@ -6631,7 +6686,7 @@ class TickMixin:
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
                     }
-                    person = [o for o in got if o.get("lift") or o.get("sweep")]
+                    person = [o for o in got if o.get("lift") or o.get("lifts") or o.get("sweep")]
                     told = {n: v for n, v in told_was.items() if n not in gates}
                     told |= {n: v for n, v in got_told.items() if n in gates}
                     notes = [(sid, p) for sid, p in got_notes if str(p["number"]) in gates]

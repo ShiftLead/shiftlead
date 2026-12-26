@@ -1944,7 +1944,8 @@ def red_prs(
     for p in ((r.get("prs") or {}).get("open")) or []:
         if not isinstance(p, dict) or not isinstance(p.get("number"), int):
             continue
-        if p["number"] in gate and (word := "lift" if p.get("lift") else "sweep" if p.get("sweep") else ""):
+        word = "lift" if p.get("lift") else "lifts" if p.get("lifts") else "sweep" if p.get("sweep") else ""
+        if p["number"] in gate and word:
             since = str(p.get(f"{word}_since") or "")
             held = [str(x) for x in holders.get(str(p["number"])) or []]
             if p["number"] in person:
@@ -1960,7 +1961,11 @@ def red_prs(
                     "word": word,
                     "failing": [],
                     # a record PR's words are its own, picked by the mark's value (§4.4, TD-2225)
-                    "what": workorders_mod.lift_context(p) if word == "lift" else workorders_mod.sweep_words(p)[1],
+                    "what": workorders_mod.lift_context(p)
+                    if word == "lift"
+                    else workorders_mod.lifts_context(workorders_mod.mark_lifts([p], r.get("lifts") or {})[0])
+                    if word == "lifts"
+                    else workorders_mod.sweep_words(p)[1],
                     "live": bool(word == "lift" and (reports_mod.lift_of(p.get("branch")) or ("", "", False))[2]),
                     f"{word}_since": since,
                     "since": since,

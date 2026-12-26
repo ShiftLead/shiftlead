@@ -47,6 +47,15 @@
     if (a.list !== undefined) parts.push(`one list, at most ${esc(a.list)}`);
     return parts;
   };
+  // the `waste` brief brings one list, on a clock of days, and another standard brief drops it; rule 10 refuses the
+  // keys taken off here beside `list:` (§4.5a *Flows page: Audits*, TD-3646)
+  const listFor = (a, brief) => {
+    if (brief === "waste") {
+      a.list = 5;
+      if (String(a.every).endsWith(" merged-pull-requests")) a.every = "60 days";
+      ["touching", "batch", "fixes", "coverage"].forEach((k) => delete a[k]);
+    } else if (((data.briefs || {}).audit || []).some((b) => b.name === brief && b.source === "standard")) delete a.list;
+  };
   const keysLineOf = (a) => { const parts = keyParts(a); return parts.length ? `<div class="flsub flkeys">${parts.join(" · ")}</div>` : ""; };
   // what each registered repo's `.shiftlead.yml` sets of a built-in (§4.5a *Flows page: Audits*, TD-3178; §4.9c
   // *A repo sets a built-in flow's audits without copying it*): a read-only line per repo under the audit, in the words
@@ -618,6 +627,7 @@
       case "bpick": {
         const kind = d.at[0] === "s" ? at.does : "audit";
         if (kind !== "audit" && el.value === kind) delete at.brief; else at.brief = el.value;
+        if (kind === "audit") listFor(at, el.value);
         return touched();
       }
       case "also": if (el.value) at.also = el.value; else delete at.also; return touched();

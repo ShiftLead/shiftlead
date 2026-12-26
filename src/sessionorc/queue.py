@@ -99,6 +99,9 @@ PR_KEY = "pr:"
 # a stopped holder's card in `card_index`, keyed `holder:<record id>` to the `(card id, row qid)` of the claim its state
 # row draws on (`holder_claim`, TD-1468)
 HOLDER = "holder:"
+# an open card's place by its key in `card_index`, keyed `rank:<card id>` to `("<6 digits>", "")`, whatever group it
+# is drawn in: what a lifts PR's item is put by (§4.4 *The sweep's lifts land together*, TD-3509)
+RANK = "rank:"
 
 
 # an entry's design PR in `card_index`, keyed `design:<repo>#TD-n` to `("<n>", <the repo's root>)` — no card's —
@@ -181,6 +184,10 @@ def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
     out: dict[str, tuple[str, str]] = {}
     bare: dict[str, set[str]] = {}
     origins = (reading or {}).get("origins") or {}
+    open_cards = [c for c in (reading or {}).get("cards") or [] if isinstance(c, Mapping) and c.get("top")]
+    ranked = sorted(open_cards, key=lambda c: (lb.key_order(str(c.get("key") or "")), str(c.get("id") or "")))
+    for i, c in enumerate(ranked):
+        out[RANK + str(c["id"])] = (f"{i:06d}", "")
     for c in (reading or {}).get("cards") or []:
         if not isinstance(c, Mapping) or not c.get("top"):
             continue
@@ -256,6 +263,13 @@ def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
             if SYNOPSIS_KEY + q in out:
                 out[SYNOPSIS_KEY + tid] = out[SYNOPSIS_KEY + q]
     return out
+
+
+def first_by_key(held: Iterable[str], index: Mapping[str, tuple[str, ...]]) -> str:
+    """The `<repo>#TD-n` among `held` whose open card in `card_index` is first by its key, "" where none is on a card:
+    the entry a lifts PR's item and stuck row go by (§4.4 *The sweep's lifts land together*)."""
+    placed = [q for q in held if q in index]
+    return min(placed, key=lambda q: index.get(RANK + index[q][0], ("~", ""))[0]) if placed else ""
 
 
 def pr_refs(name: str, prs: Mapping[str, Any] | None) -> dict[str, str]:
@@ -1562,11 +1576,12 @@ def design_done(e: Mapping[str, Any]) -> bool:
     """§4.8 *A finished design lets go of its derived claim* (TD-1567): an open `design-first` entry that some entry,
     open or archived, names in `Part of:` (`parts_open`, `parts_archived` — an archived part keeps it done after its
     last build archives while the entry waits on something else, §4.9c) and whose `Blocked by:` carries no
-    `decision (paul)` — the gate alone, never an `Owner:`."""
+    `decision (paul)` and no `step (paul)` — the gate alone, never an `Owner:`."""
     return (
         str(e.get("kind") or "") == "design-first"
         and bool(e.get("parts_open") or e.get("parts_archived"))
         and not ledger_mod.decided_by(dict(e), PERSON)
+        and not any(str(b).lower() == f"step ({PERSON})" for b in e.get("blocked_by") or ())
     )
 
 
@@ -2146,6 +2161,7 @@ def reading(
                 "id": e["id"],
                 "title": e.get("title") or "",
                 "priority": e.get("priority") or "",
+                "design_first": str(e.get("kind") or "") == "design-first",  # a quiet word on its card (§4.9f)
                 "state": st,
                 "needs": needs,
                 "pr": (prs.get(q) or {}).get("number"),
@@ -2410,6 +2426,20 @@ def counted_work(
     for q, ids in work.items():
         work[q] = sorted(ids, key=lambda w: _key_sort(str(entries[w].get("key") or ""), w))
     merged = with_held(work, held, entries, xref)
+    # a moved repo's question or step is early by its record (§4.4b), never by counted work: its waits are the open
+    # blockers in flight, its own or, where it has none, its parent's, and its own date or event. `wide` and `gates`
+    # alone take them: `work` is what the fact and `open_work` read
+    for q, e in entries.items():
+        if not ledger_mod.is_early(e):
+            continue
+        up = parent_qid(e)
+        near = blockers[q] - {w for w in blockers[q] if parent_qid(entries[w]) == q or w == up}
+        if not near and up in entries:
+            near = blockers[up] - {q}
+        if near:
+            merged[q] = sorted(near, key=lambda w: _key_sort(str(entries[w].get("key") or ""), w))
+        if own := gate_waits(e, today):
+            gates[q] = own
 
     def within(p: str | None, q: str) -> bool:  # `p` is `q` or one of its held builds, however deep
         seen: set[str] = set()
@@ -2458,9 +2488,11 @@ def has_fact(q: str, counted: Counted, entries: Mapping[str, Mapping[str, Any]])
     """**The fact** (§4.4 *The card's status*, TD-1926, TD-2172): the member has an open part among its counted work,
     or is a gated `Owner: paul` entry with counted work of either kind. What the *waiting, then yours* word, the
     withheld answers, Lift and the home's stale refusal read, never `open_work` alone."""
+    e = entries.get(q) or {}
+    if e.get("moved"):  # a moved repo has no fact: its record says whether it is early (§4.4b)
+        return False
     if counted.parts.get(q):  # `counted` holds gated members alone, so the gate needs no test of its own
         return True
-    e = entries.get(q) or {}
     return bool(counted.wide.get(q)) and ledger_mod.is_person_owner(e.get("owner"))
 
 
@@ -2512,14 +2544,17 @@ def asked(
     designs = set(held.values())
     fact: dict[str, list[str]] = {}
     early: dict[str, str] = {}
-    for q in {*counted.wide, *counted.gates}:
+    for q in {*counted.wide, *counted.gates, *(q for q, e in entries.items() if ledger_mod.is_early(e))}:
         if has_fact(q, counted, entries):
             fact[q] = list(counted.wide.get(q) or ())
             continue
         e = entries.get(q) or {}
-        if q in held or q in designs or ledger_mod.is_person_owner(e.get("owner")):
+        # a design with a question is asked as any, its answer keeping work moving. A moved repo's step or
+        # `Owner: paul` entry is early as any: its record is all that is read (§4.4b)
+        if q in designs or (not e.get("moved") and (q in held or ledger_mod.is_person_owner(e.get("owner")))):
             continue
-        if line := early_line(q, counted, entries):
+        # an early record whose blocker the reading cannot name is early still
+        if line := early_line(q, counted, entries) or ("once its blocker closes" if ledger_mod.is_early(e) else ""):
             early[q] = line
     return Asked(fact, early)
 
@@ -2873,7 +2908,7 @@ def _own(e: Mapping[str, Any]) -> bool:
     member blocked by open ids does (TD-1926, TD-2172), read from the stamped `counted_work` and `early`, never from
     `parts_open`."""
     if e.get("moved"):
-        return ledger_mod.person_need(e) is not None
+        return ledger_mod.person_need(e) is not None and not e.get("early")
     return ledger_mod.decided_by(dict(e), PERSON) and not e.get("counted_work") and not e.get("early")
 
 

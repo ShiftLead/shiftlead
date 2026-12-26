@@ -57,7 +57,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   is §4.9c's *Lost* or *Silent*, offered again once by the home — at a second loss an entry or a job
   goes to the person, and an audit waits for its next clock and the person is told — never restarted
   as a crash.
-- **Adding entries** (§4.9f; designed, not built, TD-3500): one form on every page takes the person's words for any repo or
+- **Adding entries** (§4.9f, TD-3500; `ao entry add`, the sorter and the Queue's review are built, the rest designed,
+  not built): one form on every page takes the person's words for any repo or
   none; a sixth built-in seat, the **sorter**, filled by the tick like the three above and started with no tools, splits
   them and proposes a place for each; the person approves each on the Queue before it reaches a techlead. A techlead may
   then be handed words for several entries at once, and sends back a part that is another project's (`ao entry back`).
@@ -99,6 +100,9 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   session wrote** — text a session wrote is only ever text; a control comes from a structured
   field. The ledger records the person's constraint in these words: *nothing on a page is a
   control that parses what an agent printed* (TD-071).
+- **A design waits for the person's Go** (§4.9h; *designed, not built*, TD-3779): a step in a flow, on by default in
+  `design-wise`, that a team turns off or narrows to far-reaching designs on its team page. On *Go* a
+  short session brings the pull request up to date and the home merges it.
 - **What follows the person to another machine** (§4.9g; *designed, not built*, TD-3503): a shared copy of their setup in
   their own cadence layer, `shiftlead/setup/`, compared item by item with what the home reads. Saved prompts and page
   settings are to be taken by themselves; permission rules, flows, roles, briefs, seat models and reserves wait for the
@@ -201,8 +205,8 @@ review stage reads every PR that comes to it, held or not, except one with `only
 which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*); in a
 flow with no review stage, the builder's own independent review is the only read. Besides the home's own pull
 request for a press of the person's, two kinds are to merge with no read at all, on their precheck and the merge check:
-the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509; designed,
-not built, TD-3632), and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
+the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509),
+and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
 whoever opened it (design §4.4b *Giving the number*, TD-3829; designed, not built, TD-3600); the home merges the one it
 has just written with no precheck, as it does a press, and, in a repo that sets `precheck`, prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the

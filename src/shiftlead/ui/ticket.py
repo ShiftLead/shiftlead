@@ -328,6 +328,7 @@ def view(c: Mapping[str, Any], page: bool = False) -> dict[str, Any]:
         "leads": lead is not top,
         "priority": PRIORITIES.get(priority, "No priority"),
         "pcls": priority or "none",
+        "design_first": bool(lead.get("design_first")),
         "under": under_way(c, b["read"]),
         "why": (held_up(c) or rest_waits(c)) if page else rest_waits(c),
         "rows": page_rows(c) if page else {"open": [], "done": []},

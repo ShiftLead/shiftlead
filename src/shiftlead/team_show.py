@@ -10,19 +10,22 @@ from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping
 from contextlib import nullcontext
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from sessionorc import builtinstore, cadence, gitinfo, logins, teamstore
+from sessionorc import builtinstore, cadence, gitinfo, ledger, logins, teamstore
 from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE
 from sessionorc.instants import instant
+from sessionorc.models import Session
 from shiftlead import cure, flow3, flow_save, flowdefs, repoconfig, stage_audit, stage_audit_pass
 from shiftlead import org as orgmod
 from shiftlead.stage_acts import switch_case
-from shiftlead.stage_fetch import repo_flows_at
+from shiftlead.stage_fetch import SessionsRead, repo_flows_at, sessions_read
+from shiftlead.stage_pass import addressed
 from shiftlead.stage_read import flow_on
 from shiftlead.stagerecord import StageStore, StateError
 
@@ -586,26 +589,75 @@ def drop_copy(team: str, repo: str, roots: Iterable[str | Path]) -> None:
     StageStore(root).drop_flow(team)
 
 
+def _listed_round(
+    team: str,
+    key: str,
+    every: stage_audit.Clock,
+    own: Mapping[str, Any] | None,
+    records: Mapping[tuple[str, str], Mapping[str, Any]],
+    root: Path,
+    f: stage_audit_pass.AuditFacts,
+) -> str:
+    """A `list:` audit's next round, from the records its key has under the repo's teams and what holds its start
+    (§4.9c *When it starts*, `stage_audit.next_listed`): the repo is read only where it can decide the words. It writes
+    nothing; a list closed unmerged is the pass's to drop."""
+    if own and own.get("holder") and not every.off:
+        return "running now"
+    ref = f"origin/{gitinfo.default_branch(root)}"
+    newest = stage_audit_pass.repo_newest({t: r for (t, k), r in records.items() if k == key}, team, f)
+    if newest is None:
+        born = None if every.off else stage_audit_pass.born(root, ref)()
+        return stage_audit.next_listed(every, stage_audit.AuditReading(born=born), team, team, f.now)
+    owner, run = newest
+    s = stage_audit.AuditReading(repo_run=run, list_open=False)
+    if stage_audit.next_listed(every, s, team, owner, f.now) == "due now" and (ends := run.get("ends")):
+        end = ends[-1] if isinstance(ends, list) else None
+        got = None  # a hand-edited end that is no object: unread, so the list counts as open
+        if isinstance(end, Mapping):
+            pr_state = stage_audit_pass.pr_state(root)
+            entry_open = stage_audit_pass.entry_open(root, ref, ledger.ledger_path(root))
+            got = stage_audit_pass.list_open(end, pr_state, entry_open)
+        s = replace(s, list_open=False if got == "unfiled" else got)
+    return stage_audit.next_listed(every, s, team, owner, f.now)
+
+
 def audit_rounds(
-    team: str, flow_doc: Any, store: StageStore | None, root: Path | None, now: datetime | None = None
+    team: str,
+    flow_doc: Any,
+    store: StageStore | None,
+    root: Path | None,
+    now: datetime | None = None,
+    *,
+    sessions: SessionsRead | None = None,
+    started: Collection[str] = (),
 ) -> dict[str, str]:
     """When each of the flow's audits next comes round (`stage_audit.next_round`), by key, from its run record on the
     state branch and, on a `merged-pull-requests` clock, the merges since its base on the default branch that its
-    `touching:` counts (TD-3037). An audit
+    `touching:` counts (TD-3037). A `list:` audit's clock is the repo's, and `sessions` and the `started` teams say
+    whether another team's run still holds it (TD-4101). An audit
     whose record cannot be read is left out, so the page draws it with no next clock."""
     if store is None or root is None or not isinstance(flow_doc, Mapping):
         return {}
     now = now or datetime.now(UTC)
+    read = sessions or SessionsRead({}, frozenset(), frozenset())  # not read: another team's holder stands
+    facts = stage_audit_pass.AuditFacts(now=now, sessions=read.sessions, read_nodes=read.read_nodes, started=started)
+    records: dict[tuple[str, str], dict[str, Any]] | None = None
     count = None
     out: dict[str, str] = {}
     for a in _maps(flow_doc.get("audits")):
         key, every = flow3.key_of(a.get("name")), stage_audit.clock(a.get("every"))
+        listed = every is not None and flow3.list_of(a) is not None
         try:
             run = store.audit(team, key)
+            if listed and records is None:
+                records = store.audits()
         except UNREADABLE:
             continue
         if run is not None and not isinstance(run, Mapping):
             continue  # a hand-edited record that is no object: unread, never the page's failure
+        if listed:
+            out[key] = _listed_round(team, key, every, run, records, root, facts)
+            continue
         merged = None
         if every is not None and every.unit == "merged-pull-requests" and run and run.get("base"):
             if count is None:
@@ -630,11 +682,15 @@ def call(
     unserved: Iterable[str] = (),
     own: teamstore.HostLogins | None = None,
     elsewhere: Collection[str] = (),
+    marks: Mapping[str, Any] | None = None,
+    graph: Mapping[str, Session] | None = None,
+    snapshotted: Collection[str] = (),
 ) -> dict[str, Any]:
     """The `team_show` RPC's body, in a thread of the host agent. `node_mark` is the home's *cannot run* mark of a
     team on a node (§4.9d *A team on a node*), as the host record keeps it, `set_marks` its marks of the built-in sets,
     `node` the node's logins as it last reported them, `own` the home's read for a team here, and `elsewhere` the logins
-    hosts other than the team's hold. A state branch that cannot be read costs
+    hosts other than the team's hold, `graph` and `snapshotted` the home's sessions and the nodes whose snapshot has
+    arrived, which say whether another team's `list:` run still holds. A state branch that cannot be read costs
     the entries and the team's own copy of its flow, said in `unread`, and never the rest of the read."""
     where = [Path(r).expanduser() for r in roots]
     if not teamstore.switched(doc, team):
@@ -659,7 +715,11 @@ def call(
                     flow_doc = _flow_doc(team, name, None, where, str(teams[team]["repo"]))
                 except UNREADABLE as again:
                     unread = f"{unread}; the flow could not be read: {again}"
-        rounds = audit_rounds(team, flow_doc, store, root) if unread is None else {}
+        rounds: dict[str, str] = {}
+        if unread is None:
+            read = None if graph is None else addressed(sessions_read(graph, snapshotted), here)
+            started = tuple(t for t in teams if teamstore.started(marks, t))
+            rounds = audit_rounds(team, flow_doc, store, root, sessions=read, started=started)
     bare = root is not None and cadence.sets_no_precheck(root)
     reply = view(
         team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,

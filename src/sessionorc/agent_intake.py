@@ -194,17 +194,36 @@ class IntakeMixin:
         first, with its parts, the words drawn and `techlead` saying whether the part's place can be handed to."""
         agent_common.person_only(caller, "read the intake", SECTION, self._graph())  # type: ignore[attr-defined]
         notes, bad = await asyncio.to_thread(intake.read_notes)
+        views = [self._intake_view(n) for n in notes]
+        for n, view in zip(notes, views, strict=True):
+            for p, shown in zip(n["parts"], view["parts"], strict=True):
+                shown["away"] = await self._intake_away(n, p)
         return {
             "rev": self.__dict__.get("_intake_rev", 0),
             "personal": self._personal_set(),
+            "repos": list(self._intake_repos()),
             "unreadable": bad,
-            "notes": [self._intake_view(n) for n in notes],
+            "notes": views,
         }
 
+    async def _intake_away(self, note: dict[str, Any], p: dict[str, Any]) -> str:
+        """The machine the team of a waiting part's place runs on, where that is not this one and the part has a file:
+        it cannot see the picture, and the card says so (design §4.9f *Files and a team on another machine*)."""
+        if not p["files"] or p["state"] in intake.DONE or not self._can_hand(p["place"]):
+            return ""
+        team = (note.get("team") or "") if p["place"] == note.get("place") else ""
+        try:
+            seat = await self._question_seat(team=team, repo=p["place"], entry=True)  # type: ignore[attr-defined]
+        except RpcError:
+            return ""  # no seat to ask: the card says why at the press
+        return seat.host if seat.host and seat.host != self.host else ""  # type: ignore[attr-defined]
+
     def _intake_view(self, note: dict[str, Any]) -> dict[str, Any]:
-        parts = [
-            {**p, "words": intake.drawn(p["words"]), "techlead": self._can_hand(p["place"])} for p in note["parts"]
-        ]
+        parts = []
+        for p in note["parts"]:
+            can = self._can_hand(p["place"])
+            no = "" if can or p["place"] in ("", intake.PERSONAL) else self._no_techlead(p["place"])
+            parts.append({**p, "words": intake.drawn(p["words"]), "techlead": can, "no_techlead": no})
         return {**note, "words": intake.drawn(note["words"]), "parts": parts}
 
     # -- acting ------------------------------------------------------------------------------------
@@ -286,7 +305,7 @@ class IntakeMixin:
         if act == "sort_again":
             if not whole:
                 raise RpcError(SINCE_SORTED)
-            note["state"], note["why"] = "new", ""
+            note["state"], note["why"], note["since"] = "new", "", now.isoformat()
             note.pop("fails", None)
             note.pop("sorting", None)
             note.pop("after", None)
@@ -322,6 +341,7 @@ class IntakeMixin:
 
     def _intake_said(self, p: dict[str, Any]) -> dict[str, Any]:
         got = {"part": p["id"], "state": p["state"], "sent": p["state"] == "sent", "why": p.get("why", "")}
+        got["place"] = p["place"]
         if p.get("ask"):
             got["ask"] = p["ask"]
         return got
@@ -361,6 +381,7 @@ class IntakeMixin:
         if said:
             p["added"].append(said)
             p["was"], p["state"], p["why"] = p["state"], "rereading", ""
+            p["asked_at"] = datetime.now(UTC).isoformat()
             await self._intake_save(note)
             return self._intake_said(p)
         if p["place"]:  # a place named answers what was asked; with none, what it asks still stands
@@ -397,6 +418,7 @@ class IntakeMixin:
             said = self._added(note, p, words)
             p["added"].append(said)
             p["was"], p["state"], p["why"] = p["state"], "rereading", ""
+            p["asked_at"] = datetime.now(UTC).isoformat()
             await self._intake_save(note)
             return self._intake_said(p)
         answers = p["answers"]

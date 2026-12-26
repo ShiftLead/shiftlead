@@ -12,7 +12,7 @@ import pytest
 from markupsafe import Markup
 from test_queue import NOW, _cards, _entry, _repo
 
-from sessionorc import ledger, settle
+from sessionorc import ledger, queue, settle
 from shiftlead import cardtext, teamrun
 from shiftlead.ui import org as org_mod
 from shiftlead.ui import ticket
@@ -118,13 +118,13 @@ def test_each_state_of_the_record_counts_and_draws_as_the_table_says(tmp_path):
     assert rows["ledger:m:TD-001"]["default"] == "Go" and rows["ledger:m:TD-001"]["ask"] == "Do it?"
     said = "you answered “Hold: not this week” 3 days ago, and nobody has acted on it"
     assert rows["ledger:m:TD-005"]["answer_line"] == said
-    assert ledger_for_you({root: r}, [], {}, now=NOW)["n"] == 4, "the one put off is counted nowhere"
+    assert ledger_for_you({root: r}, [], {}, now=NOW)["n"] == 3, "the one put off and the early one are counted nowhere"
 
     v = _view({root: r})
     cards = _cards_of(v)
     items = [m["item"] for _g, c in cards.values() for k in ("decide", "do") for m in c["wants"].get(k) or ()]
-    assert sorted(items) == ["m#TD-001", "m#TD-002", "m#TD-005", "m#TD-006"], "one item each"
-    assert sum(c["wants"]["n"]["decide"] + c["wants"]["n"]["do"] for _g, c in cards.values()) == 4
+    assert sorted(items) == ["m#TD-001", "m#TD-002", "m#TD-005"], "one item each, the early one in the grey section"
+    assert sum(c["wants"]["n"]["decide"] + c["wants"]["n"]["do"] for _g, c in cards.values()) == 3
     html = "".join(str(CARD(c)) for _g, c in cards.values())
     assert "You answered “Hold: not this week” 3 days ago, and nobody has acted on it." in html
     state = cards["m#TD-004"][1]["top"]["state"]
@@ -441,3 +441,100 @@ def test_the_repo_page_draws_a_held_put_off_entry_and_counts_it_nowhere(tmp_path
     assert 'data-qid="samscrape#TD-001"' in column and f"asks again {_day(-9)}" in column
     assert "nothing here" not in column
     assert "0 for you" in debt
+
+
+def _old(tmp: Path) -> tuple[str, dict]:
+    """The reviewer's two entries in a repo that has not moved: a question held by a free build."""
+    head = {"Owner": "grinder", "Priority": "High"}
+    held = _entry(1, "q", Blocked_by="TD-002, decision (paul)", Answers="Go | Not yet", **head)
+    return _repo(tmp, "m", [held, _entry(2, "b", Kind="build", **head)])
+
+
+def _holding(view: dict, q: str) -> tuple[str, dict, dict]:
+    """The card holding `q`, its group, and `q`'s row on it: a card's own key is its top entry's."""
+    return next((g, c, x) for g, c in _cards_of(view).values() for x in (c["top"], *c["rows"]) if x["qid"] == q)
+
+
+def _early_reading(repos: dict) -> dict:
+    """What each page says of TD-001: its row, its card's status and pills, and what counts it."""
+    group, c, row = _holding(_view(repos), "m#TD-001")
+    lf = ledger_for_you(repos, [], {}, now=NOW)
+    html = str(CARD(c))
+    return {
+        "row": (row["state"], row["early_line"]),
+        "card": (group, c["status"], c["wants"]["n"]["decide"], c["wants"]["n"]["do"], c["wants"]["n"].get("early")),
+        "edge": ("needsyou" in html, "Asked early: your answer acts once TD-002 closes." in html),
+        "later": (lf["n"], [(x["early"], x["early_line"]) for x in _rows(repos).values()]),
+    }
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("gate", ["decision (paul)", "step (paul)"])
+def test_a_question_or_step_held_by_a_blocker_is_drawn_grey_and_counted_nowhere(tmp_path, gate):
+    body = _ask() if gate.startswith("decision") else "**Last step:** Deploy it.\n\n"
+    root, r = _moved(tmp_path / "moved", _q(1, "q", f"TD-002, {gate}", body), _q(2, "b", ""))
+    assert _by_id(r)["TD-001"]["need"]["state"] == "early"
+    got = _early_reading({root: r})
+    assert got == {
+        "row": ("asked early", "once TD-002 closes"),
+        "card": ("up_next", "ready", 0, 0, 1),
+        "edge": (False, True),
+        "later": (0, [(True, "once TD-002 closes")]),
+    }
+    assert ledger.classify(_by_id(r)["TD-001"])["counts"] == "for-you", "the kind bar still says whose it is"
+    lf = ledger_for_you({root: r}, [], {}, now=NOW)
+    later = split_later(lf, [], {}, entries=lf["entries"])[0]  # as the Inbox builds *Later*, no card holding it
+    page = str(templates.get_template("ledger_for_you.html").render(lf=later, origin=""))
+    assert "Asked early: your answer acts once TD-002 closes" in page
+    if gate.startswith("decision"):
+        oroot, o = _old(tmp_path / "old")
+        assert _early_reading({oroot: o}) == got, "as a repo that has not moved draws it"
+
+
+@pytest.mark.unit
+def test_the_repo_page_draws_an_early_question_with_its_line(tmp_path, monkeypatch):
+    from test_ui_repo_page import client, fake, reading
+
+    root = str(tmp_path / "samscrape")
+    _m, moved = _moved(tmp_path, _q(1, "q", "TD-002, decision (paul)", _ask()), _q(2, "b", ""))
+    r = reading(root)
+    r["ledger"] = moved["ledger"]
+    html = client(monkeypatch, tmp_path, fake({root: r}, [])).get("/repo/samscrape").text
+    debt = html[html.index('id="debt"') :]
+    column = debt[debt.index('id="col-foryou"') :].split('<div class="bcol"')[0]
+    assert 'data-qid="samscrape#TD-001"' in column
+    assert "Asked early: your answer acts once TD-002 closes" in column and "needsyou" not in column
+
+
+@pytest.mark.unit
+def test_a_card_whose_rest_waits_is_waiting_with_its_early_question(tmp_path):
+    root, r = _moved(
+        tmp_path,
+        _q(1, "q", "TD-002, decision (paul)", _ask()),
+        _q(2, "b", f"until {(TODAY + timedelta(days=9)).isoformat()}"),
+    )
+    group, c, _row = _holding(_view({root: r}), "m#TD-001")
+    assert (group, c["status"], c["wants"]["n"]["decide"]) == ("waiting", "waiting", 0)
+
+
+@pytest.mark.unit
+def test_a_design_with_a_question_is_asked_as_any_while_blocked(tmp_path):
+    body = _ask(extra="**Covers:** TD-002\n\n")
+    root, r = _moved(
+        tmp_path,
+        _q(1, "the design", "TD-003, decision (paul)", body),
+        _q(2, "a part", **{"Part_of": "TD-001"}),
+        _q(3, "a build", ""),
+    )
+    assert _by_id(r)["TD-001"]["need"]["state"] == "early" and _by_id(r)["TD-001"]["need"]["covers"]
+    _group, c = _cards_of(_view({root: r}))["m#TD-001"]
+    assert (c["status"], c["wants"]["n"]["decide"]) == ("needs you", 1)
+    assert ledger_for_you({root: r}, [], {}, now=NOW)["n"] == 1
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("gate", ["decision (paul)", "step (paul)"])
+def test_a_design_with_either_gate_of_the_persons_is_not_done(gate):
+    e = {"kind": "design-first", "parts_open": ["TD-002"], "blocked_by": [gate]}
+    assert not queue.design_done(e)
+    assert queue.design_done({**e, "blocked_by": []})

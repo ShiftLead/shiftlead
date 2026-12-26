@@ -81,7 +81,7 @@ from shiftlead import review as reviewmod
 from shiftlead import unattended as unattended_mod
 from shiftlead.cli import stop_time as clistop
 
-from . import cardfind, cardpage, phone, repo_board, timing, uiconf
+from . import cardfind, cardpage, entries_review, phone, repo_board, timing, uiconf
 from . import cards as cards_mod
 from . import help as helpmod
 from . import inbox as inbox_mod
@@ -469,6 +469,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     ledger_for_you,  # noqa: F401
     ledger_rows,  # noqa: F401
     left_behind_rows,
+    lifts_homed,  # noqa: F401
     live_look,  # noqa: F401
     login_pr_rows,
     login_pr_said,  # noqa: F401
@@ -485,6 +486,7 @@ from .inbox import (  # re-exported: routes, templates and tests read these from
     origin_firsts,  # noqa: F401
     origin_note,  # noqa: F401
     orphan_then,  # noqa: F401
+    prefs_rows,
     promote_rows,  # noqa: F401
     pull_tail,  # noqa: F401
     rail_counts,  # noqa: F401
@@ -719,6 +721,19 @@ from .transcript import (
 )
 
 # -- the Inbox's board reading, kept here: the suite patches both names on the app (TD-196) --------
+
+
+def remember_ok(e: Mapping[str, Any]) -> bool:
+    """Whether the person's reply to this entry may carry **Remember this** (§4.9b *Remember this*, §4.5a *Inbox row:
+    passed up*, TD-663): a question whose `passes` name the director — a pass to a seat, which only the director takes
+    — or an *answered for you* row the director answered (its `answered.level`); the home checks it again."""
+    if e.get("orphaned"):
+        return False  # its answer goes to the board and the holders, never the director: the home refuses the tick
+    passes = e.get("passes") if isinstance(e.get("passes"), list) else []
+    if any(isinstance(p, Mapping) and str(p.get("to") or "person") != "person" for p in passes):
+        return True
+    answered = e.get("answered") if isinstance(e.get("answered"), Mapping) else {}
+    return bool(answered.get("level"))
 
 
 def _passer_names(e: Mapping[str, Any], names: Mapping[Any, Any]) -> dict[str, str]:
@@ -2049,6 +2064,10 @@ PERSON_ACTIONS = (
     "identity_ack",
     "reply",
     "unmail",
+    "prefs_accept",
+    "prefs_discard",
+    "prefs_groom",
+    "prefs_interview",
 )
 # the writes that take no press serial and ask no build: each comes many times a minute, or writes nothing a row draws
 # that a record's own delta does not bring (§4.5 *A press asks a build*, `NO_WAIT`)
@@ -2191,6 +2210,8 @@ WAITS = frozenset(
         "/api/entry/attach",
         "/api/entry/hand",
         "/api/entry/session",
+        "/api/intake/act",
+        "/api/intake/approve",
         "/api/rank/move",
         "/api/ledger/start",
         "/api/teams/{name}/flow/apply",
@@ -2833,6 +2854,8 @@ class Readings:
             + await timing.off(ci_not_run_kinds, ci_not_run_rows(home.get("ci_spells")))
             # §4.5a *Inbox row: temporary space low* (TD-2083): the home's spells, a row per host and pool
             + disk_low_rows(home.get("disk_low"))
+            # §4.5a *Inbox row: preferences proposed* (§4.9b, TD-663): the home's groom state
+            + prefs_rows(home.get("prefs"))
             # §4.5a *Inbox row: memory low* (TD-2136): the home's spells, a row per host and half
             + memory_low_rows(home.get("memory_low"))
             # §4.5a *Inbox row: processes left behind* (TD-2137): the home's spells, a row per host
@@ -3045,6 +3068,9 @@ class Readings:
                 # Overrule writes to the asker, so its dialog's line is the asker's (TD-168)
                 e["asker_when"] = str(((records.get(asker) or {}).get("read_when") or {}).get("note") or "")
                 e["asker_open"] = asker if asker in names else ""
+            # §4.9b *Remember this* (TD-663): the compose of a reply to a question the director passed, or of an
+            # Overrule of a director's answer (its `answered` carries the level it answered at), draws the tick
+            e["remember_ok"] = remember_ok(e)
             # §4.5a *Inbox row: answered for you* (TD-662): a director's answer cited from a preferences file draws
             # **Open file** on that file — the person's layer's, the package's, or a repo's in the home's checkout
             source = str(_answered_of(e).get("source") or "")
@@ -3738,6 +3764,8 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
         promos += ci_not_run_rows(None if agent_down else (info or {}).get("ci_spells"))
         # …and a host's temporary space low (§4.5a *Inbox row: temporary space low*, TD-2083)
         promos += disk_low_rows(None if agent_down else (info or {}).get("disk_low"))
+        # …and the director's proposal of the person's preferences (§4.5a *Inbox row: preferences proposed*, TD-663)
+        promos += prefs_rows(None if agent_down else (info or {}).get("prefs"))
         # …and a host's memory or swap low (§4.5a *Inbox row: memory low*, TD-2136)
         promos += memory_low_rows(None if agent_down else (info or {}).get("memory_low"))
         # …and a host's processes left behind by finished sessions (§4.5a *Inbox row: processes left behind*, TD-2137)
@@ -4698,6 +4726,10 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         prompt: str = "",
         press: str = "",  # `start`: the landing is **Start session**'s, and the warning says so
         login: str = "",  # after the cut-over, the Login pick's choice (§4.9e, TD-2068)
+        # **Start session** on a part of *Entries to review* with no place (§4.9f *The calls*): the part the form's
+        # create names, and the draft folder that holds the copies of its files
+        intake_part: str = "",
+        draft: str = "",
     ):
         profs, default = profiles_mod.load()
         # after the cut-over the Profile pick is a **Login** pick over the home's own host's logins (§4.9e *A session
@@ -4759,6 +4791,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "new.html",
             {
                 "saved_count": saved_count,
+                "intake_part": intake_part,
+                "intake_draft": draft,
                 "host": host_name(),
                 "active": "Sessions",
                 "usage": await chip_usage(call, sessions_now),
@@ -4978,10 +5012,15 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         login: str = Form(""),
         login_typed: str = Form(""),
         model: str = Form(""),
+        # **Start session** on a part of *Entries to review* (§4.9f): sent only from the form it opened
+        intake_part: str = Form(""),
+        draft: str = Form(""),
     ):
         if team.strip() and line.strip() and unattended == "on" and not resume.strip():  # a Resume is the record's
             # a Role a member line names under a Team pick starts **a member** (§4.5a New session
             # **member line** fill, §4.9 *A member started from the form*, TD-1167): `ao team add`'s road
+            if intake_part:
+                raise HTTPException(400, "a team member is not started on an entry: leave the member line empty")
             return await member_submit(team.strip(), line.strip(), keep == "on", name, prompt, lane, profile)
         # the Host pick (TD-284 slice 3): sent only when it names another host — the home routes the
         # create there (§4.4a) — so a form on one host posts exactly what it always did (§4.4 skew rule)
@@ -5096,6 +5135,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             team=team.strip(),  # the badge and the group, as `ao new --team` sets it (§4.9)
             **stop_fields(until, unattended == "on"),
             **start_fields(at, unattended == "on"),
+            # the part is `session` once this lands, and its files' draft is this session's
+            **({"intake_part": intake_part, **({"draft": draft} if draft else {})} if intake_part else {}),
             **elsewhere,
             **launch,
         )
@@ -5590,6 +5631,8 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
             **({"start_parts": told_parts} if told_parts else {}),
             **({"host": away} if away else {}),  # routed to the team's host, as New session's Host pick is
             **_draft_of(body),
+            # **Start session** on a part of *Entries to review* (§4.9f): the part is `session` once this lands
+            **({"intake_part": str(body["intake_part"])} if body.get("intake_part") else {}),
             **_press_args(body),
         )
         words = str(body.get("words") or "").strip()  # the composer is the person's (§4.5a **Open a session**)
@@ -7101,7 +7144,71 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
             "agent_down": rd.agent_down,
             "rows_loading": rd.loading,  # before the first build: still loading (TD-3217)
         }
-        return await part_page(request, rd, "queue_part.html", "queue.html", ctx)
+        if part:
+            return await part_page(request, rd, "queue_part.html", "queue.html", ctx)
+        review = await review_part(request, rd.got)
+        return await part_page(
+            request,
+            rd,
+            "queue_part.html",
+            "queue.html",
+            ctx,
+            review_html=lambda: Markup(review.body.decode()),
+            review_etag=lambda: review.headers["ETag"],
+        )
+
+    async def review_part(request: Request, queue: Any, *, alone: bool = False) -> Response:
+        """*Entries to review* drawn from the home's `intake` reading (§4.9f, TD-3639), its digest as `ETag`;
+        `304` where the request's `If-None-Match` is that digest. In the whole page, a home that cannot be read says so
+        in the section's place, and the host agent down says nothing more than the lists do; `alone`, the re-read, it
+        is the home's status, so the page changes nothing it has drawn."""
+        got, why = None, ""
+        try:
+            got = await call("intake")
+        except HTTPException as e:
+            if alone:
+                raise
+            why = "" if e.status_code == 503 else str(e.detail)
+        ctx = {
+            "r": entries_review.view(got, datetime.now(UTC), entries_review.titles(queue)) if got else None,
+            "why": why,
+            "earlier": bool(request.query_params.get("earlier")),
+        }
+        answer = templates.TemplateResponse(request, "queue_review.html", ctx)
+        tag = part_etag(answer.body)
+        if request.headers.get("if-none-match") == tag:
+            return Response(status_code=304, headers={"ETag": tag})
+        answer.headers["ETag"] = tag
+        return answer
+
+    @app.get("/queue/review")  # a part of the Queue and no page: its refusal is JSON
+    async def queue_review(request: Request):
+        """*Entries to review* alone (§4.9f, TD-3639), which the Queue re-reads on the `intake` event and its poll."""
+        queue = None
+        with contextlib.suppress(HTTPException):  # its titles alone, for *Is this TD-214?*: the section draws without
+            queue = await call("queue", omit=["completed.entries"])
+        return await review_part(request, queue, alone=True)
+
+    @app.post("/api/intake/act")
+    async def api_intake_act(request: Request):
+        """§4.5a *Queue page, Entries to review* (§4.9f *What each press does*; TD-3639): one press on one part, to
+        `intake_act`, an operation where the page names one."""
+        body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        if not isinstance(body, dict) or not body.get("part") or not body.get("act"):
+            raise HTTPException(400, "send {part, act}")
+        keys = ("part", "act", "choice", "pick", "words", "place", "owner", "priority")
+        got = await call("intake_act", **{k: body[k] for k in keys if k in body}, **_press_args(body))
+        return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
+
+    @app.post("/api/intake/approve")
+    async def api_intake_approve(request: Request):
+        """§4.9f **Approve all**: the parts drawn when it was pressed, and no later one (TD-3639)."""
+        body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        parts = body.get("parts") if isinstance(body, dict) else None
+        if not isinstance(parts, list) or not parts:
+            raise HTTPException(400, "send {parts}")
+        got = await call("intake_approve", parts=[str(p) for p in parts], **_press_args(body))
+        return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
 
     @app.get("/card/{cid:path}", response_class=HTMLResponse)
     async def card_page(request: Request, cid: str):
@@ -7927,6 +8034,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     repo_roots(readings),
                     # the seat's name as `ao status` lists it, else the org's fixed one (§4.9b, TD-3131)
                     setmod.director_grants(readings, director_mod.seat_name(fleet) or orgmod.DIRECTOR_NAME),
+                    None if node else (info or {}).get("prefs"),
                 ),
                 "you": term,
                 # **Telegram** (§4.5a **You**, §4.10; TD-319 slice 3): the last send is the home's alone
@@ -9230,6 +9338,37 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
             if not got.get("started"):
                 raise HTTPException(409, f"{team}: no work is waiting for its members")
             return JSONResponse({"ok": True, **got})
+        if action == "prefs_interview":
+            # design §4.5a Settings page **Director** card → **Interview** (§4.9b *The interview*, TD-663): the person's
+            # own interactive session in the home directory with `interview.md` filled, its Focus opened by the page
+            from shiftlead import prefs as prefs_mod
+
+            prompt = await asyncio.to_thread(prefs_mod.interview_prompt)
+            more: dict[str, Any] = await asyncio.to_thread(prefs_mod.home_target)
+            # the person's own (§4.9b, review of #5163), a start: an operation (§4.4)
+            s = await call(
+                "prefs_interview",
+                prompt=prompt,
+                adapter=profiles_mod.DEFAULT_ADAPTER,
+                **more,
+                **_press_args(body),
+            )
+            if running := _still_running(s):  # its id is the operation's result, which the page waits for
+                return JSONResponse({"ok": True, **running})
+            return JSONResponse({"ok": True, "id": s["id"], "name": s.get("name")})
+        if action in ("prefs_accept", "prefs_discard", "prefs_groom"):
+            # design §4.5a **Inbox row: preferences proposed** and the Director card's **Groom now** (§4.9b, TD-663):
+            # the person's own; Accept's refusal (an edit not committed, a clone behind) is the row's error line.
+            # Accept and Discard name the proposal pressed on (`at`), and Accept the person's layer file as `ao prefs
+            # accept` reads it, so it needs no director record (review of #5163)
+            from shiftlead import prefs as prefs_mod
+
+            more = {"at": str(body["at"])} if action != "prefs_groom" and body.get("at") else {}
+            if action == "prefs_accept":
+                more.update(await asyncio.to_thread(prefs_mod.home_target))
+                more.update(_press_args(body))  # a fetch and a commit: an operation (§4.4)
+            got = await call(action, **more)
+            return JSONResponse({"ok": True, **got})
         if action == "clear_work":
             # design §4.5a **Inbox row: team start** (§6 rule 8, TD-227): **Dismiss** — `clear_work`,
             # the person's own: the ids go to the members' `lane_seen` and the mark is removed
@@ -9304,6 +9443,8 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 more["builds"] = _lift_builds(body)
             # an orphaned question's answer is a press as an operation (§4.4, TD-3242): the page sends `op` for one
             more.update(_press_args(body))
+            if body.get("remember") is True:  # **Remember this** (§4.9b, TD-663): the person's tick on the compose
+                more["remember"] = True
             got = await call("msg", text=text, kind="reply", reply_to=ref, answer=answer, **more)
             if "entry" not in got:
                 # an orphaned question's answer (§4.10, TD-216): no reply entry — it went on the board
@@ -9479,6 +9620,9 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # the Queue's reading moved (§4.4 *Each reading has one owner*, TD-769): a page drawing cards
             # re-reads them (the Repo page, TD-770); the reading itself stays at the home, a page asks
             run.to_all(run.live, {"event": "queue"})
+        elif ev.get("event") == "intake":
+            # what the person added moved (§4.9f *Entries to review*): the Queue reads the section again
+            run.to_all(run.live, {"event": "intake"})
         elif ev.get("event") == "gone":
             # only a `gone` names a session; a `usage` event carries a profile, and popping on it
             # would one day evict a live session by coincidence
