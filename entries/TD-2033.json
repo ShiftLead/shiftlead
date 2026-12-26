@@ -2,20 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2033",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-26T05:23:35Z",
+ "entered_at": "2026-12-26T05:26:56Z",
  "counts": {
   "design:work-pushed": 16,
   "first-read:ship": 3,
-  "second-read:ship": 2,
+  "second-read:ship": 3,
   "fact-check:refused": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
+   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1891,6 +1891,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T05:23:35Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready, read at b14f0f4e. I checked the design's names and figures against the code (the 12-hour lease, the 40-second write bound, the account kept until a restart, the sweep's name rewrite, the branch's 536 and 1,199 commits a day), every heading it cites, the seven builds against it, \u00a74.5a's rows, the primer and the synopsis (40 lines, in shape, says nothing the design does not). Nothing stored again without a reason that holds. Three minor findings, the first read's, each confirmed, none changes what the builds do. (1) The branch conflicts with main in one row of docs/design/4.5a-controls.md (Team page: the route map): keep both, main's held-audit words from TD-4101 and this design's 'run by <name>'. (2) \u00a74.4c 'The account is read again once an hour' and TD-3956 tie the re-read to the homes' step's hourly write, which is made only after an hour with nothing changed and never by a home with nothing to list, so a busy or an empty home may keep a stale account: TD-3956 should re-read on a clock of its own. (3) The Worth keeping section on TD-2033 leaves out the told-once marks of the account note and the quiet-home note, and TD-4141's kept list of lifts that could not be written.",
+   "by": "ao-shiftlead-second-read-td-2033",
+   "to": "fact-check",
+   "head": "b14f0f4e9841852981e039b72b93c6ee54d6ebfb",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:23:51Z",
+    "ended": "2026-12-26T05:26:56Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1110425,
+      "cache_write": 107508,
+      "input": 26,
+      "output": 7811,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2549
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 100,
+      "output": 39489,
+      "cache_read": 5659508,
+      "cache_write": 270435,
+      "turns": 50,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.0392
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:26:56Z"
   }
  ],
  "intent": null,
