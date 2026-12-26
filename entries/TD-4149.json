@@ -2,17 +2,18 @@
  "id": "TD-4149",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4149",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4149",
  "pr": 7055,
- "entered_at": "2026-12-26T09:06:02Z",
+ "entered_at": "2026-12-26T09:10:22Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e498ff22fab2fd5cdff53c6436209ff106a03c55",
+   "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:06:02Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at b1f4e78d; both findings minor. 1) docs/synopses/TD-4149.md says the first match may take up to a second longer: in the design's own window the index took over 1 s in 16% of builds (90th percentile 1.1 s, 95th 1.3 s), and an ask can also wait behind an older making. 2) TD-4149's Worth keeping, Stores or adds, says the page process keeps the Queue answer but not why it must (the index is made from it, with no second read). Checked against the live rows file: the 4.9 s wait, 2.0 s reads, 0.69 s find and 687 ms settings figures hold.",
+   "by": "ao-shiftlead-first-read-td-4149",
+   "to": "second-read",
+   "head": "b1f4e78dbd487d9e087bb39742494bf1020d7a38",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4149",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:07:34Z",
+    "ended": "2026-12-26T09:10:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 507958,
+      "cache_write": 123134,
+      "input": 14,
+      "output": 8511,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6284
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 62,
+      "output": 40442,
+      "cache_read": 3653598,
+      "cache_write": 321567,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0562
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:10:22Z"
   }
  ],
  "intent": null,
