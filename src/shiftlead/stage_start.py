@@ -232,6 +232,7 @@ class Work:
     set_aside: tuple[Mapping[str, Any], ...] = ()
     rebuilt: bool = False
     design_read: bool = False  # the entry's latest `work-pushed` row is a design stage's: a review here reads a design
+    job: bool = False  # a built-in seat's job's review, whose `entry` may be a moved repo's `TD-n` (§4.4b)
 
 
 @dataclass(frozen=True)
@@ -366,7 +367,7 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     elif kind == "review" and work.design_read and not work.live_check:
         lines.append(CHECK_WORTH.format(words=_worth_keeping()))
     lines += _set_aside_lines(kind, work, aside, check)
-    if entryid.has_prefix(work.entry):  # a job's end goes to the person as a notice, and takes no question
+    if entryid.has_prefix(work.entry) and not work.job:  # a job's end to the person is a notice, and takes no question
         lines.append(TO_PERSON)
     if kind == "review":
         lines.append(REVIEW_LINE)

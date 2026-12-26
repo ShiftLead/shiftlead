@@ -1949,7 +1949,7 @@ is agent code and needs no grant; a session doing the same work does.
            (`queue.context_pr`). Its `Due:` does not matter: a line dated ahead is a park its date brings back. In a
            repo that has moved to `Ledgerboard: 4` this and the point above read the entries: a person's gate of either
            kind on its entry, or another entry's that names it (§4.4b *A pull request the person already has is not
-           stuck work too*; *designed, not built*, TD-3597);
+           stuck work too*);
          - **an Inbox row of the person's names it already**, whatever carries or holds it:
            - it is **another login's**, not handed over (the reading's `outside`, §4.4 *Another login's PR is no work
              order either*, TD-3149), whose one row is *Inbox row: another login's PR*. A hand-over ends that, and the

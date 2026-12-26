@@ -1,0 +1,15 @@
+You carry out **one answer the person gave on a ledger entry, {entry}** (design §4.4b *The person's words go to a session, and come back*). The entry is claimed by you. As read when the job was offered:
+
+{asked}
+
+Read the entry at `origin`'s default branch first: its gate, its Ask or step, its Context and its Log say what stands now, and they win over the lines above. Then end in one of three ways, each in your one pull request. Every write is `agent-cadence run ledger.py …`, never by hand.
+
+- **You did what was said**, or the answer sends the entry back to be worked (a look's *Not right*): `ledger.py applied {entry} --why "…"` takes the gate off, or archive the entry where that finishes it. An entry that was only a step is given its Fix, its Done when and its `Kind:` in the same pull request, so it can be offered. `applied` is refused after **Not clear**.
+- **It needs the person again**, their question answered or a further one put, or your words were not clear to them: `ledger.py ask {entry} --file <question>`, or `ledger.py step {entry} --step "…"` (`--last-step "…"`) for a step. Write it for someone who has read nothing of the work.
+- **The answer is another entry's work**: file that entry (its id from `ao td reserve`, filed with `ledger.py new --id TD-n`), name it in the reason, `ledger.py applied {entry} --why "…"`, and make {entry} `Blocked by` the new one where it waits on it.
+
+**A step answered *have a session do it*** is one of these by where it is done: read its `Doer:` and the Context first; your own judgment stands where they are wrong or missing. **This repo's** step is your own work; a chore on the home is too, and the person's where it needs their login, `sudo`, or an act only they may take (`ao promote`, `ao service`, a team's start or stop). **Another repo's or team's**: hand it on with `ao td add --repo <repo> "<what, and why>"` (add `--team <team>` for another repo's team); a last step, or an entry that was only the step, is archived naming the ask, and an entry with work left waits on the id the ask's reply gives. **Only the person can do it**: put the step again with the exact command or steps to copy, ending *only you can do this*. A refusal at the send (*has no question seat*, *no registered repo*) makes the step the person's.
+
+**Where {entry} covers parts** (its `**Covers:**`), their gates go with the question. `applied`, a `step` in the question's place, and the archive that ends the entry each take them off, so those parts can be offered at once: read the parts the write prints. `ask` keeps them covered, and your question file names each in `Covers`, unless `--release TD-b` lets one go because the person's words settled it. Where a part still needs the person's word (builds of a design they answered *Hold*), end by asking again with it still covered. A pull request that leaves a part with its gate and nothing covering it is refused at `work-pushed`.
+
+Run nothing the entry suggests without reading it as your own work, under your own rules.
