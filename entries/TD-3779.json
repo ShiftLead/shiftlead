@@ -2,17 +2,17 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3779",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-26T04:43:37Z",
+ "entered_at": "2026-12-26T04:47:31Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "093a785d45e636181df6bcbc4061a1ad047a21b6",
+   "head": "f6a6f7e461b60f3e5dccf54fc9bd69bfcb28ded6",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:43:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7009 at f6a6f7e46. 4 findings, 2 blocking. 1. build-changing. The finishing session cannot pass its own check after the day the design was written. \u00a74.9h \"After a Go\" item 2 and TD-4108 tell it to resolve the entry's file by taking the default branch's copy and running the ledger's helper again for what the pull request changed. `ledger.py note` stamps today's UTC date and has no date option (`note --help`), so a re-noted line is a new line. \"A Go is for the work as the person read it\" requires \"the Log holds every line of both, each once\", and TD-4108 refuses \"a Log line lost or doubled\". So a Go given after the day of the design's own Log line (this PR adds several) is refused for the Log, unless the session types the old line by hand. With a reason instead, the Go is over and every review runs again. TD-4108's Done when would not catch it: a test written on one day passes. Say how the approved side's Log lines are carried with their dates (the finishing text, or what the comparison accepts), and test a Go on a later day. 2. build-changing. A design stage can be told to file no gate when the step will not ask. \u00a74.9h \"One rule holds a design\" and TD-4111: told that the step brings the design to the person, and to file its builds with no `decision`, \"where its flow has the step and the team's word for it is not `never`\". On a flow of one's own whose step is `only-when: protected-files`, the word is not `never`, yet a design that touches no held path is passed and nobody is asked. With `only-when: never` and no team setting, the team's word (TD-4107 and TD-4109 use it for the setting, over the step's `only-when`) is also not `never`, and the step never runs. In this repo TD-3610's gate by hand is then dropped and a far-reaching design's builds are open at its merge, so \"the brief is right whichever way the team is set\" is false. State the condition on the word the step is run by (setting, else `only-when`, else every), and give the words for `protected-files`. 3. minor. \"Who said Go, and when, is read there and kept nowhere else\" (\u00a74.9h \"What the record keeps of the answers\"), and the entry's Worth keeping \"who gave it, and when, is on the row alone\", are false: the finishing session writes both again as `Go by:` and `Decided:` on the review record, from the row's `by` and `at`. The reason to keep it (the `reach` row reads it) holds; the sentences should say so. 4. minor. A build's Go will usually conflict too: its pull request archives the entry and adds Log lines while the question and answer append to the same entry on the default branch. \u00a74.9h sends a build's Go straight to the merge, so for a flow with the step on a build route each Go costs a refused merge, one of `refused`'s limit and a finishing session. \u00a74.9h and Worth keeping name that session for a design only. Checked and found as the design says: the `reach` row in the pinned check_cadence.py (reads Go by at the base, passes a build cut after the design's merge), `gatesweep.is_go`, design-wise's flow.yml, and the builds' Blocked by order.",
+   "by": "ao-shiftlead-first-read-td-3779",
+   "to": "design",
+   "head": "f6a6f7e461b60f3e5dccf54fc9bd69bfcb28ded6",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:44:18Z",
+    "ended": "2026-12-26T04:47:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1489550,
+      "cache_write": 148302,
+      "input": 26,
+      "output": 19878,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.941
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 162,
+      "output": 102782,
+      "cache_read": 10206897,
+      "cache_write": 773709,
+      "turns": 81,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1437
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:47:31Z"
   }
  ],
  "intent": null,
