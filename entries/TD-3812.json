@@ -2,22 +2,29 @@
  "id": "TD-3812",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3812",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3812",
  "pr": 7096,
- "entered_at": "2026-12-26T17:47:41Z",
+ "entered_at": "2026-12-26T17:51:26Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "b82b7dcf45b3d839031c9354cef76ebed4625109",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:47:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7096 at b82b7dcf against TD-3812, \u00a76 and the code. The design meets the entry's Done when, and its main claim holds (a list pick does treat a login at 100% as limited, reserve or not). Two sentences must change. Build-changing: 1. \u00a74.3 (*What refuses without it*, docs/design/4.3-adapter-contract.md ~l.505) is not updated. It says a launch record holding a login beside its list \"picks nothing, and is asked as any other\", and only a replay that picks from a list is tested by the pick. A home stage, audit or job record holds login and login_list, and under this design its Restart (and a home seat's lost-brief replay) re-picks. TD-4298 step 2 says the last run's tool is then not tested; \u00a74.3 says it is. Fix \u00a74.3 (or point it at \u00a76) in this pull request. 2. \u00a76: \"The other starts hold at the same two readings\", and the block \"No start into a full account ... What each start after the cut-over does there\". A person's New session, `ao new` and Resume read neither (the only gate in agent.py's start paths is _restart_check's). Name the starts meant (the system's own starts and Restart), or say a person's New session and Resume are not held. Minor: 3. Worth keeping, \"Not worth keeping if\": \"a Restart refused for a full account\" includes the over-the-line refusal, which exists today, so the count can be met without this design adding anything. Count limit (cap) refusals. 4. \"Stores or adds\" says nothing is stored and omits the log lines TD-4298 step 5 adds for that count. 5. A node with TD-3810's start_room (scheduled records only) but without TD-4298 answers \"something else\" for an ended record, so every Restart of its sessions is refused until it is updated. Only a node with no method at all is covered. 6. A list Restart picks from the launch record's list while the home's lost-brief replay reads today's list, so a login since removed from the list can still be restarted on. The synopsis says neither.",
+   "by": "ao-shiftlead-first-read-td-3812",
+   "to": "design",
+   "head": "b82b7dcf45b3d839031c9354cef76ebed4625109",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3812",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:48:24Z",
+    "ended": "2026-12-26T17:51:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1382404,
+      "cache_write": 135602,
+      "input": 28,
+      "output": 8188,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7626
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:51:26Z"
   }
  ],
  "intent": null,
