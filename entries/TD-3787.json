@@ -2,18 +2,19 @@
  "id": "TD-3787",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3787",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3787",
  "pr": 7018,
- "entered_at": "2026-12-26T02:11:21Z",
+ "entered_at": "2026-12-26T02:14:51Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:11:21Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at 6a67d702c. Ready: 4 findings, all minor, for the builds or the next edit. Recounted from the state branch's records: 38 questions at a limit, 31 on designs and 7 on builds; of the 31, 24 plain, 5 a choice, 2 open; of the 7, 5 and 2. The Worth keeping answers hold: the fixes on the row are a short second statement of the review for the card and later briefs, and both measures can be read from the rows. 1. TD-4120's Why cites the design's part 'The person's approval stays', which the design no longer has: it is 'It does not lean on the person's approval'. 2. Worth keeping, Stores or adds, names the step at the limit alone. The design also adds to what every later session on that pull request is told, and has each later review check the fixes. Name that step there. 3. The synopsis says 'three more times' and 'the seventh time it comes to you'. That is for each review: the three design reviews each have their own three, so a design may go back nine times past limits unseen, held only by the cap of 25 moves. Say so in the synopsis, since the person would weigh it. 4. The synopsis's What it assumes leaves out what merging unseen rests on: that a wrong choice in a merged design is still noticed and put right while it is built (\u00a74.9c 'Where it is on'). If builders build it as written, the choice is in the code, and the switch-on should wait for the approval step.",
+   "by": "ao-shiftlead-second-read-td-3787",
+   "to": "fact-check",
+   "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:11:44Z",
+    "ended": "2026-12-26T02:14:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 703462,
+      "cache_write": 85109,
+      "input": 18,
+      "output": 5336,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.716
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:14:51Z"
   }
  ],
  "intent": null,
