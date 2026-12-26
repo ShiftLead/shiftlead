@@ -2,18 +2,19 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3779",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-26T05:34:49Z",
+ "entered_at": "2026-12-26T05:40:28Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "4bbca09312d9e1ea8641bd976f769daec6d00788",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4bbca09312d9e1ea8641bd976f769daec6d00788",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -729,6 +735,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T05:34:49Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #7009 at 4bbca093. Ready: 4 findings of my own, all minor. Read by refs: design 4.9h whole, its pointers, the entry, the seven builds, the board item, the synopsis and the history, against the flow check, the merge and question code, design-wise's file and the pinned cadence rules (4.8.7, 9.18.5, 3.4.7, 2.4.6, 4.8.20). No tests run (docs only; precheck green at this head). Checked and found true: the Go reading (gatesweep.GO_ANSWERS is go, go ahead, yes, an answer's lift only); 79 designs since 2026-12-11 and 50 of 87 review records far-reaching at 08bb4e6d6; every file and function the builds name exists; the build order matches each Blocked by; every build is Part of TD-3779 and held by decision (paul) under the one board item; the ledger helper has no option for a date; merge-tree --write-tree is already used in gitinfo.py; the primer and 4.5a carry the step, marked designed, not built. Worth keeping: every store is named and none is stored twice without a reason that holds. The first read's four findings stand at this head, and I agree each is minor: its first is a dead end only where go leads to a review stage, which no built-in does, and it ends at the person with nothing merged unread. 1. minor. 4.9h says the check follows the step in rules 3, 4, 8 and 11, and TD-4105 names the same. Two more rules of 4.9c refuse the example as they stand: rule 1 (\"only work-pushed and ship go to merge\") and rule 7 (\"each stage has a kind and a model\"). Name both in 4.9h and TD-4105, so the builder changes them on purpose and 4.9c's list is updated with them. 2. minor. The total cap (max-moves, counted on every move in stage_end.py) is not said for the finishing session: its move from the step \"counts toward no limit\", and nothing says whether that move or its end's move to where go leads adds to \"moves\". Counted, an entry near the cap would come to the person at the cap just after their Go. Say neither counts. 3. minor. approvals_kept is written once and never changed, so a team the home set to never stays on it after the person picks every and later none. The second \"Not worth keeping if\" test leaves that team out, though a person chose it. Take a team off the list at the person's first pick for it (TD-4109's write, or TD-4111). 4. minor. Synopsis, What it assumes: both bullets are real, none is filler. One assumption is left out: that a designer and a reviewer can tell from the design which files its builds will change, since the mark is made \"by what the builds will change\" and the home cannot check it. If they cannot, a team set to far-reaching ones passes such a design with nobody asked, and in a repo with no list of far-reaching files nothing stops its builds later.",
+   "by": "ao-shiftlead-second-read-td-3779",
+   "to": "fact-check",
+   "head": "4bbca09312d9e1ea8641bd976f769daec6d00788",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:35:01Z",
+    "ended": "2026-12-26T05:40:28Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1439702,
+      "cache_write": 127071,
+      "input": 28,
+      "output": 19224,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0903
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T05:40:28Z"
   }
  ],
  "intent": null,
