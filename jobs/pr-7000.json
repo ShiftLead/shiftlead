@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": null,
+ "holder": "ao-shiftlead-job-pr-7000",
  "branch": "td4094-docs-audit",
  "pr": 7000,
  "entered_at": "2026-12-26T21:31:58Z",
@@ -15,7 +15,7 @@
   "review:changes-wanted": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "verdicts": {
   "review": {
