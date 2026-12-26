@@ -2,18 +2,19 @@
  "id": "TD-2074",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2074",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2074",
  "pr": 7087,
- "entered_at": "2026-12-26T16:18:33Z",
+ "entered_at": "2026-12-26T16:24:22Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "4aceca4b3c961868314c646798025111c26f31d7",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4aceca4b3c961868314c646798025111c26f31d7",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T16:18:33Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7087 at 4aceca4b3 against the code and the design: the design answers TD-2074 and its Worth keeping lines hold (the audit's record on shiftlead/state keeps each end's reason and its history; nothing is stored twice). Checked for myself: the two tools' versions and the last recorded smokes, the repo-added audit's shape against 4.9c, the walk's options and its scratch OK, the adapters' reads and gaps, that a long background command does not read as silent, and the gates of TD-4291. The first read's three findings stand (stage_audit_end.named does read every id in the reason). Four more, all minor, to carry into TD-4291: (1) design 4.3's new paragraph holds a dated fact in the past tense ('On 2026-12-26 the installed Gemini CLI was 0.74.1...'); this repo keeps dated facts in the history, where this one already is, and the versions will be wrong at the next upgrade. (2) The synopsis says trying merged code means 'most breaks show before they reach you'; the design does not say it, and the home promotes main on its own, so a weekly run mostly reads code that is already live. (3) The synopsis's What it assumes: its second bullet restates the question asked and is filler; it leaves out that a Sonnet session can tell a fault from a lapsed sign-in or a met limit by the step and the pane, on which every filing rests. (4) 'What it runs' and TD-4291's Fix do not say that the audit's fresh worktree has no virtualenv, so 'pdm run conformance' needs 'pdm sync -G ui -G dev' first (AGENTS.md), outside the 45-minute bound; the brief should carry it.",
+   "by": "ao-shiftlead-second-read-td-2074",
+   "to": "fact-check",
+   "head": "4aceca4b3c961868314c646798025111c26f31d7",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2074",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T16:19:23Z",
+    "ended": "2026-12-26T16:24:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2666830,
+      "cache_write": 106372,
+      "input": 56,
+      "output": 16129,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8809
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T16:24:22Z"
   }
  ],
  "intent": null,
