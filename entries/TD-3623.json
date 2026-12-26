@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3623",
+ "holder": null,
  "branch": "build-td-3623",
  "pr": 7079,
  "entered_at": "2026-12-26T17:30:20Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,7 +27,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "0ad3d7e595f3fac56298921cc66f39c72af9b34c",
+   "head": "b1687e19b23379005f34030f2cb9d29cbde01e32",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -466,6 +466,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:30:20Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b1687e19b. Nothing blocks. The three minor findings of the protected read at 0ad3d7e59 are fixed: Reopen and push is filled for the record's repo, Brief me's list keeps its bullet, and the close-out prompt no longer sends a moved repo to its board. Checked: nine roles' briefs (free-pick, one entry, no lane) for Ledgerboard 2 and 3 with a board directory, a board file and none, and the live-check mechanics, are byte for byte those of the merge base 8e4bd85bd; the same briefs for a moved repo name no way to write a question or a step on the board. About 3,200 tests pass on the head over the changed files and those near them (not the whole suite, whose precheck is green), and ruff is clean. 1. minor (standing from the last review): the Inbox row: state row of docs/design/4.5a-controls.md calls the prompt of Reopen and push fixed text in the source; its end now follows the record's repo, which only design 4.4b says. Not a finding, but the merge needs it: main conflicts with this branch in the opening paragraph of docs/design/4.4b-what-needs-the-person.md alone, since #7082 (TD-3596) reworded the list of what is built; name both TD-3596 and TD-3623 as built and leave TD-3597, TD-3598, TD-3601, TD-3602 and TD-3622 as the builds left. I did not run the tests on the merged code.",
+   "by": "ao-shiftlead-protected-read-td-3623",
+   "to": "merge",
+   "head": "b1687e19b23379005f34030f2cb9d29cbde01e32",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:30:35Z",
+    "ended": "2026-12-26T17:41:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 547346,
+      "cache_write": 102847,
+      "input": 14,
+      "output": 5549,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0432
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 18,
+      "output": 8691,
+      "cache_read": 879125,
+      "cache_write": 130255,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3918
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:41:21Z"
   }
  ],
  "intent": null,
@@ -513,5 +566,9 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "b1687e19b23379005f34030f2cb9d29cbde01e32",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
