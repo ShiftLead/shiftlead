@@ -2,23 +2,23 @@
  "id": "TD-3595",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3595",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3595",
  "pr": 6999,
- "entered_at": "2026-12-26T05:44:06Z",
+ "entered_at": "2026-12-26T06:41:10Z",
  "counts": {
-  "build:work-pushed": 5,
+  "build:work-pushed": 6,
   "review:ship": 1,
   "protected-read:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it and review again \u2014 A build session makes questions that cannot take effect yet draw grey and uncounted, as they do today, and a session reviews it again.",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "b04320617b868cae1a64073e135bf13f1dc33ae1",
@@ -571,6 +571,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-26T05:44:06Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3595",
+   "to": "review",
+   "head": "5a0eeaf77cb52084ed93ed326cf615be1550085d",
+   "run": {
+    "session": "ao-shiftlead-build-td-3595",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T05:56:15Z",
+    "ended": "2026-12-26T06:41:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 6620322,
+      "cache_write": 215641,
+      "input": 72,
+      "output": 31672,
+      "turns": 36,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8415
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 648,
+      "output": 193142,
+      "cache_read": 54238208,
+      "cache_write": 1132364,
+      "turns": 306,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.886
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:41:10Z"
   }
  ],
  "intent": null,
