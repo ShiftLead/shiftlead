@@ -20,7 +20,7 @@ import yaml
 
 from sessionorc import briefs, gitinfo, paths
 from sessionorc import settings as settings_mod
-from shiftlead import flow3, flowdefs, repoconfig
+from shiftlead import flow3, flowdefs, homes, repoconfig
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import repo_flows_at
 from shiftlead.stagerecord import StageStore, StateError
@@ -59,12 +59,15 @@ def stages_of(text: str | None) -> dict[str, str]:
     return {flow3.key_of(s.get("name")): str(s.get("does")) for s in rows if isinstance(s, dict)}
 
 
-def open_records(roots: Iterable[str | Path], flow: str) -> list[tuple[Path, dict[str, Any]]]:
-    """Every open record of this flow in the repos at `roots`."""
+def open_records(roots: Iterable[str | Path], flow: str, home: str = "") -> list[tuple[Path, dict[str, Any]]]:
+    """Every open record of this flow in the repos at `roots`; with `home`, this home's id, only its own teams'
+    (§4.4c: a save re-keys no other home's records)."""
     out: list[tuple[Path, dict[str, Any]]] = []
     for root in roots:
-        for record in StageStore(root).entries().values():
-            if record.get("flow") == flow and not record.get("closed_at"):
+        store = StageStore(root)
+        theirs = homes.not_mine(home, homes.read(store) if home and store.has_origin() else None)
+        for record in store.entries().values():
+            if record.get("flow") == flow and not record.get("closed_at") and not theirs(record.get("team")):
                 out.append((Path(root), record))
     return out
 
@@ -141,15 +144,18 @@ def rekey(record: Mapping[str, Any], renames: Mapping[str, str]) -> dict[str, An
     return out
 
 
-def _write_records(records: Iterable[tuple[Path, dict[str, Any]]], flow: str, renames: Mapping[str, str]) -> int:
+def _write_records(
+    records: Iterable[tuple[Path, dict[str, Any]]], flow: str, renames: Mapping[str, str], home: str = ""
+) -> int:
     """Each repo's moved records in one commit, read again under its lock. Returns how many moved."""
     moved = 0
     for root in sorted({r for r, _ in records}):
         store = StageStore(root)
         with store.locked():
             changes: dict[str, str | None] = {}
+            theirs = homes.not_mine(home, homes.read(store) if home and store.has_origin() else None)
             for tid, record in store.entries().items():
-                if record.get("flow") != flow or record.get("closed_at"):
+                if record.get("flow") != flow or record.get("closed_at") or theirs(record.get("team")):
                     continue
                 new = rekey(record, renames)
                 if new != record:
@@ -166,6 +172,7 @@ def save(
     version: str | None = None,
     renames: Mapping[str, str] | None = None,
     roots: Iterable[str | Path] = (),
+    home: str = "",
 ) -> dict[str, Any]:
     """Write a flow of the person's. With no `version` it is new and may not exist; with one, the file must still be
     that version. Returns `{name, version, moved, renames}`, `moved` the records a rename re-keyed, `renames` the stage
@@ -189,13 +196,13 @@ def save(
     was, now = stages_of(was_text), stages_of(text)
     moves = _renames(renames, was, now)
     # only a stage that goes, moves or changes kind can strand an entry, so no other save depends on every repo's origin
-    records = open_records(roots, name) if any(now.get(k) != v for k, v in was.items()) else []
+    records = open_records(roots, name, home) if any(now.get(k) != v for k, v in was.items()) else []
     held: dict[str, list[str]] = {}
     for _root, record in records:
         held.setdefault(str(record.get("stage")), []).append(str(record.get("id")))
     if refused := _refusals(held, was, now, moves):
         raise FlowError("; ".join(refused))
-    moved = _write_records(records, name, moves) if moves else 0
+    moved = _write_records(records, name, moves, home) if moves else 0
     briefs._write(path, text)
     return {"name": name, "version": briefs.version_of(text), "moved": moved, "renames": moves}
 
@@ -356,6 +363,7 @@ def call(
     renames: Mapping[str, str] | None,
     delete: bool,
     roots: Iterable[str | Path],
+    home: str = "",
 ) -> dict[str, Any]:
     """The `flow_save` RPC's body, in a thread of the host agent: a refusal is `{refused: <why>}`. A registered repo
     that cannot be read refuses what depends on it: a delete, or a save that removes, renames or re-kinds a stage."""
@@ -364,6 +372,6 @@ def call(
         with _SAVING:
             if delete:
                 return _delete(name, version, running(name, where), held(name, where))
-            return save(name, text, version, renames, where)
+            return save(name, text, version, renames, where, home)
     except (ValueError, StateError, yaml.YAMLError, OSError) as e:  # FlowError and a bad org file are ValueErrors
         return {"refused": str(e)}

@@ -36,12 +36,21 @@ AO.onDraw(function teamPage() {
     const lack = document.getElementById("teamnewunserved");
     const said = document.getElementById("teamnewsaid");
     const second = document.getElementById("teamnewsecond");
+    // a name another home of the repo holds (§4.4c): said as it is typed, and the team still made
+    const taken = JSON.parse(form.dataset.taken || "{}"), takenSaid = document.getElementById("teamnewtaken");
+    const drawTaken = () => {
+      const held = taken[form.elements.repo.value] || {};
+      const why = held[form.elements.name.value.trim().toLowerCase()] || "";
+      takenSaid.textContent = why;
+      takenSaid.hidden = !why;
+    };
     // the names the ledger declares first, a deleted one among them, as the page's own `declared_line` writes them
     const drawLine = () => {
       const repo = form.elements.repo.value, seen = new Set();
       const names = [...(declared[repo] || []), ...(teams[repo] || []), form.elements.name.value.trim() || "<name>"];
       const line = names.filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()));
       document.getElementById("teamnewline").textContent = `Team = ${line.join(" | ")}`;
+      drawTaken();
     };
     const redraw = () => {
       const repo = form.elements.repo.value;

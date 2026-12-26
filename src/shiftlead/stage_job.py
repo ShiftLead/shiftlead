@@ -401,6 +401,27 @@ def pr_objects(
     return out
 
 
+def carried_prs(records: Iterable[Mapping[str, Any]], rows: Iterable[Mapping[str, Any]]) -> set[int]:
+    """The pull requests the open entry records carry (§4.4c *A team belongs to one home*): the one each names, or,
+    where it names none yet, the open one reconcile's `found-pr` would write on it. A record waiting on an adopted gate,
+    and a number on a record's `set_aside`, match nothing."""
+    rows = list(rows)
+    out: set[int] = set()
+    for r in records:
+        if not _open(r):
+            continue
+        if isinstance(r.get("pr"), int):
+            out.add(r["pr"])
+            continue
+        if r.get("set_aside_from"):
+            continue
+        aside = {x.get("pr") for x in r.get("set_aside") or [] if isinstance(x, Mapping)}
+        work = stage_work.entry_work(str(r.get("id")), [x for x in rows if x.get("number") not in aside])
+        if stage_work.may_carry(r, work) and work.pr is not None:
+            out.add(int(work.pr["number"]))
+    return out
+
+
 def fork_sync(order: Mapping[str, Any]) -> bool:
     """Whether a pull request order is a fork's sync, which no session takes: its row's `fork` true, or missing, read
     as a fork's so that a row written before forks were copied never reaches a session (TD-2165)."""

@@ -1,0 +1,364 @@
+"""Several homes on one repo (design §4.4c *The homes' files*, *A team belongs to one home*, TD-3956): two homes, each
+with its own id, checkout and `host` record state, on one bare origin."""
+
+from __future__ import annotations
+
+import copy
+import json
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+from test_stagerecord import _clone, repo  # noqa: F401 — the fixture
+
+from shiftlead import homes, stage_job
+from shiftlead.stagerecord import StageStore, new_record
+
+NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
+
+
+@dataclass
+class Home:
+    """One home: its checkout, its identity, and what its `host` record keeps."""
+
+    root: Path
+    me: homes.Me
+    state: dict = field(default_factory=dict)
+    marks: dict = field(default_factory=dict)
+    set_up: list = field(default_factory=list)
+    saved: list = field(default_factory=list)
+
+    @property
+    def store(self) -> StageStore:
+        return StageStore(self.root)
+
+    def save(self) -> None:
+        self.saved.append(copy.deepcopy(self.state))
+
+    def step(self, at: datetime = NOW, first: bool = False) -> homes.StepResult:
+        got = homes.step(
+            self.store,
+            self.me,
+            self.state,
+            self.save,
+            repo="repo",
+            marks=self.marks,
+            set_up=self.set_up,
+            now=at,
+            first=first,
+        )
+        for team in got.stop:  # as the host agent applies a stop
+            self.marks[team] = {"stopped": {"at": "x", "by": "taken"}}
+        return got
+
+    def start(self, team: str, at: datetime = NOW) -> str | None:
+        refused = homes.start(
+            self.store, self.me, self.state, self.save, team=team, repo="repo", marks=self.marks, now=at
+        )
+        if refused is None:
+            self.marks[team] = {"started": {"since": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "by": "person"}}
+            if team not in self.set_up:
+                self.set_up.append(team)
+        return refused
+
+    def file(self) -> dict | None:
+        return homes.read(self.store).files.get(self.me.id)
+
+
+@pytest.fixture
+def two(repo, tmp_path) -> tuple[Home, Home]:  # noqa: F811
+    a = Home(repo, homes.Me("aaaaaaaa", "alpha", "paul"))
+    b = Home(_clone(repo, tmp_path / "b"), homes.Me("bbbbbbbb", "beta", "paul"))
+    a.store.ensure_branch()
+    return a, b
+
+
+def _job(team: str, key: str = "pr-7", **more) -> dict:
+    return {"id": key, "team": team, "seat": "unheld-pull-requests", "object": "7", "offers": 1, **more}
+
+
+def test_the_id_is_worked_out_from_the_machine_and_the_directory_and_never_the_machines(tmp_path):
+    one = homes.worked_out_id("m-1", tmp_path)
+    assert len(one) == 8 and "m-1" not in one
+    assert one == homes.worked_out_id("m-1", tmp_path)
+    assert one != homes.worked_out_id("m-2", tmp_path) and one != homes.worked_out_id("m-1", tmp_path / "moved")
+    rec = {"id": "12345678"}
+    assert homes.home_id(rec, tmp_path) == "12345678"
+
+
+def test_a_home_with_nothing_to_list_writes_nothing_and_a_start_lists_its_team(two):
+    a, b = two
+    b.step()
+    assert b.file() is None
+    assert a.start("ao") is None
+    doc = a.file()
+    assert doc["teams"] == {"ao": {"started": "2026-12-26T12:00:00Z"}} and doc["login"] == "paul"
+    assert doc["format"] == 1 and doc["claims"] == {} and doc["mark"] == a.state["mark"]
+
+
+def test_an_account_is_left_out_while_unread_and_written_when_it_changes(two):
+    a, _ = two
+    a.me = homes.Me(a.me.id, a.me.name, None)
+    a.start("ao")
+    assert "login" not in a.file()
+    a.me = homes.Me(a.me.id, a.me.name, "paul")
+    a.step()
+    assert a.file()["login"] == "paul"
+
+
+def test_another_account_is_read_only_where_both_are_and_differ(two):
+    assert not homes.another_account({"login": "Paul"}, {"login": "paul"})
+    assert not homes.another_account({}, {"login": "paul"})
+    assert homes.another_account({"login": "paul"}, {"login": "heather"})
+
+
+def test_the_step_writes_on_a_change_at_its_first_run_and_hourly(two):
+    a, _ = two
+    a.start("ao")
+    mark = a.file()["mark"]
+    a.step(NOW + timedelta(minutes=5))
+    assert a.file()["mark"] == mark, "nothing changed: no write"
+    a.step(NOW + timedelta(minutes=6), first=True)
+    assert a.file()["mark"] != mark, "the first run after a start writes"
+    mark = a.file()["mark"]
+    a.step(NOW + timedelta(hours=2))
+    assert a.file()["mark"] != mark, "and hourly"
+
+
+def test_of_two_starts_of_one_name_one_wins_and_a_second_home_is_kept_out(two):
+    a, b = two
+    assert a.start("ao") is None
+    assert b.start("ao") == "repo already has a team ao, on alpha: make this one under another name"
+    assert "two homes on one repo is not built yet" in b.start("other")
+    assert "--take-over alpha" in b.start("other")
+
+
+def test_a_team_found_started_that_another_lists_is_stopped_and_told_once(two):
+    a, b = two
+    a.start("ao")
+    b.set_up, b.marks = ["ao", "other"], {"ao": {"started": {"since": "y", "by": "person"}}}
+    got = b.step()
+    assert got.stop == ["ao"] and b.file() is None
+    assert [fold for fold, _ in got.notes] == ["homes-listed:repo:alpha"]
+    assert "so this home has stopped them" in got.notes[0][1]
+    again = b.step()
+    assert not again.stop and not again.notes
+
+
+def test_a_home_that_ran_its_team_before_the_build_lists_it_and_keeps_its_flows_copy(two):
+    a, _ = two
+    a.store.put_flow("ao", "name: build\n")
+    a.set_up, a.marks = ["ao"], {"ao": {"stopped": {"at": "2026-12-01T00:00:00Z", "by": "person"}}}
+    a.step()
+    assert a.file()["teams"] == {"ao": {"stopped": "2026-12-01T00:00:00Z"}}
+    assert a.store.flow("ao") == "name: build\n"
+
+
+def test_a_start_that_first_lists_a_team_drops_a_copy_no_home_listed(two):
+    a, _ = two
+    a.store.put_flow("ao", "name: old\n")
+    a.start("ao")
+    assert a.store.flow("ao") is None
+
+
+def test_an_unreadable_settings_file_takes_no_team_off_the_list(two):
+    a, _ = two
+    a.start("ao")
+    a.set_up = None
+    a.marks = {}
+    a.step(NOW + timedelta(hours=2))
+    assert "ao" in a.file()["teams"]
+
+
+def test_work_no_home_lists_refuses_a_start_but_a_copy_or_a_closed_record_does_not(two):
+    a, _ = two
+    a.store.put_flow("gone", "name: build\n")
+    a.store.put_entry(new_record("TD-190", "build", "build", team="gone") | {"closed_at": "2026-01-01T00:00:00Z"}, "t")
+    assert a.start("gone") is None
+    a.store.put_entry(new_record("TD-191", "build", "build", team="lost"), "t")
+    assert "from a home that has not said it is there" in a.start("lost")
+
+
+def test_whose_a_team_is(two):
+    a, b = two
+    now = NOW
+    branch = homes.read(a.store)
+    assert homes.whose("ao", a.me.id, branch, now).kind == homes.MINE, "a home alone reads every team as its own"
+    a.start("ao")
+    branch = homes.read(b.store)
+    assert homes.whose("ao", a.me.id, branch, now).kind == homes.MINE
+    assert homes.whose("ao", b.me.id, branch, now) == homes.Whose(homes.OTHER, "alpha")
+    assert homes.whose("zzz", b.me.id, branch, now).kind == homes.NOBODY
+    elsewhere = homes.not_mine(b.me.id, branch, now)
+    assert elsewhere("ao") and elsewhere("zzz") and not elsewhere(None) and not elsewhere("")
+
+
+def test_a_higher_format_holds_the_passes_and_the_starts(two):
+    a, b = two
+    a.start("ao")
+    a.store.write({f"homes/{a.me.id}.json": json.dumps({**a.file(), "format": 2}) + "\n"}, "newer")
+    got = b.step()
+    assert got.held == "alpha runs a newer ShiftLead on repo: promote this one"
+    assert b.start("other") == got.held
+
+
+def test_a_foreign_mark_waits_ten_minutes_then_goes_on(two):
+    a, _ = two
+    a.start("ao")
+    a.state = {}  # the home's state was reset: it finds its own file, with a mark it does not know
+    got = a.step(NOW + timedelta(minutes=1))
+    assert got.held == homes.WAIT_WORDS and not got.stop
+    assert a.start("ao", NOW + timedelta(minutes=2)) == homes.WAIT_WORDS
+    wrote = a.file()["mark"]
+    assert a.step(NOW + timedelta(minutes=5)).held == homes.WAIT_WORDS and a.file()["mark"] == wrote, "once only"
+    got = a.step(NOW + timedelta(minutes=12))
+    assert got.held is None and not got.notes and "ao" in a.file()["teams"]
+
+
+def test_a_push_that_landed_though_its_answer_was_lost_is_no_foreign_mark(two):
+    a, _ = two
+    a.start("ao")
+    a.state["writing"], a.state["mark"] = a.file()["mark"], "an older one"
+    assert a.step(NOW + timedelta(minutes=1)).held is None
+
+
+def test_two_homes_of_one_id_one_stands_aside_and_new_id_ends_it(two):
+    a, b = two
+    a.start("ao")
+    copied = Home(b.root, a.me, state=copy.deepcopy(a.state), marks=copy.deepcopy(a.marks), set_up=["ao"])
+    a.step(NOW + timedelta(minutes=1), first=True)  # the original writes: the copy reads a mark it does not know
+    assert copied.step(NOW + timedelta(minutes=2)).held == homes.WAIT_WORDS
+    a.step(NOW + timedelta(minutes=3))  # the original reads the copy's mark and waits, writing its own once
+    stood = copied.step(NOW + timedelta(minutes=4))
+    assert stood.held == homes.aside_words("repo") and stood.stop == ["ao"] and stood.end == ["ao"]
+    assert [fold for fold, _ in stood.notes] == ["homes-aside:repo"]
+    before = a.file()["mark"]
+    assert copied.step(NOW + timedelta(days=2)).held == homes.aside_words("repo"), "silence ends nothing"
+    assert a.file()["mark"] == before, "and it writes nothing more"
+    assert a.step(NOW + timedelta(minutes=14)).held is None, "the other goes on"
+    rec = {"repos": {"repo": copied.state}}
+    hid = homes.new_id(rec, lambda: None)
+    assert rec == {"id": hid} and hid != a.me.id
+
+
+def test_a_home_that_stands_aside_starts_its_ten_minutes_at_a_start(two):
+    a, _ = two
+    a.start("ao")
+    a.state["aside"] = {"since": "2026-12-26T12:00:00Z"}
+    a.state["mark"] = "not the file's"
+    assert a.step(NOW + timedelta(minutes=1)).held == homes.aside_words("repo")
+    assert homes.start_refusal(a.store, a.me, a.state, team="ao", repo="repo", now=NOW) is None, "Start is enabled"
+    assert a.start("ao", NOW + timedelta(minutes=2)) == homes.WAIT_WORDS
+    assert homes.start_refusal(a.store, a.me, a.state, team="ao", repo="repo", now=NOW) == homes.WAIT_WORDS
+    assert a.step(NOW + timedelta(minutes=5)).held == homes.aside_words("repo"), "not cut short"
+    assert a.step(NOW + timedelta(minutes=13)).held is None, "ten minutes passed clean"
+    assert a.start("ao", NOW + timedelta(minutes=14)) is None
+
+
+def test_delete_frees_the_name_and_lets_go_of_open_jobs(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_flow("ao", "name: build\n")
+    a.store.put_job(_job("ao", waits="merging", holder="x", pr=7), "open")
+    a.store.put_job(_job("ao", key="pr-8", waits="person"), "asked")
+    homes.delete_team(a.store, a.me, a.state, a.save, team="ao", now=NOW)
+    jobs = a.store.jobs()
+    assert jobs["pr-7"]["team"] is None and jobs["pr-7"]["waits"] is None and jobs["pr-7"]["pr"] == 7
+    assert "holder" not in jobs["pr-7"] and jobs["pr-8"]["waits"] == "person"
+    assert a.store.flow("ao") is None and a.file() is None
+    assert b.start("ao") is None
+
+
+def test_delete_of_a_name_another_lists_leaves_the_branch_alone(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_flow("ao", "name: build\n")
+    homes.delete_team(b.store, b.me, b.state, b.save, team="ao", now=NOW)
+    assert a.store.flow("ao") == "name: build\n" and "ao" in a.file()["teams"]
+
+
+def test_take_over_moves_the_others_teams_to_their_namesakes_and_the_other_stops(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "build", "build", team="ao") | {"holder": "w", "offers": 2, "pr": 4}, "t")
+    b.set_up = []
+    got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=[], now=NOW)
+    assert "make it here under the same name first" in got["refused"]
+    got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=["ao"], now=NOW)
+    assert got["teams"] == ["ao"] and got["entries"] == 1
+    record = b.store.entry("TD-190")
+    assert not record.get("holder") and record["offers"] == 0 and record["pr"] == 4
+    assert record["history"][-1]["reason"] == "taken over from alpha" and record["history"][-1]["by"] == "home"
+    assert "ao" in b.file()["teams"] and a.file()["taken"]["by"] == "bbbbbbbb" and "teams" not in a.file()
+    a.set_up = ["ao"]
+    stop = a.step(NOW + timedelta(minutes=1))
+    assert stop.stop == ["ao"] and stop.end == ["ao"] and "taken over by beta" in stop.notes[0][1]
+    assert a.file() is None, "its next write takes `taken` off"
+    assert not a.step(NOW + timedelta(minutes=2)).notes, "told once"
+    assert a.start("ao").startswith("repo already has a team ao")
+
+
+def test_take_over_unlisted_ends_a_job_an_older_delete_left(two):
+    a, _ = two
+    a.store.put_job(_job("gone", holder="x"), "old")
+    assert "from a home that has not said it is there" in a.start("gone")
+    got = homes.take_over(a.store, a.me, a.state, a.save, name="unlisted", repo="repo", set_up=["gone"], now=NOW)
+    assert got["jobs"] == 1 and a.store.job("pr-7")["offers"] == 0
+    assert a.start("gone") is None
+
+
+def test_the_view_names_each_home_and_the_records_nobody_lists(two):
+    a, b = two
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "build", "build", team="ao"), "t")
+    a.store.put_entry(new_record("TD-191", "build", "build", team="ghost"), "t")
+    got = homes.view(b.store, b.me, b.state, repo="repo", set_up=[], now=NOW)
+    assert [h["name"] for h in got["homes"]] == ["beta", "alpha"]
+    assert got["homes"][1]["teams"] == {"ao": "started"} and got["homes"][1]["entries"] == 1
+    assert got["unlisted"] == ["ghost"]
+
+
+def test_the_pull_request_an_open_record_carries_named_or_not_yet():
+    def row(n: int, branch: str, **more) -> dict:
+        return {
+            "number": n,
+            "branch": branch,
+            "state": "open",
+            "head": "h",
+            "filing": False,
+            "filing_head": "h",
+            **more,
+        }
+
+    rows = [row(1, "td-190"), row(2, "td-191"), row(3, "td-192"), row(4, "td-193")]
+    records = [
+        {"id": "TD-190"},
+        {"id": "TD-191", "pr": 99},
+        {"id": "TD-192", "asked": {"adopted": True}},
+        {"id": "TD-193", "set_aside": [{"pr": 4}]},
+        {"id": "TD-190", "closed_at": "x"},
+    ]
+    assert stage_job.carried_prs(records, rows) == {1, 99}
+
+
+def test_the_jobs_and_the_rule_13_readings_leave_another_homes_records_alone(two):
+    from shiftlead import stage_job_pass, stage_job_tick
+
+    a, b = two
+    a.start("ao")
+    job = _job("ao", key="board-1234abcd", seat="board-answers", holder="w")
+    elsewhere = homes.not_mine(b.me.id, homes.read(b.store), NOW)
+    f = stage_job_pass.JobFacts(now=NOW, live=(), started=("mine",))
+    a.store.put_job(job, "t")
+    steps = stage_job_pass.seat_pass(b.store, "board-answers", {}, f, None, elsewhere)
+    assert steps == ()
+    got = stage_job_tick.board_waits(
+        {"board-1234abcd": job},
+        [{"id": "board:1234abcd"}],
+        f,
+        local="h",
+        cannot=lambda: None,
+        elsewhere=homes.listed_elsewhere(b.me.id, homes.read(b.store), NOW),
+    )
+    assert got == {"1234abcd": {"why": "elsewhere"}}

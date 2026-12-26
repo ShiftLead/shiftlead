@@ -76,6 +76,8 @@ REASONS = {
     ("team.html", "after the switch-over"): WORDS,
     ("team.html", "{{ o.title }}"): WORDS,
     ("team.html", "{{ sw.unserved }}"): "the line under the page's head",
+    ("team.html", "{{ sw.start_refused }}"): "the note beside it",
+    ("team_press.html", "{{ g.start_refused }}"): "the note beside it",
     ("team.html", "Refused until"): "the line under the page's head",
     ("team.html", "{{ del_why }}"): "the note beside it",
     ("team_switched.html", "{{ c.cannot_run }}"): "the option's own words, and the line under the pick",

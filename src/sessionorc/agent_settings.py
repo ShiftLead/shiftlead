@@ -12,7 +12,7 @@ import contextlib
 import copy
 import shutil
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -1211,6 +1211,9 @@ class SettingsMixin:
                 readings = await self.rpc_repos()
                 if line := teamstore.undeclared(name, repo, by_repo, readings):
                     raise RpcError(teamstore.undeclared_refusal(name, repo, line))
+        if started and not teamstore.started(self._host_rec.get("teams"), name):
+            # listed on the repo's branch before the mark is set, or refused (§4.4c *A team belongs to one home*)
+            await self._homes_start(name, str(doc["teams"][name]["repo"]).strip())  # type: ignore[attr-defined]
         teams = self._host_rec.setdefault("teams", {})
         before = copy.deepcopy(teams.get(name))
         mark = teamstore.mark_started if started else teamstore.mark_stopped
@@ -1251,15 +1254,17 @@ class SettingsMixin:
             raise RpcError(f"{name} still has live sessions: {', '.join(live)}")
         roots = hosts.local_host().repos()
         body = home_call(TEAM)
+        # a team that is not this home's has nothing on the branch: its records neither refuse the Delete nor change
+        mine = (await self._homes_whose(name, repo))["kind"] == "mine"  # type: ignore[attr-defined]
         try:
-            held = await asyncio.to_thread(body.open_records, name, repo, roots)
+            held = await asyncio.to_thread(body.open_records, name, repo, roots) if mine else []
         except Exception as e:  # noqa: BLE001 — a state branch not read refuses, and changes no setting
             raise RpcError(f"{name} was not deleted: {e}") from None
         if held:
             raise RpcError(f"{name} has open stage records: {'; '.join(held)}")
         await self._forget_techleads(name, caller)  # before the copy goes, so a refusal here leaves the team whole
         try:
-            await asyncio.to_thread(body.drop_copy, name, repo, roots)
+            await self._homes_delete(name, repo)  # type: ignore[attr-defined] — the copy, the list, the jobs
         except Exception as e:  # noqa: BLE001 — a state branch not written refuses, and changes no setting
             raise RpcError(f"{name} was not deleted: {e}") from None
         doc = settings_mod.load()  # read again: the state branch's calls ran outside any lock on this file
@@ -1424,6 +1429,12 @@ class SettingsMixin:
             return why if why.startswith(host) else f"{host} did not answer: {why}"
         return {n: files.get(p) is not None for n, p in paths.items()}
 
+    async def _team_mine(self, name: str, doc: Mapping[str, Any]) -> bool:
+        """Whether the team's name is this home's on its repo, so its records and flow copy are read and written
+        (§4.4c *A team belongs to one home*)."""
+        repo = str(((doc.get("teams") or {}).get(name) or {}).get("repo") or "").strip()
+        return (await self._homes_whose(name, repo))["kind"] == "mine"  # type: ignore[attr-defined]
+
     async def rpc_team_switch_preview(self, team: str = "", flow: str = "", caller: Any = None) -> dict[str, Any]:
         """The switch preview (§4.9d *The flow pick and a switch*, TD-2062), read only: each open stage record of the
         team and what a switch to `flow` does to it, from the function the switch's reconcile takes, and `refused`
@@ -1450,6 +1461,7 @@ class SettingsMixin:
                 roots=roots,
                 live=self._team_live(name),
                 on_node=on_node,
+                mine=await self._team_mine(name, doc),
             )
         except Exception as e:  # noqa: BLE001 — a state branch not read is no preview, said
             raise RpcError(f"no preview of {name}'s switch: {e}") from None
@@ -1515,6 +1527,7 @@ class SettingsMixin:
                 roots=roots,
                 check=check,
                 on_node=on_node,
+                mine=await self._team_mine(name, doc),
             )
         except Exception as e:  # noqa: BLE001 — a refused push, an unread branch or a flow it cannot run refuse alike
             raise RpcError(f"{name} was not switched to {want}: {e}") from None
@@ -1756,9 +1769,16 @@ class SettingsMixin:
         doc = settings_mod.load()
         node = self._team_node(doc, name) if teamstore.switched(doc, name) else None
         got = await self._host_logins(node, doc, settings_mod.team_extra(doc, name), fresh=fresh)
-        return await asyncio.to_thread(
+        repo = str(((doc.get("teams") or {}).get(name) or {}).get("repo") or "").strip()
+        switched = teamstore.switched(doc, name)
+        mine = not switched or await self._team_mine(name, doc)
+        # why this home's **Start** is refused, in the words its press answers with (§4.4c *Start is refused*)
+        started = teamstore.started(self._host_rec.get("teams"), name)
+        refused = await self._homes_refusal(name, repo) if switched and not started else None  # type: ignore[attr-defined]
+        reply = await asyncio.to_thread(
             home_call(TEAM).call,
             team=name,
+            mine=mine,
             doc=doc,
             rows=got.rows,
             node=got if node else None,
@@ -1776,9 +1796,10 @@ class SettingsMixin:
             set_marks=self._set_marks(),
             # the home's reading of the team's repo, by its name: the head's unserved line (§4.9d, TD-2936)
             unserved=seams_mod.unserved(
-                seams_mod.reading_named(self._repos, str(((doc.get("teams") or {}).get(name) or {}).get("repo") or ""))  # type: ignore[attr-defined]
+                seams_mod.reading_named(self._repos, repo)  # type: ignore[attr-defined]
             ),
         )
+        return {**reply, "start_refused": refused} if refused else reply
 
     async def rpc_repo_size(self, repo: str = "", caller: Any = None) -> dict[str, Any]:
         """The newest figures of a repo's code size that an audit's record holds, for the Repo page's size line

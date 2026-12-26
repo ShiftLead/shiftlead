@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import agent_stage, identity, modes, reports
 from sessionorc.agent_common import RpcError
@@ -572,7 +573,7 @@ def _origin(monkeypatch):
     monkeypatch.setattr(agent_stage.gatesweep, "origin_url", lambda _root: "git@github.com:o/r.git")
 
 
-class _Agent(agent_stage.StageMixin):
+class _Agent(NoHomes, agent_stage.StageMixin):
     host = "here"
 
     def __init__(self, s=None):

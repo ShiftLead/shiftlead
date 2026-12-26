@@ -253,6 +253,7 @@ def team_lacks(
     readings: dict[str, Any],
     stand_in: Mapping[str, Path] | None = None,
     switched: Mapping[str, str] | None = None,
+    listed: Mapping[str, Collection[str]] | None = None,
 ) -> list[str]:
     """Where a repo's definitions on this host and its ledger's `Team` declaration disagree (§4.4 *A
     stale team*, *An untagged or unknown entry is handed to a techlead*, TD-730), each a lack: a
@@ -267,7 +268,8 @@ def team_lacks(
     each to its `repo`: a repo's definitions are then the teams it holds whose `repo` is the reading's `name`, started
     or not, matched by name and never by checkout path — so a `--root` reading pairs with the same teams, since a
     branch carries no team definition then — and no `needs_team` lack is said, the tagging seat being the repo's
-    built-in tech lead."""
+    built-in tech lead. `listed` is each repo's teams as every listed home names them, which count as defined too
+    (§4.4c)."""
     out: list[str] = []
     stood = {str(Path(k).expanduser().resolve()): Path(v) for k, v in (stand_in or {}).items()}
     for root, r in sorted(readings.items()):
@@ -280,6 +282,8 @@ def team_lacks(
         else:
             at = stood.get(str(Path(root).expanduser().resolve()), Path(root))
             defs = [t["team"] for t in teams.entry_teams(org, str(at.expanduser().resolve()), here)]
+        others = (listed or {}).get(str(name)) or ()
+        defs = sorted({str(t).casefold(): str(t) for t in [*others, *defs]}.values())
         declared = [str(t) for t in led.get("declared_teams") or []]
         stale = teams.stale_teams(declared, defs, led.get("entries") or [])
         names = [*declared, *(s["team"] for s in stale if s["kind"] == "left-out")]
@@ -327,6 +331,7 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
     repos_of: orgmod.ReposOf | None = None,
     readings: dict[str, Any] | None = None,
     stand_in: Mapping[str, Path] | None = None,
+    listed: Mapping[str, Collection[str]] | None = None,
 ) -> dict[str, Any]:
     """`ao org check`: the aggregate as a verdict — `{ok, lacks, warnings}`, `ok` false when
     anything is lacking. `notes` are `with_repos`' own (a repo file that cannot be read, a name
@@ -470,7 +475,7 @@ def check(  # noqa: PLR0913 — each argument is one thing the verdict reads
         else {}
     )
     if not off or settings is not None:
-        for line in team_lacks(org, here, readings or {}, stand_in, switched if off else None):
+        for line in team_lacks(org, here, readings or {}, stand_in, switched if off else None, listed):
             lack(line)
     for name in sorted(settings_mod.teams(settings or {})):
         # a switched team is its settings, and needs no definition (§4.9d, TD-2403)

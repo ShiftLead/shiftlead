@@ -451,6 +451,7 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
     users = sorted(p.name for p in src.rglob("*.py") if p.name != "stagerecord.py" and "stagerecord" in p.read_text())
     assert users == [
         "flow_save.py",
+        "homes.py",
         "job_prs.py",
         "stage_audit_end.py",
         "stage_audit_measure.py",

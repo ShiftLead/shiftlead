@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import hosts
 from sessionorc import settings as settings_mod
@@ -175,7 +176,7 @@ def test_cannot_run_names_the_model_and_a_mere_wait_is_not_it():
     assert ts.cannot_run("g", "wise", ["opus"], [], rows) == "g cannot run wise: its login list is empty"
 
 
-class _Agent(SettingsMixin):
+class _Agent(NoHomes, SettingsMixin):
     """The mixin's write, with its push, commit and caller graph stubbed."""
 
     def __init__(self):
@@ -362,6 +363,11 @@ def _agent_on(monkeypatch, body, live=()):
     async def pushed():
         a.__dict__["host_pushes"] = a.__dict__.get("host_pushes", 0) + 1
 
+    async def delete(team, repo):
+        if drop := getattr(body, "drop_copy", None):
+            drop(team, repo, ())
+
+    a._homes_delete = delete  # the branch's side of a Delete is `tests/test_homes.py`'s
     a._push_changes = pushed
     return a
 

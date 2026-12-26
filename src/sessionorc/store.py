@@ -467,7 +467,8 @@ class HostStore:
     and its board lines' and pull requests' clocks (§6 *Stuck work*, TD-1496, TD-3152), `builtins` each built-in
     set's `node_cannot_run` by set
     (§4.9d *Where a seat's session launches*, §5, TD-2276), `room_waits` what waits for room by host (§4.9
-    *What waits is said*, TD-2887, `sessionorc.roomwait`), `install_told` the `{why, url}` the person was last told of
+    *What waits is said*, TD-2887, `sessionorc.roomwait`), `homes` this home's id where the person gave a new one and
+    each repo's marks and standing aside (§4.4c, TD-3956), `install_told` the `{why, url}` the person was last told of
     the live copy's install (§6 *The live copy is read as installed*, TD-3346), `steps_told` the tick's failing steps
     the person was told of, `{<name>: {at}}` (§4.4 *One step's fault is not the tick's*, TD-3443), each
     shape-checked — written whole each
@@ -514,6 +515,14 @@ class HostStore:
             spells = raw.get(name) if isinstance(raw, dict) else None
             if isinstance(spells, dict) and (kept := {str(k): v for k, v in spells.items() if isinstance(v, dict)}):
                 rec[name] = kept
+        # `homes`: this home's id where `--new-id` gave one, and each repo's marks, wait and standing aside (§4.4c)
+        if isinstance(got := raw.get("homes") if isinstance(raw, dict) else None, dict):
+            repos = got.get("repos")
+            kept_homes: dict[str, Any] = {"id": got["id"]} if isinstance(got.get("id"), str) else {}
+            if isinstance(repos, dict) and (ok := {str(k): v for k, v in repos.items() if isinstance(v, dict)}):
+                kept_homes["repos"] = ok
+            if kept_homes:
+                rec["homes"] = kept_homes
         told = raw.get("install_told") if isinstance(raw, dict) else None
         if isinstance(told, dict) and isinstance(told.get("why"), str):
             rec["install_told"] = {"why": told["why"], "url": told.get("url")}

@@ -14,6 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 import yaml
+from homes_stub import NoHomes
 
 from sessionorc import settings as settings_mod
 from sessionorc import teamstore as ts
@@ -28,7 +29,7 @@ def _part_a() -> str:
     return text[text.index("# Part A — a switched home") : text.index("# Part B — a home not yet switched")]
 
 
-class _Home(SettingsMixin):
+class _Home(NoHomes, SettingsMixin):
     """The mixin's team writes on a scratch `SHIFTLEAD_HOME`, its pushes, commit and caller graph stubbed."""
 
     def __init__(self):

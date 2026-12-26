@@ -19,7 +19,18 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import agent_common, entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import (
+    agent_common,
+    entryid,
+    gatesweep,
+    hosts,
+    naming,
+    roomwait,
+    seams,
+    seats,
+    teamstore,
+    workorders,
+)
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
 from sessionorc.agent_ids import origin_key
@@ -32,6 +43,7 @@ NAME = "stage"
 FLOW = "flow"
 TEAM = "team"
 TICK = "stage_tick"
+HOMES = "homes"  # `shiftlead.homes` (§4.4c)
 JOB_PRS = "job_prs"
 LIFTS_MERGE = "lifts_merge"  # the merge gate the lifts pass lands by (`shiftlead.stage_merge`, §4.4, TD-3632)
 STAGE_EVERY = 60.0  # seconds between two stage passes at the home (§4.9c *The home acts only where no session will*)
@@ -323,6 +335,8 @@ class StageMixin:
         root, seen = await self._stage_place(s)
         pool = await self._stage_end_pool(root)
         address = self._address(s)  # type: ignore[attr-defined]
+        repo = PurePath(root).name
+        home = self._homes_id()  # type: ignore[attr-defined]
         body = functools.partial(
             calls.call,
             root=root,
@@ -339,6 +353,8 @@ class StageMixin:
             blocking=blocking,
             leased=own_lease(s, tid),
             whose=functools.partial(self._outside, root),  # type: ignore[attr-defined]
+            home=home,
+            held=self.__dict__.get("_homes_held", {}).get(repo),
             **({"filing": filing} if filing is not None else {}),
             **({"waive": waive} if waive is not None else {}),
             **({"fix_pr": fix_pr} if fix_pr is not None else {}),
@@ -447,8 +463,10 @@ class StageMixin:
         began = datetime.now(UTC)  # the forget pass's reading of each team is judged from here (TD-3025)
         try:
             doc = await asyncio.to_thread(settings_mod.read)
+            roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
             host_teams = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            if doc is None:
+            if doc is None:  # no team to pass over, so the homes' step is run by itself for every repo (§4.4c)
+                self._homes_tasks(roots, {})  # type: ignore[attr-defined]
                 return
             # every switched team, a switching one included, by its repo: the teams a stage record may name (§4.4
             # *What the stage passes tell it*, TD-3025)
@@ -456,7 +474,8 @@ class StageMixin:
             await self._drop_taken()
             by_repo = stage_teams(doc, host_teams)
             calls = home_call(TICK)
-            roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
+            # every repo no pass is taken on runs the homes' step in a task of its own, a switching team's among them
+            self._homes_tasks(roots, by_repo)  # type: ignore[attr-defined]
             await self._unteamed_waits(calls, doc, by_repo, roots)
             if not by_repo:
                 return
@@ -575,8 +594,10 @@ class StageMixin:
             ):
                 if call is None or args is None:
                     continue
+                branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
+                seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
                 try:
-                    got = await asyncio.to_thread(call, root, *args, local=self.host)  # type: ignore[attr-defined]
+                    got = await asyncio.to_thread(call, root, *args, local=self.host, **seen)  # type: ignore[attr-defined]
                 except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
                     log.exception("rule 13's reading of %s failed", root)
                     continue
@@ -650,6 +671,22 @@ class StageMixin:
         begun are kept (`_taken`) and every checkout of the repo marked again, a pass that read none included (§4.4
         *Work already begun is counted apart*); and
         what it read of each team's holders for the forget pass (`_stage_holds`, by team, with `began`, TD-3025)."""
+        repo = name or PurePath(root).name
+        homes = await self._homes_step(root)  # type: ignore[attr-defined] — before any act of this repo's pass (§4.4c)
+        branch_of_homes, home = self._homes_predicate(repo)  # type: ignore[attr-defined]
+        if homes is not None and homes.held:  # no pass at all: rule 13 keeps reading it, as held back
+            self.__dict__.setdefault("_stage_repo_skipped", set()).add(repo)
+            return
+        if branch_of_homes is not None:
+            elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)
+            args = {
+                **args,
+                "teams": {t: e for t, e in args["teams"].items() if not elsewhere(t)},
+                "branch_of_homes": branch_of_homes,
+                "home": home,
+            }
+            if not args["teams"]:
+                return
         try:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
@@ -681,7 +718,6 @@ class StageMixin:
                     str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
                 }
         taken = getattr(got, "taken", None)
-        repo = name or PurePath(root).name
         if isinstance(taken, Mapping):
             self._taken[repo] = {str(k): dict(v) for k, v in taken.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
         refused = getattr(got, "start_refused", None)

@@ -1026,6 +1026,9 @@ class TickMixin:
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name})
                 continue
             waits = self._pr_waits.get(name)
+            held_back = name in self.__dict__.get("_homes_held", {})  # §4.4c: all but what a session holds is elsewhere
+            if held_back:
+                waits = waits if waits is not None else {}
             settled = stuck_mod.board_read(reading) == "good" and stuck_mod.ledger_read(reading)
             facts = self._pr_facts(graph, root, reading, roots, now) if settled and waits is not None else None
             for row in prs["open"]:
@@ -1034,6 +1037,9 @@ class TickMixin:
                     continue
                 key = stuck_mod.pr_key(name, n)
                 wait = (waits or {}).get(str(n)) or {}
+                if held_back:
+                    mine = any(workorders.holds_pr(r, row) for r in graph.values() if r.repo == root)
+                    wait = {} if mine else {"why": "elsewhere"}
                 if wait.get("why") == "board":
                     continue
                 stored = {m: d[key] for m, d in kept.items() if key in d}
@@ -1112,7 +1118,7 @@ class TickMixin:
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (
-            why == "person"
+            why in ("person", "elsewhere")
             or (bool(entry) and entry in facts["entries"])
             or n in facts["prs"]
             or reports.another_login(row)
@@ -1213,6 +1219,9 @@ class TickMixin:
                 held = stuck_mod.holders(key, peers, now)
                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], key))), default=None)
                 muted = stuck_mod.asked_about(o, asked)
+                waits = (self._board_waits.get(name) or {}).get(key.removeprefix(workorders.PREFIX)) or {}
+                if waits.get("why") == "elsewhere" or (name in self.__dict__.get("_homes_held", {}) and not held):
+                    muted = True  # another home's (§4.4c *Stuck work another home has*): its clock kept, `asked` set
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
                 if muted:
@@ -3607,7 +3616,7 @@ class TickMixin:
                 rule = (conf.get(team) or {}).get("schedule")
                 if rule and not rule.get("profile") and self._first_shape_off and teamstore.switched(doc, team):
                     # a switched team's rule names a login and sets the started mark (§6 *Schedule*, TD-2065)
-                    self._schedule_switched(team, rule, rec, doc, now)
+                    await self._schedule_switched(team, rule, rec, doc, now)
                 # after the cut-over no first-shape rule replays a team (§4.9e), and before it no login's rule fires
                 elif not rule or not rule.get("profile") or self._first_shape_off:
                     rec.pop("schedule_next", None)  # cleared: nothing upcoming; `schedule_fired` stays, a fact
@@ -3648,7 +3657,7 @@ class TickMixin:
         how = await self._schedule_start(team, records, now, _iso_of(due))
         self._schedule_fired(which, rec, due, how)
 
-    def _schedule_switched(
+    async def _schedule_switched(
         self, team: str, rule: dict[str, Any], rec: dict[str, Any], doc: dict[str, Any], now: datetime
     ) -> None:
         """A switched team's schedule on one tick (§6 *Schedule*, *After the cut-over*; §4.9d *When it runs*,
@@ -3678,6 +3687,9 @@ class TickMixin:
             how = "left"
         elif why:  # a repo the home reads as unserved starts no team (§4.9d, TD-2936)
             log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), why)
+            how = "left"
+        elif (refused := await self._schedule_homes(team, repo)) is not None:  # type: ignore[attr-defined]
+            log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), refused)
             how = "left"
         else:
             teamstore.mark_started(held, team, "schedule", now_iso())

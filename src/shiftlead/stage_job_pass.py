@@ -13,7 +13,7 @@ that stage's session here too, which no job session of the seat holds back (`sta
 from __future__ import annotations
 
 import logging
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -252,7 +252,12 @@ def _started_one(got: JobStep) -> bool:
 
 
 def seat_pass(
-    store: StageStore, seat: str, objects: Mapping[str, str | stage_job.PrObject], f: JobFacts, reach: JobReach
+    store: StageStore,
+    seat: str,
+    objects: Mapping[str, str | stage_job.PrObject],
+    f: JobFacts,
+    reach: JobReach,
+    elsewhere: Callable[[str | None], bool] = lambda _team: False,
 ) -> tuple[JobStep, ...] | None:
     """One pass over `seat`'s jobs. `objects` is the seat's trigger (`stage_job.board_objects` or `pr_objects`): each
     object's key and when it asked (a pull request's a `PrObject`, its kind with it). Every open record of the seat
@@ -266,7 +271,10 @@ def seat_pass(
     except (StateError, ValueError):
         log.exception("the job records of seat %s could not be read", seat)
         return None
-    opened = {k: r for k, r in records.items() if not r.get("closed_at")}
+    # another home's open job, or one of a team nobody lists, is left as it is, its object no job of this home's
+    theirs = {k for k, r in records.items() if not r.get("closed_at") and elsewhere(r.get("team"))}
+    objects = {k: o for k, o in objects.items() if k not in theirs}
+    opened = {k: r for k, r in records.items() if not r.get("closed_at") and k not in theirs}
     first = f.first_started
     syncs = [k for k, o in objects.items() if isinstance(o, stage_job.PrObject) and o.kind == "sync"]
     queued = stage_job.order(opened.values(), objects, job_stage(f.docs.get(first) or {}) if first else None, syncs)

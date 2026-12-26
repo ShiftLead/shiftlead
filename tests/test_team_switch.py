@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import link
 from sessionorc import settings as settings_mod
@@ -338,7 +339,7 @@ def test_the_switch_is_refused_before_the_marker_over_a_newer_version_and_to_the
 # -- the host agent's call ------------------------------------------------------------------------------------------
 
 
-class _Agent(SettingsMixin):
+class _Agent(NoHomes, SettingsMixin):
     def __init__(self, body, live=()):
         self._bg = set()
         self.body = body

@@ -2234,7 +2234,7 @@ def ci_not_run_kinds(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 WORK_IDS = 5  # §4.5a *Inbox row: team start*: five ids at most, then *and n more*
 # §4.5a *Inbox row: team start*, a stopped team's: the words after *stopped*, by `stopped.by` (TD-781)
-STOPPED_BY = {"person": " by you", "until": " at its stop time"}
+STOPPED_BY = {"person": " by you", "until": " at its stop time", "taken": ": another home has its work"}
 
 
 def work_ids(mark: Mapping[str, Any]) -> list[str]:

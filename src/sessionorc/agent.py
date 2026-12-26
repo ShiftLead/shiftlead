@@ -303,6 +303,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
 from sessionorc.agent_director import DirectorMixin
 from sessionorc.agent_doctor import DoctorMixin
 from sessionorc.agent_forget import ForgetMixin
+from sessionorc.agent_homes import HomesMixin
 from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
@@ -727,6 +728,7 @@ class HostAgent(
     LoginsMixin,
     NodeToolsMixin,
     StageMixin,
+    HomesMixin,
     PaneEndMixin,
     ForgetMixin,
     DirectorMixin,
@@ -2000,6 +2002,10 @@ class HostAgent(
                 for team, rec in sorted((self._host_rec.get("teams") or {}).items())
                 if isinstance(rec, dict) and any(isinstance(rec.get(k), dict) for k in ("started", "stopped"))
             }
+            # why a team's **Start** is refused, as the homes' step last read the branch (§4.4c *Start is refused*)
+            for team, words in sorted((self.__dict__.get("_homes_refused") or {}).items()):
+                out["team_marks"].setdefault(team, {})["refused"] = words
+            out["homes"] = self._homes_readings()  # §4.4 *A stale team*, §4.9d *New team*: every listed home's teams
         else:
             out["link"] = dict(self.home_link)
         return out
@@ -5574,6 +5580,7 @@ class HostAgent(
             renames=renames,
             delete=delete,
             roots=hosts.local_host().repos(),
+            home=self._homes_id(),  # a save re-keys this home's alone
         )
         if "refused" in got:
             raise RpcError(str(got["refused"]))
