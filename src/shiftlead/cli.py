@@ -33,6 +33,7 @@ from sessionorc import (
     logins,
     naming,
     paths,
+    person_words,
     prefs_groom,
     promote,
     reports,
@@ -7446,7 +7447,8 @@ def cmd_ui(args: argparse.Namespace) -> int:
 def skill_text() -> str:
     """The `ao` skill (design §4.7, TD-019): front matter + rules, shipped with the package so it can
     be printed anywhere `ao` runs — `ao --skill > .claude/skills/ao/SKILL.md` installs it in a repo."""
-    return resources.files("shiftlead").joinpath("skill.md").read_text(encoding="utf-8")
+    # the skill belongs to no repo until it is asked for, so its passages say both roads (§4.4b)
+    return person_words.fill(resources.files("shiftlead").joinpath("skill.md").read_text(encoding="utf-8"), None)
 
 
 def team_skill_text() -> str:

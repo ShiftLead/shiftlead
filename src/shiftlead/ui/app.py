@@ -5601,7 +5601,11 @@ def _new_routes(app: FastAPI, h: SimpleNamespace) -> None:
         # read at the home whatever host the session lands on; a listing that fails refuses the start by name
         # — and the record keeps the parts beside the joined text, so the *told at start* row heads each by its
         # source (§4.5a, TD-1017)
-        package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS))
+        try:  # the repo's own words on how a question is written (§4.4b), read as its config was, a node's too
+            moved = await asyncio.to_thread(repoconfig.moved_repo, cfg)
+        except OSError:
+            moved = None  # unreadable: both roads
+        package = repoconfig.entry_text(*(repoconfig.ADDED_ENTRY[s] for s in repoconfig.ENTRY_SLOTS), moved=moved)
         try:
             told, told_parts = await asyncio.to_thread(
                 lambda: layers.told(package, "entry.md", root, layers.roots_of(org_here()[0], host_name()))
