@@ -2,22 +2,29 @@
  "id": "TD-4149",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4149",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4149",
  "pr": 7055,
- "entered_at": "2026-12-26T06:37:12Z",
+ "entered_at": "2026-12-26T06:40:54Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "0030cc29459dc2d83c2cbb303180a414a8b81b32",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T06:37:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 0030cc2. One finding to fix, five minor. 1. build-changing. The design has the keeper also keep the build's records to make the find's index from (\u00a74.4 \"The find's index is made after the rows are kept\"; the entry's Worth keeping: \"keeps two of the home's answers\"). The index does not read them: find_index (src/shiftlead/ui/app.py) calls attach_cards with starts=False, fleet is used only for Start session, and its docstring says \"no fleet names a session: the reading alone does\". A builder would hold the whole `list` answer for nothing, or wonder whether the trimmed records the keeper already holds are meant. Fix: the queue reading and the reading's own sections and Later are what it is made from; drop the records and correct Worth keeping. 2. minor. \u00a74.5a row \"Queue page | filters, find\" says when the find asks (250 ms after the last key). The design adds an ask on the box's focus and does not touch the row, and the review record's Reach says no control changes. Add it there as designed, TD-4157. 3. minor. \u00a74.4 \"A build's reads are made together\" names only host and repos as answers two places ask for. In today's build `ops` (failed) is asked by both board_all and ledger_view, `list` again by board_all when the first shape is off, and the person inbox again by person_waits when nobody watches (same parameters), while person_inbox writes into that answer (names, board_default), against \"neither writes into it\". The list of what a failed read means also leaves out `host`, which fails the build in person_states. 4. minor. \u00a74.4 \"The rows a page draws\" still says \"The same build makes what the Queue's find matches against ... kept beside the reading\", with no designed/TD-4157 mark, against the two new passages. 5. minor. TD-3218 is Blocked by TD-4149 alone and has no live event for TD-4156 or TD-4157 (earlier builds each got one). TD-4149 archives when the last build merges, so nothing then holds the check until both are live. 6. minor. \"After its rows event is sent\" reads as inside build_once, where the next build would wait the index's ~0.7 s, against \"no move waits for it\". Say it runs apart from the keeper's loop, and give TD-4157 a test that a build asked while the index is being made starts at once. The Worth keeping answers otherwise hold, and the synopsis matches the design.",
+   "by": "ao-shiftlead-first-read-td-4149",
+   "to": "design",
+   "head": "0030cc29459dc2d83c2cbb303180a414a8b81b32",
+   "findings": {
+    "all": 6,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4149",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:37:50Z",
+    "ended": "2026-12-26T06:40:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 869166,
+      "cache_write": 138998,
+      "input": 20,
+      "output": 9052,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7335
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:40:54Z"
   }
  ],
  "intent": null,
