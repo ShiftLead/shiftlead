@@ -5,17 +5,35 @@
  "object": "7038",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7038",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261226T041612Z",
  "pr": 7038,
- "entered_at": "2026-12-26T04:48:09Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-26T04:50:43Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "945a951dbe3bf001eb05904578f03fcdb9359749",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read #7038 at 945a951db. Two sentences say what the code does not; both are wording fixes inside this pull request. 1. (build-changing) docs/design/4.9c-flows.md, *The stage's question*: \"the entry does not hold (a moved repo's entry holds it too, \u00a74.4b ...)\". No code does this. board.question_detail leaves **In full:** out of the entry's Context for every repo, and _ask_in_tree always files the board item, with no moved-repo branch. The \u00a74.4b paragraph cited is marked *designed, not built*, TD-3596 (still Open). Fix: take the parenthetical out, or mark it \"(*designed, not built*, TD-3596: ...)\". 2. (build-changing) docs/design/4.9f-adding-entries.md, *Entries to review*: \"(*Designed, not built*, TD-3640.)\" now opens the whole paragraph, so it also marks as unbuilt the `rereading` sentences that follow. Those are built: agent_intake sets `rereading`, and entries_review draws *Being read again* with its why after two minutes and Drop it and Fix it (TD-3639, resolved). Fix: put the mark on the first sentence alone (the Personal entry whose push has not landed). 3. (minor) docs/design/5-configuration.md, the `director:` line: \"(with `asks`, `groom` and `watch`, TD-657; ...)\". `watch` is TD-1934's (agent_tick._watch_cause; \u00a75's `director:` table says so), not TD-657's. Write \"`asks` and `groom`, TD-657; `watch`, TD-1934\". No sentence changes what the code should do. The other changed sentences I checked against the code or the ledger hold.",
+   "by": "ao-shiftlead-fact-check-job-pr-7038",
+   "to": "build",
+   "head": "945a951dbe3bf001eb05904578f03fcdb9359749",
+   "at": "2026-12-26T04:50:43Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
