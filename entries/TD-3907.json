@@ -2,19 +2,19 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3907",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T07:05:51Z",
+ "entered_at": "2026-12-26T07:11:12Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "02bb48eb23c04c024f5131e7fc5b85308022bb19",
+   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "c7a2ad2b4ccc0eef5c75b90a41a31e3cf523602b",
@@ -667,6 +667,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T07:05:51Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready, three minor findings. (1) Main now has TD-3958 (merged after this branch forked): an audit goes on from another home's last run, but transcripts are per machine, so lines the earlier home's machines wrote after its base are never read, and a team that takes the audit up finds its own first read_from equal to the record's and reads 27 days extra; \u00a74.7's 'no gap and no overlap' needs a line. (2) The PR now conflicts with main in docs/design/4.5a-controls.md and needs a rebase. (3) TD-4125 says the auditor supplement's filing rules hold, and those search docs/ledger/ 'not archive/', while \u00a74.7 has this audit pass over a cause this repo archived Dropped; the friction part of the supplement should say the design's rule wins.",
+   "by": "ao-shiftlead-first-read-td-3907",
+   "to": "second-read",
+   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T07:06:12Z",
+    "ended": "2026-12-26T07:11:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2481944,
+      "cache_write": 145822,
+      "input": 42,
+      "output": 19798,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0296
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 148,
+      "output": 87463,
+      "cache_read": 7995505,
+      "cache_write": 682892,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.406
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T07:11:12Z"
   }
  ],
  "intent": null,
