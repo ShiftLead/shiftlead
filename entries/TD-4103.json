@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4103",
+ "holder": null,
  "branch": "build-td-4103",
  "pr": 7014,
  "entered_at": "2026-12-26T00:12:58Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "ae427f726481fc7a212c67e278e9145875eac7ca",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ae427f726481fc7a212c67e278e9145875eac7ca",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -91,6 +96,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:12:58Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ae427f726. ledgerboard#TD-491 and agent-cadence#TD-429 are filed and open on their default branches, and between them they carry every part and fixture the entry's Fix asks for; agent-cadence#TD-297 is archived as dropped; TD-4104 waits on both by id, and no live text still points at TD-4103 as the blocker. The change to 4.4b is references only, so it needs no history line. Precheck green on this head.",
+   "by": "ao-shiftlead-protected-read-td-4103",
+   "to": "merge",
+   "head": "ae427f726481fc7a212c67e278e9145875eac7ca",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4103",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:13:23Z",
+    "ended": "2026-12-26T00:14:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 201101,
+      "cache_write": 54562,
+      "input": 8,
+      "output": 2097,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5187
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:14:13Z"
   }
  ],
  "intent": null,
@@ -101,5 +147,10 @@
   "ao-shiftlead-protected-read-td-4103": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ae427f726481fc7a212c67e278e9145875eac7ca",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
