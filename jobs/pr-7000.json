@@ -9,7 +9,7 @@
  "holder": null,
  "branch": "td4094-docs-audit",
  "pr": 7000,
- "entered_at": "2026-12-26T21:51:56Z",
+ "entered_at": "2026-12-26T21:52:17Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
@@ -17,12 +17,16 @@
  },
  "moves": 4,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
+   "passed": true
   }
  },
  "history": [
@@ -61,7 +65,21 @@
    "to": "protected-read",
    "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
    "at": "2026-12-26T21:51:56Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
+   "at": "2026-12-26T21:52:17Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
