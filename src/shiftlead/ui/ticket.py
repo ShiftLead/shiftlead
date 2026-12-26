@@ -547,8 +547,9 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
 
 def step_of(c: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """A kept card's one step (§4.5 screen 12 *The grouped steps*, TD-3497): its only item for the person, where that is
-    one board line of kind `act`, or a moved repo's entry whose need is a `step` (TD-4092); else None. A note that asks
-    nothing (*Read*) is no item for the person; an item *with you* or answered, which the card draws, is one."""
+    one board line of kind `act`, or a moved repo's entry whose need is a `step` that is no look (TD-4092); else None.
+    A note that asks nothing (*Read*) is no item for the person; an item *with you* or answered, which the card draws,
+    is one."""
     w = c.get("wants") or {}
     items = [*(w.get("decide") or ()), *(w.get("do") or ())]
     if c.get("group") != "kept" or len(items) != 1 or w.get("with_you") or w.get("answered"):

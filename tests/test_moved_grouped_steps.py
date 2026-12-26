@@ -21,6 +21,11 @@ def _step(n: int, **fields: str) -> str:
     return _q(n, f"step {n}", "step (paul)", f"**Last step:** Do thing {n}.\n\n", **fields)
 
 
+def _look(n: int) -> str:
+    pair = "**Answers:** Works | Not right: <what>\n\n**Lifts:** Works\n\n"
+    return _q(n, f"look {n}", "step (paul)", f"**Last step:** Look at thing {n}.\n\n{pair}")
+
+
 def _ids(cards) -> list[str]:
     return sorted(c["id"] for c in cards)
 
@@ -47,6 +52,20 @@ def test_a_step_put_off_leaves_the_box_and_two_left_stay_where_they_are(tmp_path
     root, r = _moved(tmp_path / "two", _step(1), _step(2), _step(3, **later))
     before = _view({root: r})
     assert gather_steps(before) == before
+
+
+def test_a_look_is_no_line_of_the_box_and_counts_toward_none(tmp_path):
+    root, r = _moved(tmp_path, _look(1), _look(2), _look(3))
+    before = _view({root: r})
+    assert gather_steps(before) == before, "three looks: no box, since no line of one could draw Done"
+    root, r = _moved(tmp_path / "mixed", _step(1), _step(2), _look(3))
+    before = _view({root: r})
+    assert gather_steps(before) == before, "two steps and a look are two lines"
+    root, r = _moved(tmp_path / "beside", _step(1), _step(2), _step(3), _look(4))
+    got = gather_steps(_view({root: r}))
+    assert _ids(got["up_next"]) == ["m#TD-004"]
+    (box,) = kept_drawn(got["kept"])
+    assert [x["c"]["id"] for x in box["steps"]["lines"]] == ["m#TD-001", "m#TD-002", "m#TD-003"]
 
 
 def test_a_question_beside_a_step_and_a_part_open_keep_their_own_cards(tmp_path):

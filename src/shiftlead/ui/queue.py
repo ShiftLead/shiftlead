@@ -1370,12 +1370,14 @@ def attach(
                 "red": e.get("row") == "red_pr",
                 # a board line's own kind, which the grouped steps read (§4.5 screen 12 *The grouped steps*, TD-3497)
                 **({"board_kind": str(e.get("kind") or "")} if e.get("row") == "board" else {}),
-                # a moved repo's step that is a need now, which they read too (§4.4b *The counts*, TD-4092)
+                # a moved repo's step that is a need now, which they read too (§4.4b *The counts*, TD-4092). A look is
+                # none of theirs: it wants *Works* or *Not right* from somebody who looked, and draws no **Done**
                 **(
                     {"step": True}
                     if e.get("row") == "ledger"
                     and e.get("moved")
                     and e.get("why") == "yours"
+                    and not e.get("look")
                     and not e.get("put_off")
                     and not e.get("early")
                     else {}
