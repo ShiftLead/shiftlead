@@ -2,22 +2,29 @@
  "id": "TD-3842",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3842",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3842",
  "pr": 7020,
- "entered_at": "2026-12-26T01:52:14Z",
+ "entered_at": "2026-12-26T01:56:59Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "bd322ace3b27d1c409f62be2e560a36d1cf8e79c",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T01:52:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "All minor, read at bd322ace3. Checked: the proposed flow.yml passes ao flow check with the two warnings the design names, merges_alone is true for Design; 115 designs, 33 sent back later, 381/47/13 and the size split reproduce from the stage records. 1 (minor) docs/synopses/TD-3842.md: 'it finds 86% of the serious faults in designs' overstates; it is 86% of the blocking findings the three reads raised, with First read reading first. 2 (minor) \u00a74.9c 'It has no Protected read': 'a change to a file under held: merges after Review, on Opus' is not so for a design pull request, which merges after Design review on Sonnet alone (held here includes docs/briefs/**, which designs edit). 3 (minor) \u00a74.9c the four lines: only design-build-review's says no protected second review and no audits; build-review's and build's are silent though they have neither. 4 (minor) docs/history/TD-3842.md and \u00a74.9c: the per-read medians count designs with no recorded cost as $0 (10 for First read, 16 for Fact-check), and First read comes out $2.19 that way, not $2.10 ($2.28 without them). 5 (minor) synopsis What it assumes: the one bullet, that nobody has a flow of this name, could have been looked up (this install has no org flows; the repo has only design-wise-shiftlead).",
+   "by": "ao-shiftlead-first-read-td-3842",
+   "to": "second-read",
+   "head": "bd322ace3b27d1c409f62be2e560a36d1cf8e79c",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3842",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T01:53:58Z",
+    "ended": "2026-12-26T01:56:59Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1389794,
+      "cache_write": 121312,
+      "input": 28,
+      "output": 12339,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7477
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T01:56:59Z"
   }
  ],
  "intent": null,
