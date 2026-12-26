@@ -1,0 +1,27 @@
+{
+ "id": "pr-7089",
+ "kind": "fix",
+ "seat": "unheld-pull-requests",
+ "object": "7089",
+ "team": "ao-grind",
+ "flow": null,
+ "stage": "fact-check",
+ "holder": null,
+ "branch": "audit-fix/ao-grind/docs-audit/20261226T154456Z",
+ "pr": 7089,
+ "entered_at": "2026-12-26T16:09:20Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "verdicts": {},
+ "history": [],
+ "closed_at": null,
+ "audit": "audit:ao-grind/docs-audit",
+ "paths": [
+  "docs/design/**",
+  "docs/glossary.md",
+  "README.md"
+ ],
+ "opened_at": "2026-12-26T16:09:20Z"
+}

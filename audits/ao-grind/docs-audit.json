@@ -1,6 +1,17 @@
 {
  "base": "504f958ffc103bc2b797243c49271a79d3859391",
- "ended": null,
+ "ended": {
+  "at": "2026-12-26T16:09:20Z",
+  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-4294: a docstring and a comment in the home's tick still name the single-lift order #7058 removed. Wording drift in the design and glossary is fixed in #7089."
+ },
+ "filing": 7090,
+ "filing_head": "73abb2a6200d2e7ca6ff057fe11b3b0362c589e0",
+ "filing_merge": {
+  "since": "2026-12-26T16:09:20Z"
+ },
+ "fix_pr": 7089,
  "handed": [
   {
    "pr": 5909,
@@ -13,10 +24,18 @@
   {
    "pr": 7039,
    "read_from": "9543e948a3e664cff8146212d16d4ca12201f142"
+  },
+  {
+   "pr": 7090,
+   "read_from": "9379ba184acb5a0eea547ffd8128b6c18ec3bc43"
+  },
+  {
+   "pr": 7089,
+   "read_from": "9379ba184acb5a0eea547ffd8128b6c18ec3bc43"
   }
  ],
- "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
+ "holder": null,
  "offers": 1,
- "read_from": "9379ba184acb5a0eea547ffd8128b6c18ec3bc43",
+ "read_from": "504f958ffc103bc2b797243c49271a79d3859391",
  "started_at": "2026-12-26T15:44:56Z"
 }
