@@ -2,17 +2,17 @@
  "id": "TD-3596",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3596",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3596",
  "pr": 7082,
- "entered_at": "2026-12-26T15:03:39Z",
+ "entered_at": "2026-12-26T15:11:23Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "22a2464dc275025fbed26f8c7d052cc28753f07c",
+   "head": "254f368698663e10c928595655cab312b7e148b0",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T15:03:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 254f368698663e10c928595655cab312b7e148b0. The first review's findings are fixed: an older line with the same words is replaced, a second Back to design\u2026 writes, and the boxes name the ledger. tests/test_moved_presses.py and tests/test_moved_needs.py pass here, as do the two browser test files the precheck failed in (108 together). Two things still have to change. 1. build-changing: a press that finds nothing to answer writes nothing and is reported as written. `board_moved._run` / `answer` return `{gone: True}` when the entry is archived, unknown, or its gate is already off, and `_moved_press` (agent_inbox.py, `if done.get(\"gone\")`) and `_moved_road` (`return {..., **checked, \"told\": [], \"readers\": []}`) pass that on without `moved` or a refusal. Only the lift path reads `gone`. Probed on the PR's code: - `ledger_decide` road=design on TD-999, which does not exist, returns gone; `ao td design TD-999` then prints \"TD-999 sent back to design\" and exits 0. road=done prints \"TD-999 done: its decided line is on the board\", exit 0, in a repo where no press writes the board. An old repo refuses both: \"is not an open entry of \u2026's ledger\". - A question whose gate came off origin since the page was read, answered \"Hold: wait for me\": reply gone, nothing written. app.js:3761 then says \"decided: \u2026 \u2014 written on the board on origin, TD-n's work order\" (3708 the same for a road), and on the Queue `AO.answerLanded` marks any reply `sent`. The person's words are lost and they are told they landed. Fix: refuse, or carry `gone` through and say so in the CLI, both toasts and the Queue's held answer (as the lift's \"is no longer held\" does), keeping a retry after a crash harmless. Add tests on what the CLI and the page say. The present test of Done\u2026 pressed again asserts only `gone is True`. The road's `already` reply also lacks `moved`, so a retried Back to design\u2026 names the board too. 2. build-changing: \u00a74.5a's row \"Inbox row: FYI\" lost its \"designed, not built, TD-3596\" mark and now says that in a moved repo the button is **Make it an entry**. No page draws it: `put_btn` (inbox_row.html:845) always says \"Put on the board\", with the title \"one line on a board, with a Due date\", and board_add.html says \"One new item on the board, its own file\". The host does file an entry, so the page tells the person the wrong thing. The form also offers only repos that carry a board (`inbox._board_choices`), and \u00a74.4b says a moved repo may have none. Fix: draw the button and form as the row says, with a UI check line and a test, or put the mark back naming the entry that will build it. 3. minor: tests/test_moved_presses.py `test_the_homes_clear_of_a_moved_question_takes_the_gate_and_its_sections_off` asserts the opposite of its name: the Ask stays.",
+   "by": "ao-shiftlead-review-td-3596",
+   "to": "build",
+   "head": "254f368698663e10c928595655cab312b7e148b0",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3596",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T15:04:07Z",
+    "ended": "2026-12-26T15:11:23Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1426596,
+      "cache_write": 189359,
+      "input": 24,
+      "output": 10435,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.009
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 12362,
+      "cache_read": 1293325,
+      "cache_write": 175472,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9098
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T15:11:23Z"
   }
  ],
  "intent": null,
