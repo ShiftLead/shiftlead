@@ -2,22 +2,29 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3956",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-26T21:47:50Z",
+ "entered_at": "2026-12-26T21:56:01Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b26677b8a223b74892eb615778c0fde9b9e51bbd",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T21:47:50Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b26677b8a. 8 findings, 7 blocking. Items 1, 3, 4, 5 and 6 were reproduced at that commit with small probes on tests/test_homes.py's two-home fixture; 2, 7 and 8 are from reading. 1. build-changing: a failed write during the ten minutes' wait makes a home stand aside from nobody. homes.py `_step` saves `state[\"wait\"]`, then writes the file. If that push fails (StateMoved, origin unreachable, no right to push) or the host agent stops in between, the file still holds the first foreign mark, and the next pass's `_marks` reads it as a second one. Probe: reset home, one StateMoved, next step gives aside, stop ['ao'], end ['ao'] and the \"Another machine runs as this home\" note. So a restored home on a busy branch loses its teams and sessions. Remember which foreign mark began the wait; only a different one is a second. 2. build-changing: a home that must do nothing still runs its pass when the step raises. agent_homes.py `_homes_step` returns None on any exception, and agent_stage.py `_stage_repo` skips only on `homes is not None and homes.held`. In case 1 the wait is saved, the step returns None, and the full pass runs during the wait. A wait or standing aside already on the host record is ignored the same way. Design 4.4c: it takes no act there. 3. build-changing: a Start pressed before the step has seen the foreign mark does the same as 1. homes.py `start` calls `_start_wait(state, now)` with no `seen` and writes nothing, so the next step reads the same mark as the second. Probe: reset home, Start, then step gives aside, stop ['ao'] and the note. 4. build-changing: a Start on a home that stands aside can leave Start disabled for good. In `_marks`, a new foreign mark first read after the ten minutes (`over`) returns \"aside\" without dropping `wait`. `start` then neither begins a new wait nor passes. Probe: the other home writes at 9.5 min of the wait, this one reads it at 11 min; a day later Start still answers \"press again in ten minutes\". Only --new-id ends it, which the design does not intend for the original machine. 5. build-changing: a home that stands aside can still write the other machine's files. `delete_team` checks only `whose`, which is MINE because both have one id, and `rpc_team_delete` does not ask whether the home is held back. Probe: Delete of `ao` on the copy that stands aside removed the original's flow copy and its homes file; its open jobs would lose their team too. By the same check, `switch_push` (a flow pick) and the Flows page's re-key are not held either. Design: the one that stands aside writes nothing more. Refuse these, or leave the branch alone, while held back. 6. build-changing: a home that was taken over tells its person twice. `_taken` adds the homes-taken note, then `_settle` runs with the same started marks and adds homes-listed: \"take its work over\", straight after being told it was taken over. Design: tells its person once. The test looks only at notes[0]. 7. build-changing: most of the Done when's tests are missing, and nothing tests the host agent's half. No test names sessionorc/agent_homes.py's step, `_homes_end`, `_homes_login`, the two RPCs or `ao repo homes`; tests/homes_stub.py replaces them with no-ops in the agent tests. Not covered among others: `ao stage end` refused on another home's record; the schedule's refusal; the hourly account read and its failed ask; the step with no or a broken settings.yml, and for a repo with no team; standing aside and the wait across a restart; sessions ended with unpushed work kept; a repo held back running no pass; pr_waits and both unteamed readings, and no job offered for a first build's red pull request; a `Team:` line moving an entry between homes; stale teams counting the other home's; a flow pick on a name another home lists. Items 1 to 6 sit in or beside these gaps. 8. minor: `stage_work.may_carry`'s docstring says `stage_job.pr_objects` asks it. It does not; `carried_prs` does, from `stage_job_tick.run` and `pr_waits`. What held: the three screenshots match their UI check lines, the page_widths line is there, the design changes are in the pull request, and the eight changed test files I ran pass (430 tests). I did not run the whole suite.",
+   "by": "ao-shiftlead-review-td-3956",
+   "to": "build",
+   "head": "b26677b8a223b74892eb615778c0fde9b9e51bbd",
+   "findings": {
+    "all": 8,
+    "blocking": 7
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T21:49:37Z",
+    "ended": "2026-12-26T21:56:01Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 988786,
+      "cache_write": 178686,
+      "input": 20,
+      "output": 12733,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.882
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T21:56:01Z"
   }
  ],
  "intent": null,
