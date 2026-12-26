@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3812",
+ "holder": null,
  "branch": "design-td-3812",
  "pr": 7096,
  "entered_at": "2026-12-26T19:11:40Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T19:11:40Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at a13e36e7. The design meets TD-3812's Done when, and TD-4298 is filed for the build. 5 findings, all minor; I checked each against the text and code at this head, and each was also raised by an earlier read and is still open. 1. \u00a76 'With no login' and 'The pick alone holds it' say nothing is closed when no login is usable. That is not so for a node's seat: _node_seat_list returns None only for 'cannot run', so the seat is closed, then refused by the node and left pending. TD-4298's Done when has no case for it. 2. A one-login Restart of an ended session at 100% with no reset known stays refused until some live session runs on that account, since the usage poll reads only live records' accounts. Neither \u00a76 nor the synopsis says so. 3. \u00a76 rule 1 'A lost brief' and \u00a74.1 still say a marked seat is closed and replayed, with no pointer to its being left open while no login is usable. 4. \u00a74.4's account of why a press record is public names a session only for not-clear; restart-full and restart-moved now carry one too. 5. 'Not worth keeping if' counts Restart presses only, so a seat relaunched on another login cannot show that half of the design was used.",
+   "by": "ao-shiftlead-fact-check-td-3812",
+   "to": "merge",
+   "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3812",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T19:12:38Z",
+    "ended": "2026-12-26T19:14:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1163086,
+      "cache_write": 126777,
+      "input": 24,
+      "output": 11217,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7356
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T19:14:54Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3812": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
