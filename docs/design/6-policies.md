@@ -3779,9 +3779,11 @@ is agent code and needs no grant; a session doing the same work does.
   calls reach `shiftlead`, since `sessionorc` never imports it; a call that fails is no reading, and the
   pass judges no sync PR of that repo that turn,
   that is not a draft and not `conflicting`, and whose `checks` read *green* — or, in a repo that
-  sets `precheck` (*The precheck on main*, *Where `precheck` is read*), read *none* with no
-  `cadence/precheck` on its head: no workflow runs on a PR there, so step 4's precheck is what makes
-  it green, and the *green* test applies after it (TD-1033). Only one that is
+  sets `precheck` (*The precheck on main*, *Where `precheck` is read*), *none*. **In such a repo a head
+  with no `cadence/precheck` status is unprechecked, whether it reads *none* or *green*** (TD-4164): a
+  workflow whose jobs are all skipped on the PR folds to *green*, and no check there stands for the
+  status the gate asks for, so step 4's precheck comes first and the *green* test applies after it
+  (TD-1033). The lifts pass below asks the same. Only one that is
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
 

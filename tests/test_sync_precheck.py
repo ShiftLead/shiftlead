@@ -19,7 +19,7 @@ import pytest
 from test_promote import _commit, _git, checkout  # noqa: F401 — `checkout` a fixture, shared
 from test_sync_pass import HEAD, ROOT, _names, _orders, _pr, _reading, agent, gh  # noqa: F401 — fixtures, shared
 
-from sessionorc import cadence, promote, sync
+from sessionorc import cadence, promote, reports, sync
 from sessionorc.models import now_iso
 
 REPO = "samscrape"
@@ -90,6 +90,14 @@ def test_a_none_pr_is_a_candidate_only_where_the_repo_sets_precheck_and_no_statu
     assert sync.candidates([_pr(checks="pending", prechecked=True)], {}, held, True) == []
 
 
+def test_a_green_head_with_no_status_is_unprechecked_and_a_row_that_reads_none_of_it_is_not():
+    assert reports.unprechecked(_pr(checks="green", prechecked=False))  # every job skipped (TD-4164)
+    assert not reports.unprechecked(_pr(checks="green", prechecked=True))
+    gitlab = _pr(checks="green")
+    gitlab.pop("prechecked", None)
+    assert not reports.unprechecked(gitlab)  # a row that carries no `prechecked` is one only while *none*
+
+
 def test_a_pr_waiting_on_its_precheck_waits_as_a_green_one_and_is_no_order():
     e = {"head": HEAD, "verdict": "", "why": "prechecking aaaaaaa", "tries": 0, "waiting_since": now_iso()}
     (pr,) = sync.mark([_none()], {"1097": e}, True)
@@ -141,6 +149,13 @@ def test_a_killed_runs_tree_is_dropped_by_its_own_prefix(monkeypatch, tmp_path):
 
 
 # -- at the home --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.integration
+async def test_the_pass_prechecks_a_green_head_that_carries_no_status(agent, gh, pre):  # noqa: F811
+    _reading(agent, _pr(checks="green", prechecked=False))  # every job skipped (TD-4164)
+    await agent._sync_pass()
+    assert _names(gh) == ["login", "check"] and _ran(pre, 1) == ["--pr 1097"]
 
 
 @pytest.mark.integration
