@@ -394,7 +394,7 @@ def test_the_waste_brief_asks_for_each_designs_third_answer_over_180_days():
         "design entries archived in the 180 days before this run",
         "since the audit's last start here where that is longer ago",
         "`Worth keeping:`",
-        "*Not worth keeping if*",
+        "third answer says what would show the design is not worth keeping",
         "so is a design with no such section",
     ):
         assert words in brief
