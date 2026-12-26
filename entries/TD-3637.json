@@ -2,17 +2,17 @@
  "id": "TD-3637",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3637",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3637",
  "pr": 7098,
- "entered_at": "2026-12-26T20:08:17Z",
+ "entered_at": "2026-12-26T20:12:15Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8ec3788ea54c1e070b114bcb2d5ab01dc53445f7",
+   "head": "f03643f95745ee86a3008fa602b0c863fe404384",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:08:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at f03643f95. The six findings of the last review are dealt with, except that the first still fails when the form is reopened. Finding 1 was reproduced in a browser against a real host agent; the rest are from reading. Two to fix, three minor. 1. build-changing: an Add whose answer is lost is still added twice, or can no longer be added, once the form is reopened. app.js keeps the operation id under a key of the whole body (words, place, priority, team, draft), but every opening sets Goes to back to \"Sort it for me\" (or the button's repo) and Priority to Medium. Steps: pick alpha, press Add, lose the answer, reload, open the form, press Add. With words alone there are two notes, one handed to alpha and one waiting to be sorted. With a picture the Add is refused, \"intake_add: draft draft-... is already claimed\", and it stays refused until the person deletes the path by hand, since draft_gone is false for a claimed folder. Editing a word after the lost answer takes the same path in the code. Design 4.9f says the browser keeps the id with the words until an Add of them lands, whatever failed before. Decide what a reopened form does with an unanswered Add (for instance, ask the home about the kept id first, or restore the picks with it), let the form recover from a claimed draft, and add a browser test that loses the answer, reloads and presses again, with and without a picture. 2. build-changing: design lines this change makes false. 4.5-ui.md, the press-timing passage, still says New session's Start and \"+ New's Shell\" are timed at the server alone as forms the browser submits; Shell, and Start on the form + Session opens, are now timed presses (shell_start, session_start), and neither name is in the list there. 4.5a, row \"team card: + card\", still sends the person to \"+ Session -> Session\"; the item is now Agent. 4.5a, \"the bar's three groups\", lists the tools without + Entry. 4.5a, \"Open a session\" and \"Name\", still speak of \"What\" being empty and of the lines under both buttons, which the form no longer has. 3. minor: the line for a team on another machine ignores the Team pick. _intake_place reads the machine with no team, and changing Team redraws nothing, so in a repo with two teams on different machines the form can leave the line out or show it wrongly. 4. minor: closing and reopening the form while Open a session is still out resets goBusy, so a second press can start a second session; each press mints its own id. 5. minor: leftovers. The hand_of docstring in app.py reads \"as the Add entry form's the hand-off does\", and app.css still hides #shellform, which is gone (tests/test_ui_bar_fit.py asserts that rule).",
+   "by": "ao-shiftlead-review-td-3637",
+   "to": "build",
+   "head": "f03643f95745ee86a3008fa602b0c863fe404384",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3637",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:08:33Z",
+    "ended": "2026-12-26T20:12:15Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 842516,
+      "cache_write": 178863,
+      "input": 16,
+      "output": 10585,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8112
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 10406,
+      "cache_read": 1269261,
+      "cache_write": 165542,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7864
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:12:15Z"
   }
  ],
  "intent": null,
