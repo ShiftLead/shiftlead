@@ -1995,6 +1995,12 @@ is agent code and needs no grant; a session doing the same work does.
          a pull request may rest overnight as its author means, and a draft parks one for longer. The person's own
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
+     - **With several homes on one repo** (*designed, not built*, TD-2033; §4.4c *Stuck work another home has*) a
+       decided line or a pull request that another home has is not read here: one carried by a record of a team
+       another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
+       another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
+       the home that does the shared work. A session here that holds one no record carries is still its actor. It is kept
+       in `stuck_open` with `asked` set, as one left to the person is.
      - **Acting.** `_stuck_pass` runs after rule 3's pass in the same tick, so `unfillable` holds this
        tick's words, and reads the repo readings (`_repos`) as the tick finds them — the detached repo pass's
        last readings, loaded from disk at a restart, stale but good — so a reading is absent only for a repo
@@ -2750,7 +2756,9 @@ is agent code and needs no grant; a session doing the same work does.
   in no branch list or PR base picker, and a branch protection rule never refuses it; it must not be
   matched by a tag protection rule. It says which commit is live, so on a public repo that is public
   too. It assumes one home per origin: a second home that promotes the same repo reads the first's tag
-  as someone else's, below.
+  as someone else's, below. (*Designed, not built*, TD-3958: with several homes on one repo, only the one that does its
+  shared work pushes the tag, §4.4c *Work that belongs to no team*; and it alone promotes a repo whose live copy is one for
+  all homes, TD-3971.)
   **The home tags only a commit a run finished at** (TD-1554; Fable's F132 form, Paul's Hold on TD-1437). A
   run **finishes** when it concludes — `check` reads its commit, the run has ended, and its smoke, where the
   run's tree's block has `smoke:`, has passed (*The smoke*, below) — and the conclusion then writes **`done`**,
