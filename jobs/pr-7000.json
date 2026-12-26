@@ -5,23 +5,24 @@
  "object": "7000",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7000",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td4094-docs-audit",
  "pr": 7000,
- "entered_at": "2026-12-26T21:48:32Z",
+ "entered_at": "2026-12-26T21:51:56Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "review": {
-   "head": "36b3fc065cce0126a3c07045c2c54e284fdd36b8",
+   "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -51,6 +52,15 @@
    "to": "review",
    "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
    "at": "2026-12-26T21:48:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d238edd11 against main at 2fdcb81e9. The last review's three findings are fixed, and the cited lines and causes in TD-4094 to TD-4097 and TD-4099 hold; the home does take a blank team pick with two built-in tech leads (_question_seat, _first_entry_seat), so TD-4095's Fix works. 1. minor: two Location lines leave out files their own Fix changes: TD-4096 omits src/sessionorc/cutshort.py, TD-4094 omits docs/design/4.10-messages.md. The Fix names both, so no builder is misled.",
+   "by": "ao-shiftlead-review-job-pr-7000",
+   "to": "protected-read",
+   "head": "d238edd11fb04c4696ccb07fd7bfe1b769a89bb8",
+   "at": "2026-12-26T21:51:56Z"
   }
  ],
  "closed_at": null
