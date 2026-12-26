@@ -2,22 +2,29 @@
  "id": "TD-3604",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3604",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3604",
  "pr": 7049,
- "entered_at": "2026-12-26T06:31:58Z",
+ "entered_at": "2026-12-26T06:36:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "828d250aa25e1948264fc9647319f41f51a8b636",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T06:31:58Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 828d250aa. The ID reader, the prose split and same-repo claims are sound, and I ran tests/test_short_name_ids.py green. Six findings, four blocking. 1. BLOCKING. Two repos on one short name still share a claim. In `_live_claims` (src/sessionorc/agent.py, about line 6449) `e.ref == ref` matches before the repo is looked at. I ran it: with repos `one` and `two` both holding SL-004, a claim in `two` is refused with \"is claimed by ao-one\". The Done when says two repos on SL \"keep apart in every key\". The same collision happens for equal TD numbers, and did before this change, but this entry asks for it to end. `_lease_holders` (agent_inbox.py, about 1255) also compares the ref with no repo. `test_two_repos_on_one_short_name_keep_apart` makes no claim: it checks one typed ref and that two qid strings differ, so it passes with the fault present. Fix: compare bare refs only within one repo, and have that test claim SL-4 in both. 2. BLOCKING. Typed IDs are respelled for progress, finding, slice and mail about only. Fix 2 and design 4.4 (*An id with the wrong prefix of the same repo still finds its entry*) cover every RPC and CLI argument. `ao rank TD-4` for SL-004: `cli._qid` gives `r#TD-004` (run), which is then looked up as text in each card's `order`, so it says the entry is on no open card. `ao stage show TD-4` passes the ID raw to `StageStore.entry` / `closed`. A prefix the repo does not list is not refused as such in either. TD-4154 files neither. Fix: pass both through the entryref reading, with a test each. 3. BLOCKING. `mail.work_settles` is half converted: the open-entry check uses `entryid.same`, but the `completed` and `archived` checks still compare text with `== ref`. Run: a question about TD-006 whose entry closed as SL-006 returns None, where the same spelling returns ('settled', 5). So a question asked before the filing merge never closes itself. Design 4.4 says mail is not rewritten and is matched by number. Fix: use `entryid.same` in both, with a test. 4. BLOCKING. The entry is archived as Resolved with its Done when unmet. Its Done when is a list of tests, and by the pull request's own words there is none for a stage run from offer to archive, a reserve giving SL-005, a rank line, or `--about` across repos. Fix 1 also asks every prose reader to take its repo's prefixes, and board readers are left out. The entry says that where the pin does not carry the new readers, the pin moves first; #7040 is still open. Findings 1 to 3 sit in or beside these untested cases. Fix: land #7040, then add those tests and readers here, or keep TD-3604 open for them rather than archive it. 5. Minor. Fix 3 asks that the tests holding docs/history, docs/synopses and docs/reviews file names take any prefix the ledger lists. tests/test_synopses.py is unchanged: `(TD-\\d+)\\.md`, and `_ledger_ids` globs `TD-*.md`, so the first SL synopsis would fail it. 6. Minor. The UI check's `page_widths.py` line does not say which widths were read; this repo's rule asks for a phone's, the middle's and a desk's, and 360, 721 and 1101 px.",
+   "by": "ao-shiftlead-review-td-3604",
+   "to": "build",
+   "head": "828d250aa25e1948264fc9647319f41f51a8b636",
+   "findings": {
+    "all": 6,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:32:38Z",
+    "ended": "2026-12-26T06:36:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1001400,
+      "cache_write": 150037,
+      "input": 20,
+      "output": 10043,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6015
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T06:36:46Z"
   }
  ],
  "intent": null,
