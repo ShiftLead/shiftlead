@@ -164,15 +164,16 @@ def person_text_problems(
     its row reads its answers word for word. In rule order; a problem with `refuse` true refuses the send."""
     split = paragraph_break(text)
     sentence, context = split if split is not None else (str(text or "").strip(), None)
-    return ledgerboard.person_text_problems(
-        sentence,
-        () if look else list(answers),
-        context or None,
-        question=kind == "ask",
-        people=(),
-        actors=PERSON_ACTORS,
-        default=None if look else default,
-    )
+    with ledgerboard.prefixed(entryid.all_prefixes()):  # an id of any repo's short name is a label too (§4.4)
+        return ledgerboard.person_text_problems(
+            sentence,
+            () if look else list(answers),
+            context or None,
+            question=kind == "ask",
+            people=(),
+            actors=PERSON_ACTORS,
+            default=None if look else default,
+        )
 
 
 # Suggested answers (§4.10 *Suggested answers*, 2026-09-20, TD-070): how many an `ask` or a `steer`

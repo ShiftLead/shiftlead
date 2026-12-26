@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import pytest
 from conftest import park_ticks
 
-from sessionorc import entryid, entryref, reports
+from sessionorc import entryid, entryref, reports, seams
 from sessionorc import ledger as ledger_mod
 from sessionorc import queue as queue_mod
 from sessionorc.agent_common import RpcError
@@ -62,8 +62,8 @@ def test_a_repo_with_no_prefix_line_reads_as_it_did(tmp_path):
 
 def test_a_ledger_declaring_version_5_is_unserved_and_says_so(tmp_path):
     _ledger(tmp_path, "SL", _entry("SL-004"), version=5)
-    got = _read(tmp_path)
-    assert "error" in got and "5" in got["error"]
+    got = seams.ledger(tmp_path)
+    assert got["state"] == "newer" and "Ledgerboard: 5" in got["why"]
 
 
 def test_a_cross_repo_blocker_resolves_by_repo_and_number(tmp_path):
