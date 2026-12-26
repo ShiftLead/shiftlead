@@ -162,10 +162,10 @@ not mix:
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
   A repo may add one of its own to a built-in flow (*designed, not built*, TD-4124). *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
-- **built-in seat** — one of the seats that stand outside every flow's path: tech lead, the prompts seat
+- **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
-  sweeper, the explainer (*designed, not built*, TD-4167; see **explanation**), and the sorter, which alone acts for no
-  repo (it splits what the person adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
+  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). A seventh, the explainer, is
+  *designed, not built* (TD-4167; see **explanation**). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
 - **explanation** — the few short parts a session that did not do the work, the **explainer** (a built-in seat), writes on
   a question that waits on the person: what it is, what matters, the recommendation and why, what waiting costs. It is
