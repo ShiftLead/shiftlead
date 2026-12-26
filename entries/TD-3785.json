@@ -2,17 +2,18 @@
  "id": "TD-3785",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3785",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3785",
  "pr": 7015,
- "entered_at": "2026-12-26T00:42:43Z",
+ "entered_at": "2026-12-26T00:46:25Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7ab2f814423e76c8164f28cfb763420528be3973",
+   "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T00:42:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 27376f7e9057d670115c4629bd1fc60a1846f3fb. 5 findings, all minor. The Worth keeping section is there, and the other answers to the first read hold where checked. 1. minor. TD-4115 item 1 names two places in ui/org.py, but org._https has a further caller there: line 361, the `web` fact of the team's repo. As written, _https outlives the build, though the entry's Replaces says it goes. Move it to code_host.web. 2. minor. TD-4115's Done when tests addresses only. Item 7 (the host's mark, `!n`, and the *merge request* hover) and item 4's host name beside *synopsis* could be skipped and it would still pass. The `#` is also written by hand in ui/inbox.py:337 (not in Location) and in the templates. 3. minor. \u00a74.10 *A reference is drawn as a link*, the bullet *What stays characters*, still says an `ssh://` URL and a `forge_of` other host draw characters. The new paragraphs link both (with the setting for the latter), and the bullet carries no TD-4114 mark, so taking the marks off leaves it false. 4. minor. The synopsis does not say that a public site's address wins over the setting (only `none` overrides it), which differs from the cadence tool and is a choice the person would weigh. 5. minor. The new paragraph opens \"Every address the home or a page makes on a code host comes from one module\"; ui/inbox.py:1258-1259 makes GitHub billing addresses, which the table does not hold. Say pull request, issue, file and repo page.",
+   "by": "ao-shiftlead-first-read-td-3785",
+   "to": "second-read",
+   "head": "27376f7e9057d670115c4629bd1fc60a1846f3fb",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3785",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T00:43:26Z",
+    "ended": "2026-12-26T00:46:25Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1161270,
+      "cache_write": 125009,
+      "input": 24,
+      "output": 15612,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7723
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 15728,
+      "cache_read": 974594,
+      "cache_write": 121857,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7422
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T00:46:25Z"
   }
  ],
  "intent": null,
