@@ -1,8 +1,10 @@
-This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where a switched team's repo rules are named*): what this repo asks of a run of either of its flow's two audits, beyond the brief around it. Your run is the one your lane names, `audit:ao-grind/docs-audit` or `audit:ao-grind/tests-audit`: read the common part and your audit's part, and leave the other. The person is Paul.
+This is the shiftlead repo's part of an audit run's brief (design §4.9d *Where a switched team's repo rules are named*): what this repo asks of a run of any of its flow's four audits, beyond the brief around it. Your run is the one your lane names, `audit:ao-grind/docs-audit`, `audit:ao-grind/tests-audit`, `audit:ao-grind/code-audit` or `audit:ao-grind/waste-audit`: read the common part and your audit's part, and leave the others. The person is Paul.
 
 ## Every run
 
-**The reading rule** is `AGENTS.md`'s: never read `docs/design/` or the ledger whole; read the diff, then only the sections and entries it names or touches.
+**The common part is the docs, tests and code audits'**, which count a range of pull requests and file an entry a finding or a cause. **The waste audit** takes from it only *The reading rule* and *How the filing pull request lands*, and there only the independent fact-check and its `cadence-review:` comment: it counts no range, files one entry, the list, as its brief says, and ends with its filing pull request open, which the home merges. Its own part is at the end.
+
+**The reading rule** is `AGENTS.md`'s: never read `docs/design/` or the ledger whole; read the diff, then only the sections and entries it names or touches. The waste audit has no diff: only the never-read-whole half holds for it.
 
 **Which pull requests your run counts.** The ones your run's own part above names: the first-parent commits after its `read_from` up to and including its base, narrowed by the audit's `touching:` pathspecs, as the command it gives you lists them (design §4.9c *The run reads from `read_from` to its base*). This repo squash-merges, so each commit is one pull request, its subject ending `(#n)`; a run offered again keeps its range.
 
@@ -41,3 +43,36 @@ A missing or weak test is `**Owner:** grinder`, `**Kind:** build`; one that need
 **Running the suite.** In your worktree, `pdm sync -G ui -G dev` first, once in a new worktree (under a minute): it has no virtualenv of its own, and until it does `pdm run` finds the live install's `pytest` and `ruff`. A test run that would import another checkout's or the live install's packages stops before any test, naming this cure (`tests/_install_check.py`, TD-3377). Then `pdm run test`, `pdm run lint`, and `pdm run pytest -q tests/<module>.py` for one module. `pdm run fmt` rewrites only the files `pdm run lint` refuses as unformatted (ruff is pinned, so main is already formatted).
 - **A session runs one test run at a time** (design §6): never start two test runs, or a pool of them, at once; a second run waits on the session's run lock.
 - **A mutation run**, where you want more than the one revert above, is a loop of that revert-and-run check, one mutant at a time, in one clone under `$SHIFTLEAD_SCRATCH/copies/<name>/`, the tree restored after each (design §4.6 *Where a session's working files go*, TD-2871). Its tests run from the clone as `PYTHONPATH=$PWD/src /home/kmaster/shiftlead/.venv/bin/python -m pytest …`, so they import the clone's code and not the editable install's tree: without it the run stops before any test. It waits 15 s between mutants (`sleep 15` inside the loop's own background command), so a test run your reviewer subagent or you start meanwhile takes the session's run lock, which keeps no order and is looked at every 5 s, rather than waiting out the loop's hour. The loop is one background command under `timeout 3600`, its results appended to a file under `$SHIFTLEAD_SCRATCH` as each mutant ends; a surviving mutant is run alone once more before it is filed. Release the clone by its `mv` to `$SHIFTLEAD_SCRATCH/copies/.gone-<name>` once the findings are filed.
+
+## If your run is the code audit
+
+**Your area: the code of the pull requests your run counts** (`src/**`, as this repo sets it); the brief says what to look for. What only this repo knows:
+- **Vendored files** are changed at their source and are no finding here: `src/shiftlead/ui/static/vendor/`, `src/sessionorc/ledgerboard/` and `src/sessionorc/agent_cadence.py`.
+- **`sessionorc` never imports `shiftlead`**, so a rule both need lives in `sessionorc`, and `shiftlead` imports it: a second copy in `shiftlead` is cured by the import, and one in `sessionorc` of a `shiftlead` rule by moving the rule down.
+- **A name is reached here with no caller** by an entry point (`[project.scripts]` and `[project.entry-points.*]` in `pyproject.toml`), by the host agent's `rpc_*` methods, which a client names as a string, by a page's route, by a template (`src/shiftlead/ui/`), and by an adapter's name. Search for each before you call code uncalled.
+- **Where a rule should live is read in the design first** (`grep -rn` `docs/design/` for it): it often names the rule's one home.
+
+**The size commands** (design §4.9c *What only a repo's own tools know is the repo's to name*), for the size figures your run's part gives: run each once, in your worktree, after `pdm sync -G ui -G dev`. They read the whole tree, so what they name is a place to look, held to your run's part's rules on the figures.
+
+The longest functions, by statements, and the most complex, ten each, the count first. `--ignore-noqa`: the functions most worth looking at carry a mark.
+
+```sh
+pdm run ruff check --select PLR0915 --ignore-noqa --output-format concise src | sed -n 's/^\(.*\) (\([0-9]*\) > [0-9]*)$/\2 \1/p' | sort -rn | head -10
+pdm run ruff check --select C901 --ignore-noqa --output-format concise src | sed -n 's/^\(.*\) (\([0-9]*\) > [0-9]*)$/\2 \1/p' | sort -rn | head -10
+```
+
+Code nothing uses: vulture, less decorated names (pages' routes) and `rpc_*` (the host agent's methods), cut to the names that stand once in `src`. The first 25 are printed, then how many there are in all.
+
+```sh
+pdm run vulture src --exclude '*/ledgerboard/*,*/agent_cadence.py' --ignore-decorators '@*' --ignore-names 'rpc_*' | while IFS= read -r line; do name=${line#*\'}; name=${name%%\'*}; [ "$(grep -rwoI --exclude-dir=__pycache__ -- "$name" src | wc -l)" -le 1 ] && printf '%s\n' "$line"; done | awk 'NR <= 25; END {print NR " names in all"}'
+```
+
+**A name on that list is not unused where an entry point or a decorator reaches it** (an adapter's class is on it), nor where any road above does: check each before you file it.
+
+## If your run is the waste audit
+
+**Your area: how the whole project works**, as your brief says. It is read across three repos, from this one alone:
+
+- **This repo** at your run's base.
+- **agent-cadence and ledgerboard**, by their registered checkouts (`ao repo --all --json` gives each repo's `root`), read at origin's default branch (`git -C <path> fetch origin`, then `git -C <path> show origin/HEAD:<file>`, `git -C <path> log origin/HEAD`). Never write there, check out or branch: theirs name none, so what crosses the three is found by your run alone.
+- **Where a ruling is found**: the design history (`docs/history/` and the frozen `docs/design-history.md`, read by `scripts/history.py <section> --grep <id>` or `grep`) and `docs/decisions/`, beside the board's archive and the ledger's.

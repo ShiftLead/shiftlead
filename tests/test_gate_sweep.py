@@ -1,8 +1,8 @@
 """TD-1376, design §4.4 *An entry says what it waits for*: the event runner. Once a UTC day the home's tick
 sweeps each registered repo that pins agent-cadence and keeps a split ledger: each event gate's check through
 the pinned `event_checks.py`, ledgerboard's `sweep()` on the vendored module, and its writes as PRs the home
-opens and never merges — a lift through `ledger.py lift` on `lift/TD-n/<gate>`, the board items on
-`sweep/<date>`."""
+opens — every lift of a pass through `ledger.py lift` in one PR on `lifts/<time>` (TD-3632), which the home
+lands (`test_lifts_land.py`), the board items on `sweep/<date>`, which it merges none of."""
 
 from __future__ import annotations
 
@@ -12,12 +12,13 @@ import os
 import re
 import subprocess
 import sys
-from datetime import date
+from datetime import UTC as ZONE
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
 from _v3board import write_board  # noqa: E402 — tests/ is on the path
-from conftest import fake_gh_bin, park_ticks, with_origin
+from conftest import fake_gh_bin, park_ticks, pinned_script, with_origin
 
 from sessionorc import cadence, gatesweep
 from sessionorc import ledgerboard as lb
@@ -85,8 +86,7 @@ def test_a_gate_nothing_covers_gets_its_board_item():
 
 def test_the_pure_parts():
     assert gatesweep.due(None, UTC) and gatesweep.due(date(2026, 11, 4), UTC) and not gatesweep.due(UTC, UTC)
-    assert gatesweep.lift_branch("TD-7", "event (x-merged)") == "lift/TD-7/x-merged"
-    assert gatesweep.lift_branch("TD-7", "until 2026-11-05") == "lift/TD-7/until-2026-11-05"
+    assert gatesweep.lifts_branch(UTC, datetime(2026, 11, 5, 6, 7, tzinfo=ZONE)) == "lifts/2026-11-05T0607Z"
     got = {
         "checks": [PASSED],
         "lifts": [{"id": "TD-7", "gate": "event (x-merged)"}],
@@ -136,8 +136,8 @@ def _git(*a: str) -> str:
 @pytest.fixture
 def repo(real, monkeypatch, tmp_path):
     """A repo whose origin holds TD-7 (an event gate) and TD-8 (the person's gate, uncovered); `cadence.command`
-    runs `event_checks.py` as a stub printing `checks.json`'s rows, and `ledger.py` as the vendored
-    ledgerboard's writer, which the pinned agent-cadence's wraps; `gh` is the fake forge."""
+    runs `event_checks.py` as a stub printing `checks.json`'s rows, and `ledger.py` as the pinned agent-cadence's
+    own, whose `--check --since` the sweep reads; `gh` is the fake forge."""
     root = tmp_path / "r"
     (root / "docs" / "ledger").mkdir(parents=True)
     (root / "docs" / "ledger" / "README.md").write_text("# Ledger\n\nLedgerboard: 2\n")
@@ -148,6 +148,7 @@ def repo(real, monkeypatch, tmp_path):
     _git("-C", str(root), "add", "-A")
     _git("-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "seed")
     with_origin(root)
+    ledger_py = pinned_script("ledger.py")  # before `cadence.command` is replaced
     monkeypatch.setenv("PATH", f"{fake_gh_bin(tmp_path / 'bin')}:{Path(sys.executable).parent}:/usr/bin:/bin")
     rows = tmp_path / "checks.json"
     rows.write_text(json.dumps({"checks": [PASSED]}))
@@ -159,7 +160,7 @@ def repo(real, monkeypatch, tmp_path):
         ran.append((script, *args))
         if script == "event_checks.py":
             return [sys.executable, str(stub)], None
-        return [sys.executable, "-m", "sessionorc.ledgerboard.ledger", *args], None
+        return [sys.executable, str(ledger_py), *args], None
 
     monkeypatch.setattr(cadence, "command", command)
     return root, ran
@@ -175,36 +176,171 @@ def _branch(root: Path, branch: str, path: str) -> str:
     return _git("--git-dir", str(bare), "show", f"{branch}:{path}")
 
 
-def test_a_sweep_opens_a_lift_pr_and_a_board_pr_and_merges_neither(repo):
-    root, ran = repo
-    got, why = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
+NOW = datetime(2026, 11, 5, 6, 7, tzinfo=ZONE)
+LIFTS = "lifts/2026-11-05T0607Z"
+
+
+def _swept(root: Path, **kw) -> dict:
+    got, why = gatesweep.sweep(
+        root, [], today_utc=UTC, today_local=LOCAL, by="kmaster", login="me", now=kw.pop("now", NOW), **kw
+    )
     assert why is None, why
-    assert got["applied"] == [
-        "lift TD-7 event (x-merged): opened https://github.com/o/r/pull/1",
-        "board: opened https://github.com/o/r/pull/2",
+    return got
+
+
+def _prs(root: Path) -> dict:
+    return json.loads((root.parent / f"{root.name}-origin.git" / "fake-gh.json").read_text())["prs"]
+
+
+def _set_prs(root: Path, prs: dict) -> None:
+    state_file = root.parent / f"{root.name}-origin.git" / "fake-gh.json"
+    state = json.loads(state_file.read_text()) if state_file.exists() else {}
+    state_file.write_text(json.dumps({**state, "prs": prs}))
+
+
+def _add_entries(root: Path, **texts: str) -> None:
+    for tid, text in texts.items():
+        (root / "docs" / "ledger" / f"{tid.replace('_', '-')}.md").write_text(text)
+    _commit_push(root, "more entries")
+
+
+def _until(n: int, extra: str = "", head: str = "**Priority:** Low\n") -> str:
+    return (
+        f"## TD-{n}: Waits a day\n\n{head}**Added:** 2026-11-01\n**Status:** Open\n"
+        f"**Blocked by:** until 2026-11-05\n\n**Why:** w.\n\n{extra}**Fix:** f.\n"
+    )
+
+
+def test_three_lifts_are_one_pr_with_one_commit_and_the_entry_is_saved_before_the_push(repo):
+    root, ran = repo
+    _add_entries(root, TD_9=_until(9), TD_10=_until(10))
+    saved: list = []
+
+    def save(branch, entry):
+        heads = _git("--git-dir", str(root.parent / "r-origin.git"), "branch", "--list", "lifts/*")
+        saved.append((branch, entry, heads))
+
+    got = _swept(root, save=save)
+    assert got["applied"][0] == (
+        "lifts: opened https://github.com/o/r/pull/1 — TD-7 event (x-merged), TD-9 until 2026-11-05, "
+        "TD-10 until 2026-11-05"
+    )
+    lift_pr = _prs(root)["1"]
+    assert lift_pr["head"] == LIFTS and lift_pr["title"] == "ledger: gate sweep 2026-11-05 — 3 gates lifted"
+    assert re.findall(r"^- lift: .*$", lift_pr["body"], re.M) == [
+        "- lift: TD-7 event (x-merged) — o/r#5",
+        "- lift: TD-9 until 2026-11-05 — date reached",
+        "- lift: TD-10 until 2026-11-05 — date reached",
     ]
-    lifted = _branch(root, "lift/TD-7/x-merged", "docs/ledger/TD-7.md")
-    assert "event (x-merged)" not in lifted.split("**Why:**")[0], "the gate is gone from its Blocked by"
-    assert "gate lifted: event (x-merged)" in lifted and "o/r#5" in lifted, "logged, with the check's evidence"
-    assert ran[1][:7] == ("ledger.py", "lift", "TD-7", "--gate", "event (x-merged)", "--by", "kmaster")
-    board = _branch(root, f"sweep/{UTC.isoformat()}", "docs/user_attention.md")
-    assert "**Context:** TD-8 decision (paul)" in board and "Should it go?" in board
-    state = json.loads((root.parent / "r-origin.git" / "fake-gh.json").read_text())
-    assert [p["state"] for p in state["prs"].values()] == ["open", "open"], "the home opens them, never merges"
-    lift_pr, board_pr = state["prs"].values()
-    assert "TD-7" in lift_pr["title"], "a lift's title names the entry it touches"
-    assert not re.search(r"TD-\d", board_pr["title"]), f"a board PR's title names no ledger id (TD-2022): {board_pr}"
-    assert _git("-C", str(root), "show", "main:docs/ledger/TD-7.md") == EVENT, "main is untouched"
-    assert _git("-C", str(root), "branch", "--list", "lift/*", "sweep/*") == "", "no local branch is left"
+    bare = str(root.parent / "r-origin.git")
+    assert _git("--git-dir", bare, "rev-list", "--count", f"main..{LIFTS}").strip() == "1", "one commit"
+    lifted = _branch(root, LIFTS, "docs/ledger/TD-7.md")
+    assert "gate lifted: event (x-merged)" in lifted and "o/r#5" in lifted
+    [(branch, entry, heads)] = saved
+    assert branch == LIFTS and not heads.strip(), "saved before the push"
+    assert entry["head"] == _git("--git-dir", bare, "rev-parse", LIFTS).strip() and entry["verdict"] == ""
+    assert [p["state"] for p in _prs(root).values()] == ["open", "open"], "the sweep merges none"
+    assert _git("-C", str(root), "branch", "--list", "lifts/*", "sweep/*") == "", "no local branch is left"
     assert len(_git("-C", str(root), "worktree", "list").splitlines()) == 1, "no worktree is left"
+
+
+def test_an_entry_the_save_refuses_pushes_nothing(repo):
+    root, _ = repo
+
+    def save(branch, entry):
+        raise gatesweep.SweepError("the repo left the registry")
+
+    got = _swept(root, save=save)
+    assert got["applied"][0] == "lifts: not done — the repo left the registry"
+    assert not _git("--git-dir", str(root.parent / "r-origin.git"), "branch", "--list", "lifts/*").strip()
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        _until(9, head=""),  # no Priority: plain --check only notes it, --check --since fails on it
+        _until(9, "**Ask:** Go?\n\n"),  # an Ask with no decision gate
+    ],
+    ids=["no-priority", "ask-no-gate"],
+)
+def test_a_lift_the_check_fails_is_left_out_and_asked_about_once_and_lifted_once_mended(repo, bad):
+    root, _ = repo
+    _add_entries(root, TD_9=bad)
+    got = _swept(root)
+    assert got["applied"][0].startswith("lift TD-9 until 2026-11-05: not written — "), got["applied"]
+    assert got["applied"][1] == "lifts: opened https://github.com/o/r/pull/1 — TD-7 event (x-merged)"
+    board = _branch(root, f"sweep/{UTC.isoformat()}", "docs/user_attention.md")
+    assert board.count("**Context:** TD-9 until 2026-11-05 lift") == 1
+    assert "until 2026-11-05 on TD-9 could not be written" in board
+    assert "until 2026-11-05" in _branch(root, LIFTS, "docs/ledger/TD-9.md"), "taken back out of the tree"
+    prs = _prs(root)
+    prs["1"]["state"] = "merged"
+    _set_prs(root, prs)
+    _add_entries(root, TD_9=_until(9))  # mended
+    later = _swept(root, now=NOW.replace(hour=9))
+    assert "lifts: opened https://github.com/o/r/pull/3" in later["applied"][-2], later["applied"]
+    assert "TD-9 until 2026-11-05" in later["applied"][-2]
+    assert not any("Lift of" in line for line in later["applied"])
+
+
+def test_an_event_that_stops_passing_before_the_merge_is_not_in_the_second_writing(repo, tmp_path):
+    """*What stops it*: the home closes a conflicting PR and sweeps again, and that pass reads each check anew."""
+    root, _ = repo
+    _add_entries(root, TD_9=_until(9))
+    _swept(root)
+    assert "- lift: TD-7 event (x-merged)" in _prs(root)["1"]["body"]
+    _set_prs(root, {"1": {**_prs(root)["1"], "state": "closed"}})
+    _git("--git-dir", str(root.parent / "r-origin.git"), "branch", "-D", LIFTS)
+    (tmp_path / "checks.json").write_text(json.dumps({"checks": [{**PASSED, "outcome": "not yet", "evidence": None}]}))
+    _swept(root, now=NOW.replace(hour=9))
+    [second] = [p for p in _prs(root).values() if p["state"] == "open" and p["head"].startswith("lifts/")]
+    assert re.findall(r"^- lift: (\S+)", second["body"], re.M) == ["TD-9"]
+    assert "gate lifted" not in _branch(root, second["head"], "docs/ledger/TD-7.md")
+
+
+def test_a_gate_an_open_pr_of_the_orgs_own_holds_is_left_alone_and_the_others_lifted(repo):
+    root, _ = repo
+    _add_entries(root, TD_9=_until(9))
+    body = "- lift: TD-7 event (x-merged) — o/r#5\n"  # a session took the gate out of the diff since: still held
+    old = {"base": "main", "head": "lifts/2026-11-04T0000Z", "title": "t", "body": body, "state": "open"}
+    _set_prs(root, {"1": old})
+    got = _swept(root)
+    assert got["applied"][0] == "lift TD-7 event (x-merged): PR #1 holds it — nothing to do"
+    assert "TD-9 until 2026-11-05" in got["applied"][1] and "TD-7" not in got["applied"][1]
+    assert _prs(root)["1"]["state"] == "open", "a pass closes none"
+
+
+@pytest.mark.parametrize(
+    "over",
+    [{"fork": True}, {"author": "mallory"}, {"state": "closed"}, {"state": "merged"}],
+    ids=["fork", "another-login", "closed", "merged"],
+)
+def test_a_fork_another_login_and_a_closed_or_merged_pr_hold_nothing(repo, over):
+    root, _ = repo
+    body = "- lift: TD-7 event (x-merged) — o/r#5\n"
+    old = {"base": "main", "head": "lifts/2026-11-04T0000Z", "title": "t", "body": body, "state": "open", **over}
+    _set_prs(root, {"1": old})
+    assert _swept(root)["applied"][0] == "lifts: opened https://github.com/o/r/pull/2 — TD-7 event (x-merged)"
+
+
+def test_another_logins_pr_handed_over_holds_its_gates_and_an_unread_login_counts_a_branch_of_this_repo(repo):
+    root, _ = repo
+    body = "- lift: TD-7 event (x-merged) — o/r#5\n"
+    old = {"base": "main", "head": "lifts/2026-11-04T0000Z", "title": "t", "body": body, "state": "open",
+           "author": "mallory"}  # fmt: skip
+    _set_prs(root, {"1": old})
+    held = "lift TD-7 event (x-merged): PR #1 holds it — nothing to do"
+    assert _swept(root, handed={1})["applied"][0] == held
+    got, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster", login=None, now=NOW)
+    assert got["applied"][0] == held
 
 
 def test_a_second_sweep_writes_nothing_twice(repo):
     root, _ = repo
-    gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    got, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    _swept(root)
+    got = _swept(root, now=NOW.replace(hour=9))
     assert got["applied"] == [
-        "lift TD-7 event (x-merged): PR #1 is open — nothing to do",
+        "lift TD-7 event (x-merged): PR #1 holds it — nothing to do",
         "board: an earlier sweep PR #2 is open — 1 to file, 0 to close wait for it",
     ]
 
@@ -223,7 +359,7 @@ def test_a_go_closed_while_its_gate_still_stands_gets_one_act_item_not_a_new_que
     root, _ = repo
     write_board(root, BOARD, GO_CLOSED)
     _commit_push(root, "Paul's Go on TD-8, closed before its lift")
-    got, why = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
+    got, why = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster", login="me")
     assert why is None, why
     [item] = _filed(got, "TD-8")
     assert item["kind"] == "act" and item["context"] == "TD-8 decision (paul) lift", item
@@ -238,47 +374,6 @@ def test_a_go_closed_while_its_gate_still_stands_gets_one_act_item_not_a_new_que
     assert len(td8) == 1 and "**Kind:** act" in td8[0] and "**Context:** TD-8 decision (paul) lift" in td8[0], td8
     again, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
     assert again["applied"][-1].startswith("board: an earlier sweep PR #2 is open"), "a second sweep files it once"
-
-
-def test_a_lift_whose_pr_was_closed_is_never_reopened_and_asked_about(repo, tmp_path):
-    root, _ = repo
-    gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    state_file = root.parent / "r-origin.git" / "fake-gh.json"
-    state = json.loads(state_file.read_text())
-    state["prs"]["1"]["state"], state["prs"]["2"]["state"] = "closed", "closed"
-    state_file.write_text(json.dumps(state))
-    _git("--git-dir", str(root.parent / "r-origin.git"), "branch", "-D", f"sweep/{UTC.isoformat()}")
-    got, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    assert got["applied"][0] == (
-        "lift TD-7 event (x-merged): its PR #1 was closed unmerged — not reopened; an act item asks why"
-    )
-    board = _branch(root, f"sweep/{UTC.isoformat()}", "docs/user_attention.md")
-    assert "Lift of event (x-merged) on TD-7 was closed" in board and "**Context:** TD-7 event (x-merged) lift" in board
-
-
-def test_an_until_regated_after_its_lift_was_closed_is_lifted_on_a_branch_of_its_own(repo):
-    """TD-1751: every `until` lift was `lift/TD-n/until`, so an entry re-gated to a later day after its first
-    lift was closed found that closed PR (and its branch, which a close leaves on origin) and was asked about
-    on the board instead of lifted. The branch now carries the date: the later gate is lifted."""
-    root, ran = repo
-    bare = root.parent / "r-origin.git"
-    regated = EVENT.replace("TD-7: Waits on a PR", "TD-9: Waits a day").replace(
-        "**Blocked by:** event (x-merged)", "**Blocked by:** until 2026-11-05"
-    )
-    (root / "docs" / "ledger" / "TD-9.md").write_text(regated)
-    _git("-C", str(root), "add", "-A")
-    _git("-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", "TD-9")
-    _git("-C", str(root), "push", "-q", "origin", "main")
-    _git("-C", str(root), "push", "-q", "origin", "main:refs/heads/lift/TD-9/until")  # the old lift's branch
-    _git("-C", str(root), "fetch", "-q", "origin")
-    old = {"base": "main", "head": "lift/TD-9/until", "title": "TD-9: lift until 2026-11-04", "state": "closed"}
-    (bare / "fake-gh.json").write_text(json.dumps({"prs": {"1": old}}))
-    got, why = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    assert why is None, why
-    assert "lift TD-9 until 2026-11-05: opened https://github.com/o/r/pull/3" in got["applied"], got["applied"]
-    lifted = _branch(root, "lift/TD-9/until-2026-11-05", "docs/ledger/TD-9.md")
-    assert "until 2026-11-05" not in lifted.split("**Why:**")[0] and "gate lifted: until 2026-11-05" in lifted
-    assert not any("Lift of until" in line for line in got["applied"]), "no act item asks about the old close"
 
 
 def test_a_check_with_no_answer_is_left_out_and_a_failed_check_run_is_no_reading(repo, tmp_path):
@@ -619,45 +714,30 @@ async def test_a_failed_sweep_waits_for_the_next_day(agent, monkeypatch, caplog)
     assert ran == ["/r"] and "the gate sweep gave no reading — no origin/<default>" in caplog.text
 
 
-def test_a_closed_lift_asked_about_in_a_sweep_pr_not_yet_fetched_is_not_asked_again(repo):
-    """The act item went out in a sweep PR the forge merged and this clone has not fetched: the sweep PR's body
-    names its Context, so no second item is filed (gate_sweep.py's `prs_naming` rule)."""
+async def test_a_rewritten_lifts_pr_is_swept_again_and_the_new_heads_entry_says_again(agent, repo, monkeypatch):
     root, _ = repo
-    gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    state_file = root.parent / "r-origin.git" / "fake-gh.json"
-    state = json.loads(state_file.read_text())
-    state["prs"]["1"]["state"] = "closed"
-    state["prs"]["2"].update(state="merged", body="- file: [act] … — Context: TD-7 event (x-merged) lift")
-    state_file.write_text(json.dumps(state))
-    got, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    assert got["applied"][0] == (
-        "lift TD-7 event (x-merged): its PR #1 was closed unmerged — not reopened; asked on the board already"
-    )
+    passes: list[bool] = []
+    run = agent._sweep_root
 
+    async def sweep_root(*a, again=False):
+        passes.append(again)
+        await run(*a, again=again)
 
-@pytest.mark.parametrize("head", ["sweep/cleanup", "notices/x-sweep-sweep-2026-11-05"])
-def test_a_closed_lift_named_by_a_pr_on_another_head_is_asked_about_still(repo, head):
-    """TD-1886 (#3959): only a PR on the sweep's own `sweep/<date>` head counts as having asked about a closed
-    lift (`reports.sweep_of(head) == "sweep"`): an open PR on `sweep/cleanup` or a `notices/…` head that names
-    the same Context in its body is not the sweep's, so the act item is still filed."""
-    root, _ = repo
-    gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    state_file = root.parent / "r-origin.git" / "fake-gh.json"
-    state = json.loads(state_file.read_text())
-    state["prs"]["1"]["state"], state["prs"]["2"]["state"] = "closed", "closed"
-    state["prs"]["3"] = {
-        "base": "main",
-        "head": head,
-        "title": "t",
-        "body": "- file: [act] … — Context: TD-7 event (x-merged) lift",
-        "state": "open",
-    }
-    state_file.write_text(json.dumps(state))
-    _git("--git-dir", str(root.parent / "r-origin.git"), "branch", "-D", f"sweep/{UTC.isoformat()}")
-    got, _ = gatesweep.sweep(root, [], today_utc=UTC, today_local=LOCAL, by="kmaster")
-    assert got["applied"][0] == (
-        "lift TD-7 event (x-merged): its PR #1 was closed unmerged — not reopened; an act item asks why"
-    )
+    async def host_args(r):
+        return {"repo": "o/r", "visibility": "public", "host_file": Path("/store/host-log.toml")}
+
+    monkeypatch.setattr(agent, "_sweep_root", sweep_root)
+    monkeypatch.setattr(agent, "_host_log_args", host_args)
+    monkeypatch.setattr(agent, "_home_login", lambda remote: "me")
+    monkeypatch.setattr(gatesweep, "eligible", lambda r: (True, None))
+    old = "lifts/2026-11-04T0000Z"
+    entry = {"head": "a" * 40, "verdict": "rewritten", "closed": True}
+    agent._repos[str(root)] = {"remote": "git@github.com:o/r.git", "lifts": {old: entry}}
+    await agent._lift_resweep(str(root))
+    assert passes == [True] and not agent._sweeping
+    [(branch, got)] = agent._repos[str(root)]["lifts"].items()
+    assert branch != old and got["again"] is True and got["ended"] and got["verdict"] == ""
+    assert got["head"] == _git("--git-dir", str(root.parent / "r-origin.git"), "rev-parse", branch).strip()
 
 
 # ── host-log: the home runs agent-cadence's reader per gate (§4.4 *The check*, TD-1388) ─────────
@@ -1099,7 +1179,7 @@ def test_the_plan_asks_the_homes_question_again_with_its_context_nested_as_at_fi
             "**Context:** About it,\nwrapped.\n\n- One\n  wrapped.\n- Two.\n\n",
             ["About it, wrapped.", "One wrapped.", "Two."],
         ),
-        ("**Context**: About it.\n\n", ["About it."]),
+        ("**Context**: About it.\n\n", None),  # ledgerboard 4.0: a bold run with no colon inside it opens no section
         ("**Context:**\n\n- One.\n- Two.\n\n", ["One.", "Two."]),
     ],
 )

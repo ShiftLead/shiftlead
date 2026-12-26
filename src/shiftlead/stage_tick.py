@@ -35,6 +35,7 @@ from sessionorc import board, builtinstore, gitinfo, ledger, paths, reports, tea
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
+    code_size,
     coverage,
     flow3,
     stage_audit_measure,
@@ -277,6 +278,16 @@ def _reach(
         flow_dir=flow_dir,
     )
     return dataclasses.replace(got, look=look) if look is not None else got
+
+
+def sorter_create(directory: Path) -> dict[str, Any]:
+    """The sorter's record as the home writes it (`stage_seats.sorter_create`), reached through this entry point."""
+    return stage_seats.sorter_create(directory)
+
+
+def sorter_brief() -> str:
+    """The sorter's brief (`stage_seats.sorter_brief`), read at each fill."""
+    return stage_seats.sorter_brief()
 
 
 def run(
@@ -1021,6 +1032,8 @@ def _audits(
         read_from: str | None = None,
         measured: Mapping[str, Any] | None = None,
         started_at: str | None = None,
+        size: Mapping[str, Any] | None = None,
+        listed: Mapping[str, Any] | None = None,
     ) -> str | None:
         got_org = org()
         teamdef = got_org.teams.get(team) if got_org is not None else None
@@ -1042,6 +1055,8 @@ def _audits(
             read_from=read_from,
             measured=measured,
             started_at=started_at,
+            size=size,
+            listed=listed,
             place=place,
             flow_dir=flow_dir,
         )
@@ -1075,6 +1090,9 @@ def _audits(
         measure=lambda team, key, audit, record: _measure(store, root, team, key, audit, record),
         other=lambda team, key, run, reason: _measure_other(store, root, team, key, run, reason),
         close_fix=stage_audit_pass.close_fix(root),
+        size=code_size.reader(root),
+        born=stage_audit_pass.born(root, ref),
+        entry_open=stage_audit_pass.entry_open(root, ref, ledger.ledger_path(root)),
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form

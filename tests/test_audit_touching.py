@@ -70,8 +70,8 @@ def store(tmp_path: Path) -> StageStore:
 
 def test_the_builtin_flow_file_parses_and_its_touching_reads_as_strings():
     doc = yaml.safe_load((flow3.PACKAGE_DIR / "design-wise" / flow3.FILE).read_text())
-    for a in doc["audits"]:
-        assert a["every"] == "20 merged-pull-requests" and a["touching"] == BUILTIN
+    for a in (a for a in doc["audits"] if "list" not in a):  # a `list:` audit is on a clock of days, with no globs
+        assert a["every"].endswith(" merged-pull-requests") and a["touching"] == BUILTIN
         assert all(isinstance(g, str) for g in a["touching"])
     assert not flow3.check_file(flow3.PACKAGE_DIR / "design-wise" / flow3.FILE).problems
 
@@ -425,7 +425,7 @@ const all = { name: "Docs", model: "opus", every: "20 merged-pull-requests", bri
   batch: { by: "cause", max: 5 }, fixes: { paths: ["docs/design/**"], to: "Review" },
   coverage: { tools: [{ name: "py", paths: ["src/**"], run: "x", format: "cobertura" }] } };
 const none = { name: "Plain", model: "opus", every: "1 days", brief: "docs" };
-const half = { name: "Half", model: "opus", every: "1 days", brief: "docs", fixes: { paths: ["a/**", "b.md"], to: "Review" } };
+const half = { name: "Half", model: "opus", every: "1 days", brief: "docs", list: 5, fixes: { paths: ["a/**", "b.md"], to: "Review" } };
 const stages = [{ name: "Build", does: "build", model: "opus", takes: "any", "work-pushed": "Review" },
   { name: "Review", does: "review", model: "opus", ship: "merge" }];
 const doc = { format: 3, name: "one", stages, audits: [all, none, half] };
@@ -472,7 +472,8 @@ def test_the_flows_page_draws_an_audits_batch_fixes_and_coverage_on_one_read_onl
     run = subprocess.run([node, str(probe), str(js)], capture_output=True, text=True, timeout=30)
     assert run.returncode == 0, run.stderr
     got = json.loads(run.stdout)
-    want = ["batches by cause, at most 5 · fixes docs/design/** · coverage: 1 tool", None, "fixes a/**, b.md"]
+    both = "batches by cause, at most 5 · fixes docs/design/** · coverage: 1 tool"
+    want = [both, None, "fixes a/**, b.md · one list, at most 5"]
     assert got["own_inputs"] and not got["ro_inputs"]
     assert got["own"] == want and got["ro"] == want
     a, n, h = got["saved"]
@@ -480,6 +481,7 @@ def test_the_flows_page_draws_an_audits_batch_fixes_and_coverage_on_one_read_onl
     assert a["batch"] == {"by": "cause", "max": 5} and a["fixes"] == {"paths": ["docs/design/**"], "to": "Review"}
     assert a["coverage"]["tools"][0]["name"] == "py"
     assert not {"batch", "fixes", "coverage"} & set(n) and h["fixes"] == {"paths": ["a/**", "b.md"], "to": "Review"}
+    assert h["list"] == 5
 
 
 def test_a_handed_pr_closed_unmerged_is_still_read_once_the_audit_is_turned_off(store):

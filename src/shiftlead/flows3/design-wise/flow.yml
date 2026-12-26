@@ -55,3 +55,17 @@ audits:
     touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
     batch: {by: cause, max: 5}
     brief: tests
+  - name: Code audit
+    model: sonnet
+    every: 40 merged-pull-requests
+    touching: ["!docs/ledger/**", "!docs/user_attention/**", "!docs/user_attention.md", "!docs/claude-memory/**", "!docs/reviews/**"]
+    batch: {by: cause, max: 5}
+    brief: code
+    size: {source: ["!docs/**", "!**/vendor/**", "!**/node_modules/**"], tests: ["**/tests/**", "**/test_*", "**/*.test.*"]}
+  # one short list of work the project does for little gain, on a clock of days (§4.9c *An audit looks for work that
+  # earns too little*); a repo turns it off by `every: never` in its `.shiftlead.yml`
+  - name: Waste audit
+    model: opus
+    every: 60 days
+    list: 5
+    brief: waste

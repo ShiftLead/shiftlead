@@ -20,8 +20,10 @@ AT = datetime(2026, 12, 17, 13, 5, 9, tzinfo=UTC)
 DAYS = {
     "src/sessionorc/board.py",
     "src/sessionorc/gatesweep.py",
+    "src/sessionorc/ledger.py",
     "src/sessionorc/ledgerboard/__init__.py",
     "src/sessionorc/ledgerboard/board.py",
+    "src/sessionorc/ledgerboard/ledger.py",
     "src/sessionorc/queue.py",
     "src/sessionorc/reports.py",
     "src/sessionorc/seats.py",

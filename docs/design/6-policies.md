@@ -154,9 +154,9 @@ is agent code and needs no grant; a session doing the same work does.
   (§4.9 *A member started from the form*) — by `ao new --supervised`, by any start given a time (`ao new --unattended
   --at`, the New session form's **At** field: *Start time*, above), **and by the home on every session and seat
   record it makes itself**: a stage's, an audit's and a job's session (§4.9c *The home acts only where no session
-  will*), the three built-in seats' records and the director's (§4.9d *How each one runs*). Nothing else sets it:
-  the New session form offers no tick for it (not built), so a session a person starts there on no member line and
-  with no time is not supervised. From `ao team start` or `--supervised` it says
+  will*), the three built-in seats' records, the director's (§4.9d *How each one runs*) and the sorter's (§4.9f *The
+  sorting*). Nothing else sets it: the New session form offers no tick for it (not built), so a session a person starts
+  there on no member line and with no time is not supervised. From `ao team start` or `--supervised` it says
   *someone chose to keep this session running*, which is the whole of what the rules act on; on a timed start it is
   there because the tick starts the session by a replay of its launch record, and it stays once the session runs, so
   that session is read as any other so marked. **On a session the home
@@ -180,14 +180,15 @@ is agent code and needs no grant; a session doing the same work does.
   **A restart is not a start.** The rules here start nothing *new*. What does is the home's stage pass, for a
   switched team: it starts a stage's, an audit's and a job's session and writes the built-in seats' records, only
   while a team of the repo is started (§4.9c *The home acts only where no session will*, §4.9d *When it runs*,
-  *When they run*) — the person's standing word, given by a Start or a schedule — and it writes the director's record
-  wherever `org.yml` has a `director:`. Under the first shape the host agent starts nothing new by itself, and what it
-  starts again without a press at the time is a person's standing word — a schedule, or rule 8's
-  `on_work: start`, which starts the team, or one member of a team that runs on, or a team's `max`
-  (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`, Apply's *starts*) already wrote held under a `max` not
-  written `off`, as a Start writes a manager on call; a schedule is a person's to turn on and is off by default,
-  and a `max` is on by default only for a team defined after td-max lands (§4.9 *On by default*). A restart re-creates a session the person or
-  `ao team start` already chose to run, or fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
+  *When they run*; the sorter's record it writes whether or not any team is started, §4.9d) — the person's standing
+  word, given by a Start or a schedule — and it writes the director's record wherever `org.yml` has a `director:`. Under
+  the first shape the host agent starts nothing new by itself, and what it starts again without a press at the time is a
+  person's standing word — a schedule, or rule 8's `on_work: start`, which starts the team, or one member of a team that
+  runs on, or a team's `max` (§4.9 *Scaling with the work*, TD-1529), which fills an **extra** a Start (`ao team start`,
+  Apply's *starts*) already wrote held under a `max` not written `off`, as a Start writes a manager on call; a schedule
+  is a person's to turn on and is off by default, and a `max` is on by default only for a team defined after td-max
+  lands (§4.9 *On by default*). A restart re-creates a session the person or `ao team start` already chose to run, or
+  fills a seat whose record the home wrote — same name, directory, worktree, profile, brief, lane,
   role, badges and `controllers` — and supersedes its record in place (§4.1), so a restart
   puts nothing on the Sessions page that was not there before it; what the home puts there itself is the stage
   pass's, above. It replays the session's **launch record**: at every
@@ -249,7 +250,7 @@ is agent code and needs no grant; a session doing the same work does.
      rule 11 — lands on a thread the new record holds; `why` is `crash`, `wanted` or `fill` (and
      `start`, `schedule`, rule 7's `brief` and rule 8's `work`, each named where it is written),
      and a replay that failed keeps its `why` and adds `error` (the text), so a failed entry still
-     says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *designed, not built*, TD-3636); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
+     says what it was trying. **A lost brief** (§4.1 *A launch whose hook never comes is recovered*, TD-717): a supervised record marked *no hook since launch*, a seat included, is closed by the tick and replayed once on the next tick with `why: lost-brief`, counted in `RESTART_CEILING` and not in the fill ceiling, a seat's replay repeating its fill's context (the sorter's is never replayed, but filled afresh: §4.9f *A fill that ends with no answer*, *Built by TD-3636*); a record that came from such a replay and loses its brief again is not replayed and is the person's (*Inbox row: restart*, *brief lost twice*). At the ceiling the policy stops, writes `restart_ceiling: {at, count}`
      on the record, and the session is a person's: the card's slot says *restarts exhausted · 3 in
      2 h* as an ending (§4.5 row 5 (b)) and the Inbox lists it under *Needs you* (§4.5a **Inbox
      row: restart**). The host agent writes no board line of its own (§4.4's write-back acts at a person's
@@ -341,7 +342,7 @@ is agent code and needs no grant; a session doing the same work does.
      words**: *its restart row's Restart, or `ao restart <id>`* is what it writes beside a member it
      puts on the board, and the press is the person's. Restart, not *Resume with changes…*, is a
      supervised member's way back into its team's run (§4.9a *One member back, today*).
-  3. **Seats.** (After the cut-over this rule fills three built-in seats and the director alone, their records written by the home, no manager among them, and `TECHLEAD_FILL_CEILING` (25) bounding a tech lead's fills where `FILL_CEILING` (25 too, since TD-2256) bounds the others'; the sorter, *designed, not built*, TD-3636, is refused past it with no mark and no Inbox row, §4.9f *Its fills have the ceiling*: §4.9d *How each one runs*, §4.9e *What decides which shape runs*.) `ao team start` writes each seat's trigger on its record as **`seat: {trigger}`**
+  3. **Seats.** (After the cut-over this rule fills three built-in seats and the director alone, their records written by the home, no manager among them, and `TECHLEAD_FILL_CEILING` (25) bounding a tech lead's fills where `FILL_CEILING` (25 too, since TD-2256) bounds the others'; the sorter, *Built by TD-3636*, is refused past it with no mark and no Inbox row, §4.9f *Its fills have the ceiling*: §4.9d *How each one runs*, §4.9e *What decides which shape runs*.) `ao team start` writes each seat's trigger on its record as **`seat: {trigger}`**
      (home-owned, set at create like `review`, §4.9b) — each member of a pool as a seat of its own, its `seat`
      also carrying `pool` and `rank` (§4.9b *A seat as an ordered pool*, TD-1476), so this rule fills a member
      only when mail waits on it — and the tick computes **`seat_due: {at,
@@ -356,10 +357,13 @@ is agent code and needs no grant; a session doing the same work does.
      *The director seat*, TD-636, **a prompt a cause by its own id** — the due and its `seat_filled` entry carry
      `prompt`, the hook's `tool_use_id` (the prompt's text where it gave none), beside `member`, one for each open permission
      the record holds, so a second prompt a member raises before any tick saw the first answered fills the seat afresh; the director's seat is also due by `asks` while a question passed
-     up to it is open in its inbox, and by **`groom`** (*designed, not built*, TD-663: no fill is raised by it yet) once `director.groom` has passed since its last
+     up to it is open in its inbox, and by **`groom`** (TD-663) once `director.groom` has passed since its last
      groom pass concluded (with none concluded, at once) or at a press of **Groom now**, never while
-     its proposal stands, §4.9b *The director answers what is passed
-     up to it*, TD-657; and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
+     its proposal stands — and a groom fill that ended without proposing a day after it was filled, under a new key
+     (§4.9b *Grown and groomed*), §4.9b *The director answers what is passed
+     up to it*, TD-657; by **`brief`** while a brief the person asked for is `writing` with a repo or its *In short* unwritten, the cause carrying the brief's id, whatever `director.work` is, after `prompt` and
+     `asks` and before `watch`, at most two fills for that brief at one press, never raised while the seat has used all but one of its fills in the hour
+     (§4.5f *The words*; *designed, not built*, TD-4033); and, with `director.work` on, by **`watch`** (TD-1934; its wake on a ready PR, TD-1936) once `director.watch` has passed since its
      last watch fill's close (`seat_filled.at`, as `swept`'s; with none, at once) and the `repos` or `boards`
      reading or its inbox has changed since (`watch_seen`, a digest over the fields §4.9b names, left as it
      was by a fill whose send to the person was refused for its depth; the cause carries `since`, the
@@ -888,7 +892,7 @@ is agent code and needs no grant; a session doing the same work does.
      team's `rest` (§4.4 *In a team's lanes*). A grinder's claim of the line, taken while it was still
      `free-pick`'s, is a lease like any other and stands when the line leaves its lane: it does the fallback's
      work (§4.9a), carrying *One more round* or *Hold*, never dropping it. The line is still `High` and still a work
-     order, taken first; and **every red PR nobody holds**, a work order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), the same: the grinders' pick list takes both first (§4.9b *No anchor seat*); every filing PR nobody holds past `FILING_AFTER` is one too, at *Medium*, after the red, lift and sweep orders and before the lane's entries (§4.4 *A filing PR nobody holds is a work order*, TD-1804) — so an
+     order, taken first; and **every red PR nobody holds**, a work order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), the same: the grinders' pick list takes both first (§4.9b *No anchor seat*); every filing PR nobody holds past `FILING_AFTER` is one too, at *Medium*, after the red, lifts and sweep orders and before the lane's entries (§4.4 *A filing PR nobody holds is a work order*, TD-1804) — so an
      evaluation, a decision and a live check whose gate stands match no lane, and a ledger
      with no header lines at all gives a `free-pick` lane everything it has unblocked; a lane of
      references gains nothing, and any other lane word matches nothing until a role gives it a
@@ -1502,7 +1506,7 @@ is agent code and needs no grant; a session doing the same work does.
      the declaration does: where its base branch requires checks, it judges those and `cadence/precheck`
      alone, and a run nothing requires that failed is a note, not a *fail*. A base that requires
      `cadence/precheck` and nothing else counts here as one that requires no check (§4.9c *What the forge
-     itself refuses on main*; *designed, not built*: agent-cadence's to change, TD-3826, and in this repo with
+     itself refuses on main*; *designed, not built*: agent-cadence's to change, agent-cadence#TD-426, and in this repo with
      the pin, TD-3843; no base of the three repos requires it until then). A merged PR, and an open one
      whose base requires no check, is judged on every run on its head. With nothing required the
      declaration takes every run too and names no failure as not required, so only a merged PR can
@@ -1927,9 +1931,11 @@ is agent code and needs no grant; a session doing the same work does.
          **Left to the person.** A pull request is not read while the person already has it, on its entry's card or
          on an Inbox row: one need for one entry. *Its entry* here is the one its stuck row would be drawn on: its stage record's,
          else the entry the pull request names in its repo's rows (`queue.pr_refs`), carried or not; one that
-         names none has only its own number (from TD-3632, *designed, not built*, a pass's lifts pull request reads the
-         entry its Queue item is drawn on, §4.4 *The sweep's lifts land together*, so its stuck row is never the Inbox's
-         while it holds an entry up). It is left to the person while any of these holds:
+         names none has only its own number. A pass's lifts pull request (§4.4 *The sweep's lifts land together*) reads,
+         in every served repo and whether or not a Queue item is drawn for it, the entry among those it holds up whose
+         card is first by its key, else, with none on a card, the first its body names; its stuck row is drawn on that
+         card, and is the Inbox's only where no card holds any of them. It is left to the person while any of these
+         holds:
          - the record that carries it waits on the person;
          - an open `ask` or `steer` in the person inbox is about its entry or about the pull request itself,
            filtered by repo and snooze as a line's are (*Never stuck*, below). It is about the entry when its
@@ -1989,6 +1995,12 @@ is agent code and needs no grant; a session doing the same work does.
          a pull request may rest overnight as its author means, and a draft parks one for longer. The person's own
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
+     - **With several homes on one repo** (*designed, not built*, TD-2033; §4.4c *Stuck work another home has*) a
+       decided line or a pull request that another home has is not read here: one carried by a record of a team
+       another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
+       another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
+       the home that does the shared work. A session here that holds one no record carries is still its actor. It is kept
+       in `stuck_open` with `asked` set, as one left to the person is.
      - **Acting.** `_stuck_pass` runs after rule 3's pass in the same tick, so `unfillable` holds this
        tick's words, and reads the repo readings (`_repos`) as the tick finds them — the detached repo pass's
        last readings, loaded from disk at a restart, stale but good — so a reading is absent only for a repo
@@ -2048,7 +2060,7 @@ is agent code and needs no grant; a session doing the same work does.
        start cap: <count> idle starts today*; `usage` *<team> is held by the usage gate on `<profile>`
        until <resets>* (with no `resets`, *until its usage reading resets*); `until` *<team> is held until <instant>*; `early` *<team> started at <last> and
        waits to start again*; `balance` *<team> is over its balance line on <repo>*; `link` *<team> waits
-       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
+       for <hosts> to answer*; `tmux` *<team> waits for the tmux server's unit to run*; `adapter` *<team> waits for the codex adapter on kmaster*; `ok` *<team> waits for your OK for Grok on Tools*; `nothing` *<team> has no record left to start*. A `work_waiting` with no
        `held` (`on_work: ask`) reads *<team> waits for your Start* — a held-only mark (`seats_held` and no
        lane ids, TD-1564) reads as no mark here, since it names no lane work; none at all (`on_work: off`, a
        team stopped), *<team> is not running*; none where the team wound down with the line in its
@@ -2744,7 +2756,9 @@ is agent code and needs no grant; a session doing the same work does.
   in no branch list or PR base picker, and a branch protection rule never refuses it; it must not be
   matched by a tag protection rule. It says which commit is live, so on a public repo that is public
   too. It assumes one home per origin: a second home that promotes the same repo reads the first's tag
-  as someone else's, below.
+  as someone else's, below. (*Designed, not built*, TD-3958: with several homes on one repo, only the one that does its
+  shared work pushes the tag, §4.4c *Work that belongs to no team*; and it alone promotes a repo whose live copy is one for
+  all homes, TD-3971.)
   **The home tags only a commit a run finished at** (TD-1554; Fable's F132 form, Paul's Hold on TD-1437). A
   run **finishes** when it concludes — `check` reads its commit, the run has ended, and its smoke, where the
   run's tree's block has `smoke:`, has passed (*The smoke*, below) — and the conclusion then writes **`done`**,
@@ -2840,7 +2854,7 @@ is agent code and needs no grant; a session doing the same work does.
   is, by review. A push that lands, or an adoption that changes the lease (the tag put at the live
   commit by hand reads at once too), clears that repo's last-swept day (the event runner's `_swept_on`,
   §4.4), or, while its sweep is running, adds it to `_resweep`, which clears its day when that run
-  ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lift PR is
+  ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lifts PR is
   written from the clone as last fetched. GitHub and GitLab both answer `file-contains` at a tag (the
   forge reader resolves a ref by name).
   **The live copy is read as installed** (TD-3344). `check` reads which commit is live, not whether the venv
@@ -3297,7 +3311,7 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past a second is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
+      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past two seconds (*designed, not built*, TD-4156: past one until then) is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
@@ -3771,8 +3785,7 @@ is agent code and needs no grant; a session doing the same work does.
   **not cross-repository**, whose **author is the home's own `gh` login** (the account `sync-all.sh`
   pushes as), in a served repo, or an unserved one whose one lack is a tree older than `OLDEST` — or, for a v2 ledger, than `OLDEST_V2`, the ledger's *predates* (§4.4 *Either layout*) — (§5 *The seams*: the sync is its cure), goes on to the steps; any other unserved repo's PR is the person's, as an adoption PR is (§4.7 `ao repo add`) — not read, nothing written.
 
-  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509; *designed, not
-  built*, TD-3632), by step 4's precheck and with entries of their own, whether or not this policy is on for
+  **The same pass lands the gate sweep's lifts** (§4.4 *The sweep's lifts land together*, TD-3509), by step 4's precheck and with entries of their own, whether or not this policy is on for
   the repo and whether or not a team services it, and in no unserved one. **So it does a pull request that gives numbers
   to entries filed without one**, where it finds one open (§4.4b *Giving the number*; *designed, not built*, TD-3600).
 
@@ -4067,7 +4080,7 @@ teams:
   later login in its team's list, or for a built-in seat its repo's built-in set's, is usable for its model**: one whose login reaches its line is moved to the
   next usable login below it in the list first, and pauses, as above, only where there is none, even while an earlier login is usable
   (a running session never moves back up, §4.9e *A session moves down the list*). The sorter is neither moved nor
-  paused: it is closed, and filled afresh on the next usable login (§4.9f; *designed, not built*, TD-3636).
+  paused: it is closed, and filled afresh on the next usable login (§4.9f; *Built by TD-3636*).
 
   **A tool with no usage reading** (TD-3522) gives the gate no number for a
   subscription, so the gate never pauses a session on one; a metered login is still paused at its amount, where it has

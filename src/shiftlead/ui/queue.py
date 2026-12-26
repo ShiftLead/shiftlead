@@ -40,6 +40,7 @@ from sessionorc.queue import (  # noqa: F401 — the home's
     card_entries,
     card_index,
     context_pr,
+    first_by_key,
     first_ref,
     held_refs,
     kept_or_loose,
@@ -168,6 +169,16 @@ def item_home(
     return home
 
 
+def lifts_home(held_up: Iterable[str], index: Mapping[str, tuple[str, str]], inbox: dict[str, Any]) -> dict[str, Any]:
+    """Where a lifts PR's item is drawn (§4.4 *In a repo no team services… it shows on the Queue, once*): the card,
+    among those of the entries it holds up, first by its key; no mention on any other row. `inbox` where no such
+    entry is on a card: its item is a row the page then drops, and its stuck row the Inbox's."""
+    if not (first := first_by_key(held_up, index)):
+        return inbox
+    card, row = index[first][:2]
+    return {"home": "queue", "on_card": card, "on_row": row, "mentions": [], "tied": {"by": "lifts", "ref": first}}
+
+
 def mail_then_yours(
     e: Mapping[str, Any], askers: Mapping[str, str] | None, entries: Mapping[str, Mapping[str, Any]] | None
 ) -> tuple[str, list[str]] | None:
@@ -221,7 +232,8 @@ def _item_home(
     pr`) — with no `repo` it stays in the Inbox; one naming neither stays in the Inbox, and so does every row where
     `index` is empty (a home that serves no Queue).
 
-    A stuck row (§6 rule 13 *What the person sees*, TD-1497) is homed by its work's refs (`work.about`, then
+    A stuck row for a lifts PR (`lifts_held`) is homed as that PR's item is (`lifts_home`). Any other stuck row (§6
+    rule 13 *What the person sees*, TD-1497) is homed by its work's refs (`work.about`, then
     `work.refs`, a bare one `work.repo`'s), on the card of the first an open card holds, `tied.by: stuck`; one whose
     refs no open card holds stays in the Inbox — never a kept or a loose card.
 
@@ -268,6 +280,8 @@ def _item_home(
             entry = pr_entry(index, name, pr)
             refs = [entry] if entry and entry in index else []
     elif kind == "red_pr":
+        if (held_up := e.get("lifts_held")) is not None:
+            return lifts_home(held_up, index, inbox)
         if e.get("sweep"):
             return inbox  # the gate sweep's board PR stays on the Inbox tab, never a card by its title (TD-1854)
         refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "pr"
@@ -285,6 +299,8 @@ def _item_home(
         refs, by = own_refs(_refs(str(e.get("entry") or "")), e.get("repo")), "about"
         if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
             refs, by = [str(named_by)], "pr"
+    elif kind == "stuck" and (held_up := e.get("lifts_held")) is not None:
+        return lifts_home(held_up, index, inbox)
     elif kind == "stuck":
         # a stuck row (§6 rule 13 *What the person sees*, TD-1497): its refs are its work's — the ask's `about`, then
         # the refs its subject and text name, a bare one its sender's repo's as a mail item's — on the card of the
@@ -458,7 +474,7 @@ def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
     """The director's notes drawn with what they are about (§4.5 screen 6 *One place for each thing that needs the
     person*, §4.9b *a recommendation*, TD-1934), over the homed rows of every section, in place: a `recommend` leaves
     its own section and is drawn under the question it `joins` — a seat's ask or steer by its mail id, a `decide`
-    line by its `board:<key>` — as that row's `director_recommends` (`{id, text}`, in order), wherever that row is
+    line by its `board:<key>` — as that row's `director_recommends` (`{id, text, repo}`, in order), wherever that row is
     drawn; and a note or ask whose first `--about` is a board key takes that line's home (its card, else the Inbox). One
     whose question or line is drawn nowhere keeps the home `director_home` gave it."""
     rows = [e for k, got in sections.items() if k != "snoozed" for e in got]
@@ -475,7 +491,9 @@ def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
                 continue
             joins = str(e.get("joins") or "")
             if shows == "recommend" and (q := by_id.get(joins) or by_key.get(joins)) is not None:
-                q.setdefault("director_recommends", []).append({"id": e.get("id"), "text": e.get("text") or ""})
+                # its repo goes with it: both Finds read its bare refs by the director's, never the row's (TD-4036)
+                one = {"id": e.get("id"), "text": e.get("text") or "", "repo": e.get("text_repo") or ""}
+                q.setdefault("director_recommends", []).append(one)
                 continue
             abouts = [str(a) for a in e.get("abouts") or ([e.get("about")] if e.get("about") else [])]
             line = by_key.get(abouts[0]) if abouts else None
@@ -1045,6 +1063,8 @@ def answered_case(e: Mapping[str, Any]) -> str:
         # *waiting, then yours* (TD-1926): after every other case, so a row with an earlier word keeps it
         if e.get("then_yours"):
             return "then_yours"
+        if e.get("put_off"):
+            return "put_off"
         return "early" if e.get("early") else ""
     if a.get("until"):
         return "until"
@@ -1249,6 +1269,10 @@ def attach(
             # *waiting, then yours* (§4.5 screen 12 *A press is never left stranded*, TD-1926): a held entry, a line
             # covering one, or an `ask --lift` on one, whose question waits on open work — grey, never a Decide item
             return "answered", "", None
+        if e.get("put_off") and want in WANTS:
+            # *you said not yet* (§4.4b *Not yet puts a question or a step off*): in the grey section, counted on no
+            # pill, its whole bar drawn (`answered_case` `put_off`)
+            return "answered", "", None
         if e.get("early") and want in WANTS:
             # *asked early* (§4.5 screen 12 *A question asked early is no want while its entry waits*, TD-2172): an
             # entry, a line covering only such entries, or an `ask --lift` on one — in the grey section, counted on
@@ -1305,7 +1329,7 @@ def attach(
             e = {**e, "lift_reply": lift}
         if (
             e.get("row") == "ledger"
-            and (want in WANTS or (want == "answered" and answered_case(e) in ("then_yours", "early")))
+            and (want in WANTS or (want == "answered" and answered_case(e) in ("then_yours", "early", "put_off")))
             and (str(e.get("on_row") or "") in strip_rows or covered_by(e, strip))
         ):
             # only the entry's own question goes, its grey *waiting, then yours* and *asked early* too, the line
@@ -1786,9 +1810,15 @@ def branch(r: Mapping[str, Any]) -> str:
         return "done"
     if r.get("held_by"):  # *waits on TD-n's question*, read before its `needs` (TD-2026)
         return "waiting"
-    if r.get("needs") and not (r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early")):
+    if r.get("needs") and not (
+        r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early") or r.get("put_off")
+    ):
         return "needs"
-    if state.startswith("waits ") or state in ("waiting", "settling") or r.get("then_yours") or r.get("early"):
+    if (
+        state.startswith("waits ")
+        or state in ("waiting", "settling")
+        or any(r.get(k) for k in ("then_yours", "early", "put_off"))
+    ):
         return "waiting"  # *asked early* too: teal, its need no test reads (TD-2184)
     return "open"
 
@@ -1799,7 +1829,7 @@ def _seg(r: Mapping[str, Any]) -> dict[str, str]:
     word = (
         ""
         # its own word: *waiting, then yours*, *asked early* (TD-2184), a held build's *waits on TD-n's question*
-        if r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early") or r.get("held_by")
+        if any(r.get(k) for k in ("with_you", "answered", "then_yours", "early", "held_by", "put_off"))
         else {"owner": "yours to do", "decision": "your decision"}.get(str(r.get("needs") or ""), "")
     )
     return {"b": branch(r), "title": f"{r.get('show') or r.get('qid')}: {word or r.get('state') or 'open'}"}

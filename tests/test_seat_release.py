@@ -241,12 +241,13 @@ def test_a_finished_run_kept_as_written_past_its_keep_is_named_with_the_path(sea
 
 
 @pytest.mark.unit
-def test_a_finished_run_with_a_directory_that_cannot_be_read_is_named(seat, dead_pid):
+def test_a_finished_run_with_a_directory_that_cannot_be_read_is_named(seat, dead_pid, monkeypatch):
     root, home, s = seat
     run = s / "a" / "run"
     (run / "shut").mkdir(parents=True)
     _listed(s, run, dead_pid)
     (run / "shut").chmod(0)
+    monkeypatch.setattr(scratch, "_give", lambda *_a: None)  # as for another uid's: not ours to open
     try:
         assert _release(root, home) == [(str(run.resolve()), "unreadable: 'shut'")]
     finally:

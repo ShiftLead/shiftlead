@@ -77,6 +77,7 @@ from .common import (
     host_name,
     not_answered,
     passed_question,
+    passed_repo,
     routed_around,
     said_text,
     short_date,
@@ -145,6 +146,18 @@ def row_subject(e: Mapping[str, Any]) -> str:
     if e.get("row"):
         return ""
     return _subject_of(str(e.get("text") or ""))
+
+
+def subject_is_lead(e: Mapping[str, Any], subject: str | None = None) -> bool:
+    """Whether the subject of a message is its first paragraph, as the row folds it, so that paragraph is drawn
+    once, as the headline, and no subject line (§4.5a **subject**, TD-4042, TD-4043): a one-sentence message
+    sent with no `--subject`, or with that sentence as one. Both are compared as `clip_subject` folds them, so a
+    sentence too long for a subject line still counts. `subject` is the line the place draws where it is not the
+    row's (`row_subject`): the Sent card's is the entry's own. Never one of the home's rows."""
+    if e.get("row"):
+        return False
+    said = row_subject(e) if subject is None else subject
+    return bool(said) and said == mail_mod.clip_subject(rendermod.fold(str(e.get("text") or ""))[0])
 
 
 # a mail entry's text never changes, and the page asks for its subject twice a row on every request
@@ -1012,14 +1025,12 @@ def red_pr_rows(
     keyed `red_pr:<repo>:<n>` in the attention store. Every part from the home's reading; it leaves
     when the order does — green, closed, or held by a live record. A sync PR's order (TD-684) has the
     row green or red, *`<repo>` #<n> · sync · <its reason> · <author>*, and leaves when it merges,
-    closes or is held. A live check's lift PR's order (TD-1450) has it whatever its checks, *`<repo>` #<n> ·
-    lift 2h · lifts TD-n event (live) · <author>*, aged from `lift_since` (TD-1578), and so does every lift PR and
-    the gate sweep's board PR (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1854): *`<repo>` #<n> ·
-    lift 2h · lifts TD-n until 2026-11-20 · <author>*, *`<repo>` #<n> · sweep 2h · the gate sweep's board items ·
-    <author>*, aged from `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`).
+    closes or is held. The gate sweep's board PR (§4.4 *A PR the gate sweep opens is the team's at once*, TD-1854)
+    has it whatever its checks: *`<repo>` #<n> · sweep 2h · the gate sweep's board items · <author>*, aged from
+    `sweep_since`, the row marked `sweep` so it stays on the Inbox tab (`queue.item_home`).
     Another login's PR the person handed over (§4.4 *What a hand-over gives*, TD-3162) has it until a team takes it:
     *`<repo>` #<n> · handed 2h · review and merge it · <author>*, aged from `handed_since`. An
-    unserved repo's rows are its `person_pr_orders`, the gate sweep's lift and sweep orders, whatever
+    unserved repo's rows are its `person_pr_orders`, the gate sweep's sweep orders (a lifts order has no row), whatever
     `teamrun.serviced` says (§5 *The seams*). A filing PR's order draws none (§4.4 *A filing PR nobody holds is a
     work order*, TD-1811): the PR is the person's, its Review row *nobody's*. After the cut-over (`cut_over`, the
     caller's `teamstore.first_shape_off()`) a fork's sync order, which no job takes (`stage_job.fork_sync`, the
@@ -1048,11 +1059,14 @@ def red_pr_rows(
                 # a sync PR the home did not merge, green or red, its reason in place of the checks (TD-684)
                 since = str(e.get("sync_since") or "")
                 said = ["sync", str(e.get("reason") or "")]
-            elif e.get("lift"):
-                # a lift PR, an order whatever its checks: the gate it lifts in their place (TD-1578, TD-1854)
-                since = str(e.get("lift_since") or "")
-                lifts = f"lifts {e['entry']} {e.get('gate') or ''}".strip() if e.get("entry") else ""
-                said = [stood("lift", since, at), lifts]
+            elif e.get("lifts"):
+                # a pass's lifts PR left open an hour (§4.4, TD-3509): the Queue's one item, on the card of the first
+                # entry it holds up, and no Inbox row; with none, nothing
+                held_up = workorders_mod.lifts_held_up(r, e["lifts"])
+                if not held_up:
+                    continue
+                since = str(e.get("lifts_since") or "")
+                said = [stood("lifts", since, at), str(e.get("lifts_why") or "")]
             elif e.get("sweep"):
                 # the gate sweep's board PR, or its record PR, an order whatever its checks: its words in their place
                 # by the mark's value (TD-1854, TD-2225)
@@ -1089,9 +1103,34 @@ def red_pr_rows(
                     "named": _pr_named(e, n),
                     "find": " ".join(x for x in (repo, f"#{n}", "red PR", str(e.get("title") or ""), text) if x),
                     **({"sweep": e["sweep"]} if e.get("sweep") else {}),  # the mark's value, never True (TD-2225)
+                    # the entries a lifts PR holds up, which home its item (`queue.lifts_home`, `lifts_homed`)
+                    **({"lifts_held": [queue_mod.qid(repo, i) for i in held_up]} if e.get("lifts") else {}),
                 }
             )
     return out
+
+
+def lifts_homed(sections: Mapping[str, list[dict[str, Any]]]) -> None:
+    """A lifts PR's rows after their homing, in place (§4.4 *In a repo no team services… it shows on the Queue,
+    once*): one no card holds is dropped before any section or count, so never an Inbox row; a homed one names the
+    other entries it holds up. A stuck row for such a PR carries the same list and is left as homed (§6 rule 13)."""
+    for rows in sections.values():
+        kept = []
+        for e in rows:
+            if e.get("row") == "red_pr" and (held_up := e.get("lifts_held")) is not None:
+                if e.get("home") != "queue":
+                    continue
+                if others := [q.partition("#")[2] for q in held_up if q != e.get("on_row")]:
+                    also = f"also holds up {', '.join(others)}"
+                    e = {
+                        **e,
+                        "text": f"{e['text']} · {also}",
+                        "parts": [*e["parts"], " · ", also],
+                        "named": [*e["named"], *others],
+                        "find": f"{e['find']} {also}",
+                    }
+            kept.append(e)
+        rows[:] = kept
 
 
 def fork_pr_rows(
@@ -1277,6 +1316,48 @@ def billing_url(owner: str) -> str:
         kind = _gh_user_type_read(owner)
         _gh_user_type[key] = (now, kind)
     return ORG_BILLING.format(owner=owner) if kind == "Organization" else USER_BILLING
+
+
+def prefs_rows(prefs: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
+    """design §4.5a **Inbox row: preferences proposed** (§4.9b *Grown and groomed*, TD-663): one row, under *Needs
+    you*, while the home's `prefs` reading holds a proposal — *the director proposes your preferences — <counts>*, the
+    `--why` drawn as text with the gaps it named under *details*, and its age — with **Accept**, **Discard** and **Open
+    file** on the proposal. A newer proposal replaces the row; keyed `prefs:proposal`. Read by the stored `director`
+    flag: a proposal the director seat did not make — the interview's, a session the person started — is drawn as
+    that session's, *<session> proposes your preferences*, and names no gaps (review of #5163, finding 4)."""
+    prop = (prefs or {}).get("proposal") if isinstance(prefs, Mapping) else None
+    if not isinstance(prop, Mapping):
+        return []
+    at = now or datetime.now(UTC)
+    why = str(prop.get("why") or "")
+    counts, _sep, gaps = why.partition(";")
+    director = bool(prop.get("director"))
+    gaps = gaps.strip() if director else ""  # a pass names gaps; an interview's `--why` tail is not one (§4.9b)
+    if gaps.lower().startswith("gaps:"):
+        gaps = gaps[5:].strip()
+    since = str(prop.get("at") or "")
+    by = str(prop.get("by") or "")
+    name = "director" if director else ("you" if by in ("", "person") else by)
+    who = "the director" if director else name
+    head = "preferences proposed" if name == "you" else f"{who} proposes your preferences"
+    text = f"{head} — {counts.strip()}" if counts.strip() else head
+    return [
+        {
+            "row": "prefs",
+            "sid": "prefs:proposal",
+            "id": "prefs:proposal",
+            "name": name,
+            "subject": kind_subject("Preferences"),
+            "team": "",
+            "at": since,
+            "age": _age(since, at),
+            "text": text,
+            "why": why,
+            "gaps": gaps,
+            "path": str(prop.get("path") or ""),
+            "find": f"Preferences {why}",
+        }
+    ]
 
 
 def disk_low_rows(spells: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
@@ -1812,6 +1893,8 @@ def stuck_rows(
                 **({"waiting_until": until, "until_words": _left(until, at)} if until else {}),
                 "find": " ".join(x for x in (name, "stuck", what, why) if x),
                 **({"board_repo": repo} if board else {}),
+                # the entries a lifts PR holds up, which home its row as they do its item (§6 rule 13 *its entry*)
+                **({"lifts_held": list(v["lifts_held"])} if v.get("lifts_held") else {}),
                 # its words are a line under the actor's own pending row, never a row (`stuck_onto_holders`)
                 **({"under_pending": True} if reason.get("state") == "needs_you" else {}),
             }
@@ -2107,13 +2190,13 @@ def _reason_named(reason: Any) -> str:
 
 
 def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
-    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, the entry and gate a
-    lift waits on, the ids a sweep's words hold, the author."""
+    """What a red PR row's sentence names: the number, the failing checks or a verdict's reason, a lifts PR\'s why,
+    the ids a sweep's words hold, the author."""
     named = [f"#{n}", str(e.get("author") or "")]
     if e.get("sync") or e.get("handed"):
         named.append(_reason_named(e.get("reason")))
-    elif e.get("lift"):
-        named += [str(e.get("entry") or ""), str(e.get("gate") or "") if e.get("entry") else ""]
+    elif e.get("lifts"):
+        named.append(str(e.get("lifts_why") or ""))
     elif e.get("sweep"):
         named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1])))
     else:
@@ -3829,6 +3912,7 @@ def inbox_sections(
             }
             for e in rows
         ]
+    lifts_homed(out)  # a lifts PR's item: on its one card or nowhere, never the Inbox's (§4.4, TD-3632)
     # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
     director_joins(out)
     # each act a digest lists, linked to its card, else to its PR (§4.9b *How the person sees the acts*, TD-1936)
@@ -4053,12 +4137,14 @@ _NO_LIMITED = "the profile is at its cap"
 
 def row_places(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str]]:
     """`row_words` without what its refs are read from."""
-    return [(place, line, searched) for place, line, searched, _ in row_words(e, section, step)]
+    return [(place, line, searched) for place, line, searched, *_ in row_words(e, section, step)]
 
 
 def row_repo(e: Mapping[str, Any]) -> str:
     """The one repo a row's bare references are of (§4.5 screen 6 *Find*, *A row's refs*): a mail row's `text_repo`, a
-    board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none."""
+    board row's `repo_name`, a ledger row's `name`, any other's `repo`; "" for none. A passer's words on a passed-up
+    question are the exception, read by the passer's (§4.10 *A passer's question is read by the passer's repo*), as is a
+    director's recommendation under a row, read by the director's (§4.10, TD-4036)."""
     key = {None: "text_repo", "": "text_repo", "board": "repo_name", "ledger": "name"}.get(e.get("row"), "repo")
     return _s(e.get(key))
 
@@ -4081,15 +4167,19 @@ def row_refs(e: Mapping[str, Any], section: str = "") -> list[str]:
     ledger, a board or the forge wrote, markdown or plain, each with the row's repo, lower-cased and written qualified;
     its `pr`, and a mail row's own id. A list apart from the find text, which only an id word reads."""
     repo, kind = row_repo(e), e.get("row")
-    sources = [src for *_, src in row_words(e, section)]
+    words = row_words(e, section)
+    sources: list[Any] = []
     if not kind:
         answered = e.get("answered") if isinstance(e.get("answered"), Mapping) else {}
-        sources += [e.get("text"), row_subject(e), e.get("about"), answered.get("question"), answered.get("source")]
+        # a passed-up question's subject is the passer's first paragraph, clipped: its words read it, by their repo
+        subject = "" if passed_question(e) else row_subject(e)
+        sources += [e.get("text"), subject, e.get("about"), answered.get("question"), answered.get("source")]
     elif kind == "ledger":
         sources += [e.get("id"), e.get("title")]
     elif kind != "board":  # any other row: the text it draws
         sources += [e.get(k) for k in ("title", "text", "how", "subject", "find")]
-    found = [ref for src in sources for ref in text_refs(src, repo)]
+    found = [ref for *_, src, of in words for ref in text_refs(src, of)]
+    found += [ref for src in sources for ref in text_refs(src, repo)]
     found += row_pr_refs(e, repo)
     if not kind and findrule.is_message(mid := _s(e.get("id")).lower()):
         found.append(mid)
@@ -4102,25 +4192,30 @@ def refs_attr(e: Mapping[str, Any], section: str = "") -> Markup:
     return Markup(' data-refs="{}"').format(" ".join(refs)) if refs else Markup("")
 
 
-def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str]]:
-    """A row's words as `(place, line, searched)`, `line` the whole line as it is drawn (what the *Matches* line
-    quotes) and `searched` the part of it the find reads: what a person, a session, the ledger, a board or the forge
-    wrote, whole, and of a line ShiftLead words itself only what it names (§4.5 screen 12's two tables). Made from the
-    row's fields, never from drawn markup, so no fixed wording is in a searched part; an item's foot is in none.
-    `e` is the row the Inbox builds (`want` the card's where it has one); `step`, a grouped step's line, which draws
-    no consequence and no second sentence: both are *the other answers' results*'."""
-    out: list[tuple[str, str, str, str]] = []
+def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> list[tuple[str, str, str, str, str]]:
+    """A row's words as `(place, line, searched, src, repo)`: `line` the whole line as it is drawn (what the
+    *Matches* line quotes), `searched` the part of it the find reads, `src` what its refs are read from, `repo` the
+    repo its bare ones are of (`row_repo`'s, but the passer's for a passed-up question's words, TD-3998, and the
+    director's for its recommendation, TD-4036). The find
+    reads what a person, a session, the ledger, a board or the forge wrote, whole, and of a line ShiftLead words
+    itself only what it names (§4.5 screen 12's two tables). Made from the row's fields, never from drawn markup, so
+    no fixed wording is in a searched part; an item's foot is in none. `e` is the row the Inbox builds (`want` the
+    card's where it has one); `step`, a grouped step's line, which draws no consequence and no second sentence: both
+    are *the other answers' results*'."""
+    out: list[tuple[str, str, str, str, str]] = []
+    own_repo = row_repo(e)
 
-    def add(place: str, line: Any, searched: Any = None, src: str = "") -> None:
+    def add(place: str, line: Any, searched: Any = None, src: str = "", repo: str | None = None) -> None:
         line = _s(line)
         searched = line if searched is None else _s(searched)
         if searched.strip():
             line = line or searched
             # what its refs are read from: the raw words where the line was drawn from markdown (`src`)
-            out.append((place, line, searched, src or (line if line == searched else f"{line}\n{searched}")))
+            src = src or (line if line == searched else f"{line}\n{searched}")
+            out.append((place, line, searched, src, own_repo if repo is None else repo))
 
-    def md_add(place: str, text: Any) -> None:
-        add(place, drawn_text(_s(text)), src=_s(text))
+    def md_add(place: str, text: Any, repo: str | None = None) -> None:
+        add(place, drawn_text(_s(text)), src=_s(text), repo=repo)
 
     def named(place: str, fmt: str, *names: Any) -> None:
         if any(_s(n) for n in names):
@@ -4139,14 +4234,14 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         if line := _s(e.get("early_line")):
             add(QUESTION, f"your answer acts {line}", _early_names(line))
 
-    def answers(raw: Any, cs: Any, rec: Any, chosen: bool) -> None:
+    def answers(raw: Any, cs: Any, rec: Any, chosen: bool, repo: str | None = None) -> None:
         raw = [a for a in (raw if isinstance(raw, list) else []) if isinstance(a, str) and a.strip()]
         cs = cs if isinstance(cs, list) and len(cs) == len(raw) else [""] * len(raw)
         own = set() if step else drawn_leads([rec] if isinstance(rec, int) else [], e.get("want"), len(raw))
         for i, (a, c) in enumerate(zip(raw, cs, strict=True)):
-            add(QUESTION, a)
+            add(QUESTION, a, repo=repo)
             if chosen and isinstance(c, str) and c.strip():
-                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c)
+                add(QUESTION if i in own else OTHERS, f"{a}: {c}", c, repo=repo)
 
     def press(e: Mapping[str, Any]) -> None:
         o = e.get("outcome") or {}
@@ -4181,7 +4276,11 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
                 src=f"{e.get('id') or ''} {_s(e.get('title'))}",
             )
         add(ASKED, e.get("title"))
-        md_add(CONTEXT, e.get("detail"))
+        split = board_in_full(e.get("detail"))
+        md_add(CONTEXT, split["rest"])
+        md_add(FULL, split["full"])
+        add(QUESTION, e.get("answer_line"))  # a moved repo's lines (§4.4b)
+        add(QUESTION, e.get("put_off"))
         for q in e.get("then_yours") or ():
             add(QUESTION, f"Asked once {q} closes", q)
         early(e)
@@ -4236,7 +4335,7 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         for q in e.get("then_yours") or ():
             add(QUESTION, f"Asked once {q} closes", q)
         for r in e.get("director_recommends") or ():
-            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"), repo=_s(r.get("repo")))
         if not (e.get("decided") or section == "waiting"):
             answers(e.get("answers"), e.get("consequences"), None, True)
     elif kind in ("red_pr", "fork_pr", "login_pr"):
@@ -4287,11 +4386,13 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         q = passed_question(e)
         one = bool(q) or (not (e.get("routed") and not e.get("passed_up")) and rendermod.one_sentence(text))
         # a one-sentence question is its own headline; a note's explicit subject is drawn beside its text
-        add(QUESTION, "" if one and (not e.get("subject") or e.get("kind") in ("ask", "steer")) else row_subject(e))
+        theirs = (passed_repo(e) or "") if q else None  # the passer's words, by the passer's repo (§4.10, TD-3998)
+        subject = "" if one and (not e.get("subject") or e.get("kind") in ("ask", "steer")) else row_subject(e)
+        add(QUESTION, subject, repo=theirs)
         if q:
             lead, rest = rendermod.paragraph_break(q) or (q, "")
-            md_add(QUESTION, lead)
-            md_add(CONTEXT, rest)
+            md_add(QUESTION, lead, theirs)
+            md_add(CONTEXT, rest, theirs)
         elif one:
             lead, rest = rendermod.paragraph_break(text) or (text, "")
             md_add(QUESTION, lead)
@@ -4305,9 +4406,10 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             names = e.get("passer_names") if isinstance(e.get("passer_names"), Mapping) else {}
             for one in passes if len(passes) > 1 else [rec]:
                 who = names.get(_s(one.get("by"))) or e.get("passer_name") or one.get("by")
-                recommends.append((f"{who} recommends: {one.get('text')}", f"{who} {one.get('text')}"))
-        for line, searched in recommends:
-            add(CONTEXT if q else QUESTION, line, searched)
+                by_repo = (_s(one.get("repo")) or theirs) if q else None  # each passer's own, where it was stamped
+                recommends.append((f"{who} recommends: {one.get('text')}", f"{who} {one.get('text')}", by_repo))
+        for line, searched, by_repo in recommends:
+            add(CONTEXT if q else QUESTION, line, searched, repo=by_repo)
         if q or (e.get("routed") and not e.get("passed_up")):
             named(CONTEXT, f"from {e.get('from_name') or e.get('from')}", e.get("from_name") or e.get("from"))
             if q:
@@ -4323,7 +4425,7 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             who = look.get("name") or look.get("seat") or ""
             add(QUESTION, f"{who} read it: {look['text']}", f"{who} {look['text']}")
         for r in e.get("director_recommends") or ():
-            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"))
+            add(QUESTION, f"The director recommends: {r.get('text')}", r.get("text"), repo=_s(r.get("repo")))
         early(e)
         for t in e.get("then_yours") or ():
             add(QUESTION, f"Asked once {t} closes", t)
@@ -4345,7 +4447,8 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
         if e.get("want") != "answered":
             # an owed question's answers are drawn again as plain replies, with nothing beside them
             owed = e.get("owes") or e.get("outcome")
-            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True)
+            # a passed-up question's answers are the passer's, its recommendation first (§4.9b)
+            answers(e.get("answers"), None if owed else e.get("consequences"), e.get("recommended"), True, theirs)
     return out
 
 
@@ -4365,6 +4468,7 @@ templates.env.globals["rail_kind"] = rail_kind
 templates.env.globals["row_find"] = row_find
 templates.env.globals["refs_attr"] = refs_attr
 templates.env.globals["row_subject"] = row_subject
+templates.env.globals["subject_is_lead"] = subject_is_lead
 templates.env.globals["rail_sections"] = RAIL_SECTIONS
 templates.env.globals["rail_section_names"] = RAIL_SECTION_NAMES
 templates.env.globals["rail_kinds"] = RAIL_KINDS
@@ -4430,9 +4534,7 @@ def rail_rows(
         for sec, rows in [*((s, sections.get(s) or ()) for s in RAIL_SECTIONS), ("coming", ahead), ("later", ledger)]
         for e in rows
         if e.get("home") != "queue"  # drawn on its Queue card, not on this page (§4.5 screen 6 *Where a row is drawn*)
-        and not e.get("then_yours")  # *waiting, then yours* stays in the list, counted nowhere (TD-1926)
-        and not e.get("early")  # and so does a question asked early (TD-2184)
-        and not e.get("held_by")  # a held build is drawn nowhere in *Later* (TD-2026)
+        and not _uncounted(e)  # *waiting, then yours* and the like stay in the list, counted nowhere (TD-1926)
     ]
 
 
@@ -4720,7 +4822,9 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
         and e.get("for_page") == "for-you"
         and queue_mod.qid(name, str(e.get("id"))) not in covered
     ]
-    if not entries:
+    loose = [u for u in (r.get("ledger") or {}).get("unnumbered") or () if ledger_mod.item_kind({"moved": True, **u})]
+    today = now.astimezone(UTC).date().isoformat()  # what an unnumbered entry's `until` is read against
+    if not entries and not loose:
         return None
     every = [e for e in ((r.get("ledger") or {}).get("entries") or []) if isinstance(e, dict)]
     opened = {str(e.get("id")) for e in every}
@@ -4751,7 +4855,12 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             (s for s in mine if not s.get("unattended") and (s in holders or beside_td(s.get("name"), e["id"]))),
             key=lambda s: str(s.get("id")),
         )
-        owner = ledger_mod.is_person_owner(e.get("owner"))
+        # a moved repo's item is read from its record (§4.4b): a step is *yours to do*, and no board or mail hold,
+        # gate pair or counted work is read for it
+        moved = bool(e.get("moved"))
+        owner = ledger_mod.item_kind(e) == "owner" if moved else ledger_mod.is_person_owner(e.get("owner"))
+        need = e.get("need") if moved and isinstance(e.get("need"), Mapping) else {}
+        off = ledger_mod.put_off(e)
         # the labels and, beside each, what it leads to (§4.10 *The answers' split*, TD-913): a card draws both
         got = e.get("consequences") if isinstance(e.get("consequences"), list) else []
         pairs = [(str(a), str(got[i]) if i < len(got) else "") for i, a in enumerate(e.get("answers") or ())]
@@ -4775,10 +4884,10 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 asker_repo=askers,
                 lines=lines,
             )  # fmt: skip
-            if not owner
+            if not owner and not moved
             else None
         )
-        if got_q is None and handed and not any(not s.get("unattended") for s in holders):
+        if got_q is None and not moved and handed and not any(not s.get("unattended") for s in holders):
             # a step handed by Have a session do it, its ask open, and the entry not *with you* (TD-1660)
             got_q = queue_mod.handed_hold({**e, "repo": name}, handed, boards, linked, now)
         applying = dict(e["applying"]) if isinstance(e.get("applying"), Mapping) else None
@@ -4795,7 +4904,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
         builds = list(go.get(me_q) or ())
         # the gate's own pair on a held question with no answers of its own (§4.5 screen 6, TD-2172, built by
         # TD-2186): `Go | Not yet`, no default, Go its lift — the sweep's line's answers, pressed by index
-        pair = queue_mod.gate_pair(
+        pair = not moved and queue_mod.gate_pair(
             {**e, "repo": name},
             fact=fact,
             held=me_q in held_of,
@@ -4811,6 +4920,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             ok = False
         lift_item = bool(
             not owner
+            and (not moved or need.get("kind") == "decision")
             and applying is None
             and not fact  # a member with the fact draws no Lift, whatever its word (TD-1926, TD-2172)
             # a design with held builds draws it as **Go now** from `go_builds` (TD-2027)
@@ -4844,6 +4954,12 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "consequences": [c for _, c in pairs],
                 "heads": heads,
                 "ask": str(e.get("ask") or ""),  # its one sentence on a card (§4.10)
+                # a moved repo's (§4.4b): the line of an item put off, what was answered on one that came back, and
+                # whether a step is a look, whose *Works* is its Done
+                "put_off": off,
+                "answer_line": ledger_mod.answer_line(need, now.astimezone(UTC).date()),
+                "look": need.get("kind") == "step" and bool(answers),
+                "step": need.get("kind") == "step",  # draws **Done** wherever its row is (§4.5a)
                 "default": answers[d] if ok and not heads[d] else "",
                 # the gate's own pair (TD-2186): each button's title says what it does to the hold
                 "gate_pair": pair,
@@ -4912,11 +5028,50 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 lift_item=False,
                 gate_pair=False,
             )
+    for u in loose:  # no number yet: drawn by its title, and takes no press (§4.4b)
+        n = u["need"]
+        early = ledger_mod.is_early({"moved": True, **u}, today)
+        early_line = ""
+        if early and n.get("state") == "early":
+            early_line = "once its blocker closes"  # no entry in the reading to name it from
+        elif early:  # its own date or event, in an entry's words
+            waits = queue_mod.Counted({}, {}, {}, {"": ledger_mod.gate_waits(u, today)})
+            early_line = queue_mod.early_line("", waits, {})
+        rows.append(
+            {
+                "row": "ledger",
+                "id": "",
+                "row_id": f"ledger:{name}:{n['id']}",
+                "kind": "ledger · yours" if n.get("kind") == "step" else "ledger · your decision",
+                "name": name,
+                "title": u.get("title") or "",
+                "subject": mail_mod.clip_subject(str(u.get("title") or "")),
+                "pri": "?",
+                "why": "yours" if n.get("kind") == "step" else "decision",
+                "ask": str(n.get("sentence") or ""),
+                "team": team,
+                "at": "",
+                "added": "",
+                "detail": "\n".join(ledger_mod.need_detail(n)),
+                "answers": [],
+                "url": f"/repo/{quote(name)}",
+                "unnumbered": True,
+                "put_off": ledger_mod.put_off({"moved": True, "need": n}),
+                "early": early,  # §4.4b *An entry with no number yet*
+                "early_line": early_line,
+            }
+        )
     return {
         "repo": name,
         "rows": rows,
-        "n": sum(1 for x in rows if not x.get("then_yours") and not x.get("early") and not x.get("held_by")),
+        "n": sum(1 for x in rows if not _uncounted(x)),
     }
+
+
+def _uncounted(e: Mapping[str, Any]) -> bool:
+    """A ledger row drawn and counted nowhere: *waiting, then yours* (TD-1926), *asked early* (TD-2184), a held build's
+    (TD-2026), and a moved repo's question put off (§4.4b)."""
+    return bool(e.get("then_yours") or e.get("early") or e.get("held_by") or e.get("put_off"))
 
 
 def _ledger_stamp(r: Mapping[str, Any]) -> str:

@@ -14,7 +14,7 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from datetime import time as dt_time
@@ -33,6 +33,7 @@ from sessionorc import (
     logins,
     naming,
     paths,
+    prefs_groom,
     promote,
     reports,
     roomwait,
@@ -2690,14 +2691,15 @@ def _repo_line(r: dict[str, Any], off: bool = False) -> str:
         # a red PR nobody holds is a work order too (§4.4, TD-613), counted pickable as a decided line is
         reds = teamrun.pr_orders(r)
         syncs = [e for e in reds if e.get("sync")]  # a sync PR's order, counted apart (TD-684)
-        # the gate sweep's lift and sweep PRs, counted apart, an unserved repo's the person's (TD-1450, TD-1854)
+        # the gate sweep's lifts and sweep PRs, counted apart, an unserved repo's the person's (TD-1450, TD-1854)
         gates = [*reds, *teamrun.person_pr_orders(r)]
-        lifts = [e for e in gates if e.get("lift")]
+        lifts = [e for e in gates if e.get("lifts")]
         sweeps = [e for e in gates if e.get("sweep") and e.get("sweep") != "record"]
         records = [e for e in gates if e.get("sweep") == "record"]  # the sweep's record PRs, counted apart (TD-2225)
         filings = [e for e in reds if e.get("filing")]  # and a filing PR's, apart from the red ones (TD-1811)
         handed = [e for e in reds if e.get("handed")]  # one the person handed over, green or red, apart too (TD-3162)
-        n = len([e for e in reds if not any(e.get(k) for k in ("sync", "lift", "sweep", "handed", "filing"))])
+        kinds = ("sync", "lifts", "sweep", "handed", "filing")
+        n = len([e for e in reds if not any(e.get(k) for k in kinds)])
         decided += f", {len(syncs)} sync PR{'' if len(syncs) == 1 else 's'} to land" if syncs else ""
         decided += f", {len(lifts)} lift PR{'' if len(lifts) == 1 else 's'} to take" if lifts else ""
         decided += f", {len(sweeps)} sweep PR{'' if len(sweeps) == 1 else 's'} to take" if sweeps else ""
@@ -2796,7 +2798,7 @@ def _unserved_lanes(r: dict[str, Any]) -> None:
     reading its lane here finds nothing in it, and the first line's *unserved: <the lack>* is its lane note. The
     counts move by `counts`: what a session could take leaves its count for `unserved`, and every other keeps its
     own, so they add up to the open entries (§4.7, TD-3487). The PRs, the board and the doing log are read as in
-    any repo. The gate sweep's lift and sweep orders there are the person's, carried as `person_orders`, each
+    any repo. The gate sweep's lifts and sweep orders there are the person's, carried as `person_orders`, each
     `for_page: unserved` (TD-1854)."""
     led = r.get("ledger") or {}
     kinds = led.get("by_kind")
@@ -2811,7 +2813,7 @@ def _unserved_lanes(r: dict[str, Any]) -> None:
                 kinds["unserved"] = int(kinds.get("unserved") or 0) + 1
         if e.get("for_page") in UNSERVED_KINDS:
             e["for_page"], e["pickable"] = "unserved", "no"
-    # but for the gate sweep's lift and sweep orders, the person's there, never pickable (§4.7, TD-1854)
+    # but for the gate sweep's lifts and sweep orders, the person's there, never pickable (§4.7, TD-1854)
     r["person_orders"] = [{**e, "for_page": "unserved", "pickable": "no"} for e in teamrun.person_pr_orders(r)]
 
 
@@ -2830,25 +2832,10 @@ def _repo_list(e: dict[str, Any]) -> str:
     return "blocked" if ledger_mod.only_timed(e) else ""
 
 
-def _lifts(r: dict[str, Any]) -> dict[str, list[int]]:
-    """Each live check's open lift PRs (§4.7 `ao repo`, §4.9b, TD-1452), by entry id, from the repo reading's
-    open-PR list — the list the work orders read, no new forge call: a PR whose branch is
-    `lift/TD-n/<a reserved name>` (`reports.lift_of`'s `live`), a draft or one outside the org's left out as the
-    orders leave them out."""
-    out: dict[str, list[int]] = {}
-    for p in (r.get("prs") or {}).get("open") or []:
-        if not (isinstance(p, dict) and p.get("number")) or p.get("draft") or workorders.theirs(p):
-            continue
-        if (got := reports.lift_of(p.get("branch"))) and got[2]:  # a live check's gate alone (TD-1854)
-            out.setdefault(got[0], []).append(int(p["number"]))
-    return {k: sorted(v) for k, v in out.items()}
-
-
-def _live_mark(e: dict[str, Any], lifts: list[int] | None = None) -> str:
+def _live_mark(e: dict[str, Any]) -> str:
     """The words before a live check's title (design §4.9b, TD-323, TD-1452): *live check* and the build's
     PRs from its `Kind:` line, so a pick says it is a read and not a build; *not live #n* while the
-    reading says its build is not live — words beside the gate, which alone holds — and *lift #n open*
-    (*lift #a #b open*) while an open PR lifts its gate."""
+    reading says its build is not live — words beside the gate, which alone holds."""
     if e.get("kind") != "live-check":
         return ""
     prs = " ".join(f"#{n}" for n in e.get("built") or [])
@@ -2857,8 +2844,6 @@ def _live_mark(e: dict[str, Any], lifts: list[int] | None = None) -> str:
         if e.get("live") == "yes"
         else f"live check, not live {prs or '(no PR on its Kind: line)'}"
     )
-    if lifts:
-        words += f", lift {' '.join(f'#{n}' for n in lifts)} open"
     return f"{words}: "
 
 
@@ -3141,8 +3126,8 @@ def cmd_repo(args: argparse.Namespace) -> int:
                     continue
                 why = ", ".join(e.get("failing") or []) or ("conflicting" if e.get("conflicting") else "red")
                 said = f" · red since {e.get('red_since') or '?'}: {why}"
-                if e.get("lift"):  # a lift PR, at its entry's priority (§4.4, TD-1450, TD-1854)
-                    said = f" · lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
+                if e.get("lifts"):  # a pass's lifts PR left open (§4.4, TD-3509)
+                    said = f" · lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
                 if e.get("sweep"):  # the gate sweep's board PR or its record PR (§4.4, TD-1854, TD-2225)
                     word, what = workorders.sweep_words(e)
                     said = f" · {word} since {e.get('sweep_since') or '?'}: {what}"
@@ -3154,12 +3139,12 @@ def cmd_repo(args: argparse.Namespace) -> int:
                 print(f"  {'pickable':<12} {e['id']}  {prio:<6}  {'grinders':<11}  {e.get('title') or ''}{said}")
             # an unserved repo's gate sweep PRs are the person's, never a lane's (§4.7, §5 *The seams*, TD-1854)
             for e in teamrun.person_pr_orders(r):
-                said = f"lift since {e.get('lift_since') or '?'}: lifts {e.get('entry')} {e.get('gate')}"
-                if e.get("sweep"):
+                if e.get("lifts"):
+                    said = f"lifts since {e.get('lifts_since') or '?'}: {workorders.lifts_context(e)}"
+                else:
                     word, what = workorders.sweep_words(e)
                     said = f"{word} since {e.get('sweep_since') or '?'}: {what}"
                 print(f"  the person's · {e['id']}  {e.get('title') or ''} · {said}")
-            lifts = _lifts(r)
             for kind in ("pickable", "design", "blocked"):
                 ids = [e for e in (r.get("ledger") or {}).get("entries") or [] if _repo_list(e) == kind]
                 # the pick order is the rank (design §4.4 *The Queue*, §4.8 *Choosing in a free-pick lane*,
@@ -3184,7 +3169,7 @@ def cmd_repo(args: argparse.Namespace) -> int:
                     at = f" · up next {e['place']}" if e.get("place") else ""
                     if at and e.get("lane_order_may_differ"):
                         at += " (lane order may differ)"
-                    mark = _live_mark(e, lifts.get(e["id"]))
+                    mark = _live_mark(e)
                     print(f"  {kind:<12} {e['id']}  {prio:<6}  {owner:<11}  {mark}{e['title']}{at}")
             for h in r.get("holds", []):
                 pr = f" → #{h['pr']}" if h.get("pr") else ""
@@ -3915,7 +3900,7 @@ WHERE = (
      "by the clients on every use, and by the host agent's stage pass, Flows, built-in seats and team calls"),
     ("<repo>/.shiftlead.yml", "a repo's roles, controllers, ledger, teams, promote",
      "by the clients on every use, and by the host agent's stage pass, Flows and team calls; "
-     "promote:, ledger:, board:, worktree_setup:, settle: and held: by the home's host agent itself, "
+     "promote:, ledger:, board:, worktree_setup:, settle:, held: and about: by the home's host agent itself, "
      "promote: at main's head every five minutes"),
     ("systemd units", "the UI's bind and port, PATH, the home", "at `ao service install`"),
 )  # fmt: skip
@@ -3980,10 +3965,23 @@ def cmd_prefs(args: argparse.Namespace) -> int:
     """`ao prefs` (design §4.7, §4.9b *The director answers what is passed up to it*, TD-662): the director's
     preference layers in the order it reads them — the package's, yours (your agent-cadence layer's
     `shiftlead/preferences.md`), each registered repo's `.shiftlead/preferences.md` — each with its path or why
-    there is none, and the level in force, the org's and each repo's override, read from the home's `settings.yml`."""
+    there is none, and the level in force, the org's and each repo's override, read from the home's `settings.yml`;
+    then the last groom pass and any proposal standing (TD-663). Its verbs are `cmd_prefs_verb`'s."""
+    if getattr(args, "verb", None):
+        return cmd_prefs_verb(args)
     director = settings_mod.director(settings_mod.read() or {})
     rows = [layer.as_dict() for layer in prefs_mod.listing()]
-    got = {"layers": rows, "level": director["level"], "groom": director["groom"], "repos": director["repos"]}
+    node = hosts.is_node()  # the groom state is the home's alone: a node's own disk says nothing of it
+    groom = {} if node else prefs_groom.read()
+    got = {
+        "layers": rows,
+        "level": director["level"],
+        "groom": director["groom"],
+        "repos": director["repos"],
+        "groomed": groom.get("groomed"),
+        "proposal": groom.get("proposal"),
+        "at_home": node,  # true: `groomed` and `proposal` are not read here
+    }
 
     def prose() -> None:
         print("preferences, in the order the director reads them (the most specific last):")
@@ -3996,6 +3994,15 @@ def cmd_prefs(args: argparse.Namespace) -> int:
         for repo, lvl in sorted(director["repos"].items()):
             print(f"  {repo}: {lvl}")
         print(f"groom every: {director['groom']}")
+        if node:
+            print("last groom pass and any proposal: kept at the home, not read on this node — run ao prefs there")
+            return
+        print(f"last groom pass: {got['groomed'] or 'none yet'}")
+        if isinstance(got["proposal"], dict):
+            prop = got["proposal"]
+            print(f"proposed {prop.get('at') or ''}: {prop.get('why') or ''} — {prefs_groom.proposed_file()}")
+            at = prop.get("at") or ""
+            print(f"  ao prefs accept --at {at} · ao prefs discard --at {at}")
 
     return emit(args, got, prose)
 
@@ -4017,6 +4024,50 @@ def cmd_director(args: argparse.Namespace) -> int:
         was = "already open" if s.get("existing") else "started"
         print(f"Brief me {was}: {s.get('name')} ({s['id']}) in {s.get('dir')}")
     return _attach(args, str(s["id"]), s)
+
+
+def cmd_prefs_verb(args: argparse.Namespace) -> int:
+    """`ao prefs groom|interview|accept|discard|propose` (design §4.7, §4.9b *Grown and groomed*, TD-663): the first
+    four a person's own, refused to a session as `set_settings` is; `propose <file> --why "<line>"` the director
+    seat's and a session the person started by hand. `accept` and `discard` take `--at <when>`, the proposal `ao
+    prefs` printed, refused where a newer replaced it; without it, the one standing."""
+    verb = args.verb
+    if verb == "propose":
+        if not args.file or not args.why:
+            raise AgentError('ao prefs propose <file> --why "<n added, m merged, k dropped; the gaps>"')
+        try:
+            text = pathlib.Path(args.file).expanduser().read_text(encoding="utf-8")
+        except OSError as e:
+            raise AgentError(f"cannot read {args.file}: {e}") from None
+        got = call_sync("prefs_propose", text=text, why=args.why, **prefs_mod.home_target())
+        return emit(args, got, lambda: print(f"proposed: {got['proposal']['why']} — the person's Inbox shows it"))
+    if args.file or args.why:
+        raise AgentError(f"ao prefs {verb} takes no file and no --why")
+    at = {"at": args.at} if getattr(args, "at", None) else {}
+    if at and verb not in ("accept", "discard"):
+        raise AgentError(f"ao prefs {verb} takes no --at: it names the proposal accepted or discarded")
+    if verb == "groom":
+        got = call_sync("prefs_groom")
+        return emit(args, got, lambda: print(got.get("waits") or "the director is due to groom at its next tick"))
+    if verb == "discard":
+        got = call_sync("prefs_discard", **at)
+        return emit(args, got, lambda: print("discarded: the groom pass is concluded"))
+    if verb == "accept":
+        got = call_sync("prefs_accept", **at, **prefs_mod.home_target())
+        return emit(
+            args,
+            got,
+            lambda: print(f"committed {str(got.get('committed') or '')[:12]} in {got['path']}: push it when you will"),
+        )
+    # interview: the person's own interactive session in the home directory (§4.9b *The interview*), refused to a
+    # session by the home (`prefs_interview` is person-only)
+    got = call_sync(
+        "prefs_interview",
+        prompt=prefs_mod.interview_prompt(),
+        adapter=teams.profiles.DEFAULT_ADAPTER,
+        **prefs_mod.home_target(),
+    )
+    return emit(args, got, lambda: print(f"{got['id']}  ({got.get('dir')})\nattach: tmux attach -t {got['id']}"))
 
 
 def cmd_control(args: argparse.Namespace) -> int:
@@ -4222,6 +4273,11 @@ def _pr_show(args: argparse.Namespace) -> int:
         if got.get("body"):
             print("\n" + str(got["body"]).rstrip())
         print("\n" + str(got.get("diff") or "").rstrip())
+        if got.get("diff_refused"):
+            print(
+                f"(no diff: the forge refuses it as too large ({got['diff_refused']}): read it in a checkout, "
+                "`git diff <base>...<head>` after fetching both)"
+            )
         if got.get("truncated"):
             print("\n(the diff is cut at 200 KB: truncated)")
 
@@ -4280,7 +4336,6 @@ def _pr_wait(args: argparse.Namespace) -> int:
     a `--head` that is no sha) with the why. A call of its own
     connection to the `pr_wait` RPC, which a Ctrl-C ends; the reading's refresh is the wake. A connection
     the home drops under it (a promote's restart) is remade for the time left, as `ao wait`'s is."""
-    from sessionorc import reports
 
     gone = reports.PR_WAIT_EXIT["gone"]
     if args.head and not re.fullmatch(r"[0-9a-fA-F]{7,40}", args.head):
@@ -5648,6 +5703,63 @@ def _entry_prose(got: dict[str, Any], name: Any, verb: str = "asked") -> None:
         print(f"{got.get('to')}: {got['read_when']}")
 
 
+def cmd_entry_add(args: argparse.Namespace) -> int:
+    """`ao entry add [--to <repo>|personal] [--priority high|medium|low] [<words>|-]` (design §4.9f *The intake*,
+    §4.7, TD-3635): **+ Entry** from a terminal. With no place the sorter splits the words; with a repo named they go
+    to its techlead at once. The person's alone: a session's road to another repo is `ao td add`."""
+    if args.words == ["-"]:
+        args.words = []
+    got = call_sync(
+        "intake_add", words=_entry_words(args), place=args.to or "", priority=args.priority or "", source="cli"
+    )
+    return emit(args, got, lambda: _intake_added_prose(got))
+
+
+def _intake_added_prose(got: dict[str, Any]) -> None:
+    where = got.get("place") or ""
+    if not where:
+        print(f"{got['id']} added: it waits to be sorted")
+    elif got.get("handed"):
+        print(f"{got['id']} handed to {where}")
+    else:
+        why = f": {got['why']}" if got.get("why") else ""
+        print(f"{got['id']} added, not handed to {where}{why}; it waits in the Queue")
+
+
+def cmd_entry_list(args: argparse.Namespace) -> int:
+    """`ao entry list [--json]`: what waits to be reviewed, and what became of the last 14 days' (§4.9f)."""
+    got = call_sync("intake")
+    return emit(args, got, lambda: _intake_list_prose(got))
+
+
+def _intake_list_prose(got: dict[str, Any]) -> None:
+    for nid in got.get("unreadable") or ():
+        print(f"{nid}: its file cannot be read")
+    if not got["notes"] and not got.get("unreadable"):
+        print("nothing added in the last 14 days")
+    for note in got["notes"]:
+        for p in note["parts"]:
+            state = "not sorted" if p["state"] == "whole" else p["state"]
+            place = p["place"] or (f"maybe {p['maybe']}" if p["maybe"] else "no place")
+            became = p.get("ask") or p.get("entry") or p.get("session") or ""
+            line = f"{p['id']}  {state:<10}  {place}  {p['title']}"
+            print(line + (f"  → {became}" if became else "") + (f"  ({p['why']})" if p["why"] else ""))
+
+
+def cmd_entry_back(args: argparse.Namespace) -> int:
+    """`ao entry back <ask id> --words <file> --title … [--looks <repo>] [--why …]` (design §4.9f *What does not
+    belong comes back*, §4.7, TD-3638): a techlead's, on a handed entry it holds."""
+    try:
+        words = sys.stdin.read() if args.words == "-" else pathlib.Path(args.words).read_text(encoding="utf-8")
+    except (UnicodeDecodeError, OSError) as e:
+        raise AgentError(f"--words cannot be read: {e}") from None
+    got = call_sync(
+        "entry_back", ask=args.ask, words=words, title=args.title, looks=args.looks or "", why=args.why or ""
+    )
+    where = f"ready to send to {got['place']}" if got.get("place") else "to be sorted again"
+    return emit(args, got, lambda: print(f"{got['id']} sent back to the person's review: {where}"))
+
+
 def cmd_finding(args: argparse.Namespace) -> int:
     """`ao finding <ref> [--priority …]` (design §4.8): a reference this session filed on the side."""
     sid = _own_session(args)
@@ -5743,6 +5855,87 @@ def _warn_message_ids(*texts: str | None) -> None:
 
     for found in dict.fromkeys(i for t in texts for i in message_ids(t or "")):
         print(f"the person cannot open {found}: say what the message was", file=sys.stderr)
+
+
+#: The words that may stand between a repo's name and the reference it names.
+_BETWEEN = "(?: (?:entry|PR|pull request|MR|merge request))?"
+
+
+def foreign_refs(repo: str, texts: Iterable[str]) -> list[str]:
+    """One line for each bare reference in `texts`, a text of `repo`, that looks to be another repo's (design §4.10
+    *`ao msg` says where a bare reference looks to be another repo's*, TD-3998): the words before it name one, or it
+    is a `TD-n` that `repo` holds in neither ledger nor archive and another registered repo does."""
+    from shiftlead.ui.render import bare_refs
+
+    found = [r for t in texts for r in bare_refs(t)]
+    if not found:
+        return []
+    roots = [pathlib.Path(r) for r in hosts.local_host().repos()]
+    names = {r.name.lower(): r for r in roots}
+    own = names.get(repo.lower())
+    if own is None:
+        return []
+    registry = ledger_mod.Registry([str(r) for r in roots])
+    held: set[str] | None = None
+    lines: dict[str, str] = {}
+    for form, before in found:
+        named = next(
+            (
+                r
+                for n, r in names.items()
+                if r != own and re.search(rf"(?<![\w-]){re.escape(n)}(?:['’]s)?{_BETWEEN} $", before, re.I)
+            ),
+            None,
+        )
+        if named is not None:
+            lines.setdefault(form, f"{form} reads as {own.name}'s: write {named.name}#{form.lstrip('#')}")
+            continue
+        if not entryid.has_prefix(form):
+            continue
+        if held is None:
+            here = registry.holds(own)
+            if here is None:
+                raise AgentError(f"{own.name}'s ledger cannot be read")
+            held = here | _checkout_ids(own)
+        if form in held:
+            continue
+        theirs = [r.name for r in roots if r != own and form in (registry.holds(r) or set())]
+        if theirs:
+            write = " or ".join(f"{n}#{form}" for n in theirs)
+            where = f"{own.name}'s default branch or your checkout of it"
+            lines.setdefault(form, f"{form} is not on {where}: if you mean another repo's, write {write}")
+    return list(lines.values())
+
+
+def _checkout_ids(own: pathlib.Path) -> set[str]:
+    """The ids the sender's own checkout holds where it stands in a checkout of `own` (a worktree of it among
+    them): an entry filed on its branch is at no origin yet."""
+    got = subprocess.run(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    lines = got.stdout.splitlines()
+    if got.returncode != 0 or len(lines) != 2 or pathlib.Path(lines[0]).parent.resolve() != own.resolve():
+        return set()
+    tree = pathlib.Path(lines[1])
+    rel = ledger_mod.ledger_path(tree)
+    _at, led, arch, _faults = ledger_mod.read_pair(rel, ledger_mod.fs_io(tree))
+    return ledger_mod.ids_in(led) | ledger_mod.ids_in(arch)
+
+
+def _warn_foreign_refs(repo: str | None, *texts: str | None) -> None:
+    """Prints `foreign_refs`' lines once the send has gone; a read that fails is said, never passed as clean."""
+    if not repo:
+        return
+    try:
+        lines = foreign_refs(repo, [t for t in texts if t])
+    except Exception as e:  # noqa: BLE001 — the send has gone: whatever the read raises is said, never raised
+        print(f"bare references were not checked: {e}", file=sys.stderr)
+        return
+    for line in lines:
+        print(line, file=sys.stderr)
 
 
 def _addressee(name: str) -> str:
@@ -5915,7 +6108,11 @@ def cmd_msg(args: argparse.Namespace) -> int:
         for sid, when in (got.get("read_when") or {}).items():
             print(f"{sid}: {when}")
 
-    return emit(args, got, prose)
+    code = emit(args, got, prose)
+    if "entry" in got:  # after the result: the read is of whole ledgers, which takes seconds
+        sys.stdout.flush()
+        _warn_foreign_refs(got["entry"].get("repo"), text, args.subject, *(args.answer or ()), args.default)
+    return code
 
 
 def _unanswered_line(stamp: dict[str, Any]) -> str:
@@ -6136,7 +6333,11 @@ def _pass_up(args: argparse.Namespace, words: list[str]) -> int:
         for i, a in enumerate(got.get("answers") or [], 1):
             print(f"  {i}. {a}")
 
-    return emit(args, got, prose)
+    code = emit(args, got, prose)
+    sys.stdout.flush()  # as a send's: the result is out before the ledgers are read
+    theirs = (got.get("recommend") or {}).get("repo")
+    _warn_foreign_refs(theirs, args.question, args.recommend, *(args.answer or ()))
+    return code
 
 
 # every `ao msg` option but --json, as (flag, attribute): `--withdraw <id>` takes none of them (TD-1382)
@@ -7576,7 +7777,7 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument(
         "--filing",
         type=int,
-        help="an audit's filing pull request under batch:, with findings-filed and the entries it adds",
+        help="an audit's filing pull request under batch: or list:, with findings-filed and the entries it adds",
     )
     q.add_argument(
         "--waive",
@@ -7971,6 +8172,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_director)
 
     p = add("prefs", help="the director's preference layers, in the order it reads them, and its level (§4.9b)")
+    p.add_argument(
+        "verb",
+        nargs="?",
+        choices=("groom", "interview", "accept", "discard", "propose"),
+        help="groom now, start the interview, accept or discard the proposal, or propose a file (§4.9b)",
+    )
+    p.add_argument("file", nargs="?", help="propose: the proposed preferences file")
+    p.add_argument("--why", help='propose: one line, "<n added, m merged, k dropped; the gaps>"')
+    p.add_argument("--at", help="accept, discard: the proposal's time as ao prefs prints it; refused if a newer came")
     p.set_defaults(fn=cmd_prefs)
 
     p = add("settings", help="the home's settings.yml, each key with what it makes today (design §5)")
@@ -8157,6 +8367,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="{board, id, action, key, text, commit, message, branch}",
     )  # fmt: skip
     q.set_defaults(fn=cmd_board_edit)
+
+    p = add("entry", help="add something in your own words, for the sorting or a repo's techlead (design §4.9f)")
+    esub = p.add_subparsers(dest="action", required=True)
+    q = esub.add_parser("add", help="one thing or many; each becomes its own entry")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+    q.add_argument("--to", metavar="<repo>|personal", help="where it goes (default: it is sorted)")
+    q.add_argument("--priority", choices=orgmod.ENTRY_PRIORITIES, help="the entries' Priority (default: medium)")
+    q.add_argument("words", nargs="*", metavar='"words"|-', help="the words; standard input when there are none or -")
+    q.set_defaults(fn=cmd_entry_add)
+    q = esub.add_parser("list", help="what waits to be reviewed, and what became of the last 14 days'")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+    q.set_defaults(fn=cmd_entry_list)
+    q = esub.add_parser("back", help="a techlead's: send a part of a handed entry that is another project's back")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the RPC result as JSON")
+    q.add_argument("ask", metavar="<ask id>", help="the handed entry's id (m-…), from `ao inbox --json`")
+    q.add_argument("--words", required=True, metavar="<file>|-", help="the part's words, as the ask has them")
+    q.add_argument("--title", required=True, help="one plain line naming the part")
+    q.add_argument("--looks", metavar="<repo>", help="the project the words themselves name, if any")
+    q.add_argument("--why", help="one line: why it is not this project's")
+    q.set_defaults(fn=cmd_entry_back)
 
     p = add("td", help="the ledger's entries: hand the techlead one, or reserve the next free id (design §4.7)")
     dsub = p.add_subparsers(dest="action", required=True)

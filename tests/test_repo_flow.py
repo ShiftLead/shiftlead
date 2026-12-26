@@ -1,7 +1,7 @@
 """Design §4.9c *A repo sets a built-in flow's audits without copying it*, *The built-in flows* (TD-3041, TD-3179): what
-this repo's `.shiftlead.yml` sets of `design-wise`'s two audits passes `ao flow check`, narrows each to the paths it
-reads, lets the docs audit fix the docs wording itself and measures coverage, and is the flow of shiftlead's own copy,
-`design-wise-shiftlead`, which stands until TD-3180."""
+this repo's `.shiftlead.yml` sets of `design-wise`'s audits passes `ao flow check`, narrows each to the paths it
+reads, lets the docs audit fix the docs wording itself and measures coverage, and, the *Code audit* aside, is the flow
+of shiftlead's own copy, `design-wise-shiftlead`, which stands until TD-3180."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from shiftlead import audit_globs, cli, flow3
+from shiftlead import audit_globs, cli, code_size, flow3
 from shiftlead import coverage as cov
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +37,14 @@ def test_the_builtin_as_this_repo_sets_it_passes_ao_flow_check(capsys):
 
 def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
     got, copy = as_set(), yaml.safe_load(FILE.read_text(encoding="utf-8"))
-    assert got.pop(flow3.REPO_SET) == {"docs-audit": ["touching", "fixes"], "tests-audit": ["touching", "coverage"]}
+    sets = {
+        "docs-audit": ["touching", "fixes"],
+        "tests-audit": ["touching", "coverage"],
+        "code-audit": ["touching", "size"],
+    }
+    assert got.pop(flow3.REPO_SET) == sets
+    # the copy takes no new audit, being removed (TD-3180)
+    got["audits"] = [a for a in got["audits"] if a["name"] not in ("Code audit", "Waste audit")]
     assert (got.pop("name"), copy.pop("name")) == (BUILTIN, FILE.parent.name)
     # the copy is not edited, being removed (TD-3180): the built-in alone sends a build back to Design (TD-3852)
     build = next(st for st in got["stages"] if st["name"] == "Build")
@@ -106,3 +113,68 @@ def test_the_coverage_tool_takes_the_python_under_src_and_leaves_the_rest_unlist
 def test_pytest_cov_is_in_the_dev_group():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert any(d.startswith("pytest-cov") for d in project["dependency-groups"]["dev"])
+
+
+# -- the *Code audit* (TD-3704) ---------------------------------------------------------------------------------------
+
+EXCLUDED = [
+    "!docs/ledger/**",
+    "!docs/user_attention/**",
+    "!docs/user_attention.md",
+    "!docs/claude-memory/**",
+    "!docs/reviews/**",
+]
+
+
+def test_the_builtin_carries_the_code_audit_after_the_tests_audit_and_passes_ao_flow_check(capsys):
+    text = (flow3.PACKAGE_DIR / BUILTIN / flow3.FILE).read_text(encoding="utf-8")
+    got = yaml.safe_load(text)["audits"]
+    assert [a["name"] for a in got] == ["Docs audit", "Tests audit", "Code audit", "Waste audit"]
+    assert got[2] == {
+        "name": "Code audit",
+        "model": "sonnet",
+        "every": "40 merged-pull-requests",
+        "touching": EXCLUDED,
+        "batch": {"by": "cause", "max": 5},
+        "brief": "code",
+        "size": {
+            "source": ["!docs/**", "!**/vendor/**", "!**/node_modules/**"],
+            "tests": ["**/tests/**", "**/test_*", "**/*.test.*"],
+        },
+    }
+    assert cli.main(["flow", "check", BUILTIN]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("OK")
+
+
+def test_this_repo_narrows_the_code_audit_to_its_source():
+    a = audits()["Code audit"]
+    assert a["touching"] == ["src/**"]
+    assert (a["every"], a["brief"], a["batch"]) == ("40 merged-pull-requests", "code", {"by": "cause", "max": 5})
+
+
+def test_a_repo_turns_the_code_audit_off(tmp_path, capsys):
+    (tmp_path / ".shiftlead.yml").write_text(f"flows: {{{BUILTIN}: {{audits: {{code-audit: {{every: never}}}}}}}}\n")
+    pin = tmp_path / "docs" / "cadence.toml"
+    pin.parent.mkdir()
+    pin.write_text((ROOT / "docs" / "cadence.toml").read_text(encoding="utf-8"))
+    assert cli.main(["flow", "check", BUILTIN, "--repo", str(tmp_path)]) == 0, capsys.readouterr().out
+
+
+def test_the_code_audit_counts_this_repos_size_without_its_vendored_files():
+    """TD-3677: what the auditor's file names as vendored is not counted."""
+    c = code_size.config_of(audits()["Code audit"])
+    assert c is not None
+    assert code_size.kind_of("src/shiftlead/cli.py", c) == "source"
+    assert code_size.kind_of("tests/test_cli.py", c) == "tests"
+    for vendored in (
+        "src/shiftlead/ui/static/vendor/xterm.js",
+        "src/sessionorc/ledgerboard/ledger.py",
+        "src/sessionorc/agent_cadence.py",
+        "docs/mockups/gen.py",
+    ):
+        assert code_size.kind_of(vendored, c) is None, vendored
+
+
+def test_vulture_is_in_the_dev_group():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert any(d.startswith("vulture") for d in project["dependency-groups"]["dev"])

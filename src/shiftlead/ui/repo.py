@@ -197,6 +197,34 @@ def design_builds(
     return lines, back
 
 
+def size_line(got: Mapping[str, Any] | None) -> dict[str, str] | None:
+    """The Repo page's size line (design §4.5 screen 11 *The size line*, TD-3676) from a `repo_size` reply: its
+    words and hover, or None where no audit's record holds figures. A read that failed, or figures of another shape,
+    say *could not look*, never nothing. `got` None: the home did not answer."""
+    look = "the code's size: could not look"
+    if got is None or got.get("error"):
+        return {"text": look, "title": str((got or {}).get("error") or "the home did not answer")}
+    size = got.get("size")
+    if not size:
+        return None
+    try:
+        source, tests = size["source"], size["tests"]
+        span = "since its first commit" if size["since"] is None else "in 30 days"
+        parts = [
+            f"Source {source['now']:,} lines",
+            f"{source['added']:,} added and {source['removed']:,} removed {span}",
+        ]
+        title = f"read at {str(size['base'])[:9]}"
+        # no file the tests' globs name, at either end: no figure is drawn, as `tests 0` would say there are none
+        if any(tests[k] for k in ("then", "now", "added", "removed")):
+            parts.append(f"tests {tests['now']:,}")
+            title += f" · tests {tests['added']:,} added and {tests['removed']:,} removed {span}"
+        parts.append(f"read {str(size['day'])[5:]}")
+    except (KeyError, TypeError, ValueError):
+        return {"text": look, "title": "an audit's record holds figures of another shape"}
+    return {"text": " · ".join(parts), "title": title}
+
+
 def missing_seams(r: Mapping[str, Any]) -> dict[str, Any]:
     """**missing seams** (§4.5a *Repo page: missing seams*, TD-591, TD-1011): from the repo facts' `seams`
     and nothing read here, the words `ao doctor`'s **repos** line says — `lines`, one per warning (the
@@ -231,7 +259,7 @@ def pr_rows(
     conflicting — its word, how long, and past `ORPHAN_AFTER` whose it is among `fleet`'s records
     (`teamrun.red_prs`, TD-613), or a filing PR the reading lists, its word *filing* and its age since `created`
     (§4.4 *A filing PR nobody holds is a work order*, TD-1811), or a PR the gate sweep opened that the reading
-    lists, its word *lift* or *sweep*, its age since its stamp and the gate it lifts in its tag's title (§4.4 *A PR
+    lists, its word *lifts* or *sweep*, its age since its stamp and what it holds in its tag's title (§4.4 *A PR
     the gate sweep opens is the team's at once*, TD-1854), or one the person handed over, its word *handed*, its age
     since the press and its order's reason in the title (§4.4 *What a hand-over gives*, TD-3162);
     `not_run` for one whose CI never started
@@ -455,6 +483,8 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
             (
                 {
                     **e,
+                    # a moved repo's question put off stays listed and is counted nowhere (§4.4b)
+                    **({"put_off": later} if (later := ledger.put_off(e)) else {}),
                     # what it waits for (§4.5a *Repo page: waits mark*, TD-716): the line whole on hover
                     "wait": teamrun.wait_words(e, short=True),
                     "wait_line": teamrun.wait_line(e),

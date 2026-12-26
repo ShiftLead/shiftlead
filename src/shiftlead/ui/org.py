@@ -236,22 +236,32 @@ def no_lane_ids(entries: Mapping[str, Mapping[str, Any]] | None) -> list[str]:
 
 def held_titles(led: Mapping[str, Any]) -> dict[str, str]:
     """The hovers of the *for you* and *blocked* segments (§4.5a *team card: Repo facet*, TD-3487): each split by
-    what holds its entries (`ledger.classify`), a part at 0 left out — *7 for you: 4 to answer, 3 yours to start*;
-    *2 blocked: 1 on another entry, 1 on a date or an event, 1 settling, 1 need a team*. A marked entry is counted
-    *no lane*, so neither says it; a segment with nothing keeps no hover."""
+    what holds its entries (`ledger.classify`), a part at 0 left out — *7 for you: 4 to answer, 1 yours to do, 2 yours
+    to start*; *2 blocked: 1 on another entry, 1 on a date or an event*. A moved repo's step is *yours to do*, and its
+    covered, put-off and answered entries each have a part (§4.4b). A marked entry is counted *no lane*, so neither
+    says it; a segment with nothing keeps no hover."""
     tally: dict[str, int] = {}
     for e in led.get("entries") or ():
         if isinstance(e, dict) and not e.get("no_lane") and not e.get("work_order"):
             held = ledger.classify(e)["held"]
+            if held == "decision" and e.get("moved") and ledger.item_kind(e) == "owner":
+                held = "step"  # a moved repo's step is done, not answered (§4.4b)
             tally[held] = tally.get(held, 0) + 1
     out = {}
     for key, label, parts in (
-        ("for-you", "for you", ((("decision",), "to answer"), (("person",), "yours to start"))),
+        (
+            "for-you",
+            "for you",
+            ((("decision",), "to answer"), (("step",), "yours to do"), (("person",), "yours to start")),
+        ),
         (
             "blocked",
             "blocked",
             (
                 (("blocked", "unread"), "on another entry"),
+                (("covered",), "on another entry's question"),
+                (("put-off",), "put off or being rewritten"),
+                (("answered",), "answered, waiting for a session"),
                 (("waiting",), "on a date or an event"),
                 (("settling",), "settling"),
                 (("team",), "need a team"),
@@ -345,13 +355,13 @@ def repo_facet(
     entries = led.get("entries")
     open_ = prs.get("open")
     oldest = _age(open_[0].get("created"), now) if open_ else ""
-    # a filing PR's row is no red PR, nor a gate sweep's lift or sweep PR: the facet's count and its hover leave
+    # a filing PR's row is no red PR, nor a gate sweep's lifts or sweep PR: the facet's count and its hover leave
     # them out (§4.4, TD-1811, TD-1854)
     red = [
         {**x, "age": _age(x["since"], now)}
         for x in teamrun.red_prs(r, fleet, now)
         # nor is a green one the person handed over, but a handed one that is red still counts (TD-3162)
-        if x["word"] not in ("filing", "lift", "sweep") and x.get("red_since")
+        if x["word"] not in ("filing", "lifts", "sweep") and x.get("red_since")
     ]
     # CI that never started, counted apart from red (§4.4, TD-686): the person's, not a lane's
     not_run = [p for p in open_ or [] if isinstance(p, dict) and p.get("checks") == "not_run"]

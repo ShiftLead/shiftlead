@@ -30,7 +30,7 @@ def test_a_saved_brief_is_offered_to_its_kind_only(home):
     briefs.save("careful", "build", "Go slowly.")
     assert [b["name"] for b in flow3.offered("build")] == ["build", "careful"]
     assert [b["name"] for b in flow3.offered("review")] == ["review"]
-    assert [b["name"] for b in flow3.offered("audit")] == ["docs", "tests", "code"]
+    assert [b["name"] for b in flow3.offered("audit")] == ["docs", "tests", "code", "waste"]
     assert flow3.brief_kind((home / "briefs" / "careful.md").read_text()) == "build"
 
 

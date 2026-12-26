@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import socket
 import stat
 import struct
@@ -603,6 +604,15 @@ def person_only(
     raise RpcError(f"{caller} cannot {act}: a person's own act, refused to every session but {but} (design {section})")
 
 
+def mint_draft() -> str:
+    """A new draft token (§4.4 *The Add entry form's draft*, TD-630): `draft-<8 hex>` whose folder
+    does not exist yet; the folder itself is made by the first file's write."""
+    while True:
+        token = f"draft-{secrets.token_hex(4)}"
+        if not (paths.attachments_dir() / token).exists():
+            return token
+
+
 def draft_folder(draft: Any, act: str) -> Path:
     """The Add entry form's draft folder a call names (design §4.4 *The Add entry form's draft*,
     TD-630), refused in words unless it is a `draft-<8 hex>` token whose folder this host holds and
@@ -676,6 +686,24 @@ def claim_draft(folder: Path, by: str, now: datetime) -> None:
         raise RpcError(f"draft {folder.name} is already claimed") from None
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def claim_entries(folder: Path, repo: str, ids: list[str], now: datetime) -> None:
+    """The ledger entries a hand-off became, written into its draft folder's claim (§4.9f *Pictures outlive their
+    note*, TD-3638): `repo` and `entries`, added to any already there, so the sweep keeps the folder while one is
+    open. A folder with no claim is claimed now. Replaced whole, under a temporary name."""
+    claim = read_draft_claim(folder) or {"by": "", "at": now.isoformat()}
+    had = claim.get("entries") or []
+    claim |= {"repo": repo, "entries": list(dict.fromkeys([*had, *ids]))}
+    claim.pop("closed_at", None)
+    write_draft_claim(folder, claim)
+
+
+def write_draft_claim(folder: Path, claim: dict[str, Any]) -> None:
+    """A draft folder's claim replaced whole, under a temporary name."""
+    tmp = folder / f".{paths.DRAFT_CLAIM}.{os.getpid()}.{time.monotonic_ns()}.tmp"
+    tmp.write_text(json.dumps(claim) + "\n", encoding="utf-8")
+    os.replace(tmp, folder / paths.DRAFT_CLAIM)
 
 
 def read_draft_claim(folder: Path) -> dict[str, Any] | None:

@@ -94,6 +94,13 @@ def test_open_a_session_starts_the_types_role_interactive_in_a_new_worktree_with
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "feature", "words": words})
     assert r.status_code == 200, r.text
     (kw,) = created
+    assert "intake_part" not in kw  # the form's own start names no part
+    # **Start session** on a part of *Entries to review* (§4.9f, TD-3639): the create names it
+    created.clear()
+    part = {"repo": "samscrape", "type": "debt", "words": words, "intake_part": "n-0a1b2c3d.1"}
+    assert c.post("/api/entry/session", json=part).status_code == 200
+    assert created[0]["intake_part"] == "n-0a1b2c3d.1"
+    created[:] = [kw]
     assert (kw["name"], kw["worktree"], kw["dir"], kw["repo"]) == (
         "entry-2",
         "entry-2",

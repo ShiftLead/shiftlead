@@ -22,6 +22,8 @@ import pytest
 from conftest import plain_ages, scratch_dir
 from fastapi.testclient import TestClient
 
+from sessionorc import mail as mail_mod
+
 UI = pathlib.Path(__file__).parents[1] / "src" / "shiftlead" / "ui"
 
 
@@ -187,7 +189,7 @@ def test_a_message_never_draws_markup_or_a_link_to_the_page_itself():
     html = templates.get_template("inbox_rows.html").render(
         rows=[entry("m-1", "note", text=text)], section="fyi", origin="http://ui:8765"
     )
-    body = html.split('<div class="body md">')[1].split("</div>")[0]
+    body = html.split('<div class="body md headline">')[1].split("</div>")[0]  # its own subject (TD-4043)
     assert "<script>" not in body and "&lt;script&gt;" in body
     assert "[Allow](/api/x)" in body and "[kill](http://ui:8765/api/k)" in body
     assert body.count("<a ") == 1 and '<small class="lhost">example.com</small>' in body
@@ -1662,6 +1664,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = fold or 'class="bitem"' in tag
             # …or a Settings Repos row's .shiftlead.yml fold (TD-2903): the file's values, never closed by a press
             fold = fold or 'class="setfold"' in tag
+            # …or the Queue's *Earlier* under *Entries to review* (TD-3639): lines with rows, never closed by a press
+            fold = fold or 'class="qrvearlier"' in tag
             # …or a Focus side card (TD-156): a fold the Focus page remembers, never closed by a press
             side = "data-side=" in tag
             assert menu + section + fold + side == 1, f"{tpl.name}: {tag} is not a menu, a known section or a fold"
@@ -2921,6 +2925,27 @@ def test_a_question_passed_through_the_director_draws_both_recommendations_the_d
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize(
+    "kind,first",
+    [
+        ("ask", "Should the flag be renamed?"),
+        ("steer", "Should the flag be renamed?"),
+        # past `SUBJECT_CHARS`, where the heading is this paragraph clipped
+        ("ask", "Should the flag be renamed before the next release, or kept under its old name until the one after?"),
+    ],
+)
+def test_a_passed_up_questions_first_sentence_is_drawn_once_on_its_row(kind, first):
+    """§4.5a *Inbox row: passed up* (TD-4035): the first paragraph of the passer's question is the row's heading,
+    drawn once, with no subject line above it."""
+    rec = {"by": "ao-tl", "text": "keep the old name", "question": f"{first}\n\nThe scripts read it."}
+    e = passed_up("m-1", kind, text="rename the flag?", subject="the flag", recommend=rec)
+    html = rows("steering" if kind == "steer" else "needs", [e])
+    seen = re.sub(r"<[^>]*>", " ", html)  # what the row shows, its attributes aside
+    assert seen.count(first[:40]) == 1
+    assert f'<div class="body md headline"><p>{first}</p></div>' in html and 'class="subj"' not in html
+
+
+@pytest.mark.unit
 def test_a_question_not_passed_up_has_no_recommendation_and_its_answers_are_the_senders():
     """The line keys on `passed_up` and a structured `recommend` together; an ordinary question —
     or one whose `recommend` is malformed — draws neither the line nor another name on its answers,
@@ -3519,7 +3544,7 @@ def test_the_message_page_draws_the_entry_its_answer_and_its_thread(client, tmp_
     html = open_page.text
     assert 'id="msgback" href="/inbox?team=grind#' + ask["id"] + '"' in html
     entry = html.split('class="msgentry"')[1].split('class="isec msgthread"')[0]
-    body = entry.split('<div class="body md">', 1)[1].split("</details>")[0]
+    body = entry.split('<div class="body md headline">', 1)[1].split("</details>")[0]  # its own subject (TD-4042)
     assert "<p>merge #9?</p>" in body and body.count("Which branch should the fix land on?") == 60  # whole
     assert f'data-fold="{ask["id"]}" open' in entry  # *details* open: a page is for reading
     assert 'data-act="reply"' in entry and 'data-act="unmail"' in entry  # the answer, under the entry
@@ -3530,6 +3555,24 @@ def test_the_message_page_draws_the_entry_its_answer_and_its_thread(client, tmp_
     html = client.get(f"/inbox/{ask['id']}").text
     thread = html.split('class="isec msgthread"')[1]
     assert "off main, please" in thread and ">person<" in thread and "data-act=" not in thread  # read, never pressed
+
+
+def test_the_message_page_draws_a_one_sentence_message_once_in_its_entry_and_its_thread(client, tmp_path):
+    """§4.5a **subject** (TD-4043): the page's entry and each thread row draw a message that is its own subject
+    once, bold; the reply under it, headed by the thread's subject, keeps both lines."""
+    sid = sender_session(client, tmp_path)
+    note = send(sid, text="Merged as #9.", kind="note")
+    [out] = client.get(f"/api/sessions/{sid}/inbox?sent=1").json()["entries"]  # the Sent card's read
+    assert out["subject"] == "Merged as #9." and out["subject_is_lead"] is True
+    entry = client.get(f"/inbox/{note['id']}").text.split('class="msgentry"')[1].split('class="isec msgthread"')[0]
+    assert '<div class="body md headline"><p>Merged as #9.</p></div>' in entry and 'class="subj"' not in entry
+    ask = send(sid, text="merge #10?", kind="ask")
+    mine = client.post("/api/person/reply", json={"reply_to": ask["id"], "text": "off main"}).json()["id"]
+    again = send(sid, text="and the docs?", kind="ask", reply_to=mine)
+    thread = client.get(f"/inbox/{again['id']}").text.split('class="isec msgthread"')[1]
+    assert '<div class="body md headline"><p>merge #10?</p></div>' in thread
+    assert re.sub(r"<[^>]*>", " ", thread).count("merge #10?") == 2  # the question once, and the reply's line over it
+    assert '<div class="subj">merge #10?</div>' in thread and '<div class="body md"><p>off main</p></div>' in thread
 
 
 def test_the_message_page_gives_each_thread_row_its_senders_paths_context(client, tmp_path):
@@ -4072,3 +4115,39 @@ def test_the_restart_press_on_a_seat_answers_with_its_name_for_the_cleared_toast
     assert client.post("/api/sessions/ao-x-w/restart").json()["seat"] is None
     js = (pathlib.Path(__file__).parents[1] / "src/shiftlead/ui/static/app.js").read_text()
     assert "res.seat ? `${res.seat} · fills exhausted cleared — rule 3 fills it when it is due`" in js
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("kind", ["ask", "steer", "note"])
+@pytest.mark.parametrize(
+    "first,subject",
+    [
+        ("Should the flag be renamed?", ""),  # no subject: derived from the text
+        ("Should the flag be renamed?", "Should the flag be renamed?"),  # as `ao msg` stores a derived one
+        # past `SUBJECT_CHARS`, where the subject is this sentence clipped
+        ("Should the flag be renamed before the next release, or kept under its old name until the one after?", ""),
+    ],
+)
+def test_a_one_sentence_message_that_is_its_own_subject_is_drawn_once(kind, first, subject):
+    """§4.5a **subject** (TD-4042, TD-4043): a message whose subject is its first paragraph draws it once, bold."""
+    text = f"{first}\n\nThe scripts read it."
+    # an entry from before the field carries none: the row derives it (`row_subject`)
+    kw = {"subject": subject} if subject else {}
+    section = {"ask": "needs", "steer": "steering", "note": "fyi"}[kind]
+    html = rows(section, [entry("m-1", kind, text=text, **kw)])
+    seen = re.sub(r"<[^>]*>", " ", html)  # what the row shows, its attributes aside
+    assert seen.count(first[:40]) == 1
+    assert f'<div class="body md headline"><p>{first}</p></div>' in html and 'class="subj"' not in html
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    "text,subject",
+    [
+        ("Should the flag be renamed?", "the flag"),  # the sender's own subject
+        ("Should the flag be renamed? The scripts read it.", ""),  # the paragraph says more than the subject
+    ],
+)
+def test_a_question_whose_subject_says_something_else_keeps_both_lines(text, subject):
+    html = rows("needs", [entry("m-1", "ask", text=text, subject=subject or mail_mod.subject_of(text))])
+    assert 'class="subj"' in html and f'<div class="body md"><p>{text}</p></div>' in html

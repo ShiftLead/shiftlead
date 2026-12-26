@@ -12,12 +12,14 @@ branch names and idempotence rules so a by-hand sweep and the home never write t
   results (never lifted, never filed as broken). A `host-log` gate is answered by the home itself (§4.4 *The
   check*, TD-1388): agent-cadence's reader, `hostlog.py check`, run per gate with the home's own host file,
   in place of whatever `event_checks.py` said of it.
-- **The writes**, each from a worktree of its own at `origin/<default>`, never the registered checkout: each
-  lift its own PR on `lift/TD-n/<gate>`, written by the pinned `ledger.py lift`; this repo's board items and
-  closes one PR on `sweep/<UTC date>`. The home opens them and merges none: they take ordinary review
-  (cadence §2.14, §4). A lift whose PR is open, merged, or already made by another open PR is not made
-  again; one whose PR was closed unmerged is never reopened, and an `act` item asks why, once; nothing more
-  is filed while an earlier `sweep/` PR is open. Items for another registered repo's board go to that repo as one
+- **The writes**, each from a worktree of its own at `origin/<default>`, never the registered checkout: every
+  lift of a pass in one commit and one PR on `lifts/<UTC time>` (§4.4 *The sweep's lifts land together*,
+  TD-3509), each written by the pinned `ledger.py lift` and kept only where `ledger.py --check --since` gives no
+  new error, the home's entry for it handed to `save` before the push; this repo's board items and closes one PR
+  on `sweep/<UTC date>`. The home merges the lifts itself (`agent_lifts`) and no other. A gate the org's own open
+  PR already lifts is left out; a closed or merged one holds nothing; a lift that could not be written is an `act`
+  item, once; nothing more is filed while an earlier `sweep/` PR is open. Items for another registered repo's
+  board go to that repo as one
   PR on `notices/<this repo>-sweep-<UTC date>`, from a worktree of its clone: nothing while an earlier one from
   this repo is open there, no item a notices PR from this repo merged or closed within the re-ask window
   already filed, and nothing on a board more visible than this repo (its items carry this repo's words, an
@@ -29,7 +31,7 @@ branch names and idempotence rules so a by-hand sweep and the home never write t
   opened and never merged; nothing while an earlier `record/` PR is open or the day's branch was written, and a
   record a closed record PR names is held for the re-ask window.
 
-`due`, `lift_branch`, `write_record`, `is_go` and `summary` are pure; the rest shells out and is called in a thread."""
+`due`, `lifts_branch`, `write_record`, `is_go` and `summary` are pure; the rest shells out and is called in a thread."""
 
 from __future__ import annotations
 
@@ -40,7 +42,8 @@ import re
 import shutil
 import subprocess
 import tempfile
-from datetime import date
+from collections.abc import Callable, Collection
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -55,7 +58,9 @@ log = logging.getLogger("shiftlead.agent")
 
 LEDGER = "docs/ledger"  # a split ledger: the sweep reads no v1 file here
 SWEEP_BRANCH = reports.SWEEP_PREFIX  # the board PR's branch: sweep/<UTC date> (`reports.sweep_of`)
-LIFT_BRANCH = reports.LIFT_PREFIX  # a lift PR's: lift/TD-n/<event name> | until-<date>
+LIFTS_BRANCH = reports.LIFTS_PREFIX  # a pass's lifts PR's: lifts/<YYYY-MM-DDTHHMMZ> (`reports.lifts_of`)
+# a lifts PR body's line for each lift it holds, which the next pass and the reading read back
+LIFT_LINE = reports.LIFT_LINE
 SESSION = "gate-sweep"  # the session an item the sweep files names
 GIT_TIMEOUT = 60.0
 GH_TIMEOUT = 60.0
@@ -73,16 +78,9 @@ def due(last: date | None, today_utc: date) -> bool:
     return last is None or last < today_utc
 
 
-def lift_branch(tid: str, gate: str) -> str:
-    """cadence §2.14's key: `lift/TD-n/<event name>`, and `…/until-<date>` for an `until` gate (TD-1751), so an
-    entry re-gated to a later day is lifted again on a head of its own. The pinned `gate_sweep.py` has written the
-    date too since TD-258, so a dateless `…/until` head is a legacy or by-hand one only (§4.4); it still counts
-    while open, by the open-PR rule in `_lift`. `reports.lift_of` reads every head this writes but a decision's."""
-    if gate.startswith("event ("):
-        return f"{LIFT_BRANCH}{tid}/{gate[len('event (') : -1]}"
-    if gate.startswith("until "):
-        return f"{LIFT_BRANCH}{tid}/until-{gate[len('until ') :].strip()}"
-    return f"{LIFT_BRANCH}{tid}/decision-{gate[gate.index('(') + 1 : -1].lower()}"
+def lifts_branch(today_utc: date, now: datetime) -> str:
+    """A pass's lifts head, `lifts/<YYYY-MM-DDTHHMMZ>` (`reports.lifts_of` reads it back)."""
+    return f"{LIFTS_BRANCH}{today_utc.isoformat()}T{now.astimezone(UTC):%H%M}Z"
 
 
 def eligible(root: Path | str) -> tuple[bool, str | None]:
@@ -478,9 +476,18 @@ def prs(root: Path | str, *narrow: str, state: str = "all", extra: tuple[str, ..
     ]
 
 
-def _ship(root: Path | str, tree: Path, branch: str, base: str, subject: str, body: str) -> str:
+def _ship(
+    root: Path | str,
+    tree: Path,
+    branch: str,
+    base: str,
+    subject: str,
+    body: str,
+    committed: Callable[[str], None] | None = None,
+) -> str:
     """Commit everything in `tree`, push `branch`, open its PR against `base`; the PR's URL. A push is never
-    forced, and a PR the forge would not open has its pushed branch deleted again."""
+    forced, and a PR the forge would not open has its pushed branch deleted again. `committed` is handed the
+    commit's sha before the push, and a raise from it pushes nothing."""
     ident = []
     for key in ("user.name", "user.email"):
         if v := _git(root, "config", key).stdout.strip():
@@ -489,6 +496,11 @@ def _ship(root: Path | str, tree: Path, branch: str, base: str, subject: str, bo
         cp = _git(tree, *args, ident=ident)
         if cp.returncode != 0:
             raise SweepError(_words(cp, f"git {args[0]}"))
+    if committed is not None:
+        head = _git(tree, "rev-parse", "HEAD")
+        if head.returncode != 0:
+            raise SweepError(_words(head, "git rev-parse"))
+        committed(head.stdout.strip())
     cp = _git(tree, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
     if cp.returncode != 0:
         raise SweepError(_words(cp, f"git push {branch}") + f" — if origin holds {branch} with no PR, delete it")
@@ -511,63 +523,170 @@ def _contexts(board: lb.Board) -> set[str]:
     return {" ".join(it.context.split()).rstrip(".").lower() for it in [*board.items, *board.closed] if it.context}
 
 
-def _lift(
-    root: Path | str,
-    p: dict[str, Any],
-    x: dict[str, Any],
-    opened: list[dict],
-    asked: set[str],
-    extra: list[dict],
-    by: str,
-) -> str:
-    tid, gate = x["id"], x["gate"]
-    branch, path, base = lift_branch(tid, gate), f"{LEDGER}/{tid}.md", p["base"]
-    for q in opened:  # first, as gate_sweep.py: a lift another open PR already makes is never made again
-        if q["state"] == "open" and q["head"] != branch and path in q["files"]:
-            cp = _gh(root, "pr", "diff", str(q["number"]))
-            if cp.returncode == 0 and re.search(rf"^\+.*gate lifted: {re.escape(gate)} ", cp.stdout, re.M):
-                return f"lift {tid} {gate}: PR #{q['number']} already lifts it — nothing to do"
-    mine = [q for q in opened if q["head"] == branch] or prs(root, "--head", branch)  # an old one too
-    if any(q["state"] == "open" for q in mine):
-        return f"lift {tid} {gate}: PR #{mine[0]['number']} is open — nothing to do"
-    if any(q["state"] == "merged" for q in mine):
-        return f"lift {tid} {gate}: its PR merged and {base} still carries the gate — fetch, then sweep"
-    if closed := [q for q in mine if q["state"] == "closed"]:
-        ctx = f"{tid} {gate} lift"
-        n = closed[0]["number"]
-        if ctx.lower() in asked or _swept_about(root, ctx):
-            return f"lift {tid} {gate}: its PR #{n} was closed unmerged — not reopened; asked on the board already"
-        extra.append(
-            {
-                "text": f"Lift of {gate} on {tid} was closed",
-                "context": ctx,
-                "kind": "act",
-                "answers": None,
-                "default": None,
-                "detail": None,
-                "lifts": None,
-            }
-        )
-        return f"lift {tid} {gate}: its PR #{n} was closed unmerged — not reopened; an act item asks why"
-    with Tree(root, base, branch) as tree:
-        args = ["lift", tid, "--gate", gate, "--by", by, "--ledger", str(tree / LEDGER)]
-        if x.get("kind") == "event" and x.get("evidence"):
-            args += ["--evidence", str(x["evidence"])]
+def open_rows(root: Path | str) -> list[dict[str, Any]]:
+    """The repo's open pull requests with what says whose each is and what it lifts: `[{number, head, files,
+    body, author, fork}]`, from one `gh pr list`."""
+    fields = "number,headRefName,files,body,author,isCrossRepository"
+    cp = _gh(root, "pr", "list", "--state", "open", "--limit", "300", "--json", fields)
+    if cp.returncode != 0:
+        raise SweepError(_words(cp, "gh pr list"))
+    try:
+        rows = json.loads(cp.stdout or "[]")
+    except json.JSONDecodeError:
+        raise SweepError("gh pr list: output is not JSON") from None
+    return [
+        {
+            "number": int(r["number"]),
+            "head": str(r.get("headRefName") or ""),
+            "files": [str(f.get("path") or "") for f in r.get("files") or [] if isinstance(f, dict)],
+            "body": str(r.get("body") or ""),
+            "author": str((r.get("author") or {}).get("login") or ""),
+            "fork": bool(r.get("isCrossRepository")),
+        }
+        for r in rows
+        if isinstance(r, dict) and "number" in r
+    ]
+
+
+def held_by_open(
+    root: Path | str, lifts: list[dict[str, Any]], opened: list[dict[str, Any]], login: str | None,
+    handed: Collection[int],
+) -> dict[tuple[str, str], int]:  # fmt: skip
+    """Which of `lifts` an open pull request of the org's own already holds, `{(id, gate): its number}` (§4.4 *A pass
+    that finds one open leaves it alone*): every gate a `lifts/` one's `- lift:` lines name, one a session took out
+    of it since among them, and a gate another open PR's diff lifts. A fork's, or another login's not handed over,
+    holds nothing; while the home's login is unread a branch of this repo counts for this pass and a fork's never
+    does."""
+    mine = [q for q in opened if reports.outside(q, login, handed) in (None, reports.LOGIN_UNREAD)]
+    out: dict[tuple[str, str], int] = {}
+    for q in mine:
+        if reports.lifts_of(q["head"]):
+            for m in LIFT_LINE.finditer(q["body"]):
+                out.setdefault((m[1], m[2]), q["number"])
+    diffs: dict[int, str | None] = {}
+    for x in lifts:
+        key = (x["id"], x["gate"])
+        if key in out:
+            continue
+        path = f"{LEDGER}/{x['id']}.md"
+        for q in mine:
+            if path not in q["files"]:
+                continue
+            n = q["number"]
+            if n not in diffs:
+                cp = _gh(root, "pr", "diff", str(n))
+                diffs[n] = cp.stdout if cp.returncode == 0 else None
+            if diffs[n] and re.search(rf"^\+.*gate lifted: {re.escape(x['gate'])} ", diffs[n] or "", re.M):
+                out[key] = n
+                break
+    return out
+
+
+def ledger_errors(tree: Path, since: str) -> dict[tuple[str, ...], str]:
+    """The errors the pinned `ledger.py --check --since <since>` gives in `tree`, the form the merge check's ledger
+    row fails on, `{key: words}`, `cross-repo` ones aside, which that row only notes. SweepError when the check
+    cannot run, which is never *no errors*."""
+    args = ["--check", "--since", since, "--ledger", str(tree / LEDGER), "--json"]
+    try:
         cp = _script(tree, "ledger.py", *args)
-        if cp.returncode != 0:
-            raise SweepError(_words(cp, "ledger.py lift"))
-        why = "date reached" if x.get("kind") == "until" else f"its check passed: {x.get('evidence')}"
-        url = _ship(
-            root,
-            tree,
-            branch,
-            base.removeprefix("origin/"),
-            f"{tid}: lift {gate} — {why} (gate sweep)",
-            f"The home's gate sweep (design §4.4, TD-1376) lifts `{gate}` from {tid}: {why}.\n\n"
-            "A reviewer re-runs the check from the evidence in the Log line before merging (a lifted "
-            "gate never re-arms).",
+    except subprocess.TimeoutExpired:
+        raise SweepError(f"ledger.py --check: timed out after {SCRIPT_TIMEOUT:.0f}s") from None
+    if cp.returncode not in (0, 1):
+        raise SweepError(_words(cp, "ledger.py --check"))
+    try:
+        flags = json.loads(cp.stdout)["flags"]
+        return {
+            (str(f.get("id")), str(f.get("field")), str(f.get("kind")), str(f.get("text"))): str(f.get("text"))
+            for f in flags
+            if f.get("level") == "error" and f.get("kind") != "cross-repo"
+        }
+    except (json.JSONDecodeError, KeyError, TypeError, AttributeError):
+        raise SweepError(f"ledger.py --check: exit {cp.returncode}, output is not its --json") from None
+
+
+def _write_lift(tree: Path, x: dict[str, Any], by: str) -> None:
+    """One lift written into `tree` by the pinned `ledger.py lift`; SweepError with the refusal's words."""
+    args = ["lift", x["id"], "--gate", x["gate"], "--by", by, "--ledger", str(tree / LEDGER)]
+    if x.get("kind") == "event" and x.get("evidence"):
+        args += ["--evidence", str(x["evidence"])]
+    cp = _script(tree, "ledger.py", *args)
+    if cp.returncode != 0:
+        raise SweepError(_words(cp, "ledger.py lift"))
+
+
+def _lift_why(x: dict[str, Any]) -> str:
+    """The evidence a `- lift:` line ends on: *date reached*, or the event check's evidence, on one line."""
+    return "date reached" if x.get("kind") == "until" else " ".join(str(x.get("evidence") or "").split())
+
+
+def write_lifts(
+    root: Path | str,
+    base: str,
+    lifts: list[dict[str, Any]],
+    by: str,
+    *,
+    today_utc: date,
+    now: datetime,
+    save: Callable[[str, dict[str, Any]], None] | None = None,
+) -> tuple[list[str], list[tuple[dict[str, Any], str]]]:
+    """Every one of `lifts` that can be written, in one tree and one commit on one `lifts/` head, opened as one
+    PR (§4.4 *One bad lift does not hold the others*): each written in turn, then the tree read by `ledger_errors`
+    against the commit it was made at, and taken back out where the writer refused it, the check gave an error it
+    did not give before it, or the check could not run. `save` is handed the head's entry before the push. The
+    run's lines, and each lift left out with why."""
+    said: list[str] = []
+    failed: list[tuple[dict[str, Any], str]] = []
+    branch = lifts_branch(today_utc, now)
+    with Tree(root, base, branch) as tree:
+        at = _git(tree, "rev-parse", "HEAD")
+        if at.returncode != 0:
+            raise SweepError(_words(at, "git rev-parse"))
+        since = at.stdout.strip()
+        good: list[dict[str, Any]] = []
+        before: dict[tuple[str, ...], str] | None = None
+        for x in lifts:
+            try:
+                if before is None:
+                    before = ledger_errors(tree, since)
+                _write_lift(tree, x, by)
+                after = ledger_errors(tree, since)
+                if new := [w for k, w in after.items() if k not in before]:
+                    raise SweepError(new[0])
+                cp = _git(tree, "add", "-A")
+                if cp.returncode != 0:
+                    raise SweepError(_words(cp, "git add"))
+            except (SweepError, OSError, subprocess.SubprocessError) as e:
+                why = " ".join(str(e).split())
+                failed.append((x, why))
+                said.append(f"lift {x['id']} {x['gate']}: not written — {why}")
+                for args in (("checkout", "-q", "--", "."), ("clean", "-qfd", "--", LEDGER)):
+                    cp = _git(tree, *args)
+                    if cp.returncode != 0:  # a tree that cannot be put back holds nothing more
+                        raise SweepError(_words(cp, f"git {args[0]}")) from None
+                continue
+            before = after
+            good.append(x)
+        if not good:
+            return said, failed
+
+        def committed(head: str) -> None:
+            if save is not None:
+                entry = {"head": head, "at": now.astimezone(UTC).isoformat(), "verdict": "", "why": "", "tries": 0}
+                save(branch, entry)
+
+        body = "\n".join(
+            [
+                "The home's gate sweep (design §4.4 *The sweep's lifts land together*, TD-3509) lifts these gates. "
+                "The home merges it once its precheck is green and the merge check passes it.",
+                "",
+                *[f"- lift: {x['id']} {x['gate']} — {_lift_why(x)}" for x in good],
+            ]
         )
-    return f"lift {tid} {gate}: opened {url}"
+        url = _ship(
+            root, tree, branch, base.removeprefix("origin/"), lb.sweep_subject(today_utc, len(good)), body, committed
+        )
+    said.append(f"lifts: opened {url} — {', '.join(x['id'] + ' ' + x['gate'] for x in good)}")
+    return said, failed
 
 
 def _writable(path: str, name: str) -> None:
@@ -799,14 +918,25 @@ def _other_board(
     return f"board {board}: opened {url}"
 
 
-def apply(root: Path | str, p: dict[str, Any], *, today_utc: date, today_local: date, by: str) -> list[str]:
-    """Make the plan's writes: each lift its own PR, this repo's board items and closes one sweep PR, then each
+def apply(
+    root: Path | str,
+    p: dict[str, Any],
+    *,
+    today_utc: date,
+    today_local: date,
+    by: str,
+    login: str | None = None,
+    handed: Collection[int] = (),
+    save: Callable[[str, dict[str, Any]], None] | None = None,
+    now: datetime | None = None,
+) -> list[str]:
+    """Make the plan's writes: the lifts one PR, this repo's board items and closes one sweep PR, then each
     other registered repo's board one notices PR there. One line each of what was done or skipped; a step that
-    fails stops only itself."""
+    fails stops only itself. `login` and `handed` say whose an open PR is, `save` keeps the lifts PR's entry."""
     said: list[str] = []
     items, keys = list(p["to_file"].get(p["own"], [])), list(p["to_close"].get(p["own"], []))
     if p["lifts"] or items or keys:
-        said += _apply_own(root, p, items, keys, today_utc, today_local, by)
+        said += _apply_own(root, p, items, keys, today_utc, today_local, by, login, handed, save, now)
     for board in sorted({*p["to_file"], *p["to_close"]} - {p["own"]}):
         got, ks = list(p["to_file"].get(board, [])), list(p["to_close"].get(board, []))
         if got or ks:
@@ -819,22 +949,55 @@ def apply(root: Path | str, p: dict[str, Any], *, today_utc: date, today_local: 
 
 
 def _apply_own(
-    root: Path | str, p: dict[str, Any], items: list[dict], keys: list[str], today_utc: date, today_local: date, by: str
+    root: Path | str,
+    p: dict[str, Any],
+    items: list[dict],
+    keys: list[str],
+    today_utc: date,
+    today_local: date,
+    by: str,
+    login: str | None,
+    handed: Collection[int],
+    save: Callable[[str, dict[str, Any]], None] | None,
+    now: datetime | None,
 ) -> list[str]:
     """The lifts and this repo's own board (`apply`)."""
     said: list[str] = []
-    try:
-        opened = prs(root)
-    except (SweepError, OSError, subprocess.SubprocessError) as e:
-        return [f"not done — {e}"]
-    own = board_of(root)
-    asked = _contexts(own[2]) if own else set()
     extra: list[dict] = []
-    for x in p["lifts"]:
+    failed: list[tuple[dict[str, Any], str]] = []
+    if p["lifts"]:
         try:
-            said.append(_lift(root, p, x, opened, asked, extra, by))
+            held = held_by_open(root, p["lifts"], open_rows(root), login, handed)
+            said += [f"lift {tid} {gate}: PR #{n} holds it — nothing to do" for (tid, gate), n in held.items()]
+            if due_ := [x for x in p["lifts"] if (x["id"], x["gate"]) not in held]:
+                got, failed = write_lifts(
+                    root, p["base"], due_, by, today_utc=today_utc, now=now or datetime.now(UTC), save=save
+                )
+                said += got
         except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
-            said.append(f"lift {x['id']} {x['gate']}: not done — {e}")
+            said.append(f"lifts: not done — {e}")
+    if failed:
+        own = board_of(root)
+        asked = _contexts(own[2]) if own else set()
+        for x, why in failed:
+            ctx = f"{x['id']} {x['gate']} lift"
+            try:
+                if ctx.lower() in asked or _swept_about(root, ctx):
+                    continue
+            except (SweepError, OSError, subprocess.SubprocessError) as e:
+                said.append(f"lift {x['id']} {x['gate']}: not asked about — {e}")
+                continue
+            extra.append(
+                {
+                    "text": f"Lift of {x['gate']} on {x['id']} could not be written: {why[:200]}",
+                    "context": ctx,
+                    "kind": "act",
+                    "answers": None,
+                    "default": None,
+                    "detail": None,
+                    "lifts": None,
+                }
+            )
     if items or keys or extra:
         try:
             said.append(_own_board(root, p, items + extra, keys, today_utc, today_local, by))
@@ -1043,13 +1206,19 @@ def sweep(
     today_local: date,
     by: str,
     host: dict[str, Any] | None = None,
+    login: str | None = None,
+    handed: Collection[int] = (),
+    save: Callable[[str, dict[str, Any]], None] | None = None,
+    now: datetime | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """One sweep of `root`: `(reading, None)` — the plan with `applied`, its lines — or `(None, why)`."""
     try:
         p = plan(root, others, today_utc=today_utc, today_local=today_local, host=host)
     except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
         return None, str(e)
-    applied = apply(root, p, today_utc=today_utc, today_local=today_local, by=by)
+    applied = apply(
+        root, p, today_utc=today_utc, today_local=today_local, by=by, login=login, handed=handed, save=save, now=now
+    )
     try:
         applied += record_pass(root, p["base"], today_utc)
     except Exception as e:  # noqa: BLE001 — the record pass never loses the sweep's own writes from the reading

@@ -32,7 +32,7 @@
   // an audit's `touching:` globs, comma-separated in one box, beside a count of merged pull requests or `never` (§4.5a
   // *Flows page: Audits*, §4.9c *An audit counts the merges that touch its paths*, TD-3037)
   const touchingOf = (a) => (Array.isArray(a.touching) ? a.touching.join(", ") : "");
-  // an audit's `batch:`, `fixes:` and `coverage:`, set in the flow's file, as one read-only line under its row, each part
+  // an audit's `batch:`, `fixes:`, `coverage:`, `size:` and `list:`, set in the flow's file, as one read-only line under its row, each part
   // only where its key is set (§4.5a *Flows page: Audits*, §4.9c, TD-3089); every save keeps the keys as they are
   const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
   const keyParts = (a) => {
@@ -43,7 +43,18 @@
     else if (a.fixes !== undefined) parts.push("fixes");
     if (isObj(a.coverage)) parts.push(`coverage: ${Array.isArray(a.coverage.tools) ? count(a.coverage.tools.length, "tool") : "set"}`);
     else if (a.coverage !== undefined) parts.push("coverage: set");
+    if (a.size !== undefined) parts.push("measures size");
+    if (a.list !== undefined) parts.push(`one list, at most ${esc(a.list)}`);
     return parts;
+  };
+  // the `waste` brief brings one list, on a clock of days, and another standard brief drops it; rule 10 refuses the
+  // keys taken off here beside `list:` (§4.5a *Flows page: Audits*, TD-3646)
+  const listFor = (a, brief) => {
+    if (brief === "waste") {
+      a.list = 5;
+      if (String(a.every).endsWith(" merged-pull-requests")) a.every = "60 days";
+      ["touching", "batch", "fixes", "coverage"].forEach((k) => delete a[k]);
+    } else if (((data.briefs || {}).audit || []).some((b) => b.name === brief && b.source === "standard")) delete a.list;
   };
   const keysLineOf = (a) => { const parts = keyParts(a); return parts.length ? `<div class="flsub flkeys">${parts.join(" · ")}</div>` : ""; };
   // what each registered repo's `.shiftlead.yml` sets of a built-in (§4.5a *Flows page: Audits*, TD-3178; §4.9c
@@ -54,7 +65,7 @@
   const repoLinesOf = (f, a) => repoSetsOf(f).map((r) => {
     const set = isObj(r.sets) ? r.sets[keyOf(a.name)] : null;
     if (!isObj(set)) return "";
-    const parts = ["every", "touching", "fixes", "coverage"].filter((k) => set[k] !== undefined).map((k) => {
+    const parts = ["every", "touching", "fixes", "coverage", "size"].filter((k) => set[k] !== undefined).map((k) => {
       if (set[k] === null) return `${k} taken off`;
       if (k === "every") {
         const m = clockOf(set[k]);
@@ -616,6 +627,7 @@
       case "bpick": {
         const kind = d.at[0] === "s" ? at.does : "audit";
         if (kind !== "audit" && el.value === kind) delete at.brief; else at.brief = el.value;
+        if (kind === "audit") listFor(at, el.value);
         return touched();
       }
       case "also": if (el.value) at.also = el.value; else delete at.also; return touched();

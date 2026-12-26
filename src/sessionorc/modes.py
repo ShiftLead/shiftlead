@@ -55,6 +55,9 @@ from sessionorc.mail import as_person, self_decide_refusal
 # sent from the home.
 # **`ci_rerun`** (§4.5a *Inbox row: CI not starting*, TD-687): the spells and readings it names are the home's,
 # and the spell it writes is on the home's `host` record.
+# **`prefs_propose`**, **`prefs_accept`**, **`prefs_discard`**, **`prefs_groom`**, **`prefs_interview`** (§4.9b
+# *Grown and groomed*, TD-663): the proposal and the groom state are the home's files, Accept commits in the home's
+# reading of the person's layer clone, and the interview runs on the home's machine, in the person's home directory.
 # **`keep`** (§4.9 *A team's size*, TD-1164): clears `run_only`, which the home owns, on the record and in
 # the launch record the home holds.
 # **`killed_dismiss`** (§4.5a *Inbox row: sessions killed*, TD-2820): `killed.json` is the home's.
@@ -78,6 +81,10 @@ HOME_EDITS = frozenset(
         "set_settings",
         "set_reach",
         "entry_add",
+        "entry_back",
+        "intake_add",
+        "intake_act",
+        "intake_approve",
         "entry_approved",
         "board_reply_hand",
         "ledger_decide",
@@ -102,6 +109,12 @@ HOME_EDITS = frozenset(
         "builtins_delete",
         "builtins_set",
         "repo_builtins",
+        "repo_about",
+        "prefs_propose",
+        "prefs_accept",
+        "prefs_discard",
+        "prefs_groom",
+        "prefs_interview",
     }
 )
 # The mailbox lives at the home (§4.4a: mail goes to one place). Reading it is refused with the
@@ -142,7 +155,9 @@ REPORTS = frozenset({"progress", "finding", "doing"})
 # `stage_show`: an entry's stage record, which the home alone writes (§4.9c, TD-2050)
 # `flows`, `flow_check`: the Flows page's reads of the org's flows, the home's files (§4.9c, TD-2054)
 # `team_show`: what the team page shows, from the home's settings and stage records (§4.9d, TD-2060)
+# `repo_size`: the Repo page's size line, from the audits' records on the state branch (§4.5 screen 11, TD-3676)
 # `builtins_show`: the Built-in seats page, from the home's settings, logins and repos (§4.9d, TD-2066)
+# `intake`: what the person added and has not yet filed, the home's files (§4.9f *The intake*, TD-3635)
 HOME_READS = frozenset(
     {
         "repos",
@@ -158,6 +173,8 @@ HOME_READS = frozenset(
         "flow_check",
         "team_show",
         "builtins_show",
+        "repo_size",
+        "intake",
     }
 )
 # The calls that mean to block (§4.10, §4.7 *ao pr wait*): each holds a connection of its own, which
@@ -271,6 +288,7 @@ FORWARDED = frozenset(
         "flow_check",
         "team_show",
         "builtins_show",
+        "repo_size",
         "wait",
         # a forwarded press asked after (`ASKED_HOME`)
         "ops",
@@ -287,6 +305,11 @@ FORWARDED = frozenset(
         "set_settings",
         "set_reach",
         "entry_add",
+        "entry_back",
+        "intake",
+        "intake_add",
+        "intake_act",
+        "intake_approve",
         "entry_approved",
         "board_reply_hand",
         "ledger_decide",
@@ -314,6 +337,12 @@ FORWARDED = frozenset(
         "builtins_delete",
         "builtins_set",
         "repo_builtins",
+        "repo_about",
+        "prefs_propose",
+        "prefs_accept",
+        "prefs_discard",
+        "prefs_groom",
+        "prefs_interview",
         # ids, stages, the rank
         "td_next",
         "td_take",

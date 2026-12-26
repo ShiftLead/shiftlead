@@ -199,8 +199,8 @@ def test_filing_is_stamped_once_per_head_whatever_the_key_and_one_read_serves_he
         _pr(3, T0 + timedelta(minutes=2), "h3"),  # one other file
         _pr(4, T0 + timedelta(minutes=3), "h4"),  # an entry renamed into the ledger: its old name with it
         _pr(5, T0 + timedelta(minutes=4), "h5"),  # no files
-        _pr(6, T0, "h6", headRefName="lift/TD-9/live"),  # a live check's lift
-        _pr(7, T0, "h7", headRefName="lift/TD-9/until-2026-11-20"),  # the gate sweep's other lifts
+        _pr(6, T0, "h6", headRefName="lifts/2026-11-05T0607Z"),  # a pass's lifts
+        _pr(7, T0, "h7", headRefName="sweep/2026-11-20"),  # the gate sweep's board items
     ]
     files = {
         1: ["docs/ledger/TD-1.md"],
@@ -219,7 +219,7 @@ def test_filing_is_stamped_once_per_head_whatever_the_key_and_one_read_serves_he
     by = {p["number"]: p for p in first["open"]}
     assert {n: by[n].get("filing") for n in by} == {1: True, 2: True, 3: False, 4: False, 5: False, 6: None, 7: None}
     assert by[1]["filing_head"] == "h1" and "filing_head" not in by[6]
-    # one read a PR serves both, and a lift PR's held is read as before
+    # one read a PR serves both, and a lifts PR's held is read as before
     assert sorted(reads) == [1, 2, 3, 4, 5, 6, 7] and by[3]["held"] == ["src/core/a.py"] and by[6]["held"] == []
     # the same heads: nothing read, the word carried
     reads.clear()
@@ -265,7 +265,7 @@ def test_the_files_read_is_the_paginated_list_with_renamed_files_old_names(tmp_p
 
     monkeypatch.setattr(reports.subprocess, "run", run)
     assert reports.pr_files(tmp_path, 4, 5.0) == ["docs/ledger/TD-1.md", "notes/td1.md"]
-    assert seen[0][4:] == ["--jq", ".[] | .filename, (.previous_filename // empty)"]
+    assert seen[0][4:] == ["--jq", '.[] | "", .filename, (.previous_filename // empty)']
 
 
 # ── asked and unasked ────────────────────────────────────────────────────────────────────────────

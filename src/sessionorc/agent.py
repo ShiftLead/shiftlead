@@ -57,6 +57,7 @@ from sessionorc import (
     naming,
     ownscope,
     paths,
+    prefs_groom,
     readcount,
     reports,
     roomwait,
@@ -266,6 +267,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     cache_restarts,  # noqa: F401
     cap_window,  # noqa: F401
     claim_draft,  # noqa: F401
+    claim_entries,  # noqa: F401
     closer_of,
     draft_folder,  # noqa: F401
     ended_unheld,
@@ -276,6 +278,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     launch_params,  # noqa: F401
     limit_is_modal,  # noqa: F401
     log,  # noqa: F401
+    mint_draft,  # noqa: F401
     model_env,  # noqa: F401
     on_its_own,  # noqa: F401
     own_question,  # noqa: F401
@@ -294,6 +297,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     stat_dir,  # noqa: F401
     subagents_live,  # noqa: F401
     tick_ready,  # noqa: F401
+    write_draft_claim,  # noqa: F401
     write_model_file,  # noqa: F401
 )
 from sessionorc.agent_director import DirectorMixin
@@ -303,6 +307,8 @@ from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
 from sessionorc.agent_inbox import InboxMixin
+from sessionorc.agent_intake import IntakeMixin
+from sessionorc.agent_lifts import LiftsMixin
 from sessionorc.agent_link import LinkMixin
 from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
@@ -316,6 +322,7 @@ from sessionorc.agent_scale import ScaleMixin
 from sessionorc.agent_serve import ServeMixin
 from sessionorc.agent_settings import SettingsMixin
 from sessionorc.agent_shape import ShapeMixin
+from sessionorc.agent_sorter import SorterMixin, read_state
 from sessionorc.agent_spend import SpendMixin
 from sessionorc.agent_stage import FLOW, StageMixin, home_call
 from sessionorc.agent_steps import StepsMixin
@@ -346,6 +353,7 @@ from sessionorc.models import (
     ALL_GRANTS,
     PERSON,
     PROGRESS_STATUSES,
+    SORTER_MARK,
     SYSTEM,
     WRAPUP_PROMPT,
     FindingEntry,
@@ -561,15 +569,6 @@ def _write_attachment(where: Path, name: str, raw: bytes) -> Path:
     return _place_attachment(where, name, write)
 
 
-def _mint_draft() -> str:
-    """A new draft token (§4.4 *The Add entry form's draft*, TD-630): `draft-<8 hex>` whose folder
-    does not exist yet; the folder itself is made by the first file's write."""
-    while True:
-        token = f"draft-{secrets.token_hex(4)}"
-        if not (paths.attachments_dir() / token).exists():
-            return token
-
-
 def _start_part(part: Path, raw: bytes) -> None:
     """An upload's first piece as its new `0600` `.part` (§4.4 *Attachment drop*, TD-478), by `_open_new`."""
     with os.fdopen(_open_new(part), "wb") as f:
@@ -700,8 +699,11 @@ def _picked_later(params: Mapping[str, Any]) -> bool:
 class HostAgent(
     ServeMixin,
     TickMixin,
+    IntakeMixin,
+    SorterMixin,
     PromoteMixin,
     SyncMixin,
+    LiftsMixin,
     SpendMixin,
     ShapeMixin,
     ScaleMixin,
@@ -1497,6 +1499,10 @@ class HostAgent(
         # the Tools page's read at start (§4.2b): in the background, as each tool's `--version` is bounded but slow
         if tools_mod.READ_AT_START:
             self._tools_task = asyncio.create_task(self._tools_start())
+        if self.mode == "home":  # a part left `sending` is sent again under its key (§4.9f)
+            resending = asyncio.create_task(self._intake_resume())
+            self._bg.add(resending)
+            resending.add_done_callback(self._bg.discard)
         ticker = self._ticker = asyncio.create_task(self._tick_loop())
         dialer = asyncio.create_task(self._dial_home()) if self.mode == "node" else None
         try:
@@ -1939,6 +1945,8 @@ class HostAgent(
             out["waiting"] = work.waiting_of(self.person_inbox)
             out["notify"] = self._notify_view()
             out["push"] = self._push_view()  # the Push card's devices and key (§4.10, TD-1302); absent on a node
+            # the director's groom pass: the proposal standing, the last conclusion, the remembered (§4.9b, TD-663)
+            out["prefs"] = self.prefs_view()
             out["ci_spells"] = self._ci_spells_view()  # the *CI not starting* rows' spells (§4.4, TD-687)
             # the *temporary space low* rows' spells (§4.6 *Told before the pool is full*, TD-2083)
             out["disk_low"] = {k: dict(v) for k, v in sorted((self._host_rec.get("disk_low") or {}).items())}
@@ -2265,6 +2273,7 @@ class HostAgent(
         held: bool = False,
         team_start: bool = False,
         draft: str = "",
+        intake_part: str = "",
         succeeds: str | None = None,
         scratch: str | None = None,
         stage: bool | str = False,
@@ -2314,6 +2323,10 @@ class HostAgent(
         exists (`claimed.json` `{by: <its id>, at}`), so the folder then lives as that session's own
         attachments do. A person's own, as `attach` is; refused beside `start_at` or `held`, and
         before anything is made where the draft is not this host's, unclaimed.
+
+        `intake_part` (design §4.9f *A mark becomes a path again*): the intake part this session is started on, the
+        person's own, refused before anything is made where it cannot be; the part is `session` once the create has
+        landed. `draft` is then the copies `intake_act`'s `session` made.
 
         `team_start` marks a create that is part of `ao team start`: the dispatcher reads it at
         the home, before any routing, to keep the start's usage reading (`_mark_team_start`, §4.9a
@@ -2431,6 +2444,9 @@ class HostAgent(
             isinstance(seat, dict) and isinstance(seat.get("trigger"), str) and seat["trigger"]
         ):
             raise RpcError("seat is {trigger, after?}: the trigger its team definition gives it (design §4.9b)")
+        if intake_part:
+            agent_common.person_only(caller, "start on an entry", "§4.9f *The intake*", self._graph())
+            await self._intake_startable(intake_part, bool(starts or held))
         draft_dir: Path | None = None
         if draft:
             agent_common.person_only(caller, "claim a draft", "§4.4 *The Add entry form's draft*", self._graph())
@@ -2450,8 +2466,9 @@ class HostAgent(
             ad = adapters.get(adapter)
         except KeyError as e:
             raise RpcError(str(e).strip('"')) from None
-        # A prompt no path can deliver is refused **here**, before anything is created (TD-068): an
-        # adapter hands it to the tool as one argument, and the kernel refuses one past `ARG_LIMIT`.
+        # A prompt past what one argument can be is refused **here**, before anything is created (TD-068). The
+        # core types it at the composer (§4.1 *No prose in the argv*), so the bound is older than the typed brief,
+        # and an adapter that did pass it as an argument would meet the kernel's `ARG_LIMIT` at the launch.
         # `_fit` says the same thing at the tmux layer, but by then `create` has made a worktree
         # that no record points at — which is exactly what happened on 2026-09-18.
         # `+ 1` for the argument's NUL, exactly as `_fit` counts it: a prompt of *exactly*
@@ -2624,6 +2641,13 @@ class HostAgent(
             handed_prompt, handed_context = await self._launch_texts(
                 ad, resume, prompt, prompt_from, start_context, argv, holder
             )
+            # the sorter's launch, a resume by the person among them: no tools at all, and no start context, whose
+            # preface speaks of mail and `ao` it cannot reach (design §4.9f *It can do nothing but propose*)
+            bare: dict[str, Any] = {}
+            if builtin == SORTER_MARK:
+                if not getattr(ad, "no_tools_args", None):
+                    raise RpcError(f"the {adapter} adapter cannot start a tool with no tools: it runs no sorter (§4.3)")
+                bare, handed_context = {"no_tools": True}, {}
             try:
                 spec = ad.launch(
                     profile=profile,
@@ -2633,6 +2657,7 @@ class HostAgent(
                     cwd=directory,
                     name=name,
                     **handed_context,
+                    **bare,
                     **(
                         {"model": _model_word(ad, str(seat_model), on_login.get("folder") or "")}
                         if on_login is not None and seat_model
@@ -2846,6 +2871,8 @@ class HostAgent(
                     await asyncio.to_thread(agent_common.claim_draft, draft_dir, s.id, datetime.now(UTC))
                 except (OSError, RpcError) as e:  # the session exists: its create stands, the draft unclaimed
                     log.warning("create %s: could not claim %s: %s", s.id, draft_dir.name, e)
+            if intake_part:
+                await self._intake_started(intake_part, s.id)
             if isinstance(holder, Session):  # replaced in place, never forgotten
                 for held in {holder.adapter_id, holder.context_id} - {s.adapter_id, s.context_id}:
                     self._drop_context(held, holder)
@@ -3514,11 +3541,17 @@ class HostAgent(
         # **Additive** (TD-2686): two carries can reach one receiver (a resume's loop over two ended records, then its
         # same-id `replaced`), and the heal carries again into a receiver that holds the first carry's copy, so
         # nothing the receiver holds is written over or doubled
+        # a remembered answer outlives a fill as it outlives the sweep (§4.9b *Remember this*, TD-663): the director's
+        # seat is read on either record, since a fill's new record may not carry it yet
+        before = prefs_groom.read_before()
+        seat = old if (old.seat or {}).get("trigger") == "prompt" else new
         held_in = {e.id for e in new.inbox}
         held_out = {e.id for e in new.outbox}
         mine = director_work.director_seat(old)  # the director's answers and asks, kept for a --for (TD-1938)
         moved_in = [
-            self._copy(e) for e in old.inbox if e.id not in held_in and self._keep(e, now, inbox=True, director=mine)
+            self._copy(e)
+            for e in old.inbox
+            if e.id not in held_in and self._keep_in(seat, e, now, before, director=mine)
         ]
         held = frozenset(e.id for e in self.person_inbox)
         moved_out = [
@@ -5079,6 +5112,20 @@ class HostAgent(
             self._refill(s)  # keys are how a person answers a menu or a question in the pane
         await asyncio.to_thread(lambda: self.tmux.run("send-keys", "-t", f"={id}:", *keys))
 
+    def _sorter_read_of(self, record: str, conversation: str, directory: str, caller: Any, verb: str) -> None:
+        """Refuse a session every read of the sorter's conversation (design §4.9f *Its conversation is the person's to
+        read*), however the call names the run: by the record, by the tool's conversation id, or by its directory."""
+        s = self.sessions.get(record)
+        mine = bool(record) and (s.builtin == SORTER_MARK if s is not None else record.endswith(f"-{SORTER_MARK}"))
+        if not mine and conversation:
+            mine = conversation in (read_state().get("conversations") or []) or any(
+                r.builtin == SORTER_MARK and r.adapter_id == conversation for r in self.sessions.values()
+            )
+        if not mine and directory:
+            mine = Path(directory).expanduser().resolve() == paths.sorter_dir().resolve()
+        if mine:
+            agent_common.person_only(caller, f"{verb} the sorter's conversation", "§4.9f *The sorting*", self._graph())
+
     async def rpc_explain(self, id: str, lines: int = 40, caller: Any = None) -> dict[str, Any]:
         """Why the session shows the state it does (design §4.2, TD-015): the current screen, the
         record's state and confidence, the screen rule that would fire on it with its evidence, and
@@ -5086,6 +5133,7 @@ class HostAgent(
         the person's alone (§4.2b *The tools shell*): refused to a session."""
         s = self._get(id)
         tools = self._tools_read(s.id, caller, "explain")
+        self._sorter_read_of(s.id, "", "", caller, "explain")
         adapter = adapters.get(s.adapter)
         tail = [_clean(t) for t in await asyncio.to_thread(self.tmux.capture_tail, s.id, lines, tools=tools)]
         explain = getattr(adapter, "explain", None)
@@ -5172,7 +5220,7 @@ class HostAgent(
             if draft == "":
                 if upload or cancel:
                     raise RpcError("attach: a later piece names its draft, as the first piece's answer gave it")
-                token = _mint_draft()
+                token = agent_common.mint_draft()
             else:
                 token = (await asyncio.to_thread(agent_common.draft_folder, draft, "attach")).name
             owner, said = token, {"draft": token}
@@ -5232,6 +5280,7 @@ class HostAgent(
     async def rpc_tail(self, id: str, lines: int = 40, caller: Any = None) -> list[str]:
         s = self._get(id)
         tools = self._tools_read(s.id, caller, "read")
+        self._sorter_read_of(s.id, "", "", caller, "read")
         return await asyncio.to_thread(self.tmux.capture_tail, s.id, lines, tools=tools)
 
     def _tools_read(self, sid: str, caller: Any, verb: str) -> bool:
@@ -5553,6 +5602,7 @@ class HostAgent(
         profile: str = "",
         ended: int | None = None,
         run: str | None = None,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """`ao transcript` and the Transcript page's read (design §4.5 screen 9, §4.7, TD-165): the
         record's tool transcript as the adapter's neutral entries — the last `turns` prompts before
@@ -5595,6 +5645,7 @@ class HostAgent(
                 raise RpcError(f"{id} carries no tool session id: {why} (design §4.5 screen 9)")
         elif not (adapter and adapter_id and dir):
             raise RpcError("transcript needs id, or adapter, adapter_id and dir (design §4.7)")
+        self._sorter_read_of(naming.split_address(id)[0] if id else "", adapter_id, dir, caller, "read")
         try:
             fn = getattr(adapters.get(adapter), "read_transcript", None)
         except KeyError:
@@ -5695,10 +5746,12 @@ class HostAgent(
         until: str | None = None,
         zone: dict | None = None,
         skip: int = 0,
+        caller: Any = None,
     ) -> dict[str, Any]:
         """One conversation's digest over `[since, until)` (design §4.7 *Feedback*, TD-1491): `{text, lines,
         next}`, read through the adapter's `read_transcript` under `profile` (required: the one the listing
         named), less the first `skip` entries at `since`. Served on the record's host. A read: never gated."""
+        self._sorter_read_of(id, str(conversation or ""), "", caller, "read")  # refused first, whatever else is wrong
         s, ad = self._digest_adapter(id)
         if not conversation or not isinstance(conversation, str):
             raise RpcError("transcript_digest needs the conversation's id (design §4.7)")

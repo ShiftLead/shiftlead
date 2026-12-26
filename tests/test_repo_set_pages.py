@@ -140,7 +140,7 @@ def test_the_flows_page_draws_a_line_per_repo_under_the_audit_in_the_audits_own_
     one = {"docs-audit": {"touching": ["src/**", "docs/design/**"], "coverage": {"tools": [tool]}, "fixes": FIXES}}
     two = {"docs-audit": {"touching": None, "fixes": FIXES}, "tests-audit": {"touching": ["tests/**"]}}
     got = drawn(tmp_path, [{"repo": "one", "sets": one, "problems": []}, {"repo": "two", "sets": two, "problems": []}])
-    docs, tests = got["wise"]["audits"]
+    docs, tests, code, waste = got["wise"]["audits"]
     lead = "sets, in its .shiftlead.yml:"
     assert docs == [
         OWN,
@@ -148,6 +148,8 @@ def test_the_flows_page_draws_a_line_per_repo_under_the_audit_in_the_audits_own_
         f"two {lead} touching taken off · fixes docs/design/**",
     ]
     assert tests[-1] == f"two {lead} touching tests/**"
+    assert code == [f"{OWN} · measures size"], "a repo that sets nothing of an audit adds it no line"
+    assert waste == ["one list, at most 5"]
     assert got["wise"]["notes"] == []
     assert not any(w in h for h in got["wise"]["set"] for w in ("<button", "<input", "<a ", "data-fl"))
     assert got["copy"]["set"] == [] and got["copy"]["notes"] == [], "a copy is the person's, which no repo sets"
@@ -183,9 +185,9 @@ def audits_of(flow_doc: Any) -> dict[str, list[str]]:
 
 def test_team_show_gives_each_audit_the_keys_its_copy_says_the_repo_set(root: Path) -> None:  # noqa: F811
     drawn_as = team_show._flow_doc("t", "design-wise", None, [root], "r")
-    assert audits_of(drawn_as) == {"Docs audit": ["touching"], "Tests audit": []}
+    assert audits_of(drawn_as) == {"Docs audit": ["touching"], "Tests audit": [], "Code audit": [], "Waste audit": []}
     plain = {k: v for k, v in drawn_as.items() if k != flow3.REPO_SET}
-    assert audits_of(plain) == {"Docs audit": [], "Tests audit": []}
+    assert audits_of(plain) == {"Docs audit": [], "Tests audit": [], "Code audit": [], "Waste audit": []}
     for odd in ("x", {"docs-audit": "touching"}, {"docs-audit": [["a"], "model"]}):
         assert audits_of({**plain, flow3.REPO_SET: odd})["Docs audit"] == [], "a hand-edited copy costs nothing"
 

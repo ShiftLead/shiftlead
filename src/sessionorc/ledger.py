@@ -23,7 +23,7 @@ from __future__ import annotations
 import hashlib
 import re
 import subprocess
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -129,6 +129,18 @@ def gates_of(blocked_raw: str | None, section: str) -> dict[str, Any] | None:
         return None
     words = {s["name"]: s["words"] for s in lb.event_sections(section) if s.get("name")}
     return {"until": list(g["until"]), "events": [{"name": n, "why": words.get(n, "")} for n in g["events"]]}
+
+
+def gate_waits(e: Mapping[str, Any], today: str) -> list[str]:
+    """An entry's own date or event waits (§4.4 *A question whose entry only waits is asked early*, TD-2172), read
+    from its `gates` (`gates_of`): `until <date>` for each `until` day after `today`, then `event (<name>)` for each
+    event gate."""
+    g = e.get("gates")
+    if not isinstance(g, Mapping):
+        return []
+    days = sorted(str(d) for d in g.get("until") or () if str(d) > today)
+    events = [str(x.get("name") or "") for x in g.get("events") or () if isinstance(x, Mapping)]
+    return [f"until {d}" for d in days] + [f"event ({n})" for n in events if n]
 
 
 def only_gated(entry: Mapping[str, Any]) -> bool:
@@ -331,6 +343,103 @@ def is_person_owner(owner: Any) -> bool:
     return str(owner or "").strip().lower() in _PERSON_OWNERS
 
 
+# -- a moved repo (design §4.4b *What needs the person is on its entry*) --------------------------------
+
+
+def is_moved(text: str) -> bool:
+    """Whether a ledger is a moved repo's: it declares `Ledgerboard: 4` or later (§4.4b). The one test."""
+    return lb.format_major(text) >= lb.MOVED_MAJOR
+
+
+NEEDING = ("now", "early", "returned")  # the states of a `person_needs` record that are the person's (§4.4b)
+
+
+def _mine(entry: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    """A moved entry's `need` where its gate is the person's own, else None."""
+    n = entry.get("need")
+    if isinstance(n, Mapping) and str(n.get("person") or "").strip().lower() == PERSON_OWNER:
+        return n
+    return None
+
+
+def _not_clear(need: Mapping[str, Any]) -> bool:
+    """An `answered` record whose answer asked for other words and answered nothing: its controls stay (§4.4b)."""
+    got = need.get("answered")
+    words = str(got.get("words") or "") if isinstance(got, Mapping) else ""
+    return need.get("state") == "answered" and words.strip().rstrip(".").lower() == lb.NOT_CLEAR
+
+
+def is_early(entry: Mapping[str, Any], today: str | None = None) -> bool:
+    """Whether a moved entry's question or step is the person's and not yet pressing (§4.4b): its record reads
+    `early`, a blocker in flight, or reads `now` while the entry's own `until` or `event` gate stands (`gate_waits`,
+    `today` the UTC day, by default the clock's). Such an item is drawn whole and counted nowhere (`queue.asked`,
+    which excepts a design with a question)."""
+    n = _mine(entry)
+    if n is None:
+        return False
+    if n.get("state") == "early":
+        return True
+    today = today or datetime.now(UTC).date().isoformat()
+    return n.get("state") == "now" and bool(gate_waits(entry, today))
+
+
+def put_off(entry: Mapping[str, Any]) -> str:
+    """The line of a moved entry's item that is drawn with its controls and counted nowhere (§4.4b): a `waiting`
+    question or step, *you said not yet, asks again <date>*, or one the person answered **Not clear**, *being
+    rewritten — you can still answer it as it was*; else ''."""
+    n = _mine(entry)
+    if n is None:
+        return ""
+    if n.get("state") == "waiting":
+        return f"you said not yet, asks again {n.get('asks_again')}"
+    return "being rewritten — you can still answer it as it was" if _not_clear(n) else ""
+
+
+def item_kind(entry: Mapping[str, Any]) -> str | None:
+    """`owner` (a step, *yours to do*) or `decision` where the entry has a question or a step drawn as an item of the
+    person's, else None. An old repo's is `decision (paul)`; a moved repo's is its `need`, in a needing state or
+    put off."""
+    if not entry.get("moved"):
+        if not decided_by(dict(entry), PERSON_OWNER):
+            return None
+        return "owner" if is_person_owner(entry.get("owner")) else "decision"
+    n = _mine(entry)
+    if n is None or not (n.get("state") in NEEDING or put_off(entry)):
+        return None
+    return "owner" if n.get("kind") == "step" else "decision"
+
+
+def person_need(entry: Mapping[str, Any]) -> str | None:
+    """`item_kind` where the item is a need of the person's now: not a moved entry's put off one."""
+    return None if put_off(entry) else item_kind(entry)
+
+
+def _answer_age(day: str, today: date) -> str:
+    """An answer's age in days, from the date its Log line carries to `today`, both UTC: *today*, *yesterday*, *5 days
+    ago*; '' for a date on no day of the calendar, which has no age."""
+    try:
+        n = (today - date.fromisoformat(day)).days
+    except ValueError:
+        return ""
+    return "today" if n <= 0 else "yesterday" if n == 1 else f"{n} days ago"
+
+
+def answer_line(need: Mapping[str, Any] | None, today: date | None = None) -> str:
+    """What a moved item says above its controls of an answer that came back (§4.4b): *you answered "<words>" <age>,
+    and nobody has acted on it*, a delegate's *<delegate> answered "<words>" for you <age>…*, and put off since, the
+    answer and its age alone, since it still stands (*Not yet*); else ''. `today` is the reader's UTC day."""
+    state = (need or {}).get("state")
+    got = (need or {}).get("answered")
+    if state not in ("returned", "waiting") or not isinstance(got, Mapping):
+        return ""
+    words = str(got.get("words") or "")
+    who = str(got.get("delegate") or "").strip()
+    said = f"{who} answered “{words}” for you" if who else f"you answered “{words}”"
+    if age := _answer_age(str(got.get("date") or ""), today or datetime.now(UTC).date()):
+        said = f"{said} {age}"
+    return f"{said}, and nobody has acted on it" if state == "returned" else said
+
+
 def decided_by(entry: dict[str, Any], who: str) -> bool:
     """Whether the entry's `Blocked by:` still names `decision (<who>)`, the holder compared
     lower-cased, so `decision (Paul)` is `paul`'s (TD-367)."""
@@ -343,18 +452,22 @@ def decided_by(entry: dict[str, Any], who: str) -> bool:
 def _page(entry: dict[str, Any]) -> str:
     """The page's kind for an entry (§4.4 *Repo facts*, TD-418), tested in this order so each has
     one: *for you* — what waits on the person, and only that (TD-367): blocked by `decision (paul)`
-    (an Owner holds nothing, TD-1375); *blocked* — `Blocked by:` holds any item other than a `decision (…)` (an open
-    id, a cross-repo or unreadable one), whatever the Kind and whatever decision stands beside it — an `until`
-    or `event` gate aside, which the kinds read past so they say what a waiting entry is (TD-1395);
+    (an Owner holds nothing, TD-1375); *blocked* — `Blocked by:` holds any item other than a `decision (…)` or a
+    `step (…)` (an open id, a cross-repo or unreadable one), whatever the Kind and whatever decision stands beside it —
+    an `until` or `event` gate aside, which the kinds read past so they say what a waiting entry is (TD-1395);
     or some open entry names it in `Part of:` (`parts_open`, TD-1130);
     *design* — `Kind: design-first` (a decision owed to the designer is that `Kind:`, TD-1296); *live check* —
     `Kind: live-check`, its build live or not; *pickable* — pickable, `Kind: build` or none;
     *evaluation* — `Kind: evaluation`, which no lane takes since the anchor seat is retired (§4.9b
-    *No anchor seat*); else *other*, an unblocked `Kind: decision` that is not the person's among it."""
-    if decided_by(entry, PERSON_OWNER):
+    *No anchor seat*); else *other*, an unblocked `Kind: decision` that is not the person's among it.
+    A moved repo (§4.4b) reads the record in place of the gate: *for you* where the item is drawn, *blocked* where
+    the person has answered or a question covers it."""
+    if entry.get("moved") and (entry.get("covered_by") or _mine(entry) is not None):
+        return "for-you" if item_kind(entry) else "blocked"
+    if not entry.get("moved") and decided_by(entry, PERSON_OWNER):
         return "for-you"
     blocks = [b for b in entry.get("blocked_by") or [] if not is_gate(b)]  # read past a wait (TD-1395)
-    if any(not b.startswith("decision (") for b in blocks) or entry.get("parts_open"):
+    if any(not b.startswith(("decision (", "step (")) for b in blocks) or entry.get("parts_open"):
         return "blocked"
     kind = str(entry.get("kind") or "")
     if kind == "design-first":
@@ -387,16 +500,31 @@ def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, st
         return {"page": page, "counts": counted, "held": word, "why": why}
 
     blocks = [str(b) for b in entry.get("blocked_by") or []]
-    if decided_by(entry, PERSON_OWNER):
+    if entry.get("moved"):
+        # a covered part with a drawn gate of its own is that item, counted as it is drawn (`_page`)
+        if (cover := entry.get("covered_by")) and item_kind(entry) is None:
+            return held("covered", "blocked", f"waits on {cover}'s question")
+        if (n := _mine(entry)) is not None:
+            if off := put_off(entry):
+                return held("put-off", "blocked", off)
+            if n.get("state") == "answered":
+                return held("answered", "blocked", "your answer waits for a session")
+            step = n.get("kind") == "step"
+            return held("decision", "for-you", "yours to do" if step else "waits on your decision")
+    elif decided_by(entry, PERSON_OWNER):
         return held("decision", "for-you", "waits on your decision")
-    items = [b for b in blocks if not is_gate(b) and not b.startswith("decision (")]
+    items = [b for b in blocks if not is_gate(b) and not b.startswith(("decision (", "step ("))]
     parts = [str(p) for p in entry.get("parts_open") or []]
     if items or parts:
         said = [f"blocked by {', '.join(items)}"] if items else []
         said += [f"waits on its parts: {', '.join(parts)}"] if parts else []
         return held("blocked", "blocked", "; ".join(said))
-    if who := [b[len("decision (") : -1].strip() for b in blocks if b.startswith("decision (")]:
-        return held("other-decision", "other", f"waits on decision ({', '.join(who)}), which nobody here answers")
+    said = []
+    for gate in ("decision", "step"):
+        if who := [b[len(gate) + 2 : -1].strip() for b in blocks if b.startswith(f"{gate} (")]:
+            said.append(f"{gate} ({', '.join(who)})")
+    if said:
+        return held("other-decision", "other", f"waits on {' and '.join(said)}, which nobody here answers")
     if entry.get("settling"):
         from sessionorc import settle  # lazy: `settle` reads this module
 
@@ -801,6 +929,14 @@ def entries(
     `pickable` (None, the clock's now; a caller holding its own clock passes its day, TD-2752)."""
     t = strip_comments(text)
     teams = declared_teams(text)
+    moved = is_moved(text)
+    needs: dict[str, dict[str, Any]] = {}
+    covered: dict[str, str] = {}
+    if moved:
+        records = lb.person_needs([text, archive or ""], today or datetime.now(UTC).date(), resolve)
+        needs = _one_each(records)
+        for n in records:
+            covered.update({str(c): str(n["id"]) for c in n["covers"]})
     heads = list(lb.HEADING_RE.finditer(t))
     derived: dict[str, list[str]] = {}
     parts: dict[str, list[str]] = {}
@@ -847,6 +983,12 @@ def entries(
         if e["kind"] == "live-check":
             e["built"] = built(fields.get("kind", ""))
             e["live"] = "yes" if live is not None and e["built"] and all(live(n) for n in e["built"]) else "no"
+        if moved:
+            e["moved"] = True
+            if n := needs.get(e["id"]):
+                e["need"] = n
+            if cover := covered.get(e["id"]):
+                e["covered_by"] = cover
         e["for_page"] = _page(e)
         e["team"] = _word(fields.get("team", ""))
         if why := team_need(e, teams):
@@ -864,8 +1006,92 @@ def entries(
             e["answers"], e["consequences"], e["default"], e["heads"] = answers_of(fields.get("answers", ""))
             e["ask"] = ask_of(body)  # its one sentence (§4.10 *An item leads with one sentence*, TD-913)
             e["until"] = until_of(read["blocked_raw"])
+            if moved and item_kind(e):
+                _need_fields(e)
         out.append(e)
     return out
+
+
+def _need_fields(e: dict[str, Any]) -> None:
+    """A moved entry's item as every surface reads a *for you* entry (§4.4b): the question or step's sentence, its
+    answers, their consequences and the recommended one, from the record and never the header."""
+    n = e["need"]
+    labels = [str(a["label"]) for a in n.get("answers") or ()]
+    heads = mail.form_heads(labels)
+    marked = next((i for i, a in enumerate(n.get("answers") or ()) if a.get("recommended")), None)
+    e["answers"] = labels
+    e["consequences"] = [str(a.get("consequence") or "") for a in n.get("answers") or ()]
+    e["heads"] = heads
+    e["default"] = None if marked is None or heads[marked] else marked
+    e["ask"] = str(n.get("sentence") or "")
+    e["until"] = ""
+    if block := need_detail(n):
+        e["detail"] = block  # in place of Why and Fix (§4.5 screen 12 *An item's shape*)
+
+
+NEED_PARTS = (("context", "Context"), ("recommended", "Recommended"), ("caveats", "Caveats"))
+_LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
+_BLOCK_START = re.compile(r"(?:[-*+]|\d+[.)])\s|```|~~~")
+
+
+def need_detail(need: Mapping[str, Any]) -> list[str]:
+    """A record's **Context**, **Recommended** and **Caveats** as the lines of a board item's detail block (§4.5
+    screen 12 *An item's shape*): a bullet each, its words nested two spaces under it, so an **In full:** bullet of
+    the Context's list is nested under `**Context:**` as `board_in_full()` reads it. Never cut to
+    `MAX_DETAIL_LINES`: the whole reason is what **In full:** holds. [] where the record has none of the three."""
+    out: list[str] = []
+    for key, label in NEED_PARTS:
+        words = str(need.get(key) or "").strip("\n")
+        if not words:
+            continue
+        lines = words.split("\n")
+        # no blank line before a list item: the closed subset would end the bullet there and draw the list beside it
+        # (a stage writes its Context as `about`, a blank line, then the list)
+        kept: list[str] = []
+        for ln in lines:
+            if _LIST_ITEM.match(ln):
+                while kept and not kept[-1].strip():
+                    kept.pop()
+            kept.append(ln)
+        lines = kept
+        first = "" if _BLOCK_START.match(lines[0]) else lines.pop(0)  # a list or a fence starts its own line
+        out.append(f"- **{label}:** {first}".rstrip())
+        out += [f"  {ln}".rstrip() for ln in lines]
+    return out
+
+
+def unnumbered(text: str, archive: str | None, today: date | None = None) -> list[dict[str, Any]]:
+    """A moved ledger's entries with no number yet that wait on a person (§4.4b *An entry with no number yet*):
+    `{title, need}`, and `gates` where its `Blocked by:` holds a date or event one, by the file names `load()` notes
+    under each heading. Drawn by title, with no press."""
+    if not is_moved(text):
+        return []
+    notes = list(UNNUMBERED_NOTE.finditer(text))
+    found: dict[str, dict[str, Any]] = {}
+    for i, m in enumerate(notes):
+        # these entries end the ledger text, so each runs to the next one's heading
+        end = notes[i + 1].start() if i + 1 < len(notes) else len(text)
+        section = f"## TD-1: {m['title']}\n{text[m.end() : end]}"
+        got = {"title": m["title"].strip()}
+        if gates := gates_of(lb.entries(section)[0]["blocked_raw"], section):
+            got["gates"] = gates
+        found[f"unnumbered/{m['file']}"] = got
+    records = lb.person_needs([text, archive or ""], today or datetime.now(UTC).date())
+    return [{**found[i], "need": n} for i, n in _one_each(records).items() if i in found]
+
+
+def _one_each(records: Iterable[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """One record per entry, the person's own before another's: an entry the writers refused (two gates) still hides
+    no gate of the person's (§4.4b)."""
+    out: dict[str, dict[str, Any]] = {}
+    for n in records:
+        i = str(n["id"])
+        if i not in out or (_mine({"need": n}) and not _mine({"need": out[i]})):
+            out[i] = n
+    return out
+
+
+UNNUMBERED_NOTE = re.compile(r"^## (?P<title>[^\n]+)\n<!-- ledgerboard: unnumbered/(?P<file>[^ ]+) -->", re.MULTILINE)
 
 
 def archive_path(rel: str) -> str:
@@ -1296,6 +1522,12 @@ class Registry:
                 self._why[root] = fault_words(at, faults) if faults else f"{rel} cannot be read"
             self._read[root] = None if led is None else (ids_in(led), _archived(arch))
         return self._read[root]
+
+    def holds(self, root: Path) -> set[str] | None:
+        """Every id the checkout at `root` holds, open or archived, as this class reads it; None where its ledger
+        cannot be read."""
+        got = self._repo(root)
+        return None if got is None else got[0] | set(got[1])
 
     def __call__(self, item: str) -> tuple[str, str] | dict[str, Any]:
         m = lb.XREPO_ITEM_RE.match(item)
@@ -1744,7 +1976,9 @@ def read(
         why = "cannot be read" if (Path(root) / rel).exists() else "No such file or directory"
         return {"path": rel, "error": f"{rel}: {why}", "at": now.isoformat()}, None
     rank_text = io[1](lb.rank_path(rel))  # none: every entry's key is its implicit one
-    got = entries(text, archive, resolve, live, rank_text=rank_text, repo=repo_key(root))
+    # a moved repo's records are dated by the reading's own day (§4.4b: days are UTC)
+    day = now.astimezone(UTC).date() if is_moved(text) else None
+    got = entries(text, archive, resolve, live, rank_text=rank_text, repo=repo_key(root), today=day)
     done_parts = parts_of_open(archive, got)
     for e in got:
         e["parts_archived"] = list(done_parts.get(_norm(e["id"]), []))
@@ -1759,6 +1993,16 @@ def read(
         ),
         "declared_teams": list(declared_teams(text)),
         "needs_team": [e["id"] for e in got if e.get("needs_team")],
+        # a moved repo's (§4.4b): `person_needs`' records, read with the ledger against origin
+        **(
+            {
+                "moved": True,
+                "needs": [e["need"] for e in got if e.get("need")],
+                "unnumbered": unnumbered(text, archive, day),
+            }
+            if is_moved(text)
+            else {}
+        ),
         "origin": cmp.origin,
         "at": now.isoformat(),
     }

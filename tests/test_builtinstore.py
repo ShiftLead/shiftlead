@@ -264,6 +264,27 @@ def test_a_model_pick_under_a_director_keeps_the_stored_prompts_model_and_adds_n
     assert setmod.builtins_page(got)["models"] == {"prompts": "opus"}
 
 
+@pytest.mark.parametrize(("name", "count", "word"), [("default", 6, "Six"), ("cheap", 5, "Five")])
+def test_the_page_counts_the_seats_its_set_has(monkeypatch, name, count, word):
+    """§4.9d *A sixth, the sorter* (TD-3636): the sorter's row is on `default`'s page alone, and the line over the
+    seats says how many rows there are."""
+    from fastapi.testclient import TestClient
+
+    from shiftlead.ui import app as app_mod
+
+    view = team_show.builtins_view(name=name, doc=_doc(builtins={"cheap": {}}), rows={}, roots=[], director=False)
+    assert len(view["seats"]) == count
+
+    async def call(method, **params):
+        return {**view, "tools": {"tools": []}} if method == "builtins_show" else {}
+
+    monkeypatch.setattr(app_mod, "agent_call", call)
+    with TestClient(app_mod.create_app()) as c:
+        text = c.get(f"/builtins/{name}").text
+    assert f"{word} seats stand outside every flow." in text
+    assert ("what you add" in text) is (name == "default")
+
+
 def test_a_hand_edited_key_or_entry_refuses_or_is_replaced_rather_than_crashing():
     doc = _doc(builtins={1: {}, "odd": "text"})
     assert list(bs.sets(doc)) == ["default", "odd"]
@@ -450,14 +471,14 @@ def test_a_set_the_homes_own_logins_cannot_run_is_dotted_and_flagged(capsys):
 
 
 def test_the_glossarys_built_in_seats_are_the_stores_seats():
-    # TD-2438: the glossary wins over the design on a word, so its list must be SEATS'
+    # TD-2438: the glossary wins over the design on a word, so its list must be the store's: SEATS and the sorter
     import pathlib
     import re
 
     text = (pathlib.Path(__file__).resolve().parent.parent / "docs" / "glossary.md").read_text()
     entry = re.search(r"^- \*\*built-in seat\*\* — (.*?)(?=^- \*\*)", text, re.S | re.M).group(1)
     entry = " ".join(entry.split())
-    assert len(bs.SEATS) == 5 and "one of the five seats" in entry
-    for _key, _shown, words, _does, _for in bs.SEATS:
+    assert len(bs.seats_of("default")) == 6 and "one of the six seats" in entry
+    for _key, _shown, words, _does, _for in bs.seats_of("default"):
         assert words.removeprefix("the ") in entry, words
     assert "manager" not in entry

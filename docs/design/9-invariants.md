@@ -91,7 +91,7 @@
     and without being in its `controllers`, never on itself, and a repo's prompts seat on a record
     of its own repo only (§4.8 *Grants*). Grant and membership are both read from
     the records on every call, so a revoke or a membership edit takes effect on the session's
-    next call and neither is cached. Reads are never gated (save a Tools page's tools shell, whose pane reads are the person's, §4.2b, and the sorter's pane and transcript, §4.9f, *designed, not built*, TD-3636), and a person at a terminal or the
+    next call and neither is cached. Reads are never gated (save a Tools page's tools shell, whose pane reads are the person's, §4.2b, and the sorter's pane and transcript, §4.9f, *Built by TD-3636*), and a person at a terminal or the
     UI is not a session, nor is the person's own shell (§4.8, TD-801). Acting is what changes a
     session — the host agent's `ACTING_RPCS`:
     `send`, `keys`, `kill`, `close`, `set_mode`, `keep`, `create`, `remove`, `decide`, `set_grants`,
@@ -124,7 +124,10 @@
     (§4.9a) is the same kind of word under the same rule: the session's own, never derived, and acted on by its controller or, for a supervised member,
     by the host agent's tick under §6 *Keeping a team running* rule 2, never inferred by the core.
 15. The org's **graph, intent and mail have one writer, the home host agent**; a session's
-    **observed state has one writer, its node** (§4.4a). `controllers`, grants, team,
+    **observed state has one writer, its node** (§4.4a). Where several homes work one repo, each is this for its own
+    org, and a stage record on the repo's branch has one writer too, its team's home (but for the tidy
+    of closed records and a person's take-over; §4.4c, *designed, not built*,
+    TD-2033). `controllers`, grants, team,
     `unattended`, `supervised` and the supervision marks (§6), stop time, reports, inboxes, `sends`,
     tallies, wake budgets and `suspended` (§4.8a) change only at the home, and every gate reads them there; `state`, pane, exit code,
     usage and `wrapup_sent_at` change only on the node that owns the session's tmux

@@ -81,7 +81,7 @@ def test_the_listing_marks_builtins_own_and_a_first_shape_flow_read_only(home):
     assert rows["mine"]["place"] == "own" and rows["mine"]["version"] and rows["mine"]["doc"]["name"] == "mine"
     assert rows["older"]["doc"] is None
     assert got["models"] == ["opus", "sonnet", "fable"]
-    assert [b["name"] for b in got["briefs"]["audit"]] == ["docs", "tests", "code"]
+    assert [b["name"] for b in got["briefs"]["audit"]] == ["docs", "tests", "code", "waste"]
 
 
 def test_a_repos_flow_is_listed_as_the_repos(home, tmp_path):
@@ -346,7 +346,7 @@ def test_the_page_draws_a_flow_as_screen_16_says(home, tmp_path):
         assert drawn["takes"] == sum(1 for s in stages if s.get("takes")), name
         assert drawn["only"] == sum(1 for s in stages if s.get("only-when")), name
         assert drawn["quiet"] == len(stages), name
-    assert "7 stages, 2 audits" in got["flows"]["design-wise"]["list"]
+    assert "7 stages, 4 audits" in got["flows"]["design-wise"]["list"]
     assert "1 stage" in got["flows"]["build"]["list"]
     rows = dict(tuple(r) for r in got["flows"]["design-wise"]["rows"][:3])
     assert rows["work pushed"] == "↓ First read"
@@ -437,3 +437,61 @@ def test_the_pages_unit_pick_writes_never_and_keeps_touching_and_a_time_clock_dr
     assert got[0] == ["never", ["src/**"]] and got[2] == ["never", ["src/**"]]
     assert got[1] == ["1 merged-pull-requests", ["src/**"]]
     assert got[3][1] is None and got[3][0].endswith(" days")
+
+
+# Picking a standard brief on an audit, driven through the page's own `change` handler: what the check is then given.
+BRIEF_PICKS = r"""const pick = async (brief) => {
+  const target = { dataset: { fl: "bpick", at: "a0" }, value: brief, tagName: "SELECT" };
+  el("flowspage").on.change({ target: { closest: () => target } });
+  await settle();
+  return checked;
+};
+(async () => {
+  await settle();
+  const out = [];
+  for (const b of process.argv.slice(3)) out.push(await pick(b));
+  console.log(JSON.stringify(out));
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+FLOWS_BRIEF = FLOWS_UNIT.split("const pick =")[0] + BRIEF_PICKS
+
+
+@pytest.mark.parametrize(
+    ("every", "kept"),
+    [("10 merged-pull-requests", "60 days"), ("7 days", "7 days"), ("never", "never")],
+)
+def test_picking_the_waste_brief_writes_a_list_that_passes_and_another_standard_brief_drops_it(tmp_path, every, kept):
+    """TD-3646 (§4.5a *Flows page: Audits*): `list: 5`, *60 days* where the unit was merged pull requests, and the keys
+    rule 10 refuses beside `list:` taken off; a brief of the person's own leaves `list:`."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
+    audit = json.dumps(
+        {
+            "name": "Docs audit",
+            "model": "opus",
+            "every": every,
+            "touching": ["src/**"],
+            "batch": {"by": "cause", "max": 5},
+            "fixes": {"paths": ["docs/**"], "to": "Review"},
+            "coverage": {"tools": []},
+            "brief": "docs",
+        }
+    )
+    briefs = '{ audit: [{ name: "waste", source: "standard" }, { name: "code", source: "standard" }] }'
+    script = re.sub(r"audits: \[\{.*?\}\] \};", lambda _: f"audits: [{audit}] }};", FLOWS_BRIEF)
+    script = script.replace("briefs: {}", f"briefs: {briefs}")
+    probe = tmp_path / "brief.js"
+    probe.write_text(script, encoding="utf-8")
+    js = app_mod.Path(app_mod.__file__).parent / "static" / "flows.js"
+    run = subprocess.run(
+        [node, str(probe), str(js), "waste", "mine", "code"], capture_output=True, text=True, timeout=30
+    )
+    assert run.returncode == 0, run.stderr
+    waste, own, code = json.loads(run.stdout)
+    assert waste == {"name": "Docs audit", "model": "opus", "every": kept, "list": 5, "brief": "waste"}
+    bad: list[str] = []
+    flow3._audits([waste], ("opus",), "package", None, flow3._read, bad)
+    assert bad == []
+    assert own["list"] == 5 and own["brief"] == "mine"
+    assert "list" not in code and code["brief"] == "code"

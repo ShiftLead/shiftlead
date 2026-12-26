@@ -57,7 +57,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   is §4.9c's *Lost* or *Silent*, offered again once by the home — at a second loss an entry or a job
   goes to the person, and an audit waits for its next clock and the person is told — never restarted
   as a crash.
-- **Adding entries** (§4.9f; designed, not built, TD-3500): one form on every page takes the person's words for any repo or
+- **Adding entries** (§4.9f, TD-3500; `ao entry add`, the sorter and the Queue's review are built, the rest designed,
+  not built): one form on every page takes the person's words for any repo or
   none; a sixth built-in seat, the **sorter**, filled by the tick like the three above and started with no tools, splits
   them and proposes a place for each; the person approves each on the Queue before it reaches a techlead. A techlead may
   then be handed words for several entries at once, and sends back a part that is another project's (`ao entry back`).
@@ -74,11 +75,17 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   its git runs there with hooks off, the prechecks it starts run on the node, the repo has no promote, no unattended
   session of it starts on the home, and a container node of it is left alone until it is forgotten. A session in it starts and
   acts on that node's sessions alone, reads its own repo, and mails the person, its node and whoever wrote to it (TD-3943).
+- **Several homes on one repo** (§4.4c; designed, not built, TD-2033): two homes that share only the repo's origin. A
+  team is one home's, its records with it; one home does the repo's shared work, and whatever no rule gives to a home; a
+  home that is gone is taken over by the person. Both homes are on one account of the code host. Each lifts the waits
+  its own log of presses answers.
 - **State** (§4.2): hooks first, screen-scraping as a labelled fallback; a state shown as `hook`
   came from a hook (§9 invariant 4). Adapters (`src/shiftlead/adapters/`) hold everything that
   knows a tool: its hooks, its composer, its usage endpoint, its transcript.
 - **Profiles** (§4.2a): tool · account · model. One account has one usage window; a capped
   account caps every session on it.
+- **Alerts and notes** (§4.5d; designed, not built, TD-3501): the Inbox page goes; what needs the person and is on no
+  entry's card stands at the head of the Queue, and what needs nobody on a Notes page.
 - **The UI** (§4.5, `src/shiftlead/ui/`): Sessions, Focus, the Inbox (a queue — *Needs you*,
   *Steering*, *Waiting on them*, FYI; §4.10 *Nothing leaves the Inbox without an answer*; its filters are the rail and
   one entry opens as a page, §4.5 screen 6 *The rail* and *The message page*, TD-129; a message to
@@ -91,12 +98,19 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   TD-1845; the person's **Not clear** on one sends it back to its writer to rewrite — a pass-up so marked is
   undone, back in the passer's inbox to rewrite its `--question` and pass up again — and is counted, TD-1853).
 - **Settings** (§4.5 screen 8, §5, §4.4a *Settings, replicated*): a *definition* stays in its file;
-  a *setting* lives in the home's `settings.yml`, written only by `set_settings`, replicated to
-  nodes; the ADR `2026-09-25-settings-audit.md` is the inventory and the reasoning. **State and alarm marks are
+  a *setting* lives in the home's `settings.yml`, written by `set_settings` and the other calls §5 lists, each its own
+  keys, and replicated to nodes; the ADR `2026-09-25-settings-audit.md` is the inventory and the reasoning. **State and alarm marks are
   never pressable, colours are tokens, and nothing on a page is a control built from what a
   session wrote** — text a session wrote is only ever text; a control comes from a structured
   field. The ledger records the person's constraint in these words: *nothing on a page is a
   control that parses what an agent printed* (TD-071).
+- **A design waits for the person's Go** (§4.9h; *designed, not built*, TD-3779): a step in a flow, on by default in
+  `design-wise`, that a team turns off or narrows to far-reaching designs on its team page. On *Go* a
+  short session brings the pull request up to date and the home merges it.
+- **What follows the person to another machine** (§4.9g; *designed, not built*, TD-3503): a shared copy of their setup in
+  their own cadence layer, `shiftlead/setup/`, compared item by item with what the home reads. Saved prompts and page
+  settings are to be taken by themselves; permission rules, flows, roles, briefs, seat models and reserves wait for the
+  person's **Use here**; nothing leaves but by their **Share**. Teams, paths, hosts and sign-ins stay on the machine.
 - **The CLI** (§4.7, `src/shiftlead/cli.py`): `ao`. What a session may run is in `ao --skill`
   (`src/shiftlead/skill.md`); standing a team up is `ao team --skill`
   (`src/shiftlead/team_skill.md`).
@@ -192,11 +206,13 @@ N` exits 0. GitHub will refuse a merge too where the head carries no passing `ca
 agent-cadence and ledgerboard, whoever merges (design §4.9c *What the forge itself refuses on main*, TD-3750; designed,
 not built, TD-3827 turns it on); it asks for nothing else, so the merge check is still run. **Which PRs a review stage reads before they merge is the team's flow's to say** (design §4.9c): a
 review stage reads every PR that comes to it, held or not, except one with `only-when: protected-files`,
-which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*); in a
+which reads only a PR touching the repo's **protected files** (*A review that runs only sometimes*), and one nobody
+changed since the reviews passed it and its merge was refused, which goes back to the merge unread (*An unchanged pull
+request is not read again after a refused merge*, TD-3951; designed, not built, TD-4166); in a
 flow with no review stage, the builder's own independent review is the only read. Besides the home's own pull
 request for a press of the person's, two kinds are to merge with no read at all, on their precheck and the merge check:
-the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509; designed,
-not built, TD-3632), and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
+the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509),
+and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
 whoever opened it (design §4.4b *Giving the number*, TD-3829; designed, not built, TD-3600); the home merges the one it
 has just written with no precheck, as it does a press, and, in a repo that sets `precheck`, prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the

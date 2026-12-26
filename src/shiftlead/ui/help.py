@@ -641,6 +641,26 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "prefs-accept",
+        "Accept",
+        "Inbox row: preferences proposed",
+        (
+            "Moves the proposal over your preferences file in your agent-cadence layer and commits it there, "
+            "never pushing: push it when you will. It is refused, saying why, while that file has edits you have "
+            "not committed, your layer clone is behind its upstream, or the file has changed since the proposal was "
+            "written, so nothing you wrote is overwritten. Either Accept or Discard ends the director's groom pass."
+        ),
+    ),
+    Help(
+        "prefs-discard",
+        "Discard",
+        "Inbox row: preferences proposed",
+        (
+            "Deletes the proposal and leaves your preferences file as it is. The director's groom pass ends, "
+            "so it grooms again on its interval or when you press Groom now."
+        ),
+    ),
+    Help(
         "memory-low-snooze",
         "Snooze ▾",
         "Inbox row: memory low",
@@ -1051,6 +1071,84 @@ HELP: tuple[Help, ...] = (
         ),
     ),
     Help(
+        "review-answer",
+        "Approve",
+        "Queue page: Entries to review",
+        (
+            "Sends this part of what you added where its card says, or gives its question the answer on the button. "
+            "Press it when the title, the place and your own words quoted under them are right. It is held for the "
+            "undo wait first, as any answer is, and a part whose repo has no techlead has no Approve."
+        ),
+    ),
+    Help(
+        "review-approve-all",
+        "Approve all",
+        "Queue page: Entries to review",
+        (
+            "Sends every card that has Approve, after asking once with the number. Press it when you have read them "
+            "and all are right. It takes only the cards drawn when you pressed it, it is not held for Undo, and one "
+            "that is refused stays with its why."
+        ),
+    ),
+    Help(
+        "review-fix",
+        "Fix it",
+        "Queue page: Entries to review",
+        (
+            "Opens where this part goes, whose it is and a box for what to change in your own words. Press it when "
+            "the sorting put it wrong: a new place or owner sends it there at once, and words send it back to be read "
+            "again. A part not yet sorted takes a place alone."
+        ),
+    ),
+    Help(
+        "review-drop",
+        "Drop it",
+        "Queue page: Entries to review",
+        (
+            "Drops this part, so nothing is filed for it and no session starts on it. Press it for words you no "
+            "longer want acted on. It is held for the undo wait, and Earlier brings a dropped one back for 14 days."
+        ),
+    ),
+    Help(
+        "review-session",
+        "Start session",
+        "Queue page: Entries to review",
+        (
+            "Opens a session of your own on this part's words alone, not sent, in the place the card names. Press it "
+            "to talk it through before anything is filed. With no place named it opens the New session form with the "
+            "words in its prompt."
+        ),
+    ),
+    Help(
+        "review-priority",
+        "Priority",
+        "Queue page: Entries to review",
+        (
+            "Sets the priority the entry is filed with, saved as you change it. Change it before you approve. It "
+            "moves no card and ranks nothing."
+        ),
+    ),
+    Help(
+        "review-sort-again",
+        "Sort again",
+        "Queue page: Entries to review",
+        (
+            "Gives words the sorting could not read back to it, with its failed tries forgotten. Press it on a note "
+            "that reads why it was not sorted. It is off while the note only waits for a login, a limit or the hour's "
+            "ceiling, which frees by itself."
+        ),
+    ),
+    Help(
+        "review-earlier",
+        "Earlier",
+        "Queue page: Entries to review",
+        (
+            "Lists every part of the last 14 days with its words and what became of it. Open it to follow something "
+            "you said to where it went. Bring back, on a dropped one or one given to a session, puts it back where it "
+            "stood."
+        ),
+    ),
+    Help(
         "card-held",
         "held",
         "Queue card",
@@ -1400,6 +1498,8 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "ci-rerun",
             "ci-snooze",
             "disk-low-snooze",
+            "prefs-accept",
+            "prefs-discard",
             "memory-low-snooze",
             "room-wait-snooze",
             "left-behind-snooze",
@@ -1438,6 +1538,14 @@ SCREENS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
             "row-done",
             "row-back-to-design",
             "queue-bar",
+            "review-answer",
+            "review-approve-all",
+            "review-fix",
+            "review-drop",
+            "review-session",
+            "review-priority",
+            "review-sort-again",
+            "review-earlier",
             "card-bar",
             "card-held",
             "card-gone",

@@ -148,7 +148,8 @@ def test_the_rule_and_another_repos_entries_through_one_registry(tmp_path):
     (reg / "repos.txt").write_text(f"{here}\n{other}\n", encoding="utf-8")
     home = _home(LEDGER, ARCHIVE, [str(here), str(other)])
     _same(_script(here, reg), home)
-    assert {t for t, e in home.items() if e["pickable"] == "yes"} == {"TD-010", "TD-012", "TD-016", "TD-2", "TD-019"}
+    assert {t for t, e in home.items() if e["pickable"] == "yes"} == {"TD-010", "TD-012", "TD-016", "TD-2"}
+    assert home["TD-019"]["blocked_by"] == ["TD-010"], "a blocker below the header holds its entry (ledgerboard 4.0)"
     assert home["TD-2"]["type"] == home["TD-019"]["type"] == "debt", "the Type's first word, as the script splits it"
     assert home["TD-011"]["blocked_by"] == ["TD-010"] and home["TD-013"]["blocked_by"] == ["TD-777"]
     # v3.0 retired the old form's words after the gate (TD-1881): the gate stands alone
@@ -278,7 +279,7 @@ def test_a_written_pickable_line_is_not_read():
 def test_a_ledger_with_no_header_lines_gives_free_pick_every_unblocked_entry():
     got = ledger.entries(LEDGER, ARCHIVE)
     matched = {e["id"] for e in got if ledger.lane_matches(["free-pick"], e)}
-    assert matched == {e["id"] for e in got if not e["blocked_by"]} == {"TD-010", "TD-012", "TD-016", "TD-2", "TD-019"}
+    assert matched == {e["id"] for e in got if not e["blocked_by"]} == {"TD-010", "TD-012", "TD-016", "TD-2"}
     assert not any(ledger.lane_matches(["design-first"], e) for e in got)
 
 
