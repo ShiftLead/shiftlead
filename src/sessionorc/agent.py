@@ -314,6 +314,7 @@ from sessionorc.agent_logins import LoginsMixin
 from sessionorc.agent_mail import MailMixin
 from sessionorc.agent_nodetools import NodeToolsMixin
 from sessionorc.agent_notify import NotifyMixin
+from sessionorc.agent_numbers import NumbersMixin
 from sessionorc.agent_panes import PaneEndMixin, pane_ends
 from sessionorc.agent_promote import PromoteMixin
 from sessionorc.agent_rank import RankMixin
@@ -704,6 +705,7 @@ class HostAgent(
     PromoteMixin,
     SyncMixin,
     LiftsMixin,
+    NumbersMixin,
     SpendMixin,
     ShapeMixin,
     ScaleMixin,

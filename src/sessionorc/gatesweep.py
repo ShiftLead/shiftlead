@@ -26,6 +26,10 @@ branch names and idempotence rules so a by-hand sweep and the home never write t
   `@name` in the PR body in a code span), each said in the run's lines. Every `gh` call names its repo
   (`--repo`, from the clone's origin) where the origin names one, never the remote `gh` would infer.
 
+- **A moved repo** (§4.4b *What the daily gate sweep does*, TD-3600): `sweep()` files no copy of a question, so
+  the board gets nothing but a note's archive and no other repo gets a notices PR. A check that is broken, can no
+  longer pass or has waited 30 days, and a lift that could not be written, is one `Kind: build` entry each
+  (`ledger.plan_check_build`, its id from the home's counter), all in the day's `sweep/` PR.
 - **The record pass** (§4.4 *The same pass records a design's Go*, TD-2222), after the lifts and the board PR:
   every lifted design whose review record is owed the Go (`record_owed`) gets it in one PR on `record/<UTC date>`,
   opened and never merged; nothing while an earlier `record/` PR is open or the day's branch was written, and a
@@ -53,6 +57,7 @@ from sessionorc import cadence, entryid, gitinfo, reports
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc.ledgerboard import board as lb_board
+from sessionorc.ledgerboard import ledger as lb_ledger
 
 log = logging.getLogger("shiftlead.agent")
 
@@ -358,15 +363,16 @@ def plan(
     _, text, archive, faults = ledger_mod.read_pair(LEDGER, io)
     if text is None:
         raise SweepError(ledger_mod.fault_words(LEDGER, faults) if faults else f"no {LEDGER} on {base}")
+    moved = ledger_mod.is_moved(text)
     own = board_of(root)
-    if own is None:
+    if own is None and not moved:  # a moved repo may keep no board (§4.4b *The board keeps notes*)
         raise SweepError(
             f"no board at {lb.BOARD_DIR}/ or {lb.BOARD_V2_PATH} on {base}: the sweep's event items go on this repo's "
             "own board"
         )
-    url = own[0]
+    url = own[0] if own else origin_url(root)
     repo = lb.origin_path(url) or Path(root).name
-    boards, seen = [own], {lb.origin_key(url) or str(Path(root).resolve())}
+    boards, seen = [own] if own else [], {lb.origin_key(url) or str(Path(root).resolve())}
     roots: dict[str, str] = {}  # each other board's clone, by the name sweep() files it under
     for other in others:
         key = lb.origin_key(origin_url(other)) or str(Path(other).resolve())
@@ -397,6 +403,8 @@ def plan(
         "boards": [lb.origin_key(b[0]) or b[1] for b in boards],
         "roots": roots,
         "checks": rows,
+        "moved": moved,
+        "builds": [],
         **out,
     }
 
@@ -733,6 +741,63 @@ def _write_board(
     return closed
 
 
+# `reserve(count)`: that many ids from the home's counter, `[(id, its take's nonce or None)]`
+Reserve = Callable[[int], list[tuple[str, str | None]]]
+
+
+def _buildable(led: lb_ledger.Ledger, b: dict[str, Any]) -> bool:
+    """Whether an entry is filed about the gate `b` names: not while one filed about it is still open, nor while the
+    waiting entry is with the person or no longer carries the gate (`plan_check_build` refuses both, and no id is
+    spent on a refusal)."""
+    try:
+        path, archived = led.entry_file(b["id"])
+    except lb.Refused:
+        return False
+    text, arch = led.texts()
+    entry = led.files[path]
+    gates = lb.parse_gates(lb.entries(entry)[0]["blocked_raw"], moved=True)
+    return (
+        not archived
+        and not (gates["decisions"] or gates["steps"])
+        and b["gate"].lower() in {g.lower() for g in lb.gate_items(gates)}
+        and lb.open_check_entry((text, arch), entry, b["gate"]) is None
+    )
+
+
+def _write_builds(
+    root: Path | str, tree: Path, builds: list[dict[str, Any]], reserve: Reserve | None, by: str, today_utc: date
+) -> tuple[list[str], list[str]]:
+    """One `Kind: build` entry for each of `builds` written into `tree` (§4.4b *What the daily gate sweep does*):
+    the lines of what was filed, and of what was not."""
+    filed: list[str] = []
+    said: list[str] = []
+    try:
+        led = lb_ledger.Ledger.open(str(tree / LEDGER))
+        wanted = [b for b in builds if _buildable(led, b)]
+    except (lb.Refused, OSError, ValueError) as e:
+        raise SweepError(f"the ledger could not be read: {e}") from None
+    if not wanted:
+        return filed, said
+    if reserve is None:
+        return filed, [f"build: {len(wanted)} entries not filed — no id counter to take their numbers from"]
+    takes = reserve(len(wanted))
+    resolve = ledger_mod.Registry([str(root)])
+    for b, (tid, take) in zip(wanted, takes, strict=True):
+        try:
+            led = lb_ledger.Ledger.open(str(tree / LEDGER))  # with the entries already written
+            with lb_ledger.prefixed(lb_ledger._names(led)):
+                plan = lb_ledger.plan_check_build(
+                    led, b["id"], b["gate"], b["wrong"], by, tid, take=take, evidence=b.get("evidence"),
+                    resolve=resolve, today=today_utc.isoformat(),
+                )  # fmt: skip
+            lb_ledger.apply(plan)
+        except (lb.Refused, lb_ledger.Unusable, OSError, ValueError) as e:
+            said.append(f"build: {b['id']} {b['gate']}: not filed — {e}")
+            continue
+        filed.append(f"{plan.info['id']} (about {b['id']} {b['gate']}: {b['wrong']})")
+    return filed, said
+
+
 def _own_board(
     root: Path | str,
     p: dict[str, Any],
@@ -741,29 +806,40 @@ def _own_board(
     today_utc: date,
     today_local: date,
     by: str,
+    builds: list[dict[str, Any]] | None = None,
+    reserve: Reserve | None = None,
 ) -> str:
+    """This repo's `sweep/` PR: its board items and closes, and a moved repo's build entries."""
+    builds = builds or []
     earlier = [q for q in prs(root, state="open") if reports.sweep_of(q["head"]) == "sweep"]
     if earlier:
-        return (
-            f"board: an earlier sweep PR #{earlier[0]['number']} is open — {len(items)} to file, "
-            f"{len(keys)} to close wait for it"
-        )
+        waits = f"{len(items)} to file, {len(keys)} to close"
+        if builds:
+            waits += f", {len(builds)} entries to file"
+        return f"board: an earlier sweep PR #{earlier[0]['number']} is open — {waits} wait for it"
     branch = f"{SWEEP_BRANCH}{today_utc.isoformat()}"
     with Tree(root, p["base"], branch) as tree:
-        board = str(tree / lb.BOARD_V2_PATH)  # the stub names the directory; a v2 board is refused (split first)
-        closed = _write_board(
-            board, items, keys, today_local, by, "the gate sweep: its condition no longer holds", name=Path(root).name
-        )
+        closed = 0
+        if items or keys:
+            board = str(tree / lb.BOARD_V2_PATH)  # the stub names the directory; a v2 board is refused (split first)
+            # a moved repo's sweep closes only old notes, which have no condition (§4.4b *The board keeps notes*)
+            why = "a note 30 days old is archived" if p.get("moved") else "its condition no longer holds"
+            closed = _write_board(board, items, keys, today_local, by, f"the gate sweep: {why}", name=Path(root).name)
+        filed, said = _write_builds(root, tree, builds, reserve, by, today_utc)
+        if not (items or closed or filed):
+            return "; ".join(said) or "board: nothing to file"
         # no ledger id: TD-1376 is shiftlead's, and another repo's merge gate refuses a title naming it (TD-2022)
-        subject = f"board: gate sweep {today_utc.isoformat()} — {len(items)} filed, {closed} closed"
+        kind = "ledger" if filed else "board"
+        subject = f"{kind}: gate sweep {today_utc.isoformat()} — {len(items) + len(filed)} filed, {closed} closed"
         body = "\n".join(
-            ["The home's gate sweep (design §4.4, TD-1376) on this repo's own board.", ""]
+            ["The home's gate sweep (design §4.4, TD-1376) on this repo's own board and ledger.", ""]
             + [f"- file: [{it['kind']}] {it['text']} — Context: {it['context']}" for it in items]
+            + [f"- file: {line}" for line in filed]
             + [f"- close: {k}" for k in keys]
             + ["", "Review it like any PR (cadence §4)."]
         )
         url = _ship(root, tree, branch, p["base"].removeprefix("origin/"), subject, body)
-    return f"board: opened {url}"
+    return "; ".join([f"board: opened {url}", *said])
 
 
 NOTICES_BRANCH = reports.NOTICES_PREFIX  # a PR on another repo's board: notices/<this repo>-sweep-<UTC date>
@@ -929,14 +1005,15 @@ def apply(
     handed: Collection[int] = (),
     save: Callable[[str, dict[str, Any]], None] | None = None,
     now: datetime | None = None,
+    reserve: Reserve | None = None,
 ) -> list[str]:
     """Make the plan's writes: the lifts one PR, this repo's board items and closes one sweep PR, then each
     other registered repo's board one notices PR there. One line each of what was done or skipped; a step that
     fails stops only itself. `login` and `handed` say whose an open PR is, `save` keeps the lifts PR's entry."""
     said: list[str] = []
     items, keys = list(p["to_file"].get(p["own"], [])), list(p["to_close"].get(p["own"], []))
-    if p["lifts"] or items or keys:
-        said += _apply_own(root, p, items, keys, today_utc, today_local, by, login, handed, save, now)
+    if p["lifts"] or items or keys or p.get("builds"):
+        said += _apply_own(root, p, items, keys, today_utc, today_local, by, login, handed, save, now, reserve)
     for board in sorted({*p["to_file"], *p["to_close"]} - {p["own"]}):
         got, ks = list(p["to_file"].get(board, [])), list(p["to_close"].get(board, []))
         if got or ks:
@@ -960,8 +1037,9 @@ def _apply_own(
     handed: Collection[int],
     save: Callable[[str, dict[str, Any]], None] | None,
     now: datetime | None,
+    reserve: Reserve | None = None,
 ) -> list[str]:
-    """The lifts and this repo's own board (`apply`)."""
+    """The lifts and this repo's own board and, in a moved repo, the build entries (`apply`)."""
     said: list[str] = []
     extra: list[dict] = []
     failed: list[tuple[dict[str, Any], str]] = []
@@ -976,7 +1054,11 @@ def _apply_own(
                 said += got
         except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
             said.append(f"lifts: not done — {e}")
-    if failed:
+    builds = list(p.get("builds") or [])
+    if failed and p.get("moved"):  # work for a session, not a question (§4.4b)
+        for x, why in failed:
+            builds.append({"id": x["id"], "gate": x["gate"], "wrong": "unwritten", "evidence": why[:200]})
+    elif failed:
         own = board_of(root)
         asked = _contexts(own[2]) if own else set()
         for x, why in failed:
@@ -998,9 +1080,9 @@ def _apply_own(
                     "lifts": None,
                 }
             )
-    if items or keys or extra:
+    if items or keys or extra or builds:
         try:
-            said.append(_own_board(root, p, items + extra, keys, today_utc, today_local, by))
+            said.append(_own_board(root, p, items + extra, keys, today_utc, today_local, by, builds, reserve))
         except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
             said.append(f"board: not done — {e}")
     return said
@@ -1210,6 +1292,7 @@ def sweep(
     handed: Collection[int] = (),
     save: Callable[[str, dict[str, Any]], None] | None = None,
     now: datetime | None = None,
+    reserve: Reserve | None = None,
 ) -> tuple[dict[str, Any] | None, str | None]:
     """One sweep of `root`: `(reading, None)` — the plan with `applied`, its lines — or `(None, why)`."""
     try:
@@ -1217,8 +1300,9 @@ def sweep(
     except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
         return None, str(e)
     applied = apply(
-        root, p, today_utc=today_utc, today_local=today_local, by=by, login=login, handed=handed, save=save, now=now
-    )
+        root, p, today_utc=today_utc, today_local=today_local, by=by, login=login, handed=handed, save=save, now=now,
+        reserve=reserve,
+    )  # fmt: skip
     try:
         applied += record_pass(root, p["base"], today_utc)
     except Exception as e:  # noqa: BLE001 — the record pass never loses the sweep's own writes from the reading
@@ -1232,6 +1316,8 @@ def summary(got: dict[str, Any]) -> str:
     closed = sum(len(v) for v in got["to_close"].values())
     lifts = ", ".join(f"{x['id']} {x['gate']}" for x in got["lifts"]) or "none"
     line = f"{len(got['checks'])} event check(s); lifts: {lifts}; {filed} item(s) to file, {closed} to close"
+    if got.get("builds"):
+        line += f", {len(got['builds'])} build entr(ies)"
     return line + "".join(f"\n  → {a}" for a in got.get("applied") or [])
 
 

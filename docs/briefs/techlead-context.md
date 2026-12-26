@@ -126,7 +126,7 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   *Create adds the creator*, and a child's grants are a subset of its creator's.
 - **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
   badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a
-  team's own settings (§5 `teams.<team>`, the stop time and the reserve among them), and the `role` badge which of
+  team's own settings (§5 `teams.<team>`, the stop time among them), and the `role` badge which of
   the person's `permissions:` rules answers an unattended member's prompt (§5, §4.9b *The director seat*).
   Besides those, the host agent reads `role` in four places, each listed under the invariant's *What
   `role` is read for* and none a grant: an `ask` carrying a PR to a `fact-checker` is refused, a leftover
@@ -213,7 +213,7 @@ flow with no review stage, the builder's own independent review is the only read
 request for a press of the person's, two kinds are to merge with no read at all, on their precheck and the merge check:
 the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's lifts land together*, TD-3509),
 and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
-whoever opened it (design §4.4b *Giving the number*, TD-3829; designed, not built, TD-3600); the home merges the one it
+whoever opened it (design §4.4b *Giving the number*, TD-3829); the home merges the one it
 has just written with no precheck, as it does a press, and, in a repo that sets `precheck`, prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
 (*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the
 person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
