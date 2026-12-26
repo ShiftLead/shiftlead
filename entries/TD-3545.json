@@ -2,17 +2,18 @@
  "id": "TD-3545",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3545",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3545",
  "pr": 7094,
- "entered_at": "2026-12-26T17:14:17Z",
+ "entered_at": "2026-12-26T17:17:49Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "8dc8e216c77b07583881489311ddf6d19e8305db",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "8dc8e216c77b07583881489311ddf6d19e8305db",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:14:17Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 8dc8e216c. The rule matches the code: the three callers (_reap_idle, _record_home, _shared_inside) each return '<host> unreachable' for any down node today, the generated definition mounts the entry's checkout alone at the same path, the home keeps a down node's records on disk, and the journal bears out the 25 kept closes (1, 6 and 18 on 23 to 25 December). Worth keeping is answered and stores nothing. Four minor findings, none changes what TD-4296 builds. (1) and (2) are the first read's and I confirm both: docs/design/4.6-transport.md 'The sweep's reading' still lists '<host> unreachable' for the other kinds, whose only asker is the temp root; and a sandbox node has a devcontainer: entry but mounts no checkout of the home's (4.4a already calls it a machine node for directories), so 4.1 and TD-4296's helper should say docker's container nodes. (3) 4.1 'What it does not see' says the start of a session on a node goes through the home; 4.4a's offline table serves a person's own create on a person: true node while its link is down, so the reason holds for agents-only nodes alone, and the synopsis's 'What it assumes' leaves that assumption out. (4) 4.1 says one helper answers the three tests alike, but _reap_idle passes over every node when the home holds no node's records (self.remote empty) while the other two do not; TD-4296 keeps that skip and the design does not say it.",
+   "by": "ao-shiftlead-second-read-td-3545",
+   "to": "fact-check",
+   "head": "8dc8e216c77b07583881489311ddf6d19e8305db",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3545",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:15:03Z",
+    "ended": "2026-12-26T17:17:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 989913,
+      "cache_write": 79128,
+      "input": 26,
+      "output": 9461,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8427
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:17:49Z"
   }
  ],
  "intent": null,
