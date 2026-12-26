@@ -2,17 +2,18 @@
  "id": "TD-3817",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3817",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td-3817-find-time",
  "pr": 7068,
- "entered_at": "2026-12-26T10:00:09Z",
+ "entered_at": "2026-12-26T10:02:26Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "022ccfb720625f020b1c211dbcd4da98bd3edf96",
+   "head": "fb433ba393310d2aceef97964e72f4d125edb9f8",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -164,6 +165,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T10:00:09Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at fb433ba39. Both findings of the read at 022ccfb72 are fixed: main is merged with its Log line kept, and the read it asks for is TD-4178, gated on TD-4157 being live, its Done when naming the warm ask and the first ask apart; design 4.5 screen 12 The read names TD-4178. My own GETs on the live copy: 'regenerated' is in no byte of /queue, 'regenerated renaming' names contractmatch#TD-331 with its place, and 15 warm reads of one word had a first byte of 117 ms median (69 to 188) at load 15 to 18.",
+   "by": "ao-shiftlead-review-td-3817",
+   "to": "protected-read",
+   "head": "fb433ba393310d2aceef97964e72f4d125edb9f8",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3817",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T10:00:59Z",
+    "ended": "2026-12-26T10:02:26Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 361242,
+      "cache_write": 55414,
+      "input": 12,
+      "output": 3115,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5779
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 4707,
+      "cache_read": 531067,
+      "cache_write": 71158,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7697
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T10:02:26Z"
   }
  ],
  "intent": null,
