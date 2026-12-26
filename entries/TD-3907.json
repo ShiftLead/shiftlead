@@ -2,20 +2,20 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3907",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T07:53:59Z",
+ "entered_at": "2026-12-26T08:00:40Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:ship": 2,
+  "first-read:ship": 3,
   "second-read:ship": 2,
   "fact-check:changes-wanted": 1,
   "fact-check:refused": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
+   "head": "aec04f1d09c57de5997663a8236c007d2715ab00",
    "stage": "first-read",
    "outcome": "ship"
   },
@@ -885,6 +885,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T07:53:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready. Two minor findings at aec04f1d0. (1) \u00a74.7 'ao feedback friction': each host's entry may hold 4 MiB, yet the home answers {host: entry} for all hosts in one reply, and one reply line is capped at 8 MiB (sessionorc/client.py LINE_LIMIT, the link's FRAME_LIMIT too). Two or three hosts near their bound would give the command no answer, so the run ends 'other' and its window only grows; bound the whole reply, or each host's share, and say the 4 MiB is of the JSON line, as the transcript read does. Far above today's volume. (2) \u00a74.7 carries dated attributions, '(the person, 2026-12-24)' and 'the person's thought of 2026-12-25 ... which they agreed to', which AGENTS.md puts in docs/history/TD-3907.md, not in the design.",
+   "by": "ao-shiftlead-first-read-td-3907",
+   "to": "second-read",
+   "head": "aec04f1d09c57de5997663a8236c007d2715ab00",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T07:54:44Z",
+    "ended": "2026-12-26T08:00:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2550048,
+      "cache_write": 145336,
+      "input": 40,
+      "output": 19976,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0362
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 200,
+      "output": 109064,
+      "cache_read": 11311721,
+      "cache_write": 833239,
+      "turns": 100,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.5552
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:00:40Z"
   }
  ],
  "intent": null,
