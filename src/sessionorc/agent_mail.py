@@ -27,6 +27,7 @@ from sessionorc import (
     ledgerboard,
     mail,
     paths,
+    person_words,
     seat_send,
     unanswered,
     workorders,
@@ -3055,6 +3056,19 @@ class MailMixin:
                 open=e.id,
             )
 
+    def _repo_moved(self, s: Session | None) -> tuple[bool | None, bool | None]:
+        """(moved, keeps a board) of the repo of the session spoken to (§4.4b *What a session is told follows its
+        repo*): its `repo`, else its `dir`, as this host's disk holds it. (None, None) where the home cannot read
+        it: no session, one of another host, or a checkout that does not read."""
+        root = (s.repo or s.dir) if s is not None and (s.host or self.host) == self.host else None
+        if not root:
+            return None, None
+        moved = ledger_mod.checkout_moved(root)
+        return moved, None if moved is None else workorders.board_path(root)[0] != "absent"
+
+    def _wrapup_for(self, s: Session) -> str:
+        return person_words.wrapup(self._repo_moved(s)[0])
+
     def _check_person_depth(self, sender: str, *, question: bool) -> None:
         """The person inbox's depths (design §4.10 *The numbers*): it fills exactly when the person
         has been away, so the refusal is a redirect to the channel with a `Due:` date.
@@ -3078,9 +3092,10 @@ class MailMixin:
         elif per is not None and sum(1 for e in counted if e.from_ == sender) >= per:
             full = f"{mail.PERSON_FULL_LEAD} {per} {what} from {sender}"
         if full:
+            moved, board = self._repo_moved(self.sessions.get(sender))
             raise RpcError(
-                f"{full}: the person is away — write the line on user_attention.md with a Due: date, "
-                f"the channel that reaches an absent person (design §4.10)"
+                f"{full}: the person is away — {person_words.full_inbox(moved, question=question, board=board)} "
+                "(design §4.10)"
             )
 
     def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:

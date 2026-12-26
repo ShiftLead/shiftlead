@@ -21,6 +21,7 @@ Both are pure reads of files and git; neither writes anything.
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import subprocess
 from collections.abc import Callable, Collection, Iterable, Mapping
@@ -35,6 +36,8 @@ from sessionorc import cadence, entryid, gitinfo, mail, paths, yamltext
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant, must
 from sessionorc.models import is_ended, owner_word
+
+log = logging.getLogger(__name__)
 
 # origin's default branch as last fetched; the two usual names when `origin/HEAD` was never set
 DEFAULT_REFS = ("origin/HEAD", "origin/main", "origin/master")
@@ -349,6 +352,22 @@ def is_person_owner(owner: Any) -> bool:
 def is_moved(text: str) -> bool:
     """Whether a ledger is a moved repo's: it declares `Ledgerboard: 4` or later (§4.4b). The one test."""
     return lb.format_major(text) >= lb.MOVED_MAJOR
+
+
+def checkout_moved(root: Path | str) -> bool | None:
+    """Whether the checkout at `root` is a moved repo's, `is_moved` over its ledger as it stands on disk; False where
+    it keeps none, and None where the checkout or its ledger cannot be read (§4.4b *What a session is told follows
+    its repo*: such a session is told both roads)."""
+    try:
+        if not Path(root).is_dir():
+            return None
+        led = Path(root) / ledger_path(root)
+        return is_moved((led / lb.LEDGER_README if led.is_dir() else led).read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+    except (OSError, UnicodeDecodeError):
+        log.warning("the ledger of %s could not be read", root, exc_info=True)
+        return None
 
 
 NEEDING = ("now", "early", "returned")  # the states of a `person_needs` record that are the person's (§4.4b)

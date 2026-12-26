@@ -9,7 +9,7 @@ import pytest
 import yaml
 from test_stage_start import assert_told_which_wins, with_person
 
-from sessionorc import teamstore
+from sessionorc import person_words, teamstore
 from shiftlead import flow3, stage_job, stage_job_start, stage_start, teams
 
 pytestmark = pytest.mark.unit
@@ -56,7 +56,13 @@ def test_a_job_starts_in_the_build_role_on_the_seats_model_its_lane_the_work_ord
     assert (x.role, x.lane, x.name, x.team, got.model) == ("grinder", [lane], name, "t", "sonnet")
     assert x.create_params([])["controllers"] == [] and x.create_params([])["supervised"] is True
     text = stage_job_start.brief_of(brief)
-    marks = ["one job of a built-in seat", "## Mechanics", "ao stage end <outcome>", "## This repo's rules", text]
+    marks = [
+        "one job of a built-in seat",
+        "## Mechanics",
+        "ao stage end <outcome>",
+        "## This repo's rules",
+        person_words.fill(text, False),
+    ]
     at = [x.prompt.index(m) for m in marks]
     assert at == sorted(at)
     assert "THE REPO RULES" in x.prompt

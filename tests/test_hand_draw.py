@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from conftest import old_brief
 from markupsafe import escape
 from test_queue_item_shape import card, inbox
 
@@ -153,7 +154,7 @@ def test_the_help_names_the_hand_off():
 def test_the_briefs_name_the_doer_on_an_act_line():
     root = Path(ui.__file__).resolve().parents[1] / "briefs"
     for name in ("grinder", "designer", "manager"):
-        text = (root / f"{name}.md").read_text(encoding="utf-8")
+        text = old_brief(root / f"{name}.md")
         assert '`--doer <repo>` or `--doer "team <team>"`' in text, name
         assert "carries no `--doer`" in text, name
 

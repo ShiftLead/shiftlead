@@ -1,4 +1,4 @@
-# ledgerboard v4.1 sha256:0008a31ce5227b124bc59572c604a5678fd73a7ded868471667227795027fe55
+# ledgerboard v4.2 sha256:54df1ba37a654f12a9ba142bd3514c54ff896a19cbaac04c720cfa4c3f83d838
 # SYNCED FILE — canonical copy: ShiftLead/ledgerboard ledgerboard/ledger.py (vendored by agent-cadence as files/scripts/ledgerboard/ledger.py)
 # Edit it there and release; an edit made in a consumer's copy is overwritten by the next vendor or sync.
 """The ledger writer: the module's ledger edits, read from and written to files (SPEC *The ledger writer*).
@@ -37,17 +37,20 @@
     python3 -m ledgerboard.ledger renumber TD-n --id TD-m [--take NONCE] [--also FILE...]
     python3 -m ledgerboard.ledger prefix NAME
   In a moved ledger (SPEC *Asking, stepping and answering*):
-    python3 -m ledgerboard.ledger ask  TD-n --file FILE|- [--person P] [--scope S] [--due D] [--session S] [--release TD-m ...]
+    python3 -m ledgerboard.ledger ask  TD-n --file FILE|- [--person P] [--scope S] [--due D] [--session S] [--release TD-m ...] [--mark NONCE]
     python3 -m ledgerboard.ledger step TD-n (--step S | --last-step S) [--look] [--context FILE|-] [--due D]
                                        [--doer D] [--person P] [--session S]
     python3 -m ledgerboard.ledger answer TD-n "words" [--by P] [--gate G] [--until D] [--delegate D] [--also FILE...]
     python3 -m ledgerboard.ledger applied TD-n --why W --session S [--gate G]
+    python3 -m ledgerboard.ledger found TD-n --why W --session S [--gate G] [--also FILE...]
     python3 -m ledgerboard.ledger left-answer --person P --file FILE|- --answer "words" [--about TD-n]
                                        [--id TD-m --title T [--take NONCE] [--owner O]]
     python3 -m ledgerboard.ledger done   TD-n (--by P | --session S) [--words W] [--also FILE...]
     python3 -m ledgerboard.ledger design TD-n (--by P | --session S) [--words W] [--pr N]
     python3 -m ledgerboard.ledger new  --id TD-n --title T --why FILE|- (--last-step S [--look] | --step S |
                                        --question FILE|-) [--person P] [--due D] [--doer D] [--scope S] ...
+    python3 -m ledgerboard.ledger new  --unnumbered [--nonce HEX] --title T ...   (as new --id, but no --take)
+    python3 -m ledgerboard.ledger number --give FILE TD-n [NONCE] [--give FILE TD-n [NONCE]]... [--also FILE...]
     python3 -m ledgerboard.ledger check-build TD-n --gate "event (x)" --wrong broken|impossible|waited|unwritten
                                        --by HOST --id TD-m [--evidence E] [--take NONCE] [--owner O]
         every command: [--ledger PATH] [--resolved FILE] [--today D] [--json]; every write: [--plan];
@@ -98,6 +101,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import (
     ARCHIVED_WORDS,
+    ASK_NOTE,
     BOARD_ARCHIVE,
     BOARD_DIR,
     BOARD_README,
@@ -1018,8 +1022,9 @@ def _moved_set(led: Ledger, text: str, fields: Mapping[str, str], suffix: str | 
     now = {p.lower() for p in parse_gates(value, moved=True)["steps"]}
     gone = [p for p in parse_gates(entries(text)[0]["blocked_raw"], moved=True)["steps"] if p.lower() not in now]
     if gone:
-        raise Refused(f"set does not drop step ({gone[0]}): it comes off by answer, or by applied once its answer "
-                      "was acted on")
+        raise Refused(f"set does not drop step ({gone[0]}): it comes off by answer, with the person's words; by "
+                      "applied, once their answer was acted on; or, a plain step, by found, once a session has "
+                      "verified it done")
 
 
 # -- asking, stepping and answering (v4.0), each one write to one entry ------------------------------------
@@ -1108,9 +1113,11 @@ def waiting_on(led: Ledger, tid: str) -> dict:
 
 def plan_ask(led: Ledger, tid: str, question: str, *, person: str | None = None, scope: str | None = None,
              due: str | None = None, session: str | None = None, release: Sequence[str] = (),
-             base: Ledger | None = None, resolve: Resolve | None = None, today: str | None = None) -> Plan:
+             base: Ledger | None = None, resolve: Resolve | None = None, today: str | None = None,
+             mark: str | None = None) -> Plan:
     """A question written on open entry ``tid`` (``ask_entry()``), ``question`` the question file's text, its covered
-    parts' gates with it (``covered_writes()``). ``release`` names the covered parts it lets go."""
+    parts' gates with it (``covered_writes()``). ``release`` names the covered parts it lets go, and ``mark`` is the
+    nonce of the Log note that ends the write (v4.2)."""
     path, text = _open_entry(led, tid)
     day = _today(today)
     ledger_text = led.texts()[0]
@@ -1122,7 +1129,7 @@ def plan_ask(led: Ledger, tid: str, question: str, *, person: str | None = None,
         gone = {_num(x) for x in release}
         sections["covers"] = ", ".join(x for x in covered if _num(x) not in gone)
     out = ask_entry(text, ledger_text, _person(led, person), sections, today=day, scope=scope, due=due, by=session,
-                    parent=_open_parent(led, text))
+                    parent=_open_parent(led, text), mark=mark)
     _none_covered_anew(led, text, out, asked=True)
     return _covering_write(led, "ask", path, text, out, parts, by=session, release=release, base=base,
                            resolve=resolve, day=day)
@@ -1736,8 +1743,6 @@ def plan_migrate_body(led: Ledger, ids: Sequence[str] = (), *, takes: Sequence[t
     fields = tuple(declared(text)[0])
     moved = format_major(text) >= MOVED_MAJOR
     if moved and board is not None:
-        if not led.v2:
-            raise Unusable("--board: a repo moves from a ledger directory; run split first")
         there, readme = os.path.join(board, BOARD_README), _join(led.path, LEDGER_README)
         if not os.path.isfile(there):
             raise Unusable(f"{there}: no board README")
@@ -1778,8 +1783,6 @@ def plan_migrate_body(led: Ledger, ids: Sequence[str] = (), *, takes: Sequence[t
                        "parted onto: take them, and give each as --id TD-n [NONCE]")
     info = {"entries": len(paths), "migrated": list(changes), "refused": refused}
     if moved_from_commit is not None and moved_from(text) is None:
-        if not led.v2:
-            raise Unusable("--moved-from: a repo moves from a ledger directory; run split first")
         if moved:
             raise Unusable(f"--moved-from: the ledger declares {MOVED_MAJOR} and has no Moved from: line, which is "
                            "written while it declares less: take the declaration off, run this, and declare it again")
@@ -1800,8 +1803,6 @@ def plan_take_board(led: Ledger, board: str, *, takes: Sequence[tuple[str, str |
     files, all in one write. Refused, nothing written, where ids are wanting. ``Plan.info`` holds ``rows``,
     ``listed`` (left for the session) and ``unused`` (ids given and not used)."""
     _writable(led)
-    if not led.v2:
-        raise Unusable("take-board moves a board onto a ledger directory; run split first")
     text, _ = led.texts()
     day = _today(today)
     also = _also(also, led)
@@ -2087,6 +2088,16 @@ def _asked(led: Ledger, head: Ledger, tid: str, kind: str) -> tuple[str, str, st
     return text, got["who"], next((r["by"] for r in new if r["kind"] == "gate-applied"), None)
 
 
+def _stage_mark(old: str, text: str) -> str | None:
+    """The nonce of the head entry's last Log line, where that line is new, is ``asked by the stage record:
+    <nonce>``, and comes right after a new ``gate added`` or ``asked again`` line; None otherwise."""
+    lines, new = log_lines(text), _new_log(old, text)
+    if len(lines) < 2 or any(r not in new for r in lines[-2:]) or lines[-2]["kind"] not in ("gate-added", "asked-again"):
+        return None
+    got = re.fullmatch(rf"{re.escape(ASK_NOTE)}(\S+)", lines[-1]["text"])
+    return got[1] if got else None
+
+
 def _unscoped(tid: str, fields: Mapping[str, str]) -> None:
     if "scope" in fields:
         raise _Review("person-scope", f"{tid}'s question stands under a Scope:, which a delegate may answer — only a "
@@ -2114,7 +2125,7 @@ def _remake_ask(led: Ledger, head: Ledger, tid: str, day: str, also: dict, resol
         raise _Review("person-release", f"the question leaves out {', '.join(left)}, which {tid}'s question covers: "
                       "a release is a session's work, and takes ordinary review")
     return plan_ask(led, tid, question, person=person, due=fields.get("due"), session=session,
-                    resolve=resolve, today=day)
+                    resolve=resolve, today=day, mark=_stage_mark(before, text))
 
 
 def _remake_step(led: Ledger, head: Ledger, tid: str, day: str, also: dict, resolve: Resolve | None) -> Plan:
@@ -2750,6 +2761,8 @@ def _write_parser(cmd: str) -> argparse.ArgumentParser:
             ap.add_argument("--scope", help="the scope a delegate may answer it under")
             ap.add_argument("--due", help="the day the answer is wanted by")
             ap.add_argument("--session", help="the session asking, needed to take another gate's place")
+            ap.add_argument("--mark", metavar="NONCE", help="end the write with the Log note `asked by the stage "
+                            "record: <nonce>` (v4.2)")
         elif cmd == "step":
             what = ap.add_mutually_exclusive_group(required=True)
             what.add_argument("--step", help="the step, one sentence; work is left after it")
@@ -2887,7 +2900,7 @@ def _build(cmd: str, a: argparse.Namespace, resolve: Resolved) -> Plan:
     if cmd == "ask":
         return plan_ask(led, a.id, _read_src("--file", a.file), person=a.person, scope=a.scope, due=a.due,
                         release=a.release,
-                        session=a.session, base=base, resolve=resolve, today=a.today)
+                        session=a.session, base=base, resolve=resolve, today=a.today, mark=a.mark)
     if cmd == "step":
         context = _read_src("--context", a.context) if a.context is not None else None
         return plan_step(led, a.id, a.step or a.last_step, person=a.person, last=a.last_step is not None, look=a.look,
