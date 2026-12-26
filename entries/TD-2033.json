@@ -2,20 +2,20 @@
  "id": "TD-2033",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-2033",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-2033",
  "pr": 6874,
- "entered_at": "2026-12-26T04:41:21Z",
+ "entered_at": "2026-12-26T04:47:00Z",
  "counts": {
   "design:work-pushed": 15,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1,
   "first-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "ceb349da770f3b43d991dbde465f03fab50502bc",
+   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1674,6 +1674,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:41:21Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e57e8c69. Ship: three minor findings, none blocking, beside the first read's five, which I checked and agree are minor. Carry them into the builds or a later edit. 1. TD-2033 *Worth keeping*, *Stores or adds*, names the two files on the branch and leaves out what the design keeps elsewhere: on the home's `host` record the marks, the ten minutes' wait, the standing aside and a random id (\u00a74.4c *Two machines with one id*); `promote.each_home` in the repo's file (\u00a75); and the mark beside `last.json` for the wait after a move (TD-3971). It also leaves out steps added where another home is listed: a span asks origin at its start, a duty asks origin as it begins, the merge asks once more, and the cut-short sweep looks twice on a home alone too. None stores again what the other home could read. 2. \u00a74.4c *A live check that waited on a press* and TD-4141 match the lift line's `by <name>` to a listed home's `name`. The sweep writes `by` as the host's name with every character outside [A-Za-z0-9_.@/-] turned to a dash (agent_tick.py:3033), so a home whose name has such a character is never found and loses its seven days; the design should say the names are compared after that rewrite. 3. Synopsis, *What it assumes*: leaves out that the two machines' clocks agree to within minutes (\u00a74.4c *The lease ends by its time*). A claim's twelve hours, a home's silence at 12 and 24 hours and the seven days are all read off the other machine's clock, so a clock hours wrong ends a claim early or keeps a quiet home unreported. Checked and found sound: the three *Worth keeping* lines are there and the third can be looked up, since the branch's history is kept (\u00a74.9c reads it); every section \u00a74.4c cites by name exists; every code name the seven builds cite exists; the Start's six refusals agree between \u00a74.4c and \u00a74.5a; the synopsis is 40 lines, 120 wide, and says nothing the design does not; the primer, the glossary and the history carry the change.",
+   "by": "ao-shiftlead-second-read-td-2033",
+   "to": "fact-check",
+   "head": "e57e8c6925682c3d3fac0410b7155a79aed47e01",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-2033",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:42:18Z",
+    "ended": "2026-12-26T04:47:00Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2239065,
+      "cache_write": 136631,
+      "input": 40,
+      "output": 14816,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2269
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 50,
+      "output": 21353,
+      "cache_read": 2625370,
+      "cache_write": 127437,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.4186
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:47:00Z"
   }
  ],
  "intent": null,
