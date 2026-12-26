@@ -454,9 +454,14 @@ def sweep_of(branch: str | None) -> str | None:
 
 
 def unprechecked(pr: dict[str, Any]) -> bool:
-    """A PR whose checks read *none* with no `cadence/precheck` on its head: in a repo that sets `precheck`,
-    the home's precheck is what makes it green (§6 *Sync* step 4, TD-1039)."""
-    return pr.get("checks") == "none" and not pr.get("prechecked")
+    """A PR whose head carries no `cadence/precheck` and reads *none* or *green*: in a repo that sets `precheck`,
+    the home's precheck is what the merge gate still asks of it (§6 *Sync* step 4, TD-1039). *green* counts because
+    a workflow whose jobs are all skipped folds to it (TD-4164). A row with no `prechecked` (GitLab's) is one only
+    while it reads *none*."""
+    checks = pr.get("checks")
+    if checks == "green":
+        return pr.get("prechecked") is False
+    return checks == "none" and not pr.get("prechecked")
 
 
 def lifts_of(branch: str | None) -> bool:
