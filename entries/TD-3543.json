@@ -2,17 +2,18 @@
  "id": "TD-3543",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3543",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3543",
  "pr": 7092,
- "entered_at": "2026-12-26T20:23:58Z",
+ "entered_at": "2026-12-26T20:28:20Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "3900d31f118a50ec6d7fce019ebc35c2d851c640",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "3900d31f118a50ec6d7fce019ebc35c2d851c640",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T20:23:58Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 3900d31f; one finding, minor. Checked and found true: the user rule against the devcontainer CLI 0.89.0's own code (the definition's remoteUser last and winning, then the label's last, then .Config.User, then root; one object read as a list of one; a label of other JSON read as empty), today's _remote_user and Runner.cancel, SUPERVISE_GRACE, the switch-over's stop and start, the host record, and the synopsis's shape. (1) minor, synopsis and \u00a74.4a: since TD-3539 a build begins only when no container carries the node's label (containers.up), and a node with no definition is never cut. So the container a look finds cannot be one that was started: somebody made a new one by hand with the node's label (docker run, or devcontainer up by hand), ao host up being refused. The synopsis's 'a container you start meanwhile' and its seven minutes of 2026-12-22 describe a case that no longer builds at all, and What it assumes does not say the cut takes such a hand-made container in place of the one the build would have made from the node's definition. The person weighs the look on this; the 180-day count answers it either way. The first read's two minors stand as it wrote them.",
+   "by": "ao-shiftlead-second-read-td-3543",
+   "to": "fact-check",
+   "head": "3900d31f118a50ec6d7fce019ebc35c2d851c640",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3543",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T20:25:05Z",
+    "ended": "2026-12-26T20:28:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 731857,
+      "cache_write": 95919,
+      "input": 18,
+      "output": 8801,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0333
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T20:28:20Z"
   }
  ],
  "intent": null,
