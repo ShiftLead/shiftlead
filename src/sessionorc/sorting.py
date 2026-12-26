@@ -65,12 +65,15 @@ class Item:
     question: str = ""
     added: list[str] = field(default_factory=list)
     reread: bool = False
+    not_repo: str = ""  # the repo whose techlead sent these words back (§4.9f *What does not belong comes back*)
 
     def text(self) -> str:
         """The item as the prompt gives it, marks drawn and `@` written `＠`."""
         lines = [f"### item {self.id}"]
         if self.place == intake.PERSONAL:
             lines.append("The person put this in Personal: give no place, no question and no seen.")
+        if self.not_repo:
+            lines.append(f"{self.not_repo}'s techlead says this is not {self.not_repo}'s.")
         if self.reread:
             lines.append("This part was sorted before and is read again with what the person added.")
         if self.files:
