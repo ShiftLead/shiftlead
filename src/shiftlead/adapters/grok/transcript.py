@@ -21,8 +21,13 @@ updates) is skipped. A `tool_call_update` whose `status` is `failed` marks its c
 
 The other reads (TD-3614) come from the same lines: `_meta.totalTokens` (the context's size),
 `turn_completed`'s `usage` (the turn's tokens by kind and `costUsdTicks`, 10¹⁰ a dollar), and `summary.json`'s
-`info.cwd`, `current_model_id` and `session_kind` (a subagent's is `subagent…`; its usage is in its parent's
-turn, so its log is read by neither `spend` nor `conversations`).
+`info.cwd`, `current_model_id` and `session_kind` (a subagent's is `subagent…`: its log is listed by
+`conversations` never, and `spend` reads it only through its parent's, below).
+
+A subagent that ends before the turn that spawned it has its usage in that turn's `turn_completed`; one that
+ends after it is in no `turn_completed`, so `turns` reads its own log at the parent's `subagent_finished`. A
+forked session's log begins with its source's updates, each keeping the source's id at the head of its
+`_meta.eventId`, and `turns` counts none of them (both captured on 1.0.116, TD-3649).
 """
 
 from __future__ import annotations
@@ -420,27 +425,74 @@ def _peak(records: list[tuple[int, dict]]) -> int:
     return peak
 
 
+def _copied(rec: dict) -> bool:
+    """A record a fork copied from its source: its `eventId` (`<session id>-<n>`) names another session than the
+    one the record is filed under. A record saying neither is the session's own."""
+    params = rec.get("params")
+    meta = params.get("_meta") if isinstance(params, dict) else None
+    event = meta.get("eventId") if isinstance(meta, dict) else None
+    session = params.get("sessionId") if isinstance(params, dict) else None
+    return isinstance(event, str) and isinstance(session, str) and not event.startswith(f"{session}-")
+
+
+def _outlived(records: list[tuple[int, dict]], child: str) -> bool:
+    """Whether the `subagent_finished` of `child` that follows `records` is the first since its
+    `subagent_spawned` and a `turn_completed` lies between: the spawning turn ended first, so no turn holds the
+    child's usage. A later finish of one child (a message woke it; not captured) is not read again."""
+    ended = False
+    for _offset, rec in reversed(records):
+        up = _update(rec)
+        kind = up.get("sessionUpdate")
+        if kind == "turn_completed":
+            ended = True
+        elif up.get("child_session_id") == child:
+            if kind == "subagent_spawned":
+                return ended
+            if kind == "subagent_finished":
+                return False
+    return False
+
+
 def turns(path: Path, cursor: int, conversation: str, cwd: str) -> tuple[list[dict], int]:
     """The turns past byte `cursor` (`spend`, design §4.3 *Spend per turn*): one per model of each
     `turn_completed` that carries a `usage`, `input` the input less the cached and cache-creation tokens it
-    counts, `output` the output (the reasoning tokens are in it), `cost` the tool's own `costUsdTicks`, its id
+    counts, `output` the output (the reasoning tokens are in it), `cost` the tool's own `costUsdTicks` (None on a
+    turn that ended with a subagent still running: the ledger weighs its tokens), its id
     the turn's prompt id (with the model where a turn ran several). A turn sums a prompt's calls, so it carries
-    `context`, the largest one call had (`_peak`), read from before the cursor too. Raises OSError."""
+    `context`, the largest one call had (`_peak`), read from before the cursor too. A subagent that outlived the
+    turn that spawned it (`_outlived`) adds its own log's turns where it finishes, marked `subagent`, under this
+    log's `source`, the finish's offset and time, and this conversation. A fork's copied records add none.
+    Raises OSError."""
     data, start, after = _whole(path, cursor)
     out: list[dict] = []
     records = _records(data, start)
-    earlier: list[tuple[int, dict]] | None = None  # what an earlier read passed, read once a turn needs it
+    earlier: list[tuple[int, dict]] | None = None  # what an earlier read passed, read once something needs it
+
+    def passed() -> list[tuple[int, dict]]:
+        nonlocal earlier
+        if earlier is None:
+            with path.open("rb") as f:
+                earlier = _records(f.read(start), 0)
+        return earlier
+
     for i, (offset, rec) in enumerate(records):
         up = _update(rec)
         usage = up.get("usage")
+        if _copied(rec):
+            continue
+        if up.get("sessionUpdate") == "subagent_finished":
+            child = str(up.get("child_session_id") or "")
+            if _outlived((passed() if start else []) + records[:i], child):
+                # the parent's log is `<sessions>/<cwd>/<id>/`; a child in a worktree is under another cwd
+                log = find(path.parent.parent.parent, child)
+                for turn in turns(log, 0, conversation, cwd)[0] if log else []:
+                    out.append(turn | {"at": _at(rec), "source": str(path), "offset": offset, "subagent": True})
+            continue
         if up.get("sessionUpdate") != "turn_completed" or not isinstance(usage, dict):
             continue
         since = records[:i]
         if start and not any(_update(r).get("sessionUpdate") == "turn_completed" for _o, r in since):
-            if earlier is None:
-                with path.open("rb") as f:
-                    earlier = _records(f.read(start), 0)
-            since = earlier + since
+            since = passed() + since
         peak = _peak(since)
         by_model = usage.get("modelUsage")
         by_model = by_model if isinstance(by_model, dict) and by_model else {model(path) or "": usage}

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import shutil
 import socket
 import stat
 from pathlib import Path
@@ -23,6 +24,13 @@ from shiftlead.adapters import claude_code, gemini, grok
 from shiftlead.ui import settings_page
 
 CLEAN = {"branch": "w", "dirty": 0, "unpushed": 0, "upstream": "origin/w"}
+
+
+def _holds(path: str) -> list[str]:
+    """What a run's scratch holds, but for the empty `copies/` a scratch on a disk is given (§4.6, TD-3857)."""
+    copies = Path(path) / scratch.COPIES_DIR
+    assert not copies.is_dir() or not list(copies.iterdir())
+    return sorted(p.name for p in Path(path).iterdir() if p.name != scratch.COPIES_DIR)
 
 
 def _owner(path: str) -> dict:
@@ -165,15 +173,13 @@ async def test_a_restart_keeps_the_run_s_scratch_and_makes_it_again_where_it_is_
         assert new is not old and new.scratch == kept and (Path(kept) / "work.txt").exists()
         assert _owner(kept) == {"id": sid, "home": str(paths.home())}
         # the sweep took it (a Resume past `scratch_keep_hours`): the restart makes it again, empty
-        for f in Path(kept).iterdir():
-            f.unlink()
-        Path(kept).rmdir()
+        shutil.rmtree(Path(kept))
         assert await wait_for(lambda: _painted(agent, sid), timeout=5)
         new.git = dict(CLEAN)
         await agent.rpc_hook(sid, state="idle")
         await person.call("restart", id=sid)
         again = agent.sessions[sid]
-        assert again.scratch == kept and sorted(p.name for p in Path(kept).iterdir()) == ["owner.json"]
+        assert again.scratch == kept and _holds(kept) == ["owner.json"]
         await person.call("kill", id=sid)
 
 
@@ -190,12 +196,10 @@ async def test_a_resume_keeps_the_conversation_s_scratch_and_makes_it_again_wher
         await c.call("hook", session=new["id"], adapter_id="cc-123")
         await c.call("kill", id=new["id"])
         # the sweep took it: the Resume makes it again, `0700`, with `owner.json`, empty
-        for f in Path(kept).iterdir():
-            f.unlink()
-        Path(kept).rmdir()
+        shutil.rmtree(Path(kept))
         again = await c.call("create", name="conv", dir=str(tmp_path), adapter="hookstub", resume="cc-123")
         assert agent.sessions[again["id"]].scratch == kept
-        assert sorted(p.name for p in Path(kept).iterdir()) == ["owner.json"]
+        assert _holds(kept) == ["owner.json"]
         assert stat.S_IMODE(Path(kept).stat().st_mode) == 0o700
         # a fresh start of the same name, no Resume, gets a new one
         await c.call("kill", id=again["id"])
@@ -290,9 +294,7 @@ async def test_the_hourly_sweep_brings_back_a_live_record_s_scratch(agent, tmp_p
     await park_ticks(agent)
     view = await agent.rpc_create(name="x", dir=str(tmp_path), adapter="shell")
     d = Path(agent.sessions[view["id"]].scratch)
-    for f in d.iterdir():
-        f.unlink()
-    d.rmdir()
+    shutil.rmtree(d)
     agent._pruned_at = datetime.min.replace(tzinfo=UTC)
     await agent.tick()
     await agent._prune_task
@@ -318,9 +320,7 @@ async def test_the_hourly_sweep_leaves_another_host_s_record_s_scratch_alone(age
     view = await agent.rpc_create(name="x", dir=str(tmp_path), adapter="shell")
     rec = agent.sessions[view["id"]]
     d = Path(rec.scratch)
-    for f in d.iterdir():
-        f.unlink()
-    d.rmdir()
+    shutil.rmtree(d)
     rec.host = "elsewhere"
     try:
         agent._pruned_at = datetime.min.replace(tzinfo=UTC)

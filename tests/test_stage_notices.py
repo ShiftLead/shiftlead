@@ -122,6 +122,18 @@ def test_an_audits_notice_goes_at_its_next_good_run(store):  # noqa: F811
     assert read(store) == []
 
 
+@pytest.mark.parametrize("outcome", ["findings-filed", "nothing-found", "other"])
+def test_a_reason_left_on_an_ended_record_draws_only_where_the_run_stopped(store, outcome):  # noqa: F811
+    run = {"started_at": "2026-11-25T10:00:00Z", "base": "b" * 40}
+    person = stage_audit.person_fields(run, "the tree would not build", "2026-11-25T10:30:00Z")
+    left = {**stage_audit.finished(run, outcome, "said", NOW), **person}  # as a build before TD-3599's left it
+    stopped = 1 if outcome == "other" else 0
+    store.put_audit("t", "docs", left)
+    assert len(read(store)) == stopped
+    store.put_audit("t", "docs", stage_audit.started("h", "c" * 40, NOW, prior=store.audit("t", "docs")))
+    assert len(read(store)) == stopped, "and while the next run runs"
+
+
 def test_the_job_pass_writes_nothing_outside_the_record(store):  # noqa: F811
     """A job that goes to the person writes no file in any repo: `JobReach` has no writer of one."""
     put(store, holder="s-1", offers=2)

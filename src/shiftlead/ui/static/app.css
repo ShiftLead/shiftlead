@@ -373,6 +373,9 @@ kbd { font-family: "JetBrains Mono", monospace; font-size: var(--t-small); paddi
 /* §4.5a **subject** (§4.10 *A subject on every entry*, TD-566): the row's first text line, bold, one line
    clipped with an ellipsis — the whole on hover — and the first paragraph under it */
 .inboxpage .mailrow .subj { font-size: var(--t-body); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* a question's first paragraph where it stands in place of the subject: passed up (§4.5a *Inbox row: passed up*),
+   or its own subject (§4.5a **subject**) */
+.inboxpage .mailrow .body.headline, .sent .mail .body.headline { font-weight: 600; }
 /* the director's digest (§4.5a *Inbox row: the director's digest*, TD-1936): each act it lists, one line */
 .mailrow .digest-acts { margin: 4px 0 2px 1.25em; padding: 0; }
 .inboxpage:not(.msgpage) .mailrow[data-page] > .subj { cursor: pointer; }
@@ -543,6 +546,8 @@ details.fold[open] > summary { margin-bottom: 3px; }
 .sc-slot > .caption { height: calc(var(--lh) * 1em); } .sc-slot > .caption.ready { color: var(--fg); }
 /* the adapter line takes an empty caption's room, so the slot above it keeps its two lines (§4.5a, TD-3443) */
 .sc-slot:has(> .no-adapter) > .caption:empty { display: none; }
+/* with a caption to keep as well, the status gives the line its second one, never half of it (TD-3613) */
+.sc-slot:has(> .no-adapter):has(> .caption:not(:empty)) > .status { height: 1.55em; -webkit-line-clamp: 1; }
 /* the foot (TD-095, second pass): the next act outlined at normal strength, the rest plain links at
    normal strength — never the dimmed grey a disabled control wears — and Allow the one filled button */
 .sc-foot .btn.next { background-color: transparent; color: var(--fg); border-color: var(--muted); }
@@ -999,6 +1004,8 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .bseg.k-live-check, .legend .k-live-check { background: var(--k-live); } .bseg.k-evaluation, .legend .k-evaluation { background: var(--k-eval); }
 /* *no lane* (TD-1573, built by TD-1687): an entry no lane takes, in the warning amber, dashed */
 .bseg.k-no-lane, .legend .k-no-lane { background: var(--warn-bg); border: 1px dashed var(--warn-line); color: var(--warn-fg); box-sizing: border-box; }
+/* *under way* (TD-3530): work already begun, so the ground with a line, its number in the pickable blue */
+.bseg.k-under-way, .legend .k-under-way { background: var(--bg); box-shadow: inset 0 0 0 1px var(--k-pickable); color: var(--k-pickable); }
 .bseg.k-blocked, .legend .k-blocked { background: repeating-linear-gradient(135deg, var(--k-blocked) 0 6px, var(--k-blocked-2) 6px 12px); }
 .rrow .flag { color: var(--needs-word); }  /* an *other* row's flag on the Repo page (TD-418) */
 .blk.opened { background: var(--blk-opened); } .blk.closed { background: var(--blk-closed); }
@@ -1183,6 +1190,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .bseg.phase { border-radius: 2px; }
 /* the Repo page (design §4.5 screen 11, TD-176 slice 5) */
 .repopage #repohead > .rhead { margin-bottom: 14px; align-items: baseline; }
+/* TD-3676: read whole at every width, over the narrow widths' one-line `.meta` */
+.repopage .sizeline.meta { white-space: normal; overflow-wrap: anywhere; } .repopage .sizeline[hidden] { display: none; }
+.repopage .sizeline .szlast { white-space: nowrap; }
+/* the repo's description and its ✎ (§4.5a *Repo page*, TD-3634) */
+.repopage #repoabout { margin-bottom: 14px; }
+@media (pointer: coarse) { .repopage #repoabout .btn { min-width: 40px; min-height: 40px; } }
 .repopage .seams { margin: -8px 0 12px; display: grid; gap: 2px; }  /* missing seams (§4.5a, TD-591) */
 .repopage .rsec { margin-top: 22px; }
 .repopage .rsh { align-items: center; margin-bottom: 8px; }
@@ -1306,6 +1319,12 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .toolspage .toolstate.state-not_signed_in::before, .toolspage .toolstate.state-sign_in_again::before,
 .toolspage .toolstate.state-name_account::before { color: var(--needs); }  /* amber: it needs the person */
 .toolspage .toolwarn { color: var(--warn-fg); }
+/* what a tool lacks for unattended work (§4.2b *The page*, TD-3613): one line under the heading, muted once allowed,
+   the amber dot while it is not */
+.toolspage .toolok { padding: 0 2px; overflow-wrap: anywhere; }
+.toolspage .toolok.wanted .tooloktext { color: var(--fg); }
+.toolspage .toolokdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--needs); margin-right: 8px; }
+.toolspage .toolokpress { vertical-align: baseline; }
 /* ✎ and ⋯: borderless glyphs, muted at rest and --fg on the row's hover or focus */
 .setarea .toolspage :is(.toolpen, .tooldots).btn { color: var(--muted); background: transparent; border-color: transparent; padding: 0 4px; }
 .toolspage .toolpen { margin-left: 2px; }
@@ -2745,3 +2764,35 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qcard .qsent .qanswers > :not(.qistart), .qcard .qsent .sugg:not(.qanswers) { display: none; }
 .qhold .qhn { display: inline-block; font-variant-numeric: tabular-nums; text-align: right; }
 .qhold .qhsr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* *Entries to review* (§4.9f, TD-3639): its cards are the ticket card's, drawn from plain records */
+.qreview { margin-top: 18px; }
+.qreview h3 { margin: 0; font-size: var(--t-body); }
+.qrvhead { align-items: center; margin: 12px 0 8px; }
+.qrvcards { display: flex; flex-direction: column; gap: 8px; }
+.qrvgroup[hidden] { display: none; }
+.qcard.tkt.qplain { border: 1px solid var(--tk); border-radius: 12px; background: var(--card); }
+.qcard.tkt.qplain > .qbody { padding: 10px 14px 12px; }
+.qplain .mailrow { display: block; margin: 0; padding: 0; border: 0; background: none; min-width: 0; }
+.qptitle { font-weight: 600; overflow-wrap: anywhere; }
+.qpmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: var(--t-small); color: var(--muted); margin-top: 3px; }
+.qppri { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-small); color: var(--muted); min-width: 0; }
+.qppri select.input { width: auto; min-width: 0; }
+.qpnote { margin: 6px 0 0; font-size: var(--t-small); font-weight: 600; overflow-wrap: anywhere; }
+.qpnote.bad { color: var(--stalled-fg); }
+.qpwords { margin: 8px 0 0; padding-left: 12px; border-left: 2px solid var(--line); color: var(--muted); font-size: var(--t-small); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 84ch; }
+.qpq { margin: 10px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.qplain .qanswers { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.rvbox { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; max-width: 720px; }
+.rvbox[hidden], .rvwho[hidden] { display: none; }
+.rvbox textarea.input { width: 100%; }
+.qcard .qholding .rvbox, .qcard .qsent .rvbox, .qcard .qsent .qanswers { display: none; }
+.qrvdone, .qrvline { padding: 6px 14px; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
+.qrvdone { border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.qrvdone b, .qrvline b { color: var(--fg); font-weight: 500; }
+.qrvearlier { margin-top: 12px; }
+.qrvearlier > summary { cursor: pointer; padding: 4px 0; }
+@media (hover: none), (pointer: coarse) {
+  .qreview .btn, .qreview select.input, .qrvearlier > summary { min-height: 44px; }
+  .qpq a { display: inline-block; min-width: 40px; padding: 10px 0; }
+}

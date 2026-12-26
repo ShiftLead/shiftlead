@@ -45,6 +45,7 @@ from sessionorc import brief as brief_mod
 from sessionorc import cadence, entryid, paths, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
+from sessionorc import settings as settings_mod
 from sessionorc import settle as settle_mod
 from sessionorc.models import GRANTS, normalize_context, normalize_review, owner_word
 
@@ -255,6 +256,10 @@ LAYOUT_SLOTS = (
 )
 GUIDE_SLOT = "{cadence_guide}"
 PR_PLACEHOLDER = "{pr}"
+# The three questions every design answers (design §4.9c *A design says what would make it not worth keeping*), one file
+# of the package, taken by a template's slot. No underscore: `brief.fill` reads `none` for a record made before it
+WORTH_PLACEHOLDER = "{worthkeeping}"
+WORTH_FILE = "worth_keeping.md"
 PR_IN_BRIEF = "<n>"
 DESIGN_DIR = "docs/design/"
 PIN_HEADER = "[agent-cadence]"  # a pinned repo's `docs/cadence.toml` table (dev-cadence TD-129)
@@ -875,6 +880,10 @@ class Role:
             handed = entry_text(*(HANDED_ENTRY[slot] for slot in ENTRY_SLOTS))
             text = text.replace(ENTRY_PLACEHOLDER, handed)
             slots[ENTRY_PLACEHOLDER] = {"text": handed}
+        if WORTH_PLACEHOLDER in text:
+            src = resources.files("shiftlead").joinpath("briefs", WORTH_FILE)
+            text = text.replace(WORTH_PLACEHOLDER, src.read_text(encoding="utf-8").strip())
+            slots[WORTH_PLACEHOLDER] = {"file": str(src)}
         if not context and CONTEXT_PLACEHOLDER in text:  # read for no role whose template has no place for it
             context = self.primer_path(read)
         fills = (
@@ -983,6 +992,9 @@ class RepoConfig:
     # §5 `promote:` (§6 *Promote*, TD-120): `{run, check}`, accepted and checked now so writing the
     # designed block does not break `ao new` in that repo; `sessionorc.promote` runs it at the home (TD-132)
     promote: dict[str, str] | None = None
+    # §5 `about:` (§4.9f *The accounts*, TD-3634): what this repo is, in a line, cut at 300. None: unset. The home
+    # reads it at origin's default branch with the repo's facts (`sessionorc.accounts.repo_about`)
+    about: str | None = None
     # §5 *The seams*: keys accepted and read by nothing, which `ao org check` names — `gate:` (TD-1011)
     gone: list[str] = field(default_factory=list)
     # §5 *The seams* `worktree_setup:` (TD-589): the command run in each new worktree; `sessionorc.gitinfo`
@@ -1104,6 +1116,10 @@ def _apply(cfg: RepoConfig, key: str, value: Any, path: Path) -> None:
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{where} must be a non-empty string")
         cfg.ledger, cfg.ledger_set = value.strip().rstrip("/") or value.strip(), True
+    elif key == "about":
+        if not isinstance(value, str):
+            raise ValueError(f"{where} must be a line of text, what this repo is (design §5)")
+        cfg.about = settings_mod.clip_about(value) or None
     elif key == "unattended":
         if value is None:
             cfg.unattended = None

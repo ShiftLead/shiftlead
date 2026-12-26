@@ -1,7 +1,7 @@
 """One built-in seat's pass over its jobs (design §4.9d *How each one runs*, TD-2053).
 
 `reading_on` makes a job's `JobReading` from what the pass read once (`JobFacts`): whether its object still asks, the
-state of a board answer's own pull request, its team, its holder, and whether the seat already
+state of a board answer's or a `carry` job's own pull request, its team, its holder, and whether the seat already
 runs a job session. `seat_pass` takes one act on each of the seat's jobs, by `stage_job.choose`, and writes it
 by `stage_job_make.make`: the records already open first, then the objects with none, in `stage_job.order`'s order.
 **Each seat runs one job session at a time in a repo**, so once an offer this pass started one, no other job of the
@@ -65,9 +65,16 @@ class JobFacts:
         return min(self.started) if self.started else None
 
 
-def live_keys(orders: Iterable[Mapping[str, Any]], rows: Iterable[Mapping[str, Any]]) -> frozenset[str]:
+def live_keys(
+    orders: Iterable[Mapping[str, Any]],
+    rows: Iterable[Mapping[str, Any]],
+    jobs: Mapping[str, Mapping[str, Any]] | None = None,
+) -> frozenset[str]:
     """`JobFacts.live` from a repo reading's work orders (`teamrun.work_orders`, the board's open decided lines) and its
-    pull request rows. A pull request is live while it is open, whoever holds it: its job's own session claims it."""
+    pull request rows. A pull request is live while it is open, whoever holds it: its job's own session claims it. An
+    open `carry` job of `jobs` is live until its own pull request reads merged, whatever its object reads, which is
+    closed from the start."""
+    rows = tuple(rows)
     out = set()
     for o in orders:
         oid = str(o.get("id") or "")
@@ -77,6 +84,14 @@ def live_keys(orders: Iterable[Mapping[str, Any]], rows: Iterable[Mapping[str, A
         num = r.get("number")
         if r.get("state") == "open" and isinstance(num, int) and not isinstance(num, bool):
             out.add(f"pr-{num}")
+    merged = {r.get("number") for r in rows if r.get("state") == "merged"}
+    for key, record in (jobs or {}).items():
+        if record.get("kind") != stage_job.CARRY or record.get("closed_at"):
+            continue
+        if record.get("pr") in merged:
+            out.discard(key)
+        else:
+            out.add(key)
     return frozenset(out)
 
 
@@ -123,7 +138,8 @@ def reading_on(record: Mapping[str, Any] | None, key: str, f: JobFacts, *, seat_
         return JobReading(**common)
     team = str(record.get("team") or "")
     own_pr = None
-    if key in f.live and record.get("seat") == "board-answers" and isinstance(record.get("pr"), int):
+    own = record.get("seat") == "board-answers" or record.get("kind") == stage_job.CARRY
+    if key in f.live and own and isinstance(record.get("pr"), int):
         row = next((r for r in f.rows if r.get("number") == record["pr"]), None)
         own_pr = row.get("state") if row else None
         if own_pr not in ("open", "merged", "closed"):

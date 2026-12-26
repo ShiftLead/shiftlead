@@ -27,7 +27,7 @@ from typing import Any
 from sessionorc import workorders
 from shiftlead import flow3, repoconfig, teams
 from shiftlead import org as orgmod
-from shiftlead.stage_job import FIX, PR_KINDS, SEATS, key_of
+from shiftlead.stage_job import CARRY, FIX, PR_KINDS, SEATS, key_of
 from shiftlead.stage_start import READ_BY_REVIEW, ROLE_OF, RUN_THE_REVIEW, StageLaunch, Work
 from shiftlead.stage_start import launch as stage_launch
 
@@ -59,12 +59,32 @@ def job_stage(doc: Mapping[str, Any]) -> str | None:
     return None
 
 
-def brief_of(seat: str, kind: str | None = None) -> str:
+def carry_rows(record: Mapping[str, Any]) -> str:
+    """A `carry` job's closed pull requests, a line each: number, head and the files it filed."""
+    return "\n".join(
+        f"- #{x.get('pr')}, head `{x.get('head')}`: " + ", ".join(f"`{f}`" for f in x.get("files") or [])
+        for x in record.get("carries") or []
+    )
+
+
+def _carry_words(path: Path, record: Mapping[str, Any]) -> str:
+    text = path.read_text(encoding="utf-8").strip()
+    return (
+        text.replace("{entry}", str(record.get("entry") or "the entry"))
+        .replace("{rows}", carry_rows(record))
+        .replace("{branch}", f"carry-pr-{record.get('object')}")
+    )
+
+
+def brief_of(seat: str, kind: str | None = None, record: Mapping[str, Any] | None = None) -> str:
     """The seat's brief, the package's own. A pull request's is its order's words by `kind`, the record's (TD-2165):
     the seat's opening and close around its kind's section (`briefs/job/pr/<kind>.md`); a record that keeps no kind
-    (one written before kinds were kept) is a red or a filing one's, and is told both."""
+    (one written before kinds were kept) is a red or a filing one's, and is told both. A `carry` job's is whole, filled
+    from `record`: the seat's close, *the pull request you were given and no other*, is none of its."""
     if seat not in SEATS:
         raise ValueError(f"a job's seat is one of {SEATS}, not {seat!r}")
+    if kind == CARRY:
+        return _carry_words(JOB_BRIEFS / "pr" / f"{CARRY}.md", record or {})
     text = (JOB_BRIEFS / f"{seat}.md").read_text(encoding="utf-8").strip()
     if KIND_MARK not in text:
         return text
@@ -80,7 +100,19 @@ def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str |
     seat, lane = str(record["seat"]), lane_of(record)
     lines = [f"You hold the job **{lane}** of the built-in seat **{SEAT_WORDS[seat]}**, for team {team}."]
     branch, pr = record.get("branch"), record.get("pr")
-    if seat == "unheld-pull-requests":
+    carry = record.get("kind") == CARRY
+    if carry:
+        lines.append(
+            f"It carries what the closed pull requests of {record.get('entry')} had filed; your brief lists them."
+        )
+        if branch or pr:
+            where = " and ".join(
+                x for x in (f"branch `{branch}`" if branch else "", f"pull request #{pr}" if pr else "") if x
+            )
+            lines.append(f"Its record already carries {where}: read what is there and work on that branch.")
+        else:
+            lines.append("It has no branch yet: branch off the default branch and open its one pull request.")
+    elif seat == "unheld-pull-requests":
         kind = record.get("kind")
         lines.append(
             f"Its pull request is #{int(record['object'])}"
@@ -107,11 +139,12 @@ def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str |
     lines.append(
         f'A question goes to your team\'s tech lead: `ao msg --kind ask --team {team} "…"`. Nobody controls you.'
     )
-    closes = (
-        "the pull request closes the decided line"
-        if seat == "board-answers"
-        else f"the pull request is #{int(record['object'])}, the one you were given"
-    )
+    if seat == "board-answers":
+        closes = "the pull request closes the decided line"
+    elif carry:
+        closes = "every file it changes is one of the ledger or the board"
+    else:
+        closes = f"the pull request is #{int(record['object'])}, the one you were given"
     lines.append(
         '\nEnd the job with one command, run in your worktree: **`ao stage end <outcome> [--reason "…"]`**. Until you '
         "run it you are working, and a red check or a failing test is no outcome. The home checks each outcome's fact "
@@ -122,7 +155,13 @@ def told(record: Mapping[str, Any], *, team: str, adds_review: bool, came: str |
         f"- `work-pushed`: the branch is pushed and its pull request is open, its precheck green, and {closes}; no "
         "entry is archived, a job having none. The team's flow then reviews it and the home merges it."
     )
-    if seat == "unheld-pull-requests" and record.get("kind") != "handed":  # another person's: never closed (TD-3162)
+    if carry:
+        lines.append(
+            "- `closed-unmerged`: a reason is given, nothing the closed pull requests filed still holds, or the "
+            "default branch has it all: every one named in your brief is closed and not merged, and so is your own "
+            "where you opened one."
+        )
+    elif seat == "unheld-pull-requests" and record.get("kind") != "handed":  # another person's: never closed (TD-3162)
         lines.append(
             "- `closed-unmerged`: a reason is given, and the pull request is closed and not merged: where the cure is "
             "to close it (its work done elsewhere, its filing already landed, or what its order's words say to close "
@@ -165,7 +204,7 @@ def launch(
     try:
         under = repoconfig.UnderFlow(
             told(record, team=team.name, adds_review=stage in flow3.independent_review(doc), came=came),
-            brief=brief_of(seat, record.get("kind") if seat == "unheld-pull-requests" else None),
+            brief=brief_of(seat, record.get("kind") if seat == "unheld-pull-requests" else None, record),
         )
         prompt, made = role.compose(
             [lane],
@@ -200,7 +239,10 @@ def launch(
 
 def review_words(record: Mapping[str, Any]) -> str | None:
     """What a review stage's session on the job is told after its stage's brief, in place of an entry's *Done when*:
-    for an audit's fix job, `briefs/job/review/fix.md`; else None."""
+    for an audit's fix job, `briefs/job/review/fix.md`; for a `carry` job, `briefs/job/review/carry.md` with its rows;
+    else None."""
+    if record.get("kind") == CARRY:
+        return _carry_words(REVIEW_BRIEFS / f"{CARRY}.md", record)
     if record.get("kind") != FIX:
         return None
     return (REVIEW_BRIEFS / f"{FIX}.md").read_text(encoding="utf-8").strip()

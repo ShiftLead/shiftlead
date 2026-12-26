@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import logging
 import os
 import re
 import shutil
@@ -41,7 +42,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import entryid, gitinfo, ledgerboard, paths, promote, workorders
+from sessionorc import cadence, entryid, gitinfo, ledgerboard, paths, promote, reports, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc.ledgerboard import board as lb_board
 from sessionorc.ledgerboard import ledger as lb_ledger
@@ -404,6 +405,8 @@ def default_branch(root: Path) -> str:
     return ref.split("/", 1)[1] if "/" in ref else "main"
 
 
+log = logging.getLogger(__name__)
+
 BUSY = ("index.lock", "MERGE_HEAD", "rebase-merge", "rebase-apply", "CHERRY_PICK_HEAD")
 
 
@@ -700,6 +703,43 @@ def _gh(t: Path, clock: _Clock, step: str, *args: str) -> subprocess.CompletedPr
         raise unreachable(f"gh could not be run: {e}") from None
 
 
+STATUS_TIMEOUT = 5.0  # the home's own status gets no more of the press's clock than this (§4.4)
+OWN_STATUS = "written by shiftlead, no tests run"  # never begins *passed*, so `precheck.py` never reuses it
+
+
+def _own_status(root: Path, t: Path, base: str, sha: str, clock: _Clock) -> None:
+    """Record `cadence/precheck` = success on the home's own commit `sha`, so a forge that requires the status takes
+    the merge (§4.4 *The home's own change says so in the status*): only where the repo sets `precheck` at `base`,
+    the head the tree was reset to. Whatever goes wrong is logged and stops nothing."""
+    command, unread = cadence.precheck_command(root, base)
+    if command is None:
+        if unread:
+            log.warning("no %s status on %s: %s", reports.PRECHECK_CONTEXT, sha[:7], unread)
+        return
+    step = f"gh api statuses/{sha[:7]}"
+    try:
+        cp = _gh(
+            t,
+            _Clock(min(STATUS_TIMEOUT, clock.left(step))),
+            step,
+            "api",
+            "-X",
+            "POST",
+            f"repos/{{owner}}/{{repo}}/statuses/{sha}",
+            "-f",
+            "state=success",
+            "-f",
+            f"context={reports.PRECHECK_CONTEXT}",
+            "-f",
+            f"description={OWN_STATUS}",
+        )
+    except Refused as e:  # out of its seconds, or no `gh`: the merge is asked for all the same
+        log.warning("no %s status on %s: %s", reports.PRECHECK_CONTEXT, sha[:7], e)
+        return
+    if cp.returncode != 0:
+        log.warning("no %s status on %s: %s", reports.PRECHECK_CONTEXT, sha[:7], _why(cp, step))
+
+
 def _land(
     root: Path,
     t: Path,
@@ -748,6 +788,7 @@ def _land(
             reason = _push_refusal(cp)
             raise unreachable(_why(cp, "git push")) if reason is None else refused_push(reason)
         pushed = True
+        _own_status(root, t, base, sha, clock)
         cp = _gh(
             t,
             clock,
@@ -956,6 +997,7 @@ def _write_back(
         lb_board.plan_edit, str(stub), action, it.id,
         to=due if action in ("snooze", "due") else None, answer=answer or None, text=reply or None,
         by=by or None, tool=TOOL, ledger=lifts, board_only=only, why=why or None,
+        own_words=action == "decide",  # the person's press: taken whether the item offers it or not (§4.4 *Decide*)
     )  # fmt: skip
     msg = message(text, action, due, id=it.id or "", answer=answer, session=it.session or "")
     found = {"id": it.id, "key": item_ref(it), "text": text, "due": due}
@@ -1381,7 +1423,7 @@ def add_gate_decided(
                 raise Refused(MOVED)
             q = _plan(
                 lb_board.plan_edit, str(stub), "decide", it.id, answer=said, by=answerer(root, b) or None,
-                today=today, tool=TOOL, ledger=_lift_ledger(t, it),
+                today=today, tool=TOOL, ledger=_lift_ledger(t, it), own_words=True,  # the person's press
             )  # fmt: skip
             _apply(q)
             under = [(t / x).resolve() for x in board_files(rel)]
@@ -1910,23 +1952,10 @@ def _ask_in_tree(
         _reset(t, want)
         raise QuestionRefused(f"{tid} already waits on {standing}: it is asked once at a time")
     day = datetime.now(UTC).date().isoformat()
-    blocked = f"{raw}, {gate}" if raw.strip() else gate
-    plan = _plan(
-        lb_ledger.plan_edit,
-        led,
-        "set",
-        tid,
-        fields={"Blocked by": blocked},
-        ask=ask,
-        context=context,
-        today=day,
-        refused=QuestionRefused,
-    )
-    out = plan.changes.get(path, text)
     declared = tuple(ledgerboard.declared(led.texts()[0])[0])
-    for name, words in (("Lifts", " | ".join(lifts)), ("Answers", " | ".join(answers))):
-        out = ledgerboard.edit_entry(out, "edit", section=name, words=words, today=day, declared_fields=declared)
-    out = ledgerboard.edit_entry(out, "note", words=mark, today=day)
+    # The shared writer of this entry, which the merge verdict recomputes (§4.9c *A move to the person*, TD-2110): it
+    # refuses any other form of decision still on the entry, as well as writing the gate, the question and the mark.
+    out = ledgerboard.ask_gate(text, person, ask, context, answers, lifts, nonce, day, declared)
     lb_ledger.gate(led, {path: out}, today=day)
     # reask 0: a question asked again soon after the last is this write's to file, never the sweep's to hold back
     swept = ledgerboard.sweep([out], [(url, root.name, b)], {}, day, today or date.today(), reask_days=0, repo=repo)
@@ -2090,17 +2119,92 @@ CLEAR_BODY = (
     "gate and Ask, and the board item covering them (design §4.9c, reconcile)."
 )
 MOVED_WHY = "its entry moved to another team"
+DESIGN_AGAIN_BODY = (
+    "shiftlead makes an entry whose build found its design wrong a design again, through the ledger's writer (design "
+    "§4.9c *A design begun after a build starts clean*)."
+)
+REASON_CAP = 300  # characters of a reason the entry's Log line keeps
+
+
+def design_again(root: str | Path, tid: str, left: str, reason: str, prs: Sequence[int]) -> dict[str, Any]:
+    """**An entry goes back to design** (design §4.9c *A design begun after a build starts clean*, TD-3852): on origin's
+    head, `tid` gains `Kind: design-first`, `Owner: designer` and a Log line saying it left the stage `left` for
+    `reason`, naming the pull requests `prs` the home closed, landed as one pull request of the host agent's own.
+    Returns the landing's `{commit, message, pr}`, or `{"nothing": True}` where the entry reads so already and its Log
+    names every one of `prs` (none was closed, or a call after a crash), or `{"gone": True}` for an entry archived or
+    missing."""
+    root = Path(root)
+    with tree_lock(root):
+        clock = _Clock()
+        if shutil.which("gh") is None:
+            raise unreachable("gh is not installed")
+        return _twice(lambda: _design_again(root, tid, left, reason, list(prs), clock))
+
+
+def _design_again(root: Path, tid: str, left: str, reason: str, prs: list[int], clock: _Clock) -> dict[str, Any]:
+    t, want = _tree(root, clock)
+    try:
+        led = lb_ledger.Ledger.open(str(t / ledger_mod.ledger_path(t)))
+        try:
+            path, archived = led.entry_file(tid)
+        except ledgerboard.Refused:
+            archived, path = True, ""
+        if archived:
+            _reset(t, want)
+            return {"gone": True}
+        text = led.read(path) or ""
+        entry = next((e for e in ledgerboard.entries(text) if entryid.number(e["id"]) == entryid.number(tid)), None)
+        if entry is None:
+            _reset(t, want)
+            return {"gone": True}
+        fields = entry["fields"]
+        reads_so = (
+            ledgerboard.first_word(fields.get("kind")) == "design-first"
+            and ledgerboard.first_word(fields.get("owner")) == "designer"
+        )
+        log_text = "\n".join(str(ln) for ln in ledgerboard.log_lines(text))
+        if reads_so and all(re.search(rf"#{n}\b", log_text) for n in prs):
+            _reset(t, want)
+            return {"nothing": True}
+        said = " ".join(reason.split())
+        said = said if len(said) <= REASON_CAP else said[:REASON_CAP].rstrip() + "…"
+        words = f"back to design from {left}: {said}"
+        if prs:
+            listed = " and ".join(f"#{n}" for n in prs)
+            what = "pull request" if len(prs) == 1 else "pull requests"
+            verb = "is closed and keeps" if len(prs) == 1 else "are closed and keep"
+            words += f"; {what} {listed} {verb} what the build wrote"
+        plan = _plan(lb_ledger.plan_edit, led, "set", tid, fields={"Kind": "design-first", "Owner": "designer"})
+        lb_ledger.write(plan.changes)
+        led = lb_ledger.Ledger.open(str(t / ledger_mod.ledger_path(t)))
+        noted = _plan(lb_ledger.plan_edit, led, "note", tid, words=words)
+        lb_ledger.write(noted.changes)
+        changes = {**plan.changes, **noted.changes}
+        entry_rel = os.path.relpath(path, t)
+        return _land(
+            root,
+            t,
+            want,
+            f"{TOOL}: {tid} goes back to design (session n/a)",
+            clock,
+            lambda: _git(t, "cat-file", "-e", f"origin/{want}:{entry_rel}").returncode == 0,
+            body=DESIGN_AGAIN_BODY,
+            also=[os.path.relpath(p, t) for p in changes],
+        )
+    except (Refused, ledgerboard.Refused, OSError) as e:
+        _reset(t, want)
+        if isinstance(e, Refused):
+            raise
+        raise Refused(f"the entry could not be made a design, and the ledger is as it was: {e}") from None
 
 
 def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str = MOVED_WHY) -> dict[str, Any]:
     """**A stage record's question cleared** (design §4.9c, reconcile, TD-2051, TD-2120): on origin's head, the
-    `decision (<person>)` that the stage record's question `nonce` set on `tid` is removed with its Ask, and the board
-    item covering it alone is closed, landed as one pull request of the host agent's own; `why` says why, on the
-    entry's Log, the item's close and the commit (an entry moved to another team, a live check's pull request merged).
-    The ledger's writer removes no Answers, Lifts or Context section, so those stay, read by nothing while the entry
-    carries no decision, and the next question replaces them. Returns the landing's `{commit, message, pr}` with
-    `closed`, or `{"nothing": True}` where there is nothing of that question to clear (already cleared, answered, or
-    the entry gone)."""
+    `decision (<person>)` that the stage record's question `nonce` set on `tid` is removed with its Ask, Answers, Lifts
+    and Context, and the board item covering it alone is closed, landed as one pull request of the host agent's own;
+    `why` says why, on the entry's Log, the item's close and the commit (an entry moved to another team, a live check's
+    pull request merged). Returns the landing's `{commit, message, pr}` with `closed`, or `{"nothing": True}` where
+    there is nothing of that question to clear (already cleared, answered, or the entry gone)."""
     root = Path(root)
     with tree_lock(root):
         clock = _Clock()
@@ -2134,7 +2238,11 @@ def _clear_question(root: Path, tid: str, person: str, nonce: str, clock: _Clock
         day = datetime.now(UTC).date().isoformat()
         out = ledgerboard.lift_gate(text, gate, TOOL, override=why, today=day)
         declared = tuple(ledgerboard.declared(led.texts()[0])[0])
-        out = ledgerboard.edit_entry(out, "edit", section="Ask", remove=True, today=day, declared_fields=declared)
+        for name in ("Ask", "Answers", "Lifts", "Context"):  # the writer refuses a section the entry lacks
+            if name.lower() in ledgerboard._sections_of(out):
+                out = ledgerboard.edit_entry(
+                    out, "edit", section=name, remove=True, today=day, declared_fields=declared
+                )
         lb_ledger.gate(led, {path: out}, today=day)
         lb_ledger.write({path: out})
         for it in covering:

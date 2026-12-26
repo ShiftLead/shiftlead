@@ -98,3 +98,11 @@ through the state feed's `translate` as well.
   `initialize`, with no `session/new`; 2.6 seconds, start to exit. It holds no account id, name or address. The tool's
   `/usage` on the same home 20 seconds later read *Weekly limit (SuperGrok)*, 0%, *Resets: December 28, 19:28* (that
   machine's time, UTC−7: the reply's `end`, 2026-12-29T02:28:08Z). The reply leaves the zero percentage out.
+- `captured/spend/<session id>/` (TD-3649, Grok Build 1.0.116 on kmaster, 2026-12-25): sessions of one directory on the
+  signed-in `grok-conformance` home, `HOME` a scratch directory: a `-p` turn that waited on a subagent (`…06de`, child
+  `…18ec`); an interactive turn that left one in the background to end after it, then the turn that woke (`…a035`,
+  child `…d49f`); `/fork --no-worktree` of that session and one prompt (`…9eed`); and, after `/new`, a child that ended
+  inside the turn that spawned it (`…5d6a`, child `…7e91`) and one that ended inside a later turn (child `…a1fc`). Each
+  `updates.jsonl` has its `hook_execution` lines dropped (the home's hook file named a removed path) and its own paths
+  replaced by `/w` and `/g`; `summary.json` is cut to the keys read, with `parent_session_id` and `forked_at`.
+  `tests/test_grok_reads.py` reads them.

@@ -10,10 +10,12 @@ import time
 
 import pytest
 
+from shiftlead.ui import cardfind
 from shiftlead.ui import render as r
 from shiftlead.ui.app import forge_rows
 from shiftlead.ui.common import card_shape, md, shaped, templates, text_repos
-from shiftlead.ui.inbox import inbox_sections
+from shiftlead.ui.inbox import inbox_sections, row_refs
+from shiftlead.ui.queue import director_joins
 
 pytestmark = pytest.mark.unit
 
@@ -335,3 +337,98 @@ def test_a_read_of_the_roots_that_fails_keeps_the_forge_table():
 
     assert asyncio.run(Readings.repo_roots(Down())) == {}  # type: ignore[arg-type]
     assert r._forges == held
+
+
+def test_a_passers_question_links_by_the_passers_repo():
+    """TD-3998 (design §4.10 *The text's own repo*): a passed-up question's lead and context are the passer's
+    words, read by `recommend.repo`, else the passer's record's; the asker's words under them by the asker's."""
+    fleet = [{"id": "s1", "repo": "/src/tools"}, {"id": "tl", "repo": "/src/shiftlead"}]
+    roots = {"shiftlead": "/src/shiftlead", "tools": "/src/tools"}
+    rec = {"by": "tl", "text": "keep it", "question": "Drop TD-1?\n\nSee TD-2."}
+    for stamped, asker in (({}, "s1"), ({"repo": "shiftlead"}, "gone")):
+        e = _mail(
+            "m-1",
+            kind="ask",
+            text="About TD-3.",
+            passed_up="2026-12-01T00:00:00Z",
+            recommend={**rec, **stamped, "by": "tl" if not stamped else "gone-too"},
+            **{"from": asker},
+        )
+        e["repo"] = "tools"  # the asker's stamp
+        text_repos([e], fleet, roots)
+        assert (e["text_repo"], e["passer_repo"]) == ("tools", "shiftlead")
+        got = card_shape(e, "", repo=e["text_repo"])
+        sentence, context = str(got["sentence"]), str(got["context"])
+        assert "/queue#shiftlead%23TD-001" in sentence and "tools%23" not in sentence
+        assert "/queue#shiftlead%23TD-002" in context and "/queue#tools%23TD-003" in context
+        refs_ = row_refs(e)
+        assert {"shiftlead#td-001", "shiftlead#td-002", "tools#td-003"} <= set(refs_)
+        assert "tools#td-001" not in refs_
+    page = templates.get_template("inbox_rows.html").render(rows=[e], section="needs", origin="")
+    assert "/queue#shiftlead%23TD-001" in page and "tools%23TD-001" not in page
+
+
+@pytest.mark.parametrize("lead", ["Drop TD-1 and " + "every other such thing " * 5 + "now?", "Drop\nTD-1?"])
+@pytest.mark.parametrize("subject", [None, "the asker's subject"])
+def test_neither_find_reads_a_passers_words_by_the_askers_repo(lead, subject):
+    """TD-3998: the Inbox's refs and the Queue card's places, where the heading clipped or folded from the lead is no
+    string equal to it, and the *recommends* line."""
+    e = _mail(
+        "m-1",
+        kind="note" if subject else "ask",
+        text="About TD-3.",
+        passed_up="2026-12-01T00:00:00Z",
+        recommend={"by": "tl", "repo": "shiftlead", "text": "close TD-4", "question": f"{lead}\n\nSee TD-2."},
+        # as a pass stores them: the recommendation first
+        answers=["Close TD-4 — I'll archive TD-5", "Keep TD-6 — you say why in TD-7"],
+    )
+    e.update(repo="tools", **({"subject": subject} if subject else {}))
+    text_repos([e], [], {"shiftlead": "/src/shiftlead", "tools": "/src/tools"})
+    theirs = {f"shiftlead#td-00{n}" for n in (1, 2, 4, 5, 6, 7)}
+    wrong = {f"tools#td-00{n}" for n in (1, 2, 4, 5, 6, 7)}
+    places = cardfind._item_places({"row": e}, "tools", False, False)
+    for refs_ in (set(row_refs(e)), {ref for p in places for ref in p[3]}):
+        assert theirs | {"tools#td-003"} <= refs_
+        assert not wrong & refs_
+    # found with a line to quote, not only as a leftover
+    assert any("shiftlead#td-001" in p[3] and p[1] for p in places)
+
+
+def test_each_passers_line_reads_by_its_own_passes_repo():
+    """TD-3998: a question the techlead passed to the director and the director to the person."""
+    first = {"by": "tl", "repo": "shiftlead", "text": "close TD-4"}
+    last = {"by": "dir", "repo": "org", "text": "keep TD-5", "question": "Drop TD-1?"}
+    e = _mail(
+        "m-1",
+        kind="ask",
+        text="About TD-3.",
+        passed_up="2026-12-01T00:00:00Z",
+        recommend=last,
+        passes=[{"by": "tl", "recommend": first}, {"by": "dir", "recommend": last}],
+    )
+    e["repo"] = "tools"
+    text_repos([e], [], {n: f"/src/{n}" for n in ("shiftlead", "tools", "org")})
+    got = set(row_refs(e))
+    assert {"shiftlead#td-004", "org#td-005", "org#td-001", "tools#td-003"} <= got
+    assert not {"org#td-004", "tools#td-004", "tools#td-005"} & got
+
+
+@pytest.mark.parametrize("row", ["mail", "board"])
+def test_a_directors_recommendation_is_found_by_the_directors_repo(row):
+    """TD-4036 (design §4.10 *A director's recommendation is read by the director's repo*): joined under a question
+    or a `decide` line, both Finds read its bare refs by the director note's repo, never the row's."""
+    note = _mail("m-2", kind="note", text="Close TD-4.", shows="recommend", joins="m-1", repo="org")
+    bare = _mail("m-3", kind="note", text="Keep TD-5.", shows="recommend", joins="m-1", **{"from": "gone"})
+    if row == "mail":
+        asked = _mail("m-1", kind="ask", text="Drop the flag?", repo="tools")
+    else:
+        asked = {"row": "board", "key": "board:k1", "repo_name": "tools", "text": "Drop the flag?"}
+        note["joins"] = bare["joins"] = "board:k1"
+    text_repos([note, bare] + ([asked] if row == "mail" else []), [], {n: f"/src/{n}" for n in ("tools", "org")})
+    sections = {"needs": [asked, note, bare]}
+    director_joins(sections)
+    assert sections["needs"] == [asked]
+    places = cardfind._item_places({"row": asked}, "tools", False, False)
+    for refs_ in (set(row_refs(asked)), {ref for p in places for ref in p[3]}):
+        assert {"org#td-004", "td-005"} <= refs_  # a note of no repo names its number as typed
+        assert not {"tools#td-004", "tools#td-005", "org#td-005"} & refs_

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import importlib
 import json
 import subprocess
@@ -813,11 +814,175 @@ def test_closing_a_pull_request_touches_no_local_git_and_deletes_its_branch_on_t
     assert "#78 is closed but its branch gone was not deleted" in caplog.text
 
 
-def test_a_pull_request_of_a_hundred_files_is_read_from_its_diff(monkeypatch):
+# what `gh pr view --json` offers in gh 2.46.0, of the fields a read here could want: it has no `baseRefOid`
+GH_FIELDS = frozenset(
+    {
+        "additions",
+        "assignees",
+        "author",
+        "autoMergeRequest",
+        "baseRefName",
+        "body",
+        "changedFiles",
+        "closed",
+        "closedAt",
+        "comments",
+        "commits",
+        "createdAt",
+        "deletions",
+        "files",
+        "headRefName",
+        "headRefOid",
+        "headRepository",
+        "headRepositoryOwner",
+        "id",
+        "isCrossRepository",
+        "isDraft",
+        "labels",
+        "latestReviews",
+        "mergeCommit",
+        "mergeStateStatus",
+        "mergeable",
+        "mergedAt",
+        "mergedBy",
+        "number",
+        "reviewDecision",
+        "reviews",
+        "state",
+        "statusCheckRollup",
+        "title",
+        "updatedAt",
+        "url",
+    }
+)
+
+
+def _real_fields(a: tuple) -> None:
+    """Refuse a `--json` field the installed gh does not have, as gh does (TD-3531)."""
+    if "--json" in a and (unknown := set(a[a.index("--json") + 1].split(",")) - GH_FIELDS):
+        raise stage_end.Refused(f'the forge did not answer (Unknown JSON field: "{min(unknown)}"): try again')
+
+
+def _too_large(monkeypatch, facts, listed: list[str], calls: list | None = None) -> None:
+    """A forge that refuses the diff as too large and lists a pull request's files by REST (TD-3531)."""
+
+    def gh(*a, **_kw):
+        if calls is not None:
+            calls.append(a)
+        _real_fields(a)
+        if a[:2] == ("pr", "diff"):
+            raise stage_end.Refused("the forge did not answer (PullRequest.diff too_large): try again")
+        if a[0] == "api":
+            return "".join(f"{f}\n" for f in listed)
+        files = [{"path": f} for f in listed[: stage_end.FILES_CAP]]
+        row = {"number": 9, "headRefOid": HEAD, "state": "CLOSED", "files": files}
+        return json.dumps([row] if a[:2] == ("pr", "list") else row)
+
+    monkeypatch.setattr(facts, "_gh", gh)
+
+
+@pytest.mark.parametrize("count", [100, 301, 2999])
+def test_every_file_is_read_where_the_forge_refuses_the_diff(monkeypatch, count):
     facts = stage_end.ForgeFacts("/nowhere")
-    monkeypatch.setattr(facts, "_gh", lambda *_a: "a.py\ndocs/ledger/archive/TD-7.md\n")
-    row = {"number": 9, "files": [{"path": f"f{i}"} for i in range(stage_end.FILES_CAP)]}
-    assert facts._files(row) == ("a.py", "docs/ledger/archive/TD-7.md")
+    listed = [f"f{i}.py" for i in range(count)]
+    calls: list = []
+    _too_large(monkeypatch, facts, listed, calls)
+    assert facts.pull_request(None, 9).files == tuple(listed)
+    assert [c[1] for c in calls if c[0] == "api"] == ["repos/{owner}/{repo}/pulls/9/files?per_page=100"]
+    assert "--paginate" in calls[-1]
+    assert facts.pull_request("build-td-9", None).files == tuple(listed), "found by its branch too"
+
+
+def _git_repo(tmp_path, count: int) -> tuple[Path, str, str]:
+    """A clone of a bare origin whose branch changes `count` files on a base that has since moved on."""
+    origin, work, clone = tmp_path / "origin.git", tmp_path / "work", tmp_path / "clone"
+    run = functools.partial(subprocess.run, check=True, capture_output=True, text=True)
+    run(["git", "init", "--bare", "-b", "main", str(origin)])
+    run(["git", "clone", str(origin), str(work)])
+
+    def git(*a):
+        return run(["git", "-C", str(work), "-c", "user.name=t", "-c", "user.email=t@t", *a]).stdout.strip()
+
+    def commit(name: str) -> str:
+        git("add", "-A")
+        git("commit", "-m", name)
+        return git("rev-parse", "HEAD")
+
+    (work / "a").write_text("a")
+    commit("root")
+    git("push", "origin", "HEAD:main")
+    run(["git", "clone", str(origin), str(clone)])
+    git("checkout", "-b", "big")
+    for i in range(count):
+        (work / f"f{i:04}").write_text(str(i))
+    head = commit("big")
+    git("push", "origin", "big")
+    git("checkout", "main")
+    (work / "elsewhere").write_text("x")
+    base = commit("main moved")
+    git("push", "origin", "main")
+    return clone, base, head
+
+
+def test_a_list_the_forge_cuts_short_is_read_from_git(monkeypatch, tmp_path):
+    monkeypatch.setattr(stage_end, "REST_FILES_CAP", 100)
+    clone, base, head = _git_repo(tmp_path, 120)
+    facts = stage_end.ForgeFacts(clone)
+    fetch_head = clone / ".git" / "FETCH_HEAD"
+    fetch_head.write_text("what the session fetched\n")
+    row = {"number": 9, "headRefOid": head, "files": [{"path": "x"}] * stage_end.FILES_CAP}
+    listed = "".join(f"f{i:04}\n" for i in range(100))
+    monkeypatch.setattr(facts, "_gh", lambda *a, **_kw: f"{base}\n" if ".base.sha" in a else listed)
+    assert facts._files(row) == tuple(f"f{i:04}" for i in range(120)), "every file, none of the base's own"
+    assert fetch_head.read_text() == "what the session fetched\n"
+
+
+def test_files_of_reads_a_cut_list_from_git_both_names_of_a_rename(monkeypatch, tmp_path):
+    clone, base, head = _git_repo(tmp_path, 3)
+    facts = stage_end.ForgeFacts(clone)
+    monkeypatch.setattr(stage_end.held, "paged_files", lambda *_a: stage_end.held.FILES_CUT)
+    monkeypatch.setattr(facts, "_gh", lambda *a, **_kw: f"{base}\n" if ".base.sha" in a else f"{head}\n")
+    calls: list = []
+    real = subprocess.run
+    monkeypatch.setattr(stage_end.subprocess, "run", lambda a, **kw: calls.append(a) or real(a, **kw))
+    assert facts.files_of(9) == [f"f{i:04}" for i in range(3)]
+    assert "--no-renames" in calls[-1], "a carry job's check counts a renamed file's old name"
+
+
+def test_a_cut_list_git_cannot_complete_is_refused_naming_the_limit(monkeypatch, tmp_path):
+    facts = stage_end.ForgeFacts(tmp_path)  # no repository: the fetch fails
+    row = {"number": 9, "headRefOid": HEAD, "files": [{"path": "x"}] * stage_end.FILES_CAP}
+    listed = "".join(f"f{i}\n" for i in range(stage_end.REST_FILES_CAP))
+    monkeypatch.setattr(facts, "_gh", lambda *a, **_kw: "b" * 40 if ".base.sha" in a else listed)
+    said = r"more files than the forge lists \(3000\).*git fetch: .*person merges it by hand"
+    with pytest.raises(stage_end.Refused, match=said):
+        facts._files(row)
+
+
+@pytest.mark.parametrize(
+    ("fails", "limit"), [("files?per_page=100", "100 files or more"), (".base.sha", "more files than the forge lists")]
+)
+def test_a_long_list_the_forge_does_not_answer_for_is_refused_naming_the_limit(monkeypatch, fails, limit):
+    facts = stage_end.ForgeFacts("/nowhere")
+    row = {"number": 9, "headRefOid": HEAD, "files": [{"path": "x"}] * stage_end.FILES_CAP}
+
+    def gh(*a, **_kw):
+        if any(fails in x for x in a):
+            raise stage_end.Refused("the forge could not be asked: try again")
+        return "".join(f"f{i}\n" for i in range(stage_end.REST_FILES_CAP))
+
+    monkeypatch.setattr(facts, "_gh", gh)
+    said = rf"{limit}.*\(the forge could not be asked\): try again.*person merges it by hand"
+    with pytest.raises(stage_end.Refused, match=said):
+        facts._files(row)
+
+
+def test_the_state_of_a_too_large_pull_request_reads_no_files(monkeypatch):
+    facts = stage_end.ForgeFacts("/nowhere")
+    calls: list = []
+    _too_large(monkeypatch, facts, [f"f{i}" for i in range(4000)], calls)
+    assert facts.pull_state(None, 9) == (9, HEAD, "CLOSED")
+    assert [c[:2] for c in calls] == [("pr", "view")] and "files" not in calls[0][-1]
 
 
 def test_the_forge_facts_read_one_open_pull_request_of_this_repo(monkeypatch):

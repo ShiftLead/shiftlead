@@ -53,13 +53,16 @@ KINDS = ("for-you", "blocked", "design", "live-check", "pickable", "evaluation",
 LANE_KINDS = ("pickable", "design", "live-check")  # the kinds a lane word takes (§4.4 *In a team's lanes*)
 # the kinds and their words in the kind bar's order (§4.4 *Whether a session can take an entry is one answer*, *One
 # table of the kinds*): the bar and its legend, the Repo page's lists, a Start's lanes line and `ao repo` read it.
-# `no-lane` is no kind of an entry: the home's mark moves a marked one there (*An entry no lane takes is marked*)
+# `no-lane` is no kind of an entry: the home's mark moves a marked one there (*An entry no lane takes is marked*);
+# `under-way` is none either: `classify` counts there what the home marked `taken` (*Work already begun is counted
+# apart*)
 KIND_LABELS = (
     ("pickable", "pickable"),
     ("design", "design"),
     ("for-you", "for you"),
     ("live-check", "live check"),
     ("no-lane", "no lane"),
+    ("under-way", "under way"),
     ("blocked", "blocked"),
     ("evaluation", "evaluation"),
     ("other", "other"),
@@ -372,10 +375,11 @@ TAKEN_KINDS = ("", "build", "live-check", "design-first")  # the `Kind:` words a
 def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, str]:
     """Whether a session can take an entry, the one answer (design §4.4 *Whether a session can take an entry is one
     answer*, TD-3417): `{page, counts, held, why}` of one entry of the marked reading — its header, with the home's
-    `settling`, `waiting` and `needs_team` marks. `page` is the page's kind (`_page`, stamped `for_page`); `held` the
-    first thing, in the design's table's order, that keeps every session from it, '' where none does; `why` that thing
-    in words; `counts` the kind it is counted under, `page` where nothing holds it. The team is not asked here
-    (`team_allows`). The launcher (`stage_read.pickable_on`), the counts (`counts`) and the lanes' reading (`in_lanes`)
+    `settling`, `waiting`, `needs_team` and `taken` marks. `page` is the page's kind (`_page`, stamped `for_page`);
+    `held` the first thing, in the design's table's order, that keeps every session from it, '' where none does; `why`
+    that thing in words; `counts` the kind it is counted under, `page` where nothing holds it. The team is not asked
+    here (`team_allows`). The launcher (`stage_read.pickable_on`), the counts (`counts`) and the lanes' reading
+    (`in_lanes`)
     read this and list no owner or kind of their own. `now` is what a settling window's words count from."""
     page = _page(entry)
 
@@ -417,6 +421,8 @@ def classify(entry: dict[str, Any], now: datetime | None = None) -> dict[str, st
         )
     if entry.get("needs_team"):
         return held("team", "blocked", "needs a team")
+    if taken := entry.get("taken"):
+        return held("taken", UNDER_WAY_KIND, str(taken.get("why") or "") if isinstance(taken, Mapping) else "")
     return held("", page, "")
 
 
@@ -426,7 +432,8 @@ def only_timed(entry: Mapping[str, Any]) -> bool:
     reading's entry is read where there is one, since an unserved repo's entries are stamped after it (§4.7)."""
     if str(entry["held"] if "held" in entry else classify(dict(entry))["held"]) not in ("settling", "waiting", "team"):
         return False
-    probe = {k: v for k, v in entry.items() if k not in ("settling", "waiting", "needs_team")}
+    # `taken` with them: an entry both waiting and begun counts *blocked* by its wait, so its row is listed there
+    probe = {k: v for k, v in entry.items() if k not in ("settling", "waiting", "needs_team", "taken")}
     probe["blocked_by"] = [b for b in probe.get("blocked_by") or [] if not is_gate(str(b))]
     return not classify({**probe, "pickable": "yes"})["held"]
 
@@ -630,6 +637,8 @@ def _unwaited(entry: dict[str, Any]) -> dict[str, Any]:
 
 
 NO_LANE_KIND = "no-lane"  # `by_kind`'s key for the entries marked `no_lane` (§4.4 *An entry no lane takes is marked*)
+# `by_kind`'s key for the entries counted *under way* (§4.4 *Work already begun is counted apart*)
+UNDER_WAY_KIND = "under-way"
 
 
 def lane_gap(entry: dict[str, Any], lanes: Collection[tuple[list[str], str]]) -> tuple[str, str] | None:
@@ -687,6 +696,20 @@ def mark_no_lane(led: dict[str, Any], lanes: Collection[tuple[list[str], str]]) 
             marked.append({"id": e["id"], "why": gap[1]})
     by_kind = {NO_LANE_KIND: 0, **counts(ents)}
     return {**led, "entries": ents, "by_kind": by_kind, "no_lane": marked}
+
+
+def mark_taken(led: dict[str, Any], taken: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    """A ledger reading marked for the work already begun (design §4.4 *Work already begun is counted apart*): a new
+    reading whose entries are copies with any old `taken` dropped and `taken` set from `taken`, `{<id>: mark}`. The
+    reading given is never changed; one with `error`, or none, is returned as it is. `by_kind` is not rebuilt here:
+    `mark_no_lane`, which the home calls next, rebuilds it over the marks."""
+    if not isinstance(led, dict) or led.get("error") or not isinstance(led.get("entries"), list):
+        return led
+    ents = [{k: v for k, v in e.items() if k != "taken"} if isinstance(e, dict) else e for e in led["entries"]]
+    for e in ents:
+        if isinstance(e, dict) and (mark := taken.get(str(e.get("id")))):
+            e["taken"] = dict(mark)
+    return {**led, "entries": ents}
 
 
 def _word_matches(word: str, entry: dict[str, Any]) -> bool:
@@ -1273,6 +1296,12 @@ class Registry:
                 self._why[root] = fault_words(at, faults) if faults else f"{rel} cannot be read"
             self._read[root] = None if led is None else (ids_in(led), _archived(arch))
         return self._read[root]
+
+    def holds(self, root: Path) -> set[str] | None:
+        """Every id the checkout at `root` holds, open or archived, as this class reads it; None where its ledger
+        cannot be read."""
+        got = self._repo(root)
+        return None if got is None else got[0] | set(got[1])
 
     def __call__(self, item: str) -> tuple[str, str] | dict[str, Any]:
         m = lb.XREPO_ITEM_RE.match(item)

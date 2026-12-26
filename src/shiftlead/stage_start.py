@@ -92,6 +92,19 @@ DESIGN_PR = (
     "design that ends `no-design-needed` writes neither."
 )
 
+# The three questions and their section's shape, in this one file of the package (design §4.9c *A design says what would
+# make it not worth keeping*); each place that tells them has its own opening line
+WORTH_KEEPING = Path(__file__).resolve().parent / "briefs" / "worth_keeping.md"
+ANSWER_WORTH = (
+    "\n**A design says what would make it not worth keeping**, whatever the brief below says: answer them.\n\n{words}"
+)
+CHECK_WORTH = (
+    "\n**This pull request is a design's, which says what would make it not worth keeping**: check the answers against "
+    "the repo. A missing answer, a store or a step the design adds and does not name, and a third answer nobody could "
+    "look up are findings; a design that stores again what is already stored, with no reason that holds, is a blocking "
+    "one.\n\n{words}"
+)
+
 
 TO_PERSON = (
     "\n**An end that goes to the person is refused once**, where its outcome goes to them or a limit on a move is "
@@ -129,6 +142,81 @@ REVIEW_LINE = (
 )
 
 
+# what the sessions around a build set aside are told (design §4.9c *A design begun after a build starts clean*)
+BEFORE_CHANGING = (
+    "\n**Before `design-needs-changing`**, push what is worth keeping to an open pull request, its branch named with "
+    "this entry's id alone, the entries and board items you filed included, and open one for those even where you "
+    "wrote no code. The design starts without the code, its session carries what you filed, and what is on no pull "
+    "request is not kept. Say in the reason what the design has wrong and what you found."
+)
+SET_ASIDE_DESIGN = (
+    "\nA build of this entry was set aside. {prs} what it wrote: read it for what it found, and put none of its code "
+    "on your branch. File the work as builds, and where one should start from that code, name the pull request in its "
+    "Fix. Where this entry is itself a part of a design, change that design's text, and in the same pull request "
+    "change each open part of it that your change touches."
+)
+CARRY_FILED = (
+    "\nThat build also filed things that are not on the default branch: {files}. Put on your branch each that still "
+    "holds: a new entry's file or a new board item's file copied as it stands from that pull request's head, its id "
+    "kept, and any other change made again with the helper. Leave out any archive, a live check of the closed pull "
+    "request, and what is true only of its code. Say in your pull request's body which you carried, and which you left "
+    "out and why. In a repo whose ledger or board is one file, file a new entry or item there again with the helper, "
+    "the entry under the id it had. What the default branch already has is not carried twice."
+)
+CARRY_OWN = (
+    "\nCarry over what that build changed in this entry's own file that still holds, the lines it added to the Log "
+    "among them."
+)
+CHECK_FILED = (
+    "\nA build of this entry was set aside, and what it filed is to be carried here: {files}, from {prs}. Each is on "
+    "this pull request or the default branch, or the body says why not; one that is neither is a finding."
+)
+LEFT_OPEN = "\nPull request #{pr} names this entry and is {whose}. It stays open and is not yours: write nothing on it."
+EARLIER_BUILD = (
+    "\nAn earlier build of this entry was set aside.{pr} This worktree may still be on its branch, with its files. "
+    "Commit anything uncommitted there to that branch, then start a new branch from the default branch, under a new "
+    "name with this entry's id in it. Take from the earlier code only what still holds."
+)
+
+
+def _prs(numbers: list[int], keeps: str) -> str:
+    """`Pull request #5163, closed, keeps`, or the same of several."""
+    if len(numbers) == 1:
+        return f"Pull request #{numbers[0]}, closed, {keeps}"
+    return f"Pull requests {', '.join(f'#{n}' for n in numbers)}, closed, {keeps.removesuffix('s')}"
+
+
+def _set_aside_lines(kind: str, work: Work, aside: bool, check: bool) -> list[str]:
+    """What a session is told of a build set aside: the builder's before it ends, the design's, a later build's, and
+    each review's check of what was filed. `aside`: the flow has a design stage whose design merges by itself."""
+    closed = [x for x in work.set_aside if "left" not in x]
+    numbers = [x["pr"] for x in closed]
+    files = ", ".join(sorted({str(f) for x in closed for f in x.get("filed") or []}))
+    out: list[str] = []
+    if kind == "design":
+        if numbers:
+            out.append(SET_ASIDE_DESIGN.format(prs=_prs(numbers, "keeps")))
+        out += [LEFT_OPEN.format(pr=x["pr"], whose=x["left"]) for x in work.set_aside if "left" in x]
+    elif kind == "review":
+        if files:
+            listed = ", ".join(f"#{n}" for n in numbers)
+            out.append(CHECK_FILED.format(files=files, prs=f"pull request{'s' if len(numbers) > 1 else ''} {listed}"))
+        return out
+    elif aside and not check:
+        out.append(BEFORE_CHANGING)
+        if work.branch or work.pr or not work.rebuilt:
+            return out
+        pr = f" {_prs(numbers, 'keeps')} what it wrote." if numbers else ""
+        out.append(EARLIER_BUILD.format(pr=pr))
+    else:
+        return out
+    if numbers:
+        if files:
+            out.append(CARRY_FILED.format(files=files))
+        out.append(CARRY_OWN)
+    return out
+
+
 @dataclass(frozen=True)
 class Work:
     """The entry a stage's session is started for, with the branch and pull request its record already carries, and
@@ -141,6 +229,11 @@ class Work:
     came: str | None = None
     answer: str | None = None
     live_check: bool = False  # the entry's `Kind:` is `live-check`, as the offer read it from the ledger
+    # the record's `set_aside` list, and whether an earlier build stage of the entry is in its history (§4.9c *A design
+    # begun after a build starts clean*)
+    set_aside: tuple[Mapping[str, Any], ...] = ()
+    rebuilt: bool = False
+    design_read: bool = False  # the entry's latest `work-pushed` row is a design stage's: a review here reads a design
 
 
 @dataclass(frozen=True)
@@ -235,7 +328,11 @@ def briefs(
     ]
 
 
-def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> str:
+def _worth_keeping() -> str:
+    return WORTH_KEEPING.read_text(encoding="utf-8").strip()
+
+
+def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:
     """How this stage is taken and ended: the `{flow}` of its session's prompt."""
     kind = stage["does"]
     lines = [f"You hold **{work.entry}** in the stage **{stage['name']}** (`{key}`, a {kind} stage)."]
@@ -267,6 +364,10 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool) -> s
         lines.append(LIVE_CHECK)
     elif kind == "design":
         lines.append(DESIGN_PR.format(id=work.entry))
+        lines.append(ANSWER_WORTH.format(words=_worth_keeping()))
+    elif kind == "review" and work.design_read and not work.live_check:
+        lines.append(CHECK_WORTH.format(words=_worth_keeping()))
+    lines += _set_aside_lines(kind, work, aside, check)
     if entryid.has_prefix(work.entry):  # a job's end goes to the person as a notice, and takes no question
         lines.append(TO_PERSON)
     if kind == "review":
@@ -312,7 +413,13 @@ def launch(
     person, unlisted = teams._person(org, team.repo, role, here, where)
     brief = brief_for(stage, place, flow_dir, read)
     under = repoconfig.UnderFlow(
-        told(stage, key, work, adds_review=key in flow3.independent_review(doc)),
+        told(
+            stage,
+            key,
+            work,
+            adds_review=key in flow3.independent_review(doc),
+            aside=any(flow3.merges_alone(doc, flow3.key_of(s.get("name"))) for s in doc.get("stages") or []),
+        ),
         brief=f"{brief}\n\n{extra.strip()}" if extra and extra.strip() else brief,
     )
     try:

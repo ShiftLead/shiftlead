@@ -38,7 +38,7 @@ import tempfile
 import threading
 import time
 import uuid
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -273,14 +273,26 @@ def closing_words(leads: str) -> str:
     return leads if said.casefold().endswith(CLOSES_PR) else f"{said}; {CLOSES_PR}"
 
 
-def with_closing(answers: Mapping[str, Any], pr: Any, pr_state: str | None = None) -> dict[str, Any]:
-    """`answers` (each line to its move) with `closing_words` on each that archives, wherever the record names a pull
-    request `pr` not read as merged or closed."""
+def with_closing(
+    answers: Mapping[str, Any],
+    pr: Any,
+    pr_state: str | None = None,
+    *,
+    aside: Collection[str] = (),
+    stopped: str | None = None,
+) -> dict[str, Any]:
+    """`answers` (each line to its move) with `closing_words` on each that closes the open pull request, wherever the
+    record names one, `pr`, not read as merged or closed: each that archives, and each that goes to a stage of `aside`,
+    which would set it aside (§4.9c *The person is told what an answer closes*), the stopped move to `stopped` among
+    them."""
     if not pr or pr_state in ("merged", "closed"):
         return dict(answers)
     out: dict[str, Any] = {}
     for line, move in answers.items():
-        if isinstance(move, Mapping) and move.get("archive"):
+        closes = isinstance(move, str) and move in aside
+        if isinstance(move, Mapping):
+            closes = bool(move.get("archive")) or (bool(move.get("blocked")) and stopped in aside)
+        if closes:
             label, _, leads = line.partition(" — ")
             line = f"{label} — {closing_words(leads)}"
         out[line] = move
@@ -361,6 +373,10 @@ class StageStore:
         if self._held is None:
             self._held = _shared(self.root)
         return self._held
+
+    def has_origin(self) -> bool:
+        """Whether the checkout has an `origin` to keep the branch on."""
+        return not _origin_of(self.root).startswith("path:")
 
     @contextmanager
     def locked(self) -> Iterator[None]:
@@ -970,6 +986,11 @@ class StageStore:
         """The home archives the entry in a pull request of its own (§4.9c *Who archives the entry*). The record is not
         touched: it closes when the ledger on the default branch reads the entry archived."""
         return board.archive_entry(self.root, tid, why)
+
+    def design_again(self, tid: str, left: str, reason: str, prs: Sequence[int]) -> dict[str, Any]:
+        """The pull request making an entry whose build is set aside a design again (§4.9c *A design begun after a
+        build starts clean*). The record is not touched: its caller clears the mark once this returns."""
+        return board.design_again(self.root, tid, left, reason, prs)
 
     def note_unapplied(self, tid: str, label: str, mark: str) -> dict[str, Any]:
         """The pull request saying on the entry's Log that the person's answer moved nothing (§4.9c act 2). The record

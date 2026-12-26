@@ -409,6 +409,7 @@ class MailMixin:
         builds: Any = None,
         shows: str | None = None,
         again: Any = None,
+        remember: Any = None,
     ) -> dict[str, Any]:
         """`ao msg <to>… "…" [--kind] [--about] [--reply-to]` (design §4.10): put an attributed
         entry in each addressee's inbox. Nothing is typed anywhere. Gated by §4.10's graph, never
@@ -439,7 +440,10 @@ class MailMixin:
         other; a reply that lifts with none (`ao msg`'s) lifts the set as read at the answer.
 
         `about` is one ref, or a list of them on the director seat's sends alone, and `shows` a director note's kind
-        (§4.9b *The director works for the person*, TD-1934): `_director_checks` reads each ref live at the send."""
+        (§4.9b *The director works for the person*, TD-1934): `_director_checks` reads each ref live at the send.
+
+        `remember` is the person's **Remember this** tick (§4.9b *Remember this*, TD-663): on their reply to a question
+        the director passed, or an Overrule of a director's sourced answer, and refused on any other send."""
         if lift_first is not None:
             # §4.4 *The outcome's lift and reply* (TD-1879): the home's own input, which `ledger_lift_reply` alone
             # passes — named here so the dispatcher's skew rule never drops it into a plain reply
@@ -499,6 +503,7 @@ class MailMixin:
                 director=extra or None,
                 fp=fp,
                 fold=fold,
+                remember=bool(remember),
             )
         except RpcError as e:
             if extra and str(e).startswith(mail.PERSON_FULL_LEAD):
@@ -800,6 +805,65 @@ class MailMixin:
             "read_when": read_when,
             "repeat": True,
         }
+
+    @staticmethod
+    def _may_remember(
+        sender: str, kind: str, replied: MailEntry | None, overrule: str, records: dict[str, Session]
+    ) -> None:
+        """**Remember this** (design §4.9b *Remember this*, TD-663) rides on the person's reply alone, to a question
+        whose `passes` name the director — a pass to it, or its own pass on to the person — or on an Overrule of a
+        director's sourced answer; refused on any other send, naming why."""
+        if sender != PERSON or kind != "reply" or replied is None:
+            raise RpcError("Remember this is on the person's reply alone (design §4.9b *Remember this*)")
+
+        def director(addr: str) -> bool:
+            r = records.get(addr)
+            return r is not None and (r.seat or {}).get("trigger") == "prompt" and not r.builtin
+
+        named = [str(p.get("to") or "") for p in replied.passes] + [str(p.get("by") or "") for p in replied.passes]
+        if any(director(a) for a in named if a and a != PERSON) or (overrule and director(overrule)):
+            return
+        raise RpcError(
+            "Remember this is on a reply to a question the director passed, or an Overrule of its answer "
+            "(design §4.9b *Remember this*)"
+        )
+
+    @staticmethod
+    def _remembered(replied: MailEntry, overrule: str, records: dict[str, Session]) -> dict[str, str]:
+        """What a remembered answer answers (§4.9b *Remember this*, review of #5163): the question's words and its
+        asking repo, and on an Overrule the director's answer it overruled (the *answered for you* FYI's text) and that
+        answer's source — carried on the reply, since the question's own copies age out long before the groom pass
+        reads it. Empty values are left out."""
+        got: dict[str, Any]
+        if overrule and replied.answered:
+            asker = str(replied.answered.get("asker") or "")
+            asked = records.get(asker)
+            words = replied.answered.get("question")
+            question = next(
+                (
+                    e
+                    for e in reversed(asked.outbox if asked is not None else [])
+                    if e.root == replied.root and (e.id == replied.root or e.text == words)
+                ),
+                None,
+            )
+            got = {
+                "question": words,
+                "repo": (question.repo if question is not None else None) or replied.repo,
+                "about": replied.about,
+                "asked_by": asker,
+                "overruled": replied.text,
+                "source": replied.answered.get("source"),
+            }
+        else:
+            got = {
+                "question": replied.text,
+                "repo": replied.repo,
+                "about": replied.about,
+                "asked_by": replied.from_,
+                "restated": (replied.recommend or {}).get("question"),
+            }
+        return {k: str(v) for k, v in got.items() if v}
 
     def _no_pr_to_a_fact_check_seat(self, kind: str, pr: Any, to: Any) -> None:
         """An `ask` carrying `pr` to a fact-check seat is refused at send, whoever sends it, the person
@@ -1500,17 +1564,7 @@ class MailMixin:
         if not want:
             raise RpcError("--team and --repo each name a team or a repo (design §4.10)")
         records, now = self._graph(), datetime.now(UTC)
-        seats = [
-            (a, r)
-            for a, r in records.items()
-            if mail.asks_seat(r)
-            and not r.superseded_by
-            and str(r.team or "").strip()
-            and _fillable(r)
-            and self._rules_reach(r)  # after the cut-over a built-in seat's record alone (§4.9e)
-            and pool_rank(r.seat) < 2  # a pool is one candidate, its first member (§4.9b, TD-1476)
-            and not r.scale  # an extra's seat stands for it, never the extra (§4.9 *Scaling with the work*)
-        ]
+        seats = self._asks_seats(records)
 
         def able(r: Session) -> bool:  # a pool's first member is able when any member is: no sender, no counts
             return seat_able(r, now, self.unfillable) or self._pool_next(r, records, now) is not None
@@ -1539,11 +1593,64 @@ class MailMixin:
                 raise RpcError(f"{team} has no seat record on {want}: the teams with one are {names} (design §4.10)")
             return self._one_seat(team, by_team[team], now, self.unfillable, able, entry)
         if len(by_team) > 1:
-            raise RpcError(
-                f"{want} is served by {', '.join(sorted(by_team))}: name one with --team <team> (design §4.10)"
-            )
+            if not entry:
+                raise RpcError(
+                    f"{want} is served by {', '.join(sorted(by_team))}: name one with --team <team> (design §4.10)"
+                )
+            # a ledger entry goes to the first whose techlead can answer, in the ledger's `Team` order (§4.9f)
+            return self._first_entry_seat(want, able)
         ((name, recs),) = by_team.items()
         return self._one_seat(name, recs, now, self.unfillable, able, entry)
+
+    def _asks_seats(self, records: dict[str, Session]) -> list[tuple[str, Session]]:
+        """The question seats' records among `records`, as `--team` and `--repo` read them (§4.10)."""
+        return [
+            (a, r)
+            for a, r in records.items()
+            if mail.asks_seat(r)
+            and not r.superseded_by
+            and str(r.team or "").strip()
+            and _fillable(r)
+            and self._rules_reach(r)  # after the cut-over a built-in seat's record alone (§4.9e)
+            and pool_rank(r.seat) < 2  # a pool is one candidate, its first member (§4.9b, TD-1476)
+            and not r.scale  # an extra's seat stands for it, never the extra (§4.9 *Scaling with the work*)
+        ]
+
+    def _has_techlead(self, repo: str) -> bool:
+        """Whether the repo of that name has a techlead: a techlead seat's record for it, which a team's first Start
+        writes and a Stop leaves, and a team never started has not (design §4.9f *The form*)."""
+        return any(
+            (r.seat or {}).get("tags") is True and r.repo and Path(r.repo).name == repo
+            for _a, r in self._asks_seats(self._graph())
+        )
+
+    def _entry_seats(self, repo: str) -> list[Session]:
+        """The seats an entry with no team picked may go to (§4.10, §4.9b *A handed entry*): one for each team with
+        a techlead seat for `repo` (where none has one, each with a question seat), in the order the ledger's `Team`
+        vocabulary has, a team it leaves out after, by name."""
+        mine = [r for _a, r in self._asks_seats(self._graph()) if r.repo and Path(r.repo).name == repo]
+        mine = [r for r in mine if (r.seat or {}).get("tags") is True] or mine
+        by_team: dict[str, list[Session]] = {}
+        for r in mine:
+            by_team.setdefault(str(r.team), []).append(r)
+        order: list[str] = []
+        for root, got in (getattr(self, "_repos", None) or {}).items():
+            if Path(root).name == repo:
+                order = [str(t).casefold() for t in (got.get("ledger") or {}).get("declared_teams") or []]
+                break
+
+        def place(team: str) -> tuple[int, str]:
+            folded = team.casefold()
+            return (order.index(folded) if folded in order else len(order), folded)
+
+        now = datetime.now(UTC)
+        return [self._one_seat(t, by_team[t], now, self.unfillable, None, True) for t in sorted(by_team, key=place)]
+
+    def _first_entry_seat(self, repo: str, able: Callable[[Session], bool]) -> Session:
+        """Where two teams service the repo and none is picked: the first of `_entry_seats` that can answer and is
+        not held by its team's stop (a held seat stays able, §6 rule 3, TD-1564), else the first."""
+        records, seats = list(self._graph().values()), self._entry_seats(repo)
+        return next((r for r in seats if able(r) and not self._seat_held(r, records)), seats[0])
 
     @staticmethod
     def _one_seat(
@@ -1799,6 +1906,7 @@ class MailMixin:
         director: dict[str, Any] | None = None,
         fp: str | None = None,
         fold: bool = False,
+        remember: bool = False,
         _dry: bool = False,
         _lifting: dict[str, str] | None = None,
     ) -> dict[str, Any]:
@@ -1836,10 +1944,11 @@ class MailMixin:
             raise RpcError("a form is pressed on a reply: --reply-to <id> (design §4.10)")
         if not text and form is None:  # a form's empty fill is refused in its own words, below (TD-1698)
             raise RpcError("a message needs a body")
-        if len(text.encode()) > mail.TEXT_CAP:
-            raise RpcError(
-                f"message body over {mail.TEXT_CAP} bytes: cite a `sends` id or a reference instead (design §4.10)"
-            )
+        cap = mail.TEXT_CAP
+        if handed and str((entry or {}).get("key") or "").startswith("intake:"):
+            cap = mail.HANDED_TEXT_CAP  # a long note is handed over whole (§4.9f *The hand-off*, TD-3635)
+        if len(text.encode()) > cap:
+            raise RpcError(f"message body over {cap} bytes: cite a `sends` id or a reference instead (design §4.10)")
         if sender == SYSTEM:
             raise RpcError(
                 f"{SYSTEM!r} is the home's own name on a note about your message: no session sends as it (design §4.10)"
@@ -1978,6 +2087,13 @@ class MailMixin:
                     raise RpcError("that is not one of the suggested answers, word for word (design §4.10)")
                 if _lifting is not None or _dry or lift_first is not None:  # never the orphan road from a lift
                     raise RpcError(f"{reply_to}'s asker is gone (design §4.10)")
+                if remember:
+                    # its answer goes to the board and the reference's holders, never the director: said, not dropped
+                    # (§4.9b *Remember this*, review of #5163)
+                    raise RpcError(
+                        f"{reply_to}'s asker is gone, so its answer goes to the board and reaches no director: "
+                        "Remember this is not kept on it — answer without the tick (design §4.9b *Remember this*)"
+                    )
                 return await self._answer_orphan(replied, text, "replied", answer)
             if not named and replied.answered:
                 # A reply to an *answered for you* FYI (§4.9b) — the Overrule path — goes to the
@@ -1996,6 +2112,10 @@ class MailMixin:
             if overrule:
                 same_set = {overrule: None}
             copies = [x for x in same_set if x not in (sender, PERSON, *named)]
+        remembered: dict[str, str] | None = None
+        if remember:
+            self._may_remember(sender, kind, replied, overrule, records)
+            remembered = self._remembered(replied, overrule, records)  # type: ignore[arg-type]
         # -- a reply may *pick* one of the answers the entry it answers carries (§4.10, TD-070) ----
         # **The home checks it**: `answer` must index the `answers` of the entry `reply_to` names
         # and `text` must equal that answer exactly — or be that answer, a blank line, and the
@@ -2351,6 +2471,8 @@ class MailMixin:
             entry.entry = carried
         if lifts:
             entry.lift = lifts
+        entry.remember = bool(remember)  # the person's tick, on every copy (§4.9b *Remember this*, TD-663)
+        entry.remembered = remembered  # and what it answers, so the pass reads it alone (review of #5163)
         if _dry:
             return {}  # every check held; nothing lands (`_lifting_reply`'s first run)
         if lift_first is not None:
@@ -3164,6 +3286,7 @@ class MailMixin:
         me = self._graph().get(self._addr(str(caller)))
         if me is None:
             raise RpcError(f"{caller} cannot pass anything up: this host agent has no record of it (design §4.10)")
+        passer_repo = await self._record_repo(me)  # read before the checks, as a send's is (§4.10, TD-3998)
         held = [e for e in me.inbox if e.id == id]
         if not held:
             raise RpcError(f"{me.id} holds no entry {id}: pass up a question addressed to you (design §4.9b)")
@@ -3210,7 +3333,7 @@ class MailMixin:
         if director := self._director_to_pass_to(mine, self._addr(e.from_)):
             if asked:
                 raise RpcError(PASS_UP_TO_DIRECTOR)
-            return await self._pass_to_director(e, me.id, director, line, picks)
+            return await self._pass_to_director(e, me.id, director, line, picks, passer_repo)
         if not asked:
             raise RpcError(PASS_UP_QUESTION)
         if len(asked.encode()) > mail.TEXT_CAP:
@@ -3224,6 +3347,8 @@ class MailMixin:
         self._check_person_depth(e.from_, question=True)  # it is the asker's question in the person inbox
         at = now_iso()
         rec = {"by": me.id, "text": line, "question": asked}
+        if passer_repo:
+            rec["repo"] = passer_repo  # its bare refs are its passer's repo's (§4.10 *The text's own repo*)
         one = {"by": me.id, "at": at, "to": PERSON, "recommend": rec}
         # the copy that lands is saved first, carrying the pass; only then are the other copies marked (§4.10
         # *A move outside a send saves the side the mail lands on first*)
@@ -3296,7 +3421,7 @@ class MailMixin:
             self.person_store.save(self.person_inbox)
 
     async def _pass_to_director(
-        self, e: MailEntry, by: str, director: str, line: str, picks: list[str]
+        self, e: MailEntry, by: str, director: str, line: str, picks: list[str], passer_repo: str | None
     ) -> dict[str, Any]:
         """A pass to the org's director seat (design §4.9b, TD-661): the asker's own entry in the director's
         inbox — never refused as full, since the question is already counted on the asker's side — which makes
@@ -3304,6 +3429,8 @@ class MailMixin:
         director answers it with `--source`, or passes it on to the person, its pass the last."""
         at = now_iso()
         rec = {"by": by, "text": line}
+        if passer_repo:
+            rec["repo"] = passer_repo  # as a pass to the person's (§4.10 *The text's own repo*)
         one = {"by": by, "at": at, "to": director, "recommend": rec}
         d = self._graph()[director]
         # the director's copy lands first, carrying the pass, built from the passer's own copy; only then are the

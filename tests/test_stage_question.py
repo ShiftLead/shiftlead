@@ -568,6 +568,13 @@ def test_an_answer_elsewhere_restarts_no_count(repo):
 # -- an answer that archives -----------------------------------------------------------------------------------------
 
 
+def _reads_closed(monkeypatch) -> None:
+    """The forge as an archiving answer reads it after its close: closed unmerged, with nothing filed (§4.9c)."""
+    closed = stage_end.PullRequest(9, "a" * 40, "td190-x", "CLOSED", False, True, ("src/x.py",))
+    monkeypatch.setattr(stage_end.ForgeFacts, "pull_request", lambda *_a: closed)
+    monkeypatch.setattr(stage_end.ForgeFacts, "files_of", lambda *_a: ["src/x.py"])
+
+
 @pytest.fixture
 def dropped(repo, monkeypatch):
     """A record whose person pressed *Drop it*, with what closed and archived, in order."""
@@ -582,6 +589,7 @@ def dropped(repo, monkeypatch):
         did.append(("close", number, branch, comment))
 
     monkeypatch.setattr(stage_end.ForgeFacts, "close_pull_request", close)
+    _reads_closed(monkeypatch)
     monkeypatch.setattr(StageStore, "archive", lambda _self, tid, why: did.append(("archive", tid, why)) or {"pr": 5})
     return SimpleNamespace(store=store, did=did)
 
@@ -635,6 +643,7 @@ def test_one_that_merged_before_the_close_is_read_as_merged_on_the_next_pass(dro
 
 def test_the_archive_lands_on_the_entry_with_the_answers_words(repo, monkeypatch):
     monkeypatch.setattr(stage_end.ForgeFacts, "close_pull_request", lambda *_a: None)
+    _reads_closed(monkeypatch)
     store = _landed(repo, _choices())
     nonce = _press(store, repo, "Drop it")
     assert _answered(store, "Drop it", nonce, pr_state="open").made

@@ -91,7 +91,7 @@
     and without being in its `controllers`, never on itself, and a repo's prompts seat on a record
     of its own repo only (§4.8 *Grants*). Grant and membership are both read from
     the records on every call, so a revoke or a membership edit takes effect on the session's
-    next call and neither is cached. Reads are never gated (save a Tools page's tools shell, whose pane reads are the person's, §4.2b, and the sorter's pane and transcript, §4.9f, *designed, not built*, TD-3636), and a person at a terminal or the
+    next call and neither is cached. Reads are never gated (save a Tools page's tools shell, whose pane reads are the person's, §4.2b, and the sorter's pane and transcript, §4.9f, *Built by TD-3636*), and a person at a terminal or the
     UI is not a session, nor is the person's own shell (§4.8, TD-801). Acting is what changes a
     session — the host agent's `ACTING_RPCS`:
     `send`, `keys`, `kill`, `close`, `set_mode`, `keep`, `create`, `remove`, `decide`, `set_grants`,

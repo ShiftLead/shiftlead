@@ -288,6 +288,13 @@ class _Agent(StageMixin):
         self._full_spells: list[dict[str, str]] = []
         self.remote: dict[str, dict] = {}
         self.host_store = _Store()
+        self._taken: dict[str, dict] = {}
+
+    async def _retake(self, root: str) -> None:
+        pass
+
+    def _outside(self, _root: str, _pr: Any) -> str | None:
+        return None
 
     def _graph(self) -> dict[str, Any]:
         return {}

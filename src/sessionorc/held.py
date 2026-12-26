@@ -32,6 +32,10 @@ GH_TIMEOUT = 30.0
 # reader merges first and replies after, and the home may read in between.
 GRACE = timedelta(minutes=15)
 READS = 5  # the PRs one pass of the tick reads: one `gh pr view` each
+REST_FILES_CAP = 3000  # where the forge's REST list of a pull request's files stops, saying nothing
+# One line a file name, after one empty line a row: a renamed file is one row and two names, and the cap counts rows.
+FILES_JQ = '.[] | "", .filename, (.previous_filename // empty)'
+FILES_CUT = f"the forge lists {REST_FILES_CAP} files at most and this list reached that, so it is cut short"
 HELD_READS = 5  # the open PRs' files one repo reading reads for `held` (§4.4, TD-789), apart from READS
 NAMED = 3  # the paths one line names; the rest are *and n more*
 ROW = 2  # the crossings of one member, not dismissed, that are the Inbox row
@@ -105,14 +109,14 @@ def repo_key(root: Path | str, records: Iterable[Session]) -> list[str]:
 def paged_files(directory: Path | str | None, pr: int, timeout: float = GH_TIMEOUT) -> list[str] | str:
     """Every file a PR changes, read whole — the forge's paginated list, never `gh pr view --json files`,
     which stops at 100 (TD-684) — with a renamed file's old name (`previous_filename`) beside its new one, or
-    why it could not be read. The one reader of a PR's files: the repo reading's (`reports.pr_files`) and
-    `ao pr held`'s (`pr_read`), so the two never disagree (§4.4 *A filing PR nobody holds is a work order*,
-    TD-1810)."""
+    why it could not be read, a list the forge cut short (`FILES_CUT`) among them. The one reader of a PR's
+    files: the repo reading's (`reports.pr_files`) and `ao pr held`'s (`pr_read`), so the two never disagree
+    (§4.4 *A filing PR nobody holds is a work order*, TD-1810)."""
     try:
         cp = subprocess.run(
             [
                 "gh", "api", f"repos/{{owner}}/{{repo}}/pulls/{pr}/files", "--paginate",
-                "--jq", ".[] | .filename, (.previous_filename // empty)",
+                "--jq", FILES_JQ,
             ],
             capture_output=True, text=True, timeout=timeout, cwd=None if directory is None else str(directory),
         )  # fmt: skip
@@ -120,7 +124,14 @@ def paged_files(directory: Path | str | None, pr: int, timeout: float = GH_TIMEO
         return f"gh could not be asked: {type(e).__name__}"
     if cp.returncode != 0:
         return ((cp.stderr or "").strip().splitlines() or ["gh api failed"])[-1][:200]
-    return [line.strip() for line in (cp.stdout or "").splitlines() if line.strip()]
+    return listed(cp.stdout or "")
+
+
+def listed(out: str) -> list[str] | str:
+    """The file names of what `FILES_JQ` printed, or `FILES_CUT`: a cut list is never taken as the whole (§4.9c *A pull
+    request's files are read whole*), since a protected file past the cut would read as not touched."""
+    lines = [line.strip() for line in out.splitlines()]
+    return FILES_CUT if lines.count("") >= REST_FILES_CAP else [line for line in lines if line]
 
 
 def pr_files(pr: int, cwd: str | None = None) -> list[str]:

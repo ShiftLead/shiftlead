@@ -19,10 +19,11 @@ import threading
 import time
 from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from sessionorc import (
+    accounts,
     adapters,
     agent_common,
     branchsweep,
@@ -38,12 +39,14 @@ from sessionorc import (
     homesweep,
     hosts,
     installread,
+    intake,
     keptwork,
     link,
     logins,
     mail,
     naming,
     paths,
+    prefs_groom,
     reports,
     roomwait,
     teamstore,
@@ -129,6 +132,7 @@ from sessionorc.agent_common import (
 from sessionorc.agent_ids import given_of, settle_key
 from sessionorc.agent_mail import handed_list
 from sessionorc.agent_spend import SEAT_EVERY, _metered_of
+from sessionorc.agent_stage import switched_teams
 from sessionorc.gitinfo import UNKNOWN as GIT_UNKNOWN
 from sessionorc.gitinfo import changed_files, clean_and_pushed, git_info, work_left
 from sessionorc.instants import instant
@@ -140,6 +144,7 @@ from sessionorc.models import (
     RECENT_FILES,
     RECENT_LINKS,
     RECENT_PROMPTS,
+    SORTER_MARK,
     SYSTEM,
     Pending,
     ProgressEntry,
@@ -198,7 +203,7 @@ FILLED_FOR = "[shiftlead] you are filled for: "
 # person's Restart, and a team's start by a schedule or by rule 8
 NOT_RESTARTS = ("person", "start", "schedule", "work")
 # a built-in seat's record mark → the seat's key in a built-in set (§4.9d *The store*)
-BUILTIN_SEAT_KEYS = {"techlead": "tech-lead", "sweeper": "sweeper", "prompts": "prompts"}
+BUILTIN_SEAT_KEYS = {"techlead": "tech-lead", "sweeper": "sweeper", "prompts": "prompts", "sorter": "sorter"}
 # the replays of a built-in seat or the director on a node that a node's refusal of the list makes none of (§4.9d
 # *How each one runs*): rule 3's fill and rule 1's lost-brief replay, which send the launch record's list; rule 1 makes
 # no crash replay of a seat, whose ending is rule 3's to fill (§6 rule 1)
@@ -239,6 +244,9 @@ def filled_for(cause: dict[str, Any] | None) -> str | None:
         what = ", ".join(str(i) for i in cause.get("filing") or []) or None
         if cause.get("ready"):
             what = "ready " + ", ".join(str(i) for i in cause["ready"])
+    elif cause["by"] == "groom":
+        # the director's groom pass (§4.9b *Grown and groomed*, TD-663): `first` is the seed's
+        what = "the first pass: seed it" if (cause.get("due") or cause.get("groom")) == "first" else None
     else:
         what = cause.get("member")
     return f"{FILLED_FOR}{cause['by']}" + (f" — {what}" if what else "")
@@ -720,6 +728,10 @@ class TickMixin:
         if snapshot_at - self._pruned_at > PRUNE_EVERY and not sweeping and not quiet:
             pruned_before, self._pruned_at = self._pruned_at, snapshot_at
             live, live_ids, scratch, named = self._sweep_snapshot(snapshot_at)
+            if self.mode == "home":  # a note goes 14 days after its last part is done (§4.9f *The intake*)
+                pruning = asyncio.create_task(self._intake_prune(snapshot_at))
+                self._bg.add(pruning)
+                pruning.add_done_callback(self._bg.discard)
             # kept as a pass (TD-1506) the tick never waits on (TD-1945): `_prune_task` is what the tests drain, as
             # every `*_task` pass is drained
             self._prune_task = asyncio.create_task(
@@ -1671,6 +1683,7 @@ class TickMixin:
                 # the pause line waits for the brief (§4.3 *No send until it is in*): `sent_at` stays unset,
                 # so it is tried again once the brief is in, and a gate that ends first sends no line
                 pause_due = not s.gated.get("sent_at") and s.pause_prompt and not self._brief_holds(s)
+                pause_due = pause_due and s.builtin != SORTER_MARK  # no half-done work to hand over (§4.9f)
                 if pause_due and not self._on_a_dialog(s):
                     try:
                         await self._submit(s.id, adapters.get(s.adapter), s.pause_prompt)
@@ -1850,10 +1863,16 @@ class TickMixin:
             await self._director_notes(now)  # the director's notes that closed (§4.9b *What closes them*, TD-1934)
         except Exception:  # noqa: BLE001 — one pass's read never costs the seats theirs
             log.exception("the director's notes pass failed")
+        if self._first_shape_off:
+            await self._sorter_write(records)  # whether or not any team is started (§4.9d, TD-3636)
         for s in records:
             if s.host == self.host and s.id in self._unread:
                 continue  # its reading failed: no rule acts on a state that is not this tick's (§4.4, TD-3443)
             try:
+                if s.builtin == SORTER_MARK and s.host == self.host:
+                    # its own rule alone: no rule restarts, moves, nudges or ceilings it (§4.9f, TD-3636)
+                    await self._sorter_pass(s, now, records)
+                    continue
                 self._released_prune(s)  # every record of the repo, at work or not (TD-1706)
                 await self._scheduled_start(s, now)
                 if not self._first_shape_off and await self._extra_drop(s):
@@ -4894,6 +4913,7 @@ class TickMixin:
         never moved (invariant 5)."""
         return bool(
             s.unattended
+            and s.builtin != SORTER_MARK  # the sorter is closed and filled afresh, never moved (§4.9f, TD-3636)
             and s.supervised  # a replay reads its launch record, which only a supervised create writes
             and s.host == self.host
             and s.seat_model
@@ -5103,6 +5123,7 @@ class TickMixin:
         mark: dict[str, Any] | None = None,
         closing: str | None = None,
         held: bool = False,
+        whole_prompt: bool = False,
         **extra: Any,
     ) -> None:
         """One restart by the tick (§6): the record's launch record handed to `create` again — here,
@@ -5164,7 +5185,8 @@ class TickMixin:
                 params["succeeds"] = s.id
                 renamed = mark_name
             read = await self._refill_prompt(s, params, entry)
-            if params.get("prompt"):
+            if params.get("prompt") and not whole_prompt:
+                # `whole_prompt`: the prompt is this fill's, built whole, and nothing of a person's words in it is cut
                 # the launch record keeps the prompt as this create hands it, so a stored prompt carries
                 # the last fill's line: it goes, whatever replays now, and a fill's own is added
                 params["prompt"] = params["prompt"].split(f"\n\n{FILLED_FOR}", 1)[0]
@@ -5396,7 +5418,7 @@ class TickMixin:
             and r.id not in self.unfillable
         )
 
-    def _prompt_causes(self, s: Session, records: list[Session]) -> list[dict[str, Any]]:
+    def _prompt_causes(self, s: Session, records: list[Session], now: datetime | None = None) -> list[dict[str, Any]]:
         """What the director seat is filled for (§6 rule 3, §4.9b *The director seat*, TD-642), in this order:
         `asks` — each question passed up to it, by id; then `prompt` — each unattended supervised record of
         the org, neither superseded nor suspended, never itself, with a permission no rule of the person's
@@ -5404,7 +5426,8 @@ class TickMixin:
         permission on its stack, keyed by member and the prompt's own id (`prompt`: its `tool_use_id`, else
         its text). An interactive record's
         prompt is the person's alone, as is one only its terminal answers; an unsupervised unattended record's
-        fills nothing, though `permit` may answer it (TD-2528)."""
+        fills nothing, though `permit` may answer it (TD-2528). Then, the director's alone at the home, `groom`
+        (`prefs_groom.groom_cause`, §4.9b *Grown and groomed*, TD-663)."""
         causes: list[dict[str, Any]] = [{"by": "asks", "ask": i} for i in s.asks_ids(home=self.host)]
         # a repo's prompts seat reads the unattended sessions of its repo alone (§4.9d, TD-2065), by checkout name
         mine = (Path(str(s.repo)).name if s.repo else "") if s.builtin == "prompts" else None
@@ -5435,6 +5458,14 @@ class TickMixin:
             watch = self._watch_cause(s, records, datetime.now(UTC))
             if watch is not None:
                 causes.append(watch)
+        if s.builtin is None and self.mode == "home":
+            # the director's groom pass, last: a question or a prompt waits on it, a pass on nobody (§6 rule 3 `groom`,
+            # TD-663) — keyed by when it came due, so it is filled once per due and never while its proposal stands
+            groom = prefs_groom.groom_cause(
+                settings_mod.director(settings_mod.load())["groom"], now or datetime.now(UTC)
+            )
+            if groom is not None:
+                causes.append(groom)
         return causes
 
     def _ready_cause(self, s: Session, records: list[Session], now: datetime) -> dict[str, Any] | None:
@@ -5646,7 +5677,7 @@ class TickMixin:
         seat = s.seat or {}
         trigger = seat.get("trigger")
         if trigger in ("team", "prompt"):
-            causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records)
+            causes = self._team_causes(s, records) if trigger == "team" else self._prompt_causes(s, records, now)
 
             def same(a: dict[str, Any], b: dict[str, Any]) -> bool:
                 if "ready" in a or "ready" in b:
@@ -5658,7 +5689,7 @@ class TickMixin:
                         and a.get("by") == b.get("by")
                         and set(b.get("ready") or ()) <= set(a.get("ready") or ())
                     )
-                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since"))
+                return all(a.get(k) == b.get(k) for k in ("by", "member", "ask", "prompt", "filing", "since", "groom"))
 
             kept = [e for e in s.seat_filled if isinstance(e, dict) and any(same(e, c) for c in causes)]
             if kept != s.seat_filled:
@@ -6006,6 +6037,11 @@ class TickMixin:
         # waited (the seat running, held, paused) would leave the next interval due with nothing changed since this
         # fill (§4.9b *Woken by the home*, review of #5164)
         seen_now = self._watch_digest(s) if cause and cause.get("by") == "watch" and "seen" in cause else None
+        # the person's file as this fill reads it, for Accept: taken before the launch, so an edit saved while the
+        # session starts is refused at Accept rather than written over (§4.9b, review of #5163)
+        prefs_base = None
+        if cause and cause.get("by") == "groom":
+            prefs_base = prefs_groom.digest(((s.seat or {}).get("prefs") or {}).get("own"))
         await self._replay(
             s, "fill", mark={"for": "seat_due"} if said else None, closing=said, keep_mail=True, **on_login
         )
@@ -6018,6 +6054,9 @@ class TickMixin:
                 was = (s.watch_seen or {}).get("digest") if isinstance(s.watch_seen, dict) else None
                 new.watch_seen = {"at": now_iso(), "digest": seen_now, "was": was}
             self._save(new)
+            if cause.get("by") == "groom":
+                # kept at the home, so a fill that proposed nothing comes again (§6 rule 3 `groom`, review of #5163)
+                prefs_groom.filled(cause, prefs_base)
 
     async def _director_reads(self, s: Session, cause: dict[str, Any]) -> str:
         """The director's second closing line (§4.9b *Its first read*, *A level the person sets*, TD-662): the level in
@@ -6396,6 +6435,58 @@ class TickMixin:
         except Exception:  # noqa: BLE001 — the `repos` events go out either way
             log.exception("the Queue's pass before the repos events failed")
 
+    def _mark_taken(self, root: str, reading: dict[str, Any]) -> None:
+        """The `taken` mark on a repo reading's entries (design §4.4 *Work already begun is counted apart*): the stage
+        pass's answer for the repo (`_taken`), and on an entry it does not name a live session's claim
+        (`_live_claims`), worked out from the records as they stand. Until the first answer since the home's start the
+        `stage` and `pr` marks of the stored reading are carried. A repo no switched team names has none, and before the
+        cut-over no pass runs, so nothing is marked."""
+        led = reading.get("ledger")
+        if not isinstance(led, dict) or not isinstance(led.get("entries"), list):
+            return
+        name = PurePath(root).name
+        taken: dict[str, dict[str, Any]] = {}
+        if self._first_shape_off and name in self._switched_repos():
+            if (answer := self._taken.get(name)) is None:
+                was = ((self._repos.get(root) or {}).get("ledger") or {}).get("entries") or []
+                answer = {
+                    str(e.get("id")): e["taken"]
+                    for e in was
+                    if isinstance(e, dict) and (e.get("taken") or {}).get("by") in ("stage", "pr")
+                }
+            ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
+            for o, ref, _at in self._live_claims():
+                if ref in ids:
+                    taken.setdefault(ref, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
+            taken.update(answer)
+        reading["ledger"] = ledger_mod.mark_taken(led, taken)
+
+    def _switched_repos(self) -> set[str]:
+        """The repos some switched team names (§4.4 *What the stage passes tell it*): the stage pass's last reading of
+        `settings.yml`, read here before its first."""
+        teams = self.__dict__.get("_stage_teams")
+        if teams is None:
+            try:
+                teams = switched_teams(settings_mod.load())
+            except Exception:  # noqa: BLE001 — a settings file that cannot be read names no repo until it can
+                log.exception("reading the switched teams failed")
+                return set()
+        return set(teams.values())
+
+    async def _retake(self, root: str) -> None:
+        """A stored reading's marks worked out again (design §4.4 *Work already begun is counted apart*): where they
+        differ from those it carries, it is marked again, saved and pushed as a `repos` event."""
+        cur = self._repos.get(root)
+        if cur is None or not isinstance(cur.get("ledger"), dict):
+            return
+        marked = dict(cur)
+        self._mark_lanes(root, marked)
+        if marked["ledger"] == cur["ledger"]:
+            return
+        self._repos[root] = marked
+        self.repos_store.save(self._repos)
+        await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
+
     def _repo_lanes(self, root: str) -> list[tuple[list[str], str]]:
         """The repo's lanes (design §4.4 *An entry no lane takes is marked*): `(lane words, team)` of every record
         the home holds whose `repo` resolves to the checkout and that carries a lane — live or ended, never one
@@ -6451,11 +6542,13 @@ class TickMixin:
             log.warning("the no-lane clocks could not be kept: %s", e)
 
     def _mark_lanes(self, root: str, reading: dict[str, Any]) -> None:
-        """The no-lane mark on a repo reading about to be compared and stored (design §4.4 *An entry no lane takes
-        is marked*, TD-1573): its `ledger` replaced by `ledger.mark_no_lane`'s copy, from the records as they stand;
+        """The marks on a repo reading about to be compared and stored: the work already begun (`_mark_taken`), then
+        the no-lane mark (design §4.4 *An entry no lane takes is marked*, TD-1573): its `ledger` replaced by
+        `ledger.mark_no_lane`'s copy, from the records as they stand;
         an unserved repo marks nothing, and a reading with `error` is left as it is. After the cut-over (§4.9e,
         TD-1573's re-read, TD-2604) no lane is passed, so nothing is marked, and no note is sent: the copy, the drop
         and the rebuild alone."""
+        self._mark_taken(root, reading)
         led = reading.get("ledger")
         if isinstance(led, dict) and self._first_shape_off:
             reading["ledger"] = ledger_mod.mark_no_lane(led, [])
@@ -6807,6 +6900,9 @@ class TickMixin:
             return None
         v = self._applied(root, v)  # a press landing, laid over (§4.4 *A press is drawn as it lands*, TD-1508)
         v = {**v, "n": self._repos.n.get(root)}  # the reading's count (§4.4 *It is never behind a press*, TD-3217)
+        # the person's line over the repo's own, read now, so a press shows at once (§4.9f *The accounts*, TD-3634)
+        own = accounts.person_about(settings_mod.load(), str(v.get("name") or ""))
+        v = {**v, "about": own or str(v.get("about_repo") or ""), "about_own": own}
         if notices := (self.__dict__.get("_notices") or {}).get(root):
             v["notices"] = [dict(x) for x in notices]  # derived, never stored (§4.4b)
         marks = {
@@ -7087,6 +7183,7 @@ class TickMixin:
                     **({"seams": old["seams"]} if old.get("seams") is not None else {}),
                     **({"synopses": old["synopses"]} if old.get("synopses") is not None else {}),
                     **({"pdm_live": old["pdm_live"]} if old.get("pdm_live") is not None else {}),
+                    **({"about_repo": old["about_repo"]} if old.get("about_repo") is not None else {}),
                     "at": str(old.get("at") or stamp),
                 }
         return out
@@ -7201,6 +7298,13 @@ class TickMixin:
         if due:  # `director.merge_paths` read against this repo's own globs (§4.9b, §5, TD-1936)
             merge_bound = TickMixin._merge_bound(root)
         pdm_live = installread.pdm_live(root) if due else old.get("pdm_live")
+        about = old.get("about_repo")
+        if due or about is None:  # the repo's own line, on the reading's cadence (§4.9f *The accounts*, TD-3634)
+            try:
+                got = accounts.repo_about(root)
+                about = about if got is None else got
+            except Exception:  # noqa: BLE001 — a line that cannot be read keeps the last one
+                log.exception("reading the description of %s failed", root)
         reading = {
             "name": Path(root).name,
             "root": root,
@@ -7214,6 +7318,7 @@ class TickMixin:
             **({"merge_bound": merge_bound} if merge_bound else {}),
             # the worktrees whose `.pdm-python` names the live copy's Python (§4.7 **repos**, TD-3346)
             **({"pdm_live": pdm_live} if pdm_live is not None else {}),
+            **({"about_repo": about} if about is not None else {}),
             # what closed, and by which PR (§4.4 *Repo facts*, TD-604): the history's and the PRs' join
             "completed": ledger_mod.completed(led.get("recent"), (prs or {}).get("recent")),
             "at": at if due else str(old.get("at") or at),
@@ -7769,16 +7874,12 @@ class TickMixin:
         if not self._pressure_lock.acquire(blocking=False):
             return False
         try:
-
-            def live_now(path: str) -> bool:
-                return any(s.scratch == path and not is_ended(s) for s in list(self.sessions.values()))
-
             troots, blind = adapters.transcript_roots()
             got = scratch_mod.reclaim(
                 pool,
                 paths.home(),
                 named,
-                live_now,
+                self._live_scratch,
                 None if blind else troots,
                 lambda: diskbook.share_free(pool),
                 time.time(),
@@ -7856,25 +7957,37 @@ class TickMixin:
 
     @staticmethod
     def _scratch_root() -> str:
-        return getattr(hosts.local_host(), "scratch_root", None) or hosts.DEFAULT_SCRATCH_ROOT
+        return getattr(hosts.local_host(), "scratch_root", None) or hosts.default_scratch_root()
 
     @staticmethod
     def _seat_root() -> str:
         return getattr(hosts.local_host(), "seat_root", "") or ""
 
-    def _copies_root(self) -> str:
-        """This host's `copies_root` as the create reads it (§4.6 *A seat's copies lie on disk*, TD-2626): '' where
-        off; the sweep never makes its `shiftlead-<uid>/`."""
+    def _live_scratch(self, path: str) -> bool:
+        """Whether a live record holds the directory at `path`, its scratch or its twin (§4.6 *A twin among a root's
+        own directories*, TD-3857): read again from a list copy just before a removal."""
+        token = os.path.basename(path)
+        return any(
+            s.scratch and os.path.basename(s.scratch) == token and not is_ended(s) for s in list(self.sessions.values())
+        )
+
+    def _twin_root(self, walked: list[str]) -> str:
+        """The `copies_root` the hourly sweep walks for twins (§4.6, TD-2626), '' for none: off, too long to be
+        used, or a root already `walked`, which is walked once (TD-3857). Never made here."""
         copies = getattr(hosts.local_host(), "copies_root", "") or ""
-        if not copies or scratch_mod.copies_unusable(copies, [self._scratch_root(), self._seat_root()]):
+        if not copies or len(os.fsencode(copies)) > scratch_mod.MAX_ROOT:
             return ""
-        return copies
+        return "" if any(os.path.realpath(copies) == os.path.realpath(r) for r in walked) else copies
 
     def _scratch_pools(self) -> list[str]:
-        """The roots the hourly sweep walks (§4.6, TD-2082): `scratch_root`, and a `seat_root` that differs from it
-        and has a reading, so roots set equal are swept once and a missing mount is never made."""
+        """The roots the hourly sweep walks (§4.6, TD-2082): `scratch_root`, a `seat_root` that differs from it
+        and has a reading, so roots set equal are swept once and a missing mount is never made, and the former
+        default while a directory is there (*Scratch lies on disk*, TD-3857). The pressure pass reads none but
+        its pool."""
         root, seat = self._scratch_root(), self._seat_root()
-        return [root, seat] if seat and seat != root and scratch_mod.has_reading(seat) else [root]
+        pools = [root, seat] if seat and seat != root and scratch_mod.has_reading(seat) else [root]
+        former = scratch_mod.former_root(getattr(hosts.local_host(), "former_scratch_root", ""), root, seat)
+        return [*pools, former] if former else pools
 
     def _seat_free(self) -> dict[str, Any] | None:
         """`seat_root`'s free space, `not_mounted` where it has no reading; None where it is unset or is `scratch_root`,
@@ -8065,10 +8178,6 @@ class TickMixin:
                 tallies["scratch"].keep(scratch[rid], "large scratch")
                 log.warning("large scratch: %s holds more than %d stale files", rid, scratch_mod.SWEEP_TOUCH_FILES)
         if named is not None and not late("scratch"):
-
-            def live_now(path: str) -> bool:
-                return any(s.scratch == path and not is_ended(s) for s in list(self.sessions.values()))
-
             kept: list[tuple[str, str]] = []
             try:
                 troots, blind = adapters.transcript_roots()
@@ -8084,29 +8193,25 @@ class TickMixin:
                             named,
                             hosts.local_host().scratch_keep_hours,
                             time.time(),
-                            live_now,
+                            self._live_scratch,
                             troots,
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
                             saver=saver,
                         )
-                    if croot := self._copies_root():  # §4.6 *A seat's copies lie on disk*: twins by their run's record
+                    if croot := self._twin_root(roots):  # §4.6 *A seat's copies lie on disk*: twins by record
                         kept += scratch_mod.sweep(
                             croot,
                             paths.home(),
-                            scratch_mod.twin_named(named, croot),
+                            named,
                             hosts.local_host().scratch_keep_hours,
                             time.time(),
-                            lambda twin: any(
-                                s.scratch and str(scratch_mod.twin_of(s.scratch, croot)) == twin and not is_ended(s)
-                                for s in list(self.sessions.values())
-                            ),
+                            self._live_scratch,
                             troots,
                             tallies["scratch"],
                             dry=dry,
                             deadline=deadline,
-                            size_live=True,  # `keep_alive` walks the pools alone, so a live twin is sized here
                             saver=saver,
                         )
                     if saver is not None:  # after every root, so the ones not tried yet go first
@@ -8116,6 +8221,7 @@ class TickMixin:
                             root, paths.home(), troots, time.time(), tallies["scratch"], dry=dry, deadline=deadline
                         )
                     held = scratch_mod.held_once()  # part 4: a seat's copies/, `/proc` read once for every root
+                    seen: set[str] = set()
                     for root in roots:
                         kept += scratch_mod.release_copies(
                             root,
@@ -8126,6 +8232,7 @@ class TickMixin:
                             dry=dry,
                             deadline=deadline,
                             held=held,
+                            seen=seen,
                         )
             except Exception:  # noqa: BLE001 — the scratch rule never stops the rest of the sweep
                 tallies["scratch"].unlisted = True
@@ -10648,10 +10755,15 @@ def _prune_drafts(
                     log.info("pruned draft %s (unclaimed, nothing written for an hour)", folder.name)
                 continue
             by = str(claim.get("by") or "")
-            if by.startswith("hand:"):
+            if by.startswith("intake:"):  # a note's own folder: kept while the note is (§4.9f)
+                gone = not claim.get("entries") and not intake.note_file(by[len("intake:") :]).exists()
+                if gone and not rm.rmtree(folder):
+                    log.info("pruned draft %s (its note is gone)", folder.name)
+                continue
+            if by.startswith("hand:") or "@" in by:  # a node's session holds no file here: kept as a hand-off's
                 at = instant(claim.get("at"))
                 if at is not None and keep > 0 and at.timestamp() < cutoff and not rm.rmtree(folder):
-                    log.info("pruned draft %s (handed as %s, older than %d days)", folder.name, by[5:], keep)
+                    log.info("pruned draft %s (claimed by %s, older than %d days)", folder.name, by, keep)
                 continue
             if not by or live_ids is None or by in live_ids or keep <= 0:
                 continue

@@ -45,6 +45,8 @@ console.log(JSON.stringify({
   ].map(AO.sentState),
   entry: AO.sentEntry({ id: "m-1", kind: "ask", to: ["ao-a-1", "person"], to_names: ["techlead", "person"],
     subject: "TD-9 <b>merge?</b>", about: "TD-9", at: "2026-11-06T10:00:00Z", lead_html: "<p>ok?</p>", rest_html: "" }),
+  once: AO.sentEntry({ id: "m-2", kind: "note", to: ["ao-a-1"], subject: "Merged.", subject_is_lead: true,
+    lead_html: "<p>Merged.</p>", rest_html: "" }),
   ready: [
     AO.readySummary([["agent idle", true], ["tree clean", true]]),
     AO.readySummary([["agent idle", true], ["branch pushed", false], ["outcomes reported (1 owed)", false]]),
@@ -211,3 +213,13 @@ def test_the_sent_card_fetches_bodies_on_each_unfold_and_counts_from_the_record(
     )
     assert "sum.innerHTML = AO.sentSummary(n, waiting);" in js
     assert "renderInbox(v); renderSent(v); }" in js
+
+
+@pytest.mark.unit
+def test_a_sent_entry_that_is_its_own_subject_is_drawn_once():
+    """§4.5a **subject** (TD-4043): the Sent card draws the paragraph alone, as its headline; one with a subject
+    of its own keeps both lines."""
+    got = _probe()
+    assert got["once"].count("Merged.") == 1 and '<div class="body md headline"><p>Merged.</p></div>' in got["once"]
+    assert 'class="st subj"' not in got["once"]
+    assert 'class="st subj"' in got["entry"] and '<div class="body md"><p>ok?</p></div>' in got["entry"]

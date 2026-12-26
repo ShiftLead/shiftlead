@@ -5,6 +5,7 @@ ready fields*, §6 rule 3 `watch` (the wake on a ready PR), §4.7 `ao pr show` a
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -13,7 +14,7 @@ import pytest
 from conftest import park_ticks
 from design_doc import section
 
-from sessionorc import cadence, director_merge, reports, sync
+from sessionorc import cadence, director_merge, held, reports, sync
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_director import digest_due
@@ -47,6 +48,7 @@ def _repo(tmp_path: Path, held: str = "held:\n  - docs/notes/held/**\n") -> Path
 
 def _delegate(merge: bool = True, review: str = "none", paths=None, at: str = "08:00") -> None:
     d = {"work": "on", "delegate": ["merge"] if merge else [], "review": review, "digest_at": at}
+    d["groom"] = "off"  # the seed's pass, due on a director never groomed, is test_prefs_groom's
     if paths is not None:
         d["merge_paths"] = paths
     settings_mod.save({"director": d})
@@ -669,6 +671,32 @@ async def test_the_act_record_closes_after_seven_days(agent, tmp_path):
         assert old not in left, "seven days old: closed"
         assert young in left, "six days old: open"
         await person.call("kill", id=d)
+
+
+@pytest.mark.parametrize(("said", "read"), [("PullRequest.diff too_large", True), ("HTTP 502: Bad Gateway", False)])
+def test_read_pr_reads_a_pull_request_whose_diff_the_forge_refuses_as_too_large(monkeypatch, said, read):
+    """TD-3531: read without its diff, which says so; any other failure of that read is still the whole read's."""
+
+    def gh(args, _cwd, _timeout):
+        if args[:2] == ["pr", "diff"]:
+            return said, ""
+        return None, json.dumps({"state": "OPEN", "headRefOid": HEAD}) if args[:2] == ["pr", "view"] else ""
+
+    monkeypatch.setattr(director_merge, "_gh", gh)
+    monkeypatch.setattr(director_merge, "pr_files", lambda n, *a, **kw: ["a", "b"])
+    got = director_merge.read_pr("o/r", 9)
+    if read:
+        assert (got["files"], got["diff"], got["diff_refused"], got["truncated"]) == (["a", "b"], None, said, False)
+    else:
+        assert got == said
+
+
+def test_a_list_of_another_repos_files_cut_at_the_cap_is_never_taken_as_whole(monkeypatch):
+    out = "".join(f"\nf{i}\n" for i in range(3000))
+    monkeypatch.setattr(director_merge, "_gh", lambda *a, **kw: ("", out))
+    assert director_merge.pr_files(9, "o/r") == held.FILES_CUT
+    monkeypatch.setattr(director_merge, "_gh", lambda args, *a, **kw: ("", "{}" if args[1] == "view" else out))
+    assert director_merge.read_pr("o/r", 9) == held.FILES_CUT, "the merge's read refuses it too"
 
 
 def test_ao_pr_parses_show_and_merge():

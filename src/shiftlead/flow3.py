@@ -18,7 +18,7 @@ from typing import Any
 import yaml
 
 from sessionorc import adapters, briefs, cadence, ledgerboard, paths, teamstore
-from shiftlead import audit_globs, coverage, repoconfig
+from shiftlead import audit_globs, code_size, coverage, repoconfig
 
 FORMAT = 3
 FILE = "flow.yml"
@@ -37,10 +37,23 @@ CAN_MERGE = ("work-pushed", "ship")
 WRITES = ("design", "build")
 TOP_KEYS = ("format", "name", "max-moves", "stages", "audits")
 STAGE_KEYS = ("name", "does", "model", "takes", "only-when", "prompts", "brief", "also")
-AUDIT_KEYS = ("name", "model", "every", "touching", "batch", "coverage", "fixes", "prompts", "brief", "also")
+AUDIT_KEYS = (
+    "name",
+    "model",
+    "every",
+    "touching",
+    "batch",
+    "coverage",
+    "fixes",
+    "size",
+    "list",
+    "prompts",
+    "brief",
+    "also",
+)
 # the keys of a built-in flow's audits a repo sets in `.shiftlead.yml`'s `flows:`: how often each runs, and its
 # paths and tools (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160)
-REPO_KEYS = ("every", "touching", "fixes", "coverage")
+REPO_KEYS = ("every", "touching", "fixes", "coverage", "size")
 # the last key of a built-in's text as a repo sets it: the keys it set, by audit. Not in `TOP_KEYS`: no flow file has it
 REPO_SET = "repo-set"
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
@@ -256,6 +269,10 @@ def _audits(
                 bad.append(
                     f"{name}: `coverage:` stands only beside `batch:`: its findings are read line by line (rule 10)"
                 )
+        if "list" in a:
+            bad += [f"{name}: {why} (rule 10)" for why in _list_problems(a)]
+        if "size" in a and (why := code_size.problem(a["size"])) is not None:
+            bad.append(f"{name}: `size:` {why} (rule 10)")
         if not a.get("brief"):
             bad.append(
                 f"{name}: an audit needs a `brief:`: docs, tests, code, or a brief of the person's own (rule 10)"
@@ -285,6 +302,27 @@ def batch_of(audit: Mapping[str, Any]) -> int | None:
     entry*, TD-3038), or None where the audit has no `batch:` or one the check refuses."""
     raw = audit.get("batch")
     return int(raw["max"]) if raw is not None and _batch_problem(raw) is None else None
+
+
+def _list_problems(audit: Mapping[str, Any]) -> list[str]:
+    """Why an audit's `list: <n>` cannot stand where it does (rule 10, TD-3645): `n` a whole number from 1, beside a
+    clock of hours or days or `never`, and beside none of `touching:`, `batch:`, `fixes:` and `coverage:`."""
+    out = []
+    n = audit.get("list")
+    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+        out.append(f"`list:` is a whole number of findings from 1, not {n!r}")
+    every = str(audit.get("every", ""))
+    if every.endswith(" merged-pull-requests"):
+        out.append("`list:` stands only beside hours, days or `never`, not a count of merged pull requests")
+    out += [f"`{k}:` is refused beside `list:`" for k in ("touching", "batch", "fixes", "coverage") if k in audit]
+    return out
+
+
+def list_of(audit: Mapping[str, Any]) -> int | None:
+    """An audit's `list:`, the most findings its one list holds (§4.9c *An audit looks for work that earns too
+    little*, TD-3645), or None where the audit has none or one that is no number from 1."""
+    n = audit.get("list")
+    return n if isinstance(n, int) and not isinstance(n, bool) and n >= 1 else None
 
 
 def _fixes(raw: Any, stages: Mapping[str, dict[str, Any]], bad: list[str]) -> None:
@@ -551,6 +589,32 @@ def independent_review(doc: Any) -> frozenset[str]:
         for o in (*OUTCOMES[st["kind"]], OTHER):
             _move(st, o, st["outs"].get(o, "person"), stages, audits, bad)
     return frozenset(k for k, st in stages.items() if st["kind"] in WRITES and _skips_review(stages, k))
+
+
+def merges_alone(doc: Mapping[str, Any], key: str) -> bool:
+    """Whether the design stage `key` of `doc` writes a design that merges by itself (§4.9c *A design begun after a
+    build starts clean*): from it, `work-pushed` and then each review's `ship` reach merge or the person with no build
+    stage on the way, and no answer of that person's names one. Elsewhere the design and the code share one pull
+    request by the flow's own shape."""
+    stages = {key_of(st.get("name")): st for st in doc.get("stages") or [] if isinstance(st, Mapping)}
+    stage, outcome, seen = stages.get(key), "work-pushed", {key}
+    if stage is None or stage.get("does") != "design":
+        return False
+    while True:
+        raw = stage.get(outcome, "person")
+        move = raw if isinstance(raw, Mapping) else {"to": raw}
+        to = str(move.get("to"))
+        if to == "merge":
+            return True
+        if to == "person":
+            answers = move.get("answers") or {}
+            return not any((stages.get(key_of(a)) or {}).get("does") == "build" for a in answers.values())
+        to = key_of(to)
+        stage = stages.get(to)
+        if stage is None or stage.get("does") == "build" or to in seen:
+            return False
+        seen.add(to)
+        outcome = "ship" if stage.get("does") == "review" else "work-pushed"
 
 
 def _reach(

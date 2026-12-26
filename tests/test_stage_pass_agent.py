@@ -68,6 +68,14 @@ class _Agent(StageMixin):
         self.dispatched: list[dict] = []
         self.answer: dict[str, Any] = {"result": {"ok": True}}
         self.sessions: dict[str, Any] = {}
+        self._taken: dict[str, dict] = {}
+        self.retaken: list[str] = []  # each checkout whose marks a pass had worked out again (TD-3530)
+
+    async def _retake(self, root: str) -> None:
+        self.retaken.append(root)
+
+    def _outside(self, _root: str, _pr: Any) -> str | None:
+        return None
 
     def _graph(self) -> dict[str, Any]:
         return {
@@ -586,3 +594,43 @@ def test_a_call_the_loops_shutdown_cancels_stops_the_pass() -> None:
         loop.call_soon_threadsafe(loop.stop)
         thread.join(5)
         loop.close()
+
+
+@pytest.mark.parametrize("unread", [None, RuntimeError("boom")], ids=["gave none", "raised"])
+def test_the_pass_keeps_what_has_begun_and_marks_every_checkout_of_the_repo_again(unread: Exception | None) -> None:
+    """§4.4 *Work already begun is counted apart* (TD-3530): `_stage_repo` keeps the pass's `taken` by the repo's name
+    and marks its checkouts again; a pass that read none, or raised, keeps the last answer and marks them again all the
+    same, since a claim is read from the home's own records."""
+    agent = _Agent()
+    agent._repos = {"/c/r": {}, "/n/r": {}, "/c/s": {}}
+    mark = {"TD-7": {"by": "stage", "why": "at Build, merging"}}
+
+    def answering(got: Any) -> Any:
+        def call(**_kw: Any) -> Any:
+            if isinstance(got, Exception):
+                raise got
+            return got
+
+        return SimpleNamespace(call=call)
+
+    async def go() -> None:
+        await agent._stage_repo(answering(SimpleNamespace(taken=mark)), "/c/r", {})
+        assert agent._taken == {"r": mark} and sorted(agent.retaken) == ["/c/r", "/n/r"]
+        agent.retaken.clear()
+        await agent._stage_repo(answering(unread), "/c/r", {})
+        assert agent._taken == {"r": mark} and sorted(agent.retaken) == ["/c/r", "/n/r"]
+        await agent._stage_repo(answering(SimpleNamespace(taken={})), "/c/r", {})
+        assert agent._taken == {"r": {}}
+
+    asyncio.run(go())
+
+
+def test_the_stage_pass_drops_the_marks_of_a_repo_no_switched_team_names(body: list[dict[str, Any]]) -> None:
+    """TD-3530: a pass over the switched teams drops an unnamed repo's kept answer and marks its reading again."""
+    agent = _Agent()
+    agent._taken = {"gone": {"TD-1": {}}, "s": {"TD-2": {}}}
+    marked = {"ledger": {"entries": [{"id": "TD-1", "taken": {"by": "claim"}}]}}
+    agent._repos["/c/gone"] = marked
+    run_pass(agent)
+    assert "gone" not in agent._taken and agent._taken["s"] == {"TD-2": {}}
+    assert "/c/gone" in agent.retaken

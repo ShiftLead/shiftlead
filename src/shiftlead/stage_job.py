@@ -38,8 +38,11 @@ from shiftlead.stagerecord import JOB_KEY
 SEATS = ("board-answers", "unheld-pull-requests")
 
 JobActName = Literal["reconcile", "pass", "offer", "offer-again", "nudge"]
-PR_KINDS = ("red", "filing", "handed", "sync", "lift", "sweep", "record", "fix")  # a pull request's job's (§4.9c)
+# a pull request's job's (§4.9c)
+PR_KINDS = ("red", "filing", "handed", "sync", "lift", "sweep", "record", "fix", "carry")
 FIX = "fix"  # an audit's fix pull request's job, written at the run's end, never by the trigger (TD-3039)
+# what an archived entry's closed pull requests filed, written by the person's answer, never by the trigger (TD-3979)
+CARRY = "carry"
 
 
 class PrObject(NamedTuple):
@@ -138,12 +141,30 @@ def new_job(
     }
 
 
+def carry_job(rows: list[dict[str, Any]], team: str, entry: str, opened_at: str) -> dict[str, Any]:
+    """The `carry` job of an archived entry (§4.9c *What that pull request filed is carried by a job*): keyed by the
+    first row's pull request, `carries` the rows `{pr, head, files}`, `entry` the entry that was archived."""
+    record = new_job("unheld-pull-requests", rows[0]["pr"], team, opened_at, kind=CARRY)
+    return {**record, "entry": entry, "carries": rows}
+
+
+def same_carry(record: Mapping[str, Any], rows: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether `record` is a `carry` job of these pull requests at these heads, so it is left as it is."""
+    if record.get("kind") != CARRY:
+        return False
+    return {(x.get("pr"), x.get("head")) for x in record.get("carries") or []} == {(x["pr"], x["head"]) for x in rows}
+
+
 def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
     waits = record.get("waits")
     if not s.live:
         return "object-gone"  # closed, its holder ended
     if record.get("seat") == "board-answers" and s.own_pr == "closed" and waits != "person":
         return "pr-closed"  # its line still decided: to the person, offered again only by their **Offer it again**
+    held_live = record.get("holder") and not (s.holder is not None and s.holder.ended)
+    # a live holder of a `carry` job may have closed its pull request itself, so its end is waited for
+    if record.get("kind") == CARRY and s.own_pr == "closed" and waits != "person" and not held_live:
+        return "pr-closed"
     if waits == "person":
         return None  # the person's: their **Offer it again** clears it (§4.4b)
     if waits == "merging":
@@ -158,10 +179,12 @@ def _reconcile(record: Mapping[str, Any], s: JobReading) -> str | None:
 def open_pr(record: Mapping[str, Any], s: JobReading) -> int | None:
     """The job's pull request not read as merged or closed, which its second loss names (§4.9c *A second loss names the
     pull request*, TD-3459): the record's own, a board-answers job's, read as `own_pr`; else, for a pull request's job,
-    its object while it still asks for the job."""
+    its object while it still asks for the job. A `carry` job's object is closed from the start and never named."""
     pr = record.get("pr")
     if isinstance(pr, int) and not isinstance(pr, bool):
         return pr if s.own_pr not in ("merged", "closed") else None
+    if record.get("kind") == CARRY:
+        return None
     obj = str(record.get("object") or "")
     return int(obj) if record.get("seat") == "unheld-pull-requests" and s.live and obj.isdigit() else None
 
@@ -355,7 +378,7 @@ def pr_objects(
     named |= {
         str(r.get("pr"))
         for r in jobs.values()
-        if _open(r) and (r.get("seat") == "board-answers" or r.get("kind") == FIX) and r.get("pr")
+        if _open(r) and (r.get("seat") == "board-answers" or r.get("kind") in (FIX, CARRY)) and r.get("pr")
     }
     out: dict[str, PrObject] = {}
     for o in orders:

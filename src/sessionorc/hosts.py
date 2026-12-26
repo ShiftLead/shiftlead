@@ -20,9 +20,9 @@ local:
                                    # ~/.config/agent-cadence/repos.txt imported on the default home (§5)
   runs_keep_days: 30       # run logs of exited/closed sessions older than this are deleted; 0 turns the age rule off
   runs_keep_mb: 2000       # past this, ended runs' logs and attachment folders go oldest first (§4.6); 0 no bound
-  scratch_root: /tmp       # each run's scratch directory goes under <this>/shiftlead-<uid>/ (§4.6); at most 48 bytes
+  scratch_root: /var/tmp   # runs' scratch under <this>/shiftlead-<uid>/ (§4.6); /tmp with no /var/tmp; ≤ 48 bytes
   seat_root: /aot          # unattended runs' scratch goes here instead (§4.6 Temporary space); unset: scratch_root
-  copies_root: /var/tmp    # each run's twin on disk, its scratch's copies/ a link there (§4.6, TD-2626); '': off
+  copies_root: /var/tmp    # a run's twin on disk (§4.6), where named or scratch is a tmpfs; '': off
   scratch_keep_hours: 24   # an ended record's scratch is removed this long after it ended (§4.6 The disk sweep)
   work_keep_days: 30       # an ended run's saved git work, under the home's kept-work/, is removed this long after
                            # it was saved; 0 keeps it for good (§4.6 An ended run's git work is saved)
@@ -77,8 +77,24 @@ DEFAULT_SCRATCH_KEEP_HOURS = 24
 DEFAULT_WORK_KEEP_DAYS = 30  # §4.6 *An ended run's git work is saved* (TD-3856)
 DEFAULT_WORKTREE_KEEP_DAYS = 7
 DEFAULT_CACHE_KEEP_DAYS = 14
-DEFAULT_SCRATCH_ROOT = "/tmp"  # §4.6 *A session's scratch*: where each run's scratch directory is made
+# §4.6 *Scratch lies on disk* (TD-3857): where each run's scratch directory is made when a host names none
+SCRATCH_ROOT_WANTED = "/var/tmp"  # on disk, so a session's work takes nothing of the `/tmp` the machine shares
+SCRATCH_ROOT_FALLBACK = "/tmp"  # where the wanted one is no directory this process can write to
+FORMER_SCRATCH_ROOT = "/tmp"  # the former default, walked while runs made under it are still there
+DEFAULT_SCRATCH_ROOT = ""  # '' until `default_scratch_root` settles it, once
 DEFAULT_COPIES_ROOT = "/var/tmp"  # §4.6 *A seat's copies lie on disk* (TD-2626): each run's twin, on disk
+
+
+def default_scratch_root() -> str:
+    """The `scratch_root` of a host that names none (design §4.6 *Scratch lies on disk*, TD-3857), settled at the
+    process's first read, which for the host agent is its start: `SCRATCH_ROOT_WANTED` where that is a directory
+    it can write to, else `SCRATCH_ROOT_FALLBACK`, so a machine with no `/var/tmp` still starts sessions."""
+    global DEFAULT_SCRATCH_ROOT
+    if not DEFAULT_SCRATCH_ROOT:
+        wanted = SCRATCH_ROOT_WANTED
+        usable = os.path.isdir(wanted) and os.access(wanted, os.W_OK | os.X_OK)
+        DEFAULT_SCRATCH_ROOT = wanted if usable else SCRATCH_ROOT_FALLBACK
+    return DEFAULT_SCRATCH_ROOT
 
 
 def default_repos_registry() -> Path:
@@ -112,15 +128,27 @@ class Host:
     worktree_keep_days: int = DEFAULT_WORKTREE_KEEP_DAYS
     cache_keep_days: int = DEFAULT_CACHE_KEEP_DAYS
     # §4.6 *A session's scratch* (TD-1944): read at each create, so a test may patch the default
-    scratch_root: str = field(default_factory=lambda: DEFAULT_SCRATCH_ROOT)
+    scratch_root: str = field(default_factory=default_scratch_root)
+    scratch_root_named: bool = False  # the file names a `scratch_root`; the former default is walked only if not
     # §4.6 *Temporary space is a pool of its own* (TD-2082): '' = unset, every run under `scratch_root`
     seat_root: str = ""
     # §4.6 *A seat's copies lie on disk* (TD-2626): '' = off, a seat's `copies/` a directory in its scratch
     copies_root: str = field(default_factory=lambda: DEFAULT_COPIES_ROOT)
+    # the file names a `copies_root`; unnamed, only a run on a `tmpfs` (or carried there) has a twin (TD-3857)
+    copies_root_named: bool = False
     # design §4.8a: `off | observe | enforce`, read by `sessionorc.identity.mode_of` ('' = the default)
     identity: str = ""
     # design §4.4a *A node that carries no person*: false on an agents-only node
     person: bool = True
+
+    @property
+    def former_scratch_root(self) -> str:
+        """The former default to walk beside `scratch_root` (§4.6 *Scratch lies on disk*, TD-3857), '' for none: a
+        host that names no `scratch_root` and settled on `SCRATCH_ROOT_WANTED`. Whether a directory is there is
+        `scratch.former_root`'s to say."""
+        if self.scratch_root_named or self.scratch_root != SCRATCH_ROOT_WANTED:
+            return ""
+        return FORMER_SCRATCH_ROOT
 
     def repos(self) -> list[str]:
         """The main-checkout paths of the registry and then the imported roster, in file order, each
@@ -294,7 +322,7 @@ def _root(v: object) -> str:
     """`scratch_root`: a non-empty string, `~` expanded and made absolute, else the default; its length is the
     host agent's to refuse at start (§4.6), never silently replaced here."""
     if not isinstance(v, str) or not v.strip():
-        return DEFAULT_SCRATCH_ROOT
+        return default_scratch_root()
     return os.path.abspath(os.path.expanduser(v.strip()))  # a relative root would give a relative TMPDIR
 
 
@@ -335,8 +363,10 @@ def _local_host() -> Host:
         runs_keep_days=_days(data.get("runs_keep_days", DEFAULT_RUNS_KEEP_DAYS)),
         runs_keep_mb=_days(data.get("runs_keep_mb"), DEFAULT_RUNS_KEEP_MB),
         scratch_root=_root(data.get("scratch_root")),
+        scratch_root_named=isinstance(data.get("scratch_root"), str) and bool(data["scratch_root"].strip()),
         seat_root=_seat_root(data.get("seat_root")),
         copies_root=_copies_root(data),
+        copies_root_named="copies_root" in data,
         scratch_keep_hours=_days(data.get("scratch_keep_hours"), DEFAULT_SCRATCH_KEEP_HOURS),
         work_keep_days=_days(data.get("work_keep_days"), DEFAULT_WORK_KEEP_DAYS),
         worktree_keep_days=_days(data.get("worktree_keep_days"), DEFAULT_WORKTREE_KEEP_DAYS),

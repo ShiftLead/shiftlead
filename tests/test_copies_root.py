@@ -111,7 +111,6 @@ def test_a_copies_root_on_a_scratch_root_or_too_long_is_read_as_off_and_never_re
 
     agent_mod._check_scratch_root(str(root), "", str(root / "i"))  # warned of, never refused
     (home / "hosts.yml").write_text(f"local:\n  scratch_root: {root}\n  copies_root: {root}\n")
-    assert agent_mod._copies_root() == ""
     assert not os.path.lexists(Path(_run()) / scratch.COPIES_DIR)
 
 
@@ -140,6 +139,7 @@ async def test_a_created_run_s_twin_takes_its_id_and_a_restart_keeps_it_followed
     await park_ticks(agent)
     monkeypatch.setattr(hosts, "DEFAULT_SCRATCH_ROOT", str(short / "r"))
     monkeypatch.setattr(hosts, "DEFAULT_COPIES_ROOT", str(short / "c"))
+    monkeypatch.setattr(diskbook, "fs_type", lambda _path: "tmpfs")  # an unnamed `copies_root` is for a tmpfs
     monkeypatch.setattr(scratch, "held_paths", lambda proc="/proc": set())
     first = await agent.rpc_create(name="w", dir=str(tmp_path), adapter="shell")
     path = Path(agent.sessions[first["id"]].scratch)
@@ -213,7 +213,7 @@ def test_the_scratch_rule_takes_a_twin_by_its_runs_record(roots):
         _old(t, 2 * 3600)
     now = time.time()
     named = {str(live): ("ao-a", None), str(ended): ("ao-b", now - 48 * 3600)}  # the orphan's record is gone
-    kept = scratch.sweep(copies, home, scratch.twin_named(named, copies), 24, now, lambda _p: False, [])
+    kept = scratch.sweep(copies, home, named, 24, now, lambda _p: False, [])
     assert kept == []
     assert twins[live].is_dir() and not twins[ended].exists() and not twins[orphan].exists()
 
@@ -316,6 +316,7 @@ async def test_the_hourly_pass_sizes_a_live_twin_and_takes_twins_by_their_runs_r
     sroot, croot = short / "r", short / "c"
     monkeypatch.setattr(hosts, "DEFAULT_SCRATCH_ROOT", str(sroot))
     monkeypatch.setattr(hosts, "DEFAULT_COPIES_ROOT", str(croot))
+    monkeypatch.setattr(diskbook, "fs_type", lambda _path: "tmpfs")  # an unnamed `copies_root` is for a tmpfs
     one = await agent.rpc_create(name="a", dir=str(tmp_path), adapter="shell")
     two = await agent.rpc_create(name="b", dir=str(tmp_path), adapter="shell")
     try:

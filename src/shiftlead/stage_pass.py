@@ -23,6 +23,7 @@ from sessionorc import ledgerboard, naming
 from shiftlead import flow3, stage_make, stage_merge, stage_size, stage_start
 from shiftlead import org as orgmod
 from shiftlead.stage_acts import NUDGE, Act, Reading, cannot_nudge, choose
+from shiftlead.stage_end import ForgeFacts
 from shiftlead.stage_fetch import (
     TD_ID,
     LedgerRead,
@@ -66,6 +67,9 @@ class Reach:
     close_ended: Callable[[str, str], Any] | None = None
     # types the line to a holder at rest, through its host (§4.9c act 4, TD-3459): `stage_start.nudge`; None: none
     nudge: stage_start.Nudge | None = None
+    # the forge as the act that sets a build's work aside reads and closes it (§4.9c); None reads it with no login, so
+    # every pull request's owner is unread and nothing of another's is closed
+    forge: ForgeFacts | None = None
 
 
 def reach_for(
@@ -77,6 +81,7 @@ def reach_for(
     land: stage_merge.Land,
     head: stage_merge.Head | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
+    forge: ForgeFacts | None = None,
     **where: Any,
 ) -> Reach:
     """A `Reach` through the host agent's `call`. `where` is `stage_start.launch`'s placing of the session (`host`,
@@ -101,6 +106,7 @@ def reach_for(
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
         spent=lambda sid: call("seats", record=sid)["models"],
         briefs=lambda flow: stage_start.briefs(org, team, flow, **where),
+        forge=forge,
     )
 
 
@@ -138,6 +144,10 @@ def _make(
     store: StageStore, act: Act, s: Reading, f: EntryFacts, reach: Reach, copy: str | None | object = ANY
 ) -> Made:
     doc = dict(f.doc)
+    if act.name == "reconcile" and act.case in stage_make.SET_ASIDE:
+        forge = reach.forge or ForgeFacts(store.root)
+        holds = f.holds or (lambda _rows: None)
+        return stage_make.set_aside(store, f.tid, act, s, doc, forge, holds=holds, jobs=f.jobs)
     if act == stage_merge.MERGING:
         return stage_merge.run(store, f.tid, act, s, doc, f.person, reach.gate, reach.land, f.now, reach.head)
     if act.name == "offer":
@@ -643,6 +653,9 @@ def repo_facts(
         jobs=jobs,
         branches=branches,
         protected=protected,
+        seen_by=sessions,
+        checkouts=checkouts,
+        local=local,
         sessions=seen.sessions,
         read_nodes=seen.read_nodes,
         open_asks=seen.open_asks,
@@ -758,6 +771,9 @@ class RepoPass:
     # what each open pull request's work waits on, by its number as text, for rule 13 (`stage_job_tick.pr_waits`,
     # TD-3152), read once every sweep is done; None where the records or the pull requests were not read
     pr_waits: Mapping[str, Any] | None = None
+    # the entries whose work has begun, `{<id>: {by, …, why}}` (`stage_tick.run`, §4.4 *Work already begun is counted
+    # apart*), read once every sweep is done; None where the records or the pull requests were not read
+    taken: Mapping[str, Mapping[str, Any]] | None = None
     # what the job and audit records that wait on the person draw (`stage_notices.notices`, §4.4b, TD-3599); None
     # where they were not read
     notices: list[dict[str, Any]] | None = None

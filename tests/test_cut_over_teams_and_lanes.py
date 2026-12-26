@@ -159,7 +159,9 @@ async def test_a_repo_with_no_team_marks_nothing(agent, tmp_path, cut):
 def test_the_legend_and_the_rollup_name_no_lane_only_before_the_cut_over(off):
     keys = [k for k, _ in org_ui.templates.env.globals["kind_bars"]]
     assert ("no-lane" in keys) is not off
-    assert [k for k, _ in ledger.KIND_LABELS if k != "no-lane"] == [k for k in keys if k != "no-lane"]
+    assert ("under-way" in keys) is off
+    cut = {"no-lane", "under-way"}
+    assert [k for k, _ in ledger.KIND_LABELS if k not in cut] == [k for k in keys if k not in cut]
     html = org_ui.templates.env.from_string("{% for k, l in kind_bars %}{{ l }};{% endfor %}").render()
     assert ("no lane;" in html) is not off
 
@@ -175,7 +177,7 @@ def test_ao_repos_first_line_names_no_lane_only_before_the_cut_over():
     r = {"name": "r", "prs": {"open": []}, "ledger": ledger.mark_no_lane(_led(_e("TD-058")), [])}
     assert " 0 no lane," in cli._repo_line(r)
     after = cli._repo_line(r, True)
-    assert "no lane" not in after and " 1 design, 0 for you, 0 live check, 0 blocked," in after
+    assert "no lane" not in after and " 1 design, 0 for you, 0 live check, 0 under way, 0 blocked," in after
 
 
 # ── 4. a stale team reads the switched teams ─────────────────────────────────────────────────────

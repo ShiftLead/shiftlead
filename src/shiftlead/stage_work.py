@@ -73,6 +73,55 @@ def may_be_work(row: Mapping[str, Any]) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class Aside:
+    """One open pull request of an entry whose build is being set aside (§4.9c *How the act finds them*). `standing`
+    `close`: the build's, to be closed; `wait`: held by a live session; `unread`: whose it is is not known while the
+    home's login is unread; `left`: another login's or an open job's, left open, `why` saying whose."""
+
+    row: Mapping[str, Any]
+    standing: Literal["close", "wait", "unread", "left"]
+    why: str = ""
+
+
+def aside_work(
+    tid: str,
+    prs: Iterable[Mapping[str, Any]],
+    *,
+    held: Collection[int] = (),
+    jobs: Collection[int] = (),
+    passed: Collection[int] = (),
+) -> list[Aside]:
+    """The open pull requests `tid`'s set-aside act takes, from the forge's own list: those whose branch holds this
+    entry's id and no other's, a fork's, a sync's and one on a head the gate sweep uses passed over as `entry_work`
+    does, and those of `passed` (already set aside or left). **A filing pull request counts**, so no files are read."""
+    out: list[Aside] = []
+    for row in sorted(prs, key=_newest):
+        number, branch = row.get("number"), str(row.get("branch") or "")
+        if (
+            not isinstance(number, int)
+            or number in passed
+            or row.get("fork")
+            or row.get("sync")
+            or branch.startswith(reports.SYNC_BRANCH)
+            or reports.gate_head(branch)
+            or branch_ids(branch) != {tid}
+        ):
+            continue
+        whose = row.get("outside")
+        if whose == reports.LOGIN_UNREAD:
+            out.append(Aside(row, "unread", whose))
+        elif whose:
+            out.append(Aside(row, "left", f"{row.get('author') or '(unknown)'}'s"))
+        elif number in jobs:
+            out.append(Aside(row, "left", "an open job's"))
+        elif number in held:
+            out.append(Aside(row, "wait", "held by a live session"))
+        else:
+            out.append(Aside(row, "close"))
+    return out
+
+
 def entry_work(
     tid: str, prs: Iterable[Mapping[str, Any]], *, held: Collection[int] = (), jobs: Collection[int] = ()
 ) -> EntryWork:

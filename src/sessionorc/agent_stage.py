@@ -452,6 +452,7 @@ class StageMixin:
             # every switched team, a switching one included, by its repo: the teams a stage record may name (§4.4
             # *What the stage passes tell it*, TD-3025)
             self._stage_teams = switched_teams(doc)
+            await self._drop_taken()
             by_repo = stage_teams(doc, host_teams)
             calls = home_call(TICK)
             roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
@@ -490,6 +491,8 @@ class StageMixin:
                     "registries": registries,
                     "host_teams": host_teams,
                     "disk_full": disk_full,
+                    # whose a pull request read by the act that sets a build's work aside is (§4.9c, TD-3150)
+                    "whose": functools.partial(self._outside, root),  # type: ignore[attr-defined]
                     "local": self.host,  # type: ignore[attr-defined]
                     "call": call,
                     "kept": kept.setdefault(root, calls.Kept()),
@@ -508,6 +511,17 @@ class StageMixin:
                 self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
             log.exception("the stage pass failed")
+
+    async def _drop_taken(self) -> None:
+        """A repo no switched team names loses the pass's answer and its marks, a claim's too, since no launcher works
+        there (design §4.4 *Work already begun is counted apart*)."""
+        named = set((self._stage_teams or {}).values())
+        for name in [n for n in self._taken if n not in named]:  # type: ignore[attr-defined]
+            del self._taken[name]  # type: ignore[attr-defined]
+        for root, reading in list(self._repos.items()):  # type: ignore[attr-defined]
+            entries = (reading.get("ledger") or {}).get("entries") or []
+            if PurePath(root).name not in named and any(isinstance(e, dict) and e.get("taken") for e in entries):
+                await self._retake(root)  # type: ignore[attr-defined]
 
     def _stage_running(self) -> dict[str, asyncio.Task[None]]:
         """Each repo's stage pass still running, by the repo's name; one that has ended is dropped here."""
@@ -629,7 +643,9 @@ class StageMixin:
         """One repo's pass in a thread, then the person told once of each team whose flow newly fails its check, of
         each entry whose act's refusal has newly come to stand, and of each audit that rested at its second loss. What
         its jobs' pass read of each decided line's job, and what it read of each open pull request's work once every
-        sweep was done, are kept for rule 13 (`_board_waits`, `_pr_waits`, by the root's name), and
+        sweep was done, are kept for rule 13 (`_board_waits`, `_pr_waits`, by the root's name); the entries it read as
+        begun are kept (`_taken`) and every checkout of the repo marked again, a pass that read none included (§4.4
+        *Work already begun is counted apart*); and
         what it read of each team's holders for the forget pass (`_stage_holds`, by team, with `began`, TD-3025)."""
         try:
             pool = self.__dict__.get("_stage_pool")
@@ -640,7 +656,7 @@ class StageMixin:
             )
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)
-            return
+            got = None  # its claims are marked afresh all the same
         if got is STOPPED:
             return
         holds = getattr(got, "holds", None)
@@ -661,7 +677,13 @@ class StageMixin:
                 self.__dict__.setdefault(kept_as, {})[PurePath(root).name] = {
                     str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
                 }
-        self._room_taken(root, got, name or PurePath(root).name, args)
+        taken = getattr(got, "taken", None)
+        repo = name or PurePath(root).name
+        if isinstance(taken, Mapping):
+            self._taken[repo] = {str(k): dict(v) for k, v in taken.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
+        for r in [r for r in list(self._repos) if PurePath(r).name == repo]:  # type: ignore[attr-defined]
+            await self._retake(r)  # type: ignore[attr-defined]
+        self._room_taken(root, got, repo, args)
         for team, problems in sorted((getattr(got, "tell", None) or {}).items()):
             try:
                 self._system_note(PERSON, told(team, problems), team=team, fold=f"flow-check:{team}")  # type: ignore[attr-defined]

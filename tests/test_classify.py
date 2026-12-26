@@ -18,7 +18,7 @@ TAKEN = ("pickable", "design", "live-check")
 OWNERS = ("paul", "person", "anchor", "grinder", "designer", "")
 KINDS = ("build", "live-check", "design-first", "evaluation", "decision", "", "design")
 GATES = ("", "decision (paul)", "decision (designer)", "TD-9000", "until 2027-01-15", "event (later)")
-MARKS = ("", "settling", "needs_team")
+MARKS = ("", "settling", "needs_team", "taken")
 
 
 def _text(rows: list[tuple[str, dict[str, str]]]) -> str:
@@ -44,6 +44,8 @@ def _table() -> list[dict]:
                 e["settling"] = {"until": (NOW + timedelta(minutes=7)).isoformat()}
             if mark == "needs_team":
                 e["needs_team"] = {"why": "untagged"}
+            if mark == "taken":
+                e["taken"] = {"by": "claim", "why": "claimed by fix-login"}
             marked.append(e)
     return marked
 
@@ -64,23 +66,27 @@ def _bar(r: dict) -> dict[str, int]:
 
 
 def _first_line_has(line: str, by_kind: dict[str, int]) -> None:
+    left_out = ledger.NO_LANE_KIND if teamstore.first_shape_off() else ledger.UNDER_WAY_KIND
     for key, word in ledger.KIND_LABELS:
-        if key != ledger.NO_LANE_KIND:
+        if key != left_out:
             assert f" {by_kind.get(key, 0)} {word}" in line, (word, line)
 
 
-def test_what_the_launcher_takes_is_what_counts_pickable_design_or_live_check():
+def test_what_the_launcher_takes_is_what_counts_pickable_design_or_live_check(monkeypatch):
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)  # after the cut-over, where work is marked begun
     entries = _table()
     for e in entries:
         got = ledger.classify(e, NOW)
-        assert stage_read.pickable_on(e, "a-team") == (got["counts"] in TAKEN), (e, got)
+        # the launcher reads past `taken`, the count's mark alone: the pass finds the records for itself
+        assert stage_read.pickable_on(e, "a-team") == (got["counts"] in TAKEN or got["held"] == "taken"), (e, got)
         assert bool(got["why"]) == bool(got["held"]), (e, got)
     counted = ledger.counts(entries)
     assert sum(counted.values()) == len(entries)
     assert all(counted[k] for k in ("for-you", "blocked", "design", "live-check", "pickable", "evaluation", "other"))
+    assert counted["under-way"]
     r = _reading(entries)
     assert _bar(r) == {k: n for k, n in r["ledger"]["by_kind"].items() if n}
-    line = cli._repo_line(r)
+    line = cli._repo_line(r, teamstore.first_shape_off())
     assert f"{len(entries)} open entries" in line
     _first_line_has(line, counted)
 

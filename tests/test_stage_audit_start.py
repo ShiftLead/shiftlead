@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 
 import pytest
 import yaml
+from test_repo_flow import as_set
 from test_stage_start import assert_told_which_wins, with_person
 
 from shiftlead import flow3, stage_audit_start, stage_start, teams
@@ -74,7 +76,7 @@ def test_an_audits_also_is_appended_to_its_brief(world):
 
 def test_an_audit_the_flow_does_not_have_is_refused(world):
     with pytest.raises(teams.TeamError, match="no audit"):
-        made(world, "Code audit")
+        made(world, "No such audit")
 
 
 def test_an_audit_is_told_once_which_of_the_persons_and_the_repos_rules_wins(world, monkeypatch):
@@ -152,3 +154,62 @@ def test_the_audit_template_and_the_docs_brief_say_what_fixes_allows():
     assert "fix nothing" not in template and "`fixes:`" in template
     docs = (flow3.STANDARD_DIR / "docs.md").read_text(encoding="utf-8")
     assert "`fixes:`" in docs and "never in that pull request" in docs
+
+
+# -- the brief `code` (TD-3703) ---------------------------------------------------------------------------------------
+
+
+def code_brief() -> str:
+    return stage_start._body((flow3.STANDARD_DIR / "code.md").read_text(encoding="utf-8"))
+
+
+def test_the_code_brief_names_each_kind_with_what_a_finding_names():
+    brief = code_brief()
+    for defect in ("a failure path nothing handles", "two paths write differently", "a race", "passed around"):
+        assert defect in brief
+    for kind, names in (
+        ("A rule or a fact decided in more than one place", "names every copy, by path and line"),
+        ("Code nothing calls", "names the search over the whole repo that finds no use"),
+        ("A function or a file that holds several jobs", "names the jobs, which one leaves first and into what"),
+    ):
+        said = next(x for x in brief.splitlines() if kind in x)
+        assert names in said
+    assert "**What is no finding:** style, naming or length alone" in brief
+    met = next(x for x in brief.splitlines() if x.startswith("**What you meet of another kind.**"))
+    for words in ("a wrong document", "a weak test", "disagrees with the project's design", "unless an open entry"):
+        assert words in met
+    assert "one an open filing pull request adds" in met
+    assert "never filed from here" in met and "name it in the reason you end with" in met
+
+
+def test_the_code_brief_names_no_repo_and_no_language():
+    brief = code_brief().lower().replace("ledger.py", "")  # the ledger's helper is every cadence repo's
+    words = r"shiftlead|sessionorc|agent-cadence|ledgerboard|python|javascript|typescript|ruff|pytest|pdm|\.py\b"
+    assert re.findall(words, brief) == []
+
+
+@pytest.mark.parametrize("batch", [{"by": "cause", "max": 5}, None])
+def test_a_run_of_an_audit_with_the_code_brief_carries_it(world, batch):
+    doc = wise()
+    audit = next(a for a in doc["audits"] if a["name"] == "Code audit")
+    if not batch:
+        del audit["batch"]
+    assert code_brief() in made(world, "Code audit", doc=doc, base="c" * 40).launch.prompt
+
+
+def test_the_code_audits_run_in_this_repo_has_the_brief_and_a_range_narrowed_to_its_source(world):
+    """TD-3704: the built-in's *Code audit* as this repo's `.shiftlead.yml` sets it."""
+    p = made(world, "Code audit", doc=as_set(), base="c" * 40, read_from="b" * 40).launch.prompt
+    assert code_brief() in p and "every 40 merged-pull-requests" in p
+    assert f"`git log --first-parent --oneline {'b' * 40}..{'c' * 40} -- ':(glob)src/**'`" in p
+
+
+def test_the_code_audits_prompt_has_the_figures_part_in_the_builtin_and_in_this_repo(world):
+    """TD-3677: `size:` is on the *Code audit*, so its run is told the figures and what to do with them; an audit
+    without it is told nothing of size."""
+    size = {"unread": "the read passed its bound of 60 s"}
+    for doc in (wise(), as_set()):
+        p = made(world, "Code audit", doc=doc, base="c" * 40, size=size).launch.prompt
+        assert "The size figures could not be read: the read passed its bound of 60 s" in p
+        assert "What to do with the size figures" in p
+        assert "What to do with the size figures" not in made(world, "Docs audit", doc=doc, base="c" * 40).launch.prompt

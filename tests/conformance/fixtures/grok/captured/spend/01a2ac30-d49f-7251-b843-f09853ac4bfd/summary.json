@@ -1,0 +1,8 @@
+{
+ "info": {
+  "id": "01a2ac30-d49f-7251-b843-f09853ac4bfd",
+  "cwd": "/w"
+ },
+ "current_model_id": "grok-4.7",
+ "session_kind": "subagent"
+}

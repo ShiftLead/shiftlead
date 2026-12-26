@@ -36,6 +36,7 @@ from shiftlead.stage_acts import FULL_DISK, KILLED, NEVER_TOOK, SECOND_LOSS, Hol
 
 OUTCOMES = ("findings-filed", "nothing-found", "other")
 READ = ("findings-filed", "nothing-found")  # the ends whose run read its range: `read_from` moves to the run's base
+ENDS_KEPT = 2  # a `list:` audit's newest accepted ends its record keeps (§4.9c, TD-3645)
 MEASURING = ("queued", "running")  # a run being measured (§4.9c *Coverage*, TD-3040): its record holds the audit
 FILING_MERGE = "filing_merge"  # a filing pull request the home is to merge by the gate: `{since}` (TD-3038)
 FILING_GATE = "filing_gate"  # how that gate ended: `{outcome: merged | refused | unread, reason, at}`
@@ -50,6 +51,7 @@ QUEUED_FOR = timedelta(minutes=60)  # a measure queued this long is begun again 
 STALE_PAST = timedelta(minutes=10)  # a running measure past its tools' timeouts and this, from its slot's take
 PERSON_KEYS = ("person_reason", "person_since", "repeats", "dismissed")  # an `other`'s notice (§4.4b, TD-3040)
 LEASE_PREFIX = "audit:"
+SUPERSEDED = "superseded"  # a `drop` of a `list:` run another team's run came after (TD-3645)
 FIX_PREFIX = "audit-fix/"  # a run's fix branch (§4.9c *An audit may fix the docs itself*, TD-3039)
 
 
@@ -110,6 +112,10 @@ class AuditReading:
     measures: bool = False  # the audit has `coverage:`: the home measures before its session starts (TD-3040)
     agent_start: str = ""  # the host agent's own start, which a measure's `measure_by` names
     measure_bound: float = 0.0  # a running measure's tools' timeouts, in seconds
+    listed: bool = False  # the audit has `list:`: its clock is the repo's and its last list may hold it (TD-3645)
+    repo_run: Mapping[str, Any] | None = None  # `list:`: of its key's records under every team, the one started last
+    born: datetime | None = None  # `list:` with no record: the default branch's first commit (None: not read)
+    list_open: bool | None = None  # `list:`: whether the last list is still open (None: not read)
 
 
 @dataclass(frozen=True)
@@ -174,6 +180,26 @@ def next_round(run: Mapping[str, Any] | None, every: Clock | None, merged_since:
     return f"in {_span(left)}" if left > timedelta(0) else "due now"
 
 
+def due_listed(every: Clock, s: AuditReading, now: datetime) -> bool | None:
+    """Whether a `list:` audit is due (§4.9c *An audit looks for work that earns too little* → *When it starts*,
+    TD-3645): by its `every` from the repo's newest start under its key, and with none only once the default branch's
+    first commit is older than its clock's span; never while another team's run holds it or its last list is open.
+    None where what decides it was not read."""
+    if every.off:
+        return False
+    run = s.repo_run
+    if run is not None and run.get("holder"):
+        return False
+    if run is None:
+        if s.born is None:
+            return None
+        span = timedelta(hours=every.n) if every.unit == "hours" else timedelta(days=every.n)
+        return now - s.born >= span
+    if s.list_open is None:
+        return None
+    return False if s.list_open else due(run, every, s, now)
+
+
 def holds_lease(run: Mapping[str, Any], s: AuditReading) -> bool:
     """Whether the run still holds its lease: it has a holder the home has not read as lost (§4.9c, act 6)."""
     if not run.get("holder"):
@@ -187,6 +213,12 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
         return None  # a clock the flow check would refuse starts nothing
     if every.off:
         return off_act(run, s)
+    if s.listed and run is not None and run.get("holder") and superseded(run, s.repo_run):
+        return drop_act(s, SUPERSEDED)  # offered again, it could bring a second list before the person (TD-3645)
+    if s.listed and (run is None or (not run.get("holder") and not measuring(run))):
+        if s.may_start and s.within_size and due_listed(every, s, now):
+            return AuditAct("start", "first" if run is None else "")
+        return None
     if run is None:
         if s.measures:  # the home measures first, and the session starts once it is done (TD-3040)
             return AuditAct("measure", "first") if s.may_start else None
@@ -220,6 +252,24 @@ def choose(run: Mapping[str, Any] | None, every: Clock | None, s: AuditReading, 
     return None
 
 
+def superseded(run: Mapping[str, Any], repo_run: Mapping[str, Any] | None) -> bool:
+    """Whether `repo_run`, the repo's newest record under a `list:` audit's key, started after `run`: another team's
+    run has come since (§4.9c *When it starts*, TD-3645)."""
+    return repo_run is not None and str(repo_run.get("started_at") or "") > str(run.get("started_at") or "")
+
+
+def drop_act(s: AuditReading, case: str = "") -> AuditAct | None:
+    """The act on a held run that is never offered again: it may end, nudged as any is, and one that would be offered
+    again is ended (`drop`), its case `case`, or how its session was lost."""
+    h = s.holder
+    if h is None or not s.may_start:
+        return None
+    if h.lost or h.silent or h.ended_by_stop or h.stuck:
+        lost = "lost" if h.lost else "silent" if h.silent else "stopped" if h.ended_by_stop else NEVER_TOOK
+        return AuditAct("drop", case or lost)
+    return AuditAct("nudge") if h.nudge_due else None
+
+
 def off_act(run: Mapping[str, Any] | None, s: AuditReading) -> AuditAct | None:
     """The act on an audit at `never` (§4.9c *`every: never` turns an audit off*, TD-3644): nothing starts, and a run
     under way may end, nudged as any is. One that would be offered again, or is being measured or waits for its
@@ -227,22 +277,18 @@ def off_act(run: Mapping[str, Any] | None, s: AuditReading) -> AuditAct | None:
     if run is None:
         return None
     if run.get("holder"):
-        h = s.holder
-        if h is None or not s.may_start:
-            return None
-        if h.lost or h.silent or h.ended_by_stop or h.stuck:
-            case = "lost" if h.lost else "silent" if h.silent else "stopped" if h.ended_by_stop else NEVER_TOOK
-            return AuditAct("drop", case)
-        return AuditAct("nudge") if h.nudge_due else None
+        return drop_act(s)
     if measuring(run) or (run.get("measure") == "done" and not run.get("ended")):
         return AuditAct("drop", "off")
     return None
 
 
 def dropped(run: Mapping[str, Any], act: AuditAct, now: datetime) -> dict[str, Any]:
-    """The run of an audit at `never` ended with nothing offered again: no holder and no measure, its start and base
-    standing, so an audit set going again counts from its last start (§4.9c, TD-3644)."""
-    why = "the audit is turned off" if act.case == "off" else f"{act.case}, and the audit is turned off"
+    """The run ended with nothing offered again, of an audit at `never` (TD-3644) or one another team's run came after
+    (`SUPERSEDED`, TD-3645): no holder and no measure, its start and base standing (§4.9c)."""
+    off = "the audit is turned off"
+    whys = {"off": off, SUPERSEDED: "another team's run of this audit started after it"}
+    why = whys.get(act.case) or f"{act.case}, and {off}"
     out = {k: v for k, v in run.items() if k not in ("measure", "measure_by", "slot_at", "coverage")}
     return {**out, "holder": None, "ended": {"outcome": "lost", "reason": why, "at": _stamp(now)}}
 
@@ -289,6 +335,13 @@ def same_measure(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bo
     return bool(a) and bool(b) and all(a.get(k) == b.get(k) for k in keys)  # type: ignore[union-attr]
 
 
+def read_its_range(run: Mapping[str, Any]) -> bool:
+    """Whether the record's run ended in `READ`. Such a record holds no stop, though one ended by a copy older than
+    #6794's build still keeps its `PERSON_KEYS` (TD-3968)."""
+    ended = run.get("ended")
+    return isinstance(ended, Mapping) and ended.get("outcome") in READ
+
+
 def person_fields(run: Mapping[str, Any], reason: str, at: str) -> dict[str, Any]:
     """What an `other` of `reason` keeps on the record for its notice (§4.4b, TD-3040, TD-3599): a repeat of the same
     reason counts itself in `repeats` and keeps `person_since` and a Dismiss; another reason starts over, shown."""
@@ -298,20 +351,50 @@ def person_fields(run: Mapping[str, Any], reason: str, at: str) -> dict[str, Any
     return {"person_reason": reason, "person_since": at, "repeats": 0}
 
 
+def newest(records: Iterable[Mapping[str, Any]]) -> Mapping[str, Any] | None:
+    """Of the records one audit's key has under the repo's teams, the one started last (§4.9c, TD-3645), or None."""
+    got = [r for r in records if isinstance(r, Mapping)]
+    return max(got, key=lambda r: str(r.get("started_at") or ""), default=None)
+
+
+def with_ends(run: Mapping[str, Any], ends: Sequence[Mapping[str, Any]], last: Any) -> dict[str, Any]:
+    """A `list:` run's record as it starts: the repo's `ends` carried on, and `last_start`, when the run before this
+    one started under its key (None: none), which its session is told the day of (TD-3645)."""
+    out = {k: v for k, v in run.items() if k not in ("ends", "last_start")}
+    if ends:
+        out["ends"] = [dict(e) for e in ends]
+    if last:
+        out["last_start"] = last
+    return out
+
+
+def without_end(run: Mapping[str, Any], end: Mapping[str, Any]) -> dict[str, Any]:
+    """The record with `end`, a list whose filing pull request closed unmerged, dropped from its `ends`: it reached
+    nobody, so the next run comes on the clock, with no range given back (TD-3645)."""
+    keep = [e for e in run.get("ends") or [] if e != end]
+    out = {k: v for k, v in run.items() if k != "ends"}
+    if keep:
+        out["ends"] = keep
+    return out
+
+
 def started(
     holder: str, base: str, now: datetime, *, read_from: str | None = None, prior: Mapping[str, Any] | None = None
 ) -> dict[str, Any]:
     """The run record a start writes: a fresh run, its clock and count from now and `base`, reading from `read_from`
     (§4.9c *The run reads from `read_from` to its base*, TD-3037). The last run's `handed` pull requests are carried, as
-    they still hold their ranges."""
+    they still hold their ranges, and the last figures read of the code's size (`size`, TD-3675).
+    A `prior` whose run ended in `READ` holds no stop, whatever fields it kept."""
     out: dict[str, Any] = {"started_at": _stamp(now), "holder": holder, "base": base, "offers": 1, "ended": None}
     if read_from:
         out["read_from"] = read_from
     if prior and prior.get("handed"):
         out["handed"] = list(prior["handed"])
+    if prior and prior.get("size"):
+        out["size"] = dict(prior["size"])
     if prior and prior.get(FILING_MERGE):  # a filing the gate still holds is the gate's until it ends (TD-3038)
         out.update({k: prior[k] for k in ("filing", "filing_head", FILING_MERGE) if k in prior})
-    if prior and prior.get("person_reason"):  # its notice stands until a run ends another way (§4.4b)
+    if prior and prior.get("person_reason") and not read_its_range(prior):  # an unread stop stands (§4.4b)
         out.update({k: prior[k] for k in PERSON_KEYS if k in prior})
     return out
 
@@ -455,6 +538,8 @@ def finished(
     person: Mapping[str, Any] | None = None,
     waived: Sequence[str] | None = None,
     fix_pr: int | None = None,
+    listed: bool = False,
+    entry: str | None = None,
 ) -> dict[str, Any]:
     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
     `by` is the session that ended it (a repeat of its call is answered from it). A `findings-filed` under `batch:`
@@ -462,7 +547,10 @@ def finished(
     (`filing_merge`, *Findings that share a cause share an entry*, TD-3038) and hands it on with the run's `read_from`
     (TD-3037). `person` is an `other`'s notice fields (`person_fields`), which a run that reads its range drops,
     `waived` the waivers an end under `coverage:` gave (TD-3040). A fix pull request it handed on (`fix_pr`) is kept,
-    and added to `handed` with the run's own `read_from`, which a close unmerged gives back (TD-3039)."""
+    and added to `handed` with the run's own `read_from`, which a close unmerged gives back (TD-3039).
+
+    A `list:` audit (`listed`) keeps the end in `ends`, newest last, at most `ENDS_KEPT`: `{at, outcome, entry}`, and
+    `pr`, its filing pull request, where it has one; its filing is handed to nobody's range (TD-3645)."""
     ended: dict[str, Any] = {"outcome": outcome, "reason": reason, "at": _stamp(now)}
     if by:
         ended["by"] = by
@@ -476,10 +564,16 @@ def finished(
     if filing is not None and filing_head:
         out.update({"filing": filing, "filing_head": filing_head, FILING_MERGE: {"since": _stamp(now)}})
         out.pop(FILING_GATE, None)
-        item: dict[str, Any] = {"pr": filing}
-        if run.get("read_from"):
-            item["read_from"] = run["read_from"]
-        out["handed"] = [*(i for i in run.get("handed") or [] if _pr_of(i) != filing), item]
+        if not listed:  # a list closed unmerged gives no range back
+            item: dict[str, Any] = {"pr": filing}
+            if run.get("read_from"):
+                item["read_from"] = run["read_from"]
+            out["handed"] = [*(i for i in run.get("handed") or [] if _pr_of(i) != filing), item]
+    if listed and outcome in READ:
+        end: dict[str, Any] = {"at": _stamp(now), "outcome": outcome, "entry": entry}
+        if filing is not None:
+            end["pr"] = filing
+        out["ends"] = [*(run.get("ends") or []), end][-ENDS_KEPT:]
     out.pop("fix_pr", None)  # a later run's record names only its own
     if fix_pr is not None:
         out["fix_pr"] = fix_pr
