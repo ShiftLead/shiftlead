@@ -15052,6 +15052,120 @@
     if (mode === "days") return `${n(days, 7)}d`;
     return mode === "due" || mode === "all" ? mode : "next:10";
   };
+  // ---- the settings pages' find box (design §4.5 screen 16 *Find a setting*, §4.5a *Settings area: find*; TD-4127)
+  // The page carries the whole catalogue (`ui/find.py`), so a keystroke asks nobody. Every word typed must be in an
+  // entry somewhere; one found in its label ranks above one in its keywords, that above its page, section or help.
+  AO.findSettings = function (entries, typed) {
+    const words = String(typed || "").toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const phrase = words.join(" ");
+    const scored = [];
+    entries.forEach((e, at) => {
+      const fields = [[e.label, 8], [e.kw, 5], [`${e.page} ${e.section}`, 3], [e.text, 1]].map(([t, n]) => [String(t || "").toLowerCase(), n]);
+      let score = 0;
+      for (const w of words) {
+        const hit = fields.find(([t]) => t.includes(w));
+        if (!hit) return;
+        score += hit[1];
+      }
+      if (words.length > 1) score += fields.reduce((sum, [t, n]) => sum + (t.includes(phrase) ? 2 * n : 0), 0);
+      scored.push({ e, score, at });
+    });
+    return scored.sort((a, b) => b.score - a.score || a.at - b.at).map((s) => s.e);
+  };
+  const findEntries = () => window.AO_FIND || [];
+  const findHere = (url) => location.pathname === url || location.pathname.startsWith(url + "/");
+  // what is marked around a control: its row or card part; a menu's item is marked alone, in its open menu
+  const FIND_ROWS = ".setrow, .setcell, .setweights, .toolgauge, .toolok, .toolacct, .toollogin, .bseat, .brepo, .teamcardfoot, .teamnum, .bfield";
+  const findShown = (el) => el.getClientRects().length > 0;
+  let found = null;  // the selector that found the marked element, so a redraw of the page marks it again
+  const findMark = (el, sel) => {
+    $$(".findmark").forEach((x) => x.classList.remove("findmark"));
+    const at = el.closest(".menu") ? el : el.closest(FIND_ROWS) || el;
+    at.classList.add("findmark");
+    found = sel;
+    return at;
+  };
+  AO.findLand = function (key) {
+    const e = findEntries().find((x) => x.k === key);
+    if (!e) return false;
+    const page = $(".page[id]");
+    let hit = null, hidden = null;
+    for (let i = 0; i < e.sel.length && !hit; i++) {
+      for (const el of page ? $$(e.sel[i], page) : []) {
+        if (el.closest(".findset")) continue;
+        for (let n = el.closest("details"); n; n = n.parentElement && n.parentElement.closest("details")) n.open = true;
+        if (findShown(el)) { hit = { el, sel: e.sel[i], i }; break; }
+        hidden = hidden || { el, sel: e.sel[i], i };
+      }
+    }
+    if (!hit && hidden) {  // drawn but closed (a form not yet opened): the nearest part of it that shows
+      let el = hidden.el;
+      while (el.parentElement && !findShown(el)) el = el.parentElement;
+      hit = { el, sel: hidden.sel, i: hidden.i };
+    }
+    const said = document.getElementById("findsaid");
+    if (said) {
+      const gone = !hit || hit.i >= e.own;
+      said.textContent = gone ? `${e.label}: not drawn on this page as it stands. ${e.when || ""}`.trim() : "";
+      said.hidden = !gone;
+    }
+    if (!hit) { window.scrollTo(0, 0); return false; }
+    findMark(hit.el, hit.sel).scrollIntoView({ block: "center" });
+    return true;
+  };
+  const findDraw = (box) => {
+    const hits = document.getElementById("findhits");
+    if (!hits) return;
+    const list = AO.findSettings(findEntries(), box.value);
+    hits.textContent = "";
+    list.forEach((e) => {
+      const a = document.createElement("a");
+      a.className = "findhit";
+      a.href = `${e.url}#find=${e.k}`;
+      a.dataset.find = e.k;
+      const name = document.createElement("span"), where = document.createElement("span");
+      name.className = "findname"; name.textContent = e.label;
+      where.className = "note findwhere"; where.textContent = `${e.page} › ${e.section}`;
+      a.append(name, where);
+      hits.append(a);
+    });
+    if (!list.length && box.value.trim()) {
+      const p = document.createElement("div");
+      p.className = "note findnone"; p.textContent = "No setting matches.";
+      hits.append(p);
+    }
+    hits.hidden = !box.value.trim();
+  };
+  const findClose = () => {
+    const box = document.getElementById("findin");
+    if (box) { box.value = ""; findDraw(box); }
+  };
+  document.addEventListener?.("input", (ev) => { if (ev.target.id === "findin") findDraw(ev.target); });
+  document.addEventListener?.("keydown", (ev) => {
+    if (ev.target.id !== "findin") return;
+    if (ev.key === "Escape") { ev.preventDefault(); findClose(); }
+    if (ev.key === "Enter") { ev.preventDefault(); const first = $("#findhits a"); if (first) first.click(); }
+  });
+  document.addEventListener?.("click", (ev) => {
+    const a = ev.target.closest && ev.target.closest("#findhits a[data-find]");
+    if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
+    const e = findEntries().find((x) => x.k === a.dataset.find);
+    if (!e || !findHere(e.url)) return;  // another page: the link's own load lands there
+    ev.preventDefault();
+    history.replaceState(history.state, "", `#find=${e.k}`);
+    findClose();
+    setTimeout(() => AO.findLand(e.k), 0);  // after this press, so a menu it opens is not closed by it
+  });
+  const findFromHash = () => { const m = /^#find=([\w-]+)$/.exec(location.hash); if (m) AO.findLand(m[1]); };
+  // after the page's own script has drawn it (Flows is drawn whole in the browser)
+  window.addEventListener?.("load", findFromHash);
+  window.addEventListener?.("hashchange", findFromHash);
+  AO.drawInits.push(() => {
+    const el = found && location.hash.startsWith("#find=") && $(found);
+    if (el) findMark(el, found);
+  });
+
   // §4.5 screen 16 *The section index* (TD-2903): the rail's links under Settings and, where the rail is a row, the chips; the section in
   // view marked as the current page is, with `aria-current="true"` — the last whose head has passed under the held bar
   AO.sectionIndex = function () {
