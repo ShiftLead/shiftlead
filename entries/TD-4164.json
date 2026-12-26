@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4164",
+ "holder": null,
  "branch": "build-td-4164",
  "pr": 7070,
  "entered_at": "2026-12-26T10:44:37Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "609720fea945435f369fce255fc1e75621143097",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "609720fea945435f369fce255fc1e75621143097",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T10:44:37Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 609720fea. The Done when is met: with the old predicate put back, the skipped-run lifts test and both new sync tests fail; at the head test_lifts_land, test_sync_precheck and test_sync_pass pass (94), and cadence/precheck is green. The other callers of the predicate (mark, tend_precheck, uncounted, mark_lifts) hold for a green head, and GitLab rows are unchanged. Both findings of the Review stage still stand, confirmed from the code. 1. minor: src/sessionorc/agent_sync.py, _sync_repo: when precheck cannot be read (unread), prechecks is False, so a green head with no status goes straight to the gate instead of waiting as the lifts pass does; three passes with no gate reading end in verdict error. It was so before this change, and nothing merges wrongly. 2. minor: the comment at src/sessionorc/agent_sync.py:228 and the docstring of _sync_precheck still say only a PR reading none is prechecked.",
+   "by": "ao-shiftlead-protected-read-td-4164",
+   "to": "merge",
+   "head": "609720fea945435f369fce255fc1e75621143097",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4164",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T10:45:21Z",
+    "ended": "2026-12-26T10:48:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 136088,
+      "cache_write": 54096,
+      "input": 6,
+      "output": 1595,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4919
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T10:48:44Z"
   }
  ],
  "intent": null,
@@ -113,5 +159,10 @@
   "ao-shiftlead-protected-read-td-4164": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "609720fea945435f369fce255fc1e75621143097",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
