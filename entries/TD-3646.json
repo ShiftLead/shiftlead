@@ -2,19 +2,19 @@
  "id": "TD-3646",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
+ "stage": "build",
  "holder": null,
  "branch": "build-td-3646",
  "pr": 7017,
- "entered_at": "2026-12-26T02:27:55Z",
+ "entered_at": "2026-12-26T02:33:19Z",
  "counts": {
   "build:work-pushed": 2,
   "review:ship": 2,
-  "protected-read:refused": 1
+  "protected-read:refused": 2
  },
- "moves": 5,
- "offers": 1,
- "waits": "merging",
+ "moves": 6,
+ "offers": 0,
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -314,6 +314,15 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:31:36Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "refused",
+   "reason": "the pull request conflicts with main",
+   "by": "home",
+   "to": "build",
+   "head": "c72f40f2c9315406b7e03c288d452e02de0d4c52",
+   "at": "2026-12-26T02:33:19Z"
   }
  ],
  "intent": null,
@@ -361,9 +370,5 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": {
-  "head": "c72f40f2c9315406b7e03c288d452e02de0d4c52",
-  "stage": "protected-read",
-  "outcome": "ship"
- }
+ "merging": null
 }
