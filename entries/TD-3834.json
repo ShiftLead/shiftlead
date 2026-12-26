@@ -2,18 +2,19 @@
  "id": "TD-3834",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3834",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3834",
  "pr": 7103,
- "entered_at": "2026-12-26T22:42:21Z",
+ "entered_at": "2026-12-26T22:44:47Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "7426f17218949353c0f6c6c2350515d2c0b8ce9c",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "7426f17218949353c0f6c6c2350515d2c0b8ce9c",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T22:42:21Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready. Read at 7426f1721, the design against the page's code at that commit. The split holds: the page holds the press that records an answer and a moved repo's step, and the hand-off asks first and is never held, its fall back included. The Worth keeping answers are there and can be looked up; the synopsis keeps its shape and says nothing the design does not. One minor finding: section 4.5 screen 12 and the 4.5a row draw the unheld press at any other Doer:, which is what the page does (ui/inbox.py board_hand_of posts the hand-off for every Doer: on an act line that is not the board's own repo or a team of it, resolved or not), while section 4.4, 4.5 screen 6, TD-4300 and the synopsis say it names another repo or team, which reads as leaving out a Doer: that is neither; one wording in all five would do, and TD-4300's build can carry it. The first read's other finding does not hold and needs no fix: the hand-off's press is sent with no press id (app.js calls act for board_hand with no press argument, so no op, wait or was is added), so the design's sentence that it has no press's id to be sent again by is true of the page as well as the home.",
+   "by": "ao-shiftlead-second-read-td-3834",
+   "to": "fact-check",
+   "head": "7426f17218949353c0f6c6c2350515d2c0b8ce9c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3834",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T22:42:37Z",
+    "ended": "2026-12-26T22:44:47Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 974518,
+      "cache_write": 90382,
+      "input": 24,
+      "output": 5569,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.864
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T22:44:47Z"
   }
  ],
  "intent": null,
