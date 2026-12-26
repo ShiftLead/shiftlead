@@ -422,6 +422,59 @@ def test_a_failed_commit_puts_the_persons_file_and_index_back(tmp_path):
     assert sha == _git(clone, "rev-parse", "HEAD") and target.read_text() == PROPOSED
 
 
+def _hook(clone: Path, name: str, script: str) -> Path:
+    hook = Path(_git(clone, "rev-parse", "--absolute-git-dir")) / "hooks" / name
+    hook.write_text(f"#!/bin/sh\n{script}\n")
+    hook.chmod(0o755)
+    return hook
+
+
+def test_a_commit_past_its_bound_leaves_no_lock_and_nothing_staged(tmp_path, monkeypatch):
+    up, clone, target = _committed(tmp_path, "mine\n")
+    hook = _hook(clone, "pre-commit", "sleep 30")
+    monkeypatch.setattr(prefs_groom, "COMMIT_TIMEOUT", 1.0)
+    with pytest.raises(prefs_groom.Refused, match="git commit ran past 1s"):
+        prefs_groom.commit_to_layer(target, PROPOSED, "x", prefs_groom.digest(target))
+    assert not (clone / ".git" / "index.lock").exists()
+    assert target.read_text() == "mine\n" and _git(clone, "status", "--porcelain") == ""
+    hook.unlink()
+    assert prefs_groom.commit_to_layer(target, PROPOSED, "x", prefs_groom.digest(target))
+
+
+def test_a_commit_made_before_a_slow_post_commit_hook_is_accepted(tmp_path, monkeypatch):
+    up, clone, target = _committed(tmp_path, "mine\n")
+    _hook(clone, "post-commit", "sleep 30")
+    monkeypatch.setattr(prefs_groom, "COMMIT_TIMEOUT", 2.0)
+    sha = prefs_groom.commit_to_layer(target, PROPOSED, "x", prefs_groom.digest(target))
+    assert sha == _git(clone, "rev-parse", "HEAD") and target.read_text() == PROPOSED
+    assert _git(clone, "status", "--porcelain") == ""
+
+
+def test_a_put_back_that_fails_is_said_in_the_refusal(tmp_path, monkeypatch):
+    up, clone, target = _committed(tmp_path, "mine\n")
+    _hook(clone, "pre-commit", "exit 1")
+    real = prefs_groom._git
+
+    def locked_at_reset(root, *args, **kw):
+        if args[0] == "reset":  # a lock another git holds, or one a git killed outright left
+            (clone / ".git" / "index.lock").write_text("")
+        return real(root, *args, **kw)
+
+    monkeypatch.setattr(prefs_groom, "_git", locked_at_reset)
+    with pytest.raises(prefs_groom.Refused, match="could not be put back .*index.lock.*git status"):
+        prefs_groom.commit_to_layer(target, PROPOSED, "x", prefs_groom.digest(target))
+    assert target.read_text() == "mine\n"
+
+
+@pytest.mark.parametrize("node", [True, False])
+def test_ao_prefs_on_a_node_says_the_groom_state_is_the_homes(monkeypatch, capsys, node):
+    monkeypatch.setattr(hosts, "is_node", lambda *a, **kw: node)
+    monkeypatch.setattr(prefs_mod, "listing", lambda *a, **kw: [])
+    assert cli.main(["prefs"]) == 0
+    out = capsys.readouterr().out
+    assert ("kept at the home" in out) is node and ("none yet" in out) is not node
+
+
 def test_an_unchanged_proposal_is_no_commit_whatever_else_the_clone_holds(tmp_path):
     up, clone, target = _layer(tmp_path)
     target.parent.mkdir()

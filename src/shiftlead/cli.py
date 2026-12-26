@@ -3987,7 +3987,8 @@ def cmd_prefs(args: argparse.Namespace) -> int:
         return cmd_prefs_verb(args)
     director = settings_mod.director(settings_mod.read() or {})
     rows = [layer.as_dict() for layer in prefs_mod.listing()]
-    groom = prefs_groom.read()
+    node = hosts.is_node()  # the groom state is the home's alone: a node's own disk says nothing of it
+    groom = {} if node else prefs_groom.read()
     got = {
         "layers": rows,
         "level": director["level"],
@@ -3995,6 +3996,7 @@ def cmd_prefs(args: argparse.Namespace) -> int:
         "repos": director["repos"],
         "groomed": groom.get("groomed"),
         "proposal": groom.get("proposal"),
+        "at_home": node,  # true: `groomed` and `proposal` are not read here
     }
 
     def prose() -> None:
@@ -4008,6 +4010,9 @@ def cmd_prefs(args: argparse.Namespace) -> int:
         for repo, lvl in sorted(director["repos"].items()):
             print(f"  {repo}: {lvl}")
         print(f"groom every: {director['groom']}")
+        if node:
+            print("last groom pass and any proposal: kept at the home, not read on this node — run ao prefs there")
+            return
         print(f"last groom pass: {got['groomed'] or 'none yet'}")
         if isinstance(got["proposal"], dict):
             prop = got["proposal"]

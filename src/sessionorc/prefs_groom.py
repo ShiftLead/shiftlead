@@ -18,7 +18,6 @@ proposal carries `base`, the digest of the person's file as its writer read it (
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import json
 import os
@@ -31,6 +30,7 @@ from typing import Any
 from sessionorc import paths
 from sessionorc.instants import instant
 from sessionorc.store import _atomic_write
+from sessionorc.workorders import _git as _bounded_git  # SIGTERM first, so a git past its bound drops its lock
 
 PROPOSED = "preferences.proposed.md"
 STATE = "preferences.groom.json"
@@ -38,6 +38,7 @@ LAYER_REL = "shiftlead/preferences.md"  # the person's file in their agent-caden
 WHY_CAP = 400  # a proposal's `--why`: one line, the counts and the gaps
 TEXT_CAP = 256 * 1024  # a person's preferences file is prose; a proposal past this is refused
 GIT_TIMEOUT = 10.0  # each local git call
+COMMIT_TIMEOUT = 60.0  # Accept's commit runs the person's hooks and signing, which take longer than a read
 FETCH_TIMEOUT = 30.0  # the write's fetch of the layer's upstream, bounded (§4.9b)
 GROOM_RETRY = timedelta(days=1)  # a groom fill that proposed nothing is filled again this long after (review of #5163)
 _LOCK = threading.Lock()  # one read-modify-write of the state at a time
@@ -327,8 +328,12 @@ def kept_remembered(read_at: str | None, before: datetime | None) -> bool:
 # -- the layer clone: the home commits, the person pushes (§4.9b, TD-1009 Q2b) -------------------------------------
 
 
-def _git(root: Path, *args: str, timeout: float = GIT_TIMEOUT) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, timeout=timeout, check=False)
+def _git(root: Path, *args: str, timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+    """One git call, bounded (`workorders._git`: past the bound its process group, git with its hooks, is sent SIGTERM
+    before any SIGKILL, so git removes its own `index.lock`), its output as text."""
+    cp = _bounded_git(root, list(args), GIT_TIMEOUT if timeout is None else timeout)
+    out, err = (b.decode("utf-8", errors="replace") for b in (cp.stdout, cp.stderr))
+    return subprocess.CompletedProcess(cp.args, cp.returncode, out, err)
 
 
 def _ok(root: Path, *args: str) -> str | None:
@@ -413,42 +418,71 @@ def commit_to_layer(target: Path, text: str, why: str, base: str | None) -> str:
         )
     target.parent.mkdir(parents=True, exist_ok=True)
     message = f"preferences: {why}" if why else "preferences: groomed"
+    head = _ok(root, "rev-parse", "HEAD")
     try:
-        target.write_text(new, encoding="utf-8")
+        try:
+            target.write_text(new, encoding="utf-8")
+        except OSError as e:
+            raise Refused(f"could not write {_tilde(target)}: {e}") from None
         _step(root, name, "add", "--", rel)
         try:
             same = _git(root, "diff", "--cached", "--quiet", "--", rel).returncode == 0
         except (OSError, subprocess.TimeoutExpired) as e:
             raise Refused(f"could not commit in {name}: {e}") from None
         if not same:  # else the proposal was the file as it stood: nothing to commit, HEAD is the answer
-            _step(root, name, "commit", "-q", "-m", message, "--only", "--", rel)
-    except BaseException:
-        _put_back(root, rel, target, before)  # a failed Accept leaves the person's file and index as they were
+            _step(root, name, "commit", "-q", "-m", message, "--only", "--", rel, timeout=COMMIT_TIMEOUT)
+    except BaseException as e:
+        if sha := _landed(root, rel, head):
+            return sha  # the commit was made and something after it failed or ran long (a post-commit hook)
+        # a failed Accept leaves the person's file and index as they were, and says so where it could not
+        if (left := _put_back(root, rel, target, before)) and isinstance(e, Refused):
+            raise Refused(
+                f"{e}. Your file could not be put back as it was ({left}): run git status in {name}"
+            ) from None
         raise
     return _ok(root, "rev-parse", "HEAD") or ""
 
 
-def _step(root: Path, name: str, *args: str) -> None:
-    """One git write of Accept's, refused naming git's last line where it fails."""
+def _step(root: Path, name: str, *args: str, timeout: float | None = None) -> None:
+    """One git write of Accept's, refused naming git's last line where it fails, or the bound it ran past."""
     try:
-        cp = _git(root, *args)
-    except (OSError, subprocess.TimeoutExpired) as e:
+        cp = _git(root, *args, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise Refused(
+            f"could not commit in {name}: git {args[0]} ran past {e.timeout:g}s (a hook or a signing that waits)"
+        ) from None
+    except OSError as e:
         raise Refused(f"could not commit in {name}: {e}") from None
     if cp.returncode != 0:
         words = (cp.stderr.strip() or cp.stdout.strip()).splitlines()
         raise Refused(f"could not commit in {name}: {(words or ['git ' + args[0] + ' failed'])[-1]}")
 
 
-def _put_back(root: Path, rel: str, target: Path, before: bytes | None) -> None:
-    """Undo Accept's write after a failure (a hook, a missing identity, a signing that failed): the index entry back
-    to HEAD's — the file was clean before the write, so HEAD's is what it held — and the file to its bytes, or gone
-    where Accept created it."""
-    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-        _git(root, "reset", "-q", "--", rel)
+def _landed(root: Path, rel: str, head: str | None) -> str | None:
+    """The new head where Accept's commit was made after all: HEAD moved from `head` and the file as written is what
+    it holds. None where not, or where that cannot be read."""
+    now = _ok(root, "rev-parse", "HEAD")
+    if head is None or now is None or now == head or _ok(root, "diff", "--quiet", "HEAD", "--", rel) is None:
+        return None
+    return now
+
+
+def _put_back(root: Path, rel: str, target: Path, before: bytes | None) -> str | None:
+    """Undo Accept's write after a failure (a hook, a missing identity, a signing that failed or ran long): the index
+    entry back to HEAD's — the file was clean before the write, so HEAD's is what it held — and the file to its bytes,
+    or gone where Accept created it. None where both were done, else what was not."""
+    left: list[str] = []
+    try:
+        cp = _git(root, "reset", "-q", "--", rel)
+        if cp.returncode != 0:
+            left.append((cp.stderr.strip().splitlines() or ["git reset failed"])[0])  # git names the lock first
+    except (OSError, subprocess.TimeoutExpired) as e:
+        left.append(f"git reset: {e}")
     try:
         if before is None:
             target.unlink(missing_ok=True)
         else:
             target.write_bytes(before)
-    except OSError:
-        pass
+    except OSError as e:
+        left.append(str(e))
+    return "; ".join(left) or None
