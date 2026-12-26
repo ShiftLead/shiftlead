@@ -2,17 +2,17 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3781",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-26T22:28:45Z",
+ "entered_at": "2026-12-26T22:31:37Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "45f64fe40dfdcf65579b5120ed7ccbd5de457cff",
+   "head": "ca2a528e0a776e107bb1e4520b0523b4f0aff96c",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -675,6 +675,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T22:28:45Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-3781, #7075 read at ca2a528e0. 5 findings, 2 must be fixed. 1. build-changing: docs/design/4.5a-controls.md, row \"Director's recommendation\", says \"On a steer whose default is the same as the pick the row says This is what it will do anyway\". \u00a74.9i \"A recommendation says three things\", TD-4181 (Fix and Done when) and the training mockup draw that line when the pass said --as-default, in whatever words. The row never mentions --as-default, so a builder following 4.5a draws it on a different condition. Say: drawn with --as-default; Go with it counts as taken with --as-default or a word-for-word equal default. 2. build-changing: no build entry records the director's own permission answers once permissions is let out. \u00a74.9i \"The record\" wants one line (result answered) for each answer it gave by itself to a permission prompt, and \"Letting a kind out\" wants a permission's Answered for you row to name its kind and carry \"Ask me about these again\". TD-4179 covers everything but the permission prompt. TD-4180 adds only the person's Allow/Deny line, and its Done when says that once let out ao allow/deny answer \"as today\". Today's row (src/sessionorc/agent_hook.py _answered_by_director) has no kind and writes no record. Built as filed, the Permissions line on the card counts nothing answered and the row has no kind to act on. Add to TD-4180 Fix and Done when: the answered line, and the kind on that row (the design should also say the home stamps it, since --topic is never given for permissions). 3. minor: \u00a74.9i \"An answer does not speak against a line that is newer than it\" goes by the day in the line's mark. A line the person wrote by hand has no mark, so no day: any old answer in the record, read whole at every pass, may propose replacing or removing it, and the home's checks do not stop that (only kept lines are held). Say what an unmarked line is held to. 4. minor: the synopsis leaves out that a repo's prompts seat, which answers permission prompts where there is no director, has no training (\u00a74.9i \"What training covers\"). \"You have no director set up today, so none of this shows until you do\" does not tell Paul those prompts are still answered for them unreviewed. 5. minor: the PR conflicts with main (docs/design/4.5a-controls.md and 4.9b-techlead.md) since TD-3622 merged (#7102). On the rebase, keep TD-3622's text as built and re-add the \"needs the kind let out\" sentences; TD-4179's \"Blocked by: TD-3622\" is now satisfied.",
+   "by": "ao-shiftlead-first-read-td-3781",
+   "to": "design",
+   "head": "ca2a528e0a776e107bb1e4520b0523b4f0aff96c",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T22:29:15Z",
+    "ended": "2026-12-26T22:31:37Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 625314,
+      "cache_write": 107725,
+      "input": 16,
+      "output": 9292,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5864
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 212,
+      "output": 138494,
+      "cache_read": 12957248,
+      "cache_write": 989547,
+      "turns": 104,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.6393
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T22:31:37Z"
   }
  ],
  "intent": null,
