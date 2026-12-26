@@ -2,24 +2,24 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3907",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T06:29:12Z",
+ "entered_at": "2026-12-26T07:05:51Z",
  "counts": {
-  "design:work-pushed": 5,
+  "design:work-pushed": 6,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it and read again \u2014 A session corrects how the audit learns what became of its requests to other repos, settles the two small points, and it is read again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "02bb48eb23c04c024f5131e7fc5b85308022bb19",
@@ -618,6 +618,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-26T06:29:12Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3907",
+   "to": "first-read",
+   "head": "41e7d7a5ed0f381b431649f18104c7ec2ed302cf",
+   "run": {
+    "session": "ao-shiftlead-design-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T06:37:37Z",
+    "ended": "2026-12-26T07:05:51Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1724441,
+      "cache_write": 138311,
+      "input": 30,
+      "output": 19320,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8379
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 222,
+      "output": 107431,
+      "cache_read": 14383902,
+      "cache_write": 764419,
+      "turns": 103,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.1416
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T07:05:51Z"
   }
  ],
  "intent": null,
