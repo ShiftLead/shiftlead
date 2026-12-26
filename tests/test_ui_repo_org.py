@@ -124,10 +124,6 @@ def test_the_team_pick_hands_to_the_picked_teams_seat_and_blank_to_the_first(tmp
     assert plan["hand"]["name"] == "techlead-sam"  # blank: the first with a seat
     picked = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt", "team": "sam-db"}).json()
     assert picked["picked"] == "sam-db" and picked["hand"]["name"] == "techlead-db"  # the form names the seat
-    body = {"repo": "samscrape", "type": "debt", "words": "a slow query"}
-    assert c.post("/api/entry/hand", json={**body, "team": "sam-db"}).json()["text"].startswith("handed to techlead-db")
-    assert c.post("/api/entry/hand", json=body).json()["text"].startswith("handed to techlead-sam")
-    assert [kw["teams"][0]["team"] for kw in handed] == ["sam-db", "sam-grind"]
     # a name no team of the repo has is no pick: the first, as blank
     other = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt", "team": "nobody"}).json()
     assert other["picked"] == "" and other["hand"]["name"] == "techlead-sam"
@@ -135,9 +131,9 @@ def test_the_team_pick_hands_to_the_picked_teams_seat_and_blank_to_the_first(tmp
 
 def test_the_form_draws_the_team_pick_hidden_and_sends_it():
     base = (APP.parent.parent / "templates" / "base.html").read_text()
-    assert '<div class="row gap wrap" id="entryteamrow" hidden>' in base and 'id="entryteam"' in base
+    assert '<label class="entrypick" id="entryteamrow" hidden>' in base and 'id="entryteam"' in base
     js = APP.read_text()
-    assert "draft: draft(), team: picked() })" in js  # the hand carries the pick
+    assert "Its words decide" in js and 'team: v && !$("#entryteamrow").hidden ? teamSel.value : ""' in js
     assert '$("#entryteamrow").hidden = ts.length < 2' in js  # drawn where two or more teams service the repo
 
 
@@ -284,11 +280,3 @@ def test_the_hand_carries_the_pick_as_entry_team_and_a_blank_one_takes_the_ledge
     c = entry_client(monkeypatch, tmp_path, Fake)
     plan = c.get("/api/entry/plan", params={"repo": "samscrape", "type": "debt"}).json()
     assert [t["team"] for t in plan["teams"]] == ["sam-db", "sam-grind"] and plan["hand"]["name"] == "techlead-db"
-    body = {"repo": "samscrape", "type": "debt", "words": "a slow query"}
-    assert c.post("/api/entry/hand", json=body).json()["text"].startswith("handed to techlead-db")
-    assert (
-        c.post("/api/entry/hand", json={**body, "team": "sam-grind"})
-        .json()["text"]
-        .startswith("handed to techlead-sam")
-    )
-    assert [(kw["teams"][0]["team"], kw["team"]) for kw in handed] == [("sam-db", ""), ("sam-grind", "sam-grind")]

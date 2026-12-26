@@ -5669,7 +5669,7 @@ def _settle_mark(e: dict[str, Any], now: datetime | None = None) -> str:
 def cmd_td_add(args: argparse.Namespace) -> int:
     """`ao td add [--repo <name>] [--type debt|feature] [--priority high|medium|low] [--team <team>] ["<words>"]`
     (design §4.7 *Entries*,
-    §4.9 *Add an entry to the ledger*; TD-218 slice 4): the terminal's form of **Hand to the techlead**. The
+    §4.9 *Add an entry to the ledger*; TD-218 slice 4): the terminal's form of the hand-off. The
     words — the argument, or standard input when there is none — go to `entry_add` as the person's
     `ask` to the techlead seat of `--team`, else of the repo's first servicing team with a seat in the
     ledger's `Team` order, carrying `entry` (its `team` the `--team`, empty without it; TD-764) and marked

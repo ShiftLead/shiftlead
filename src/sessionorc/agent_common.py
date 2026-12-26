@@ -623,7 +623,7 @@ def draft_folder(draft: Any, act: str) -> Path:
         raise RpcError(f"{act}: {token!r} is not a draft (draft-<8 hex>, as attach mints it)")
     folder = paths.attachments_dir() / token
     if folder.is_symlink() or not folder.is_dir():
-        raise RpcError(f"{act}: no draft {token} on this host (swept after an hour unclaimed, or another host's)")
+        raise RpcError(f"{act}: no draft {token} on this host (swept after a day unclaimed, or another host's)")
     if (folder / paths.DRAFT_CLAIM).exists():
         raise RpcError(f"{act}: draft {token} is already claimed")
     return folder

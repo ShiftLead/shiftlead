@@ -187,26 +187,68 @@ class IntakeMixin:
             got |= {"part": part["id"], "handed": part["state"] == "sent", "why": part.get("why", "")}
             if part.get("ask"):
                 got["ask"] = part["ask"]
+                got["read_when"] = part.get("read_when") or ""
+                got["waits_start"] = bool(part.get("waits_start"))
         return got
 
     # -- reading -----------------------------------------------------------------------------------
 
-    async def rpc_intake(self, caller: Any = None) -> dict[str, Any]:
+    async def rpc_intake(self, draft: str = "", press: str = "", caller: Any = None) -> dict[str, Any]:
         """What the Queue's **Entries to review** and `ao entry list` read: every note of the last 14 days, oldest
-        first, with its parts, the words drawn and `techlead` saying whether the part's place can be handed to."""
+        first, with its parts, the words drawn and `techlead` saying whether the part's place can be handed to. With
+        `draft`, the form's kept token, `draft_gone` says whether this host no longer holds that folder and
+        `draft_used` whether something has claimed it. With `press`, the id of an Add the form sent and never saw
+        land, `press` says what became of it: `running`, `added` (with `intake_add`'s answer) or `nothing` written."""
         agent_common.person_only(caller, "read the intake", SECTION, self._graph())  # type: ignore[attr-defined]
+        # asked before the notes are read: a run that ends between the two has written its note by then
+        running = bool(press) and press in self._taken_running()  # type: ignore[attr-defined]
         notes, bad = await asyncio.to_thread(intake.read_notes)
         views = [self._intake_view(n) for n in notes]
         for n, view in zip(notes, views, strict=True):
             for p, shown in zip(n["parts"], view["parts"], strict=True):
                 shown["away"] = await self._intake_away(n, p)
+        asked: dict[str, Any] = {}
+        if draft:
+            folder = paths.attachments_dir() / str(draft)
+            held = bool(paths.DRAFT.fullmatch(str(draft))) and folder.is_dir()
+            asked = {"draft_gone": not held, "draft_used": held and (folder / paths.DRAFT_CLAIM).exists()}
+        if press:
+            made = next((n for n in notes if n.get("press") == press), None)
+            if running:
+                asked["press"] = {"state": "running"}
+            elif made is not None:
+                asked["press"] = {"state": "added", **self._intake_added(made)}
+            else:
+                asked["press"] = {"state": "nothing"}
         return {
+            **asked,
             "rev": self.__dict__.get("_intake_rev", 0),
             "personal": self._personal_set(),
             "repos": list(self._intake_repos()),
+            "places": [await self._intake_place(repo) for repo in self._intake_repos()],
             "unreadable": bad,
             "notes": views,
         }
+
+    async def _intake_place(self, repo: str) -> dict[str, Any]:
+        """What the **Add entry** form says of a repo picked in **Goes to** (design §4.9f *The form*): whether it has a
+        techlead, the line where it has none, and the machine its team runs on where that is not this one: `away` with
+        no **Team** picked, `team_away` for each team that can be."""
+        if not self._can_hand(repo):
+            why = self._no_techlead(repo)
+            return {"repo": repo, "techlead": False, "no_techlead": why, "away": "", "team_away": {}}
+        away = await self._intake_seat_away(repo, "")
+        teams = [str(r.team) for r in self._entry_seats(repo)]  # type: ignore[attr-defined]
+        team_away = {t: await self._intake_seat_away(repo, t) for t in teams}
+        return {"repo": repo, "techlead": True, "no_techlead": "", "away": away, "team_away": team_away}
+
+    async def _intake_seat_away(self, repo: str, team: str) -> str:
+        """The machine the techlead `repo` (and `team`) is handed to runs on, "" where it is this one or none."""
+        try:
+            seat = await self._question_seat(team=team, repo=repo, entry=True)  # type: ignore[attr-defined]
+        except RpcError:
+            return ""  # no seat to ask: the card says why at the press
+        return seat.host if seat.host and seat.host != self.host else ""  # type: ignore[attr-defined]
 
     async def _intake_away(self, note: dict[str, Any], p: dict[str, Any]) -> str:
         """The machine the team of a waiting part's place runs on, where that is not this one and the part has a file:
@@ -214,11 +256,7 @@ class IntakeMixin:
         if not p["files"] or p["state"] in intake.DONE or not self._can_hand(p["place"]):
             return ""
         team = (note.get("team") or "") if p["place"] == note.get("place") else ""
-        try:
-            seat = await self._question_seat(team=team, repo=p["place"], entry=True)  # type: ignore[attr-defined]
-        except RpcError:
-            return ""  # no seat to ask: the card says why at the press
-        return seat.host if seat.host and seat.host != self.host else ""  # type: ignore[attr-defined]
+        return await self._intake_seat_away(p["place"], team)
 
     def _intake_view(self, note: dict[str, Any]) -> dict[str, Any]:
         parts = []
@@ -579,6 +617,9 @@ class IntakeMixin:
             return
         intake.done(p, "sent", datetime.now(UTC))
         p["was"], p["ask"] = was, got["id"]
+        p["read_when"] = got.get("read_when") or ""
+        seat = self._graph().get(self._addr(got["to"])) if got.get("to") else None  # type: ignore[attr-defined]
+        p["waits_start"] = bool(seat is not None and self._held_words(seat))  # type: ignore[attr-defined]
         await self._intake_save(note)
 
     async def _intake_hand(self, note: dict[str, Any], p: dict[str, Any]) -> dict[str, Any]:

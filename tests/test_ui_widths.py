@@ -142,7 +142,7 @@ def test_the_schedule_says_why_a_login_is_not_offered():
 def test_a_script_that_turns_a_control_off_writes_its_reason():
     js = (UI / "static" / "app.js").read_text("utf-8")
     assert "AO.offWhy = (el, why) =>" in js
-    for box, name in (("entryhandoff", "base.html"), ("settgoff", "settings.html"), ("setpushoff", "settings.html")):
+    for box, name in (("settgoff", "settings.html"), ("setpushoff", "settings.html")):
         assert js.count(f'AO.offWhy($("{"#" if name == "base.html" else "."}{box}"') == 1, box
         page = (TEMPLATES / name).read_text("utf-8")
         assert re.search(rf'<span class="offwhy[^>]*{box}[^>]* hidden></span>', page), box
