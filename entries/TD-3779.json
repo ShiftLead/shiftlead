@@ -2,16 +2,17 @@
  "id": "TD-3779",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3779",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3779",
  "pr": 7009,
- "entered_at": "2026-12-26T04:03:14Z",
+ "entered_at": "2026-12-26T04:08:42Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0653a847fd5c1c764c8487d2e17aa8c75efab7b4",
+   "head": "093a785d45e636181df6bcbc4061a1ad047a21b6",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:03:14Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7009 at 093a785d. Changes wanted: 7 findings, 3 blocking. Line refs are to the sections of docs/design/4.9h-your-approval.md. BLOCKING 1. \"Any other change asks again\" is false (A Go is for the design as the person read it; TD-4108 names `git patch-id --stable` over a diff with no context lines). That id ignores where a line sits and all whitespace. Checked on git 2.48.1: one added sentence placed under \"Built\" or under \"Rejected\" gives the same id, and so does a change of indentation alone. So a rule moved to another section after the Go merges on the old Go, and on a build's route a Python re-indent does too. TD-4108's Done when tests a changed line, never a moved one. Cure: an id bound to position and whitespace (keep context lines, --verbatim, or another comparison), with the move case in Done when. BLOCKING 2. The build order cannot be met. TD-4105 makes the check call any flow with the new kind or word not usable until TD-4106 and TD-4107. flow_save refuses a flow with problems (src/shiftlead/flow_save.py:187; 4.9c: saved by no page). TD-4110 is blocked only by TD-4105, yet its Done when has a person add the step, set far-reaching, save and walk it. TD-4109, also blocked only by TD-4105, wants the team pick seen working in a browser, which needs a team running such a flow; and TD-4107 is blocked by TD-4109. Fix the Blocked by lines or where the not-usable refusal lifts. BLOCKING 3. The union merge's test leaves out a case (After a Go, step 2). It checks what \"one side changed\" and the Log lines, and says nothing of a section or field BOTH sides changed. `git merge-file --union` keeps both texts, so a Fix or Done when edited on main and by the design passes test 2 as written, the entry file is outside the patch, and the home merges doubled text nobody read. TD-4108's Done when names a header field only. Say that anything but the Log changed on both sides is refused. This is in the home's own update after the Go: Paul's fallback on the entry (2026-12-26 Log: a short session does that step instead) is for this round to weigh. MINOR 4. Worth keeping, first measure: rows \"whose from is the step\" include answers to the home's own questions there (merge failed, pull request closed), which are not the step's question; filter on a non-null head. It lists to as merge, a stage or archive, but the design also writes person (a Go with nothing to merge), which would count as not merged. MINOR 5. Worth keeping, \"Nothing stored elsewhere says any of these\": go.head, go.by and go.at repeat asked.head and the step's answer row. Say why both are kept, or drop them. MINOR 6. 4.9c's merge gate says a Go merges the head asked on or the home's one commit. A Go that stands after a session's rebase (same patch, step passed) merges neither, and what go.head and merging.head then hold is not said. MINOR 7. Lift the hold on the step's question now merges the design (The question, reading 1), but 4.5a's Lift the hold rows are unchanged and do not say so.",
+   "by": "ao-shiftlead-first-read-td-3779",
+   "to": "design",
+   "head": "093a785d45e636181df6bcbc4061a1ad047a21b6",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3779",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:05:17Z",
+    "ended": "2026-12-26T04:08:42Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1556722,
+      "cache_write": 149460,
+      "input": 28,
+      "output": 17302,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9266
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 130,
+      "output": 78908,
+      "cache_read": 8310944,
+      "cache_write": 615998,
+      "turns": 65,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0844
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:08:42Z"
   }
  ],
  "intent": null,
