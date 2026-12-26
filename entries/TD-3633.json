@@ -2,22 +2,29 @@
  "id": "TD-3633",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3633",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3633",
  "pr": 7058,
- "entered_at": "2026-12-26T08:50:49Z",
+ "entered_at": "2026-12-26T09:06:36Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "d28be26fcf2db1475cc924be25595c47e7f4e759",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:50:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at d28be26fc. The single-lift order is gone from the source, the briefs and the design; no registered repo has a lift/ pull request open in the home's reading; lint passes and 716 tests in the 15 affected test files pass. Five minor findings, none blocking. (1) minor: tests/test_repo_facts.py:665-666, the docstring still says ao repo prints 'lift #n open for each open lift PR', which this change removes, and the test keeps an empty prs list for it. (2) minor: src/sessionorc/agent_tick.py:6679, the comment still says a lift order's priority is its entry's; a lifts order takes the highest among its entries. (3) minor: src/sessionorc/entryid.py:39, LIVE_GATE has no reader left now that reports.LIVE_GATE_RE is gone. (4) minor: tests/test_stage_job.py, test_a_closed_job_of_the_retired_kind_lift_still_reads passes no orders, so pr_objects returns {} whatever the record holds and the test does not show that a closed lift record reads; by reading the code it does, since kind is checked only in new_job and brief_of. (5) minor: the pull request body says the red browser tests are ones this change does not touch, but it edits a fixture in tests/test_ui_clock_words.py, whose test failed two of its prechecks. TD-3866 records that failure before this change, and the file passed here twice at the head.",
+   "by": "ao-shiftlead-review-td-3633",
+   "to": "protected-read",
+   "head": "d28be26fcf2db1475cc924be25595c47e7f4e759",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3633",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:51:43Z",
+    "ended": "2026-12-26T09:06:36Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1116023,
+      "cache_write": 193517,
+      "input": 18,
+      "output": 10784,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9871
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:06:36Z"
   }
  ],
  "intent": null,
