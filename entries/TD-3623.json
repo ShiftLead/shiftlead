@@ -2,19 +2,19 @@
  "id": "TD-3623",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3623",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3623",
  "pr": 7079,
- "entered_at": "2026-12-26T17:13:54Z",
+ "entered_at": "2026-12-26T17:30:20Z",
  "counts": {
   "build:work-pushed": 4,
   "review:changes-wanted": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0ad3d7e595f3fac56298921cc66f39c72af9b34c",
+   "head": "b1687e19b23379005f34030f2cb9d29cbde01e32",
    "stage": "review",
    "outcome": "ship"
   },
@@ -413,6 +413,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:13:54Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at b1687e19b. Nothing blocks. The two findings of the last review and the protected read's third are fixed: Reopen and push is a passage of the table filled for the record's repo, Brief me's list keeps its bullet, and the close-out prompt no longer sends a moved repo to its board. Checked: nine roles' briefs, free-pick and laneless, for Ledgerboard 2 and 3 with a board directory, a board file and none, are byte for byte the base commit's (8e4bd85bd); the live-check mechanics composed through a grinder's brief name the look on the entry in a moved repo, leave no slot unfilled and replay the same. About 3,700 tests pass on the head over the files the change touches and those near it (not the whole suite, whose precheck is green), and ruff is clean. 1. minor: the Inbox row: state row of docs/design/4.5a-controls.md calls the prompt of Reopen and push fixed text in the source; its end now follows the record's repo, which only design 4.4b says. Not a finding, but the merge needs it: main now conflicts with this branch in the opening paragraph of docs/design/4.4b-what-needs-the-person.md, since #7082 (TD-3596) reworded the list of what is built; name both TD-3596 and TD-3623 as built and leave TD-3597, TD-3598, TD-3601, TD-3602 and TD-3622 as the builds left. Everything else merges cleanly, and test_person_words, test_mail and test_ui_entry pass on the merged code.",
+   "by": "ao-shiftlead-review-td-3623",
+   "to": "protected-read",
+   "head": "b1687e19b23379005f34030f2cb9d29cbde01e32",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3623",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:14:15Z",
+    "ended": "2026-12-26T17:30:20Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 955862,
+      "cache_write": 134210,
+      "input": 20,
+      "output": 10653,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.478
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 66,
+      "output": 36041,
+      "cache_read": 3823232,
+      "cache_write": 473916,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.2771
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:30:20Z"
   }
  ],
  "intent": null,
