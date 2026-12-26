@@ -42,6 +42,7 @@ TICK_WHY = {
     "its job record no longer names it": "job record moved on",
     "its part is over": "its part is over",
     "no open record names it": "no record names it",
+    "its claim was refused: ": "its claim was refused",  # where the home said nothing more
 }
 
 
@@ -78,7 +79,10 @@ def _closer_words(s: Mapping[str, Any], names: Mapping[str, str] | None) -> str:
             return f"closed by the tick · after {(names or {}).get(presser) or presser}'s Wind down"
         return "closed by the tick · after a Wind down"
     if by == "tick":
-        why = TICK_WHY.get(str(c.get("why") or ""))
+        said = str(c.get("why") or "")
+        # a claim the home refused says itself (§4.9c act 5, TD-4130), its advice to the session cut off
+        refused = said.startswith("its claim was refused: ") and said not in TICK_WHY
+        why = said.partition(" (a lease")[0] if refused else TICK_WHY.get(said)
         return "closed by the tick" + (f" · {why}" if why else "")
     return f"closed by {(names or {}).get(by) or by}"
 
