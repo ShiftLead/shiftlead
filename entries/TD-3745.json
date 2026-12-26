@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3745",
+ "holder": null,
  "branch": "design-td-3745",
  "pr": 6963,
  "entered_at": "2026-12-26T02:32:47Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "310ac470d872687e0a135f14998a2954c850127a",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "310ac470d872687e0a135f14998a2954c850127a",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:32:47Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 310ac470: ready. The repo bears out the claims checked: five readers of the Resolved text; ledgerboard's edit_entry adds 'What was done' and the dating Log line to an archived entry; 1,203 archived entries lack an 'archived: Resolved' line. The earlier reads' minor findings stand. Three more, all minor, for the builds. 1) A build that leaves the person's last step does not archive its entry (\u00a74.9c, TD-3598), so \u00a74.5g and TD-4037 never ask the session that did the work for a summary; the person's Done closes it and its closing words are shown. \u00a74.5g does not name the case. 2) \u00a74.5g's page Completed reads memory with no git, but the home keeps closing commits (time, pull request, who closed it) only for the last month (ledger 'recent'). Older rows always date by Status or Resolved and name nobody, and dropped or superseded ones show no pull request; the design reads as if this were an occasional gap. TD-4039 should say so. 3) The synopsis says a line of several entries shows 'the design's first'; the design puts the card's own entry first, which need not be a design.",
+   "by": "ao-shiftlead-fact-check-td-3745",
+   "to": "merge",
+   "head": "310ac470d872687e0a135f14998a2954c850127a",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3745",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:34:12Z",
+    "ended": "2026-12-26T02:37:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 836161,
+      "cache_write": 94347,
+      "input": 22,
+      "output": 9329,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5543
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:37:16Z"
   }
  ],
  "intent": null,
@@ -390,5 +436,10 @@
   "ao-shiftlead-fact-check-td-3745": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "310ac470d872687e0a135f14998a2954c850127a",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
