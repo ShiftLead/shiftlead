@@ -119,12 +119,23 @@ not mix:
   (ADR 2026-09-13); a heading on repos **decided** 2026-10-15 (Paul, TD-722).
 - **flow** — the path a ledger entry takes from filed to done, written as records: a list of **stages**, a
   list of **audits**, in one file a check must pass (design §4.9c,
-  TD-1954). A team runs one flow; the person is in every flow and is no stage. Built in: `design-wise` (the first shape's `td`), `build-review`,
+  TD-1954). A team runs one flow; the person is in every flow and is no stage but at an **approval step**. Built in: `design-wise` (the first shape's `td`), `build-review`,
   `build`, and `design-build-review` (*designed, not built*, TD-4122). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul; TD-307), reshaped 2026-11-21 (TD-1954).
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
-  hyphens. — *proposed* 2026-10-04, reshaped 2026-11-21 (design §4.9c).
+  hyphens. An **approval step** is a stage of a fourth kind, `approve`, with no model and no session: the person's
+  answer ends it (*designed, not built*, design §4.9h). — *proposed* 2026-10-04, reshaped 2026-11-21 (design §4.9c).
+- **approval step** — a step of a flow where the person answers on a design, *Go*, *Changes wanted*, *Drop it* or *Not
+  yet*, before it merges; a stage of the kind `approve`, with no session, on by default in `design-wise` and set per team
+  (*designed, not built*, design §4.9h, TD-3779). *Not:* sign-off, gate. — *proposed* 2026-12-25.
+- **finishing session** — the short session that, after the person's *Go* at an approval step, brings the pull request
+  up to date and, for a design, writes the *Go* on its review record, changing nothing the person read; the home checks that
+  and merges (*designed, not built*, design §4.9h, TD-4108). — *proposed* 2026-12-25.
+- **far-reaching** — said of a design that changes what every session reads, who acts or decides for the person, what
+  waits for the person, or something that cannot be undone; any doubt counts. The cadence's word (§4.8.7), which a repo
+  adds to in `docs/cadence.toml`. An approval step or a review may run for such designs alone (*designed, not built*,
+  design §4.9h). — *proposed* 2026-12-25.
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
   `check-waits` on a live check, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
