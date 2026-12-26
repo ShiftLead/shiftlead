@@ -289,14 +289,14 @@
 {#- **Not yet** and its **▾** date box (§4.4b *Not yet puts a question or a step off*), on a moved repo's question or
     step; `own` is false where an answer of the entry's names it, which is then **Not yet** itself -#}
 {% macro not_yet(e, cls, own=true) -%}
-{%- if e.not_yet %}
+{%- if e.not_yet %}<span class="notyetpair">
 {%- if own and e.later is none %}<button class="{{ cls }} notyet" type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="not yet" data-answer="not yet" data-said="It asks you again then." title="asks you again in 30 days; you can answer before then">Not yet</button>{% endif %}
 <details class="more" data-notyet><summary class="{{ cls }}" title="Not yet, until a day you pick" aria-label="Not yet, on a day you pick">▾</summary>
   <div class="menu">
     <label class="st">ask again on <input class="input notyetdate" type="date" min="{{ e.tomorrow }}" aria-label="the day to ask again"></label>
-    <button type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="not yet" data-answer="not yet" data-pick="1" data-said="It asks you again then.">Not yet</button>
+    <button class="answer" type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="not yet" data-answer="not yet" data-pick="1" data-said="It asks you again then.">Not yet</button>
   </div>
-</details>
+</details></span>
 {%- endif %}
 {%- endmacro %}
 
@@ -360,7 +360,7 @@
   {%- if gwi %}<button class="btn sm ghost" type="button" data-act="gowithit" data-id="person" data-msg="{{ e.id }}" title="{{ gwi }}">Go with it</button>{% endif %}
   {%- if how == 'ledger' and e.why == 'yours' and not e.look and (e.home == 'queue' or (e.moved and e.step)) %}
   {{ ledger_done(e, 'btn sm ghost') }}
-  {{ ledger_session(e, 'btn sm ghost') }}
+  {{ ledger_session(e, 'btn sm answer') }}
   {%- elif how == 'ledger' and e.home == 'queue' and e.lift_item %}
   <button class="btn sm ghost" type="button" data-act="ledger" data-id="person" data-repo="{{ e.root }}" data-ref="{{ e.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ qrow.go_attrs(e.id, e.go_builds) }}>{{ go_now(e.id, e.go_builds).label }}</button>
   {%- endif %}

@@ -2795,6 +2795,12 @@
     },
     drop(id) { const v = this.read(); if (v[id]) { delete v[id]; this.write(v); } },
   };
+  // **Not yet ▾** (§4.4b): the day in the box beside the button, "" (and said) where none is picked
+  AO.pickedDay = function (b) {
+    const day = b.closest("[data-notyet]").querySelector(".notyetdate").value;
+    if (!day) AO.toast("pick the day to ask again");
+    return day;
+  };
   // a press the page holds: an answer, typed words, Done, Not clear, Go with it, Lift the hold or Go now, on the
   // Queue or a card's page
   AO.holdKind = function (b) {
@@ -2885,7 +2891,11 @@
         // what the confirm said, every entry the press lifts, the press line says
         words = `${label.split(" — ")[0]}, lifts ${[d.ref, ...body.builds].join(", ")}`;
       } else if (unclear) body.not_clear = true;
-      else if (d.words) body.words = d.words;
+      else if (d.pick) {
+        const day = AO.pickedDay(b);
+        if (!day) return null;
+        body.words = d.words; body.until = day; words = `Not yet, until ${day}`;
+      } else if (d.words) body.words = d.words;
       else if (d.go) body.go = true;
       else body.answer = Number(d.index);
       if (body.words === "done" && !body.road) words = "Done";
@@ -3735,9 +3745,9 @@
           // a form's Reply (§4.5a **<head>…**, TD-1699): its index beside the words, the head put back by the agent
           if (at.form) { AO.formFilled(m.text, at.begun); want.form = Number(at.form); }
         } else if (notClear) want.not_clear = true;  // **Not clear** (TD-1853): the server writes its fixed words
-        else if (b.dataset.pick) {  // **Not yet ▾** (§4.4b): the day in the box beside the button
-          const day = b.closest("[data-notyet]").querySelector(".notyetdate").value;
-          if (!day) { AO.toast("pick the day to ask again"); return; }
+        else if (b.dataset.pick) {
+          const day = AO.pickedDay(b);
+          if (!day) return;
           want.words = b.dataset.words; want.until = day;
         }
         else if (b.dataset.words) want.words = b.dataset.words;  // Done, Lift the hold: fixed words (TD-771)

@@ -1583,7 +1583,9 @@ a.qstate:hover, a.qstatus:hover { text-decoration: none; color: var(--link); }
 .qrow .qmail { padding-left: 2ch; }
 .qmail > * { margin: 4px 0; }
 .qmention { font-style: italic; }
-.qmail details.more:not(.qdots) { display: none; }  /* every row's Snooze: the Queue has no Snooze (§4.5 screen 12) */
+.qmail details.more:not(.qdots):not([data-notyet]) { display: none; }  /* every row's Snooze: the Queue has no Snooze (§4.5 screen 12) */
+.notyetpair { display: inline-flex; align-items: stretch; gap: 4px; max-width: 100%; }  /* **Not yet** and its ▾ */
+details.more[data-notyet] .menu label { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }  /* **Not yet ▾** (§4.4b) */
 /* the three verbs (§4.5 screen 12 *Three verbs*, TD-914): the Answer row's buttons, the recommended one outlined
    with no caption, what each leads to beside it; the ⋯, one mark always drawn, its menu the page's `details.more` */
 /* a button and what it leads to stay together; a consequence with no room beside its button goes under it (TD-3269) */
