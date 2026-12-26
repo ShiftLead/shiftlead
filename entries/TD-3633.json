@@ -6,43 +6,15 @@
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-26T04:14:35Z",
+ "entered_at": "2026-12-26T05:44:09Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Clear it first": "build",
-  "Remove it now": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "863471cdca31-a6362e0951057279",
-  "ask": "Will you merge or close pneuma-ops#52 before TD-3633 removes the code that still handles it?",
-  "context": "Not built: the entry's Fix starts only once no single-lift pull request the gate sweep opened is open in a registered repo, and pneuma-ops#52 (lift/TD-016/until-2026-12-25) is still open; pneuma-ops has no team to take it. TD-3632 (#7002) is also not live yet, so the live sweep can still open more.",
-  "answers": {
-   "Clear it first \u2014 You merge or close pneuma-ops#52, then pick this; a session checks that none is left open and removes the old code.": "build",
-   "Remove it now \u2014 A session removes the old code with #52 still open; #52 becomes an ordinary pull request nobody holds, which you merge or close.": "build",
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "Gate lifts used to each get their own pull request. They now share one per pass, so the code, instructions and pages that handled the single kind are to be removed.",
-   "rounds": [],
-   "open": "The entry says to wait until no single-lift pull request is open. pneuma-ops#52 is, and pneuma-ops has no team to take it. The new behaviour is also not live yet.",
-   "links": [],
-   "full": "Not built: the entry's Fix starts only once no single-lift pull request the gate sweep opened is open in a registered repo, and pneuma-ops#52 (lift/TD-016/until-2026-12-25) is still open; pneuma-ops has no team to take it. TD-3632 (#7002) is also not live yet, so the live sweep can still open more.",
-   "recommend": "Clear it first",
-   "because": "It takes you one merge or close, and then nothing depends on the code being removed.",
-   "by": "ao-shiftlead-build-td-3633"
-  },
-  "at": "2026-12-26T04:16:26Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Clear it first \u2014 You merge or close pneuma-ops#52, then pick this; a session checks that none is left open and removes the old code.",
  "verdicts": {},
  "history": [
   {
@@ -81,6 +53,15 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:16:26Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Clear it first \u2014 You merge or close pneuma-ops#52, then pick this; a session checks that none is left open and removes the old code.",
+   "by": "paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-26T05:44:09Z"
   }
  ],
  "intent": null,
@@ -89,5 +70,7 @@
   "ao-shiftlead-build-td-3633": {}
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
