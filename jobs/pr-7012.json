@@ -5,18 +5,25 @@
  "object": "7012",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7012",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lift/TD-3537/until-2026-12-26",
  "pr": 7012,
- "entered_at": "2026-12-26T00:28:22Z",
+ "entered_at": "2026-12-26T00:30:58Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "89ed364747cb47d964da0f70828c3d4f0cde9aca",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "89ed364747cb47d964da0f70828c3d4f0cde9aca",
    "at": "2026-12-26T00:28:22Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "TD-3537's gate until 2026-12-26 is reached in UTC; the diff at 89ed3647 removes only that gate and adds its Log line; main still carries the gate, merges cleanly, ledger check 0 errors, entry pickable",
+   "by": "ao-shiftlead-review-job-pr-7012",
+   "to": "protected-read",
+   "head": "89ed364747cb47d964da0f70828c3d4f0cde9aca",
+   "at": "2026-12-26T00:30:58Z"
   }
  ],
  "closed_at": null
