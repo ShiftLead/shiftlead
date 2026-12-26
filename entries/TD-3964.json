@@ -2,18 +2,19 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3964",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-26T08:18:51Z",
+ "entered_at": "2026-12-26T08:25:20Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T08:18:51Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f. The design answers the entry's six points and its Done when, its builds are filed, the three Worth keeping answers are there and can be looked up, and the code, flags, files and entries it names exist at the head. Worked out: 84 attempts at $0.41, $1.09 and $2.60 give $35, $92 and $218; equal models are believed different in one direction in 6 of 100 in my own simulation too. Not re-counted: the 992, 225 and 224 stage records. Three minor findings, none blocking, beside the first read's three; carry them into TD-4134 and TD-4136. 1. minor: design \u00a74.9b A finding is matched twice, and TD-4136 step 3: the reader is 'a fresh session', with no model, profile or cost named, and nothing keeps it from being one of the two models compared. Its marks can stop any decision, so name the reader's model, and say in the synopsis's assumptions that its marks are taken as right. 2. minor: the same section, What the fence leaves open is checked, says two ways to the answers stay. A third does: the session holds a sign-in and a way to the model's service, so a command it runs can ask that service to search the web, and the outside check reads only the tool's own web search. Count a command that names a host of attempt_hosts as outside. 3. minor: Three attempts a case: 'Without that last test ... 6 comparisons of 100' reads as if leaving each origin out lowers that rate. Simulated here (20 cases, 7/7/6, wide spread, 4 in 10 redrawn) it is 6 of 100 with the test and without, and the text does not say whether 28, 67, 81 and 92 are with it. Say what the test is for (one origin carrying the result) and which figures include it.",
+   "by": "ao-shiftlead-second-read-td-3964",
+   "to": "fact-check",
+   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T08:21:05Z",
+    "ended": "2026-12-26T08:25:20Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 669993,
+      "cache_write": 83529,
+      "input": 18,
+      "output": 13900,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0266
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T08:25:20Z"
   }
  ],
  "intent": null,
