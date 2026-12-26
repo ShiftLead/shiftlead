@@ -152,11 +152,15 @@ not mix:
   stage ask.
 - **stage record** — where an entry is in its flow: one file per entry on the repo's `shiftlead/state` branch,
   written only by the home, which the end-of-stage command calls (design §4.9c, §4.4). — *proposed* 2026-11-21.
+- **missed defect** — something a merged change got wrong on the day it merged, that its reviews passed. The entry
+  filed for it names what let it through: the pull request, the design, or *unknown* (design §4.9c). — *proposed*
+  2026-12-25 (TD-3963; *designed, not built*, TD-4132 and TD-4133). *Not:* escape, although the field is `Escaped from:`.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
   its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
   where to look, it files the problems it finds in entries, those of one cause in one entry where its flow batches them,
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
-  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from. *Not:* what a
+  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
+  A repo may add one of its own to a built-in flow (*designed, not built*, TD-4124). *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
 - **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
@@ -298,7 +302,13 @@ not mix:
 - **home** (host agent) — the one host agent that holds the org's session graph and mail; kmaster
   on Paul's machines. *Not:* hub, master, server. — **decided** 2026-09-16 (Paul, design §4.4a).
   (The *home* of an agent — its checkout — is a different, older sense; say *home host agent* when
-  the context could mean either.)
+  the context could mean either.) *Several homes on one repo*: each its own host agent, sharing only the repo's
+  origin (design §4.4c, TD-2033; designed, not built).
+- **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
+  sweeper, sync merges, the daily gate sweep (but for waits another home's own log answers), a rank place for an entry
+  that has none, untagged entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one
+  live copy serves all, and whatever no rule gives to a home. With several homes on a repo, one of them does it (design
+  §4.4c *Work that belongs to no team*). — *proposed* 2026-12-24 (TD-2033).
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **sandbox node** — a node in a microVM the home makes with Docker Sandboxes, where agents hold placeholders and not
