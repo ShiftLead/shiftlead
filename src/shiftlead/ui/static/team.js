@@ -41,6 +41,7 @@ AO.onDraw(function teamPage() {
     const drawTaken = () => {
       const held = taken[form.elements.repo.value] || {};
       const why = held[form.elements.name.value.trim().toLowerCase()] || "";
+      if (!takenSaid) return;
       takenSaid.textContent = why;
       takenSaid.hidden = !why;
     };

@@ -659,8 +659,8 @@ def stale_defs(org: orgmod.Org, r: Mapping[str, Any], host: str, off: bool) -> l
 def with_listed(defs: Iterable[str], listed: Iterable[str]) -> list[str]:
     """`defs` and the teams every listed home of the repo names, which count as defined too (§4.4c, §4.4 *A stale
     team*), each name once."""
-    out = {str(t).casefold(): str(t) for t in [*listed, *defs]}
-    return sorted(out.values())
+    out = list(defs)
+    return [*out, *(t for t in listed if t.casefold() not in {d.casefold() for d in out})]
 
 
 def team_notes(r: Mapping[str, Any], defs: Collection[str], fleet: list[dict[str, Any]]) -> dict[str, Any]:

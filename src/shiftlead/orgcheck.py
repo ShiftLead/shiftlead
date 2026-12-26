@@ -283,7 +283,7 @@ def team_lacks(
             at = stood.get(str(Path(root).expanduser().resolve()), Path(root))
             defs = [t["team"] for t in teams.entry_teams(org, str(at.expanduser().resolve()), here)]
         others = (listed or {}).get(str(name)) or ()
-        defs = sorted({str(t).casefold(): str(t) for t in [*others, *defs]}.values())
+        defs = [*defs, *(t for t in others if t.casefold() not in {d.casefold() for d in defs})]
         declared = [str(t) for t in led.get("declared_teams") or []]
         stale = teams.stale_teams(declared, defs, led.get("entries") or [])
         names = [*declared, *(s["team"] for s in stale if s["kind"] == "left-out")]
