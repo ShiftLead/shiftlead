@@ -4105,8 +4105,10 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             fy_rows = {
                 str(x.get("id") or ""): {**x, **design_link(x, fy_index)}
                 for x in ledger_rows(fy)
-                if str(x.get("id") or "") not in fy_covered
+                if not x.get("unnumbered") and str(x.get("id") or "") not in fy_covered
             }
+            # entries with no number yet have no id and no card, so the board takes their rows as they are
+            repo_board.add_loose(bd["foryou"], [x for x in ledger_rows(fy) if x.get("unnumbered")])
             fy_ids = {str(x["id"]) for g in bd["foryou"]["groups"] for x in g["rows"]} | {
                 str(x["id"]) for x in bd["foryou"]["claimed"]
             }

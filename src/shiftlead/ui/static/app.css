@@ -1256,6 +1256,7 @@ html.phonefocus .composer.nopen #send { min-height: 40px; border-radius: 20px; m
 .repopage .bclaim { border-top: 1px solid var(--line2); border-left: 3px solid var(--working); }  /* claimed: green */
 .repopage .bdoing { padding: 0 10px 6px 8px; font-size: var(--t-small); overflow-wrap: anywhere; }
 .repopage .brow > * { margin: 4px 6px; }
+.repopage .bcol > .brow { border-top: 1px solid var(--line2); }  /* For you's entry with no number yet: no card draws its line (TD-4093) */
 .repopage .bcol .rrow { padding: 7px 10px; gap: 4px 8px; flex-wrap: wrap; }
 .repopage .bcol .rtitle { white-space: normal; flex: 1 1 100%; }
 .repopage .bblocked { border-top: 1px solid var(--line2); }
