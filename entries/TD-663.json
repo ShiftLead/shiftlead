@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-663",
+ "holder": null,
  "branch": "build-td-663",
  "pr": 5163,
  "entered_at": "2026-12-26T03:41:23Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "eb74161ef381afd5140cef7a1b7399f4838e674d",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "eb74161ef381afd5140cef7a1b7399f4838e674d",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -839,6 +844,47 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T03:41:23Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at eb74161ef. 4 findings, none blocking. Read: the groom state and Accept's commit, the director's groom cause and fill, Remember this through the send, sweep and refill, the person-only gates, node forwarding, both briefs, the page's presses, the design and the four screenshots, which match their lines. The Done when is met. I ran ten test files, all passing: test_prefs_groom, test_director_work, test_director_merge, test_slow_home, test_person_only, test_director_prompt_trigger, test_director_preferences, test_help, test_modes, test_design_doc, test_row_controls (384 tests); the head's precheck is green. In throwaway clones a plain Accept commits, and two Accepts at once make one commit, the other refused. The first three findings are the last review's, still there at this head. NOT BLOCKING 1. A failed fetch is refused with git's last line: a missing remote reads 'could not fetch <clone>: and the repository exists.' (reproduced; prefs_groom.commit_to_layer, splitlines()[-1], and _step takes the last line too). \u00a74.9b promises the why; show git's 'fatal:' line. NOT BLOCKING 2. Where shiftlead/preferences.md is a symlink to another tracked file, Accept writes through it, commits nothing, and answers with the old head as though it had committed, leaving the real file with an uncommitted edit (reproduced). Refuse a symlink or commit the file it resolves to. NOT BLOCKING 3. Interview starts in ~, so with another live agent session there it is refused with 'anchor rule (use a worktree)', which cannot be followed in a home directory (by reading agent.py:2562 and occupants; not run). Say to go back to or close that session. NOT BLOCKING 4. Where the layer has a pre-commit hook that rewrites preferences.md and stages it, Accept succeeds and commits, but the file is left showing as edited (git status MM, reproduced), so the next Accept is refused for edits the person never made. It comes from commit --only; refreshing the index entry for that path after the commit would clear it where the file matches HEAD.",
+   "by": "ao-shiftlead-protected-read-td-663",
+   "to": "merge",
+   "head": "eb74161ef381afd5140cef7a1b7399f4838e674d",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-663",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T03:42:09Z",
+    "ended": "2026-12-26T03:46:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 612701,
+      "cache_write": 139469,
+      "input": 14,
+      "output": 8298,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4043
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T03:46:11Z"
   }
  ],
  "intent": null,
@@ -896,6 +942,10 @@
  },
  "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "eb74161ef381afd5140cef7a1b7399f4838e674d",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
