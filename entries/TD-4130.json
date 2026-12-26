@@ -2,17 +2,17 @@
  "id": "TD-4130",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4130",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4130",
  "pr": 7063,
- "entered_at": "2026-12-26T09:42:25Z",
+ "entered_at": "2026-12-26T09:48:04Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "a6de1400272732393fa1ee0da07e58560a295fea",
+   "head": "0a98c0308ae38e1137fd0ebb37d4ece9e43dc849",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T09:42:25Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 0a98c030. The five findings of the last round are fixed: the pages read a record's repo as the home does, the history file is there, TD-4160 is gone, an unanswered claim rests nothing, and `_tell_holders` finds pull requests by the pair. The 251 tests I ran in eight files pass, and the head's precheck is green. One thing must change. 1. build-changing: the hour's rest is dropped whenever the team's stage is full. `stage_pass.step` deletes the remembered refusal when `act is None or act.name != \"offer\"` (src/shiftlead/stage_pass.py:248-250). `choose` also returns None when `within_size` is False, which says nothing about the refusal. A stage's size is 1 by default (`stage_size.Room.stage_full`) and a refused offer takes no room, so the ordinary case is: entry A is refused, entry B takes the one place in the same pass, the next pass reads A as not fitting and forgets its refusal. The *start refused* line leaves A's card within a minute, and A gets a new session as soon as B's place is free, inside the hour. Reproduced on `step` with a refusing claim: within size, then full one minute later, then within size at two minutes starts two sessions. Design 4.9c act 5 as edited says \"No offer of that entry is made again for an hour\" and that the card says so; neither holds here. Keep the refusal when the act is None for want of room (for example, forget it only when another act is chosen, when the offer is made, or when the hour is over), and add a test with a full pass between the two offers.",
+   "by": "ao-shiftlead-review-td-4130",
+   "to": "build",
+   "head": "0a98c0308ae38e1137fd0ebb37d4ece9e43dc849",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4130",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T09:43:37Z",
+    "ended": "2026-12-26T09:48:04Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 684466,
+      "cache_write": 117392,
+      "input": 16,
+      "output": 6880,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2137
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 12560,
+      "cache_read": 1423881,
+      "cache_write": 137029,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6323
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T09:48:04Z"
   }
  ],
  "intent": null,
