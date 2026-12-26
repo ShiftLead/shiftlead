@@ -249,7 +249,11 @@ def held_titles(led: Mapping[str, Any]) -> dict[str, str]:
             tally[held] = tally.get(held, 0) + 1
     out = {}
     for key, label, parts in (
-        ("for-you", "for you", ((("decision",), "to answer"), (("step",), "yours to do"), (("person",), "yours to start"))),
+        (
+            "for-you",
+            "for you",
+            ((("decision",), "to answer"), (("step",), "yours to do"), (("person",), "yours to start")),
+        ),
         (
             "blocked",
             "blocked",
