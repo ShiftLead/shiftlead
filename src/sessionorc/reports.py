@@ -423,6 +423,7 @@ SYNC_PIN = cadence.PIN
 SWEEP_PREFIX = "sweep/"  # the gate sweep's PR on its own repo's board: sweep/<UTC date>
 NOTICES_PREFIX = "notices/"  # its PR on another repo's board: notices/<slug>-sweep-<UTC date>
 RECORD_PREFIX = "record/"  # its PR of designs' Go on their review records: record/<UTC date> (TD-2222)
+NUMBERS_BRANCH = "cadence/numbers"  # the lock and head of the numbers given to entries filed without one (§4.4b)
 LIFTS_PREFIX = "lifts/"  # a pass's lifts in one PR: lifts/<YYYY-MM-DDTHHMMZ> (`gatesweep.lifts_branch`, TD-3509)
 LIFTS_HEAD_RE = re.compile(r"lifts/(\d{4}-\d\d-\d\d)T([01]\d|2[0-3])[0-5]\dZ")
 # a lifts PR body's line for each lift it holds: `- lift: TD-n <gate> — <evidence, or date reached>`
