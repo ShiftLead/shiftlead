@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3545",
+ "holder": null,
  "branch": "design-td-3545",
  "pr": 7094,
  "entered_at": "2026-12-26T17:17:49Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "8dc8e216c77b07583881489311ddf6d19e8305db",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "8dc8e216c77b07583881489311ddf6d19e8305db",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T17:17:49Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 8dc8e216c. The design matches the code: _reap_idle, _record_home and _shared_inside each hold for any down node today, and the generated definition mounts the entry's checkout at the same path, with the repo's mounts replaced by tmpfs. Worth keeping is answered and stores nothing. Three minor findings for TD-4296. (1) 4.1 says each container node sees the checkout its devcontainer entry names, but a sandbox node has that entry and mounts nothing of the home's: the helper is for docker's container nodes (4.4a's shared_checkouts). (2) 4.1 accepts the unseen-directory case because a session's start on a node goes through the home; a person's create on a person: true node is served offline, so that holds for agents-only nodes alone, and the synopsis's assumptions leave this out. (3) 4.1 says one helper answers the three tests alike, but _reap_idle also passes over every node when the home holds no node's records, which TD-4296 keeps and the design does not say. The first read's 4.6 point (the sweep's reading still lists <host> unreachable) I do not count: it is true of the built code, and the helper's last-report part can still answer it.",
+   "by": "ao-shiftlead-fact-check-td-3545",
+   "to": "merge",
+   "head": "8dc8e216c77b07583881489311ddf6d19e8305db",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3545",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T17:18:20Z",
+    "ended": "2026-12-26T17:20:08Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 272395,
+      "cache_write": 65492,
+      "input": 10,
+      "output": 2734,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3166
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T17:20:08Z"
   }
  ],
  "intent": null,
@@ -161,5 +207,10 @@
   "ao-shiftlead-fact-check-td-3545": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "8dc8e216c77b07583881489311ddf6d19e8305db",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
