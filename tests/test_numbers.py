@@ -209,6 +209,51 @@ def test_the_verdict_passes_a_number_write_and_nothing_else(repo):
     assert ok is False and why.startswith("the verdict does not pass it")
 
 
+def _add(name: str):
+    def change(wt: Path) -> None:
+        (wt / "src").mkdir(exist_ok=True)
+        (wt / "src" / name).write_text("print()\n")
+        _git("-C", str(wt), "add", "-A")
+
+    return change
+
+
+def _gitlink(wt: Path) -> None:
+    head = _git("-C", str(wt), "rev-parse", "HEAD").strip()
+    _git("-C", str(wt), "update-index", "--add", "--cacheinfo", f"160000,{head},vendor/lib")
+
+
+def _executable(wt: Path) -> None:
+    _git("-C", str(wt), "update-index", "--chmod=+x", "docs/ledger/README.md")
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        pytest.param(_add("plain.py"), id="plain"),
+        pytest.param(_add("é.py"), id="non-ascii"),
+        pytest.param(_add('a"b.py'), id="quote"),
+        pytest.param(_add("a\\b.py"), id="backslash"),
+        pytest.param(_add("a\nb.py"), id="newline"),
+        pytest.param(_add("a\udcff.py"), id="not-utf8"),
+        pytest.param(_gitlink, id="gitlink"),
+        pytest.param(_executable, id="mode"),
+    ],
+)
+def test_the_verdict_refuses_a_number_write_that_changes_anything_more(repo, change):
+    head = numbering.give(repo, _ids()).head
+    _git("-C", str(repo), "config", "diff.ignoreSubmodules", "all")
+    wt = repo.parent / "wt"
+    _git("-C", str(repo), "worktree", "add", "-q", "--detach", str(wt), head)
+    change(wt)
+    _git("-C", str(wt), "commit", "-q", "--amend", "--no-edit")
+    tampered = _git("-C", str(wt), "rev-parse", "HEAD").strip()
+    assert tampered != head
+    ok, why = numbering.verdict(repo, tampered, "origin/main", datetime.now(UTC).isoformat())
+    assert ok is False and why.startswith("the verdict does not pass it")
+    why.encode()
+
+
 # ── the home's passes ─────────────────────────────────────────────────────────────────────────
 
 HEAD = "a" * 40

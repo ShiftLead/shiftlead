@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from sessionorc import board as board_mod
-from sessionorc import gatesweep, reports, workorders
+from sessionorc import gatesweep, gitinfo, reports, workorders
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from sessionorc.ledgerboard import ledger as lb_ledger
@@ -48,6 +48,18 @@ def _git(root: Path | str, *args: str, ident: list[str] | None = None) -> str:
     return cp.stdout
 
 
+def _listed(root: Path | str, *args: str) -> list[str]:
+    """The NUL-separated fields of a `git <args>` that was given `-z`: a path comes as it is, never quoted, and a
+    byte that is no UTF-8 is kept (surrogateescape)."""
+    cp = subprocess.run(
+        [*gitinfo.GIT, "-C", str(root), *args], capture_output=True, timeout=gatesweep.GIT_TIMEOUT, check=False
+    )
+    if cp.returncode != 0:
+        words = cp.stderr.decode("utf-8", errors="replace").strip().splitlines()
+        raise gatesweep.SweepError(f"git {args[0]}: {words[-1][:200] if words else f'exit {cp.returncode}'}")
+    return [f for f in cp.stdout.decode("utf-8", errors="surrogateescape").split("\0") if f]
+
+
 def waiting(root: Path | str, ref: str) -> list[str]:
     """The files of `unnumbered/` at `ref` that can be given a number, by name without `.md`, in name order: none
     where the ledger there has not moved. A file `unnumbered_problem()` faults is left where it is, as `load()`
@@ -57,7 +69,7 @@ def waiting(root: Path | str, ref: str) -> list[str]:
         return []
     under = f"{gatesweep.LEDGER}/{lb.UNNUMBERED_DIR}/"
     out = []
-    for path in sorted(_git(root, "ls-tree", "-r", "--name-only", ref, "--", under).splitlines()):
+    for path in sorted(_listed(root, "ls-tree", "-r", "-z", "--name-only", ref, "--", under)):
         name = path.removeprefix(under)
         if not lb_ledger.UNNUMBERED_FILE_RE.fullmatch(name):
             continue
@@ -186,10 +198,12 @@ def give(root: Path | str, reserve: Reserve, *, now: float | None = None) -> Giv
 
 
 def _files(root: Path | str, ref: str, paths: list[str]) -> dict[str, str]:
-    """`paths` at `ref` as `{path: text}`, the absent ones left out, by one `git cat-file --batch`."""
+    """`paths` at `ref` as `{path: text}`, by one `git cat-file --batch`: the absent ones left out, and any whose
+    name holds a line break, which that command's input cannot say."""
+    paths = [p for p in paths if "\n" not in p and "\r" not in p]
     cp = subprocess.run(
-        ["git", "-C", str(root), "cat-file", "--batch"],
-        input="".join(f"{ref}:{p}\n" for p in paths).encode(),
+        [*gitinfo.GIT, "-C", str(root), "cat-file", "--batch"],
+        input="".join(f"{ref}:{p}\n" for p in paths).encode("utf-8", errors="surrogateescape"),
         capture_output=True,
         timeout=gatesweep.GIT_TIMEOUT,
         check=True,
@@ -206,10 +220,19 @@ def _files(root: Path | str, ref: str, paths: list[str]) -> dict[str, str]:
     return out
 
 
+def _changes(root: Path | str, base: str, head: str) -> list[tuple[str, str, str]]:
+    """`(old mode, new mode, path)` for every path that differs, a rename as a deletion and an addition, gitlinks
+    included whatever the repo's own settings ignore."""
+    out = _listed(root, "diff", "--raw", "-z", "--no-renames", "--ignore-submodules=none", base, head)
+    rows = zip(out[::2], out[1::2], strict=True)
+    return [(meta.split()[0].lstrip(":"), meta.split()[1], path) for meta, path in rows]
+
+
 def verdict(root: Path | str, head: str, want: str, created: str | None) -> tuple[bool | None, str]:
     """The two things the home asks of a head it finds open (§4.4b *How the home lands one it finds open*): that its
-    commit's subject names the `number` write, and that the one verdict passes it. `(True, "")`, `(False, which
-    failed)`, or `(None, why)` where the head could not be read."""
+    commit's subject names the `number` write, and that the one verdict passes it. The verdict compares texts, so it
+    is asked only of a change that is all ordinary files (mode 100644 on each side) it can be shown; any other fails
+    it. `(True, "")`, `(False, which failed)`, or `(None, why)` where the head could not be read."""
     try:
         if gatesweep._git(root, "cat-file", "-e", f"{head}^{{commit}}").returncode != 0:
             _git(root, "fetch", "-q", "--no-tags", "origin", REF)
@@ -218,11 +241,15 @@ def verdict(root: Path | str, head: str, want: str, created: str | None) -> tupl
         if parts is None or parts["action"] != "number":
             return False, "its commit's subject does not name a number write"
         base = _git(root, "merge-base", want, head).strip()
-        changed = _git(root, "diff", "--name-only", "--no-renames", base, head).splitlines()
+        changes = _changes(root, base, head)
+        changed = [path for _, _, path in changes]
         trees = []
         for ref in (base, head):
-            listed = _git(root, "ls-tree", "-r", "--name-only", ref, "--", f"{gatesweep.LEDGER}/").splitlines()
+            listed = _listed(root, "ls-tree", "-r", "-z", "--name-only", ref, "--", f"{gatesweep.LEDGER}/")
             trees.append(_files(root, ref, sorted({*listed, *changed})))
+        for old, new, path in changes:
+            if {old, new} - {"000000", "100644"} or not any(path in t for t in trees):
+                return False, f"the verdict does not pass it: {path!r} is not an ordinary file it can read"
         got = lb_ledger.person_pr_verdict(
             *trees, title, (created or "")[:10] or None, resolve=ledger_mod.Registry([str(root)])
         )
@@ -230,4 +257,5 @@ def verdict(root: Path | str, head: str, want: str, created: str | None) -> tupl
         return None, f"the head could not be judged: {e}"
     if got["carve_out"]:
         return True, ""
-    return False, "the verdict does not pass it: " + "; ".join(t for _, t in got["review"])
+    why = "the verdict does not pass it: " + "; ".join(t for _, t in got["review"])
+    return False, why.encode("utf-8", errors="backslashreplace").decode()  # it goes into the reading, as JSON
