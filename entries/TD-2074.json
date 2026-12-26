@@ -2,22 +2,29 @@
  "id": "TD-2074",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-2074",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-2074",
  "pr": 7087,
- "entered_at": "2026-12-26T15:13:28Z",
+ "entered_at": "2026-12-26T15:17:40Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e7359e786fbfd3b6dc2ead844e93c0002c51a001",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T15:13:28Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read PR #7087 at e7359e786. The audit design matches the scripts, adapters and state-branch records I checked it against; the Worth keeping section is there. Changes wanted: 1 blocking, 4 minor. 1 (blocking). docs/design/4.3-adapter-contract.md, *Unattended work needs a usage reading and a limit*, last bullet: \"The conformance walk's seat smoke and the judge write the OK in their own scratch home, since the run is watched and ends in minutes.\" The new audit runs the walk and the smoke unwatched, on a clock, each under a 45 minute bound, and its paragraph leans on this bullet (\"above\") to run them with no tool allowed on the home. The stated reason is then false for Gemini CLI, which has no usage reading and which the same section says the person alone allows. Fix: amend that bullet in this PR to cover the audit's runs and give the reason that holds for them (test logins, a few short prompts, a bound per run), and tell Paul in TD-4291's Context, the board item and the synopsis that a yes also runs Gemini unattended with no usage reading. 2 (minor). *The conformance suite*, the new last step, and TD-4290: `usage_for` must answer `reason: ok`, but a metered login answers `metered` (claude_code and grok `usage_for`), so the walk of a metered Claude Code login would fail with nothing broken. Say the usage read is left out for a metered login, and test it. 3 (minor). *What a cause is*: a fault's cause is \"the adapter's file and a word in it\", but a fault or a refusal before the first step can lie in scripts/conformance.py or scripts/seat_run.py (TD-3748 is one). That has no cause form, and one script fault failing both tools would be filed as two entries. Allow the failing script's file. 4 (minor). docs/synopses/TD-2074.md: \"could not be tried two weeks in a row\" is wrong under *Every four weeks*; the design says two runs in a row. 5 (minor). TD-4291: the answer No lifts only the decision gate; TD-3748, TD-4124, TD-4290 and the event still block the entry, so no session can drop the check or take the paragraph out of \u00a74.3 until all of them land.",
+   "by": "ao-shiftlead-first-read-td-2074",
+   "to": "design",
+   "head": "e7359e786fbfd3b6dc2ead844e93c0002c51a001",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-2074",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T15:14:22Z",
+    "ended": "2026-12-26T15:17:40Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1346808,
+      "cache_write": 131654,
+      "input": 26,
+      "output": 15909,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8204
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T15:17:40Z"
   }
  ],
  "intent": null,
