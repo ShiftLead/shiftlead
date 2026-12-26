@@ -310,13 +310,6 @@ def test_a_gate_an_open_pr_of_the_orgs_own_holds_is_left_alone_and_the_others_li
     assert _prs(root)["1"]["state"] == "open", "a pass closes none"
 
 
-def test_an_old_single_lift_pr_still_open_counts_as_one(repo):
-    root, _ = repo
-    old = {"base": "main", "head": "lift/TD-7/x-merged", "title": "t", "state": "open"}
-    _set_prs(root, {"1": old})
-    assert _swept(root)["applied"][0] == "lift TD-7 event (x-merged): PR #1 holds it — nothing to do"
-
-
 @pytest.mark.parametrize(
     "over",
     [{"fork": True}, {"author": "mallory"}, {"state": "closed"}, {"state": "merged"}],

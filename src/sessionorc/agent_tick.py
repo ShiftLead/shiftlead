@@ -6688,7 +6688,7 @@ class TickMixin:
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
                     }
-                    person = [o for o in got if o.get("lift") or o.get("lifts") or o.get("sweep")]
+                    person = [o for o in got if o.get("lifts") or o.get("sweep")]
                     told = {n: v for n, v in told_was.items() if n not in gates}
                     told |= {n: v for n, v in got_told.items() if n in gates}
                     notes = [(sid, p) for sid, p in got_notes if str(p["number"]) in gates]

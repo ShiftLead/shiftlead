@@ -892,7 +892,7 @@ is agent code and needs no grant; a session doing the same work does.
      team's `rest` (§4.4 *In a team's lanes*). A grinder's claim of the line, taken while it was still
      `free-pick`'s, is a lease like any other and stands when the line leaves its lane: it does the fallback's
      work (§4.9a), carrying *One more round* or *Hold*, never dropping it. The line is still `High` and still a work
-     order, taken first; and **every red PR nobody holds**, a work order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), the same: the grinders' pick list takes both first (§4.9b *No anchor seat*); every filing PR nobody holds past `FILING_AFTER` is one too, at *Medium*, after the red, lift and sweep orders and before the lane's entries (§4.4 *A filing PR nobody holds is a work order*, TD-1804) — so an
+     order, taken first; and **every red PR nobody holds**, a work order `pr:<n>` (§4.4 *A red PR nobody holds is a work order*, TD-613), the same: the grinders' pick list takes both first (§4.9b *No anchor seat*); every filing PR nobody holds past `FILING_AFTER` is one too, at *Medium*, after the red, lifts and sweep orders and before the lane's entries (§4.4 *A filing PR nobody holds is a work order*, TD-1804) — so an
      evaluation, a decision and a live check whose gate stands match no lane, and a ledger
      with no header lines at all gives a `free-pick` lane everything it has unblocked; a lane of
      references gains nothing, and any other lane word matches nothing until a role gives it a
@@ -2854,7 +2854,7 @@ is agent code and needs no grant; a session doing the same work does.
   is, by review. A push that lands, or an adoption that changes the lease (the tag put at the live
   commit by hand reads at once too), clears that repo's last-swept day (the event runner's `_swept_on`,
   §4.4), or, while its sweep is running, adds it to `_resweep`, which clears its day when that run
-  ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lift PR is
+  ends; the check reads the forge, so the next sweep reads the gate (once past the start's quiet time, §4.6), and only its lifts PR is
   written from the clone as last fetched. GitHub and GitLab both answer `file-contains` at a tag (the
   forge reader resolves a ref by name).
   **The live copy is read as installed** (TD-3344). `check` reads which commit is live, not whether the venv
