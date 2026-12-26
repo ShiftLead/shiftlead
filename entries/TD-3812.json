@@ -2,17 +2,18 @@
  "id": "TD-3812",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3812",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3812",
  "pr": 7096,
- "entered_at": "2026-12-26T19:02:02Z",
+ "entered_at": "2026-12-26T19:05:33Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "c9f61c14bbf88f29de499e3c0a79d1376c935592",
+   "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T19:02:02Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at a13e36e7. The design meets TD-3812's Done when and the earlier two reads' findings are answered in it. 4 findings, all minor. 1. minor: a Restart refused at 100% with no reset known says \"restart it once the account has room\", but the usage poll reads only live records' accounts (agent_tick.py _usage_live drops ended ones). With no live session on that account nothing reads it again, so the refusal stands until some other session runs there. A timed start has a rule for this (\u00a76: a scheduled record's account is polled); the restart has none, and the synopsis does not say so. 2. minor: \u00a76 rule 1 \"A lost brief\" and \u00a74.1 \"The mark acts on an unattended record\" still say a marked seat is closed by the tick and replayed, with no word or pointer that for a built-in seat or the director it is now left open while no login is usable. 3. minor: \u00a74.4 gives why `press` is public by listing the names its text carries, \"a session's name (a mail writer's, on a not-clear)\"; restart-full and restart-moved add the restarted session's name and the parenthesis is not updated. 4. minor: the Worth keeping \"Not worth keeping if\" counts Restart presses alone. A seat's lost-brief relaunch on another login writes neither word, so the count cannot show the design's second half was used.",
+   "by": "ao-shiftlead-first-read-td-3812",
+   "to": "second-read",
+   "head": "a13e36e781847bbd5b65c3b86257e28efd957502",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3812",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T19:02:13Z",
+    "ended": "2026-12-26T19:05:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2253106,
+      "cache_write": 162529,
+      "input": 36,
+      "output": 19688,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0724
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 80,
+      "output": 38837,
+      "cache_read": 4859463,
+      "cache_write": 318354,
+      "turns": 40,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1479
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T19:05:33Z"
   }
  ],
  "intent": null,
