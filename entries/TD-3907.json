@@ -2,17 +2,17 @@
  "id": "TD-3907",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3907",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3907",
  "pr": 7023,
- "entered_at": "2026-12-26T04:24:35Z",
+ "entered_at": "2026-12-26T04:28:06Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "39ea0a80496f411f8910a31568f3ddf9d3d966f9",
+   "head": "4c578b54a9c3ba0f89e1f3ac992c35835ade8597",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T04:24:35Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4c578b54. The design needs one fix; two smaller points. 1. build-changing (\u00a74.7 *What misled a session*, \"The next run says what became of them\" with \"Every end's reason counts what the run did\"): an `other` run drops the requests carried from earlier runs. Every end's reason is in the one form, and the next run takes the sent, open and not-sent causes from the newest reason in that form. A run that cannot read the home \"files and sends nothing and ends `other`\", so its reason lists none of the earlier run's open or not-sent causes, and nothing says it carries them. The run after reads that reason and loses them. For a not-sent cause this is for good: `read_from` moved past its lines when the earlier run ended `findings-filed` or `nothing-found`. The count in `Worth keeping:` loses those requests too. Say either that the next run reads the newest reason of a run that ended `findings-filed` or `nothing-found`, or that an `other` run copies the carried causes forward unchanged; and put it in TD-4125's brief list. 2. minor (\u00a74.7, \"Everything the run publishes passes the check first: ... each commit message\"): the check flags the attribution trailers our commits carry. Run on this pull request's head commit message, it reports `noreply@anthropic.com` and the session's `@shiftlead.placeholder` address as email addresses. The text says a flagged line is reworded, never accepted, and a trailer cannot be reworded. Say the check runs on the message without its trailers. 3. minor (\u00a74.7, `said`'s `cut`): past 4 MiB a host's older lines are cut, but the audit's rules and the end's reason form name only hosts not read. The window still moves on, so cut lines would be lost without being said. Have the reason count them.",
+   "by": "ao-shiftlead-first-read-td-3907",
+   "to": "design",
+   "head": "4c578b54a9c3ba0f89e1f3ac992c35835ade8597",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3907",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T04:25:18Z",
+    "ended": "2026-12-26T04:28:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 899749,
+      "cache_write": 124171,
+      "input": 20,
+      "output": 13553,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7222
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 30742,
+      "cache_read": 2785868,
+      "cache_write": 272998,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6781
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T04:28:06Z"
   }
  ],
  "intent": null,
