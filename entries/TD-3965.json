@@ -2,17 +2,18 @@
  "id": "TD-3965",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3965",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td3965-protected-tests",
  "pr": 7029,
- "entered_at": "2026-12-26T23:18:05Z",
+ "entered_at": "2026-12-26T23:21:49Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "cf81625da8e18ce3ff008f648b3edc494f5b5a08",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "cf81625da8e18ce3ff008f648b3edc494f5b5a08",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-26T23:18:05Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at cf81625da. The design's claims hold against the code: every test and check TD-4140 names exists, the gate, wake, sweep and merge code has the checks the table's ways rest on, the three Worth keeping answers are complete and countable, the synopsis keeps its shape and says nothing the design does not, and the primer is updated. 1 minor: the first read's glossary point (protected test lacks the exception that an approved new way adds no line) is in no build entry; TD-4139's step 3 touches that glossary entry only to take off its mark, so write the exception into TD-4139's Fix or it is lost.",
+   "by": "ao-shiftlead-second-read-td-3965",
+   "to": "fact-check",
+   "head": "cf81625da8e18ce3ff008f648b3edc494f5b5a08",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3965",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T23:18:50Z",
+    "ended": "2026-12-26T23:21:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 747421,
+      "cache_write": 86114,
+      "input": 20,
+      "output": 9364,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.902
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-26T23:21:49Z"
   }
  ],
  "intent": null,
