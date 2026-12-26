@@ -1,0 +1,46 @@
+TD-3595:
+  is: "Your questions and steps will be kept on the work itself, not copied to a separate board, so the two can no longer disagree. This build is the part that reads them there, for the Queue, the Inbox and the Repo page."
+  decide: "One fault is left. A question whose work is still held up by other work would turn its card orange and count as needing you now. You asked in November that orange mean now."
+  weigh: ["No repo uses the new form yet, so nobody meets the fault today."]
+  because: "The design already says what should happen, so this is one missing case. The rest of the build held at this review."
+  wait: "Five other pieces of work wait for this one, the move to the new form among them."
+TD-3633:
+  is: "ShiftLead used to open a pull request of its own each time an entry's wait ended. It now puts them all in one, so this removes the old way's code and pages. It is a clean-up, and you would notice nothing."
+  decide: "One pull request of the old kind is still open: pneuma-ops#52, in a repo where no team runs. Remove the code first, and nothing here would ever deal with it."
+  weigh: ["All it does is record that a wait until 25 December is over."]
+  because: "It takes you one merge, and then nothing is left half handled."
+  wait: "Nothing else waits for this, and the change it follows is not live yet, so there is no hurry."
+TD-3779:
+  is: "You asked that every design wait for your Go before anything is built from it. This design adds that step."
+  decide: "The last review found three faults. In the worst, a crash at the wrong moment could merge a change nobody had reviewed. In another, marking the question Not clear would lead nowhere."
+  weigh: ["The third is small: the test of whether the step is worth keeping cannot be counted as written."]
+  because: "Each fix is small and changes nothing you asked for, and the worst fault is the very thing the step is there to prevent."
+  wait: "Until it is built, designs go on merging without asking you, unless one is held by hand."
+TD-3963:
+  is: "When a fault turns up later, nobody can say whose review missed it. This would note on each fault the change that let it through, so you could see which models miss most and choose reviewers by it."
+  decide: "The plain summary written for you is wrong in one place. It says all work is covered, but small jobs are not: 181 pull requests this month, against 1,008 that are."
+  weigh: []
+  because: "It is a short correction, and the rest of the design held at this review. Four minor points are looked at in the same pass."
+  wait: "Nothing else waits for it."
+TD-3907:
+  is: "Unattended sessions already write down any tool message that misled them, and nothing reads the notes. A weekly audit would read them and file what is still wrong, so you need not remember to."
+  decide: "The design promises not to repeat a request that another project turned down. It cannot keep that: the reply goes to a session that has usually closed, so the next week's run never sees it."
+  weigh: ["Its privacy check would also reject any entry with your name in it, questions meant for you included."]
+  note: "Stop tracking replies. Look in the other project's ledger instead, and ask again at most once a month."
+  because: "Earlier reviews kept finding faults in how replies are tracked, so dropping that is simpler than mending it again. At worst one request is repeated a month."
+  wait: "Little is lost. On 15 January a reminder has a session gather the notes by hand if the audit is not running."
+TD-4153:
+  is: "A new audit looks for things this project keeps up that give little back. This is its first list, and it has two."
+  decide: "Screenshots taken to check page changes are kept for good, and are now three fifths of the repo's size. And each new session is shown two weeks of rule changes, at times so long that they hide the rest of what it should read."
+  weigh: ["The second is mended in agent-cadence, not here."]
+  note: "For the screenshots, also ask whether they need to be in the repo at all, since a clean-up only helps afterwards."
+  because: "A second session counted both again and agreed."
+  wait: "Nothing else waits for it."
+TD-3956:
+  is: "You plan to run ShiftLead on a second machine, on a separate network. Today only one machine can run teams on a repo. This lets both work the same one and do nothing twice."
+  decide: "The design is finished. Go starts seven builds, and no second machine can join until the last of them is live."
+  weigh:
+    - "Work stays with the machine that took it. If that machine is gone for good you press Take over, and until you do its work waits."
+    - "Both must sign in to the code host as one account. Two people with an account each are not served; that is TD-4163, which waits for this."
+  because: "It passed its three reviews and your earlier answers are in it."
+  wait: "The second machine cannot run teams on this repo until it is built."
