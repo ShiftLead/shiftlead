@@ -2,17 +2,18 @@
  "id": "TD-3787",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3787",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3787",
  "pr": 7018,
- "entered_at": "2026-12-26T02:08:12Z",
+ "entered_at": "2026-12-26T02:11:21Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b622e8bfa11831c64e9ff1e707d6a9e0fac5d264",
+   "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
    },
    "at": "2026-12-26T02:08:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 6a67d702c. Ready: 4 findings, all minor, for the builds or the next edit. The six from the read at b622e8bfa are answered; the 38/31/7 counts and 24 plain / 5 choice / 2 open on designs hold against the state branch. 1. \u00a74.9c 'A decision already on the entry' and TD-4117 item 6: with a standing decision the end is not refused, so the reviewer is never offered --fixes, and the road 'with one that passes, the move is made' is taken only if the reviewer guesses the flag. Refuse once there too where known fixes could carry it, or drop the road. 2. \u00a74.9c: below the limit --fixes is 'not checked and the end is taken', but 'What the home writes' does not say such a file is dropped, and the card's line counts every row that carries fixes. TD-4117 should say only a send-back past its limit stores them, and test it. 3. Worth keeping's first measure reads the later 'other' row's reason for one of the fixes, but what every later session is told says only to put the choice in its question. Have it name the fix in --reason too. 4. \u00a74.9c test 4 covers a fault an earlier read passed on purpose, but the refusal lists only rounds (send-backs), so a ship row's reason is not in front of the reviewer. Point them to the ship rows in ao stage show as well.",
+   "by": "ao-shiftlead-first-read-td-3787",
+   "to": "second-read",
+   "head": "6a67d702ce2f1ad8c9f898f837f300b1f20878a7",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3787",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-26T02:08:25Z",
+    "ended": "2026-12-26T02:11:21Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1055829,
+      "cache_write": 117610,
+      "input": 22,
+      "output": 11224,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6883
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 38,
+      "output": 21136,
+      "cache_read": 2054830,
+      "cache_write": 124361,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9144
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
+   },
+   "at": "2026-12-26T02:11:21Z"
   }
  ],
  "intent": null,
