@@ -524,8 +524,10 @@ def let_go(record: Mapping[str, Any]) -> dict[str, Any]:
     return {**record, "branch": None, "pr": None, "flow": None, "stage": None, "verdicts": {}, "merging": None}
 
 
-def moved(record: Mapping[str, Any], team: str) -> dict[str, Any]:
-    """Given to `team`: its branch and pull request kept, its counts dropped, to start again at a fresh job session."""
+def moved(record: Mapping[str, Any], team: str | None) -> dict[str, Any]:
+    """Given to `team`, or let go by its team's Delete (None): its branch and pull request kept, its stage in the flow
+    and its counts dropped, to start again at a fresh job session. A stage kept would be read against a flow the record
+    no longer has, and the job pass would read it no more."""
     return {**record, "team": team, "flow": None, "stage": None, "offers": 0, "counts": {}, "moves": 0}
 
 

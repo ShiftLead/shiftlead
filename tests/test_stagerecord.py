@@ -832,7 +832,7 @@ def test_an_ask_of_origin_that_a_push_overtook_does_not_move_the_tip_back(repo, 
     assert store.tip() == pushed[0] and store.entry("TD-3") is not None
 
 
-def test_put_flow_is_written_only_over_the_copy_its_choice_read_and_drop_flow_reads_in_its_span(repo, tmp_path):
+def test_put_flow_is_written_only_over_the_copy_its_choice_read(repo, tmp_path):
     """§4.9c: the copy the caller's choice read (`over`) is read again in the put's span, so a copy a Switch or another
     writer pushed since is never overwritten, whether the span's read sees it or the lease does."""
     store = StageStore(repo)
@@ -851,9 +851,6 @@ def test_put_flow_is_written_only_over_the_copy_its_choice_read_and_drop_flow_re
     assert store.flow("t") == "format: 3\n# theirs\n"
     store.put_flow("t", "format: 3\n# mine\n", over=store.flow("t"))
     assert store.flow("t") == "format: 3\n# mine\n"
-    store.drop_flow("t")
-    assert store.flow("t") is None
-    store.drop_flow("t")  # nothing to drop: nothing written
 
 
 # -- the question's parts (design §4.9c *What the item holds*, *The fallback*, TD-3412) -------------------------------

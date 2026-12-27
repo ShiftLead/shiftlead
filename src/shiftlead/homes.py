@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc.instants import instant
+from shiftlead import stage_job
 from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, StateRefused
 
 log = logging.getLogger(__name__)
@@ -759,11 +760,10 @@ def delete_team(
         for key, record in store.jobs().items():
             if record.get("team") != team or record.get("closed_at"):
                 continue
-            job = {**record, "team": None}
+            job = {**stage_job.moved(record, None), "merging": None}  # a merge under way is started over
             job.pop("holder", None)  # nothing of the team is live: the job pass offers it again
             if job.get("waits") == "merging":
                 job["waits"] = None
-                job.pop("merge", None)
             changes[store._job_path(key)] = json.dumps(job, indent=1) + "\n"
         doc = branch.files.get(me.id)
         mine = teams_of(doc)

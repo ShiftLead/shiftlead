@@ -10,9 +10,10 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from test_stage_job_pass import FLOW, facts
 from test_stagerecord import _clone, repo  # noqa: F401 — the fixture
 
-from shiftlead import flow_save, homes, stage_end, stage_job, stage_tick, teams
+from shiftlead import flow_save, homes, stage_end, stage_job, stage_job_make, stage_job_pass, stage_tick, teams
 from shiftlead.stagerecord import StageStore, StateError, StateMoved, new_record
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
@@ -268,6 +269,48 @@ def test_delete_frees_the_name_and_lets_go_of_open_jobs(two):
     assert "holder" not in jobs["pr-7"] and jobs["pr-8"]["waits"] == "person"
     assert a.store.flow("ao") is None and a.file() is None
     assert b.start("ao") is None
+
+
+@pytest.mark.parametrize("team", ["ao", "db"], ids=["remade", "another"])
+@pytest.mark.parametrize(
+    "stood",
+    [
+        {"stage": "build"},
+        {"stage": "review"},
+        {"stage": "review", "waits": "merging", "merging": {"head": "abc", "stage": "review"}},
+        {"stage": "review", "waits": "person", "person_reason": "silent", "person_since": "2026-11-24T00:00:00Z"},
+    ],
+    ids=["build", "review", "merging", "person"],
+)
+def test_a_job_a_delete_let_go_goes_on_under_a_started_team(two, stood, team):
+    a, _b = two
+    a.start("ao")
+    record = stage_job.new_job("unheld-pull-requests", 7, "ao", "2026-11-24", kind="red")
+    a.store.put_job({**record, "branch": "job-7", "pr": 7, "flow": "build", "counts": {"review": 2}, **stood}, "open")
+    homes.delete_team(a.store, a.me, a.state, a.save, team="ao", now=NOW)
+    assert a.start(team) is None
+    started: list[str] = []
+
+    def start(rec, _came, freed=False):
+        started.append(rec["team"])
+        return "s-1"
+
+    reach = stage_job_make.JobReach(start, lambda _h, _ref: None, lambda _h: None)
+    f = facts(live={"pr-7"}, started=(team,), docs={team: FLOW}, rows=({"number": 7, "state": "open"},))
+    objects = {"pr-7": stage_job.PrObject("2026-11-24", "red")}
+
+    def run() -> None:
+        stage_job_pass.seat_pass(a.store, "unheld-pull-requests", objects, f, reach)
+
+    if stood.get("waits") == "person":
+        run()
+        assert not started and a.store.job("pr-7")["waits"] == "person", "the person's until they press"
+        a.store.put_job(stage_job.cleared(a.store.job("pr-7")), "offered again")
+    run()
+    run()
+    job = a.store.job("pr-7")
+    assert started == [team] and job["team"] == team and job["holder"] == "s-1"
+    assert job["branch"] == "job-7" and job["pr"] == 7 and job["stage"] is None and not job["merging"]
 
 
 def test_delete_of_a_name_another_lists_leaves_the_branch_alone(two):

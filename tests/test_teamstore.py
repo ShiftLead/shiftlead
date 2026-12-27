@@ -364,8 +364,7 @@ def _agent_on(monkeypatch, body, live=()):
         a.__dict__["host_pushes"] = a.__dict__.get("host_pushes", 0) + 1
 
     async def delete(team, repo):
-        if drop := getattr(body, "drop_copy", None):
-            drop(team, repo, ())
+        a.__dict__.setdefault("branch_deletes", []).append((team, repo))
 
     a._homes_delete = delete  # the branch's side of a Delete is `tests/test_homes.py`'s
     a._push_changes = pushed
@@ -389,9 +388,8 @@ def test_team_new_writes_the_team_and_refuses_an_unknown_repo(agent, monkeypatch
 
 
 def test_team_delete_names_what_refuses_it_and_keeps_the_team(agent, monkeypatch):
-    dropped = []
     held = ["TD-2101 is in build", "TD-2084 waits on you"]
-    body = SimpleNamespace(open_records=lambda *_: held, drop_copy=lambda *a: dropped.append(a))
+    body = SimpleNamespace(open_records=lambda *_: held)
 
     async def go():
         live = [SimpleNamespace(id="ao-a-1", team="a", state="working")]
@@ -402,10 +400,10 @@ def test_team_delete_names_what_refuses_it_and_keeps_the_team(agent, monkeypatch
         a = _agent_on(monkeypatch, body)
         with pytest.raises(RpcError, match="TD-2101 is in build; TD-2084 waits on you"):
             await a.rpc_team_delete(team="a", version=v)
-        assert not dropped and "a" in settings_mod.load()["teams"]
+        assert "branch_deletes" not in a.__dict__ and "a" in settings_mod.load()["teams"]
         held.clear()
         await a.rpc_team_delete(team="a", version=v)
-        assert dropped and "a" not in (settings_mod.load().get("teams") or {})
+        assert a.__dict__["branch_deletes"] and "a" not in (settings_mod.load().get("teams") or {})
 
     asyncio.run(go())
 
@@ -425,7 +423,7 @@ def test_a_settings_write_during_new_teams_check_is_kept(agent, monkeypatch):
 
 
 def test_delete_removes_the_home_record_so_a_remade_name_starts_clean(agent, monkeypatch):
-    body = SimpleNamespace(open_records=lambda *_: [], drop_copy=lambda *_: None, new_refusal=lambda **_: None)
+    body = SimpleNamespace(open_records=lambda *_: [], new_refusal=lambda **_: None)
     a = _agent_on(monkeypatch, body)
     a._host_rec = {"teams": {"a": {"schedule_fired": "x", "work_waiting": {"stopped": True}}, "b": {"keep": 1}}}
     repo = settings_mod.load()["teams"]["a"]["repo"]
@@ -444,7 +442,7 @@ def test_a_state_branch_not_read_refuses_the_delete(agent, monkeypatch):
     def broken(*_):
         raise OSError("origin away")
 
-    a = _agent_on(monkeypatch, SimpleNamespace(open_records=broken, drop_copy=broken))
+    a = _agent_on(monkeypatch, SimpleNamespace(open_records=broken))
     v = ts.version(settings_mod.load(), "a")
     with pytest.raises(RpcError, match="not deleted: origin away"):
         asyncio.run(a.rpc_team_delete(team="a", version=v))
@@ -538,7 +536,7 @@ def test_a_mark_that_cannot_be_saved_is_put_back(agent, monkeypatch):
 
 
 def test_delete_is_refused_while_the_team_is_started(agent, monkeypatch):
-    body = SimpleNamespace(open_records=lambda *_: [], drop_copy=lambda *_: None)
+    body = SimpleNamespace(open_records=lambda *_: [])
     a = _agent_on(monkeypatch, body)
     a._host_rec = {"teams": {"a": {"started": {"since": "t1", "by": "person"}}}}
     v = ts.version(settings_mod.load(), "a")
@@ -550,7 +548,7 @@ def test_delete_is_refused_while_the_team_is_started(agent, monkeypatch):
 def test_delete_removes_the_teams_built_in_tech_lead_records_on_their_hosts(agent, monkeypatch):
     """§4.9d *How each one runs* (TD-2065): Delete removes the team's `builtin: techlead` records as Forget does, here
     and on a node, and no first-shape seat or another team's record."""
-    body = SimpleNamespace(open_records=lambda *_: [], drop_copy=lambda *_: None)
+    body = SimpleNamespace(open_records=lambda *_: [])
     recs = {
         "ao-s-techlead-a": SimpleNamespace(id="ao-s-techlead-a", team="a", state="closed", builtin="techlead"),
         "ao-s-techlead-a@node": SimpleNamespace(id="ao-s-techlead-a", team="a", state="closed", builtin="techlead"),
@@ -574,8 +572,7 @@ def test_delete_removes_the_teams_built_in_tech_lead_records_on_their_hosts(agen
 
 
 def test_a_tech_lead_record_not_removed_refuses_the_delete_and_keeps_the_team(agent, monkeypatch):
-    dropped = []
-    body = SimpleNamespace(open_records=lambda *_: [], drop_copy=lambda *a: dropped.append(a))
+    body = SimpleNamespace(open_records=lambda *_: [])
     a = _agent_on(monkeypatch, body)
     rec = SimpleNamespace(id="ao-s-techlead-a", team="a", state="closed", builtin="techlead")
     a._graph = lambda: {"ao-s-techlead-a@node": rec}
@@ -586,7 +583,7 @@ def test_a_tech_lead_record_not_removed_refuses_the_delete_and_keeps_the_team(ag
     a._route_act = route
     with pytest.raises(RpcError, match="not deleted: its tech lead's record ao-s-techlead-a@node was not removed"):
         asyncio.run(a.rpc_team_delete(team="a", version=ts.version(settings_mod.load(), "a")))
-    assert "a" in settings_mod.load()["teams"] and not dropped, "the state branch's copy is kept too"
+    assert "a" in settings_mod.load()["teams"] and "branch_deletes" not in a.__dict__, "the state branch's copy is kept"
 
 
 def test_team_node_cannot_marks_a_team_on_its_host_record_and_is_the_homes_own(agent, monkeypatch):

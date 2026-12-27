@@ -896,13 +896,6 @@ class StageStore:
         """The text a flow version hashed to, as its offer kept it, or None where the branch keeps none."""
         return self._read(self.tip(), self.version_path(flow_hash))
 
-    def drop_flow(self, team: str) -> None:
-        """The team's copy of its flow gone, at its Delete (§4.9d *Delete*); no branch or no copy writes nothing. The
-        copy is read in the write's span."""
-        with self.locked():
-            if self.flow(team) is not None:
-                self.write({f"flows/{self._named('team', team)}.yml": None}, f"shiftlead: {team} deleted")
-
     # -- a move to the person --------------------------------------------------------------------------------
 
     def links(self, record: Mapping[str, Any], head: str | None = None) -> list[str]:
