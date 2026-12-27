@@ -2,22 +2,29 @@
  "id": "TD-3853",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3853",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3853",
  "pr": 7136,
- "entered_at": "2026-12-27T02:08:28Z",
+ "entered_at": "2026-12-27T02:18:38Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "fcaaf5f2e8c8460c2d7eeef34a4d96eaa222fc90",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T02:08:28Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at fcaaf5f2e. The main path holds: the pull request is closed, then the record, and the design starts fresh. The set-aside, help, and stage acts, make, read, pass and end tests pass. 1. build-changing: a design's own pull request can be closed as a build's. src/shiftlead/stage_read.py, reading_on calls sets_aside(live, f.doc, to, live_check=...) without design=, so flow3._kind_of_stage counts a stage the team's flow no longer has as a build. \u00a74.9c (*Which stage was last*) says such a stage counts by the entry's Kind, design-first as a design. I ran it over the real reader: a design-first record at a review stage of its design, its history design > first-read > second-read, under a flow that lacks second-read, chooses sent-back-mark; the same call with design=True answers False. It takes a flow switch or a renamed stage, and an entry the press accepts though it is design-first (one blocked by an open id, or with an open part). The home then closes the design's pull request and deletes its branch, against the Done when (one whose design was in review keeps its pull request). The press rewrites Kind, so the record must keep this as it keeps live_check; mind that the home's own set-aside act turns a build into a design-first entry in the middle of a record. Add a test with a stage the flow lacks. 2. build-changing: docs/design/4.5-ui.md:4780 still says of Back to design that 'the build's open PR stays open, named in the sent-back entry's Log line'. The moved-repo sentence after it does not except the pull request. The Done when asks that no text still says the press never closes one. Say there that in a moved repo the home closes what a build stage wrote (\u00a74.4b). 3. minor: docs/design/4.9c-flows.md:3125, in Reconcile's cases, says a record marked set_aside_from has its entry made a design and its mark cleared, ahead of every case but those it lists, and that a merge removes the mark. After Back to design the sent-back case comes ahead of it, writes nothing on the entry, and a merged pull request does not remove the mark. The bullet on Back to design just below does not mention the close either. 4. minor: the record's field list in docs/design/4.4-host-agent.md (about line 4925) lacks the new fields live_check, sent_back_closed and built_before. 5. minor: a record written before this change has no live_check and reads as not one, so a live check already in a build stage when this goes live, then sent back in a moved repo, has its pull request closed. Say so, or fill the field while the entry still reads live-check. 6. minor: sweep_closed moves a closed record away after thirty days, and no pass reads the copy. A design not offered by then starts with no word of the closed pull requests or what was filed on them, though \u00a74.4b says the next record takes over set_aside. Keep such a record until its entry's next offer, or state the limit.",
+   "by": "ao-shiftlead-review-td-3853",
+   "to": "build",
+   "head": "fcaaf5f2e8c8460c2d7eeef34a4d96eaa222fc90",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3853",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T02:12:24Z",
+    "ended": "2026-12-27T02:18:38Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 529838,
+      "cache_write": 138328,
+      "input": 12,
+      "output": 11418,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.441
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T02:18:38Z"
   }
  ],
  "intent": null,
