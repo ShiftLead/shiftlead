@@ -2,20 +2,20 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4155",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T02:09:32Z",
+ "entered_at": "2026-12-27T02:17:46Z",
  "counts": {
   "design:work-pushed": 8,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
+   "head": "cf6be1dbf3c31ff3d53fe3fe5da3010fde2bd11b",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
@@ -881,6 +881,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T02:09:32Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at cf6be1dbf. 4 findings, 1 blocking. The counts (1,642 builds, 146 designs) re-derive, and the flow file and the other code claims checked hold. 1. BLOCKING. A file list that cannot be read makes the new records rule wait with nobody told (design 4.9h \"What passes the step on a build's route\": neither passed nor asked until the list is read; TD-4285 Fix and its last Done-when). The home's reader of a stage's or job's files is gh only (stage_fetch.files_at -> held.paged_files), so on a GitLab repo the list is never read, and a list cut at 3000 files is not read either. Every build or job reaching a build-route step there, all of hands-on, would sit for good: no question, no notice, no merge. TD-4285 also says it waits \"as an only-when stage's do\", which is false: an only-when stage with unread files keeps its review (stage_read.nothing_to_read_on; 4.9c \"A pull request's files are read whole\"). Known fix: an unread list is not proven to be records, so it is asked about (a job goes to the person), at once or after a bounded number of passes with the reason shown; or say how files are read on every host. Change TD-4285's text and test to match. This follows Paul's \"if in doubt, it waits for the person\". 2. minor. 4.9d \"A change of either reaches the seat's record\": the new sentence on a third slot sits before \"The prompts seat and the director take neither slot\", so \"neither\" now follows three slots. Say \"none of the three\". 3. minor. The seats' words in 4.9h \"What a seat may land by itself\" (and the records list) name an entry as TD-<n>.md. A repo with its own prefix files XYZ-<n>.md, and TD-4285 matches by entryid, but TD-4311 puts the words into the brief whole, so those seats would leave their own entry pull requests unmerged. Fill the repo's prefix in, or say \"an entry's file\". 4. minor. TD-4311 Done-when has a test that holds only \"once TD-4285 is built\", and TD-4311 is not Blocked by TD-4285. Block it, or move that line to TD-4285.",
+   "by": "ao-shiftlead-first-read-td-4155",
+   "to": "design",
+   "head": "cf6be1dbf3c31ff3d53fe3fe5da3010fde2bd11b",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T02:12:51Z",
+    "ended": "2026-12-27T02:17:46Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3434417,
+      "cache_write": 171970,
+      "input": 48,
+      "output": 29750,
+      "turns": 24,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.329
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 242,
+      "output": 142726,
+      "cache_read": 15546548,
+      "cache_write": 1093586,
+      "turns": 121,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.3567
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T02:17:46Z"
   }
  ],
  "intent": null,
