@@ -7,7 +7,7 @@ each name from the app as before.
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -652,6 +652,13 @@ def stale_defs(org: orgmod.Org, r: Mapping[str, Any], host: str, off: bool) -> l
     return [t["team"] for t in teams.entry_teams(org, str(Path(str(r.get("root") or "")).resolve()), host)]
 
 
+def with_listed(defs: Iterable[str], listed: Iterable[str]) -> list[str]:
+    """`defs` and the teams every listed home of the repo names, which count as defined too (§4.4c, §4.4 *A stale
+    team*), each name once."""
+    out = list(defs)
+    return [*out, *(t for t in listed if t.casefold() not in {d.casefold() for d in out})]
+
+
 def team_notes(r: Mapping[str, Any], defs: Collection[str], fleet: list[dict[str, Any]]) -> dict[str, Any]:
     """The lines under the Technical debt heading's lanes lines (§4.5 screen 11, §4.4 *An entry names its
     team*, TD-764): `needs`, the repo's *needs a team* line as `ao repo` prints it — `{ids, to}`, `to`
@@ -1046,6 +1053,8 @@ def team_groups(
                 "plus": team in defs or team in switched,
                 # a switched team's started mark, which its Start or Wind down is drawn by (§4.9d); None on any other
                 "run": run,
+                # why its Start is refused, drawn on the disabled button (§4.4c *Start is refused*)
+                "start_refused": str(((team_marks or {}).get(team) or {}).get("refused") or ""),
                 "source": row.get("source"),
                 "in_org": bool(row.get("in_org")),  # Members… edits org.yml's teams only (TD-172)
                 # the repo whose `.shiftlead.yml` defines it, for the disabled Members…'s reason (TD-229)

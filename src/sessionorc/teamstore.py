@@ -328,7 +328,7 @@ def undeclared_refusal(team: str, repo: str, line: str) -> str:
 
 
 STARTED_BY = ("person", "schedule")  # who sets the started mark (§4.9d *Started is a mark the home keeps*)
-STOPPED_BY = ("person", "until")  # who clears it: Wind down, or the stop time
+STOPPED_BY = ("person", "until", "taken")  # who clears it: Wind down, the stop time, or another home's list
 
 
 def started(host_teams: Mapping[str, Any] | None, team: str) -> bool:

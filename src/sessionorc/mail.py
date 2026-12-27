@@ -309,6 +309,7 @@ PERSON_ONLY = frozenset(
         "team_delete",
         "team_switch",
         "team_mark",
+        "repo_homes_act",
         "builtins_new",
         "builtins_delete",
         "builtins_set",

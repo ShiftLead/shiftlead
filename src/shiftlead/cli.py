@@ -1429,6 +1429,7 @@ def cmd_org(args: argparse.Namespace) -> int:
             settings=settings_mod.read(),
             repos_of=teamrun.repos_via(call_sync),
             readings=teamrun.readings_via(call_sync),
+            listed=teamrun.listed_via(call_sync),
             stand_in=stand_in,
         )
         for root, at in stand_in.items():  # the checkout's directory name, never `<dir>`'s basename
@@ -2992,6 +2993,69 @@ def _completed_this_week(completed: list[Any], now: datetime | None = None) -> i
     return n
 
 
+def _home_lines(got: Mapping[str, Any]) -> list[str]:
+    """One repo's homes as text (§4.4c *On the pages*)."""
+    lines = [f"{got['repo']}:"]
+    if unread := got.get("unread"):
+        return [*lines, f"  not read: {unread}"]
+    if not got["homes"] or (len(got["homes"]) == 1 and not got["homes"][0]["listed"] and not got.get("unlisted")):
+        lines.append("  no home lists anything here")
+    for h in got["homes"]:
+        if h["this"] and not h["listed"] and len(got["homes"]) == 1:
+            continue
+        who = "this home" if h["this"] else f"seen {h['seen']}"
+        teams = ", ".join(f"{t}{'' if how == 'started' else ' (stopped)'}" for t, how in h["teams"].items())
+        extra = [f"account {h['login']}"] if h.get("login") else []
+        if h.get("shared"):
+            extra.append("does the shared work")
+        if h.get("not_set_up"):
+            extra.append(f"not set up here: {', '.join(h['not_set_up'])}")
+        lines.append(
+            f"  {h['name']}: {who}; teams {teams or 'none'}; {h['entries']} entries"
+            + ("".join(f"; {x}" for x in extra))
+        )
+    if got.get("unlisted"):
+        lines.append(f"  unlisted: open records of {', '.join(got['unlisted'])}, a home that has not said it is there")
+    if held := got.get("held"):
+        since = f", since {got['aside']}" if got.get("aside") else ""
+        lines.append(f"  held back{since}: {held}")
+        if got.get("aside"):
+            lines.append("  ends with `ao repo homes --new-id`, or a Start here whose ten minutes pass")
+    return lines
+
+
+def cmd_repo_homes(args: argparse.Namespace) -> int:
+    """`ao repo homes [<repo>]` (design §4.7, §4.4c): who else works each repo; `--take-over` and `--new-id` are the
+    person's."""
+    repo = args.path or ""
+    if args.new_id:
+        if repo or args.take_over:
+            raise AgentError("--new-id takes no repo and no --take-over: it gives the home a new id for every repo")
+        got = call_sync("repo_homes_act", new_id=True)
+    elif args.take_over:
+        if not repo:
+            raise AgentError("name the repo: ao repo homes <repo> --take-over <name>")
+        if not args.yes:
+            seen = call_sync("repo_homes", repo=repo)["repos"]
+            for line in _home_lines(seen[0]) if seen else []:
+                print(line)
+            print(f"Take over from {args.take_over}: work its sessions have not pushed is left behind.")
+            if input("Type yes to write: ").strip().lower() != "yes":
+                print("nothing written")
+                return 1
+        got = call_sync("repo_homes_act", repo=repo, take_over=args.take_over)
+    else:
+        got = call_sync("repo_homes", repo=repo)
+    if args.json:
+        print(json.dumps(got, indent=2))
+    elif "repos" in got:
+        for r in got["repos"]:
+            print("\n".join(_home_lines(r)))
+    else:
+        print(got["change"])
+    return 0
+
+
 def cmd_repo(args: argparse.Namespace) -> int:
     """`ao repo [name] [--all]` (design §4.7, §4.4 *Repo facts*, TD-176): the home's readings of a
     registered repo — the current one without a name — as text or `--json`: its open PRs with their
@@ -2999,6 +3063,10 @@ def cmd_repo(args: argparse.Namespace) -> int:
     the servicing team's members hold and say, and the board items due. A read, never a write."""
     from shiftlead import review as reviewmod
 
+    if args.name == "homes":
+        return cmd_repo_homes(args)
+    if args.take_over or args.new_id or args.yes:
+        raise AgentError("--take-over and --new-id go with `ao repo homes`")
     if args.name == "add":
         return cmd_repo_add(args)
     if args.path:
@@ -3371,7 +3439,12 @@ def _schedule_words(t: dict[str, Any]) -> str:
         return f"{head} — {starts['at']}"
     when = at.astimezone()
     # the wait's why (§6 *Schedule*, TD-2514), in the team card's words (`uiconf.held_words`; ui is an extra)
-    whys = {"tmux": "the tmux server's unit", "adapter": "a tool's adapter"}
+    whys = {
+        "tmux": "the tmux server's unit",
+        "adapter": "a tool's adapter",
+        "branch": "the shiftlead/state branch",
+        "check": "the check of another machine",
+    }
     if starts.get("held") == "ok":
         whys["ok"] = f"your OK on {adapters.tool_label(str(starts.get('adapter') or 'a tool'))}"
     why = whys.get(str(starts.get("held")), "a node's link")
@@ -5018,6 +5091,7 @@ def _doctor_org(files: dict[str, Any], node: bool) -> list[dict[str, Any]]:
         settings=settings_mod.read(),
         repos_of=teamrun.repos_via(call_sync),
         readings=teamrun.readings_via(call_sync),
+        listed=teamrun.listed_via(call_sync),
     )
     return doctor.org(got, files, len(org.teams), node)
 
@@ -7313,7 +7387,15 @@ def cmd_service(args: argparse.Namespace) -> int:
         except OSError as e:  # the units are installed and running: a stage that failed is said, not raised
             print(f"shiftlead: the system units could not be staged ({e})", file=sys.stderr)
             staged = []
-        root = f"run once as root: {service.system_line()}" if staged else None
+        root = None
+        if staged and (service.SYSTEM_DIR / f"{service.TMUX_UNIT}.service").exists():
+            # this machine took the step already: an update to it is not optional (TD-4359)
+            root = f"the installed system units are out of date: run once as root: {service.system_line()}"
+        elif staged:
+            root = (
+                "optional, for an always-on machine (sessions then survive a stop of `systemd --user`): "
+                f"run once as root: {service.system_line()}"
+            )
         return emit(
             args,
             {"written": written, "status": status, "staged": staged, "root": root},
@@ -8191,15 +8273,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = add(
         "repo",
-        help="a registered repo's numbers: open PRs, the window counts, the ledger by kind; `add <path>` registers one"
-        " (design §4.7)",
+        help="a registered repo's numbers: open PRs, the window counts, the ledger by kind; `add <path>` registers one;"
+        " `homes [<repo>]` says which homes work each (design §4.7)",
     )
     p.add_argument(
         "name",
         nargs="?",
-        help="the repo's name or its checkout's path, or `add`. None: the repo of this directory",
+        help="the repo's name or its checkout's path, or `add` or `homes`. None: the repo of this directory",
     )
-    p.add_argument("path", nargs="?", help="after `add`: the checkout to register with the home")
+    p.add_argument("path", nargs="?", help="after `add`: the checkout to register with the home; after `homes`: a repo")
+    p.add_argument(
+        "--take-over", metavar="NAME", help="with `homes <repo>`: take another home's work over (`unlisted`)"
+    )
+    p.add_argument("--new-id", action="store_true", help="with `homes`: give this home, a copy of another, its own id")
+    p.add_argument("--yes", action="store_true", help="with `homes`: do not ask before the take-over writes")
     p.add_argument(
         "--adopt",
         action="store_true",

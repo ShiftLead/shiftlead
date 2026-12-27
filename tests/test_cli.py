@@ -2903,6 +2903,12 @@ def test_ao_schedule_says_the_instant_in_the_readers_clock_and_a_held_start(monk
             cli._schedule_words({"schedule": rule, "starts": {"at": at, "held": True}})
             == f"{head} — Thu 07:00 (held for a node's link)"
         )
+        from shiftlead.ui import uiconf
+
+        for held, why in (("branch", "the shiftlead/state branch"), ("check", "the check of another machine")):
+            got = cli._schedule_words({"schedule": rule, "starts": {"at": at, "held": held}})
+            assert got == f"{head} — Thu 07:00 (held for {why})"
+            assert uiconf.held_words(held) == f"held for {why}"
         assert cli._schedule_words({"schedule": rule, "starts": {"at": "soon"}}) == f"{head} — soon"
         rows = [
             {"team": "ao-grind", "schedule": rule, "starts": {"at": at, "held": True}},

@@ -38,6 +38,7 @@ from shiftlead import (
     code_size,
     coverage,
     flow3,
+    homes,
     stage_audit_measure,
     stage_audit_pass,
     stage_audit_start,
@@ -311,6 +312,9 @@ def run(
     unserved: Collection[str] = (),
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     whose: stage_end.Whose | None = None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
+    home_teams: Collection[str] = (),
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
@@ -321,8 +325,15 @@ def run(
     lack words where the repo reads unserved (§5 *The seams*): then no team reads as started, so no entry, next stage
     or audit is offered, and no `merging` record's gate is run; the rest of the pass runs as on any (§4.9d *A team
     whose repo is unserved is not started*, TD-2936). `disk_full` is each host's full temporary disk spells, by host
-    (§4.6, §4.9c act 4, TD-3461)."""
+    (§4.6, §4.9c act 4, TD-3461). `branch_of_homes` is the homes' files as the homes' step read them and `home` this
+    home's id (§4.4c): the jobs' records of another home's team, or of one nobody lists, are left as they are; `teams`
+    holds this home's alone, which the caller has seen to. A `Team:` line is then read against this home's teams
+    (`home_teams`) and every listed home's, and against the ledger's declared names where no homes' files were read."""
     root = Path(root)
+    elsewhere = homes.not_mine(home, branch_of_homes, now)
+    moves_to = None
+    if branch_of_homes is not None:
+        moves_to = tuple(sorted({*teams, *home_teams, *homes.listed_teams(branch_of_homes, now)}))
     served = not unserved
     now = now or datetime.now(UTC)
     try:
@@ -395,6 +406,7 @@ def run(
             gates=served,
             jobs=jobs,
             disk_full=disk_full,
+            moves_to=moves_to,
         )
 
     held: list[orgmod.Org | None] = []
@@ -468,6 +480,7 @@ def run(
                 room_out=room_out,
                 protected=protected,
                 disk_full=disk_full,
+                elsewhere=elsewhere,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
@@ -512,7 +525,20 @@ def run(
         return got
     started = [t for t in teams if served and stage_start.team_started(host_teams, t)]
     waits_on = _pr_waits(
-        store, root, teams, flows, pr_orders, prs, entries, sessions, local, call, now, started=started, held=got.held
+        store,
+        root,
+        teams,
+        flows,
+        pr_orders,
+        prs,
+        entries,
+        sessions,
+        local,
+        call,
+        now,
+        started=started,
+        held=got.held,
+        elsewhere=homes.listed_elsewhere(home, branch_of_homes, now),
     )
     return dataclasses.replace(got, pr_waits=waits_on)
 
@@ -663,6 +689,7 @@ def _pr_waits(
     *,
     started: Collection[str],
     held: Collection[Mapping[str, Any]],
+    elsewhere: Callable[[str | None], bool] = lambda _team: False,
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on, for rule 13 (`stage_job_tick.pr_waits`, §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152): read once every sweep is done, over the records as they left them and the
@@ -699,6 +726,7 @@ def _pr_waits(
             local=local,
             cannot=lambda: seat_cannot_run(call, repo, stage_job_tick.PR_SEAT, host, local),
             team_cannot=lambda team: team_cannot_run(call, team),
+            elsewhere=elsewhere,
         )
     except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
         log.exception("what the pull requests of %s wait on could not be read for rule 13", root)
@@ -825,6 +853,7 @@ def _jobs(
     room_out: dict[str, dict[str, Any]] | None = None,
     protected: Collection[str] | None = None,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+    elsewhere: Callable[[str | None], bool] = lambda _team: False,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -879,6 +908,7 @@ def _jobs(
         root=root,
         protected=protected,
         disk_full=disk_full,
+        elsewhere=elsewhere,
     )
 
 
@@ -912,7 +942,13 @@ def _merging_read(
 
 
 def unteamed_waits(
-    root: str | Path, orders: Iterable[Mapping[str, Any]], *, local: str, now: datetime | None = None
+    root: str | Path,
+    orders: Iterable[Mapping[str, Any]],
+    *,
+    local: str,
+    now: datetime | None = None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> dict[str, dict[str, Any]] | None:
     """What each open decided line's job waits on in a repo no team of `settings.yml` names, for rule 13 after the
     cut-over (§4.9e *Rule 13*, TD-2539): its job records read with no team started, so *no team of `<repo>` is
@@ -924,7 +960,14 @@ def unteamed_waits(
         log.exception("the job records of %s could not be read for rule 13", root)
         return None
     f = stage_job_pass.JobFacts(now=now or datetime.now(UTC), live=())
-    return stage_job_tick.board_waits(records, orders, f, local=local, cannot=lambda: None)
+    return stage_job_tick.board_waits(
+        records,
+        orders,
+        f,
+        local=local,
+        cannot=lambda: None,
+        elsewhere=homes.listed_elsewhere(home, branch_of_homes, now),
+    )
 
 
 def unteamed_pr_waits(
@@ -934,6 +977,8 @@ def unteamed_pr_waits(
     *,
     local: str,
     now: datetime | None = None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on in a repo no team of `settings.yml` names (§6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), as `unteamed_waits` reads its decided lines: its records read with no team
@@ -948,7 +993,15 @@ def unteamed_pr_waits(
         return None
     f = stage_job_pass.JobFacts(now=now or datetime.now(UTC), live=(), rows=rows)
     return stage_job_tick.pr_waits(
-        records, jobs, audits, f, orders=orders, local=local, cannot=lambda: None, team_cannot=lambda _team: None
+        records,
+        jobs,
+        audits,
+        f,
+        orders=orders,
+        local=local,
+        cannot=lambda: None,
+        team_cannot=lambda _team: None,
+        elsewhere=homes.listed_elsewhere(home, branch_of_homes, now),
     )
 
 

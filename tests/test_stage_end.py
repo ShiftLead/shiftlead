@@ -16,6 +16,7 @@ from types import SimpleNamespace
 from typing import ClassVar
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import agent_stage, identity, modes, reports
 from sessionorc.agent_common import RpcError
@@ -573,7 +574,7 @@ def _origin(monkeypatch):
     monkeypatch.setattr(agent_stage.gatesweep, "origin_url", lambda _root: "git@github.com:o/r.git")
 
 
-class _Agent(agent_stage.StageMixin, IdsMixin):
+class _Agent(NoHomes, agent_stage.StageMixin, IdsMixin):
     host = "here"
     _repos: ClassVar[dict] = {}
 
@@ -1622,3 +1623,65 @@ def test_an_old_repos_check_waits_takes_no_step():
     facts = _waits("step (paul)", extra={("docs/ledger/TD-7.md", HEAD): LIVE.format(blocked="step (paul)") + LAST})
     with pytest.raises(Refused, match="with its open `decide` item"):
         _end(_store(), "check-waits", "a look", facts)
+
+
+# -- who a stage asks (§4.4b *Whose question it is*, TD-4351) --------------------------------------------------
+
+NAMELESS = "# User Attention Board\n\nLedgerboard: 3\n"
+
+
+def _asking_repo(tmp_path: Path, readme: str, board: str | None) -> Path:
+    for rel, text in {"docs/ledger/README.md": readme, "docs/user_attention/README.md": board}.items():
+        if text is not None:
+            (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / rel).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("readme", "board", "asked"),
+    [
+        (README, NAMELESS, "paul"),
+        (README, None, "paul"),  # a moved repo may keep no board
+        (README, NAMELESS + "People: sam\n", "paul"),  # the ledger's line counts, not one left on the board
+        ("# Ledger\n\nLedgerboard: 3\nPeople: paul\n", NAMELESS + "People: sam\n", "sam"),  # not moved
+    ],
+)
+def test_an_end_that_goes_to_the_person_asks_the_one_the_repos_layout_names(
+    monkeypatch, tmp_path, readme, board, asked
+):
+    root = _asking_repo(tmp_path, readme, board)
+    store = _store()
+    monkeypatch.setattr(stage_end, "StageStore", lambda _root: store)
+    monkeypatch.setattr(store, "flow", lambda _team: json.dumps(FLOW), raising=False)
+    monkeypatch.setattr(stage_end, "ForgeFacts", lambda *_a, **_k: Fake(_pr()))
+    got = stage_end.call(
+        root=str(root),
+        directory=str(root),
+        team="t",
+        tid="TD-7",
+        caller=ME,
+        outcome="not-needed",
+        reason="already done",
+    )
+    assert got.get("went") == "person", got
+    assert store.intent["person"] == asked
+
+
+@pytest.mark.parametrize(
+    ("readme", "board", "why"),
+    [
+        ("# Ledger\n\nLedgerboard: 4\n", NAMELESS + "People: sam\n", "the repo's ledger names no person to ask"),
+        ("# Ledger\n\nLedgerboard: 3\n", NAMELESS, "the repo's board names no person to ask"),
+    ],
+)
+def test_who_to_ask_is_refused_naming_the_file_that_names_nobody(tmp_path, readme, board, why):
+    with pytest.raises(Refused, match=why):
+        stage_end._person_of(_asking_repo(tmp_path, readme, board))
+
+
+def test_a_ledger_that_cannot_be_read_is_refused_and_not_read_as_unmoved(tmp_path):
+    root = _asking_repo(tmp_path, "", NAMELESS + "People: sam\n")
+    (root / "docs/ledger/README.md").write_bytes(b"\xff\xfe\xff")
+    with pytest.raises(Refused, match="ledger could not be read"):
+        stage_end._person_of(root)

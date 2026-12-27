@@ -87,6 +87,8 @@ WORK_SETTLE = timedelta(minutes=10)
 # §6 *Schedule* (TD-133): a reset found later than this after it passed is counted and starts nothing —
 # a stale reading when the schedule is set, or an agent down across it — so a team starts at a reset
 SCHEDULE_LATE = timedelta(hours=1)
+# §6 *Schedule* (TD-3956): after the homes' files answer a scheduled start with a wait, they are asked again no sooner
+SCHEDULE_ASK_PAUSE = timedelta(minutes=1)
 # §4.10 *A lapsed cache is started again, not rung* (TD-459, built by TD-467): the tool's prompt-cache
 # lifetime, and the context (tokens) over which a start on the brief writes less than a ring that
 # re-writes the whole context (the ADR's break-even). Neither is a setting until a reading says one should be

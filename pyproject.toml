@@ -42,6 +42,7 @@ stage = "shiftlead.stage_end"
 flow = "shiftlead.flow_save"
 team = "shiftlead.team_show"
 stage_tick = "shiftlead.stage_tick"
+homes = "shiftlead.homes"
 job_prs = "shiftlead.job_prs"
 lifts_merge = "shiftlead.stage_merge"
 

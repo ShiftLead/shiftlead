@@ -2057,7 +2057,8 @@ is agent code and needs no grant; a session doing the same work does.
          a pull request may rest overnight as its author means, and a draft parks one for longer. The person's own
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
-     - **With several homes on one repo** (*designed, not built*, TD-2033; §4.4c *Stuck work another home has*) a
+     - **With several homes on one repo** (§4.4c *Stuck work another home has*; the record of a team another home lists is
+       built, TD-3956, the rest of this paragraph *designed, not built*, TD-2033) a
        decided line or a pull request that another home has is not read here: one carried by a record of a team
        another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
        another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
@@ -3260,8 +3261,7 @@ is agent code and needs no grant; a session doing the same work does.
         host from a new build that never answers it, and passes it. That holds too where the one reading
         before the install met a passing spike, and a hang passed so is read unanswered before the next
         install and passed again; each such promote's note names the page, which is the person's to act on.
-      - **A home that has just started is given three minutes to settle** (TD-4304; *designed, not built*, TD-4315: today
-        the first slow load spends the page's one retry). It holds for every load and read the smoke judges: the HTTP
+      - **A home that has just started is given three minutes to settle** (TD-4304, built by TD-4315). It holds for every load and read the smoke judges: the HTTP
         half's, the browser half's and the `ao` reads.
         - **The rule.** A load or read that got **no answer** is tried again after `RETRY_PAUSE` and spends no
           retry, where that try begins within `SETTLE` (180 seconds) of the UI's port answering. *No answer* is a load or
@@ -3280,8 +3280,9 @@ is agent code and needs no grant; a session doing the same work does.
           commit, as far as these show.
         - **The browser half has it too**, since it starts as soon as the HTTP pages and the `ao` reads are done: where
           those are quick, that is inside the same two minutes. Its child is given what is left of `SETTLE` when it starts,
-          and says in a page's row when a load that was slow in it fired. The reading before the install (`--once`)
-          loads once, as now.
+          and says in a page's row when a load that was slow in it fired (the first of the page's two that did), which the
+          smoke tells as the others. A load with an uncaught script error is not tried again for free: it fails at once.
+          The reading before the install (`--once`) loads once, as before.
         - **What it does to the clocks.** `DEADLINE` and `SMOKE_BOUND` stay. A page that never answers is judged at most 235
           seconds after the UI's port answers where it is the first to hang (its last free try begins by 180, ends by 200,
           and the retry after the pause ends by 235), so by 325 of the 480 even where the port took its whole `WAIT_BOUND`. An
@@ -3353,7 +3354,7 @@ is agent code and needs no grant; a session doing the same work does.
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
       gives none when the agent does not answer it; in a home that has just started, those tries are free (*A home that has
-      just started is given three minutes to settle*, above; *designed, not built*, TD-4315). A build read is judged at once, another or none failing
+      just started is given three minutes to settle*, above). A build read is judged at once, another or none failing
       as before. A read that gives no JSON is never told and passed over: where it is past `AO_BOUND` twice and
       unanswered before the install too, the smoke exits 75, *smoke could not judge:
       running build unknown — <the read's words> — <the host's load>*, and otherwise it fails as any read
@@ -3387,7 +3388,7 @@ is agent code and needs no grant; a session doing the same work does.
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
       started. The browser half's own timeout grows for the retries, to every load it may make at its
       bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
-      seconds; and what is left of `SETTLE`, *designed, not built*, TD-4315), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
+      seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
       outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
       the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
       page whose retry could not start among them) is named and never passed unchecked, and the smoke
@@ -3408,7 +3409,10 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past two seconds (*designed, not built*, TD-4156: past one until then) is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
+      longest step; it fails nothing. Its decoded size is judged with the rest (TD-4341; *designed, not built*, TD-4345):
+      past 850 KB on the Queue and 1 MB on any other page the line says it, *Queue over budget: 990 KB of HTML decoded over
+      850 KB*, so a page that grows with the home is told at the next promote. The Queue is loaded with no pick, as now; with
+      its needs-you switch it is a few percent larger. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past two seconds is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
       `scripts/smoke.py --setup` makes once, at a person's hand, and never inside the live venv.
@@ -4082,8 +4086,9 @@ teams:
   down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
   TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
   have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
-  TD-3522): nothing is written until it is. The held reset
-  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter` or `ok` (with `adapter`, the tool waited for); an older record's `true` reads as
+  TD-3522): nothing is written until it is. A switched team's start is held the same way while the homes' branch
+  cannot be read or written, and while the home's ten minutes' check of another machine runs (§4.4c; TD-3956). The held reset
+  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter`, `ok` (with `adapter`, the tool waited for), `branch` or `check`; an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
   reset counts as fired. One with no launch
@@ -4098,7 +4103,18 @@ teams:
   whose **`stopped.by` is the stop time**; it leaves alone a team that is started, one whose
   `stopped.by` is the person, which waits for the person's Start, and one whose repo the home reads as
   unserved (§5 *The seams*; §4.9d *A team whose repo is unserved is not started*, TD-2671), logged with the
-  lack. Either way the reset counts as fired. A kill or a person's Close is never undone, as rule 1 says. With
+  lack. A team this would start is put to the homes' files first (§4.4c *A team belongs to one home*; TD-3956), and
+  the tick never waits for that answer, which needs the network: it is asked in a task of its own, one for each team,
+  the reset held meanwhile as below (as `branch`, or as `check` where it was already held so), and a later tick
+  applies the answer, only where the team is then still set to start at this reset, not started and not wound down by
+  the person. After an answer that holds the reset the files are asked again no sooner than a minute later
+  (`SCHEDULE_ASK_PAUSE`). One of three things follows: it may start, and the mark is set; a refusal that waiting does
+  not end (another home lists the name, or has another team there; the team has work from a home not heard from; a
+  newer format; this home stands aside), and the team is left alone, logged with the words; or the branch cannot be
+  read or written, or the ten minutes' check runs on a home not standing aside, and **the same reset is held to the
+  next tick**, as above, counted as fired only once one of the first two answers. In every case but that held one the
+  reset counts as
+  fired. A kill or a person's Close is never undone, as rule 1 says. With
   the ledger still empty each member runs once, declares `none`, and the team winds down again. The
   team card says it (§4.5a *starts* note); `ao schedule` (§4.7) and the Settings page's **schedule**
   field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,

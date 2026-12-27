@@ -33,6 +33,7 @@ NAME = "stage"
 FLOW = "flow"
 TEAM = "team"
 TICK = "stage_tick"
+HOMES = "homes"  # `shiftlead.homes` (§4.4c)
 JOB_PRS = "job_prs"
 LIFTS_MERGE = "lifts_merge"  # the merge gate the lifts pass lands by (`shiftlead.stage_merge`, §4.4, TD-3632)
 STAGE_EVERY = 60.0  # seconds between two stage passes at the home (§4.9c *The home acts only where no session will*)
@@ -300,6 +301,8 @@ class StageMixin:
         root, key = str(root), str(key)
         if not any(n.get("key") == key for n in (self.__dict__.get("_notices") or {}).get(root, ())):
             raise RpcError(f"no notice {key!r}: it has left")
+        if words := await self._homes_held_why(PurePath(root).name):  # type: ignore[attr-defined]
+            raise RpcError(words)  # a home held back writes nothing (§4.4c)
         calls = home_call(TICK)
         pool = await self._stage_end_pool(root)
         async with self._applying_mark(root, f"notice:{key}", action):  # type: ignore[attr-defined]
@@ -339,6 +342,8 @@ class StageMixin:
         root, seen = await self._stage_place(s)
         pool = await self._stage_end_pool(root)
         address = self._address(s)  # type: ignore[attr-defined]
+        repo = PurePath(root).name
+        home = self._homes_id()  # type: ignore[attr-defined]
         body = functools.partial(
             calls.call,
             root=root,
@@ -355,6 +360,8 @@ class StageMixin:
             blocking=blocking,
             leased=own_lease(s, tid),
             whose=functools.partial(self._outside, root),  # type: ignore[attr-defined]
+            home=home,
+            held=self._homes_held_now(repo),  # type: ignore[attr-defined]
             **({"filing": filing} if filing is not None else {}),
             **({"waive": waive} if waive is not None else {}),
             **({"fix_pr": fix_pr} if fix_pr is not None else {}),
@@ -470,8 +477,10 @@ class StageMixin:
         began = datetime.now(UTC)  # the forget pass's reading of each team is judged from here (TD-3025)
         try:
             doc = await asyncio.to_thread(settings_mod.read)
+            roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
             host_teams = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            if doc is None:
+            if doc is None:  # no team to pass over, so the homes' step is run by itself for every repo (§4.4c)
+                self._homes_tasks(roots, {})  # type: ignore[attr-defined]
                 return
             # every switched team, a switching one included, by its repo: the teams a stage record may name (§4.4
             # *What the stage passes tell it*, TD-3025)
@@ -479,7 +488,8 @@ class StageMixin:
             await self._drop_taken()
             by_repo = stage_teams(doc, host_teams)
             calls = home_call(TICK)
-            roots = await asyncio.to_thread(lambda: hosts.local_host().repos())
+            # every repo no pass is taken on runs the homes' step in a task of its own, a switching team's among them
+            self._homes_tasks(roots, by_repo)  # type: ignore[attr-defined]
             await self._unteamed_waits(calls, doc, by_repo, roots)
             if not by_repo:
                 return
@@ -583,48 +593,69 @@ class StageMixin:
                     del held[name]
         if not self._first_shape_off:  # type: ignore[attr-defined]
             return
-        await self._unteamed_notices(calls, names, named)
-        read = getattr(calls, "unteamed_waits", None)
-        read_prs = getattr(calls, "unteamed_pr_waits", None)
-        for name, root in sorted(names.items()):
-            if name in named:
+        # until a step has read a repo's branch nothing says whose a team is (§4.4c): the last reading stands, and a
+        # home held back writes no notice
+        ran = self.__dict__.get("_homes_ran", ())
+        read = {n: r for n, r in names.items() if r in ran}
+        await self._unteamed_notices(
+            calls,
+            {n: r for n, r in read.items() if not self._homes_held_now(n)},  # type: ignore[attr-defined]
+            named,
+        )
+        for name, root in sorted(read.items()):
+            if name not in named:
+                await self._unteamed_read(calls, name, root)
+
+    async def _unteamed_read(self, calls: Any, name: str, root: str) -> None:
+        """Rule 13's reading of one repo whose records are read with no team started: its decided lines' jobs into
+        `_board_waits` and its open pull requests' work into `_pr_waits`. A reading that fails, or a repo not read,
+        keeps the last one."""
+        reading = self._repos.get(root) or {}  # type: ignore[attr-defined]
+        # an unread or unserved reading: the last reading stands
+        orders, prs = board_orders(reading), pr_readings(reading)
+        for field, call, args in (
+            ("_board_waits", getattr(calls, "unteamed_waits", None), None if orders is None else (orders,)),
+            (
+                "_pr_waits",
+                getattr(calls, "unteamed_pr_waits", None),
+                None if prs is None else (prs["prs"], prs["orders"]),
+            ),
+        ):
+            if call is None or args is None:
                 continue
-            reading = self._repos.get(root) or {}  # type: ignore[attr-defined]
-            # an unread or unserved reading: the last reading stands
-            orders, prs = board_orders(reading), pr_readings(reading)
-            for into, call, args in (
-                (kept, read, None if orders is None else (orders,)),
-                (kept_prs, read_prs, None if prs is None else (prs["prs"], prs["orders"])),
-            ):
-                if call is None or args is None:
-                    continue
-                try:
-                    got = await asyncio.to_thread(call, root, *args, local=self.host)  # type: ignore[attr-defined]
-                except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
-                    log.exception("rule 13's reading of %s failed", root)
-                    continue
-                if isinstance(got, Mapping):
-                    into[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
+            branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
+            seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
+            try:
+                got = await asyncio.to_thread(call, root, *args, local=self.host, **seen)  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
+                log.exception("rule 13's reading of %s failed", root)
+                continue
+            if isinstance(got, Mapping):
+                waits: dict[str, Any] = self.__dict__.setdefault(field, {})
+                waits[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
 
     async def _unteamed_notices(self, calls: Any, names: Mapping[str, str], named: set[str]) -> None:
         """The notices of each registered repo no team names, its records' and the old lines' (§4.4b holds in every
         repo). A repo whose orders or boards cannot be read keeps its last reading."""
-        read = getattr(calls, "unteamed_notices", None)
         for name, root in sorted(names.items()):
-            if name in named or read is None:
-                continue
-            reading = self._repos.get(root) or {}  # type: ignore[attr-defined]
-            orders, boards = board_orders(reading), reading.get("boards")
-            if orders is None:
-                continue
-            try:
-                prs = copy.deepcopy(reading.get("prs"))
-                got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs)
-            except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
-                log.exception("the notices of %s could not be read", root)
-                continue
-            if self._keep_notices(root, got):
-                await self._push_notices(root)
+            if name not in named:
+                await self._unteamed_notice(calls, name, root)
+
+    async def _unteamed_notice(self, calls: Any, name: str, root: str) -> None:
+        """One repo's notices, read with no team's flow."""
+        read = getattr(calls, "unteamed_notices", None)
+        reading = self._repos.get(root) or {}  # type: ignore[attr-defined]
+        orders, boards = board_orders(reading), reading.get("boards")
+        if read is None or orders is None:
+            return
+        try:
+            prs = copy.deepcopy(reading.get("prs"))
+            got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs)
+        except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
+            log.exception("the notices of %s could not be read", root)
+            return
+        if self._keep_notices(root, got):
+            await self._push_notices(root)
 
     async def _stage_nodes(
         self, name: str, graph: Mapping[str, Session], registries: dict[str, list[str]] | None = None
@@ -673,6 +704,27 @@ class StageMixin:
         begun are kept (`_taken`) and every checkout of the repo marked again, a pass that read none included (§4.4
         *Work already begun is counted apart*); and
         what it read of each team's holders for the forget pass (`_stage_holds`, by team, with `began`, TD-3025)."""
+        repo = name or PurePath(root).name
+        homes = await self._homes_step(root)  # type: ignore[attr-defined] — before any act of this repo's pass (§4.4c)
+        branch_of_homes, home = self._homes_predicate(repo)  # type: ignore[attr-defined]
+        if homes is not None and homes.held:  # no pass at all: rule 13 keeps reading it, as held back
+            return
+        if branch_of_homes is not None:
+            elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)
+            args = {
+                **args,
+                "teams": {t: e for t, e in args["teams"].items() if not elsewhere(t)},
+                # this home's teams, a switching one's among them, which a `Team:` line is read against (§4.4c)
+                "home_teams": tuple(sorted(t for t, r in (self._stage_teams or {}).items() if r == repo)),
+                "branch_of_homes": branch_of_homes,
+                "home": home,
+            }
+            if not args[
+                "teams"
+            ]:  # every team here is another's or nobody's: rule 13 reads the repo as one no team names
+                await self._unteamed_read(calls, repo, root)
+                await self._unteamed_notice(calls, repo, root)
+                return
         try:
             pool = self.__dict__.get("_stage_pool")
             if pool is None:
@@ -704,7 +756,6 @@ class StageMixin:
                     str(k): dict(v) for k, v in waits.items() if isinstance(v, Mapping)
                 }
         taken = getattr(got, "taken", None)
-        repo = name or PurePath(root).name
         if isinstance(taken, Mapping):
             self._taken[repo] = {str(k): dict(v) for k, v in taken.items() if isinstance(v, Mapping)}  # type: ignore[attr-defined]
         refused = getattr(got, "start_refused", None)

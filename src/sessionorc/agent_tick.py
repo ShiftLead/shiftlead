@@ -107,6 +107,7 @@ from sessionorc.agent_common import (
     RESTART_PUSHED_CEILING,
     RESTART_WINDOW,
     RESUME_MIN,
+    SCHEDULE_ASK_PAUSE,
     SCHEDULE_LATE,
     SEAT_ASK_LINGER,
     SEAT_IDLE_GRACE,
@@ -1026,6 +1027,9 @@ class TickMixin:
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name})
                 continue
             waits = self._pr_waits.get(name)
+            held_back = name in self.__dict__.get("_homes_held", {})  # §4.4c: all but what a session holds is elsewhere
+            if held_back:
+                waits = waits if waits is not None else {}
             settled = stuck_mod.board_read(reading) == "good" and stuck_mod.ledger_read(reading)
             facts = self._pr_facts(graph, root, reading, roots, now) if settled and waits is not None else None
             for row in prs["open"]:
@@ -1034,6 +1038,9 @@ class TickMixin:
                     continue
                 key = stuck_mod.pr_key(name, n)
                 wait = (waits or {}).get(str(n)) or {}
+                if held_back:
+                    mine = any(workorders.holds_pr(r, row) for r in graph.values() if r.repo == root)
+                    wait = {} if mine else {"why": "elsewhere"}
                 if wait.get("why") == "board":
                     continue
                 stored = {m: d[key] for m, d in kept.items() if key in d}
@@ -1114,7 +1121,7 @@ class TickMixin:
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (
-            why == "person"
+            why in ("person", "elsewhere")
             or (bool(entry) and entry in facts["entries"])
             or n in facts["prs"]
             or reports.another_login(row)
@@ -1218,6 +1225,9 @@ class TickMixin:
                 held = stuck_mod.holders(ref, peers, now)
                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
                 muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
+                waits = (self._board_waits.get(name) or {}).get(key.removeprefix(workorders.PREFIX)) or {}
+                if waits.get("why") == "elsewhere" or (name in self.__dict__.get("_homes_held", {}) and not held):
+                    muted = True  # another home's (§4.4c *Stuck work another home has*): its clock kept, `asked` set
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
                 if muted:
@@ -3664,12 +3674,15 @@ class TickMixin:
         has no `stopped` record or was stopped by its stop time; a team the person wound down waits for their Start,
         and one whose repo the home reads as unserved is left alone, logged with the lack (§4.9d *A team whose repo is
         unserved is not started*, TD-2936). Either way the reset counts as fired. Nothing is replayed: the stage pass
-        reads the mark."""
+        reads the mark. The homes' files are asked in a task of their own (`_schedule_ask`) and the reset held until a
+        later tick finds the answer. Nothing here awaits, so `rec` is the record as it stands when that is applied."""
         login = self._schedule_login(doc, team, rule)
         if login is None:
             rec.pop("schedule_next", None)  # nothing upcoming; `schedule_fired` stays, a fact
             return
         which = {"login": login, "window": rule["window"]}
+        # what the reset was held for on the last tick, read before `_schedule_due` writes the next one
+        waited = rec["schedule_next"].get("held") if isinstance(rec.get("schedule_next"), dict) else None
         due = self._schedule_due(team, which, self._login_resets(login, rule["window"]), rec, now)
         if due is None:
             return
@@ -3686,10 +3699,42 @@ class TickMixin:
             log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), why)
             how = "left"
         else:
-            teamstore.mark_started(held, team, "schedule", now_iso())
-            log.info("schedule: %s started at the reset %s", team, _iso_of(due))
-            how = "started"
+            key = (repo, *which.values(), _iso_of(due))
+            answer = self._schedule_ask(team, repo, key, now)
+            if answer is None:  # no answer yet: the reset is held under the wait it already had
+                how = "wait-check" if waited == SCHEDULE_WAITS["wait-check"] else "wait-branch"
+            elif (refused := answer[0]) is not None:
+                how, words = refused
+                if how != "left":
+                    self._schedule_again[team] = now + SCHEDULE_ASK_PAUSE
+                if self._schedule_said.get(team) != (key[-1], how):  # a wait is said once, not every try
+                    self._schedule_said[team] = (key[-1], how)
+                    said = "is left alone" if how == "left" else "waits"
+                    log.info("schedule: %s at the reset %s %s: %s", team, key[-1], said, words)
+            else:
+                teamstore.mark_started(held, team, "schedule", now_iso())
+                log.info("schedule: %s started at the reset %s", team, _iso_of(due))
+                how = "started"
         self._schedule_fired(which, rec, due, how)
+
+    def _schedule_ask(
+        self, team: str, repo: str, key: tuple[str, ...], now: datetime
+    ) -> tuple[tuple[str, str] | None] | None:
+        """What the homes' files answered for the start `key` names, as `(answer,)`, the answer `_schedule_homes`'; None
+        while there is none. They are asked over the network, so in a task the tick never waits for, one a team: one
+        still running is left to end, an answer for another start is dropped, and after a wait the next ask is no sooner
+        than `SCHEDULE_ASK_PAUSE` on."""
+        had = self._schedule_asks.get(team)
+        if had is not None:
+            if not had[1].done():
+                return None
+            del self._schedule_asks[team]
+            if had[0] == key:
+                return (had[1].result(),)
+        if (again := self._schedule_again.get(team)) is None or now >= again:
+            ask = self._schedule_homes(team, repo)  # type: ignore[attr-defined]
+            self._schedule_asks[team] = (key, asyncio.create_task(ask, name=f"schedule-{team}"))
+        return None
 
     def _schedule_due(
         self, team: str, which: dict[str, str], resets: datetime | None, rec: dict[str, Any], now: datetime
@@ -3723,8 +3768,8 @@ class TickMixin:
 
     def _schedule_fired(self, which: dict[str, str], rec: dict[str, Any], due: datetime, how: str) -> None:
         """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait, `SCHEDULE_WAITS`'
-        — a member's node link down, the tmux server's refusal (§4.1, TD-2514) or a member's adapter its host does not
-        have (§4.3, TD-3443)."""
+        — a member's node link down, the tmux server's refusal (§4.1, TD-2514), a member's adapter its host does not
+        have (§4.3, TD-3443), or the homes' branch not read or written, or their ten minutes' check (§4.4c)."""
         how, _, tool = how.partition(":")  # `wait-ok:<tool>`: the tool whose OK is waited for
         if how in SCHEDULE_WAITS:
             # held, with its why: the same reset, next tick, however long the wait lasts; `held` names which, for the
@@ -10546,7 +10591,14 @@ class TickMixin:
 
 
 # what a schedule's start waits for, as `schedule_next.held` keeps it (§6 *Schedule*)
-SCHEDULE_WAITS = {"wait": "link", "wait-tmux": "tmux", "wait-adapter": "adapter", "wait-ok": "ok"}
+SCHEDULE_WAITS = {
+    "wait": "link",
+    "wait-tmux": "tmux",
+    "wait-adapter": "adapter",
+    "wait-ok": "ok",
+    "wait-branch": "branch",
+    "wait-check": "check",
+}
 
 
 def _started_on(params: Mapping[str, Any]) -> str | None:

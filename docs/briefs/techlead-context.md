@@ -77,8 +77,10 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   its git runs there with hooks off, the prechecks it starts run on the node, the repo has no promote, no unattended
   session of it starts on the home, and a container node of it is left alone until it is forgotten. A session in it starts and
   acts on that node's sessions alone, reads its own repo, and mails the person, its node and whoever wrote to it (TD-3943).
-- **Several homes on one repo** (§4.4c; designed, not built, TD-2033): two homes that share only the repo's origin. A
-  team is one home's, its records with it; one home does the repo's shared work, and whatever no rule gives to a home; a
+- **Several homes on one repo** (§4.4c, TD-2033): two homes that share only the repo's origin. Built (TD-3956): each
+  home's file on `shiftlead/state`, a team belonging to one home, and `ao repo homes` with a take-over; until TD-3960 a
+  second home that lists a team refuses every Start. The rest is designed, not built: a team is one home's, its records
+  with it; one home does the repo's shared work, and whatever no rule gives to a home; a
   home that is gone is taken over by the person. Both homes are on one account of the code host. Each lifts the waits
   its own log of presses answers.
 - **State** (§4.2): hooks first, screen-scraping as a labelled fallback; a state shown as `hook`

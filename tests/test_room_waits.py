@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import agent_stage, hosts, roomwait
 from sessionorc.agent_stage import StageMixin
@@ -276,7 +277,7 @@ class _Store:
         self.saved += 1
 
 
-class _Agent(StageMixin):
+class _Agent(NoHomes, StageMixin):
     host = "kmaster"
 
     def __init__(self) -> None:
