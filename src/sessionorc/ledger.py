@@ -371,6 +371,16 @@ def delegates_of(text: str) -> list[dict[str, Any]]:
     return [{"delegate": d, "person": p, "scopes": list(sc)} for d, p, sc in grants if p is not None and sc]
 
 
+def checkout_readme(root: Path | str) -> str | None:
+    """The preamble's file of the ledger in the checkout at `root`, as it stands on disk: a directory's `README.md`, or
+    the one file; None where it keeps no ledger. Raises `OSError` or `UnicodeDecodeError` where it cannot be read."""
+    led = Path(root) / ledger_path(root)
+    try:
+        return (led / lb.LEDGER_README if led.is_dir() else led).read_text(encoding="utf-8")
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+
+
 def checkout_moved(root: Path | str) -> bool | None:
     """Whether the checkout at `root` is a moved repo's, `is_moved` over its ledger as it stands on disk; False where
     it keeps none, and None where the checkout or its ledger cannot be read (§4.4b *What a session is told follows
@@ -378,10 +388,8 @@ def checkout_moved(root: Path | str) -> bool | None:
     try:
         if not Path(root).is_dir():
             return None
-        led = Path(root) / ledger_path(root)
-        return is_moved((led / lb.LEDGER_README if led.is_dir() else led).read_text(encoding="utf-8"))
-    except (FileNotFoundError, NotADirectoryError):
-        return False
+        readme = checkout_readme(root)
+        return readme is not None and is_moved(readme)
     except (OSError, UnicodeDecodeError):
         log.warning("the ledger of %s could not be read", root, exc_info=True)
         return None
