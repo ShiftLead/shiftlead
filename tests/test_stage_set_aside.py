@@ -22,8 +22,8 @@ from shiftlead import flow3, stage_make, stage_merge, stage_pass, stage_question
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import CARRY_ON, ForgeFacts, PullRequest, Refused, aside_stages, end, sets_aside
 from shiftlead.stage_fetch import RepoFacts, SessionsRead, build_live
-from shiftlead.stage_make import make, offer, set_aside
-from shiftlead.stage_read import EntryFacts, EntryLedger, reading_on
+from shiftlead.stage_make import make, offer, set_aside, sweep_closed
+from shiftlead.stage_read import EntryFacts, EntryLedger, ledger_on, reading_on
 from shiftlead.stage_start import Work, told
 from shiftlead.stage_work import aside_work
 from shiftlead.stagerecord import OTHER, StageStore, new_record
@@ -705,3 +705,204 @@ def test_the_pass_hands_the_act_its_forge_holds_and_jobs(repo, holds, jobs, clos
     made = stage_pass._make(store, Act("reconcile", "set-aside"), Reading(), f, SimpleNamespace(forge=forge))
     assert made.made and [n for n, *_ in forge.closed] == closed
     assert bool(store.entry(TID).get("set_aside_from")) is mark_stands
+
+
+# -- **Back to design…** (§4.4b, TD-3853) ----------------------------------------------------------------------------
+
+LEDGER_V4 = "# Ledger\n\nLedgerboard: 4\n"
+BUILT = [{"from": "build", "to": "review"}]
+
+
+def _back_facts(rec: dict[str, Any], *, moved: bool = True, rows: tuple[dict[str, Any], ...] = ()) -> Reading:
+    """The home's reading of `rec`'s entry after the press, over the real ledger reader."""
+    head = LEDGER_V4 if moved else "# Ledger\n\nLedgerboard: 2\n"
+    text = (
+        f"## {TID}: x\n\n**Priority:** Low\n**Kind:** design-first\n**Status:** Open\n\n**Why:** y.\n\n**Log:**\n"
+        "- 2026-12-24: sent back to design — by paul\n"
+    )
+    ledger = ledger_on(TID, f"{head}\n{text}", "")
+    facts = EntryFacts(TID, "paul", "t", NOW, WISE, ledger=ledger, text=text, rows=rows)
+    got = reading_on(rec, facts)
+    assert got is not None
+    return replace(got, may_start=True, within_size=True, pickable=True)
+
+
+def _row(n: int, **over: Any) -> dict[str, Any]:
+    head = {"number": n, "branch": f"build-td-190-{n}", "state": "open", "head": f"h{n}"}
+    return {**head, "filing_head": f"h{n}", "filing": False, **over}
+
+
+def pressed(repo: Any, **over: Any) -> StageStore:  # noqa: F811
+    """A record in Build, holding a session and naming no pull request unless `over` says so."""
+    store = StageStore(repo)
+    store.ensure_branch()
+    store.put_entry(record(**{"holder": "me", "team": "t", **over}), "test")
+    return store
+
+
+def _back_act(store: StageStore, forge: Forge, **kw: Any) -> Any:
+    """One pass of the home on a sent-back record: whichever act it chooses."""
+    pr = store.entry(TID)["pr"]
+    s = _back_facts(store.entry(TID), rows=(_row(pr),) if pr else ())  # the home reads the record's by its number
+    chosen = choose(store.entry(TID), s)
+    assert chosen is not None and chosen.name == "reconcile", chosen
+    if chosen.case in stage_make.SET_ASIDE:
+        return set_aside(store, TID, chosen, s, WISE, forge, holds=kw.pop("holds", lambda _r: set()), **kw)
+    return make(store, TID, chosen, s, WISE, "paul")
+
+
+@pytest.mark.parametrize(
+    ("over", "case"),
+    [
+        ({}, "sent-back-mark"),
+        ({"stage": "review", "history": BUILT}, "sent-back-mark"),
+        ({"stage": "first-read", "history": [{"from": "design", "to": "first-read"}]}, "sent-back"),
+        ({"live_check": True}, "sent-back"),
+    ],
+    ids=["build", "review", "design-in-review", "live-check"],
+)
+def test_back_to_design_sets_aside_only_what_a_build_wrote(over, case):
+    s = _back_facts(record(**over))
+    assert choose(record(**over), s) == Act("reconcile", case)
+
+
+def test_a_repo_not_yet_moved_closes_no_pull_request():
+    s = _back_facts(record(pr=5), moved=False, rows=(_row(5),))
+    assert choose(record(pr=5), s) == Act("reconcile", "sent-back")
+
+
+@pytest.mark.parametrize("stage", ["build", "review"])
+def test_back_to_design_closes_the_pull_request_then_the_record_and_the_design_starts_fresh(repo, stage):  # noqa: F811
+    forge = Forge(repo)
+    forge.add(5)
+    forge.add(6, files=("docs/ledger/TD-900.md",))
+    over = {"stage": stage, "history": BUILT if stage == "review" else []}
+    store = pressed(repo, pr=5, branch="build-td-190-5", **over)
+    before = _on_main(repo, TID)
+
+    released = _back_act(store, forge)  # the holder is let go first, so its session is ended
+    assert released.made and released.end == "me" and not forge.closed
+    waiting = replace(_back_facts(store.entry(TID), rows=(_row(5),)), build_live=True)
+    assert choose(store.entry(TID), waiting) is None
+    assert _back_act(store, forge).made
+    got = store.entry(TID)
+    assert got["closed_at"] and got["pr"] is None and "set_aside_from" not in got
+    assert [(x["pr"], x["filed"]) for x in got["set_aside"]] == [(5, []), (6, ["docs/ledger/TD-900.md"])]
+    assert [n for n, *_ in forge.closed] == [5, 6] and "sent it back to design" in forge.closed[0][1]
+    assert _on_main(repo, TID) == before  # the press wrote the entry: the act writes nothing on it
+
+    # a reading some minutes old still shows it open: the design is not given it
+    seen: list[Work] = []
+
+    def start(_key: str, work: Work) -> str:
+        seen.append(work)
+        return "s2"
+
+    s = _back_facts(got, rows=(_row(5), _row(6)))
+    assert s.work.state == "none"
+    assert offer(store, TID, choose(got, s), s, WISE, start, lambda _h, _t: None, team="t").made
+    work, new = seen[0], store.entry(TID)
+    assert work.branch is None and work.pr is None and new["stage"] == "design"
+    assert [x["pr"] for x in work.set_aside] == [5, 6] == [x["pr"] for x in new["set_aside"]]
+    said = _told("design", work)
+    assert "#5" in said and "docs/ledger/TD-900.md" in said
+    assert "docs/ledger/TD-900.md" in _told("review", work)
+    # the design needed no change: the build that follows carries what was filed and starts a new branch
+    end(store, TID, "s2", "no-design-needed", "the design holds", WISE, Facts(), "paul")
+    build = _offered(store, replace(s, design=False))
+    assert build.rebuilt and "docs/ledger/TD-900.md" in _told("build", build)
+
+
+@pytest.mark.parametrize("stored", [(), (_row(5, filing=True),)], ids=["not-in-the-stored-reading", "filing-only"])
+def test_back_to_design_closes_one_the_record_does_not_name(repo, stored):  # noqa: F811
+    forge = Forge(repo)
+    forge.add(5, files=("docs/ledger/TD-900.md",))
+    store = pressed(repo, holder=None)
+    assert _back_facts(store.entry(TID), rows=stored).back_aside
+    assert _back_act(store, forge).made  # marked
+    assert _back_act(store, forge).made
+    assert [n for n, *_ in forge.closed] == [5] and store.entry(TID)["closed_at"]
+
+
+@pytest.mark.parametrize("fails", ["list_fails", "close_fails"])
+def test_back_to_design_keeps_the_record_open_where_the_forge_fails(repo, fails):  # noqa: F811
+    forge = Forge(repo)
+    forge.add(5)
+    setattr(forge, fails, True)
+    store = pressed(repo, holder=None)
+    _back_act(store, forge)
+    got = _back_act(store, forge)
+    assert not got.made and got.why
+    rec = store.entry(TID)
+    s = _back_facts(rec, rows=(_row(5),) if rec["pr"] else ())
+    assert not rec["closed_at"] and choose(rec, s) == Act("reconcile", "sent-back-aside")  # nothing is offered
+    setattr(forge, fails, False)
+    assert _back_act(store, forge).made and [n for n, *_ in forge.closed] == [5]
+
+
+def test_back_to_design_keeps_the_number_where_the_step_after_a_close_fails(repo):  # noqa: F811
+    forge = Forge(repo)
+    forge.add(5)
+    forge.files_fail = True
+    store = pressed(repo, holder=None)
+    _back_act(store, forge)
+    assert not _back_act(store, forge).made and store.entry(TID)["pr"] == 5
+    forge.files_fail = False
+    assert _back_act(store, forge).made and len(forge.closed) == 1
+    assert [x["pr"] for x in store.entry(TID)["set_aside"]] == [5]
+
+
+def test_back_to_design_leaves_anothers_open_and_the_design_starts_beside_it(repo):  # noqa: F811
+    forge = Forge(repo)
+    forge.add(5, outside="author x is not the home's", author="x")
+    store = pressed(repo, holder=None)
+    _back_act(store, forge)
+    assert _back_act(store, forge).made and not forge.closed
+    got = store.entry(TID)
+    assert got["closed_at"] and got["set_aside"][0]["left"]
+    s = _back_facts(got, rows=(_row(5),))
+    assert s.work.state == "none" and choose(got, s) == Act("offer", work=s.work)
+
+
+def test_an_entry_with_no_record_keeps_its_pull_request():
+    s = _back_facts(None, rows=(_row(5),))  # type: ignore[arg-type]
+    assert s.work.state == "take" and choose(None, s) == Act("offer", work=s.work)
+
+
+def test_a_closed_record_of_a_reopened_entry_hands_nothing_on():
+    rec = {**record(), "closed_at": "2026-12-20T00:00:00Z", "set_aside": [{"pr": 5}]}
+    assert _back_facts(rec, rows=(_row(5),)).work.state == "take"
+
+
+@pytest.mark.parametrize(
+    ("kept", "case"),
+    [({"design_first": True}, "sent-back"), ({}, "sent-back"), ({"design_first": False}, "sent-back-mark")],
+    ids=["design-first", "written-before-the-field", "a-build"],
+)
+def test_back_to_design_counts_a_stage_the_flow_lacks_by_the_records_own_kind(kept, case):
+    history = [{"from": "design", "to": "first-read"}, {"from": "first-read", "to": "renamed-read"}]
+    rec = {k: v for k, v in record(stage="renamed-read", history=history, pr=5).items() if k != "design_first"}
+    s = _back_facts({**rec, **kept}, rows=(_row(5),))
+    assert choose({**rec, **kept}, s) == Act("reconcile", case)
+
+
+def test_the_first_offer_keeps_what_kind_the_entry_was_and_the_set_aside_act_rewrites_it(repo):  # noqa: F811
+    store = StageStore(repo)
+    store.ensure_branch()
+    s = Reading(pickable=True, may_start=True, within_size=True, design=True)
+    assert offer(store, TID, choose(None, s), s, WISE, lambda _k, _w: "s1", lambda _h, _t: None, team="t").made
+    assert store.entry(TID)["design_first"] is True
+    forge = Forge(repo)
+    forge.add(5)
+    store = marked(repo, pr=5, design_first=False)
+    assert act(store, forge).made and store.entry(TID)["design_first"] is True
+
+
+def test_a_sent_back_record_with_a_set_aside_outlives_its_thirty_days(repo):  # noqa: F811
+    store = StageStore(repo)
+    store.ensure_branch()
+    old = {**record(), "closed_at": "2026-01-01T00:00:00Z", "sent_back_closed": True}
+    store.put_entry({**old, "set_aside": [{"pr": 5}]}, "test")
+    assert sweep_closed(store, NOW) == []
+    store.put_entry(old, "test")  # nothing set aside: swept as any closed record
+    assert sweep_closed(store, NOW) == [TID]

@@ -90,6 +90,7 @@ not mix:
   *There is one director, and it is a seat*, TD-2648). *Not:* a manager of managers; conductor (decided and replaced the same
   day), orc-of-orcs, orchestrator of orchestrators, top orc. — **decided** 2026-09-16 (Paul).
 - **What changed**, **a brief on a period** — `/changed`: what changed, which issues were found and which were fixed in each registered repo, since the person last asked or over the last n days; the home gathers the facts, the director writes the words (design §4.5f; *designed, not built*, TD-3571). *Not:* **Brief me** (a conversation about what stands now), a role's **brief** (what a session is told), the director's **digest** (its own acts). — *proposed* 2026-12-25 (the designer).
+- **training**, **kind of question** — the time in which the director recommends an answer and the person gives it, kept by kind (*scope, risk, spending, style, permissions*) until the person lets it answer that kind by itself; **told** and **noticed** say whether a preference is the person's word or the director's reading of their answers (design §4.9j; *designed, not built*, TD-3781). *Not:* a level (how far past what is written it may answer), training a model. — *proposed* 2026-12-26 (the designer).
 - **setup** — what a person has set up in ShiftLead that is about them and not a machine (saved prompts, page settings, permission rules, seat models, reserves, flows, roles, briefs), and the **shared copy** of it in their cadence layer, by which it follows them to another machine (design §4.9g, TD-3503). *Not:* a worktree's setup (`worktree_setup:`), the Setup of an install. — *proposed* 2026-12-25.
 - **preferences** — what the person has written of what they would say, in layers the director reads
   in order, the most specific winning: the package's defaults, the person's own
@@ -118,18 +119,21 @@ not mix:
 - **project** — a heading on repos that belong together; a repo sits in at most one, and a repo in
   none is its own heading. Only the mail gate and the brief's Project block act on it. — *proposed*
   (ADR 2026-09-13); a heading on repos **decided** 2026-10-15 (Paul, TD-722).
-- **flow** — the path a ledger entry takes from filed to done, written as records: a list of **stages**, a
-  list of **audits**, in one file a check must pass (design §4.9c,
-  TD-1954). A team runs one flow; the person is in every flow and is no stage but at an **approval step**. Built in: `design-wise` (the first shape's `td`), `build-review`,
-  `build`, and `design-build-review` (*designed, not built*, TD-4122). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul; TD-307), reshaped 2026-11-21 (TD-1954).
+- **flow** — the path a ledger entry takes from filed to done, written as records: a list of **stages**, a list of
+  **audits**, in one file a check must pass (design §4.9c, TD-1954). A team runs one flow; the person is in every flow
+  and is no stage but at an **approval step**. Built in: `design-wise` (the first shape's `td`), `build-review`,
+  `build`, `design-build-review` (*designed, not built*, TD-4122) and `hands-on`, where the person approves each design
+  and each finished build (*designed, not built*, TD-4286). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul;
+  TD-307), reshaped 2026-11-21 (TD-1954).
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
   hyphens. An **approval step** is a stage of a fourth kind, `approve`, with no model and no session: the person's
   answer ends it (*designed, not built*, design §4.9h). — *proposed* 2026-10-04, reshaped 2026-11-21 (design §4.9c).
-- **approval step** — a step of a flow where the person answers on a design, *Go*, *Changes wanted*, *Drop it* or *Not
-  yet*, before it merges; a stage of the kind `approve`, with no session, on by default in `design-wise` and set per team
-  (*designed, not built*, design §4.9h, TD-3779). *Not:* sign-off, gate. — *proposed* 2026-12-25.
+- **approval step** — a step of a flow where the person answers on a design, or in `hands-on` on a finished build too,
+  *Go*, *Changes wanted*, *Drop it* or *Not yet*, before it merges; a stage of the kind `approve`, with no session, on
+  by default in `design-wise` and set per team (*designed, not built*, design §4.9h, TD-3779). *Not:* sign-off, gate. —
+  *proposed* 2026-12-25.
 - **finishing session** — the short session that, after the person's *Go* at an approval step, brings the pull request
   up to date and, for a design, writes the *Go* on its review record, changing nothing the person read; the home checks that
   and merges (*designed, not built*, design §4.9h, TD-4108). — *proposed* 2026-12-25.

@@ -1046,8 +1046,9 @@ HELP: tuple[Help, ...] = (
             "Sends the entry back to design with your one line. In a repo that has moved, the press marks it "
             "design-first itself; elsewhere your line is written on the repo's board and its session does that. "
             "The sessions holding it and its PR's reader are told to stop first. Press it when a build, a live "
-            "check or an entry waiting on a sibling turns out to need its design settled again. It closes no PR —"
-            " the build's open one stays named on the entry — and it is refused where no team's lane takes "
+            "check or an entry waiting on a sibling turns out to need its design settled again. Where the home "
+            "writes the entry itself, it closes a PR that a build stage wrote, its code kept there to read, and "
+            "leaves any other open; elsewhere it closes no PR. It is refused where no team's lane takes "
             "design-first."
         ),
     ),
