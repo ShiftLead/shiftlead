@@ -2,22 +2,29 @@
  "id": "TD-4357",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4357",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4357",
  "pr": 7184,
- "entered_at": "2026-12-27T22:18:45Z",
+ "entered_at": "2026-12-27T22:22:51Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e167b95e9d54179f6789940e1ad7e157b2ca980d",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T22:18:45Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e167b95e9. The design answers its Done when and has its Worth keeping section; TD-4406/4407/4408 cover it. No build-changing finding. Six minor ones, worth carrying into the builds: 1. minor (TD-4406): ends are written before the archive, but a build sent back (e.g. the reviewer refuses a `removed`) must change an end on an archived entry, and ledger.py refuses that until it is reopened. Neither the design's words for the build session nor TD-4406 says to reopen, so the archive can keep a stale end. 2. minor (\u00a74.9c \"A build ends each finding\"): `left to` is checked strictly, but `filed as TD-n` only needs the id to be in the ledger (any entry, archived or unrelated). The reviewer's words name `removed`, `excused` and `gone` as claims to check, not `filed as`. A finding can drop while its entry reads finished. 3. minor (same passage): \"a list of 15 is at most 15 sessions\" ignores TD-4408. The left-over entry has a Group:, is Kind: build, unblocked and unbegun, so later audits can refill it. The synopsis's \"each session must finish at least one finding, so the list always gets shorter\" is also off: `filed as` and `gone` finish nothing. 4. minor (synopsis): \"refuses two pieces of work from one audit that would fit in one\" leaves out the design's conditions (same kind, a file in common). Parts in different files pass though they would fit in one. 5. minor (\u00a74.9c \"What shows it is wrong\"): the \"too low\" measure has no reader. The Waste audit looks up TD-4357's Worth keeping, which states only the too-high side. 6. minor (\u00a74.9c, the new Rejected line): a dated \"Paul, 2026-12-27\" line stands in the design; AGENTS.md puts dated facts in history, where this one already is.",
+   "by": "ao-shiftlead-first-read-td-4357",
+   "to": "second-read",
+   "head": "e167b95e9d54179f6789940e1ad7e157b2ca980d",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4357",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T22:19:08Z",
+    "ended": "2026-12-27T22:22:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 719053,
+      "cache_write": 111558,
+      "input": 18,
+      "output": 16023,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6784
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T22:22:51Z"
   }
  ],
  "intent": null,
