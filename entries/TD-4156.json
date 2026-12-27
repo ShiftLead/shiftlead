@@ -2,22 +2,29 @@
  "id": "TD-4156",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4156",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4156",
  "pr": 7137,
- "entered_at": "2026-12-27T02:09:24Z",
+ "entered_at": "2026-12-27T02:43:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "215dfad28548cd331e44c80cd31dab76b3c4dbe8",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T02:09:24Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 215dfad28548cd331e44c80cd31dab76b3c4dbe8. The code does what TD-4156 asks: seven reads at once, each asked once, answers not written into, failures as before, `read_ms` as designed. What must change is text the change made false; no behaviour needs to change. Blocking (build-changing: a statement is false): 1. src/shiftlead/ui/timing.py:182, `Work`'s docstring: \"`waited`, those waits' sum, which a build makes in turn, and `reads`, it by the call waited for\". The seven are no longer made in turn, `waited` is not the waits' sum, and `reads` does not sum to it. The entry's Location names this class; the file is not in the diff. Say it as design \u00a74.4 does: the wait for the seven together plus each later call's own, and `reads` each call's own wait. 2. src/shiftlead/ui/app.py:3773, the comment at the keeper's `keep=`: \"its `told_ms` judged by the smoke against a second (TD-3581)\". It is two seconds now. 3. docs/design/4.4-host-agent.md:3503 (*The rows line has `told_ms`*) still defines `reads` as \"`read_ms` by the host agent's call that was waited for\", and src/shiftlead/ui/rows.py:66 as \"it by the host agent's call waited for\". Line 3557 of the same design file says `reads` no longer sums to `read_ms`. Make both say each call's own wait. Minor: 4. app.py `_ask_together`: on a cancel, `asyncio.gather` ends at the first cancelled read, not the last. With a stand-in client whose close takes 0.2 s on six of the seven, those six were still running after the cancelled build had ended; design \u00a74.4 and the Done when say none is. With real unix sockets none was left, so no harm was seen. `test_a_cancelled_build_leaves_no_read_running` cannot see it, since its reads end at once. Awaiting the tasks after the cancel (or a TaskGroup) would hold it. 5. app.py `_rows_build`: with `asked.clear()` taken out, all 21 tests of tests/test_rows_together.py still pass, so nothing holds that a task a build leaves behind asks for itself. Checked: tests/test_rows_together.py 21 passed, tests/test_smoke.py 69 passed, and 198 passed over the rows, replay, work, inbox-timing, inbox-kept and server-timing files; ruff clean; cadence/precheck green on this head. Six other breaks of the change (reads in turn, no copy of entries, no copy of the trail, `watching` in the key, either half of `read_ms` uncounted) each fail a test. No screenshots are committed, which fits a change that draws nothing different.",
+   "by": "ao-shiftlead-review-td-4156",
+   "to": "build",
+   "head": "215dfad28548cd331e44c80cd31dab76b3c4dbe8",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4156",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T02:13:02Z",
+    "ended": "2026-12-27T02:43:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1242694,
+      "cache_write": 122394,
+      "input": 26,
+      "output": 11395,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4557
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T02:43:39Z"
   }
  ],
  "intent": null,
