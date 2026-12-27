@@ -2,16 +2,17 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T02:46:30Z",
+ "entered_at": "2026-12-27T02:51:59Z",
  "counts": {
-  "design:work-pushed": 9
+  "design:work-pushed": 9,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "523aae207634a1687cef7703d89f603f9dc5c6a8",
+   "head": "ed42742d37c888a8947240aaea573c11744e4ea4",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -902,6 +903,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T02:46:30Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7072 at ed42742d37. 1 (build-changing). Command output would be read as the person's typed words. In Claude Code's `!` shell mode the tool writes `<bash-input>` and `<bash-stdout>`/`<bash-stderr>` as `user` lines with no origin, no promptSource and no isMeta; local slash-command output (`<local-command-stdout>`) and `[Request interrupted by user]` look the same (counted on this machine, 2.1.x, flags only). `read_transcript` makes each a `prompt` entry today (`claude_code/transcript.py` `_entries` uses `_prompt_text` alone; the NOT_TYPED filter is on the `prompts` reader only, and lists no bash tags). \u00a74.3 gives no `own` only to an origin that is not human, a promptSource of system or sdk, a meta entry and a slash command, so these get their whole text as `own`. \u00a74.9b says tool output never goes in, and TD-4175 has no test that would catch it: the output of a command, secrets under 32 characters among them, reaches the model as evidence of what the person wants. Fix: \u00a74.3 says these have no `own` (NOT_TYPED plus the bash tags; what was typed after `!` is the builder's to keep or drop, say which), and TD-4174 gets a fixture for each. 2 (minor). \u00a74.3 and \u00a74.9b take 'the words given with a refused call' as the person's. A refusal can come from a hook, the tool's auto-mode classifier or a permission rule, with words of its own; say that only the person's own refusal has `own`, and give TD-4174 a test that a hook's denial has none. 3 (minor). `interview_past.md` does not tell the model to keep quotes out of the tool's memory. The interview runs in `~`, where Claude Code's auto memory may save what it learns of the person; that copy is not among those the dialog names and nothing deletes it. Say in the brief: write no quote to memory or any file but `found.md`.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "design",
+   "head": "ed42742d37c888a8947240aaea573c11744e4ea4",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T02:47:38Z",
+    "ended": "2026-12-27T02:51:59Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1073504,
+      "cache_write": 123706,
+      "input": 22,
+      "output": 11169,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7139
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 260,
+      "output": 153681,
+      "cache_read": 15046048,
+      "cache_write": 1085646,
+      "turns": 130,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.3845
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T02:51:59Z"
   }
  ],
  "intent": null,
