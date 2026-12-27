@@ -34,6 +34,10 @@ class _BranchFailed(RpcError):
     """A Start refused because the homes' branch could not be read or written: no word on whether the team may start."""
 
 
+class _TeamGone(RpcError):
+    """A Start refused because the team was deleted while it waited for the repo's turn."""
+
+
 class HomesMixin:
     _logins: dict[tuple[str, str], str]
     _login_asked: dict[tuple[str, str], float]
@@ -115,7 +119,7 @@ class HomesMixin:
         stand, none since the host agent started, the result is held too, so no pass takes another home's team for this
         one's; None where the last reading stands and nothing holds it."""
         repo = PurePath(root).name
-        ran: set[str] = self.__dict__.setdefault("_homes_ran", set())
+        first = root not in self.__dict__.setdefault("_homes_ran", set())
         doc: Mapping[str, Any] | None = None
 
         async def own() -> dict[str, Any]:
@@ -125,14 +129,15 @@ class HomesMixin:
             return {"marks": marks, "set_up": self._homes_set_up(repo, doc)}
 
         try:
-            got = await self._homes(root, "step", in_turn=own, repo=repo, first=root not in ran)
+            got = await self._homes(root, "step", in_turn=own, repo=repo, first=first)
         except Exception:  # noqa: BLE001 — one repo's read failing is a log line and the next pass's retry
             log.warning("the homes' step of %s failed", root, exc_info=True)
             if words := self._homes_held_now(repo):
                 self.__dict__.setdefault("_homes_held", {})[repo] = words
                 return home_call(HOMES).StepResult(held=words)
-            return None if root in ran else home_call(HOMES).StepResult(held=UNREAD)
-        ran.add(root)
+            # looked up again: a `--new-id` the call waited behind has emptied the set
+            return None if root in self.__dict__.get("_homes_ran", ()) else home_call(HOMES).StepResult(held=UNREAD)
+        self.__dict__.setdefault("_homes_ran", set()).add(root)
         read: dict[str, Any] = self.__dict__.setdefault("_homes_read", {})
         if got.branch is not None:
             read[repo] = (got.branch, self._homes_id())
@@ -228,9 +233,17 @@ class HomesMixin:
         root = self._homes_root(repo)
         if root is None:
             return
-        marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
+
+        async def own() -> dict[str, Any]:  # read in the turn: a **Delete** it waited behind lists nothing again
+            set_up = self._homes_set_up(repo, await asyncio.to_thread(settings_mod.read))
+            if set_up is not None and team not in set_up:
+                raise _TeamGone(f"{team} was not started: it is no longer a team on {repo}")
+            return {"marks": copy.deepcopy(self._host_rec.get("teams") or {})}  # type: ignore[attr-defined]
+
         try:
-            refusal = await self._homes(root, "start", team=team, repo=repo, marks=marks)
+            refusal = await self._homes(root, "start", in_turn=own, team=team, repo=repo)
+        except _TeamGone:
+            raise
         except Exception as e:  # noqa: BLE001 — a branch not read or written refuses the Start in its words
             raise _BranchFailed(f"{team} was not started: {e}") from None
         if refusal:

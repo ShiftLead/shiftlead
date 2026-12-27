@@ -107,6 +107,7 @@ from sessionorc.agent_common import (
     RESTART_PUSHED_CEILING,
     RESTART_WINDOW,
     RESUME_MIN,
+    SCHEDULE_ASK_PAUSE,
     SCHEDULE_LATE,
     SEAT_ASK_LINGER,
     SEAT_IDLE_GRACE,
@@ -3622,7 +3623,7 @@ class TickMixin:
                 rule = (conf.get(team) or {}).get("schedule")
                 if rule and not rule.get("profile") and self._first_shape_off and teamstore.switched(doc, team):
                     # a switched team's rule names a login and sets the started mark (§6 *Schedule*, TD-2065)
-                    await self._schedule_switched(team, rule, rec, doc, now)
+                    self._schedule_switched(team, rule, rec, doc, now)
                 # after the cut-over no first-shape rule replays a team (§4.9e), and before it no login's rule fires
                 elif not rule or not rule.get("profile") or self._first_shape_off:
                     rec.pop("schedule_next", None)  # cleared: nothing upcoming; `schedule_fired` stays, a fact
@@ -3663,7 +3664,7 @@ class TickMixin:
         how = await self._schedule_start(team, records, now, _iso_of(due))
         self._schedule_fired(which, rec, due, how)
 
-    async def _schedule_switched(
+    def _schedule_switched(
         self, team: str, rule: dict[str, Any], rec: dict[str, Any], doc: dict[str, Any], now: datetime
     ) -> None:
         """A switched team's schedule on one tick (§6 *Schedule*, *After the cut-over*; §4.9d *When it runs*,
@@ -3673,7 +3674,8 @@ class TickMixin:
         has no `stopped` record or was stopped by its stop time; a team the person wound down waits for their Start,
         and one whose repo the home reads as unserved is left alone, logged with the lack (§4.9d *A team whose repo is
         unserved is not started*, TD-2936). Either way the reset counts as fired. Nothing is replayed: the stage pass
-        reads the mark."""
+        reads the mark. The homes' files are asked in a task of their own (`_schedule_ask`) and the reset held until a
+        later tick finds the answer. Nothing here awaits, so `rec` is the record as it stands when that is applied."""
         login = self._schedule_login(doc, team, rule)
         if login is None:
             rec.pop("schedule_next", None)  # nothing upcoming; `schedule_fired` stays, a fact
@@ -3696,16 +3698,43 @@ class TickMixin:
         elif why:  # a repo the home reads as unserved starts no team (§4.9d, TD-2936)
             log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), why)
             how = "left"
-        elif (refused := await self._schedule_homes(team, repo)) is not None:  # type: ignore[attr-defined]
-            how, words = refused
-            if how == "left" or waited != SCHEDULE_WAITS[how]:  # a wait is said once, not every tick
-                said = "is left alone" if how == "left" else "waits"
-                log.info("schedule: %s at the reset %s %s: %s", team, _iso_of(due), said, words)
         else:
-            teamstore.mark_started(held, team, "schedule", now_iso())
-            log.info("schedule: %s started at the reset %s", team, _iso_of(due))
-            how = "started"
+            key = (repo, *which.values(), _iso_of(due))
+            answer = self._schedule_ask(team, repo, key, now)
+            if answer is None:  # no answer yet: the reset is held under the wait it already had
+                how = "wait-check" if waited == SCHEDULE_WAITS["wait-check"] else "wait-branch"
+            elif (refused := answer[0]) is not None:
+                how, words = refused
+                if how != "left":
+                    self._schedule_again[team] = now + SCHEDULE_ASK_PAUSE
+                if self._schedule_said.get(team) != (key[-1], how):  # a wait is said once, not every try
+                    self._schedule_said[team] = (key[-1], how)
+                    said = "is left alone" if how == "left" else "waits"
+                    log.info("schedule: %s at the reset %s %s: %s", team, key[-1], said, words)
+            else:
+                teamstore.mark_started(held, team, "schedule", now_iso())
+                log.info("schedule: %s started at the reset %s", team, _iso_of(due))
+                how = "started"
         self._schedule_fired(which, rec, due, how)
+
+    def _schedule_ask(
+        self, team: str, repo: str, key: tuple[str, ...], now: datetime
+    ) -> tuple[tuple[str, str] | None] | None:
+        """What the homes' files answered for the start `key` names, as `(answer,)`, the answer `_schedule_homes`'; None
+        while there is none. They are asked over the network, so in a task the tick never waits for, one a team: one
+        still running is left to end, an answer for another start is dropped, and after a wait the next ask is no sooner
+        than `SCHEDULE_ASK_PAUSE` on."""
+        had = self._schedule_asks.get(team)
+        if had is not None:
+            if not had[1].done():
+                return None
+            del self._schedule_asks[team]
+            if had[0] == key:
+                return (had[1].result(),)
+        if (again := self._schedule_again.get(team)) is None or now >= again:
+            ask = self._schedule_homes(team, repo)  # type: ignore[attr-defined]
+            self._schedule_asks[team] = (key, asyncio.create_task(ask, name=f"schedule-{team}"))
+        return None
 
     def _schedule_due(
         self, team: str, which: dict[str, str], resets: datetime | None, rec: dict[str, Any], now: datetime

@@ -4066,11 +4066,16 @@ teams:
   `stopped.by` is the person, which waits for the person's Start, and one whose repo the home reads as
   unserved (§5 *The seams*; §4.9d *A team whose repo is unserved is not started*, TD-2671), logged with the
   lack. A team this would start is put to the homes' files first (§4.4c *A team belongs to one home*; TD-3956), and
-  one of three things follows: it may start, and the mark is set; a refusal that waiting does not end (another home
-  lists the name, or has another team there; the team has work from a home not heard from; a newer format; this home
-  stands aside), and the team is left alone, logged with the words; or the branch cannot be read or written, or the
-  ten minutes' check runs on a home not standing aside, and **the same reset is held to the next tick**, as above,
-  counted as fired only once one of the first two answers. In every case but that held one the reset counts as
+  the tick never waits for that answer, which needs the network: it is asked in a task of its own, one for each team,
+  the reset held meanwhile as below (as `branch`, or as `check` where it was already held so), and a later tick
+  applies the answer, only where the team is then still set to start at this reset, not started and not wound down by
+  the person. After an answer that holds the reset the files are asked again no sooner than a minute later
+  (`SCHEDULE_ASK_PAUSE`). One of three things follows: it may start, and the mark is set; a refusal that waiting does
+  not end (another home lists the name, or has another team there; the team has work from a home not heard from; a
+  newer format; this home stands aside), and the team is left alone, logged with the words; or the branch cannot be
+  read or written, or the ten minutes' check runs on a home not standing aside, and **the same reset is held to the
+  next tick**, as above, counted as fired only once one of the first two answers. In every case but that held one the
+  reset counts as
   fired. A kill or a person's Close is never undone, as rule 1 says. With
   the ledger still empty each member runs once, declares `none`, and the team winds down again. The
   team card says it (§4.5a *starts* note); `ao schedule` (§4.7) and the Settings page's **schedule**

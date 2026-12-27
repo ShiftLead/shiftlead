@@ -4,6 +4,7 @@ reading the home replays the team as rule 8's start does, `why: schedule`, once 
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -12,7 +13,7 @@ from conftest import park_ticks
 
 from sessionorc import paths
 from sessionorc import settings as settings_mod
-from sessionorc.agent_common import SCHEDULE_LATE
+from sessionorc.agent_common import SCHEDULE_ASK_PAUSE, SCHEDULE_LATE
 from sessionorc.agent_tick import NOT_RESTARTS
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.models import Session
@@ -392,23 +393,32 @@ def _acct(agent, key: str, resets: datetime) -> None:
     agent._usage_acct[key] = {"windows": [{"label": "week", "pct": 3, "resets": _iso(resets)}]}
 
 
+async def _answered(agent, now: datetime) -> None:
+    """A switched team's reset over two ticks: the homes' files are asked on the first, their answer applied on the
+    next (§6 *Schedule*)."""
+    await agent._schedules(now)
+    if asks := [task for _, task in agent._schedule_asks.values()]:
+        await asyncio.wait(asks)
+        await agent._schedules(now)
+
+
 async def test_a_switched_teams_reset_sets_its_started_mark_once_and_replays_nothing(agent, monkeypatch):
     """TD-2065: at its login's account's reset the schedule starts a team never started (no `stopped`) by its mark."""
     replays = await _switched(agent, monkeypatch)
     now = datetime.now(UTC)
     _acct(agent, "claude-code:acct", now + timedelta(hours=1))
-    await agent._schedules(now)
+    await _answered(agent, now)
     rec = _rec_of(agent)
     assert "started" not in rec and rec["schedule_next"]["login"] == "claude-code:a"
     assert agent._schedule_starts("g", LOGIN_RULE, now) == {"at": rec["schedule_next"]["at"]}
     later = now + timedelta(hours=1, minutes=2)
-    await agent._schedules(later)
+    await _answered(agent, later)
     rec = _rec_of(agent)
     assert rec["started"]["by"] == "schedule" and rec["schedule_fired"] == _iso(now + timedelta(hours=1))
     assert replays.calls == [], "a switched team is started by its mark, never by a replay"
     assert json.loads(paths.host_file().read_text())["teams"]["g"]["started"]["by"] == "schedule"
     agent._host_rec["teams"]["g"].pop("started")
-    await agent._schedules(later)
+    await _answered(agent, later)
     assert "started" not in _rec_of(agent), "once per reset"
 
 
@@ -420,7 +430,7 @@ async def test_the_reset_starts_a_team_its_stop_time_stopped_and_never_one_the_p
     now = datetime.now(UTC)
     agent._host_rec.setdefault("teams", {})["g"] = {"stopped": {"at": _iso(now - timedelta(days=1)), **stopped}}
     _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
-    await agent._schedules(now)
+    await _answered(agent, now)
     rec = _rec_of(agent)
     assert ("started" in rec) is starts and ("stopped" in rec) is not starts
     assert rec["schedule_fired"] == _iso(now - timedelta(minutes=1)), "either way the reset counts as fired"
@@ -432,14 +442,14 @@ async def test_a_rule_whose_login_left_the_list_reads_the_first_and_a_metered_or
     now, gone = datetime.now(UTC), {**LOGIN_RULE, "login": "x:gone"}
     await _switched(agent, monkeypatch, logins_=("claude-code:b", "claude-code:a"), rule=gone)
     _acct(agent, "claude-code:b", now - timedelta(minutes=1))
-    await agent._schedules(now)
+    await _answered(agent, now)
     assert _rec_of(agent)["started"]["by"] == "schedule"
     for order in (("claude-code:m", "claude-code:a"), ()):
         agent._host_rec.get("teams", {}).pop("g", None)
         await _switched(agent, monkeypatch, logins_=order, rule=gone)  # the first is read: metered, or none
         _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
         agent._usage_acct["claude-code:m"] = agent._usage_acct["claude-code:acct"]
-        await agent._schedules(now)
+        await _answered(agent, now)
         assert "started" not in _rec_of(agent) and "schedule_fired" not in _rec_of(agent), order
         assert agent._schedule_starts("g", gone, now) == {"at": None}
 
@@ -451,7 +461,7 @@ async def test_the_rules_own_login_is_read_where_it_is_in_the_list_and_a_started
     _acct(agent, "claude-code:acct", now - timedelta(minutes=1))  # `a`'s account alone has a reading
     since = {"since": _iso(now - timedelta(days=2)), "by": "person"}
     agent._host_rec.setdefault("teams", {})["g"] = {"started": dict(since)}
-    await agent._schedules(now)
+    await _answered(agent, now)
     rec = _rec_of(agent)
     assert rec["started"] == since and rec["schedule_fired"] == _iso(now - timedelta(minutes=1))
 
@@ -476,12 +486,12 @@ async def test_the_reset_leaves_a_team_whose_repo_reads_unserved_alone_and_count
     agent._repos["/x/r"] = {"name": "r", "seams": {"serve": UNSERVED}}
     now = datetime.now(UTC)
     _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
-    await agent._schedules(now)
+    await _answered(agent, now)
     rec = _rec_of(agent)
     assert "started" not in rec and rec["schedule_fired"] == _iso(now - timedelta(minutes=1))
     agent._repos["/x/r"] = {"name": "r", "seams": {"serve": {"ok": True, "lacks": []}}}
     _acct(agent, "claude-code:acct", now + timedelta(minutes=1))
-    await agent._schedules(now + timedelta(minutes=2))
+    await _answered(agent, now + timedelta(minutes=2))
     assert _rec_of(agent)["started"]["by"] == "schedule"
 
 
@@ -499,15 +509,84 @@ async def test_the_homes_files_not_answering_holds_the_reset_to_the_next_tick(ag
     now = datetime.now(UTC)
     reset = now - timedelta(minutes=1)
     _acct(agent, "claude-code:acct", reset)
-    await agent._schedules(now)
+    await _answered(agent, now)
     rec = _rec_of(agent)
     assert "started" not in rec and "schedule_fired" not in rec
     assert rec["schedule_next"]["held"] == held
     assert agent._schedule_starts("g", LOGIN_RULE, now)["held"] == held, "the pages are told which wait it is"
-    await agent._schedules(now + SCHEDULE_LATE)
-    await agent._schedules(now + SCHEDULE_LATE * 2)
+    await _answered(agent, now + SCHEDULE_LATE)
+    await _answered(agent, now + SCHEDULE_LATE * 2)
     rec = _rec_of(agent)
     assert rec["started"]["by"] == "schedule" and rec["schedule_fired"] == _iso(reset) and not answers
+
+
+async def test_the_tick_never_waits_for_the_homes_files_and_asks_them_once(agent, monkeypatch):
+    """§6 *Schedule* (TD-3956): an origin that never answers holds the reset and no tick, with one ask a team."""
+    await _switched(agent, monkeypatch)
+    asks: list[str] = []
+    answer = asyncio.Event()
+
+    async def asked(team, _repo):
+        asks.append(team)
+        await answer.wait()
+
+    monkeypatch.setattr(agent, "_schedule_homes", asked)
+    now = datetime.now(UTC)
+    _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
+    for minutes in (0, 5, 10):
+        await asyncio.wait_for(agent._schedules(now + timedelta(minutes=minutes)), 5)
+        await asyncio.sleep(0)
+        rec = _rec_of(agent)
+        assert rec["schedule_next"]["held"] == "branch" and "schedule_fired" not in rec and "started" not in rec
+    assert asks == ["g"]
+    answer.set()
+    await asyncio.wait([task for _, task in agent._schedule_asks.values()])
+    assert "started" not in _rec_of(agent), "a later tick applies the answer"
+    await agent._schedules(now + timedelta(minutes=11))
+    assert _rec_of(agent)["started"]["by"] == "schedule"
+
+
+async def test_the_homes_files_are_asked_again_no_sooner_than_a_pause_after_a_wait(agent, monkeypatch):
+    await _switched(agent, monkeypatch)
+    asks: list[str] = []
+
+    async def asked(team, _repo):
+        asks.append(team)
+        return "wait-check", "checking"
+
+    monkeypatch.setattr(agent, "_schedule_homes", asked)
+    now = datetime.now(UTC)
+    _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
+    await _answered(agent, now)
+    await _answered(agent, now + SCHEDULE_ASK_PAUSE - timedelta(seconds=1))
+    assert len(asks) == 1 and _rec_of(agent)["schedule_next"]["held"] == "check"
+    await _answered(agent, now + SCHEDULE_ASK_PAUSE)
+    assert len(asks) == 2
+
+
+@pytest.mark.parametrize("started", [True, False])
+@pytest.mark.parametrize("how", [None, ("wait-branch", "origin away")])
+async def test_an_answer_is_applied_to_the_record_as_it_stands_then(agent, monkeypatch, started, how):
+    """A Start or a Wind down pressed while the homes' files are asked stands, whatever they answer."""
+    await _switched(agent, monkeypatch)
+    answer = asyncio.Event()
+
+    async def asked(_team, _repo):
+        await answer.wait()
+        return how
+
+    monkeypatch.setattr(agent, "_schedule_homes", asked)
+    now = datetime.now(UTC)
+    _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
+    await agent._schedules(now)
+    pressed = {"since": _iso(now), "by": "person"} if started else {"at": _iso(now), "by": "person"}
+    mark = "started" if started else "stopped"
+    agent._host_rec["teams"]["g"][mark] = pressed
+    answer.set()
+    await _answered(agent, now)
+    rec = _rec_of(agent)
+    assert rec[mark] == pressed and ("started" in rec) is started
+    assert rec["schedule_fired"] == _iso(now - timedelta(minutes=1))
 
 
 async def test_a_refusal_of_the_homes_files_leaves_the_team_and_counts_the_reset(agent, monkeypatch):
@@ -519,6 +598,6 @@ async def test_a_refusal_of_the_homes_files_leaves_the_team_and_counts_the_reset
     monkeypatch.setattr(agent, "_schedule_homes", asked)
     now = datetime.now(UTC)
     _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
-    await agent._schedules(now)
+    await _answered(agent, now)
     rec = _rec_of(agent)
     assert "started" not in rec and rec["schedule_fired"] == _iso(now - timedelta(minutes=1))

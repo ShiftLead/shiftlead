@@ -641,3 +641,32 @@ def test_a_flow_save_that_would_rekey_a_held_repos_records_is_refused(two, monke
             "made", renamed, saved["version"], {"build": "make"}, [a.root], home=a.me.id, blocked={"repo": words}
         )
     assert a.store.entry("TD-190")["stage"] == "build"
+
+
+def test_a_listed_team_with_no_mark_is_stopped_unless_the_settings_cannot_be_read(two):
+    a, _ = two
+    a.start("ao")
+    started = a.file()["teams"]["ao"]
+    a.marks, a.set_up = {}, None
+    a.step(NOW + timedelta(hours=2))
+    assert a.file()["teams"]["ao"] == started, "nothing says it is not: the file's word stands"
+    a.set_up = ["ao"]  # a home whose state was reset
+    a.step(NOW + timedelta(hours=4))
+    stopped = {"stopped": "2026-12-26T16:00:00Z"}
+    assert a.file()["teams"]["ao"] == stopped
+    a.step(NOW + timedelta(hours=6))
+    assert a.file()["teams"]["ao"] == stopped, "from when it was first so written"
+
+
+def test_a_taken_home_tells_and_ends_once_though_every_push_fails(two, monkeypatch):
+    a, b = two
+    a.start("ao")
+    b.set_up, b.marks = ["ao"], {"ao": {"stopped": {"at": "x"}}}
+    assert homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=b.set_up, now=NOW)
+    _origin_away(monkeypatch)
+    told = []
+    for minute in (1, 2, 3):
+        a.saved = [copy.deepcopy(a.state)]
+        told.append(a.step(NOW + timedelta(minutes=minute), first=minute == 1))
+        a.state = a.saved[-1]  # as the host agent keeps it: what `save` wrote, and no more
+    assert [len(out.notes) for out in told] == [1, 0, 0] and [out.end for out in told] == [["ao"], [], []]

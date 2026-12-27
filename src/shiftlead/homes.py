@@ -368,15 +368,17 @@ def _entry(doc: Any) -> dict[str, Any]:
     return dict(doc) if isinstance(doc, Mapping) else {}
 
 
-def _team_entry(mark: Any, kept: Any, now: datetime) -> dict[str, Any]:
-    """A listed team's `{started}` or `{stopped}`: the `host` record's mark, else what the file holds, else stopped
-    from now."""
+def _team_entry(mark: Any, kept: Any, now: datetime, *, keep: bool = False) -> dict[str, Any]:
+    """A listed team's `{started}` or `{stopped}`: the `host` record's mark, else stopped, from when the file first
+    said so, else from now (§4.4c *The homes' files*). `keep`: the settings cannot be read, so a kept `started` stands.
+    """
     rec = mark if isinstance(mark, Mapping) else {}
     if isinstance(started := rec.get("started"), Mapping):
         return {"started": str(started.get("since") or _iso(now))}
     if isinstance(stopped := rec.get("stopped"), Mapping):
         return {"stopped": str(stopped.get("at") or _iso(now))}
-    return _entry(kept) or {"stopped": _iso(now)}
+    had = _entry(kept)
+    return had if had and (keep or "started" not in had) else {"stopped": _iso(now)}
 
 
 def _marked(mark: Any) -> str:
@@ -493,6 +495,7 @@ def _step(
                 out.held = taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))
                 return out
             doc = _taken(out, state, branch, repo, taken, marks, set_up, doc)
+            save()  # told before the push, so a push that fails tells and ends nothing a second time
             # the caller clears these marks: settled as stopped, so the person is not told a second time
             marks = {**(marks or {}), **{t: {"stopped": {}} for t in out.stop}}
         if name := higher_format(branch):
@@ -593,7 +596,8 @@ def _settle(
         elif how and team not in mine and not their_teams:
             mine[team] = _team_entry(marks.get(team), None, now)
     for team, kept in list(mine.items()):
-        mine[team] = _team_entry(marks.get(team) if set_up is None or team in set_up else None, kept, now)
+        mark = marks.get(team) if set_up is None or team in set_up else None
+        mine[team] = _team_entry(mark, kept, now, keep=set_up is None)
     if stopped:
         out.stop = sorted(stopped)
         by: dict[str, list[str]] = {}

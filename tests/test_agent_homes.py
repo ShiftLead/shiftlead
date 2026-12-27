@@ -451,3 +451,56 @@ def test_ao_repo_homes_prints_each_home_and_asks_before_a_take_over(host, monkey
     assert "repo_homes_act" not in calls, "nothing is written without a yes"
     assert cli.main(["repo", "homes", name, "--take-over", "alpha", "--yes"]) == 0
     assert "took 0 entries" in capsys.readouterr().out
+
+
+def test_a_step_queued_behind_new_id_whose_read_fails_leaves_the_pass_untaken(host, monkeypatch):
+    _a, make, root = host
+    h = make()
+    inside, go_on = threading.Event(), threading.Event()
+
+    def step(*_a, **_kw):
+        if inside.is_set():
+            raise StateError("origin away")
+        inside.set()
+        assert go_on.wait(10)
+        return homes.StepResult()
+
+    monkeypatch.setattr(homes, "step", step)
+
+    async def go() -> Any:
+        first = asyncio.create_task(h._homes_step(root))
+        assert await asyncio.to_thread(inside.wait, 10)
+        renewing = asyncio.create_task(h.rpc_repo_homes_act(new_id=True))
+        behind = asyncio.create_task(h._homes_step(root))
+        await asyncio.sleep(0.2)
+        go_on.set()
+        await asyncio.gather(first, renewing)
+        return await behind
+
+    got = asyncio.run(go())
+    assert got is not None and got.held == agent_homes.UNREAD, "read under no id since `--new-id`"
+
+
+def test_a_start_that_waits_behind_a_delete_lists_nothing_again(host, monkeypatch):
+    a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    doc = _settings(root)
+    monkeypatch.setattr(settings_mod, "read", lambda: copy.deepcopy(doc))
+
+    async def go() -> None:
+        await h._homes_start("ao", name)
+
+        async def delete() -> None:
+            await h._homes_delete("ao", name)
+            doc["teams"] = {}  # as **Delete** writes the settings, before it yields
+
+        deleting = asyncio.create_task(delete())
+        while not h._homes_lock(name).locked():
+            await asyncio.sleep(0)
+        got = await h._schedule_homes("ao", name)
+        await deleting
+        assert got == ("left", f"ao was not started: it is no longer a team on {name}")
+
+    asyncio.run(go())
+    assert "ao" not in homes.teams_of(homes.read(a.store).files.get(h._homes_id()))

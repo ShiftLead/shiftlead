@@ -1337,6 +1337,11 @@ class HostAgent(
         self._work_first: dict[tuple[str, str], datetime] = {}
         # §6 *Schedule* (TD-133): (team, profile, window) whose schedule has no reset to wait for, said once a run
         self._schedule_quiet: set[tuple[str, str, str]] = set()
+        # a switched team's ask of the homes' files (§6 *Schedule*, TD-3956): the task and the start it is for, when a
+        # team may be asked for again after a wait, and the wait last said
+        self._schedule_asks: dict[str, tuple[tuple[str, ...], asyncio.Task[tuple[str, str] | None]]] = {}
+        self._schedule_again: dict[str, datetime] = {}
+        self._schedule_said: dict[str, tuple[str, str]] = {}
         self._question_ended = False  # rule 8: a lapse wrote a question's mark the sweep must push (TD-274)
         # rule 9 (§6, TD-241): team → when the home's reading of *finished* first held; in memory, and
         # dropped the tick it stops holding, so a restart of the home starts the settle again
