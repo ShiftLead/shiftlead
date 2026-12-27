@@ -2,22 +2,29 @@
  "id": "TD-4354",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4354",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4354",
  "pr": 7194,
- "entered_at": "2026-12-27T23:27:08Z",
+ "entered_at": "2026-12-27T23:31:05Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "acd6405b646a6da1bf81f7e5800e36c8ba468485",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85"
    },
    "at": "2026-12-27T23:27:08Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at acd6405b6. Two things to fix, two minor. 1. build-changing: design 4.4b \"A blocker added after the move\" says that where the repo's precheck runs the ledger's check, the pull request that adds the blocker is red and does not reach the default branch, and that \"One gap is left\". Not so. The check reads the other repos offline, as last fetched, from the roster of the machine it runs on. On a machine with no roster, or without the moved repo, a pin with agent-cadence TD-421 reports \"not checked\" and passes. Reproduced on pin 44af03e with an empty roster: \"shiftlead#TD-3601 is not checked \u2014 no roster on this machine; the block stays\", 0 errors (4fbb6ad errors instead). A clone not fetched since the move would read the old ledger and resolve the blocker. Prechecks do run off the home (this pull request's ran on gen11). So a new blocker can merge green and break the check wherever the moved repo is read. Fix: say when it is red (only where the precheck's machine reads the moved repo's new ledger), name the other gaps and their cure (the pin bump), and match the synopsis's \"One small gap stays\". 2. build-changing: TD-4354 \"Worth keeping\", \"Not worth keeping if\": \"the ledger row has named no repo in any pull request that raised the version\". The design has the moving session run the check on its branch first and get each named repo bumped, its own entry blocked until then. So by the time of the pull request the row names nobody, and the test reads \"not worth keeping\" exactly when the mechanism worked. A failed row or a first look is also not kept anywhere a later reader can count. Fix: count something that is recorded, e.g. the pin-bump requests or blockers a move's entry gained because of this check. 3. minor: synopsis, \"The key choices\": \"no longer waits on another project's move until its tools are new enough\" reads as the opposite or as nothing. Say: does not name another project's move as a blocker while its own tools are too old to read it. 4. minor: design 4.4, the merge check of an older pin: \"a row that failed there would refuse a pull request that moves a repo to 4 with its pin in the same change ... the pin therefore goes first\". The row is kept as not failing, so it is no reason for the order; the reason is the one in 4.4b (that move is judged by the old rules, which send it to the person and skip the new rows). Checked and held: migrate-body without --moved-from on an unmoved ledger is a plain rewrite; the history's account of the old pins' cross-repo handling in the merge check; an unpinned repo (agent-cadence) is read by its own package; agent-cadence TD-457 as filed matches the design; TD-4416 waits on it.",
+   "by": "ao-shiftlead-first-read-td-4354",
+   "to": "design",
+   "head": "acd6405b646a6da1bf81f7e5800e36c8ba468485",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4354",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T23:28:01Z",
+    "ended": "2026-12-27T23:31:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 383156,
+      "cache_write": 87326,
+      "input": 12,
+      "output": 5175,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4394
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85"
+   },
+   "at": "2026-12-27T23:31:05Z"
   }
  ],
  "intent": null,
