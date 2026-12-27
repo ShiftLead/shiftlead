@@ -7383,7 +7383,12 @@ def cmd_service(args: argparse.Namespace) -> int:
         except OSError as e:  # the units are installed and running: a stage that failed is said, not raised
             print(f"shiftlead: the system units could not be staged ({e})", file=sys.stderr)
             staged = []
-        root = f"run once as root: {service.system_line()}" if staged else None
+        root = (
+            "optional, for an always-on machine (sessions then survive a stop of `systemd --user`): "
+            f"run once as root: {service.system_line()}"
+            if staged
+            else None
+        )
         return emit(
             args,
             {"written": written, "status": status, "staged": staged, "root": root},
