@@ -2,22 +2,29 @@
  "id": "TD-4163",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4163",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
- "entered_at": "2026-12-27T23:38:24Z",
+ "entered_at": "2026-12-27T23:43:31Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "5c54048469c844e1216bb9f0c6c5f366c26d7445",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T23:38:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7193 at 5c5404846. 7 findings, 3 blocking. Lines are docs/design/4.4d-several-people.md unless named. 1. build-changing (:31, :42). A new colleague's home can answer the first person's questions. With one name on People:, a second person's home takes that name (source 2). The only guard, \"Two accounts and nobody has said who\", refuses a Start and nothing else. Until they type a name or are added to the line, their Queue draws that person's questions with controls, and a press lifts the decision gate \"by\" that person, with no team started. This contradicts \"nobody answers for another\" (:66) and \"a new person is let in by a read act\". The same test (another listed home, another account, same name, person.name unset) should make the person not known for answers and pages too; say what covers a home whose other homes list no team yet. 2. build-changing (:38-39; TD-4410, TD-4414 done-when). No `person` in a home file means both \"not known\" and \"an older build, read as this home's own person\". So a current home whose person is not known reads as YOURS on every other home. That happens to a running home when People: gains a second name and its git user.name is on neither (the onboarding step), or when its person is taken off the line. Its teams go on; the shared work then passes to or from it without a press (TD-4414 compares `person`), and Take over within 24 hours is not refused. Write \"not known\" as its own value (or read absence as own only for an older build), let it match nobody, and say what such a home's running teams do. 3. build-changing, a false statement (:212-213; docs/synopses/TD-4163.md:39). \"Nothing new, on one machine or two: no setting to make\" and the synopsis's \"Alone, on one machine or two: nothing to set ... the two may use different accounts\" are not so. By :42 and TD-4415, one person with two machines on two accounts is refused a Start until they set person.name on the one where it is unset. 4. minor. Delegates are not said. `Delegates:` grants and `ao decide --for person` answer for \"the person\", and the design never says whose director may use a grant with several people. Under `Answered by: any`, \"the person may answer it\" would let a colleague's director answer your question with no press by anyone. 5. minor (:139; TD-4413). \"Names its own host\": no rule says which string that is. The sweeper session writes `(<host>, ...)` by the procedure, while a home's name is its hosts.yml name else the machine's, and two may be alike. A mismatch stops a sweep by hand from counting; two alike leave one machine unswept. 6. minor (docs/history/TD-4163.md). The design changes in 4.4-host-agent.md and 4.7-cli.md have no `## \u00a74.4` or `## \u00a74.7` history section, and `## \u00a74.4a` is there though \u00a74.4a is unchanged. 7. minor (docs/glossary.md:323). \"shared work\" still lists the sweeper with no mark, while \u00a74.4d and \u00a74.4c now say each home fills its own from TD-4413.",
+   "by": "ao-shiftlead-first-read-td-4163",
+   "to": "design",
+   "head": "5c54048469c844e1216bb9f0c6c5f366c26d7445",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4163",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T23:38:58Z",
+    "ended": "2026-12-27T23:43:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1418112,
+      "cache_write": 153075,
+      "input": 26,
+      "output": 18345,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9376
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-27T23:43:31Z"
   }
  ],
  "intent": null,
