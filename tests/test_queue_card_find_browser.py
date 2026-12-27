@@ -29,7 +29,9 @@ with sync_playwright() as p:
         ctx.route_web_socket("**/events*", lambda ws: None)
         pg = ctx.new_page()
         asks, errors = [], []
-        pg.on("request", lambda r: asks.append(r.url) if "/api/queue/find" in r.url else None)
+        # the find box's focus sends an ask with no words (TD-4157), which is not counted here
+        pg.on("request", lambda r: asks.append(r.url)
+              if "/api/queue/find" in r.url and not r.url.endswith("?q=") else None)
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(url + "/queue", wait_until="load")
         pg.fill("#qfindbox", "ab cd")
