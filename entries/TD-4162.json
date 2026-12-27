@@ -2,18 +2,19 @@
  "id": "TD-4162",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4162",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4162",
  "pr": 7069,
- "entered_at": "2026-12-27T00:12:37Z",
+ "entered_at": "2026-12-27T00:20:24Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "c2e84d133a9f152e100c6c79a7f4e64d61adfbd8",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "c2e84d133a9f152e100c6c79a7f4e64d61adfbd8",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -363,6 +369,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:12:37Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship at c2e84d133, six minor findings. The design's claims hold against the code and the cadence (the log's kinds and press words, the start road, the job rules, the lift helper, the question counts), the pictures match \u00a74.9i The card, and Worth keeping has its three answers with nothing stored twice. 1. Not worth keeping if: the bar of two in three has no figure for today's cards to stand against. On 25 December six of nineteen questions went to a session, so up to thirteen in nineteen, 68%, were answered on the card already. \u00a74.9i gives never-explained questions no record, and the history counts which answer was taken, not where. TD-4169 records the presses on every question, so TD-4172 could count the same for unexplained ones first. 2. Worth keeping, Stores or adds: it leaves out the two press records in the home's log (Tell me more, Start session, one for each question) and the note kept on the entry's line and the stage record's answer row. 3. TD-4167: Done when says the file in the design passes, but Fix step 4 has the check refuse a note until TD-4171, and the design's file holds one. 4. \u00a74.5a row 'Queue card: answers, Answer\u2026' and \u00a74.5 screen 12 The buttons still say the answers stand as written with the recommended one filled; \u00a74.9i The card puts the recommended one first and fills the explainer's. Neither points there. 5. docs/briefs/techlead-context.md still says nothing of \u00a74.9i or the explainer, though it has a line each for \u00a74.9f, \u00a74.9g and \u00a74.9h (the first read's second finding, not yet answered). 6. \u00a74.9i Tell me more: 'An answer frees the work at once' does not hold in a repo that has not moved, this one among them. There agent-cadence lift commits nothing and its pull request takes ordinary review (cadence \u00a72.4.7), so the team waits for that merge; a press on the card is faster. The first read's findings 1, 3, 4 and 5 also stand at this head.",
+   "by": "ao-shiftlead-second-read-td-4162",
+   "to": "fact-check",
+   "head": "c2e84d133a9f152e100c6c79a7f4e64d61adfbd8",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4162",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:14:51Z",
+    "ended": "2026-12-27T00:20:24Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1812086,
+      "cache_write": 110287,
+      "input": 36,
+      "output": 14266,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6979
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T00:20:24Z"
   }
  ],
  "intent": null,
