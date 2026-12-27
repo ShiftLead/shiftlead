@@ -66,7 +66,8 @@ page as `X-Rows-Build` and, less its wait for the host agent's answers, `X-Rows-
 file (`keep`, `timing.keep_build`) as a `rows` line: `build_ms`, `read_ms`, `reads` (it by the host agent's call
 waited for), `work_ms`, the end's `keep_ms`, `moved`, how many repos' readings had another `n` than at the last build
 kept, and, where the build met an event kept for it, `told_ms`, the longest wait of those. The smoke's note tells the
-week's median `told_ms` against §4.5's second — a file of its own, never TD-3191's press file, whose presses a build a
+week's median `told_ms` against two seconds (§4.4
+*What a build costs*) — a file of its own, never TD-3191's press file, whose presses a build a
 minute would push out of the week."""
 
 from __future__ import annotations

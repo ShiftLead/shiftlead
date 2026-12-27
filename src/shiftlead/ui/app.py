@@ -1998,6 +1998,18 @@ REPOS_MEMO_TTL = 2.0
 # set inside the rows' build (TD-3192): there the board's and the ledger's reads derive, and everywhere else in a
 # process that keeps the rows they read what the build kept
 _DERIVING: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_deriving", default=False)
+# a rows' build's seven reads as they answered, `(ok, answer or failure)` by `_asked_key` (§4.4, TD-4156)
+_ASKED: contextvars.ContextVar[dict[tuple[str, str], tuple[bool, Any]] | None] = contextvars.ContextVar(
+    "rows_asked", default=None
+)
+
+
+def _asked_key(method: str, params: Mapping[str, Any]) -> tuple[str, str]:
+    """A read's name among a build's seven. `watching` is no part of it: it only tells the home that someone looks
+    and changes nothing in the answer."""
+    return method, json.dumps({k: v for k, v in params.items() if k != "watching"}, sort_keys=True, default=str)
+
+
 # the counts a request's reads of the kept rows wait for (TD-3217): the page's last press's, and a `queue` reading's
 # the request read (`wait_for_queue`)
 _ROWS_AT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("rows_at", default=None)
@@ -2451,8 +2463,14 @@ class Readings:
         self.watching: Callable[[], bool] = lambda: False
 
     async def call(self, method: str, **params: Any) -> Any:
-        """One host-agent RPC of this reader's. A rows' build adds up its waits here (`timing.Work`): it makes them in
-        turn, so their sum is the time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411)."""
+        """One host-agent RPC of this reader's. A rows' build's seven reads (`_ask_together`) answer here with what
+        they got; each other call of a build's adds up its wait (`timing.Work`), which with the seven's makes the
+        time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411, TD-4156)."""
+        if (asked := _ASKED.get()) and (got := asked.get(_asked_key(method, params))) is not None:
+            ok, value = got
+            if not ok:
+                raise value
+            return value
         work = timing.work_now()
         if work is None:
             return await self._call(method, **params)
@@ -2541,15 +2559,15 @@ class Readings:
         return {**mine["inbox"], "sections": mine["sections"], "down": self.rows.down if self.rows else None}
 
     async def rows_build(self) -> dict[str, Any]:
-        """The rows' one build (TD-3192, TD-3217): the `repos` reading once, without the parts no row of it reads
-        (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox and the `queue` reading, then what is true for
-        everyone — every repo's board rows, derived again only for the repos whose reading moved — and a person's
-        view of it by name: the ledger's rows that wait on them, each repo's derived again only where its reading or
-        what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
-        loop. It answers the counts it was made from and whether its `queue` reading is under its repo readings
-        (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and each repo reading's `n`
-        (`repos_n`), from which the keeper says how many moved (TD-3411). Run by the keeper in a context of its own,
-        never a request's.
+        """The rows' one build (TD-3192, TD-3217), its seven reads asked together (`_ask_together`): the `repos` reading
+        once, without the parts no row of it reads (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox and the
+        `queue` reading, then what is true for everyone — every repo's board rows, derived again only for the repos
+        whose reading moved — and a person's view of it by name: the ledger's rows that wait on them, each repo's
+        derived again only where its reading or what it reads beside it moved (TD-3245), and the cards' mail, derived
+        whole. Each derivation runs off the loop. It answers the counts it was made from and whether its `queue` reading
+        is under its repo readings (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and
+        each repo reading's `n` (`repos_n`), from which the keeper says how many moved (TD-3411). Run by the keeper in a
+        context of its own, never a request's.
 
         The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
         host's entry, a checkout's board path, the profiles and logins — is read once per build, and a scan its rows
@@ -2564,7 +2582,50 @@ class Readings:
             "work": {"cpu_ms": work.cpu - work.read, "gc_ms": work.gc, "parts": work.parts, "reads": work.reads},
         }
 
+    async def _ask_together(self) -> dict[tuple[str, str], tuple[bool, Any]]:
+        """A build's seven reads, asked at once (§4.4 *A build's reads are made together*, TD-4156): each answer, or the
+        failure it met, by `_asked_key`, for `call` to give where the derivation asks for it. It returns once every read
+        has ended, and a cancel of the build cancels them all."""
+        work = timing.work_now()
+        asks: list[tuple[str, dict[str, Any]]] = [
+            ("settings", {}),
+            ("list", {}),
+            ("queue", {}),  # whole: the find's index reads each completed line's words
+            # with `watching` while a page is visible: the home hears Looking from the build (TD-3262)
+            ("inbox", {"id": PERSON, **({"watching": True} if self.watching() else {})}),
+            ("repos", {"omit": list(REPOS_OMIT_INBOX)}),  # what no row of it reads stays at the home (TD-3410)
+            ("ops", {"failed": True}),
+            ("host", {}),
+        ]
+
+        async def ask(method: str, params: dict[str, Any]) -> tuple[bool, Any]:
+            t0 = time.perf_counter()
+            try:
+                return True, await self._call(method, **params)
+            except Exception as e:  # noqa: BLE001 — raised where the derivation asks for it, which says what it means
+                return False, e
+            finally:
+                if work is not None:
+                    work.reads[method] = work.reads.get(method, 0.0) + (time.perf_counter() - t0) * 1000
+
+        t0 = time.perf_counter()
+        try:
+            got = await asyncio.gather(*(ask(m, p) for m, p in asks))
+        finally:
+            if work is not None:
+                work.waited += (time.perf_counter() - t0) * 1000
+        return {_asked_key(m, p): g for (m, p), g in zip(asks, got, strict=True)}
+
     async def _rows_build(self) -> dict[str, Any]:
+        asked = await self._ask_together()
+        token = _ASKED.set(asked)
+        try:
+            return await self._rows_derive()
+        finally:
+            asked.clear()  # a task the build left behind asks for itself
+            _ASKED.reset(token)
+
+    async def _rows_derive(self) -> dict[str, Any]:
         _DERIVING.set(True)
         _REPOS_MEMO.set({"omit": REPOS_OMIT_INBOX})  # what no row of it reads stays at the home (TD-3410)
         _BUILT.set({})
@@ -3004,6 +3065,11 @@ class Readings:
         # names `person` (TD-634): no caller's own inbox ever stands in for it — a caller the host reads
         # as a session is refused the person's, and marks nothing
         got = await (self.call("inbox", id=PERSON, watching=True) if watching else self.call("inbox", id=PERSON))
+        # written into below, on copies: a build's answer is read by others as it came (TD-4156)
+        got = {
+            **got,
+            **{k: [dict(e) if isinstance(e, dict) else e for e in got[k]] for k in ("entries", "trail") if got.get(k)},
+        }
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         records = {o.get("id"): o for o in fleet}
         # §4.5a *Inbox row: FYI* → **Put on the board** (TD-140): the form's board is the sender's

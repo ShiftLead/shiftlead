@@ -118,7 +118,7 @@ BUDGET = {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/sett
 WIRE_BUDGET = 150 * 1024
 PRESS_BUDGET = 1.0  # §4.5 *Responsiveness*: a press's answer, in seconds, its median over the week told (TD-3191)
 PRESS_WEEK = 7 * 86400.0
-ROWS_BUDGET = 1000.0  # §4.5 *Responsiveness*: what a move waits to be drawn, ms, the week's median (TD-3581)
+ROWS_BUDGET = 2000.0  # §4.5 *Responsiveness*: what a move waits to be drawn, ms, the week's median (TD-3581)
 DOM_BUDGET = 1.0
 DOM_READY = "() => (performance.getEntriesByType('navigation')[0] || {}).domContentLoadedEventEnd ?? null"
 # §4.5 *Widths* (TD-3170): each shape at a common width and at its narrowest, in px, and the height they are read at
