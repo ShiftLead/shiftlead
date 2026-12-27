@@ -2,22 +2,29 @@
  "id": "TD-3605",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3605",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3605",
  "pr": 7132,
- "entered_at": "2026-12-27T01:37:16Z",
+ "entered_at": "2026-12-27T01:51:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "e79ad34e938a979187ec4baeaa92b228a8b8fbd2",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T01:37:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at e79ad34e. Changes wanted: 5 blocking, 1 minor. 1. build-changing: the Inbox does not show the repo on a mail's \"re\" where two repos share a prefix. `about` is normally stored bare, and `shown_id` (ui/common.py) leaves a bare id alone. Rendering the row for a mail of alpha about SL-004 and one of beta about SL-004, with both on SL, gives \"re SL-004\" twice; a TD one gives \"re TD-004\". The entry's Done when and design \u00a74.4 want `alpha#SL-004` there. Qualify a bare entry id with the mail's own repo (`text_repo`) before `shown_id`, in inbox_row.html (both places) and inbox_entry.html. docs/history/TD-3605.md's \"the Inbox's mixed list writes <repo># for every TD id\" is untrue until then. test_the_inbox_writes_them_as_the_queue_does passes only because it feeds `shown_id` qualified refs and draws no row. 2. build-changing: `ao card` still writes qualified ids outside a row's first column. With ledger the only repo on LB, card_text prints \"ledger#LB-004 \u2014 \u2026\", \"start ledger#LB-004\" and \"after ledger#LB-009\" around a row that says \"LB-004\". \u00a74.4 names `ao card` among the listings that write it bare. Use `entryid.show` for the header, `start` and `after` in cardtext.py, and see the items' \"on \u2026\". The test checks only the row line. 3. build-changing: on a home that reads one repo, `shown_id` drops the repo from any ref, whoever's it is: with only `solo` read, \"elsewhere#TD-4\" is drawn \"TD-4\", which reads as solo's own entry, and \"solo#12\" is drawn \"12\". Before this change the Inbox drew `about` as written. Bare it only where it is an entry id and its repo is the one read. 4. build-changing: the find's \"in the archive\" note offers a non-TD id in repos that do not list its prefix. `find=LB-9` with no such card links /repo/alpha#LB-009, /repo/beta#LB-009, /repo/ledger#LB-009 and /repo/shiftlead#LB-009; only ledger lists LB. In `apply_picks` (ui/queue.py), keep `where` to the repos whose prefixes hold the id's. 5. build-changing: tests the Done when asks for are missing. None covers a menu press landing on the right entry; none covers /queue#SL-4 opening nothing and saying so (the node test checks only what `address()` returns, not `showHash` or its note); none covers /repo/alpha#TD-4 finding SL-004, which only the UI check claims. 6. minor: two more lines on the mixed Queue print the raw qualified id: \"start refused: {{ r.qid }}\" (queue_card.html:82) and \"Is this \u2026\" (ui/entries_review.py `_asks_seen`). `entryid.show` fits both. Checked and sound: prose links by the text's own repo's prefixes, the Queue's and the Repo page's own ids, the address matching, and both screenshots against their lines. Tests: the four id and address files pass in a clone (25). Of a wider run of the UI tests, one half reached about 97% with no failure before my time limit stopped it, and the other half never started. The home's precheck is green on this head.",
+   "by": "ao-shiftlead-review-td-3605",
+   "to": "build",
+   "head": "e79ad34e938a979187ec4baeaa92b228a8b8fbd2",
+   "findings": {
+    "all": 6,
+    "blocking": 5
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3605",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:38:20Z",
+    "ended": "2026-12-27T01:51:15Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1679443,
+      "cache_write": 176237,
+      "input": 28,
+      "output": 13208,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0101
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T01:51:15Z"
   }
  ],
  "intent": null,
