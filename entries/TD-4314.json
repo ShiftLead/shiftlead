@@ -2,17 +2,18 @@
  "id": "TD-4314",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4314",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4314",
  "pr": 7156,
- "entered_at": "2026-12-27T22:32:57Z",
+ "entered_at": "2026-12-27T22:56:19Z",
  "counts": {
   "build:work-pushed": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "2350fd277b8c75bb176e5c40e932ee2c3c0f5f9c",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "2350fd277b8c75bb176e5c40e932ee2c3c0f5f9c",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -103,6 +109,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T22:32:57Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 2350fd277. Three findings, one blocking. (1) build-changing: a repo reading is changed in place, so the reader keeps a stale copy. The design (4.4, What is sent) and queuereader.py both rest on \"the repo readings are replaced and never changed\". That is false for a board-only pass (BOARD_EVERY, each minute): _read_repo in agent_tick.py takes `led = dict(old_led)`, a shallow copy, and _settle_ledger -> settle.mark / mark_waits then pop and set `settling`, `waiting`, `blocked_by` and `pickable` on the STORED entries. The compare in _refresh_repos then sees the same marks on both sides, and where by_kind does not move either, the stored object stands and nothing is sent. On main the next pass (within 10 s) read the change; now the child goes on drawing the old mark until the reading is next replaced, up to the five-minute full read. Reproduced with a ProcessReader through the real _refresh_repos: TD-002, blocked by TD-001 and settling; its window ends, a board pass runs, the stored entry has no `settling`, the reading is the same object, _queue_due is False, and after a further pass the child's row says \"settling\" where queue.reading in process says \"waiting\". The marking also runs in a thread while the loop pickles, so a send that falls between the pop and the set could keep a half-marked entry just as long (read from the code, not reproduced). Fix: copy the entries before they are marked, for the carried ledger and for the failed read's {**old_led, \"error\": ...} in _read_ledger, so the compare sees the move and the reading is replaced. Add a test: a window that ends on a board-only pass, for an entry also blocked by another, reaches the reader's reading. (2) minor: _queue_stop cancels only _queue_task, the newest pass. Reproduced with a ProcessReader, one pass under way and one queued: the queued one is cancelled, the one under way has its reader closed beneath it, and an ordinary stop logs \"reading the queue failed\" with ReaderFailed. The docstring and the history line say the pass under way is cancelled. Cancel both; no test covers _queue_stop. (3) minor: Done when asks that in each reader failure the last reading stands and the tick's step counts it. The tests hold that at the home for the other-build case only; the rest are tested on the reader alone. They share one except branch, so the behaviour follows from the code. The rest matches the design: what is sent, the counts under a mark, shared passes, kept parts, the account. Tests run here: test_queue_reader, test_queue_move, test_op_counts and test_press_ops* pass. My wider runs timed out on a loaded host (load 40 to 70) and gave no result; the recorded precheck on this head is green.",
+   "by": "ao-shiftlead-protected-read-td-4314",
+   "to": "build",
+   "head": "2350fd277b8c75bb176e5c40e932ee2c3c0f5f9c",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4314",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T22:37:28Z",
+    "ended": "2026-12-27T22:56:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1401443,
+      "cache_write": 158201,
+      "input": 24,
+      "output": 14910,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8442
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85"
+   },
+   "at": "2026-12-27T22:56:19Z"
   }
  ],
  "intent": null,
