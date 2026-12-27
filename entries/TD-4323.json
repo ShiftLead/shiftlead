@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": null,
+ "holder": "ao-shiftlead-first-read-td-4323",
  "branch": "td-4323-design",
  "pr": 7147,
  "entered_at": "2026-12-27T05:08:25Z",
@@ -11,7 +11,7 @@
   "design:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -61,7 +61,8 @@
  "closed_at": null,
  "sent_back": 0,
  "spent_before": {
-  "ao-shiftlead-design-td-4323": {}
+  "ao-shiftlead-design-td-4323": {},
+  "ao-shiftlead-first-read-td-4323": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "last_step": null,
