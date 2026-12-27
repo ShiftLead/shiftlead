@@ -75,7 +75,9 @@
         }
         const exact = (q) => q === want || q === asked || (!want.includes("#") && q.replace(/^.*#/, "") === want);
         if (qids.some(exact)) return { id: qids.find((q) => q === want) || want };
-        const near = [...new Set(qids.filter((q) => this.sameWord(want, q)))];
+        // by number under another prefix only within one repo, the one the address names or its prefix says: a
+        // typed `TD` id reaches no further than it did (§4.4)
+        const near = want.includes("#") ? [...new Set(qids.filter((q) => this.sameWord(want, q)))] : [];
         return { id: near.length === 1 ? near[0] : want.includes("#") ? want : asked };
       },
       // the word as a pattern of itself, an id's number at any padding
@@ -10478,7 +10480,8 @@
         if (got.repos) {  // a bare id two repos share opens nothing, and says so (§4.5 screen 12 *Addresses*)
           const n = document.createElement("div"); n.className = "qnote qfindmiss"; n.id = "qhashmiss";
           const typed = raw.toUpperCase(), pre = typed.split("-")[0];
-          n.textContent = `${typed} is not opened: ${got.repos.join(" and ")} both use ${pre}. `
+          const named = `${got.repos.slice(0, -1).join(", ")} and ${got.repos.at(-1)}`;
+          n.textContent = `${typed} is not opened: ${named} ${got.repos.length > 2 ? "all" : "both"} use ${pre}. `
             + `Name the repo too, as in /queue#${got.repos[0]}%23${typed}.`;
           hashMiss(n); reveal(n, true);
           return;

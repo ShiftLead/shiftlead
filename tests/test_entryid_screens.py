@@ -16,7 +16,7 @@ import pytest
 from sessionorc import entryid
 from shiftlead import cardtext
 from shiftlead.ui import common, findrule, render
-from shiftlead.ui.queue import apply_picks, queue_view
+from shiftlead.ui.queue import apply_picks, holds_of, queue_view
 from shiftlead.ui.repo import debt_cards
 
 pytestmark = pytest.mark.unit
@@ -162,6 +162,28 @@ def test_the_finds_note_offers_only_repos_that_list_the_prefix():
     assert miss("alpha#LB-9") == []
 
 
+def test_the_find_offers_the_archive_beside_another_repos_entry_of_a_bare_td_number():
+    """`TD-4` still narrows to `SL-004`, and says `TD-004` is on no open card unless that entry's repo is picked."""
+
+    def miss(find: str, team: list[str]) -> list[str] | None:
+        view = _view() | {"repos": list(ENTRIES)}
+        view["up_next"] = [c for c in view["up_next"] if c["top"]["repo"] == "alpha"]
+        got = apply_picks(view, {"filter": "", "team": team, "find": find}, {})
+        assert [c["off"] for c in got["up_next"]] == [False]
+        return got["find_miss"] and [r["name"] for r in got["find_miss"]["repos"]]
+
+    assert miss("TD-4", []) == list(ENTRIES)
+    assert miss("TD-4", ["alpha"]) is None
+    assert miss("alpha#TD-4", []) is None
+    assert miss("sl-4", []) is None
+
+
+def test_a_board_lines_holds_are_written_as_its_repos_page_writes_them():
+    covers = ["ledger#LB-004", "alpha#SL-004", "shiftlead#TD-004"]
+    got = holds_of({"repo_name": "shiftlead"}, covers, "", None, None)
+    assert [h["show"] for h in got] == ["LB-004", "alpha#SL-004", "TD-004"]
+
+
 def test_an_inbox_rows_refs_are_found_the_same_way():
     assert findrule.in_refs("td-4", ["ledger#lb-004"])
     assert not findrule.in_refs("lb-4", ["shiftlead#td-004"])
@@ -264,12 +286,18 @@ console.log(JSON.stringify({ queue, repo: repoPage, open }));
 """
 
 
-def test_each_page_lands_an_address_and_a_menu_press_on_the_right_entry(tmp_path):
+def _probe(tmp_path: Path, script: str, case: dict) -> dict:
     node = shutil.which("node")
     if not node:
         pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
-    probe = tmp_path / "page.js"
-    probe.write_text(PAGE)
+    probe = tmp_path / "probe.js"
+    probe.write_text(script)
+    out = subprocess.run([node, str(probe), str(JS), json.dumps(case)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+def test_each_page_lands_an_address_and_a_menu_press_on_the_right_entry(tmp_path):
     case = {
         "prefixes": entryid.prefix_map(),
         "qids": [f"{r}#{t}" for r, t in ENTRIES.items()],
@@ -277,15 +305,27 @@ def test_each_page_lands_an_address_and_a_menu_press_on_the_right_entry(tmp_path
         "repo": [["alpha", ["SL-004"], "TD-4"], ["ledger", ["LB-004"], "LB-004"], ["ledger", ["LB-004"], "SL-4"]],
         "menus": list(ENTRIES.items()),
     }
-    out = subprocess.run([node, str(probe), str(JS), json.dumps(case)], capture_output=True, text=True, timeout=30)
-    assert out.returncode == 0, out.stderr
-    got = json.loads(out.stdout.strip().splitlines()[-1])
+    got = _probe(tmp_path, PAGE, case)
     assert [q["opened"] for q in got["queue"]] == ["ledger#LB-004", "alpha#SL-004", None]
     assert got["queue"][2]["said"] == (
         "SL-4 is not opened: alpha and beta both use SL. Name the repo too, as in /queue#alpha%23SL-4."
     )
     assert got["repo"] == ["SL-004", "LB-004", None]
     assert got["open"] == [f"/repo/{r}#{t}" for r, t in ENTRIES.items()]
+
+
+def test_a_bare_td_address_opens_no_other_repos_entry_of_that_number(tmp_path):
+    """One other repo's number 4 is on the page: `/queue#TD-4` reads for `TD-004` and rings neither it nor another."""
+    for qid in ("alpha#SL-004", "ledger#LB-004"):
+        case = {"prefixes": entryid.prefix_map(), "qids": [qid], "queue": ["TD-4", "TD-004"], "repo": [], "menus": []}
+        assert [q["opened"] for q in _probe(tmp_path, PAGE, case)["queue"]] == ["find:TD-4", "find:TD-004"], qid
+
+
+def test_three_repos_on_one_short_name_are_listed(tmp_path):
+    prefixes = entryid.prefix_map() | {"gamma": ["SL", "TD"]}
+    case = {"prefixes": prefixes, "qids": [], "queue": ["SL-4"], "repo": [], "menus": []}
+    said = _probe(tmp_path, PAGE, case)["queue"][0]["said"]
+    assert said.startswith("SL-4 is not opened: alpha, beta and gamma all use SL. ")
 
 
 PROBE = """
@@ -316,21 +356,12 @@ FINDS = [["lb-4", "ledger#lb-004 lb-004"], ["TD-4", "ledger#lb-004 lb-004"], ["l
 
 
 def test_the_pages_address_and_find(tmp_path):
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
-    probe = tmp_path / "probe.js"
-    probe.write_text(PROBE)
-    case = json.dumps(
-        {
-            "prefixes": entryid.prefix_map() | {},
-            "qids": [f"{r}#{t}" for r, t in ENTRIES.items()],
-            "address": list(ADDRESS),
-            "finds": FINDS,
-        }
-    )
-    out = subprocess.run([node, str(probe), str(JS), case], capture_output=True, text=True, timeout=30)
-    assert out.returncode == 0, out.stderr
-    got = json.loads(out.stdout.strip().splitlines()[-1])
+    case = {
+        "prefixes": entryid.prefix_map(),
+        "qids": [f"{r}#{t}" for r, t in ENTRIES.items()],
+        "address": list(ADDRESS),
+        "finds": FINDS,
+    }
+    got = _probe(tmp_path, PROBE, case)
     assert dict(zip(ADDRESS, got["address"], strict=True)) == ADDRESS
     assert got["finds"] == [findrule.in_tokens(findrule.find_word(w), t) for w, t in FINDS] == [True, True, False]

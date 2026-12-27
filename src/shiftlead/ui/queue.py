@@ -561,10 +561,11 @@ def holds_of(
     entries: Mapping[str, Mapping[str, Any]] | None,
     index: Mapping[str, tuple[str, ...]] | None,
 ) -> list[dict[str, Any]]:
-    """A board line's *holds* line (§4.5 screen 12 *Three verbs*, TD-1380): `covers` less its home entry
-    (`home_row`, '' where it has none), open entries alone where `entries` holds any, in order — each `{id, show,
-    href, repo_href, drawn}`: `show` bare where it is the line's own repo's, `repo_href` the Repo page on the id,
-    `drawn` where an open card holds its row, and `href` the row's anchor where it is drawn, else `repo_href`."""
+    """A board line's *holds* line (§4.5 screen 12 *Three verbs*, TD-1380): `covers` less its home entry (`home_row`,
+    '' where it has none), open entries alone where `entries` holds any, in order — each `{id, show, href,
+    repo_href, drawn}`: `show` written as the line's repo's page writes it (`entryid.show`), `repo_href` the Repo
+    page on the id, `drawn` where an open card holds its row, and `href` the row's anchor where it is drawn, else
+    `repo_href`."""
     name = str(e.get("repo_name") or "")
     out = []
     for q in covers:
@@ -576,7 +577,7 @@ def holds_of(
         out.append(
             {
                 "id": q,
-                "show": tid if repo == name else q,
+                "show": entryid.show(q, own=name),
                 "href": f"#{quote(q, safe='#')}" if drawn else repo_href,
                 "repo_href": repo_href,
                 "drawn": drawn,
@@ -2632,8 +2633,12 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
         held = {x for c in cards for r in [c.get("top") or {}, *(c.get("rows") or ())] if not r.get("archived")
                 for q in _refs(r.get("qid")) for x in (q, q.rpartition("#")[2])}  # fmt: skip
         repo, _, tid = ref.rpartition("#")
-        if ref not in held and not any(entryid.same_word(ref, h) for h in held):
-            listing = entryid.prefix_of(tid)  # a repo that does not list the prefix has no such entry to link
+        listing = entryid.prefix_of(tid)
+        # a bare `TD` id reaches no further than it did (§4.4): another repo's `SL-4` is its entry only where that repo
+        # is picked, so the archive is offered beside it
+        near = (h for h in held if repo or listing != entryid.PREFIX or h.rpartition("#")[0] in repos)
+        if ref not in held and not any(entryid.same_word(ref, h) for h in near):
+            # a repo that does not list the prefix has no such entry to link
             where = [r for r in ([repo] if repo else view.get("repos") or ()) if listing in entryid.prefixes_of(r)]
             view["find_miss"] = {"id": tid, "repos": [{"name": r, "url": f"/repo/{quote(r)}#{tid}"} for r in where]}
     view["picks"] = dict(picks)
