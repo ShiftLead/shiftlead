@@ -6937,6 +6937,8 @@ class TickMixin:
             return
         if (task := self._queue_next) is None:
             task = self._queue_task = self._queue_next = asyncio.create_task(self._queue_turn(self._queue_task, now))
+            self._queue_tasks.add(task)
+            task.add_done_callback(self._queue_tasks.discard)
         if (failed := await asyncio.shield(task)) is not None:
             steps.step_caught(failed)  # the tick's step counts it, whichever caller made the pass
 
@@ -6951,10 +6953,11 @@ class TickMixin:
         return await stall.timed("queue", self._queue_once(now))
 
     async def _queue_stop(self) -> None:
-        """The agent's stop: the pass under way is cancelled and the reader ended."""
-        if self._queue_task is not None and not self._queue_task.done():
-            self._queue_task.cancel()
-            await asyncio.wait([self._queue_task])
+        """The agent's stop: the pass under way and the one waiting on it are cancelled, then the reader ended."""
+        if tasks := list(self._queue_tasks):
+            for task in tasks:
+                task.cancel()
+            await asyncio.wait(tasks)
         await self._queue_reader.close()
 
     async def _queue_once(self, now: datetime) -> Exception | None:
@@ -7546,9 +7549,13 @@ class TickMixin:
         TD-710): a fresh reading is recorded and marked, a carried one marked again, so a window ends when its
         time does; an unserved repo has none (§5 *The seams*, TD-1011), but its waits are marked all the same,
         since a wait needs no clock: a gated build would otherwise read pickable in every count but `ao repo`'s
-        (TD-1403)."""
+        (TD-1403). `led` is the caller's own, its entries perhaps the stored reading's (a carried ledger, a failed
+        read's): they are copied before they are marked, since a stored reading is never changed — the pass's compare
+        must see a mark that moved, and the Queue's reader is sent a reading again only when it is another object
+        (TD-4314)."""
         if not isinstance(led.get("entries"), list):
             return
+        led["entries"] = [dict(e) if isinstance(e, dict) else e for e in led["entries"]]
         if not seams_mod.unserved({"seams": seams}):
             TickMixin._settle(root, remote, led["entries"], now, fresh=fresh)
         else:

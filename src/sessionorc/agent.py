@@ -1310,6 +1310,7 @@ class HostAgent(
         self._queue_reader = queuereader.READER(self.build)
         self._queue_task: asyncio.Task[Exception | None] | None = None
         self._queue_next: asyncio.Task[Exception | None] | None = None
+        self._queue_tasks: set[asyncio.Task[Exception | None]] = set()  # each pass not yet ended, for the stop
         self._queue_sent: dict[str, Any] | None = None
         self._queue_held = False
         # moved at each pass whose reading differs from the last, its `at` aside (§4.4 *An event the kept rows already

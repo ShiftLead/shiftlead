@@ -6,8 +6,11 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import os
+import signal
 import subprocess
 import sys
+import time
 from collections.abc import Mapping
 from datetime import timedelta
 from typing import Any
@@ -19,7 +22,8 @@ from test_queue import NOW, _entry, _rec, _repo, archives
 from test_queue_disk_wait import HOST, OPEN
 
 from sessionorc import agent_steps as steps
-from sessionorc import build, entryid, queue, queuereader, stall
+from sessionorc import build, entryid, hosts, ledger, queue, queuereader, stall
+from sessionorc.agent_tick import TickMixin
 from sessionorc.client import LocalClient
 from sessionorc.models import MailEntry
 
@@ -435,18 +439,124 @@ async def test_a_failure_on_either_side_ends_the_reader(tmp_path, child, monkeyp
     await _sent_everything_after(child, repos)
 
 
-async def test_a_failed_pass_leaves_the_last_reading_and_counts_a_failed_step(home, monkeypatch):
-    await home._queue_pass(NOW)
-    kept = home._queue
-    home._queue_reader = queuereader.ProcessReader({"commit": "another"})
+FAILURES = ("raises", "silent", "ended", "another build", "taking in what it is sent", "the home takes in")
+
+
+@pytest.mark.parametrize("how", FAILURES)
+async def test_a_failed_pass_leaves_the_last_reading_and_counts_a_failed_step(home, monkeypatch, how):
+    """Each of the reader's failures, through the home's own pass; a cancel, the agent's stop, is below."""
+    reader = home._queue_reader = queuereader.ProcessReader(build.info())
     caught: list[BaseException] = []
-    monkeypatch.setattr(steps, "step_caught", caught.append)
     try:
         await home._queue_pass(NOW)
+        kept = home._queue
+        _moved_repo(home, home.roots[0], "renamed")  # something is sent
+        with monkeypatch.context() as broken:
+            broken.setattr(steps, "step_caught", caught.append)
+            _break(reader, broken, how)
+            await home._queue_pass(NOW)
+        assert home._queue is kept and len(caught) == 1
+        assert home._queue_due(NOW)
+        await home._queue_pass(NOW)  # tried again, and it lands
+        assert "renamed" in str(home._queue)
     finally:
-        await home._queue_reader.close()
-    assert home._queue is kept and len(caught) == 1 and isinstance(caught[0], queuereader.ReaderFailed)
-    assert home._queue_due(NOW)
+        await reader.close()
+
+
+def _break(reader: queuereader.ProcessReader, broken: pytest.MonkeyPatch, how: str) -> None:
+    """The next pass of `reader` fails as `how` says."""
+    exchange, moved, send = reader._exchange, reader.moved, reader._send
+    if how == "raises":
+
+        async def raising(repos, archived, job):
+            return await exchange(repos, archived, {**job, "records": [None]})
+
+        broken.setattr(reader, "_exchange", raising)
+    elif how == "another build":
+        reader.end()  # the next is begun, and says another build than the home's
+        broken.setattr(reader, "build", {"commit": "another"})
+    elif how == "taking in what it is sent":
+        broken.setattr(reader, "moved", lambda *a: [*moved(*a), ("bogus", "x", None)])
+    elif how == "the home takes in":
+
+        async def receive():
+            raise ValueError("no such pickle")
+
+        broken.setattr(reader, "_receive", receive)
+    else:  # silent past its bound, or ended with the pass under way
+        os.kill(reader.proc.pid, signal.SIGSTOP)  # the child held: it answers nothing
+        if how == "silent":
+            broken.setattr(reader, "within", 0.5)
+        else:
+
+            async def killed_then_sent(data):
+                reader.proc.kill()
+                await send(data)
+
+            broken.setattr(reader, "_send", killed_then_sent)
+
+
+async def test_a_stop_cancels_the_pass_under_way_and_the_one_waiting_on_it(home, caplog):
+    spy = home._queue_reader
+    await home._queue_pass(NOW)
+    spy.gate, spy.entered = asyncio.Event(), asyncio.Event()
+    first = asyncio.create_task(home._queue_pass(NOW))
+    await spy.entered.wait()
+    second = asyncio.create_task(home._queue_pass(NOW))
+    await asyncio.sleep(0)
+    passes, kept = list(home._queue_tasks), home._queue
+    assert len(passes) == 2
+    await asyncio.wait_for(home._queue_stop(), 5)
+    assert all(t.cancelled() for t in passes) and len(spy.jobs) == 2
+    assert home._queue is kept and "reading the queue failed" not in caplog.text
+    await asyncio.gather(first, second, return_exceptions=True)
+
+
+async def test_a_window_ended_on_a_board_pass_reaches_the_reader(home, monkeypatch):
+    """A board-only pass marks its carried entries again: copies, so the compare sees the mark move and the reader is
+    sent the reading (the review of #7156)."""
+    a = home.roots[0]
+    reader = home._queue_reader = queuereader.ProcessReader(build.info())
+    monkeypatch.setattr(type(hosts.local_host()), "repos", lambda _: list(home.roots))
+    mtimes = lambda roots, _: ({r: home._ledger_mtime.get(r) for r in roots}, {})  # noqa: E731
+    monkeypatch.setattr(home, "_ledger_mtimes", mtimes)
+
+    async def board_pass() -> None:
+        home._repos_read_at, home._boards_read_at, home._repos_fresh = time.monotonic(), 0.0, False
+        await home._refresh_repos()
+
+    def row() -> str:
+        rows = [x for c in home._queue["cards"] for x in [c["top"], *c["rows"]]]
+        return next(x["state"] for x in rows if x["id"] == "TD-002")
+
+    try:
+        home._repos[a] = {**home._repos[a], "seams": {"serve": {"ok": True}}}
+        await board_pass()  # the boards are read once, so the next board pass has nothing but the mark to move
+        led = copy.deepcopy(home._repos[a]["ledger"])
+        past = (NOW - timedelta(minutes=1)).isoformat()
+        next(e for e in led["entries"] if e["id"] == "TD-002")["settling"] = {"until": past}
+        stored = home._repos[a] = {**home._repos[a], "ledger": led}
+        was = copy.deepcopy(stored)
+        await home._queue_pass(NOW)
+        assert row() == "settling"
+        await board_pass()
+        await home._queue_pass(NOW)
+        assert row() == "waiting"
+        assert stored == was, "a stored reading is never changed"
+    finally:
+        await reader.close()
+
+
+def test_a_failed_ledger_read_marks_copies_of_the_stored_entries(tmp_path, monkeypatch):
+    repos = _two_repos(tmp_path)
+    root, old = next(iter(repos.items()))
+    old["ledger"]["entries"][0]["settling"] = {"until": NOW.isoformat()}
+    old["seams"] = {"serve": {"ok": True}}
+    was = copy.deepcopy(old)
+    monkeypatch.setattr(ledger, "read", lambda *a, **kw: ({"error": "no"}, None))
+    got, _arch, _fetched = TickMixin._read_repo(root, old, False, NOW, {})
+    assert old == was
+    assert "settling" not in got["ledger"]["entries"][0] and got["ledger"]["error"] == "no"
 
 
 def test_the_child_ends_when_its_stdin_closes():
