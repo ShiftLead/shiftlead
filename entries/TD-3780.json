@@ -2,17 +2,18 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T05:29:43Z",
+ "entered_at": "2026-12-27T05:34:01Z",
  "counts": {
   "design:work-pushed": 10,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ed42742d37c888a8947240aaea573c11744e4ea4",
+   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1027,6 +1028,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:29:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 33e5a2b26. Two minor findings, for the builds. 1. minor: \u00a74.9b 'ShiftLead's own texts' says the lead lines and the two openings are all the fixed texts ShiftLead or its page types into a session of the person's. Add entry's Open a session (and the intake session press) fills the composer with 'Add entry values \u2014 repo: \u2026, Type: \u2026, Priority: \u2026, ledger: \u2026' (ui/app.py entry_values; \u00a74.5a row Add entry form: Open a session), which the person sends. It opens with none of those, so the extract takes that line as the person's words. TD-4175 should strip it, keeping the words after it, and the sentence should say so. 2. minor: \u00a74.5a Interview dialog and \u00a74.9b The choice give the login pick and 'The model on <login>' for a switched home only. A new home is still first-shape until the switch-over move (\u00a74.9e), with no logins; neither the design nor TD-4176 says what the dialog draws and names there.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "second-read",
+   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:30:38Z",
+    "ended": "2026-12-27T05:34:01Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2313698,
+      "cache_write": 156160,
+      "input": 38,
+      "output": 17843,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0345
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 288,
+      "output": 166533,
+      "cache_read": 16550145,
+      "cache_write": 1211644,
+      "turns": 144,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.1675
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T05:34:01Z"
   }
  ],
  "intent": null,
