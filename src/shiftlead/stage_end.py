@@ -1016,9 +1016,19 @@ def _reading(spent: Callable[[], Any] | None, tid: str) -> Any:
 
 
 def _person_of(root: Path) -> str:
-    people = ledgerboard.board_people(board._board(root, workorders.board_rel(root)))
+    """Who a stage of the repo at `root` asks: the first name of its `People:` line as the checkout has it, the
+    ledger's in a moved repo (§4.4b *Whose question it is*) and the board's in any other."""
+    try:
+        readme = ledger.checkout_readme(root)
+    except (OSError, UnicodeDecodeError):
+        log.warning("the ledger of %s could not be read", root, exc_info=True)
+        raise Refused("the repo's ledger could not be read, so who to ask is not known") from None
+    if readme is not None and ledger.is_moved(readme):
+        where, people = "ledger", ledgerboard.ledger_people(readme)
+    else:
+        where, people = "board", ledgerboard.board_people(board._board(root, workorders.board_rel(root)))
     if not people:
-        raise Refused("the repo's board names no person to ask")
+        raise Refused(f"the repo's {where} names no person to ask")
     return people[0]
 
 
