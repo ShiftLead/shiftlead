@@ -91,7 +91,7 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   one entry opens as a page, §4.5 screen 6 *The rail* and *The message page*, TD-129; a message to
   the person has one shape, its first paragraph the whole of what they need, §4.10 *How a message
   to a person is written*, TD-127, and a `--subject`, a headline apart from that paragraph, §4.10
-  *A subject on every entry*, TD-561; what waits on the person — an `ask` or `steer`, a question passed up, a
+  *A subject on every entry*, TD-561; what waits on the person — an `ask` or `steer`, a question passed up, an
   entry's Ask, Step, Answers and title — leads with one plain sentence of at most
   25 words with no code, each answer naming who acts after its ` — `, the context in plain words, and its
   writer refuses what breaks the rules a check can read, §4.10 *Text a person reads is checked at its writer*,
