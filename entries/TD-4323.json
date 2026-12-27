@@ -2,22 +2,29 @@
  "id": "TD-4323",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4323",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4323-design",
  "pr": 7147,
- "entered_at": "2026-12-27T05:08:25Z",
+ "entered_at": "2026-12-27T05:11:56Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "fbb95f4681ea3c7140cfdf2294e4fa0647c80b06",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:08:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at fbb95f4681ea. 4 findings to fix, 3 minor. 1. build-changing. \u00a74.9c, An end that hands nothing over: a live check's `other` marks `check_waits`, and \"where ... their answer sends it to a review that ships it, the merge closes the record\". As written it will not: stage_end.end sets `check_waits` to None on every outcome but check-waits (stage_end.py:966), a review's ship and changes-wanted included; A merge the person takes over says the same (\"any other outcome ... clears it\"). The merge then reads merged-entry-open and asks whether to archive a waiting entry. Only build_waits is said to survive a verdict. Say that a review's verdict leaves check_waits too (and that sentence with it), and name it in TD-4337's Fix; its test already expects it. 2. build-changing. An `other` or `not-needed` end marks `build_waits` with \"the Log line and the count of three not asked\". But a review stage on any marked pull request is told it \"builds nothing\", that \"the `build waits:` line in the entry's Log says for what\", to judge that, and how many such lines there are (TD-4336: whenever build_waits is the record's pr). On the TD-3845 road there is no such line. Say what that reviewer is told, or tell these words only where the accepted build-waits wrote the mark. 3. build-changing. Nobody independent judges the wait on some roads. On the built-in `build` flow there is no review stage: the reader is a subagent the builder starts, and the design gives it none of the words about judging a wait. On a flow whose build leads to an `only-when: protected-files` review (or an approval step that passes records), a records-only pull request is passed unread, and \"Where that road goes to merge with no review stage\" does not cover it, so not even the cadence's review is run (the existing note says to run it \"before work-pushed\"). The synopsis says \"The team's own reviewer reads the reason, not the session that gave it\" and rules out \"A session putting its own work off with nobody else looking\"; both are false there. Either make the wait read on every road, or say which roads do not and correct the synopsis. 4. build-changing. \u00a74.9c \"In the same time live checks ended `check-waits` 24 times\" is false. origin/shiftlead/state holds 65 check-waits rows (34 entries): 24 in entries/ and 41 in closed/. The 26 `other` ends it is compared with count both folders (I get 26, and 17 for designs). 5. minor. Synopsis, What you will see: \"seven of the 26 times a build stopped to ask you\". 26 is the `other` ends only; builds also went to the person by not-needed (13 rows) and other roads. 6. minor. \"adds to its Log a line that starts `build waits: `, written with `ledger.py note`\": note writes `- <day>: ` before the words, so no line starts that way. Say the note's words start with it. 7. minor. At three, Carry on \"starts nothing over\", yet it is \"a move at its limit\", where Limits (and stage_make._move) restarts the cap's count. Say whether this one does.",
+   "by": "ao-shiftlead-first-read-td-4323",
+   "to": "design",
+   "head": "fbb95f4681ea3c7140cfdf2294e4fa0647c80b06",
+   "findings": {
+    "all": 7,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4323",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:08:42Z",
+    "ended": "2026-12-27T05:11:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 774056,
+      "cache_write": 112749,
+      "input": 18,
+      "output": 10725,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6357
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T05:11:56Z"
   }
  ],
  "intent": null,
