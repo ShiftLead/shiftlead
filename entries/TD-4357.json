@@ -2,17 +2,18 @@
  "id": "TD-4357",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4357",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4357",
  "pr": 7184,
- "entered_at": "2026-12-27T22:22:51Z",
+ "entered_at": "2026-12-27T22:29:46Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "e167b95e9d54179f6789940e1ad7e157b2ca980d",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e167b95e9d54179f6789940e1ad7e157b2ca980d",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T22:22:51Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e167b95e9. The design answers its Done when, its three Worth keeping answers can be counted from the ledger, its archive and the stage records, and it stores nothing twice; the model-work passage answers the four questions; the primer needs no change. No build-changing finding. I checked the first read's six and they hold: (1) the pinned ledger.py refuses an edit on an archived entry until it is reopened, so a build sent back cannot change an end, and neither the design nor TD-4406 says to reopen. Three more, all minor, for the builds to carry: 7. minor (\u00a74.9c 'The limit is on size' against 'What the home checks at the end', TD-4407): a finding that needs most of a run 'is an entry of its own, by the auditor's judgement', but the home refuses two entries of one kind with a file in common that fit the limit, and a large finding beside small ones in its file is exactly that. The auditor is told one thing and refused for it; say that such a finding joins the list and the build leaves it, or except it from the refusal. 8. minor (\u00a74.9c 'A later run adds to an open entry', TD-4408): two runs may add to the same open entry at once. Each end's limit check passes, and the test made again before the merge is 'can it still be added to', which does not count the limit; TD-4408's Done when has no case for it. 9. minor (synopsis, What it assumes): it leaves out that an auditor can tell a fix that changes behaviour from one that does not. The design says no program can, and a wrong call puts up to 15 behaviour changes in one list. Also checked: ledger.py edit writes a Group section today (tried in a throwaway clone), and the code names the builds cite exist (stage_audit_filing.FINDING and section, flow3.REPO_KEYS, stage_end._open_entries, stage_audit_pass.land_filing).",
+   "by": "ao-shiftlead-second-read-td-4357",
+   "to": "fact-check",
+   "head": "e167b95e9d54179f6789940e1ad7e157b2ca980d",
+   "findings": {
+    "all": 9,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4357",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T22:25:27Z",
+    "ended": "2026-12-27T22:29:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 678441,
+      "cache_write": 86511,
+      "input": 18,
+      "output": 9424,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.897
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T22:29:46Z"
   }
  ],
  "intent": null,
