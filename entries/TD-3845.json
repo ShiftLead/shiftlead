@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": "ao-shiftlead-review-td-3845",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-27T01:30:02Z",
@@ -14,7 +14,7 @@
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Review and merge the date \u2014 a session reviews",
+ "answer": null,
  "verdicts": {},
  "history": [
   {
@@ -62,9 +62,70 @@
    "to": "review",
    "head": null,
    "at": "2026-12-27T01:30:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "other",
+   "reason": "My review wants changes (2 findings, 1 blocking), but `changes-wanted` is refused: \"this entry has no open pull request to give a verdict on\", though #7122 is open. Build ended with `other`, so the stage record seems never to have taken #7122. Build cannot hand it over either: `work-pushed` needs the pull request to archive the entry, and this one rightly leaves it open; `check-waits` is for a live check, and this entry's Kind is build. So no outcome in the flow carries #7122 to its merge. It needs its conflict cured and then a merge outside the flow. The review: The date is right, but #7122 at 9ff994c1e cannot merge: it conflicts with main (GitHub reads CONFLICTING). 1. build-changing: docs/ledger/TD-3845.md. Asking and answering the question about this PR wrote a **Log:** of three lines on main (gate added: decision (paul); asked by the stage record; gate lifted), and this branch adds its own **Log:** at the same place. Cure: take main's copy of the entry, then run the helpers again on it (ledger.py set for `until 2027-01-25` in place of TD-3844, ledger.py note for the start of the window), so main's three Log lines and its Ask, Answers, Lifts and Context stay. Then precheck the new head and push. Nothing else needs to change. 2. minor: the note calls 2027-01-25 \"the first UTC day on which the 30 are complete\". They complete at 07:40 UTC on 2027-01-24, as the entry's Context on main says; the 25th is the first UTC day that begins with them complete. The gate's date is right; only the wording is off, and the note is being written again anyway. Checked and right: all five builds (#6856, #6864, #6861, #6875, #6907) are in 0e768aaf9, and #6907, the last, merged 06:58 UTC; the agent's log has that promote done at 2026-12-25 07:40:53 UTC; full_log began 00:57:55 UTC and watches /tmp as its own pool from 07:38:39; its only two spells began 03:30 and 05:41 UTC, both before the window; an `until` gate is the right form (cadence 2.14).",
+   "by": "ao-shiftlead-review-td-3845",
+   "to": "person",
+   "head": null,
+   "run": {
+    "session": "ao-shiftlead-review-td-3845",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:31:08Z",
+    "ended": "2026-12-27T01:33:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 778888,
+      "cache_write": 85895,
+      "input": 20,
+      "output": 5821,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9594
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T01:33:28Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "TD-3845 cannot be checked before late January, and its date cannot merge through the flow; should it simply wait 30 days?",
+  "context": "My review wants changes (2 findings, 1 blocking), but `changes-wanted` is refused: \"this entry has no open pull request to give a verdict on\", though #7122 is open. Build ended with `other`, so the stage record seems never to have taken #7122. Build cannot hand it over either: `work-pushed` needs the pull request to archive the entry, and this one rightly leaves it open; `check-waits` is for a live check, and this entry's Kind is build. So no outcome in the flow carries #7122 to its merge. It needs its conflict cured and then a merge outside the flow. The review: The date is right, but #7122 at 9ff994c1e cannot merge: it conflicts with main (GitHub reads CONFLICTING). 1. build-changing: docs/ledger/TD-3845.md. Asking and answering the question about this PR wrote a **Log:** of three lines on main (gate added: decision (paul); asked by the stage record; gate lifted), and this branch adds its own **Log:** at the same place. Cure: take main's copy of the entry, then run the helpers again on it (ledger.py set for `until 2027-01-25` in place of TD-3844, ledger.py note for the start of the window), so main's three Log lines and its Ask, Answers, Lifts and Context stay. Then precheck the new head and push. Nothing else needs to change. 2. minor: the note calls 2027-01-25 \"the first UTC day on which the 30 are complete\". They complete at 07:40 UTC on 2027-01-24, as the entry's Context on main says; the 25th is the first UTC day that begins with them complete. The gate's date is right; only the wording is off, and the note is being written again anyway. Checked and right: all five builds (#6856, #6864, #6861, #6875, #6907) are in 0e768aaf9, and #6907, the last, merged 06:58 UTC; the agent's log has that promote done at 2026-12-25 07:40:53 UTC; full_log began 00:57:55 UTC and watches /tmp as its own pool from 07:38:39; its only two spells began 03:30 and 05:41 UTC, both before the window; an `until` gate is the right form (cadence 2.14).",
+  "answers": {
+   "Not yet \u2014 nobody works on it and you are asked again in 30 days, just after the check becomes possible. #7122 stays open until you or a session you drive closes it.": {
+    "wait": true
+   },
+   "I'll have #7122 merged first \u2014 you have a session you drive cure its conflict and merge it, then give this answer; the entry goes to build, where the merged date holds it until 2027-01-25.": "build",
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A check that, for 30 days after temporary files moved off the shared space, nobody had to clear it by hand and it never ran out. The 30 days complete on 2027-01-24.",
+   "rounds": [],
+   "open": "You chose to review and merge the date. The date is right, but #7122 now conflicts with main, and the flow has no way to merge a change that leaves this kind of entry open. Sent back to build without a merge first, it would come straight back to you.",
+   "links": [],
+   "full": "My review wants changes (2 findings, 1 blocking), but `changes-wanted` is refused: \"this entry has no open pull request to give a verdict on\", though #7122 is open. Build ended with `other`, so the stage record seems never to have taken #7122. Build cannot hand it over either: `work-pushed` needs the pull request to archive the entry, and this one rightly leaves it open; `check-waits` is for a live check, and this entry's Kind is build. So no outcome in the flow carries #7122 to its merge. It needs its conflict cured and then a merge outside the flow. The review: The date is right, but #7122 at 9ff994c1e cannot merge: it conflicts with main (GitHub reads CONFLICTING). 1. build-changing: docs/ledger/TD-3845.md. Asking and answering the question about this PR wrote a **Log:** of three lines on main (gate added: decision (paul); asked by the stage record; gate lifted), and this branch adds its own **Log:** at the same place. Cure: take main's copy of the entry, then run the helpers again on it (ledger.py set for `until 2027-01-25` in place of TD-3844, ledger.py note for the start of the window), so main's three Log lines and its Ask, Answers, Lifts and Context stay. Then precheck the new head and push. Nothing else needs to change. 2. minor: the note calls 2027-01-25 \"the first UTC day on which the 30 are complete\". They complete at 07:40 UTC on 2027-01-24, as the entry's Context on main says; the 25th is the first UTC day that begins with them complete. The gate's date is right; only the wording is off, and the note is being written again anyway. Checked and right: all five builds (#6856, #6864, #6861, #6875, #6907) are in 0e768aaf9, and #6907, the last, merged 06:58 UTC; the agent's log has that promote done at 2026-12-25 07:40:53 UTC; full_log began 00:57:55 UTC and watches /tmp as its own pool from 07:38:39; its only two spells began 03:30 and 05:41 UTC, both before the window; an `until` gate is the right form (cadence 2.14).",
+   "recommend": "Not yet",
+   "because": "Waiting 30 days gives the same result as the date would, with nothing to repair or merge now.",
+   "by": "ao-shiftlead-review-td-3845"
+  },
+  "at": "2026-12-27T01:33:28Z",
+  "nonce": "b90e90b4a6db-13cec89ebd8c3d65",
+  "after_merge": false
+ },
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3845": {},
