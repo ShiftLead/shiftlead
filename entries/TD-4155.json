@@ -2,20 +2,20 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4155",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T03:28:36Z",
+ "entered_at": "2026-12-27T03:33:04Z",
  "counts": {
   "design:work-pushed": 9,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
+   "head": "4e777e94b267d2b079add264dd11863489d9247e",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1036,6 +1036,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:28:36Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready, read at 4e777e94b. No new finding; I checked the first read's two and both stand as minor, for the builds to carry. 1. minor: design \u00a74.9h *What passes the step on a build's route* and TD-4285 know an entry's file only by its id name, so an entry with no number yet (design \u00a74.4b, a file under the ledger's unnumbered directory) and the pull request that numbers it are not passed, against the table's 'only entries ... | no'. It errs toward waiting; TD-4285 should count those files or say that they wait. 2. minor: the example build question's try line runs the pages from a copy of the branch against the person's live home; AGENTS.md (*Building against live sessions*) names the scratch home, and sessions will copy the example. Checked against the repo at that head: every section the text points to exists (\u00a74.9b, \u00a74.9c, \u00a74.9d, \u00a74.4, \u00a74.4b); hands-on's stages match design-wise's file but for the two approval steps, the swapped and renamed build reviews and the missing no-design-needed; the file list is read from GitHub with its 3000-file cut (held.py); a job goes by the first started team by name (\u00a74.9d); a pull request of the sweep's stamp alone is a filing one (workorders.filing_paths) and the sweeper's brief has the road for a refused push; each function and file the four builds name exists, and the not-yet-built keys are covered by the blocks (TD-4286 on TD-4120, itself on TD-4117); 1,642/31 and 146/31 give 53 and 5 a day. Worth keeping: nothing is stored twice, the third answer is countable from the said rows \u00a74.9h gives a stage record. The synopsis has the five sections in 40 lines and says nothing the design does not; the history is filed by section; the primer and the glossary are updated; the precheck is green.",
+   "by": "ao-shiftlead-second-read-td-4155",
+   "to": "fact-check",
+   "head": "4e777e94b267d2b079add264dd11863489d9247e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:29:36Z",
+    "ended": "2026-12-27T03:33:04Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1246606,
+      "cache_write": 100705,
+      "input": 30,
+      "output": 7423,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1577
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 44,
+      "output": 15730,
+      "cache_read": 2527378,
+      "cache_write": 131465,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2385
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:33:04Z"
   }
  ],
  "intent": null,
