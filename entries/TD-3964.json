@@ -2,20 +2,20 @@
  "id": "TD-3964",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3964",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
- "entered_at": "2026-12-27T00:21:15Z",
+ "entered_at": "2026-12-27T00:27:26Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:ship": 3,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1,
   "second-read:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,9 +28,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "b9803ebd621033d63683e8078754ee6d587b9851",
+   "head": "bbe0df8ef169abac45e7da1233ca475ac75c8d4e",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "fact-check": {
    "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
@@ -876,6 +876,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:21:15Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready at bbe0df8ef. Checked against the repo: the names the design cites (stage_start.launch, cadence.typed and tree, sessionbin.write, look_home's PYTHONPATH, OPTIONAL_METHODS and the facts list), build-review's Review on Sonnet, the dates of the reviewer brief, the pin and TD-3377, the counts (28, 84, 60, 24), the costs (84 reviews at 0.58, 1.12 and 2.77; a seventh of 2,606), the odds (a normal approximation gives 28, 68, 84 and 94 of 100 for gaps of 10, 20, 25 and 30 points, beside the design's 28, 67, 81 and 92), and the thirty-minute limit (about 1 in 100 past reviews ran longer, on each model). Worth keeping's three answers hold; the synopsis keeps its shape at 40 lines. Seven minor findings, none blocking, for TD-4134 to TD-4137 to carry. Two are new. 1. Synopsis: it says the flow's models change only on this result, and leaves out that when a model family moves to a new version the stage runs the new one unmeasured (design, What the result decides), a choice Paul would weigh. 2. \u00a74.9b A finding is matched twice: the reader is called blind, but it is a subagent in the entry holder's worktree, where the records, named by model, and the set lie, and it must open the code to judge a clean case; nothing says where it reads the code or keeps it from the records, so the blindness rests on its not looking. Five are the first read's, each confirmed: 3. a recursive search over the fence reads today's running code without naming its directory, and is not marked outside. 4. A command or a written file naming api.anthropic.com is outside, the findings file among them, yet src/shiftlead/adapters/claude_code/__init__.py:92 and scripts/cache_capture.py hold that host, so a case touching them can be thrown out twice; TD-4135 should pick none. 5. The one-commit refusal leaves out pyproject.toml and .shiftlead.yml; a changed prompt is still caught by the brief's hash, which --compare refuses, so only the installed code's dependencies can differ unseen. 6. That the first commit will not serve once the set is mended does not follow, since that commit holds the set as it was; it pays for both runs again. 7. Synopsis, What it does: the instructions a real review gets today is not so for the repo's rules, which are the case's old ones.",
+   "by": "ao-shiftlead-second-read-td-3964",
+   "to": "fact-check",
+   "head": "bbe0df8ef169abac45e7da1233ca475ac75c8d4e",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:21:59Z",
+    "ended": "2026-12-27T00:27:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1370205,
+      "cache_write": 102084,
+      "input": 30,
+      "output": 21369,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7624
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 58,
+      "output": 36542,
+      "cache_read": 2558603,
+      "cache_write": 195790,
+      "turns": 29,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.1065
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T00:27:26Z"
   }
  ],
  "intent": null,
