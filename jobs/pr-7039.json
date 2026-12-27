@@ -5,18 +5,25 @@
  "object": "7039",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7039",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td4143-docs-audit-findings",
  "pr": 7039,
- "entered_at": "2026-12-27T05:14:35Z",
+ "entered_at": "2026-12-27T05:18:11Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "c37b7ddd585e99b4e8fd7dc889a0606b61cb64a6",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "c37b7ddd585e99b4e8fd7dc889a0606b61cb64a6",
    "at": "2026-12-27T05:14:35Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c37b7ddd5; every fault holds against the code. Three minors, none blocking: (1) TD-4145 leaves out a third copy of the same gh pr diff sentence, src/shiftlead/flows/td/review.md:4; (2) TD-4143 finding 4: director.md:124 also names docs/ledger/, and its board part comes from [dirseed] in src/sessionorc/person_words.toml, which Location omits; (3) TD-4147: section 4.9c now also lists \"no approval step\" among the differences, so \"the third difference\" is a stale count.",
+   "by": "ao-shiftlead-review-job-pr-7039",
+   "to": "protected-read",
+   "head": "c37b7ddd585e99b4e8fd7dc889a0606b61cb64a6",
+   "at": "2026-12-27T05:18:11Z"
   }
  ],
  "closed_at": null
