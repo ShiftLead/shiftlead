@@ -94,4 +94,4 @@ precheck-paths-suite = "on"
 # full commit, moved by `agent-cadence bump` in a reviewed PR. Written by `sync.sh --pin`.
 [agent-cadence]
 source = "https://github.com/ShiftLead/agent-cadence"
-ref = "c16e3378c264e4a40f94b6502507802928d7a0c8"
+ref = "0e619ff09c7242457f274166e56c15c12c32ad1b"
