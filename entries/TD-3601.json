@@ -2,22 +2,29 @@
  "id": "TD-3601",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3601",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3601",
  "pr": 7143,
- "entered_at": "2026-12-27T05:10:29Z",
+ "entered_at": "2026-12-27T05:17:12Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "214787f3be971f5e1fba296f7c003b158d58e798",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -113,6 +120,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:10:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 214787f3. Changes wanted: 4 blocking, 3 minor. 1. build-changing: the move has fallen behind main. #7151 merged after the commit `Moved from:` names (49af5ca8). It added board item 2026-12-26-f19437fe and `decision (paul)` on TD-3605. ledgerboard's `moved_since()`, run on that commit's tree and main's, names both as added. A trial merge is clean, and leaves `Ledgerboard: 4` with an open `decide` item on the board, so the board does not hold notes alone (Done when). Rebase, then `take-board --put-back`, `migrate-body`, `take-board` (design \u00a74.4b, *A move that has fallen behind*), and add the item to the pull request's table. 2. build-changing: the merge check does not catch this, so neither will TD-4333. `check_cadence.py --pr 7143` gives *gates* PASS at the old pin and at 0e619ff, with finding 1 standing. At 0e619ff no script under files/scripts calls `moved_behind()` or `moved_since()` outside ledgerboard itself. TD-4333's Fix is to run that command and put right what the row names, so it would close having found nothing. Have its Fix compare the two trees with `moved_since()` (the commit `Moved from:` names, and the commit the pull request merged onto), and ask agent-cadence for the missing call. The other repos' moves rely on the same row. Before this merges, compare with main by hand, since the row will not. 3. build-changing: files still send a session to the board, against the Done when. docs/briefs/auditor.md:13 tells an audit to write a `decide` item on the board beside the gate. docs/briefs/designer-ao-1.md:15 puts a refused steer on the board with a `Due:`, and line 3 reads the board for Paul's decisions. docs/claude-memory/cloud-design-round.md asks for a park as a board item with a `Due:`. .shiftlead.yml gives both briefs to live roles, and a moved repo's writer refuses any item but a note. 4. build-changing: docs/design/4.9i-a-question-explained.md:166 says \"This repo has not moved: its move is TD-3601, which waits on other work.\" This pull request makes that false, and the passage decides whether this repo's cards draw **Add a note**. 5. minor: docs/briefs/techlead-context.md:94-95 now reads \"a entry's Ask\". 6. minor: TD-4335's event section has its heading twice: \"**Event (live):** **Event (live):** The build is live.\" 7. minor: docs/glossary.md:478 (*moved repo*) and docs/design/4.4-host-agent.md:921 still call TD-3601 designed, not built. Checked and sound: the twelve items on the board at 49af5ca8, one by one, against their entries: question or step, answers, lifts, recommendation, context and Due are all carried. The nine `Asks again:` dates are each 30 days after a *Not yet*. `ledger.py --check` gives 0 errors. The entries in samscrape, guardians-devenv, ledgerboard and agent-cadence exist and TD-3602 names them. I did not run the test suite; the home's precheck is green on this head, on base 49af5ca8.",
+   "by": "ao-shiftlead-review-td-3601",
+   "to": "build",
+   "head": "214787f3be971f5e1fba296f7c003b158d58e798",
+   "findings": {
+    "all": 7,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3601",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:10:55Z",
+    "ended": "2026-12-27T05:17:12Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1076533,
+      "cache_write": 150034,
+      "input": 20,
+      "output": 9664,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6089
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T05:17:12Z"
   }
  ],
  "intent": null,
