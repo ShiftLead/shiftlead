@@ -3260,6 +3260,21 @@ is agent code and needs no grant; a session doing the same work does.
         host from a new build that never answers it, and passes it. That holds too where the one reading
         before the install met a passing spike, and a hang passed so is read unanswered before the next
         install and passed again; each such promote's note names the page, which is the person's to act on.
+      - **A home that has just started is given three minutes to settle** (TD-4304; *designed, not built*, TD-4315: today
+        the first slow load spends the page's one retry). For `SETTLE` (180 seconds) from the UI's port answering, a load of
+        the HTTP half or an `ao` read past its bound (for a read, exit 3 too) is tried again after `RETRY_PAUSE`, as often as one can begin
+        inside `SETTLE`, and spends no retry. From then on it is judged as above, its one retry still to come. One
+        that answers in that time passes, told: *Sessions / slow while the home started: answered in 3.1 s, 85 s after the
+        UI*. What fails at once still does. Why: the reading before the install is of a home that has run for hours, and
+        the smoke's first loads are of one a minute old. Of the 20 starts from 2026-12-25 00:37 to 2026-12-26 11:28 (local),
+        7 had a build of the page rows over 20 s in their first two minutes, one of 59 s; between the third and the fifth
+        minute the median build was 1.7 to 9.2 s. The commit rolled back on 2026-12-26 (434c5bf) was one of the 7: in its
+        builds over 20 s the `settings` and `list` reads took 3.5 to 5.7 s each. So was the commit put back in its place, a
+        minute later (1.2 to 5.7 s). So what failed it was the start and not the commit, as far as these
+        show. A build that hangs a page fails as before, up to three minutes later, inside `DEADLINE`.
+      - **A page slow before the install too stays as it is**: unanswered in both, it is told and fails nothing; answered in
+        both and over its budget, it is told and fails nothing. The passing smokes since 2026-12-24 were all over the page
+        budget, and that is a line for the person to read, never a reason to put a build back.
       `PAGE_BOUND` stays the smoke's own 20 seconds, a constant of the script and not a page budget: a
       larger one would hide the fault the smoke is for. The budgets are §4.5 *Page loads*' (TD-805),
       read beside it and told, never failed: a failed smoke puts back what was live, and a slow page is
