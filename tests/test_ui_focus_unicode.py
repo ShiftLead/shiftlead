@@ -19,6 +19,23 @@ pytestmark = pytest.mark.unit
 UI = pathlib.Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui"
 VENDOR = UI / "static" / "vendor"
 
+# the files the releases the vendor README.md names publish: xterm.js, xterm.css and the graphemes addon from jsdelivr
+# and unpkg on 2026-11-17, the other addons and the fonts from jsdelivr on 2026-12-26
+PUBLISHED = {
+    "addon-unicode-graphemes.js": "8e7f926f4def5733a190b80cff5cbaa550404e143b0750962f7d756138203cb8",
+    "addon-web-links.js": "b74864125ef3889753b94e61eb4dabb99b2a27f920f0c9a7bd53cbe6d10f032a",
+    "addon-webgl.js": "b85f8d4b3e9756bebb757e3fe47134d70f03ea3d6b187624426d2e2b65dec06c",
+    "fonts/ibm-plex-sans-latin-400-italic.woff2": "6de912e531b6c98084f1b2d5e5a91bad77be4e68bc4e396e43c46fc435e5f3d9",
+    "fonts/ibm-plex-sans-latin-400-normal.woff2": "3b646991d30055a93a4ecc499713d4347953a74a947ecab435ab72070cbdab0e",
+    "fonts/ibm-plex-sans-latin-500-normal.woff2": "0717336fb31fcdcde4b8deb3675bb4a0f7f6d484864afcd6751ac29975962203",
+    "fonts/ibm-plex-sans-latin-600-normal.woff2": "8960851d691c054ed38e259bdcf1a6190d157b4203ed5bb32c632a863fb8ec2f",
+    "fonts/ibm-plex-sans-latin-700-normal.woff2": "42e7b0c143c19df9d99fd896e76b48f846edf0902d200bc29796b34d12c33aa7",
+    "fonts/jetbrains-mono-latin-400-normal.woff2": "14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb",
+    "fonts/jetbrains-mono-latin-700-normal.woff2": "d0d4e818808f2a0ba39b2b09d1989366f63494e295f003c7ef436697378507e8",
+    "xterm.css": "854a7c0fb70e8b1a083c16797ab827299fb18744f5ad34f227b48337e33293c6",
+    "xterm.js": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972",
+}
+
 # `AO.termUnicode` from app.js, run on the vendored xterm with the vendored addon as the page's global: the cursor
 # column after each string is the cells the terminal gave it
 PROBE = """
@@ -60,15 +77,16 @@ next();
 """
 
 
+def test_every_vendored_browser_file_is_the_published_one():
+    """TD-4288: the coverage counts none of them (design §4.9c *Code a repo copies in from another is not counted*),
+    so their bytes are what says each is its release. A new file needs its hash and its README row."""
+    served = {p.relative_to(VENDOR).as_posix(): p for p in VENDOR.rglob("*") if p.suffix in {".js", ".css", ".woff2"}}
+    assert sorted(served) == sorted(PUBLISHED)
+    for name, digest in PUBLISHED.items():
+        assert hashlib.sha256(served[name].read_bytes()).hexdigest() == digest, name
+
+
 def test_the_addon_is_vendored_at_its_release_with_its_licence():
-    # the files @xterm/xterm 6.0.0 and @xterm/addon-unicode-graphemes 0.4.0 publish (jsdelivr and unpkg, 2026-11-17)
-    published = {
-        "addon-unicode-graphemes.js": "8e7f926f4def5733a190b80cff5cbaa550404e143b0750962f7d756138203cb8",
-        "xterm.js": "14903579ff54664cd72f8e8699e6961a6272c21863ec1c3b118cdc8af5d4a972",
-        "xterm.css": "854a7c0fb70e8b1a083c16797ab827299fb18744f5ad34f227b48337e33293c6",
-    }
-    for name, digest in published.items():
-        assert hashlib.sha256((VENDOR / name).read_bytes()).hexdigest() == digest, name
     licence = (VENDOR / "LICENSE-addon-unicode-graphemes.txt").read_text()
     assert "Permission is hereby granted, free of charge" in licence
     readme = (VENDOR / "README.md").read_text()
