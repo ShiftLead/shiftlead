@@ -5,17 +5,35 @@
  "object": "7195",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7195",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261227T224016Z",
  "pr": 7195,
- "entered_at": "2026-12-27T23:48:19Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-27T23:51:30Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "de31b6d21983363e7e5bd05312ce2291242966e7",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at de31b6d21983363e7e5bd05312ce2291242966e7. Three sentences do not say what the code does; all three are build-changing text faults, none asks the code to change. The other changed sentences match the code. 1. docs/design/4.9c-flows.md (*With several homes on one repo*): 'but for a take-over (both built, TD-3956) and the tidy of closed records (designed, not built, TD-2033)'. The tidy is built: stage_pass.repo_pass calls stage_make.sweep_closed, which moves every expired closed record to its closed copy with no filter by team, so a home already writes records of teams it does not list (a deleted team's, say). What is unbuilt is restricting that tidy to the shared-work home (does_shared_work, TD-3958). Say that instead. 2. docs/design/9-invariants.md, invariant 15: 'but for the tidy of closed records, designed, not built, TD-2033, and a person's take-over'. Same fault, same fix. (4.4's 'the tidy of closed records as part of that work' is right and needs no change.) 3. docs/design/4.7-cli.md, ao repo homes: '--take-over and --new-id built and the flags marked below not', while the same paragraph says, unmarked, that --take-over prints 'what will wait for a hand-over where the accounts differ (TD-3960)'. It does not: cli.cmd_repo_homes prints the homes listing and 'work its sessions have not pushed is left behind', and homes.take_over reads no account. TD-3960's Fix lists this as still to build. Mark that clause designed, not built (TD-3960).",
+   "by": "ao-shiftlead-fact-check-job-pr-7195",
+   "to": "build",
+   "head": "de31b6d21983363e7e5bd05312ce2291242966e7",
+   "at": "2026-12-27T23:51:30Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
