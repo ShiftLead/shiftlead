@@ -2,17 +2,18 @@
  "id": "TD-3605",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3605",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3605",
  "pr": 7132,
- "entered_at": "2026-12-27T21:48:09Z",
+ "entered_at": "2026-12-27T21:58:50Z",
  "counts": {
   "build:work-pushed": 5,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "67bac46360ba740523584e392f4e9f1dd1bce812",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "67bac46360ba740523584e392f4e9f1dd1bce812",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -524,6 +530,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T21:48:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 67bac463. Changes wanted: 1 blocking, 2 minor. Both findings of the review at 75187d5c are fixed. 1. build-changing: the find no longer reads some ids that the page now draws bare. On a mixed page `entryid.show` writes another repo's id as `LB-004`, but the find then reads that drawn text by the card's own repo, whose prefixes do not hold `LB`, so it is no reference. Run at this head with the test file's four repos: a shiftlead card (needs you, or in progress) that waits on `ledger#LB-004` draws \"after LB-004\", its refs lack `ledger#lb-004`, and `lb-4` does not find it. With `show` made to leave the id qualified, the same card is found. A `TD` blocker of another repo, drawn with its repo, is found too. Design \u00a74.5 screen 12 *find* lists \"each *after TD-n*\" among the words a card's refs are read from, and the \u00a74.5a row says a reference finds the cards that name it. Places: `_row_places` in ui/cardfind.py:178 (`afters`) and `row_words` in ui/inbox.py:4338-4342 (`holds`, `releases`): run, a shiftlead board line that draws \"holds LB-004\" has no refs. By reading, not run: a completed line's *on ...'s card* (ui/queue.py:2188, read by cardfind.py:234), where the row and the card are of two repos. Why this code keeps failing: the drawn form of an id is used as data. `show` is for the eye and is lossy, and these readers parse it back with the wrong repo. Mend that, not the one case: give these places their refs from the qualified id (`after`, `x[\"id\"]`, the card's `id`), and keep `show` for the line that is drawn. Add a test that a card, a board line and a completed line naming another repo's `LB-004` are found by `lb-4` and `ledger#lb-4`; no present test covers it. 2. minor: three lines of the page script still cut the repo off an id: \"... stays where it was\" twice, and \"gone \u2014 now on ... \u203a\" (ui/static/app.js, about 8390, 8421 and 8835). They are older than this change; `AO.entryIds().show` fits. 3. minor: typing an id in the find box costs about three times what it did, since `sameWord` builds two patterns for each word of every card. On made-up data (500 cards of 200 words, 8 short names) one pass took 333 ms against main's 103 ms under node. I did not measure a real Queue. Reading the typed word once and testing the number first would do. Checked and sound: the address rules, Enter and the archive note, the link pattern, `ao card`, `ao rank`, the mail's `re`, the design, glossary and history text, and the four screenshots against their lines. In a clone the id, reference, render, find, rank, card, Queue, Inbox, clock-words and held-answers tests passed (860), among them the two that failed in an earlier precheck of this head; ruff is clean. Five one-line breaks of the new rules each failed a test in tests/test_entryid_screens.py. I did not run the whole suite or page_widths.py: the home's precheck is green on this head, and the widths are as the pull request states them.",
+   "by": "ao-shiftlead-protected-read-td-3605",
+   "to": "build",
+   "head": "67bac46360ba740523584e392f4e9f1dd1bce812",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3605",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T21:49:10Z",
+    "ended": "2026-12-27T21:58:50Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1535167,
+      "cache_write": 178958,
+      "input": 24,
+      "output": 14719,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0332
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T21:58:50Z"
   }
  ],
  "intent": null,
