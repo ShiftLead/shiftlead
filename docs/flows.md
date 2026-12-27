@@ -1,7 +1,8 @@
 # Which flow should a team use?
 
 A **flow** is the path a piece of work takes from filed to merged: who designs it, who builds it, who reviews it, and
-where it stops for you. Each team runs one flow. You pick it when you make the team, and can change it on the team's page.
+where it stops for you. Each team runs one flow. You pick it when you make the team, and can change it on the
+team's page. Each piece of work is an **entry** in the repo's ledger, its list of things to do.
 
 ShiftLead comes with a few flows. This page says what each is for, and how they differ in what they ask of you.
 The exact rules are in the design: [§4.9c](design/4.9c-flows.md) for the flows and
@@ -41,12 +42,15 @@ to another flow later is a change on the team's page.
 **On every flow** you are asked when a session has a question only you can answer, when work has been sent back too many
 times, and when you marked an entry as waiting for your decision. The table is about what stops for you every time.
 
-**More review costs more.** Each review is a session of its own. On this repo, the three reviews of a design came to
-about $5.87 for the middle design, at list price (TD-3842).
+**More review costs more.** Except on `build`, each review is a session of its own. On this repo, the three
+reviews of a design had a median cost of about $5.87, at list price (TD-3842).
 
 **`design-wise` and `hands-on` need a login that offers the Fable model**, which does one of the design reviews.
 
 ## `design-wise` with approval on, or `hands-on`?
+
+*Both are coming: the approval step (TD-4111) and `hands-on` (TD-4286) are designed and not built. This is how they will
+work.*
 
 Both have the same three design reviews, the same reviews of a build and the same audits. They differ in **where you
 stand**.
@@ -64,7 +68,7 @@ stand**.
 | An entry marked for a design, where the session finds none is needed | is built without asking you | asks you first |
 | What you read about a build | nothing, unless you look | what changed in plain words, what was tested and what was not, and how to try it |
 | A repair or wording fix that belongs to no entry | merges once reviewed | waits for you to merge it, for certain only if every running team in the repo is on `hands-on` |
-| The weekly tidy-up and the tech lead | land small changes themselves | land only records themselves (entries, board items, review records) |
+| The weekly tidy-up, and the tech lead (a session that answers other sessions' questions before they reach you) | land small changes themselves | land only records themselves (entries, board items, review records) |
 | Questions for a design that brings two builds | 1 | 3 |
 
 **Choose `design-wise` with approval on** if you trust reviews and tests to catch a bad build, and what worries you is
