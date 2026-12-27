@@ -308,8 +308,8 @@ class Index(NamedTuple):
 
 def index(view: Mapping[str, Any]) -> Index:
     """`queue_view`'s view, its items read raw, as an ask needs it: every open, kept and loose card and every completed
-    line of the month, whatever the chips and the switch are. Made by the rows' build, ahead of any ask (§4.5 screen 12
-    *The read*, TD-3942)."""
+    line of the month, whatever the chips and the switch are. Made after the rows are kept, at an ask or while the find
+    is in use, never by their build (§4.5 screen 12 *The read*, TD-3942, TD-4157)."""
     steps = {
         str(x["c"]["id"])
         for d in ticket.kept_drawn(view.get("kept") or ())

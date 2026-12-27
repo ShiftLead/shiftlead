@@ -3677,7 +3677,7 @@ def create_app() -> FastAPI:
         inbox_rev=lambda: rd.rows.inbox_rev if rd.rows is not None else None,  # its revision now (TD-3262)
         looking=rd.looking,  # the person inbox's `watching` read, its answer set aside (TD-3262)
         mine=rd.mine,  # …and the person's view of them: the cards' mail (TD-3217)
-        found=rd.found,  # the find's index as the last build made it (TD-3942)
+        found=rd.found,  # the find's index of the kept rows, made at an ask where they have none (TD-3942, TD-4157)
         rows_down=lambda: rd.rows.down if rd.rows is not None else None,
         team_spend=rd.team_spend,  # each team card's *spend* figure (TD-832)
         failed_ops=rd.failed_ops,  # a page's failed presses, laid over the Repo page's For you rows (TD-3193)
