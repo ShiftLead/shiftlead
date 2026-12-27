@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4304",
+ "holder": null,
  "branch": "design-td-4304",
  "pr": 7118,
  "entered_at": "2026-12-27T05:57:58Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
+   "head": "127721d0a5c804aca7b086194ceff7619700c273",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -557,6 +557,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:57:58Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Ship: read #7118 at 127721d0a against the code. TD-4304 Done when is met: a bound, the means, how it is read, and TD-4314 to TD-4316 filed. What is sent to the reader, the five callers of the pass, the smoke clocks and the null-build answer match the code. 2 minor findings. 1. \u00a76 \"What it does to the clocks\" and the synopsis understate the out-of-time case: with old and new build both hanging pages over HTTP, the first costs about 255 s after the port answers, each later one 75 s, and 20 s each in the browser half. So four such pages pass the 480 s deadline, and three do where the port and reads took over 15 s; the text names only browser hangs of all five. It then cannot judge and rolls nothing back. TD-4315 should say or test this. 2. TD-4304 Worth keeping answers for the reader process only: the smoke three minutes, the second half of the design, has nothing under \"Not worth keeping if\". For the earlier read notes: on its repo-prefix point, a failed ledger read keeps the old prefixes in the reading (agent_tick.py _read_ledger), so a new reader learns them too and nothing needs carrying into TD-4314.",
+   "by": "ao-shiftlead-fact-check-td-4304",
+   "to": "merge",
+   "head": "127721d0a5c804aca7b086194ceff7619700c273",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4304",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:58:44Z",
+    "ended": "2026-12-27T06:02:20Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1312531,
+      "cache_write": 125022,
+      "input": 28,
+      "output": 15106,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7825
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 50,
+      "output": 19238,
+      "cache_read": 2860733,
+      "cache_write": 138361,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.032
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:02:20Z"
   }
  ],
  "intent": null,
@@ -617,5 +670,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "last_step": null
+ "last_step": null,
+ "merging": {
+  "head": "127721d0a5c804aca7b086194ceff7619700c273",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
