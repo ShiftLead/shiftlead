@@ -3182,9 +3182,14 @@
       rec.noretry = true;
     }
     const el = itemOf(rec.key);
-    if (rec.state === "sent" && rec.body.action === "done" && el && el.closest(".qstep")) {
-      // a grouped step's line closed leaves the box, as **All done** takes it (TD-3497)
-      AO.inflight[rec.key] = { leaves: true, verb: AO.pressVerb("board_done"), kind: "left", until: Date.now() + 60000 };
+    // an entry's step pressed **Done** or **Not yet** (TD-4092): its words are the press's own
+    const word = rec.url === "/api/person/ledger" && !rec.body.road ? rec.body.words : "";
+    if (rec.state === "sent" && (rec.body.action === "done" || word === "done" || word === "not yet") && el && el.closest(".qstep")) {
+      // a grouped step's line closed leaves the box, as **All done** takes it (TD-3497); one put off has its card at
+      // **Refresh**, which keeps no mark of the line
+      if (word !== "not yet") {
+        AO.inflight[rec.key] = { leaves: true, verb: AO.pressVerb("board_done"), kind: "left", until: Date.now() + 60000 };
+      }
       delete AO.answers[rec.key];
       el.remove();
       AO.qStepsDraw();
@@ -4148,8 +4153,12 @@
   };
   // a line as the press reads it off its row: what its own **Done** would send, and its signature
   const qStepLine = (row) => {
-    const d = row.querySelector('[data-board-act="done"]');
-    return d && { msg: row.dataset.msg, was: row.dataset.sig || "",
+    const d = row.querySelector('[data-board-act="done"], [data-act="ledger"][data-words="done"]');
+    if (!d) return null;
+    const line = { msg: row.dataset.msg, was: row.dataset.sig || "" };
+    // a moved repo's line is an entry's **Done** (TD-4092)
+    if (d.dataset.act === "ledger") return { ...line, route: "ledger", body: { repo: d.dataset.repo, id: d.dataset.ref, words: "done" } };
+    return { ...line, route: "board",
       body: { action: "done", board: d.dataset.board, line: Number(d.dataset.line), text: lineText(d), key: d.dataset.key || "" } };
   };
   const qStepRow = (msg) => document.querySelector(`.qstep .mailrow[data-msg="${CSS.escape(msg)}"]`);
@@ -4169,7 +4178,7 @@
       try {
         await AO.timePress("board_done", async (clock) => {
           AO.pressSent(clock, "board_done");
-          await act("person", "board", ln.body, { was: ln.was, msg: ln.msg, clock });
+          await act("person", ln.route, ln.body, { was: ln.was, msg: ln.msg, clock });
         });
       } catch (e) {
         closed = closedLine.test(e.message);

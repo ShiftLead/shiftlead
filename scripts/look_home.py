@@ -76,8 +76,10 @@ LONG_LEDGER = """# Technical debt
 def moved_ledger(today: date) -> str:
     """`--moved` (TD-3595, design §4.4b): the long repo's ledger declares `Ledgerboard: 4` — a question, a step, one
     the person put off, one answered four days ago that nobody acted on (and one so answered, then put off), a
-    part a question covers, and two questions asked early, one behind a free build and one behind its own date."""
+    part a question covers, two questions asked early, one behind a free build and one behind its own date, and
+    three steps, the Queue's grouped box (TD-4092), and a look, which is no line of it."""
 
+    look = "**Last step:** Look at the new page.\n\n**Answers:** Works | Not right: <what>\n\n**Lifts:** Works\n"
     def entry(n: int, title: str, blocked: str, body: str, extra: str = "") -> str:
         return (
             f"## TD-{n:03d}: {title}\n\n**Priority:** Medium\n**Type:** debt\n**Added:** 2026-12-01\n"
@@ -131,6 +133,9 @@ def moved_ledger(today: date) -> str:
             entry(8, "A question asked early", f"TD-009, {mine}", ask.format(q="Which format for the importer?")),
             entry(9, "The importer", "", "**Fix:** build it.\n").replace("**Blocked by:** \n", ""),
             entry(10, "A question for after a date", f"until {later}, {mine}", ask.format(q="Which plan after that?")),
+            entry(11, "A second step", "step (paul)", "**Last step:** Order the certificate.\n"),
+            entry(12, "A third step", "step (paul)", "**Last step:** Turn the old host off.\n"),
+            entry(13, "A look at the new page", "step (paul)", look),
         ]
     )
 

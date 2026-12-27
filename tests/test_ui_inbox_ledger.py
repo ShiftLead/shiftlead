@@ -436,6 +436,7 @@ def _start_world(
     queue=None,
     inbox=None,
     owner="paul",
+    facts=None,
 ):
     """`test_ui_entry`'s repo, team and fake host agent, whose repo facts hold TD-9 (*ledger · yours*, a
     debt), TD-12 (*ledger · your decision*, a feature) and TD-20 (pickable: no longer for you); `queue` the
@@ -459,6 +460,8 @@ def _start_world(
         _e("TD-12", owner="grinder", type="feature", blocked_by=["decision (paul)"]),
         _e("TD-20", page="pickable", owner="grinder"),
     ]}}  # fmt: skip
+    if facts is not None:  # another repo reading in place of it (a moved ledger's, TD-4092)
+        reading = {**facts, "name": "samscrape", "root": root}
     created: list[dict] = []
 
     class Fake(fake(list(fleet), created=created, checks=checks)):

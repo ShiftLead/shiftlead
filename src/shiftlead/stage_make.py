@@ -945,7 +945,7 @@ def _set_aside(
         held_now = holds(rows)
         if held_now is None:
             return Made(True, "waits: a node with a checkout of the repo is unread")
-        found = aside_work(tid, rows, held=held_now, jobs=jobs, passed=_listed(record))
+        found = aside_work(tid, rows, held=held_now, jobs=jobs, passed=_listed(record), repo=store.root.name)
         left = [a for a in found if a.standing == "left"]
         if left:
 

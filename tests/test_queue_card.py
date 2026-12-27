@@ -13,6 +13,7 @@ import pytest
 from fastapi import HTTPException
 from test_ui_queue import NOW, at, card, client, fake, ledger_repos, mail, queue, row
 
+from sessionorc import entryid
 from sessionorc.client import AgentError, AgentUnavailable
 from shiftlead.ui.inbox import inbox_sections
 from shiftlead.ui.queue import attach, card_index, card_view, item_home, ledger_home, queue_view
@@ -241,3 +242,19 @@ def test_the_answer_is_json_with_dates_in_its_rows():
     q["cards"][0]["top"]["closed"] = datetime(2026, 10, 16, tzinfo=NOW.tzinfo)
     v = card_view(q, got, "TD-10", NOW, [], words=False)
     assert json.loads(json.dumps(v, default=str))["card"]["top"]["closed"].startswith("2026-10-16")
+
+
+def test_card_view_takes_an_entry_of_a_short_name_by_any_of_its_spellings(monkeypatch):
+    monkeypatch.setattr(entryid, "_REPO_PREFIXES", {})
+    monkeypatch.setattr(entryid, "_REPO_IDS", {})
+    q, got = fixture()
+    named = json.loads(json.dumps(q, default=str).replace("db#TD-5", "db#SL-005"))
+    for i in ("SL-5", "db#td-5", "TD-5", "sl-005"):
+        assert card_view(named, got, i, NOW, [], words=False)["card"]["id"] == "db#SL-005", i
+    assert card_view(named, got, "XY-5", NOW, [], words=False) is None
+    old = json.loads(json.dumps(q, default=str))  # an entry from before the repo took its name, still `TD-005`
+    entryid.learn({"/x/db": {"name": "db", "ledger": {"prefixes": ["SHL", "SL", "TD"]}}})
+    for i in ("SL-5", "db#SL-5", "shl-005", "TD-5"):
+        assert card_view(old, got, i, NOW, [], words=False)["card"]["id"] == "db#TD-5", i
+    two = json.loads(json.dumps(q, default=str).replace("db#TD-5", "db#SHL-012"))
+    assert card_view(two, got, "SL-12", NOW, [], words=False)["card"]["id"] == "db#SHL-012"
