@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3781",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
  "entered_at": "2026-12-27T03:18:49Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -992,6 +997,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:18:49Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of TD-3781, #7075 at 7060de7a7: ready. The code claims I checked hold on main (a reply to a permission row is refused; a settings save keeps a director key the card does not send; the director's seat is on the prompt trigger, so the question-seat road does not reach it; the five kinds match the package's preference headings). Two minor findings, beyond the six the earlier reads raised: 1. TD-4181 and TD-4183 test 'No sideways scroll at 400 px', but \u00a74.5 Widths says no page scrolls sideways from 360 px up; the builders should test at 360. 2. \u00a74.5a row 'Preferences page': the sentence about lines under Not so sits between 'Set the rest aside' and 'Both (prefs_discard) act at once', so 'Both' points at the wrong thing; move that sentence after it.",
+   "by": "ao-shiftlead-fact-check-td-3781",
+   "to": "merge",
+   "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:19:02Z",
+    "ended": "2026-12-27T03:22:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2908007,
+      "cache_write": 174729,
+      "input": 40,
+      "output": 11566,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1055
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:22:06Z"
   }
  ],
  "intent": null,
@@ -1028,7 +1074,11 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false,
  "last_step": null
 }
