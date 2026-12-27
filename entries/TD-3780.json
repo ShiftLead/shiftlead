@@ -2,19 +2,20 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3780",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T05:39:26Z",
+ "entered_at": "2026-12-27T05:43:52Z",
  "counts": {
   "design:work-pushed": 10,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -1128,6 +1134,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:39:26Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 33e5a2b26. One finding to fix, four minor. Worth keeping answers all three. 1 (build-changing, new). \u00a74.9b 'ShiftLead's own texts' says a saved prompt is the person's own and is kept, and that the lead lines and two openings cover all the fixed texts ShiftLead or its page types. Not so: ShiftLead seeds the starter prompt 'Close out' (src/shiftlead/starter_prompts/10-close-out.md, default: close-out, pinned: true; saved_prompts.FIRST_TWO) for every new user, a chip on every Focus composer. A press sends about 1,700 characters of ShiftLead's words as the person's send, opening with neither lead line nor ShiftLead opening, under the 2,000 cut, and a lone paste is kept. So a new user who closes sessions with it gets ShiftLead's checklist back as their own wish, seen in many conversations, among the first findings. On this machine 4 transcripts of the last 3 days hold it as a prompt of origin human. Fix: leave out a message that is a starter's text the person has not edited (or mark it, and say which), in \u00a74.9b, the synopsis and TD-4175, with a test; 20-example.md is the other starter. 2 (minor). \u00a74.3 gives own to a Claude Code prompt with promptSource suggestion_accepted (origin human): the tool's words sent by one key, read as typed. Such lines are in recent transcripts here. Name it in \u00a74.3 and TD-4174: kept and marked, or left out; with a fixture. 3 (minor). \u00a74.9b: Add entry's values line (ui/app.py entry_values, 'Add entry values \u2014 \u2026') is a fixed text of the page's with neither opening, so 'those are all the fixed texts' is not so; TD-4175 should strip that line and keep the words after it. 4 (minor). The synopsis's What it assumes leaves out that the person writes English: the correction and go-ahead lists are English, so another language's corrections sit in rest, which the 240,000-character cut takes first. 5 (minor). The login pick and 'The model on <login>' are said for a switched home only; neither \u00a74.5a Interview dialog nor TD-4176 says what a home with profiles and no logins draws.",
+   "by": "ao-shiftlead-fact-check-td-3780",
+   "to": "design",
+   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:39:57Z",
+    "ended": "2026-12-27T05:43:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1846339,
+      "cache_write": 138069,
+      "input": 34,
+      "output": 12353,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8605
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T05:43:52Z"
   }
  ],
  "intent": null,
