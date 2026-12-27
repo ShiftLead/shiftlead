@@ -54,7 +54,7 @@ from sessionorc.instants import instant
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
 from sessionorc.models import Session, is_ended, winding
-from shiftlead.flow3 import key_of
+from shiftlead.flow3 import key_of, sets_aside, way_in
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
 
@@ -100,6 +100,7 @@ class EntryLedger(NamedTuple):
     open_parts: int = 0
     had_parts: bool = False
     live_check: bool = False
+    moved: bool = False  # the ledger declares `Ledgerboard: 4` (§4.4b)
 
 
 def _parent(e: dict) -> int | None:
@@ -114,6 +115,7 @@ class LedgerIndex(NamedTuple):
     parts: Mapping[int, int]  # an entry's number to its open parts
     gone: frozenset[int]  # the archived entries' numbers
     had: frozenset[int]  # the numbers an archived entry was a part of
+    moved: bool = False
 
 
 def index_ledger(text: str, archive: str | None) -> LedgerIndex:
@@ -129,7 +131,11 @@ def index_ledger(text: str, archive: str | None) -> LedgerIndex:
     gone = ledgerboard.entries(archive or "")
     had = (_parent(e) for e in gone)
     return LedgerIndex(
-        live, parts, frozenset(ledgerboard._num(e["id"]) for e in gone), frozenset(p for p in had if p is not None)
+        live,
+        parts,
+        frozenset(ledgerboard._num(e["id"]) for e in gone),
+        frozenset(p for p in had if p is not None),
+        ledger.is_moved(text),
     )
 
 
@@ -150,6 +156,7 @@ def ledger_on(tid: str, text: str, archive: str | None, index: LedgerIndex | Non
         open_parts=open_parts,
         live_check=kind == "live-check",
         had_parts=bool(open_parts) or n in at.had,
+        moved=at.moved,
     )
 
 
@@ -541,16 +548,27 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         "holds_new": f.holds_new,
     }
     if live is None:
+        # what the record **Back to design…** closed set aside is no work of the entry's (§4.4b)
+        handed = record if record is not None and record.get("sent_back_closed") else {}
+        passed = {x.get("pr") for x in handed.get("set_aside") or [] if isinstance(x, Mapping)}
         return Reading(
             pickable=f.entry is not None and pickable_on(f.entry, f.team),
-            work=entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs, repo=f.repo),
+            work=entry_work(
+                f.tid, [r for r in f.rows if r.get("number") not in passed], held=f.held, jobs=f.jobs, repo=f.repo
+            ),
             carried_open=record is not None and carried_on(record, f.text, f.rows, f.branches),
             **common,
         )
     flow = flow_on(live, f.doc, f.was)
     aside = {x.get("pr") for x in live.get("set_aside") or [] if isinstance(x, Mapping)}
     rows = [r for r in f.rows if r.get("number") not in aside]  # set aside, or left as another's: never the entry's
+    to = way_in(f.doc, True)
+    back_aside = f.ledger.moved and (
+        bool(live.get("set_aside_from"))
+        or (to is not None and sets_aside(live, f.doc, to, live_check=bool(live.get("live_check"))))
+    )
     return Reading(
+        back_aside=back_aside,
         build_live=f.build_live,
         pr_state=forge.pr_state,
         head=forge.head,

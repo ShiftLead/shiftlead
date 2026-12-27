@@ -155,6 +155,8 @@ class Reading:
     merge_running: bool = False
     team_moved: bool = False
     sent_backs: int = 0  # the entry Log's `sent back to design` lines (§4.4b)
+    # **Back to design…** closes the build's open pull requests first: a moved repo's record that a build wrote (§4.9c)
+    back_aside: bool = False
     stage_known: bool = True
     flow_current: bool = True
     gate: bool = False  # the entry carries the home's `decision` gate
@@ -257,7 +259,11 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
         return "close"
     # **Back to design…** pressed since the record was written (§4.4b): it closes, and the entry enters by its way in
     if waits != "merging" and s.sent_backs > int(record.get("sent_back") or 0):
-        return "sent-back"
+        if not s.back_aside:
+            return "sent-back"
+        if record.get("holder") or not record.get("set_aside_from"):
+            return "sent-back-mark"
+        return _SETTLED if s.build_live else "sent-back-aside"
     if checked(record, s):  # such a merge closes its record with the entry open, ahead of any intent
         return "check-merged"
     if intent := record.get("intent"):

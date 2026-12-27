@@ -619,6 +619,40 @@ def merges_alone(doc: Mapping[str, Any], key: str) -> bool:
         outcome = "ship" if stage.get("does") == "review" else "work-pushed"
 
 
+def way_in(doc: Mapping[str, Any], design: bool) -> str | None:
+    """The key of the stage that takes a new entry of this kind (§4.9c *Ways in*)."""
+    kind = "design-first" if design else "other"
+    for st in doc.get("stages") or []:
+        if isinstance(st, Mapping) and st.get("takes") in (kind, "any"):
+            return key_of(st["name"])
+    return None
+
+
+def _kind_of_stage(doc: Mapping[str, Any], key: str, design: bool) -> str:
+    """What the stage `key` of `doc` does; one the flow no longer has counts by the entry's `Kind:`."""
+    for st in doc.get("stages") or []:
+        if isinstance(st, Mapping) and key_of(st.get("name")) == key:
+            return str(st.get("does"))
+    return "design" if design else "build"
+
+
+def sets_aside(
+    record: Mapping[str, Any], doc: Mapping[str, Any], to: str, *, design: bool = False, live_check: bool = False
+) -> bool:
+    """Whether a move of `record`, at its stage now, to the stage `to` sets its build's work aside (§4.9c *A design
+    begun after a build starts clean*): `to` is a design stage whose design merges by itself, and the last design or
+    build stage the entry was in, this one and then each its history was moved from, was a build. A live check is
+    never one."""
+    if live_check or not merges_alone(doc, to):
+        return False
+    rows = [r.get("from") for r in reversed(record.get("history") or []) if isinstance(r, Mapping)]
+    for key in (record.get("stage"), *rows):
+        kind = _kind_of_stage(doc, str(key), design)
+        if kind in WRITES:
+            return kind == "build"
+    return False
+
+
 def _reach(
     stages: Mapping[str, dict[str, Any]], takes: Mapping[str, list[str]], bad: list[str], info: list[str]
 ) -> None:
