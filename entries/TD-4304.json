@@ -2,17 +2,17 @@
  "id": "TD-4304",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4304",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4304",
  "pr": 7118,
- "entered_at": "2026-12-27T03:40:40Z",
+ "entered_at": "2026-12-27T03:46:07Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "50458dbd80340c6e9967247ffc372ef522c31c95",
+   "head": "87f22323bb20cc2e04c2746dce823dff2e56d66b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:40:40Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 87f22323. The design meets TD-4304's Done when (a bound, what brings it under, how it is read, builds filed). One thing must change; three are minor. 1. build-changing: the three-minute rule misses the smoke's first and most exposed read. \u00a76 *A home that has just started* gives free tries to a load or read past its bound and, for an `ao` read, to exit 3. `ao service status --json` does neither when the agent is not answering: `_running_build` (src/shiftlead/cli.py) catches AgentUnavailable and it exits 0 with `build: null`. `Smoke.ao_read` (scripts/smoke.py) retries that once, then fails \"running build unknown\", which rolls back. That read runs first, right after the UI's port answers. So the rule's \"every load and read the smoke judges\" does not hold, and TD-4315's Done when (past its bound, exit 3) would let a builder leave it out. Fix: name the no-build answer in the rule and in a TD-4315 test, or say why it is judged at once. 2. minor: docs/synopses/TD-4304.md says \"The home then stops for a quarter of a second or less on average, and never for a whole second once it has started.\" The bound covers the Queue's pass alone. The design says 278 of the 707 slow beats (1 s or more) were elsewhere and go on, as the synopsis's own assumption also says. Say \"this work then stops the home\". 3. minor: the average bound is on a pass's whole loop time (the `queue` section, busy over count), but the figure given for it in \u00a74.4 (152 ms, 171 at most) is the loop's longest single hold, measured with one message holding the whole reading. No total per pass is given. TD-4314 asks the loop's time in a pass but sets a limit only on the longest hold. Give the replayed total, or have TD-4314 hold it to 250 ms. 4. minor: \u00a74.4 *What comes back* builds the new reading from \"the kept parts and the new\" without saying kept from which. After a held-back pass `self._queue` is `lay_held`'s marked copy (agent_tick.py `_queue_pass`), so parts must be kept from the reader's last reading (`_queue_read`), or a mark's words can stay drawn. Say so, and have TD-4314's held-back test check it. Checked and borne out: stored repo readings are replaced, never changed in place; the doing lines of records with a live claim are all `_passed_over` reads; the timed section does not count awaits on the child; the late beats to 17:19 (4,416 and 8,681 s here, against 4,419 and 8,687); synopsis shape. Not re-run: the replay timings and the start-up build times.",
+   "by": "ao-shiftlead-first-read-td-4304",
+   "to": "design",
+   "head": "87f22323bb20cc2e04c2746dce823dff2e56d66b",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4304",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:42:25Z",
+    "ended": "2026-12-27T03:46:07Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2363533,
+      "cache_write": 162348,
+      "input": 38,
+      "output": 21089,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0968
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 46,
+      "output": 24709,
+      "cache_read": 2945712,
+      "cache_write": 171972,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2296
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:46:07Z"
   }
  ],
  "intent": null,
