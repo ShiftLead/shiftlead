@@ -201,7 +201,7 @@ def offer_stage(record: Mapping[str, Any] | None, s: Reading, doc: Mapping[str, 
 
 def way_in(doc: Mapping[str, Any] | None, design: bool) -> str | None:
     """The stage a new entry starts in, by its kind (§4.9c *Ways in*); None with no flow read."""
-    return stage_make._way_in(dict(doc), design) if doc is not None else None
+    return flow3.way_in(doc, design) if doc is not None else None
 
 
 def step(

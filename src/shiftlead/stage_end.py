@@ -28,6 +28,7 @@ import yaml
 from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
 from sessionorc.held import REST_FILES_CAP
 from shiftlead import flow3, homes, repoconfig, stage_question, stage_work
+from shiftlead.flow3 import sets_aside
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
     HOME,
@@ -665,31 +666,6 @@ def _flow_answers(where: Mapping[str, Any]) -> dict[str, Any]:
     """The answers the flow writes for a move to the person, in its words, each to the stage it names."""
     offered = (where.get("answers") or {}).items()
     return {f"{label} — a session takes it to {flow3.key_of(to)}": flow3.key_of(to) for label, to in offered}
-
-
-def _kind_of_stage(doc: Mapping[str, Any], key: str, design: bool) -> str:
-    """What the stage `key` of `doc` does; one the flow no longer has counts by the entry's `Kind:`."""
-    for st in doc.get("stages") or []:
-        if isinstance(st, Mapping) and flow3.key_of(st.get("name")) == key:
-            return str(st.get("does"))
-    return "design" if design else "build"
-
-
-def sets_aside(
-    record: Mapping[str, Any], doc: Mapping[str, Any], to: str, *, design: bool = False, live_check: bool = False
-) -> bool:
-    """Whether a move of `record`, at its stage now, to the stage `to` sets its build's work aside (§4.9c *A design
-    begun after a build starts clean*): `to` is a design stage whose design merges by itself, and the last design or
-    build stage the entry was in, this one and then each its history was moved from, was a build. A live check is
-    never one."""
-    if live_check or not flow3.merges_alone(doc, to):
-        return False
-    rows = [r.get("from") for r in reversed(record.get("history") or []) if isinstance(r, Mapping)]
-    for key in (record.get("stage"), *rows):
-        kind = _kind_of_stage(doc, str(key), design)
-        if kind in flow3.WRITES:
-            return kind == "build"
-    return False
 
 
 def aside_stages(
