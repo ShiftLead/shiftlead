@@ -18,7 +18,17 @@
   "unlisted": 24,
   "unresolved": 0
  },
- "ended": null,
+ "ended": {
+  "at": "2026-12-27T22:18:42Z",
+  "by": "ao-shiftlead-audit-ao-grind-tests-audit",
+  "outcome": "findings-filed",
+  "reason": "TD-4360 TD-4361 TD-4362 TD-4363 TD-4364 TD-4365 TD-4366 TD-4367 TD-4368 TD-4369 TD-4370 TD-4371 TD-4372 TD-4373 TD-4374 TD-4375 TD-4376 TD-4377 TD-4378 TD-4379 TD-4380 TD-4381 TD-4382 TD-4383 TD-4384 TD-4385 TD-4386 TD-4387 TD-4388 TD-4389 TD-4390 TD-4391 TD-4392 TD-4393 TD-4394 TD-4395 TD-4396 TD-4397 TD-4398 TD-4399 TD-4400 TD-4401 TD-4402 TD-4403 TD-4404: 45 entries on behaviour changed up to 0afc463 that no test holds; no waivers. The two browser-test failures seen in the run already have open entries."
+ },
+ "filing": 7187,
+ "filing_head": "51b5e5041ed6fdf37b5fd15b4cfa51ab14ebde39",
+ "filing_merge": {
+  "since": "2026-12-27T22:18:42Z"
+ },
  "handed": [
   {
    "pr": 5780,
@@ -27,13 +37,17 @@
   {
    "pr": 5859,
    "read_from": "35805d1af66ea83d29b98386a069ab23e5308862"
+  },
+  {
+   "pr": 7187,
+   "read_from": "7ec8100811ccfa5e8819f5cded604ce0829bfe3f"
   }
  ],
- "holder": "ao-shiftlead-audit-ao-grind-tests-audit",
+ "holder": null,
  "measure": "done",
  "measure_by": "2026-12-27T19:20:16Z",
  "offers": 1,
- "read_from": "7ec8100811ccfa5e8819f5cded604ce0829bfe3f",
+ "read_from": "0afc46309b7abd29bb252a9270ccd7eefffac09a",
  "slot_at": "2026-12-27T20:05:00Z",
  "started_at": "2026-12-27T20:01:19Z"
 }
