@@ -167,7 +167,9 @@ def _item_places(m: Mapping[str, Any], repo: str, step: bool, note: bool) -> lis
 
 
 def _row_places(r: Mapping[str, Any], card_repo: str, top: bool) -> list[Place]:
-    """A card's header or one of its page's rows: its title, its state word, each *after TD-n*, and its `pr`."""
+    """A card's header or one of its page's rows: its title, its state word, each *after TD-n*, and its `pr`. An
+    *after*'s ref is read from the row's qualified `after`, never from the id as it is drawn (`afters`), which may
+    leave out a repo the card's own is not."""
     show, state = str(r.get("show") or r.get("qid") or ""), state_words(r.get("state"))  # as drawn
     repo = str(r.get("repo") or card_repo)
     place = ENTRY + show
@@ -175,8 +177,8 @@ def _row_places(r: Mapping[str, Any], card_repo: str, top: bool) -> list[Place]:
     out = [_place(CARD if top else place, title, "", repo, title)]
     if searched := _strip_word(state):
         out.append(_place(place, state, searched, repo))
-    for a in r.get("afters") or ():
-        out.append(_place(place, f"after {a}", str(a), repo))
+    for drawn, ref in zip(r.get("afters") or (), r.get("after") or (), strict=True):
+        out.append(_place(place, f"after {drawn}", str(drawn), repo, str(ref)))
     if pr := row_pr_refs(r, repo):
         out.append((place, f"#{r.get('pr')}", "", frozenset(pr)))
     return out
@@ -231,7 +233,12 @@ def line_places(ln: Mapping[str, Any]) -> list[Place]:
     """A completed line's words: its title and *on TD-n's card*, which the line draws, and its one place beside them,
     *what was done*: each entry's title, `Resolved:` text, `#n` and who closed it."""
     repo = str(ln.get("repo") or "")
-    out: list[Place] = [_place(CARD, str(ln.get(k) or ""), "", repo, str(ln.get(k) or "")) for k in ("title", "on")]
+    title, on = str(ln.get("title") or ""), str(ln.get("on") or "")
+    # *on TD-n's card* draws an id that may leave out its repo, so its ref is read from the card's qualified id
+    out: list[Place] = [
+        _place(CARD, title, "", repo, title),
+        _place(CARD, on, "", repo, str(ln.get("on_id") or "")),
+    ]
     for e in ln.get("entries") or ():
         if e.get("title"):
             out.append(_place(DONE, str(e["title"]), "", repo, str(e["title"])))

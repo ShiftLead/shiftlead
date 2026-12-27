@@ -20,7 +20,9 @@
     const alt = `(?:${names.join("|")})`, id = `${alt}-\\d+`;
     const key = (repo) => String(repo || "").replace(/^.*\//, "").toLowerCase();
     const prefixesOf = (repo) => byRepo[Object.keys(byRepo).find((r) => key(r) === key(repo))] || ["TD"];
-    const parts = (ref) => new RegExp(`^(?:([^#\\s]+)#)?(${alt})-(\\d+)$`, "i").exec(String(ref));
+    const whole = new RegExp(`^(?:([^#\\s]+)#)?(${alt})-(\\d+)$`, "i");  // made once: a find asks it of every word
+    const parts = (ref) => whole.exec(String(ref));
+    const padding = new RegExp(`(?<![a-z])(${alt.toLowerCase()})-0*(?=\\d)`, "g");
     const path = "[\\w.-]+(?:/[\\w.-]+)*";  // a checkout's name or its origin's path
     return {
       // the entries a text names, in order, each once, numbered as the ledger writes them: `entryid.read`
@@ -52,12 +54,19 @@
       },
       isMessage: (w) => /^m-[0-9a-f]{12}$/.test(w),
       isIdWord(w) { return this.isFindRef(w) || this.isMessage(w) || new RegExp(`^(?:${path})?[#!]\\d+$`).test(w); },
-      unpad: (text) => String(text).replace(new RegExp(`(?<![a-z])(${alt.toLowerCase()})-0*(?=\\d)`, "g"), "$1-"),
+      // nothing to strip in a word with no `-0`: a find asks this of every word of every card
+      unpad(text) {
+        const s = String(text);
+        return s.includes("-0") ? s.replace(padding, "$1-") : s;
+      },
       // a typed `[<repo>#]<id>` names the entry of `ref`, a `<repo>#<id>`: one number, and both prefixes ones `ref`'s
       // repo lists (`entryid.same_word`)
       sameWord(word, ref) {
-        const w = parts(word), r = parts(ref);
-        if (!w || !r || !r[1] || (w[1] && key(w[1]) !== key(r[1]))) return false;
+        const w = parts(word);
+        // the number first: most of a card's words cannot end in it, and are not read further
+        if (!w || !String(ref).endsWith(String(+w[3]))) return false;
+        const r = parts(ref);
+        if (!r || !r[1] || (w[1] && key(w[1]) !== key(r[1]))) return false;
         const listed = prefixesOf(r[1]);
         return listed.includes(w[2].toUpperCase()) && listed.includes(r[2].toUpperCase()) && +w[3] === +r[3];
       },
@@ -8387,7 +8396,7 @@
       const why = $("#qwhy", box); if (why) why.hidden = true;
       // neither drawn neighbour is in the latest reading's Up next: nothing is sent, the card stays (TD-1761)
       if (m.refused) {
-        if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${m.refused}`; why.hidden = false; }
+        if (why) { why.textContent = `${AO.entryIds().show(card.dataset.card)} stays where it was: ${m.refused}`; why.hidden = false; }
         return;
       }
       // the move is drawn in the press's frame and its answer is the refusal's put-back, or none: timed to the frame
@@ -8418,7 +8427,7 @@
         mark();
         if (mates) slide(at);  // the card goes back, the page stays where it is
         if (latest) still.refused(latest);  // that one card back, in both copies
-        if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${err.message}`; why.hidden = false; }
+        if (why) { why.textContent = `${AO.entryIds().show(card.dataset.card)} stays where it was: ${err.message}`; why.hidden = false; }
       }
       });
     }
@@ -8832,7 +8841,7 @@
       const goneOn = (u, k, word) => {
         const to = now[k];
         if (!to) { AO.qGone(u, true, word); return; }
-        AO.qGone(u, true, `gone — now on ${to.replace(/^.*#/, "")} ›`, `/card/${encodeURIComponent(to)}`);
+        AO.qGone(u, true, `gone — now on ${AO.entryIds().show(to)} ›`, `/card/${encodeURIComponent(to)}`);
       };
       // a page drawn as a completed line whose card reopened (or a card drawn now as a line): one change, for Refresh
       if (!c) { drawBar(isFound && !!rc ? { left: false, items: 0, asks: 0, moved: "", done: false, changed: 1 } : null); return; }

@@ -2186,6 +2186,7 @@ def queue_view(
                     "title": r.get("title") or "",
                     "n": 1,
                     "on": c["top"]["show"],
+                    "on_id": str(c["top"].get("qid") or ""),
                     "entries": [
                         {
                             "show": r["show"],

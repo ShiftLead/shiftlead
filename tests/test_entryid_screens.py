@@ -16,8 +16,8 @@ import pytest
 
 from sessionorc import entryid
 from shiftlead import cardtext, cli
-from shiftlead.ui import common, findrule, render
-from shiftlead.ui.queue import apply_picks, holds_of, queue_view
+from shiftlead.ui import cardfind, common, findrule, inbox, render
+from shiftlead.ui.queue import apply_picks, holds_of, queue_view, releases_of
 from shiftlead.ui.repo import debt_cards
 
 pytestmark = pytest.mark.unit
@@ -228,6 +228,51 @@ def test_a_board_lines_holds_are_written_as_its_repos_page_writes_them():
     covers = ["ledger#LB-004", "alpha#SL-004", "shiftlead#TD-004"]
     got = holds_of({"repo_name": "shiftlead"}, covers, "", None, None)
     assert [h["show"] for h in got] == ["LB-004", "alpha#SL-004", "TD-004"]
+
+
+def _board_line(**more) -> dict:
+    """A shiftlead board line that holds `ledger#LB-004`, which its page draws bare."""
+    holds = holds_of({"repo_name": "shiftlead"}, ["ledger#LB-004"], "", None, None)
+    assert [h["show"] for h in holds] == ["LB-004"]
+    return {"row": "board", "repo_name": "shiftlead", "text": "a line", "holds": holds, **more}
+
+
+def _releasing_line() -> dict:
+    """The same line where its Go releases that build, which waits on the line's design."""
+    line = _board_line(parts=["ledger#LB-004"], context="TD-009", answers=["Go — build it"])
+    releases, rest = releases_of(line, line["holds"], {"ledger#LB-004": {"held_by": "shiftlead#TD-009"}})
+    assert releases and not rest
+    return {**line, "holds": rest, "releases": releases}
+
+
+@pytest.mark.parametrize("word", ["lb-4", "ledger#lb-4"])
+@pytest.mark.parametrize("line", [_board_line, _releasing_line])
+def test_a_board_line_holding_another_repos_entry_is_found_by_it(line, word):
+    assert findrule.in_refs(word, inbox.row_refs(line(), "needs"))
+
+
+@pytest.mark.parametrize("word", ["lb-4", "ledger#lb-4"])
+def test_a_card_and_a_completed_line_naming_another_repos_entry_are_found_by_it(word):
+    """A mixed page draws `ledger#LB-004` bare on a shiftlead card; the find reads it as `ledger`'s all the same, on
+    an *after*, on a board line the card holds and on a completed line's *on ...'s card* (§4.5 screen 12 *find*)."""
+    queue = _queue()
+    by = {c["id"].partition("#")[0]: c for c in queue["cards"]}
+    by["shiftlead"]["top"]["after"] = ["ledger#LB-004"]
+    done = {**_row("shiftlead"), "qid": "shiftlead#TD-003", "id": "TD-003", "archived": True}
+    by["ledger"]["rows"] = [{**done, "closed": NOW.isoformat(), "parent": "ledger#LB-004", "depth": 1}]
+    by["ledger"]["order"].append("shiftlead#TD-003")
+    view = queue_view(queue, NOW)
+    cards = {c["id"]: c for c in view["up_next"]}
+    cards["beta#SL-005"]["wants"] = {"decide": [{"row": _board_line(), "repo": "shiftlead", "section": "needs"}]}
+    got = cardfind.match(cardfind.index(view), word)
+    assert {"shiftlead#TD-004", "beta#SL-005"} <= set(got["cards"])
+    assert list(got["lines"]) == ["row:shiftlead#TD-003"]
+
+
+def test_the_pages_own_lines_name_a_cards_repo_as_it_draws_ids():
+    src = JS.read_text()
+    assert src.count("AO.entryIds().show(card.dataset.card)} stays where it was") == 2
+    assert "gone — now on ${AO.entryIds().show(to)}" in src
 
 
 def test_an_inbox_rows_refs_are_found_the_same_way():
