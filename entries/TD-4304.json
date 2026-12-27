@@ -2,20 +2,20 @@
  "id": "TD-4304",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4304",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4304",
  "pr": 7118,
- "entered_at": "2026-12-27T05:50:36Z",
+ "entered_at": "2026-12-27T05:57:58Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
+   "head": "127721d0a5c804aca7b086194ceff7619700c273",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -504,6 +504,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:50:36Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ship: read #7118 at 127721d0a against the code. TD-4304's Done when is met: a bound (250 ms on average, under 1 s), the means (the pass in a child process), how it is read (the hourly line's queue section), and TD-4314, TD-4315, TD-4316 filed. Worth keeping is answered and can be looked up; nothing already stored is stored again without a reason. Checked for myself: queue.reading takes only the inputs the design sends and reads no other state of the home's process but the id prefixes, which the design names; every writer replaces a repo's reading and its closed entries and none changes one in place, so the moved-by-identity test holds; the five callers of the pass are as described; the smoke's clocks work out (235, 325, 315, 405) from PAGE_BOUND 20, RETRY_PAUSE 15, AO_BOUND 60, WAIT_BOUND 90, DEADLINE 480; the journal has 707 slow stacks and about 4,416 late beats, median 1.6 s, longest 10.6; the synopsis is 34 lines and says what the design says. 4 minor findings. 1. \u00a76 What it does to the clocks, and the synopsis: the out-of-time case is nearer than 'five pages'. The free tries of the first page to hang take it to 250 s after the port answers with its second load, and each later one costs 75 s in the HTTP half and 40 in the browser, so three pages unanswered before and after the install end at about 520 s, and two do where the port took over 75 s to answer; today three take 345 s and pass, told. It then cannot judge and rolls nothing back; say three, or let TD-4315 bound the free tries across pages. 2. \u00a74.4 The reader learns each repo's id prefixes: entryid.learn keeps what was known where a reading has no prefixes (a ledger read that failed), so the home still knows them and a reader begun again does not. TD-4314 can send entryid.named_repos() with everything, as a node is told. 3. I agree with the first read: \u00a74.4 does not say whose task the shared pass runs in, and a cancelled pass ends the reader, so TD-4314 should keep it out of any one caller's cancellation. 4. I agree with the first read: the new text carries dated measurements (Replayed on 2026-12-26, the 20 starts' dates) that AGENTS.md sends to docs/history, where they already are.",
+   "by": "ao-shiftlead-second-read-td-4304",
+   "to": "fact-check",
+   "head": "127721d0a5c804aca7b086194ceff7619700c273",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4304",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:51:25Z",
+    "ended": "2026-12-27T05:57:58Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2004702,
+      "cache_write": 121105,
+      "input": 40,
+      "output": 12639,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8445
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 28,
+      "output": 10076,
+      "cache_read": 1231952,
+      "cache_write": 94009,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1538
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T05:57:58Z"
   }
  ],
  "intent": null,
