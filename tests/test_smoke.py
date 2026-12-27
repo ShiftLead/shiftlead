@@ -1359,23 +1359,23 @@ def _build(at: str, told: float | None, work: float = 236, read: float = 816, en
 
 def test_slow_rows_is_the_weeks_median_wait_to_be_drawn(tmp_path):
     """§4.5 *Responsiveness* (TD-3581): the UI's builds of the rows a page draws, a `rows` line each in the rows file,
-    told when the last week's median `told_ms` is past a second, with those builds' reads, own work and end medians
+    told when the last week's median `told_ms` is past two seconds, with those builds' reads, own work and end medians
     beside it; a line without `told_ms`, a press and an old build are not counted."""
     now = datetime(2026, 12, 14, 12, tzinfo=UTC)
     at = (now - timedelta(hours=1)).isoformat(timespec="seconds")
     old = (now - timedelta(days=8)).isoformat(timespec="seconds")
     f = _presses(tmp_path / "p.jsonl", [
-        *(_build(at, ms) for ms in (700, 1400, 2600)),
+        *(_build(at, ms) for ms in (1700, 2400, 3600)),
         *(_build(at, None, work=9000) for _ in range(40)),  # the minute's builds, not judged
         *(_build(old, 10) for _ in range(9)),  # older than the week
         {"at": at, "control": "kill", "answer_ms": 50},  # a press, not a build
         {"at": at, "control": "rows"},  # no figure: left out
     ])  # fmt: skip
     assert sm.slow_rows(f, now) == [
-        "rows over budget: median 1.4 s from a move told to its rows kept, over 3 builds"
+        "rows over budget: median 2.4 s from a move told to its rows kept, over 3 builds"
         " (reads 816 ms, own work 236 ms, end 178 ms)"
     ]
-    for told in (1000, 400):  # at the second, and under it: silent
+    for told in (2000, 400):  # at two seconds, and under: silent
         assert sm.slow_rows(_presses(tmp_path / f"q{told}.jsonl", [_build(at, told)]), now) == []
     older = [_build(at, None), {"at": at, "control": "rows", "build_ms": 9000, "moved": 1}]
     assert sm.slow_rows(_presses(tmp_path / "o.jsonl", older), now) == [], "a line without told_ms is not judged"
@@ -1397,12 +1397,12 @@ def test_a_week_of_rows_builds_leaves_a_week_old_press_told(tmp_path):
         timing.keep_press(home, {"at": at, "control": "dismiss", "page": "/queue", "ok": True, "answer_ms": 3000.0})
     for m in range(6 * 24 * 60):
         at = (start + timedelta(minutes=m)).isoformat(timespec="seconds")
-        timing.keep_build(home, _build(at, 1500.0))
+        timing.keep_build(home, _build(at, 2500.0))
     press = timing.press_file(home)
     assert sm.slow_presses(press, now) == ["press dismiss over budget: median 3.0 s over 20 presses"]
     assert sm.rows_file(press) == timing.rows_file(home)
     assert sm.slow_rows(sm.rows_file(press), now) == [
-        "rows over budget: median 1.5 s from a move told to its rows kept, over 8640 builds"
+        "rows over budget: median 2.5 s from a move told to its rows kept, over 8640 builds"
         " (reads 816 ms, own work 236 ms, end 178 ms)"
     ]
     assert len(timing.rows_file(home).read_text().splitlines()) == 8640  # under its own 20,000: none cut
@@ -1434,7 +1434,7 @@ def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, 
     home = tmp_path / "home"
 
     async def build():
-        await asyncio.sleep(1.1)
+        await asyncio.sleep(2.1)
         return {"board": ([], ""), "read_ms": 1.0, "repos_n": {"/r/a": 1}, "counts": {"n": {"/r/a": 2}}}
 
     async def run():
