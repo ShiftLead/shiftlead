@@ -2,18 +2,19 @@
  "id": "TD-4323",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4323",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-4323-design",
  "pr": 7147,
- "entered_at": "2026-12-27T07:01:16Z",
+ "entered_at": "2026-12-27T07:04:54Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "2fe37d2cc91b6e5de5a1b9cb10d133b2df982457",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "2fe37d2cc91b6e5de5a1b9cb10d133b2df982457",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T07:01:16Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 2fe37d2cc. The design meets TD-4323's Done when, and its claims hold against the code and the stage records: check-waits reads the entry's Kind on the default branch and is refused after a verdict (stage_end._check_waits), every end but check-waits clears check_waits, ledger.Registry reads another repo's ledger, flow3.independent_review names the stages told to run their own review; the records hold 26 other ends of builds (seven on six entries a wait only), 17 of designs, and 66 check-waits ends on 34 entries today (65 on 2026-12-26); TD-3845's record stands at Review with no branch and no pull request. The synopsis is 35 lines and keeps its shape. The first read's five minor findings are unchanged at this head and still for the builds. Three more, all minor: 1. The design tells a session that finds a later read filed as a build to set Kind: live-check in the same pull request, and refuses build-waits on a live check, but does not say the Kind is read on the default branch, as check-waits reads it. Read at the pull request's head, TD-3845's own case is refused by both outcomes and asks the person again. TD-4336 should say so and hold it with a test: a build-waits whose pull request sets Kind: live-check is taken. 2. build-waits is taken, and marked, on a design-first entry with no part (one a design stage sent on with no-design-needed), while TD-4337 never marks \"an entry that is a design\" after other. Say whether that means the stage or the Kind; as written the same pull request closes its record after build-waits and asks the person whether to archive after other. 3. The synopsis's What it assumes leaves out one: on a flow with no review stage the reader is one the session starts and briefs itself, and the design takes it that this reader judges a wait as a stage's reviewer would. If not, a session there puts work off on what is in effect its own word.",
+   "by": "ao-shiftlead-second-read-td-4323",
+   "to": "fact-check",
+   "head": "2fe37d2cc91b6e5de5a1b9cb10d133b2df982457",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4323",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T07:01:35Z",
+    "ended": "2026-12-27T07:04:54Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 682209,
+      "cache_write": 85840,
+      "input": 18,
+      "output": 8030,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8312
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T07:04:54Z"
   }
  ],
  "intent": null,
