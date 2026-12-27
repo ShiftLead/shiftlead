@@ -7,10 +7,12 @@
   "reason": "TD-4317"
  },
  "filing": 7119,
- "filing_head": "e745658f72c920a91b2669c4e10ee9966f1806c1",
- "filing_merge": {
-  "since": "2026-12-27T01:04:45Z"
+ "filing_gate": {
+  "at": "2026-12-27T01:04:54Z",
+  "outcome": "refused",
+  "reason": "the merge gate failed on review"
  },
+ "filing_head": "e745658f72c920a91b2669c4e10ee9966f1806c1",
  "fix_pr": 7116,
  "handed": [
   {
