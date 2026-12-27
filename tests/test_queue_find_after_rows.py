@@ -265,6 +265,7 @@ def test_an_ask_with_no_words_derives_nothing_where_there_is_no_index_to_make(tm
 
 def test_an_index_that_raises_leaves_the_ask_to_derive_the_same(tmp_path, monkeypatch):
     warned = _warned(monkeypatch)
+
     def broken(queue, got):
         raise ValueError("no index")
 
