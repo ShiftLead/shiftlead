@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3964",
+ "holder": null,
  "branch": "design-td-3964",
  "pr": 7027,
  "entered_at": "2026-12-27T00:27:26Z",
@@ -16,7 +16,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "6333a96ebc7791b8fae9036d48e4a0e1b7f16b6f",
+   "head": "bbe0df8ef169abac45e7da1233ca475ac75c8d4e",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -929,6 +929,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:27:26Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at bbe0df8ef: ready. Recounted from the stage records at b289e2b4c and matching: reviews 997/199 sent back, 240/86 and 225; mean costs 0.58, 1.12 and 2.77 over 719, 234 and 212 priced rows; runs about 49, 94 and 233 dollars, together a seventh of 2,606; nine in ten Opus reviews within 12 minutes; the unpriced rows as the history says. Code names, the build-review flow's models and the pin date hold. Main's newer commits do not touch what the design relies on. The odds simulation was not rerun. Six minor, for TD-4134 to TD-4137: (1) the synopsis omits that a new model version takes the stage unmeasured; (2) the sheet's reader is a subagent in the holder's worktree, where the model-named records and the set lie, and nothing says where it reads code; (3) a recursive search over the fence reads the running code without naming its directory, so is not marked outside; (4) a written findings file or command naming api.anthropic.com is outside, though claude_code/__init__.py:92 and scripts/cache_capture.py hold that host, so TD-4135 should pick no case touching it; (5) the one-commit refusal omits pyproject.toml and .shiftlead.yml; (6) the synopsis's 'instructions a real review gets today' is not so for the repo's rules, which are the case's. I did not raise the earlier point on re-running both models after a mended set: comparing on the mended set is a reasonable choice.",
+   "by": "ao-shiftlead-fact-check-td-3964",
+   "to": "merge",
+   "head": "bbe0df8ef169abac45e7da1233ca475ac75c8d4e",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3964",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:28:08Z",
+    "ended": "2026-12-27T00:29:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 725508,
+      "cache_write": 95908,
+      "input": 18,
+      "output": 7867,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5348
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 10768,
+      "cache_read": 1011436,
+      "cache_write": 92647,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5795
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T00:29:53Z"
   }
  ],
  "intent": null,
@@ -989,6 +1042,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "bbe0df8ef169abac45e7da1233ca475ac75c8d4e",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
