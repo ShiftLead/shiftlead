@@ -17,7 +17,7 @@ from typing import Any, Literal
 
 from sessionorc.agent_common import STAGE_NUDGE_AFTER
 from sessionorc.instants import instant
-from shiftlead.stage_work import EntryWork
+from shiftlead.stage_work import EntryWork, may_carry
 
 SILENT_AFTER = timedelta(hours=2)
 NEVER_TOOK_AFTER = timedelta(minutes=10)  # a live holder at its composer that never took a turn is stuck (TD-2642)
@@ -301,7 +301,7 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
     elif not s.gate and _lifted(record, s) is None:
         return "gate-again"
     # its holder opened one: never another login's, nor a job's, which wait for their own end (§4.9e, TD-3150)
-    if not record.get("pr") and s.work.state in ("take", "wait") and s.work.ours and not _gates_wait(record):
+    if may_carry(record, s.work):
         return "found-pr"
     return _SETTLED if settled else None
 

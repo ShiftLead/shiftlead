@@ -251,7 +251,7 @@ class StageRun:
         agent._stage_teams = None  # as after a start: only a pass sets it
         module = SimpleNamespace(call=self.call, Kept=lambda: SimpleNamespace())
         monkeypatch.setattr(agent_stage, "home_call", lambda name: module)
-        monkeypatch.setattr(hosts, "local_host", lambda: SimpleNamespace(repos=lambda: ["/c/r"]))
+        monkeypatch.setattr(hosts, "local_host", lambda: SimpleNamespace(name="h", repos=lambda: ["/c/r"]))
         monkeypatch.setattr(hosts, "nodes", lambda: {})
         self.agent = agent
 

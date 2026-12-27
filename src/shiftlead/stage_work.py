@@ -165,3 +165,14 @@ def entry_work(
     if row.get("draft"):
         return EntryWork("wait", row, f"#{number} is a draft")
     return EntryWork("take", row)
+
+
+def may_carry(record: Mapping[str, Any], work: EntryWork) -> bool:
+    """Whether reconcile's `found-pr` would write `work`'s pull request on the open `record`, which names none: its
+    holder opened one, never another login's or a job's, and no record waiting on an adopted gate matches anything
+    (§4.9c *Reconcile's cases*). The one test `found-pr` and `stage_job.carried_prs` ask, the
+    latter for the job pass and rule 13's reading (§4.4c *A team belongs to one home*)."""
+    asked = record.get("asked") or {}
+    if asked.get("adopted") or asked.get("kept"):
+        return False
+    return not record.get("pr") and work.state in ("take", "wait") and work.ours

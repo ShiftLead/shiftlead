@@ -1487,6 +1487,29 @@ def test_a_second_switched_team_undeclared_in_its_ledger_draws_start_disabled(wo
     assert 'data-team-act="start" data-team="duo"' in head and 'id="teamundeclared"' not in page
 
 
+def test_a_running_team_a_newer_home_holds_says_so_under_its_head(world, client, monkeypatch):
+    """§4.4c (TD-3956): a started team draws no **Start**, and the words `team_show` sends stand under its head."""
+    _tmp_path, fleet = world
+    plain = fleet.handle
+    words = "alpha runs a newer ShiftLead on shiftlead: promote this one"
+
+    def handle(method, params):
+        if method == "settings":
+            return {"teams": {}, "labels": {}, "switched_teams": {"duo": "shiftlead"}, "cut_over": "2026-11-29"}
+        if method == "team_show":
+            return _switched_show(team=params["team"], head={"word": "running"}, start_refused=words)
+        if method == "tools":
+            return _switched_tools()
+        if method in ("flows", "team_switch_preview"):
+            return {"flows": []}
+        return plain(method, params)
+
+    monkeypatch.setattr(fleet, "handle", handle)
+    page = client.get("/teams/duo").text
+    assert f'<div class="note warn">{words}</div>' in page
+    assert ">Start</button>" not in page.split('id="teamhead"')[1].split("</div>")[0]
+
+
 def test_beside_the_path_draws_each_audits_next_clock(world, client, monkeypatch):
     """§4.9d *The page*: the flow's audits each with its clock and when it next comes round (TD-2053)."""
     _tmp_path, fleet = world

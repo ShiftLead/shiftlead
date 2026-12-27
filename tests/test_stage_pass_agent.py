@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import agent_stage, hosts, roomwait
 from sessionorc.agent_stage import STAGE_EVERY, StageMixin, refused_words, rested_words, stage_teams, told
@@ -49,7 +50,7 @@ def test_the_person_is_told_the_flows_problems() -> None:
     assert text.startswith("Team t's flow stopped passing its check") and "- stage x has no reader" in text
 
 
-class _Agent(StageMixin):
+class _Agent(NoHomes, StageMixin):
     """The home: a registry of `/c/r` and `/c/s`, readings for `/c/r` only, a node `n` whose roster is `roster`."""
 
     host = "here"

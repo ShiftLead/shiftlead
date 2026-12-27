@@ -318,6 +318,10 @@ async def test_a_repo_no_team_names_is_read_and_stale_readings_drop(agent, monke
     agent._board_waits = {"gone": {"1": {}}, "named": {"2": {}}, "switching": {"3": {}}, "free": {"4": {}}}
     doc = {"teams": {"a": {"repo": "named"}, "b": {"repo": "switching"}}}
     by_repo = {"named": {"a": {}}}  # `switching`'s one team is mid-switch, so the pass leaves it out
+    # no step has read `free`'s branch: its records are not read, and the last reading stands (§4.4c)
+    await agent._unteamed_waits(calls, doc, by_repo, ["/x/free", "/x/named", "/x/switching"])
+    assert calls.read == [] and agent._board_waits["free"] == {"4": {}}
+    agent._homes_ran = {"/x/free"}
     await agent._unteamed_waits(calls, doc, by_repo, ["/x/free", "/x/named", "/x/switching"])
     assert set(agent._board_waits) == {"named", "free"}, "a repo off the roster, or not read this pass, drops"
     if marked:
@@ -338,6 +342,7 @@ async def test_the_stage_pass_reads_a_repo_when_no_team_is_switched_at_all(agent
     monkeypatch.setattr(agent_stage, "home_call", lambda _name: calls)
     monkeypatch.setattr(hosts.Host, "repos", lambda self: ["/x/free"])
     agent._repos = {"/x/free": _reading()}
+    agent._homes_ran = {"/x/free"}  # a step has read its branch (§4.4c)
     await agent._stage_pass()
     assert calls.read == ["/x/free"] and agent._board_waits == {
         "free": {SKEY.removeprefix("board:"): {"why": "no_team"}}
@@ -413,6 +418,7 @@ async def test_a_repo_whose_pull_requests_cannot_be_read_is_still_read_for_rule_
     agent._read_cut_over()
     calls = _Unteamed()
     agent._repos = {"/x/free": {**_reading(), "prs": {"error": "gh failed"}}}
+    agent._homes_ran = {"/x/free"}
     await agent._unteamed_waits(calls, {"teams": {}}, {}, ["/x/free"])
     assert calls.read == ["/x/free"]
     assert agent._board_waits == {"free": {SKEY.removeprefix("board:"): {"why": "no_team"}}}
@@ -452,6 +458,7 @@ async def test_a_repo_no_team_names_has_its_pull_requests_read_and_stale_ones_dr
     good = {**_reading(), "prs": {"open": [{"number": 5}], "recent": []}, "pr_orders": {"orders": [{"id": "pr:5"}]}}
     agent._repos = {"/x/free": good, "/x/unread": {**good, "prs": {"error": "gh failed"}}}
     agent._pr_waits = {"gone": {"1": {}}, "unread": {"2": {}}}
+    agent._homes_ran = {"/x/free", "/x/unread"}
     await agent._unteamed_waits(calls, {"teams": {}}, {}, ["/x/free", "/x/unread"])
     assert read == [("/x/free", [5], ["pr:5"])]
     assert agent._pr_waits == {"free": {"5": {"why": "no_team"}}, "unread": {"2": {}}}

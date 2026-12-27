@@ -714,6 +714,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     team_notes,
     waiting_sent,
     who_for_what,  # noqa: F401
+    with_listed,
 )
 from .rows import RowsKeeper
 from .spend import INTERACTIVE as SPEND_INTERACTIVE
@@ -4175,7 +4176,12 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A stale
             # team*, TD-2604), started or not
             notes = team_notes(
-                r, stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)), sessions
+                r,
+                with_listed(
+                    stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)),
+                    ((info.get("homes") or {}).get(str(r.get("name") or "")) or {}).get("teams") or (),
+                ),
+                sessions,
             )
         ctx = {
             "r": r,
@@ -7963,7 +7969,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if cut:  # **+ New team** is drawn disabled until the cut-over's marker (§4.9d *Before and after the cut-over*)
             listed = await read("flows")
             flows = [] if isinstance(listed, HTTPException) else [str(f["name"]) for f in listed.get("flows") or ()]
-            new_team = setmod.new_team_form(org, by_repo, repo_roots(readings), flows, host_name(), readings)
+            info = await read("host")
+            held_by = {} if isinstance(info, HTTPException) else info.get("homes") or {}
+            new_team = setmod.new_team_form(org, by_repo, repo_roots(readings), flows, host_name(), readings, held_by)
         card, head, group = None, None, None
         if team in org.teams or team in held:
             names = repo_roots(readings) if team in held else {}
