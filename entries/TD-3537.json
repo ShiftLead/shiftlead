@@ -2,22 +2,29 @@
  "id": "TD-3537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3537",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3537",
  "pr": 7125,
- "entered_at": "2026-12-27T22:43:56Z",
+ "entered_at": "2026-12-27T22:51:04Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e830b66959d9754a42239ee0801f9b3ffe88a2b2",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T22:43:56Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7125 at e830b6695. The verdict (checklist, no preset) stands and most figures check out; one defect in the checklist needs a fix. 1. build-changing: docs/decisions/2026-12-26-extra-usage-window.md, Next time. Step 3 raises the unit's MemoryMax and suites at once, but the write-down step is step 5, after them (\"each number you are about to change\"), and its commands (ao team show, ao gate) show neither. Step 11 restores only the reserve and \"each number written down in step 5\", so following the list leaves those two raised with their old values unrecorded. That is the failure this window had, and the synopsis says the list ends with putting things back. Fix: write down the unit's MemoryMax (systemctl show) and suites at once (ao doctor suites) before step 3, and restore them at the end. 2. minor: docs/synopses/TD-3537.md says design work spends usage \"without lengthening\" the test line. A docs-only precheck takes a suite slot (docs/cadence.toml precheck-paths-suite = \"on\"); use.jsonl from 12-23 09:49 to 12-25 01:00 has 293 docs-only runs, about 16% of the slot run time. The record says only that design work spent the most for the least test time. 3. minor: the record says that in the day and a half after, one in ten full suites waited over 5 minutes. use.jsonl, scope full, 12-25 01:00 to 12-26 13:00, gives 4.5 (median 0; the in-window 3.6 and 15 check out). 4. minor: the synopsis's What it assumes leaves out that test runs stay the limit, which the checklist's order rests on and which TD-3574 or parallel test files could change.",
+   "by": "ao-shiftlead-first-read-td-3537",
+   "to": "design",
+   "head": "e830b66959d9754a42239ee0801f9b3ffe88a2b2",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T22:44:39Z",
+    "ended": "2026-12-27T22:51:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 770222,
+      "cache_write": 85452,
+      "input": 20,
+      "output": 9016,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.509
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85"
+   },
+   "at": "2026-12-27T22:51:04Z"
   }
  ],
  "intent": null,
