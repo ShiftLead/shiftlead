@@ -380,11 +380,11 @@ def _write_move(
     if went == "merge":
         record["waits"] = "merging"
         record["merging"] = {"head": head, "stage": at, "outcome": outcome}
-        store.put_job(record, f"{outcome}: merging")
+        store.put_job(record, f"{outcome}: merging", again=True)
     elif went == "person":
-        store.put_job(stage_job.to_person(record, why), f"{outcome}: to the person")
+        store.put_job(stage_job.to_person(record, why), f"{outcome}: to the person", again=True)
     else:
-        store.put_job(record, f"{outcome}: to {went}")
+        store.put_job(record, f"{outcome}: to {went}", again=True)
 
 
 def pass_review(
@@ -433,7 +433,7 @@ def _close_unmerged(
             )
     step = {"from": at, "outcome": CLOSED_UNMERGED, "reason": said, "by": caller, "to": CLOSED, "head": pr.head}
     record["history"] = [*(record.get("history") or []), {**step, "at": _now()}]
-    store.put_job(stage_job.closed(record), f"{CLOSED_UNMERGED}: closed")
+    store.put_job(stage_job.closed(record), f"{CLOSED_UNMERGED}: closed", again=True)
     return {"entry": ref, "outcome": CLOSED_UNMERGED, "went": CLOSED, "repeat": False}
 
 

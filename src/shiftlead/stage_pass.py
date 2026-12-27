@@ -502,7 +502,7 @@ def open_sweep(
     ended = tuple(found.ended)
     if put is not None:
         try:
-            store.put_flow(repo.team, put, over=kept)
+            store.put_flow(repo.team, put, over=kept, again=True)
         except StateMoved:
             log.info("the flow copy of team %s moved before its new copy was stored; chosen again next pass", repo.team)
             return TeamPass(seen=found.seen, finished=found.finished, unended=tuple(unended), read=False, ended=ended)

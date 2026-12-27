@@ -144,7 +144,7 @@ def end_other(
         person = stage_audit.person_fields(cur, reason, stage_audit._stamp(now()))
         out = stage_audit.finished(cur, "other", reason, now(), person=person)
         out["measure"] = "ended"
-        store.put_audit(owner, key, out)
+        store.put_audit(owner, key, out, again=True)
     return out
 
 
@@ -397,7 +397,7 @@ def end_audit(
         )
         if pr is not None and fixes is not None:
             job = fix_job(fix_pr, owner, key, fixes, str(branch), ended["ended"]["at"])
-            store.put_fix(owner, key, ended, job, f"audit {owner}/{key} hands on #{fix_pr}")
+            store.put_fix(owner, key, ended, job, f"audit {owner}/{key} hands on #{fix_pr}", again=True)
         else:
-            store.put_audit(owner, key, ended)
+            store.put_audit(owner, key, ended, again=True)
     return {"entry": ref, "outcome": outcome, "went": PERSON if outcome == "other" else DONE, "repeat": False}

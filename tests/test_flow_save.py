@@ -61,7 +61,7 @@ class _Store:
     def _entry_path(tid):
         return tid
 
-    def write(self, changes, _message):
+    def write(self, changes, _message, **_kw):
         import json
 
         for tid, text in changes.items():

@@ -1,0 +1,98 @@
+"""What the state branch's files say of the homes that write it (design §4.4c *The homes' files*, *Two writers on one
+branch*): which homes are listed, and whether a write refused for its lease may be made again on the new tip.
+
+Pure: every function takes what was read. The reading and the writing are `shiftlead.stagerecord`'s."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Collection, Mapping
+from datetime import datetime, timedelta
+from typing import Any
+
+from sessionorc.instants import instant
+
+DIR = "homes"
+SHARED = "shared.json"
+QUIET = timedelta(hours=12)  # a file with no team counts for nothing this long after its `seen`
+VERSIONS = "flows/versions"
+RECORDS = ("entries", "jobs", "closed")  # the directories whose files are records that name their `team`
+
+
+def teams_of(doc: Mapping[str, Any] | None) -> dict[str, Any]:
+    got = doc.get("teams") if doc else None
+    return dict(got) if isinstance(got, Mapping) else {}
+
+
+def listed(hid: str, doc: Mapping[str, Any], shared: Mapping[str, Any] | None, now: datetime) -> bool:
+    """A home is listed while its file has no `taken`; one with no team, claim or branch and no shared work reads as
+    absent once `seen` is 12 hours old."""
+    if doc.get("taken"):
+        return False
+    if teams_of(doc) or doc.get("claims") or doc.get("branches"):
+        return True
+    if shared and shared.get("home") == hid:
+        return True
+    seen = instant(doc.get("seen"))
+    return seen is not None and now - seen < QUIET
+
+
+def others_listed(
+    files: Mapping[str, Mapping[str, Any]], shared: Mapping[str, Any] | None, me: str, now: datetime
+) -> dict[str, Mapping[str, Any]]:
+    """The other listed homes' files, by id."""
+    return {h: d for h, d in files.items() if h != me and listed(h, d, shared, now)}
+
+
+def home_of_path(path: str) -> str | None:
+    """The id of the home whose file `path` is, or None where it is no home's file."""
+    parts = path.split("/")
+    return parts[1].removesuffix(".json") if len(parts) == 2 and parts[0] == DIR and path.endswith(".json") else None
+
+
+def their_teams(files: Mapping[str, Mapping[str, Any]], me: str) -> set[str]:
+    """The teams the other homes' files list and this home's does not."""
+    theirs = {t for h, d in files.items() if h != me and not d.get("taken") for t in teams_of(d)}
+    return theirs - set(teams_of(files.get(me)))
+
+
+def _team_of(text: str) -> str | None:
+    """A record's `team`, None where the text is no record or names none."""
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return None
+    got = doc.get("team") if isinstance(doc, Mapping) else None
+    return got if isinstance(got, str) and got else None
+
+
+def _theirs(path: str, sides: tuple[str | None, str | None], me: str, teams: set[str]) -> bool:
+    """Whether the change of `path` (its text on each tip, None where the tip lacks it) is another home's own."""
+    if (hid := home_of_path(path)) is not None:
+        return hid != me
+    if path.startswith(f"{VERSIONS}/"):
+        return True
+    parts = path.split("/")
+    if len(parts) == 2 and parts[0] == "flows":
+        return parts[1].removesuffix(".yml") in teams
+    if len(parts) == 3 and parts[0] == "audits":
+        return parts[1] in teams
+    if len(parts) == 2 and parts[0] in RECORDS:
+        return all(_team_of(text) in teams for text in sides if text is not None)
+    return False
+
+
+def may_remake(
+    changed: Mapping[str, tuple[str | None, str | None]],
+    writes: Collection[str],
+    me: str,
+    before: Mapping[str, Mapping[str, Any]],
+    after: Mapping[str, Mapping[str, Any]],
+) -> bool:
+    """Whether a write refused for its lease may be committed again on the new tip (§4.4c *Two writers on one
+    branch*). `changed` is every path that differs between the tip written over and the new one, with its text on each;
+    `writes` the paths this write changes; `before` and `after` the homes' files of the two tips. Each changed path must
+    be another home's own (its file, a record, audit, job or flow copy of a team it lists on both tips, or a flow
+    version), and none a path this write changes."""
+    teams = their_teams(before, me) & their_teams(after, me)
+    return all(path not in writes and _theirs(path, sides, me, teams) for path, sides in changed.items())

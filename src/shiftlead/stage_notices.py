@@ -184,7 +184,7 @@ def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[
             out = {k: v for k, v in record.items() if k != "person_line"}
             if out.get("waits") == "person" and not out.get("closed_at"):
                 out.setdefault("person_reason", _reason(record))
-            store.put_job(out, "its board line is retired")
+            store.put_job(out, "its board line is retired", again=True)
     for (team, name), found in audits.items():
         if not found.get("person_line"):
             continue
@@ -193,7 +193,7 @@ def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[
             line = str((run or {}).get("person_line") or "")
             if not run or not line or line in failed:
                 continue
-            store.put_audit(team, name, {k: v for k, v in run.items() if k != "person_line"})
+            store.put_audit(team, name, {k: v for k, v in run.items() if k != "person_line"}, again=True)
 
 
 def _waiting(store: StageStore, key: str) -> tuple[Mapping[str, Any], str]:
@@ -235,7 +235,9 @@ def offer_again(store: StageStore, key: str, read_pr: Callable[[int], Mapping[st
         if _own_pr(record) != pr:
             raise Refused(f"{key} changed as you pressed: press again")
         out = stage_job.cleared(record)
-        store.put_job(stage_job.let_go(out) if state not in (None, "open") else out, "the person offered it again")
+        store.put_job(
+            stage_job.let_go(out) if state not in (None, "open") else out, "the person offered it again", again=True
+        )
 
 
 def dismiss(store: StageStore, key: str, reason: str) -> None:
@@ -247,7 +249,7 @@ def dismiss(store: StageStore, key: str, reason: str) -> None:
             record, now = _waiting(store, key)
             if now != reason:
                 raise Refused(changed)
-            store.put_job({**record, "dismissed": now}, "the person dismissed its notice")
+            store.put_job({**record, "dismissed": now}, "the person dismissed its notice", again=True)
         return
     team, slash, name = key.removeprefix(AUDIT_KEY).partition("/")
     with store.locked():
@@ -256,7 +258,7 @@ def dismiss(store: StageStore, key: str, reason: str) -> None:
             raise Refused(f"{key} no longer waits on you")
         if run["person_reason"] != reason:
             raise Refused(changed)
-        store.put_audit(team, name, {**run, "dismissed": reason})
+        store.put_audit(team, name, {**run, "dismissed": reason}, again=True)
 
 
 def pr_numbers(jobs: Mapping[str, Mapping[str, Any]]) -> Collection[int]:

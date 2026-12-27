@@ -123,11 +123,11 @@ class Store:
     def audit(self, team, key):
         return copy.deepcopy(self.record)
 
-    def put_audit(self, team, key, record):
+    def put_audit(self, team, key, record, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.writes.append("audit")
 
-    def put_fix(self, team, key, record, job, why):
+    def put_fix(self, team, key, record, job, why, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.jobs_[job["id"]] = copy.deepcopy(dict(job))
         self.writes.append("fix")
@@ -385,7 +385,7 @@ class MemStore:
     def audit(self, team, key):
         return copy.deepcopy(self.audits.get((team, key)))
 
-    def put_audit(self, team, key, record):
+    def put_audit(self, team, key, record, **_kw):
         self.audits[(team, key)] = copy.deepcopy(dict(record))
 
     def audit_versions(self, team, key):
@@ -443,7 +443,7 @@ class JobStore:
     def jobs(self):
         return {self.record["id"]: copy.deepcopy(self.record)}
 
-    def put_job(self, record, why):
+    def put_job(self, record, why, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.writes.append(why)
 

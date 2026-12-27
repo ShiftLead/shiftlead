@@ -38,7 +38,7 @@ class Store:
     def audit(self, team, key):
         return copy.deepcopy(self.record)
 
-    def put_audit(self, team, key, record):
+    def put_audit(self, team, key, record, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.writes.append((team, key, self.record))
 

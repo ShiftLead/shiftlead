@@ -170,7 +170,7 @@ class _One:
     def audit(self, team, key):
         return self.record
 
-    def put_audit(self, team, key, record):
+    def put_audit(self, team, key, record, **_kw):
         self.record = record
 
 

@@ -1008,5 +1008,5 @@ def switch_push(
     with store.locked():
         old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where, repo)
         if store.flow(team) != row["text"]:
-            store.put_flow(team, row["text"])
+            store.put_flow(team, row["text"], again=True)
     return _keys(row["doc"], old)

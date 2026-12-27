@@ -509,7 +509,7 @@ def test_rule_13_reads_another_homes_audit_as_elsewhere(two, holder):
 def _fail_write_once(monkeypatch) -> None:
     real, failed = StageStore.write, []
 
-    def write(self, changes, message):
+    def write(self, changes, message, **_kw):
         if not failed:
             failed.append(message)
             raise StateMoved()
@@ -519,7 +519,7 @@ def _fail_write_once(monkeypatch) -> None:
 
 
 def _origin_away(monkeypatch) -> None:
-    def write(self, changes, message):
+    def write(self, changes, message, **_kw):
         raise StateError("origin is away")
 
     monkeypatch.setattr(StageStore, "write", write)
@@ -584,7 +584,7 @@ def test_a_wait_whose_every_write_failed_ends_and_begins_no_second(two, monkeypa
     a.state = {}
     real = StageStore.write
 
-    def refuse(self, changes, message):
+    def refuse(self, changes, message, **_kw):
         raise StateMoved()
 
     monkeypatch.setattr(StageStore, "write", refuse)

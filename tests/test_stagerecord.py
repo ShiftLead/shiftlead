@@ -469,6 +469,7 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
         "stage_pass.py",
         "stage_question.py",  # its rounds' words and the home's on an archive answer, never the store
         "stage_tick.py",
+        "statebranch.py",  # names the store's module and reads nothing
         "switchover.py",
         "team_show.py",
     ]  # stage_job takes only the job key's pattern, stage_job_make, stage_job_end and stage_job_merge write a job's
