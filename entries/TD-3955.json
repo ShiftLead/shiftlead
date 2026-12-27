@@ -2,17 +2,18 @@
  "id": "TD-3955",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3955",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3955",
  "pr": 7117,
- "entered_at": "2026-12-27T01:50:11Z",
+ "entered_at": "2026-12-27T01:55:54Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "aac3fdf0e19cd3139fdbd942ecc2eb5547b82506",
+   "head": "11dae68bbd7696042e68f98f825f05052b3da3d2",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T01:50:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 11dae68bb. 1 minor finding: docs/history/TD-3955.md, second line, says the vendored ledgerboard's 20 later lines are taken out by its place in ignore: (TD-4288); TD-4288 is designed and not built, and .shiftlead.yml at this head and on main does not ignore it. Say 'will take out' or similar. Checked: the counts 1,728, 7, 22, 13 and the run range's one bare else reproduce from the audit's report at 7ec810081 (313 came out 314 by my classing, not counted as a finding); the design text agrees with coverage.py.",
+   "by": "ao-shiftlead-first-read-td-3955",
+   "to": "second-read",
+   "head": "11dae68bbd7696042e68f98f825f05052b3da3d2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3955",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:50:43Z",
+    "ended": "2026-12-27T01:55:54Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 465255,
+      "cache_write": 75923,
+      "input": 14,
+      "output": 5186,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4021
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 9538,
+      "cache_read": 628443,
+      "cache_write": 76357,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4637
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T01:55:54Z"
   }
  ],
  "intent": null,
