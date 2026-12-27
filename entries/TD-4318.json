@@ -2,17 +2,18 @@
  "id": "TD-4318",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4318",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4318",
  "pr": 7157,
- "entered_at": "2026-12-27T07:56:46Z",
+ "entered_at": "2026-12-27T08:00:23Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "d89f1cd65bf8e0cc83cf7ad17d18396d0c5992bb",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d89f1cd65bf8e0cc83cf7ad17d18396d0c5992bb",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T07:56:46Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at d89f1cd65. Ready: the claims check out against the repo (the code's only calls out are Claude's usage reading and the phone notice; the contract has usage_for; the flows name only opus, sonnet and fable; the cited design passages exist and say what the filed entries say), and Worth keeping has its three answers, the third one countable. Seven minor findings, none blocking; the design has no builds and archives its entry here, so nothing later carries them. (1) New: \u00a74.3 says every piece of work a model does is a session of a tool with an adapter, yet TD-4348, filed by the same pull request, lists readers that run as a subagent inside a session; *Where it runs* offers only a stage, seat, job or audit, so such a reader has no plain answer. (2) New: the design adds to what the design and review stages do (its own Worth keeping says so) and does not answer its four questions for that work. (3) New: the synopsis heading drops 'or an on-prem model' from the entry's title, which docs/synopses/README.md asks for whole; the whole title is 130 columns, over the page's 120. (4) Agreed with the first read: docs/briefs/techlead-context.md \u00a77 has no row for the new standing decision. (5) Agreed: \u00a74.9c carries a dated quote that belongs in docs/history/TD-4318.md. (6) Agreed: the synopsis says the rule holds for designs started once this merges, where the design exempts only merged ones, and says the second reader is always a Claude model, where TD-4348 says unless a repo sets others; the two open design pull requests, #7125 and #7155, give no work to a model, so nothing turns on it today. (7) Agreed: the briefs ask the questions of a design that starts a session or adds to a stage, seat, job or audit, narrower than the entry's Done when. Not checked: the first read's point that the look back leaves out TD-3745 and TD-3963.",
+   "by": "ao-shiftlead-second-read-td-4318",
+   "to": "fact-check",
+   "head": "d89f1cd65bf8e0cc83cf7ad17d18396d0c5992bb",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4318",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T07:58:05Z",
+    "ended": "2026-12-27T08:00:23Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 135467,
+      "cache_write": 43506,
+      "input": 6,
+      "output": 506,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7435
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T08:00:23Z"
   }
  ],
  "intent": null,
