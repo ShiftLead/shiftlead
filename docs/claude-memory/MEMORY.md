@@ -9,7 +9,7 @@
 - [Design review loop with Sonnet](design-review-loop-with-sonnet.md) — a mechanism that keeps failing rounds: ask if it is needed; after a push compare HEAD with origin
 - [Alternate review rounds](alternate-review-rounds.md) — outside a flow: Sonnet, fix, Fable, fix
 - [Scratch homes and sockets go in the scratch](scratchpad-too-long-for-unix-sockets.md) — `$SHIFTLEAD_SCRATCH/home`; nothing in ~/.cache or /var/tmp
-- [How a design round runs from a cloud session](cloud-design-round.md) — board park first, one branch, the reader files builds
+- [How a design round runs from a cloud session](cloud-design-round.md) — park on the entry first, one branch, the reader files builds
 - [Headless screenshots on kmaster](headless-screenshots-on-kmaster.md) — Playwright from `~/ao-shots/pwlib`; live UI read-only
 - [gh comment bodies go in a file](gh-comment-bodies-go-in-a-file.md) — `--body "…"` runs its backticks; `--body-file`
 - [Dates are local, but the ledger's are UTC](dates-and-pr-numbers-are-local-and-real.md) — never correct the helper's UTC date
@@ -19,7 +19,6 @@
 - [Design help text is bound to help.py](design-help-text-is-bound-to-help-py.md) — a design PR never rewords §4.5a's help list
 - [Delete only your own branches, by name](delete-only-your-own-branches-by-name.md) — never loop a delete over `git branch`
 - [Gate everything after a merge on its state](gate-everything-after-a-merge-on-its-state.md) — see `MERGED` before deleting or reporting
-- [Steer replies land on the board](steer-replies-land-on-the-board.md) — grep the board before merging at a bound
 - [Edit scripts assert before writing](edit-script-asserts-before-writing.md) — check counts first; never chain commit or `--continue`
 - [Never count the unread inbox](never-count-the-unread-inbox.md) — `--unread` marks read: save it whole
 - [Stop a scratch home by its pid](stop-a-scratch-home-by-its-pid.md) — `pkill -f` kills your own shell
@@ -38,9 +37,7 @@
 - [Show the unconstrained design pass](show-the-unconstrained-design-pass.md) — beside the house-style one
 - [Mockup from a static copy](mockup-from-a-static-copy.md) — of the live page, script-free
 - [Work open asks before idle](work-open-asks-before-idle.md) — a read ask is never rung again
-- [Decided in the filing PR](decided-in-the-filing-pr.md) — an answer before the filing PR merges
-- [A merge outside the flow leaves its ask](a-merge-outside-the-flow-leaves-its-ask.md) — answer it in the same close-out
-- [Board changes: close and add](board-changes-close-and-add.md) — never restore an item's file
+- [A merge outside the flow leaves its ask](a-merge-outside-the-flow-leaves-its-ask.md) — tell Paul in the same close-out
 - [Review rounds count once the design holds](review-rounds-count-once-the-design-holds.md) — not while Paul still reshapes it
 - [Review what is written after the last round](review-what-is-written-after-the-last-round.md) — it gets a round of its own
 - [A merged design can carry unapplied findings](a-merged-design-can-carry-unapplied-findings.md) — SHIP allows minors: carry them into the builds

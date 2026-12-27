@@ -475,7 +475,7 @@ not mix:
   again on that day; its state is `waiting` (design §4.4b). *Not:* a **snooze**, which
   is an Inbox row's, or hidden. — **decided** 2026-12-23 (Paul).
 - **moved repo** — one whose ledger declares `Ledgerboard: 4`, so what needs the person is on its entries alone
-  (design §4.4b *How a repo moves*; *designed, not built*, TD-3601). — *proposed* 2026-12-22.
+  (design §4.4b *How a repo moves*; this repo's move is made, TD-3601). — *proposed* 2026-12-22.
 - **board item** — one file of the board: a question or a small step for the person, with a `Due:` date and no number.
   A word for sessions, files and these docs; on a screen it is a *question*, or an entry that is *yours*. —
   **decided** 2026-12-21 (Paul), as *entry*.
