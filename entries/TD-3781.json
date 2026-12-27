@@ -2,16 +2,17 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3781",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-27T03:08:38Z",
+ "entered_at": "2026-12-27T03:12:25Z",
  "counts": {
-  "design:work-pushed": 9
+  "design:work-pushed": 9,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b55b4a5c1d42f802cfdfd18ec65489051ec06b8e",
+   "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -891,6 +892,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:08:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready: the design meets the Done when, files its builds, answers the three Worth keeping questions, and the code claims I checked hold (Not clear leaves no record line by being no reply; a reply to a permission row is refused today). Read at 7060de7a7. Three minor findings, none needing another read; they can be carried into TD-4182 and TD-4179. 1. minor, \u00a74.9j \"An answer does not speak against a line that is newer than it\": a marked line that the person rewords by hand keeps its old mark, so its day stays the mark's. An answer given before the hand edit can then support a rewording or a Take out: of the new words, and the synopsis's \"one you wrote by hand is as new as the day you committed it\" does not hold for it. (TD-4182: take the later of the mark's day and the commit's.) 2. minor, \u00a74.9j \"A proposal is a list of changes\": a replaces must be a line under the change's own heading, so the director can no longer move a line to a repo's heading or merge two that stand under different headings, which the whole-file rewrite could (director.md: a line about one repo goes under its ## heading). Take out: on one of them needs a later dated reference. The design does not name this as something that goes away. 3. minor, \u00a74.9j \"The record\": ao prefs training says nothing of a node. The record is the home's alone, so on a node it could print every kind with no counts, which reads as \"none yet\". \u00a74.7 has ao prefs say such things are the home's (at_home); TD-4179 should say the same for training.",
+   "by": "ao-shiftlead-first-read-td-3781",
+   "to": "second-read",
+   "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:08:53Z",
+    "ended": "2026-12-27T03:12:25Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2299229,
+      "cache_write": 178588,
+      "input": 34,
+      "output": 19484,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1391
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 278,
+      "output": 176740,
+      "cache_read": 16999040,
+      "cache_write": 1282025,
+      "turns": 137,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.596
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:12:25Z"
   }
  ],
  "intent": null,
