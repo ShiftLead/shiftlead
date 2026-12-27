@@ -609,17 +609,13 @@ def debt_cards(queue: Mapping[str, Any] | None, name: str, lists: list[dict[str,
             if not e.get("work_order"):
                 ext[str(e["id"])] = {**e, "kind_label": lst["label"]}
 
-    def _shown(q: str, name: str) -> str:  # `TD-n` for this repo's own, `<repo>#TD-n` for another's
-        repo, _, tid = q.rpartition("#")
-        return tid if repo == name else q
-
     def row(r: Mapping[str, Any]) -> dict[str, Any]:
         own = r.get("repo") == name
         return {
             **r,
             "priority": str(r.get("priority") or "").lower(),
-            "show": _shown(str(r.get("qid") or ""), name),
-            "afters": [_shown(str(a), name) for a in r.get("after") or []],
+            "show": entryid.show(str(r.get("qid") or ""), own=name),
+            "afters": [entryid.show(str(a), own=name) for a in r.get("after") or []],
             "anchor": str(r.get("id") or "") if own and not r.get("archived") else "",
             "ext": ext.get(str(r.get("id"))) if own and not r.get("archived") else None,
             "synopsis": synopsis_view(r.get("synopsis")),  # a design's row ends its title with it (TD-1536)

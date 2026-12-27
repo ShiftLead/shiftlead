@@ -5487,6 +5487,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
     order with `--repo`. An id takes `<repo>#TD-n` for another repo's entry; the repo defaults as `ao td
     add`'s does. The person's and an interactive session's: the home refuses an unattended one."""
     cards: list[dict[str, Any]] = (call_sync("queue", omit=["completed", "other_work"]) or {}).get("cards") or []
+    readings = call_sync("repos") or {}
+    entryid.learn(readings)  # each repo's prefixes, which say where an id is written bare
     if args.list:
         want = pathlib.Path(_td_repo(args.repo)[0]).expanduser().name if args.repo else None
         shown = [c for c in cards if not want or want in (c.get("repos") or ())]
@@ -5514,7 +5516,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
                 if any(r.get("state") == word and not r.get("archived") for r in rows):
                     status = word if status in ("", "ready") else f"{status} · {word}"
                 print(
-                    f"{num}  {_short(c['id'], want):<18} {pr} {(top.get('title') or '')[:70]} · "
+                    f"{num}  {entryid.show(c['id'], own=want):<18} {pr} {(top.get('title') or '')[:70]} · "
                     f"{n} entr{'y' if n == 1 else 'ies'} · {status}"
                     + (" · not landed — retrying" if c.get("not_landed") else "")
                 )
@@ -5530,7 +5532,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         if args.repo:
             raise
         home = ""  # outside a registered repo: every id names its repo
-    repos = entryref.repos_of(call_sync("repos") or {})
+    repos = entryref.repos_of(readings)
     q = _qid(args.entry, home, repos)
     card = next((c for c in cards if q in (c.get("order") or ())), None)
     if card is None:
@@ -5560,7 +5562,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
     shared = sorted(set(card.get("repos") or ()) & set((mc or card).get("repos") or ()))
     if not shared:
         raise AgentError(
-            f"{_short(q, home)} and {_short(m, home)} share no repo: a card moves among its own repo's cards"
+            f"{entryid.show(q, own=home)} and {entryid.show(m, own=home)} share no repo: "
+            "a card moves among its own repo's cards"
         )
     for repo in shared:  # the first by name whose order the move changes; with none, the home says already there
         mine = [c for c in ups if repo in (c.get("repos") or ())]
@@ -5572,11 +5575,11 @@ def cmd_rank(args: argparse.Namespace) -> int:
 
     def said() -> None:
         n = got.get("entries") or 1
-        who = f"{_short(str(got.get('card') or q), home)}'s card ({n} entr{'y' if n == 1 else 'ies'})"
+        who = f"{entryid.show(str(got.get('card') or q), own=home)}'s card ({n} entr{'y' if n == 1 else 'ies'})"
         if not got.get("moved"):
             print(f"{who} is already there: nothing lands")
             return
-        where = f"just above {_short(nxt, home)}" if nxt else f"just below {_short(prev, home)}"
+        where = f"just above {entryid.show(nxt, own=home)}" if nxt else f"just below {entryid.show(prev, own=home)}"
         now = f"is now {_numbers(got['places'])}, " if got.get("places") else "moves "
         print(f"{who} {now}{where} — lands within a minute")
 
@@ -5609,12 +5612,6 @@ def _qid(item: str, repo: str, repos: Mapping[str, entryref.Repo] | None = None)
     if not (r or repo):
         raise AgentError(f"{raw} names no repo, and this directory is not in a registered one: <repo>#{tid}, or --repo")
     return f"{r or repo}#{entryid.norm(tid)}"
-
-
-def _short(q: str | None, repo: str | None) -> str:
-    """A qid as `ao rank` prints it: the id alone in `repo`, `<repo>#TD-n` elsewhere."""
-    r, _, tid = str(q or "").partition("#")
-    return tid if r == repo else str(q or "")
 
 
 def _settle_mark(e: dict[str, Any], now: datetime | None = None) -> str:
@@ -6781,6 +6778,9 @@ def cmd_card(args: argparse.Namespace) -> int:
         if args.ui or os.environ.get("SHIFTLEAD_SESSION"):
             try:
                 got = _ui_card(base, args.ref)
+                # each repo's prefixes, which say where an id is written bare; unread, every id stays qualified
+                with contextlib.suppress(AgentError):
+                    entryid.learn(call_sync("repos") or {})
             except _NoUI:
                 raise _CardRefusal(f"no UI answers at {args.ui}" if args.ui else NO_UI_CARD) from None
         else:

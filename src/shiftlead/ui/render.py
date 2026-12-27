@@ -80,7 +80,7 @@ def _link(text: str, url: str, origin: str | None) -> str | None:
 _REPO = r"[A-Za-z0-9][\w.-]*(?:/[\w.-]+)*"  # a name, or an origin path (a GitLab group's `group/sub/name`)
 # an entry (`TD-n`, `<repo>#TD-n`) or a number (`#n`, `!n`, `<repo>#n`), the leftmost match taken whole
 _FORM = (
-    rf"(?:(?:(?P<erepo>{_REPO})#)?{entryid.linked_id()}|(?P<nrepo>{_REPO})?(?P<mark>[#!])(?P<num>\d+))"
+    rf"(?:(?:(?P<erepo>{_REPO})#)?{entryid.LINKED_ID}|(?P<nrepo>{_REPO})?(?P<mark>[#!])(?P<num>\d+))"
     r"(?![\w-]|\.\w)"
 )
 # before it, no word character and none of `- . # ! /`. A `/` is admitted only where a reference ends just before it,
@@ -117,16 +117,19 @@ SHAPES = {
 }
 
 _forges: tuple[Forge, ...] = ()
+_named: dict[str, dict[str, list[str]]] = {}  # `entryid.named_repos` as the caches were made against
 
 
 def set_forges(rows: Iterable[tuple[str, str | None, str, str]]) -> None:
     """The forge table, `(name, origin_path, forge, web)` for each registered repo; the caches of what was read
-    against it are cleared only when the rows differ."""
-    global _forges
+    against it are cleared only when the rows differ, or a repo's prefixes or entries under them have
+    (`entryid.learn`, which the same `repos` reading feeds)."""
+    global _forges, _named
     new = tuple(Forge(*r) for r in rows)
-    if new == _forges:
+    named = entryid.named_repos()
+    if new == _forges and named == _named:
         return
-    _forges = new
+    _forges, _named = new, named
     render.cache_clear()
     references.cache_clear()
     _named_refs.cache_clear()
@@ -182,6 +185,9 @@ def bare_refs(text: str) -> list[tuple[str, str]]:
         for m in _matches(run):
             if m.group("erepo") or m.group("nrepo"):
                 continue
+            # this names no repo, so it is read for `TD` alone: another prefix is characters here
+            if m.group("n") is not None and not entryid.linked(m.group("pre"), None, qualified=False):
+                continue
             form = entryid.spell(m.group("n")) if m.group("n") is not None else m.group("mark") + m.group("num")
             out.append((form, run[: m.start()]))
     return out
@@ -190,12 +196,15 @@ def bare_refs(text: str) -> list[tuple[str, str]]:
 def _reference(m: re.Match[str], repo: str) -> _Ref | None:
     """What a match links to in a text of `repo` ("" for none), or None where it is characters."""
     if m.group("n") is not None:
-        tid = entryid.spell(m.group("n"))
         name = repo
         if m.group("erepo"):
             if (f := _resolve(m.group("erepo"))) is None:
                 return None
             name = f.name
+        if not entryid.linked(m.group("pre"), name, qualified=bool(m.group("erepo"))):
+            return None
+        # spelled as its repo's ledger has it, whichever of the repo's prefixes was typed
+        tid = entryid.as_held(entryid.spell(m.group("n"), m.group("pre")), name)
         ref = f"{name}#{tid}" if name else tid
         href = f"/queue#{quote(name, safe='')}%23{tid}" if name else f"/queue#{tid}"
         shown = ref if name != repo else tid
@@ -350,7 +359,7 @@ def references(text: str, repo: str) -> tuple[tuple[str, str, int, int], ...]:
 
 
 # what every match of `REFERENCE` holds: a text with none names nothing, and costs no parse and no cache slot
-_MAY_NAME = re.compile(rf"[#!]\d|{entryid.linked_id()}", re.ASCII)
+_MAY_NAME = re.compile(rf"[#!]\d|{entryid.LINKED_ID}", re.ASCII)
 
 
 def named_refs(text: str, repo: str) -> tuple[str, ...]:

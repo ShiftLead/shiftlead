@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from sessionorc import entryid
 from sessionorc.instants import instant
 
 MAIL_WORDS_CUT = "its words are the person's to read"
@@ -121,7 +122,7 @@ def _card_row_line(r: Mapping[str, Any]) -> str:
     rest += [f"after {a}" for a in r.get("after") or ()]
     if r.get("archived") and r.get("resolved"):
         rest.append(str(r["resolved"]))
-    first = "  ".join(str(v) for v in (r.get("qid"), r.get("priority"), r.get("page")) if v)
+    first = "  ".join(str(v) for v in (entryid.show(str(r.get("qid") or "")), r.get("priority"), r.get("page")) if v)
     return "  " * (1 + int(r.get("depth") or 0)) + first + ("  " + " · ".join(rest) if rest else "")
 
 
@@ -173,7 +174,7 @@ def card_text(got: Mapping[str, Any], cut: bool | None = None) -> list[str]:
     if mentioned:
         lines.append("mentioned")
         for qid, items in mentioned.items():
-            lines.append(f"  {qid}")
+            lines.append(f"  {entryid.show(str(qid))}")
             for m in items:
                 words = " ".join(str(m.get("words") or "").split())
                 words = words if len(words) <= 100 else words[:99] + "…"

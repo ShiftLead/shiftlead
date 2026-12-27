@@ -51,7 +51,7 @@
   {#- §4.5a *PRs waiting* (§4.9b *The reader*, TD-093): the PR a held author put in front of you, a
       structured field drawn as a link — the text stays the author's text #}
   {%- if e.pr is number %} {% if e.pr_url %}<a class="ref" href="{{ e.pr_url }}" target="_blank" rel="noopener" title="the pull request this asks you to read (design §4.9b)">#{{ e.pr }}</a>{% else %}<span class="ref" title="the pull request this asks you to read (design §4.9b)">#{{ e.pr }}</span>{% endif %}{% endif %}
-  {%- if e.about %} <span class="st">re {{ e.about }}</span>{% endif %}
+  {%- if e.about %} <span class="st">re {{ e.about | shown_id }}</span>{% endif %}
   {%- if e.reply_to %} <span class="st">reply to {{ e.reply_to }}</span>{% endif %}
   {{- design_link(e) }}
   <span class="grow"></span>
@@ -914,7 +914,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
   {%- if e.from_open %} <a class="btn sm ghost" href="/focus/{{ e.from_open }}" title="Focus on {{ e.from_name }}">Open</a>{% endif %}
   <button class="badge team" data-team="{{ e.team or '' }}" title="{% if e.team %}team {{ e.team }}{% else %}no team{% endif %} — press: pick this team in the rail, again to unpick it">{{ e.team or 'No team' }}</button>
   <span class="badge kindmark k-answered">{% call cap() %}answered for you{% endcall %}</span>
-  {%- if e.about %} <span class="st">re {{ e.about }}</span>{% endif %}
+  {%- if e.about %} <span class="st">re {{ e.about | shown_id }}</span>{% endif %}
   <span class="grow"></span>
   {%- if not fold_open %}<a class="pagelink st" href="/inbox/{{ e.id }}" title="the whole entry, with its thread (Enter)">whole entry ›</a>{% endif %}
   <span class="st age" data-since="{{ e.at or '' }}">{{ e.age or '' }}</span>
@@ -2098,7 +2098,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {#- on a card its `**Ask:**` line is the sentence, else its title (§4.5 screen 12 *An item's shape*) -#}
 {%- if card_whole(mode, e) and e.ask %}<div class="body sentence">{{ md(e.ask, origin, inline=True, repo=e.name or "") }}</div>
-{%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}">{% if e.id %}<b class="mono">{{ e.id }}</b> {% endif %}{{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
+{%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}">{% if e.id %}<b class="mono">{{ (e.name ~ "#" ~ e.id) | shown_id }}</b> {% endif %}{{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
 {%- if e.detail %}
 {#- open where its **In full:** is folded apart, as a board item's is (§4.5 screen 12 *An item's shape*) #}
 {{ fold(e.row_id, fold_open or (e.answers and not card_whole(mode, e)) or board_in_full(e.detail).full != '', 'ledger', e) }}

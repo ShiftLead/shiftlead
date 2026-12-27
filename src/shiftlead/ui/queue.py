@@ -978,11 +978,6 @@ def _wins(closed: Any, at: datetime | None, now: datetime) -> list[str]:
     return [w for w, span in WINDOWS.items() if at is not None and now - at <= span and not (dated and w == "4h")]
 
 
-def _show(q: str, one_repo: bool) -> str:
-    """An entry as the page writes it: `TD-n` where the home reads one repo, else `<repo>#TD-n`."""
-    return q.rpartition("#")[2] if one_repo else q
-
-
 def limited_holder(holder: Any, now: datetime | None = None) -> Any:
     """A row's holder with `limit`, `limit_words`' word and hover, where a limit holds it (§4.5a *Queue card:
     holder's word*, TD-3209); any other holder as it is."""
@@ -1005,9 +1000,9 @@ def _row(
         "mentioned": list(((mentioned or {}).get(q) or {}).values()),
         **r,
         "priority": str(r.get("priority") or "").lower(),
-        "show": _show(q, one_repo),
-        "afters": [_show(str(a), one_repo) for a in r.get("after") or []],
-        "anchor": "" if r.get("archived") else _show(q, one_repo),
+        "show": entryid.show(q, one_repo=one_repo),
+        "afters": [entryid.show(str(a), one_repo=one_repo) for a in r.get("after") or []],
+        "anchor": "" if r.get("archived") else entryid.show(q, one_repo=one_repo),
         "ext": None,
         "synopsis": synopsis_view(r.get("synopsis")),  # a design entry's own line ends its title with it (TD-1536)
         "holder": limited_holder(r.get("holder"), now),
@@ -1464,7 +1459,8 @@ def card_wants(got: Mapping[str, list[Any]] | None, top: str, one_repo: bool) ->
     out["hidden"] = [str(r) for r in (got or {}).get(HIDDEN) or () if r]
     for sec in CARD_SECTIONS:
         for m in (got or {}).get(sec) or ():
-            m = {**m, "on": "" if m.get("on_row") == top else _show(str(m.get("on_row") or ""), one_repo)}
+            on = str(m.get("on_row") or "")
+            m = {**m, "on": "" if m.get("on_row") == top else entryid.show(on, one_repo=one_repo)}
             want = m.get("want") or want_of({}, sec)
             if want == "read":  # a `watch` or `fyi` board line the Inbox counts is fyi on a card
                 out["read"].setdefault(sec if sec in READ_LINES else "fyi", []).append(m)
@@ -2147,7 +2143,7 @@ def queue_view(
                 "at": at,
                 "age": _aged(c.get("at") or c.get("closed"), at, now),
                 "since": _aged_from(c.get("at") or c.get("closed"), at),
-                "show": _show(str(c.get("id") or ""), one_repo),
+                "show": entryid.show(str(c.get("id") or ""), one_repo=one_repo),
                 "priority": str(top.get("priority") or "").lower(),
                 "title": str(top.get("title") or (c.get("titles") or {}).get(c.get("id")) or ""),
                 "n": len(c.get("ids") or ents) or 1,
@@ -2155,7 +2151,7 @@ def queue_view(
                 # nothing to say is listed only on a line of more than one, and a line listing none does not open
                 "entries": [
                     {
-                        "show": _show(str(e.get("qid") or ""), one_repo),
+                        "show": entryid.show(str(e.get("qid") or ""), one_repo=one_repo),
                         "title": e.get("title") or "",
                         "pr": e.get("pr"),
                         "resolved": _plain(e.get("resolved")),
@@ -2413,7 +2409,7 @@ def _loose_card(cid: str, got: Mapping[str, list[Any]] | None, one_repo: bool) -
         "state": "",
         "show": (f"#{ref.rpartition('#')[2]}" if one_repo else ref)
         if ref.rpartition("#")[2].isdigit()
-        else (_show(ref, one_repo) if "#" in ref else ref),
+        else (entryid.show(ref, one_repo=one_repo) if "#" in ref else ref),
         "afters": [],
         "anchor": "",
         "ext": None,
@@ -2631,12 +2627,12 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
     for o in view.get("other") or ():
         o["off"] = status_pick or bool(repos) or bool(words)
     view["find_miss"] = None
-    ref = next(iter(_refs(entryid.upper(str(picks.get("find") or "")))), "")
+    ref = next(iter(findrule.typed_refs(str(picks.get("find") or ""))), "")
     if ref:
         held = {x for c in cards for r in [c.get("top") or {}, *(c.get("rows") or ())] if not r.get("archived")
                 for q in _refs(r.get("qid")) for x in (q, q.rpartition("#")[2])}  # fmt: skip
         repo, _, tid = ref.rpartition("#")
-        if ref not in held:
+        if ref not in held and not any(entryid.same_word(ref, h) for h in held):
             where = [repo] if repo else list(view.get("repos") or ())
             view["find_miss"] = {"id": tid, "repos": [{"name": r, "url": f"/repo/{quote(r)}#{tid}"} for r in where]}
     view["picks"] = dict(picks)

@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
+from sessionorc import build, entryid, hosts, identity, mail, paths, promote, teamstore
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
@@ -557,9 +557,9 @@ def state_words(state: Any, today: date_cls | None = None) -> str:
 
 
 def bare_id(ref: Any, own: Any) -> str:
-    """An id as the card draws it: bare in the card's own repo (`own#TD-n` → `TD-n`), another repo's qualified."""
-    s, o = str(ref or ""), str(own or "")
-    return s[len(o) + 1 :] if o and s.startswith(o + "#") else s
+    """An id as the card draws it: bare in the card's own repo (`own#TD-n` → `TD-n`), another repo's qualified unless
+    its prefix alone says whose it is (`entryid.show`)."""
+    return entryid.show(str(ref or ""), own=str(own or ""))
 
 
 def own_repo(card_id: Any) -> str:
@@ -629,6 +629,16 @@ templates.env.globals["DISK_WORD"] = queue_mod.DISK_WORD
 templates.env.globals["short_date"] = short_date
 templates.env.globals["state_words"] = state_words
 templates.env.globals["bare_id"] = bare_id
+
+
+def shown_id(ref: Any) -> str:
+    """A `<repo>#<id>` as the Inbox writes it, its repos mixed (§4.4 *On a screen the repo is shown only where it is
+    needed*): bare where the home reads one repo, or where its prefix alone says whose it is."""
+    return entryid.show(str(ref or ""), one_repo=entryid.one_repo())
+
+
+templates.env.filters["shown_id"] = shown_id
+templates.env.globals["entry_prefixes"] = entryid.prefix_map  # what `app.js`'s reader of an id takes (`<body>`)
 templates.env.globals["own_repo"] = own_repo
 templates.env.globals["cap_first"] = cap_first
 templates.env.globals["plain"] = rendermod.plain
