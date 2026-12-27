@@ -29,7 +29,7 @@ class NoHomes:
     async def _schedule_homes(self, team, repo):
         return None
 
-    def _homes_page(self, team, repo):
+    def _homes_page(self, team, repo, started=False):
         return True, None
 
     async def _homes_whose(self, team, repo):

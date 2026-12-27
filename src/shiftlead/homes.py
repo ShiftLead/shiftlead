@@ -304,7 +304,8 @@ class StepResult:
     """What one step leaves its caller to do. `held`: why no pass is taken on the repo (None: passes run); `stop`: the
     teams whose started mark to clear (`teamstore` `taken`); `end`: the teams whose stage, job and audit sessions to
     end; `notes`: `(fold, text)` to tell the person once; `branch` the reading taken, None where origin has none or it
-    was not read; `teams`: the teams this home lists."""
+    was not read; `teams`: the teams this home lists; `newer`: the words where another home's `format` is higher than
+    this build knows, which a started team's page says too."""
 
     held: str | None = None
     stop: list[str] = field(default_factory=list)
@@ -313,6 +314,7 @@ class StepResult:
     branch: Branch | None = None
     teams: tuple[str, ...] = ()
     refused: dict[str, str] = field(default_factory=dict)  # why each team not started here may not be, for the pages
+    newer: str | None = None
 
 
 def _start_wait(state: dict[str, Any], now: datetime, seen: Any = None) -> None:
@@ -439,14 +441,15 @@ def step(
     now: datetime | None = None,
     first: bool = False,
 ) -> StepResult:
-    """`_step` and, for the pages, why each of `set_up`'s teams that is not started may not be; a started one's head
-    says the newer home's words too. A read that fails there leaves the step's result standing."""
+    """`_step` and, for the pages, why each of `set_up`'s teams that is not started may not be, and a newer home's words
+    (`newer`), which a started team's page says. A read that fails there leaves the step's result standing."""
     out = _step(store, me, state, save, repo=repo, marks=marks, set_up=set_up, now=now, first=first)
     newer = higher_format(out.branch) if out.branch is not None else None
+    out.newer = held_words(newer, repo) if newer else None
     try:
         for team in sorted(set_up or ()):
-            if newer:
-                out.refused[team] = held_words(newer, repo)
+            if out.newer:
+                out.refused[team] = out.newer
             elif _marked((marks or {}).get(team)) != "started" and (
                 words := start_refusal(store, me, state, team=team, repo=repo, marks=marks, now=now)
             ):
@@ -485,6 +488,10 @@ def _step(
         out.branch = branch
         doc = branch.files.get(me.id)
         if doc and (taken := doc.get("taken")) and isinstance(taken, Mapping):
+            if set_up is None and state.get("told_taken") != _taken_key(taken):
+                # which teams to stop is in the settings: no act, and the file left as it is, until they can be read
+                out.held = taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))
+                return out
             doc = _taken(out, state, branch, repo, taken, marks, set_up, doc)
             # the caller clears these marks: settled as stopped, so the person is not told a second time
             marks = {**(marks or {}), **{t: {"stopped": {}} for t in out.stop}}
@@ -529,6 +536,10 @@ def _step(
     return out
 
 
+def _taken_key(taken: Mapping[str, Any]) -> str:
+    return f"{taken.get('by')}@{taken.get('at')}"
+
+
 def _taken(
     out: StepResult,
     state: dict[str, Any],
@@ -541,7 +552,7 @@ def _taken(
 ) -> Mapping[str, Any]:
     """The home finds its own file taken: it stops the teams it is set up with, ends their sessions and tells its
     person once. The file returned is read as holding no team, so its next write takes `taken` off."""
-    key = f"{taken.get('by')}@{taken.get('at')}"
+    key = _taken_key(taken)
     if state.get("told_taken") != key:
         teams = sorted(set(set_up or ()))
         out.stop = [t for t in teams if _marked((marks or {}).get(t)) == "started"]

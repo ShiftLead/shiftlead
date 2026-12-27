@@ -1780,9 +1780,8 @@ class SettingsMixin:
         repo = str(((doc.get("teams") or {}).get(name) or {}).get("repo") or "").strip()
         switched = teamstore.switched(doc, name)
         # why this home's **Start** is refused, in the words its press answers with (§4.4c *Start is refused*)
-        mine, refused = self._homes_page(name, repo) if switched else (True, None)  # type: ignore[attr-defined]
-        if teamstore.started(self._host_rec.get("teams"), name):
-            refused = None
+        started = teamstore.started(self._host_rec.get("teams"), name)
+        mine, refused = self._homes_page(name, repo, started) if switched else (True, None)  # type: ignore[attr-defined]
         reply = await asyncio.to_thread(
             home_call(TEAM).call,
             team=name,

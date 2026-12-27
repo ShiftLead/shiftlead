@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import json
+import threading
 from types import SimpleNamespace
 from typing import Any
 
@@ -13,11 +15,12 @@ import pytest
 from test_homes import two  # noqa: F401 — the fixture
 from test_stagerecord import repo  # noqa: F401 — the fixture `two` takes
 
-from sessionorc import agent_homes, agent_stage, hosts
+from sessionorc import agent_homes, agent_settings, agent_stage, hosts
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_homes import LOGIN_EVERY, HomesMixin
+from sessionorc.agent_settings import SettingsMixin
 from sessionorc.agent_stage import StageMixin
 from sessionorc.store import HostStore
 from shiftlead import cli, homes
@@ -184,7 +187,114 @@ def test_the_wait_and_standing_aside_survive_a_restart_and_hold_a_failed_step(ho
     assert asyncio.run(again._homes_step(root)).held == homes.WAIT_WORDS
     again._host_rec["homes"]["repos"].clear()
     again.__dict__.pop("_homes_held")
-    assert asyncio.run(again._homes_step(root)) is None
+    assert asyncio.run(again._homes_step(root)).held == agent_homes.UNREAD, "no reading since this start to stand"
+    monkeypatch.undo()
+
+
+def test_a_step_that_has_never_read_the_branch_leaves_the_pass_untaken(host, monkeypatch):
+    a, make, root = host
+    a.start("ao")
+    handed: list[list[str]] = []
+
+    class Passing(_Home, StageMixin):
+        async def _retake(self, _root) -> None:
+            pass
+
+    h = Passing(make().host_store.path)
+    _started(h)
+    a.store.write({f"homes/{h._homes_id()}.json": json.dumps({"name": "beta", "teams": {"mine": {}}}) + "\n"}, "t")
+    h._repos[root] = {"ledger": {"entries": []}, "prs": {"open": [], "recent": []}}
+    calls = SimpleNamespace(call=lambda **kw: handed.append(sorted(kw["teams"])))
+    real, away = homes.read, [True]
+
+    def read(store):
+        if away[0]:
+            raise StateError("origin is away")
+        return real(store)
+
+    def run() -> None:
+        asyncio.run(h._stage_repo(calls, root, {"root": root, "teams": {"ao": {}, "mine": {}}}))
+
+    monkeypatch.setattr(homes, "read", read)
+    run()
+    assert handed == [] and h._host_rec["teams"]["ao"]["started"], "nothing says whose `ao` is yet"
+    away[0] = False
+    run()
+    assert handed == [["mine"]] and h._host_rec["teams"]["ao"]["stopped"]["by"] == "taken"
+    away[0] = True
+    run()
+    assert handed == [["mine"], ["mine"]], "the last reading stands"
+    asyncio.run(h.rpc_repo_homes_act(new_id=True))
+    run()
+    assert len(handed) == 2, "a new id has read nothing yet"
+
+
+def test_a_started_team_a_newer_format_holds_says_so_on_its_page(host, monkeypatch):
+    a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+
+    class Shown(_Home, SettingsMixin):
+        def _team_node(self, _doc, _name):
+            return None
+
+        async def _host_logins(self, *_a, **_kw):
+            return SimpleNamespace(rows={})
+
+        async def _logins_elsewhere(self, _node):
+            return set()
+
+        def _team_head(self, _team, _doc=None):
+            return {}
+
+        def _set_marks(self):
+            return {}
+
+    monkeypatch.setattr(settings_mod, "team_extra", lambda *_a: 0)
+    monkeypatch.setattr(agent_settings, "home_call", lambda _name: SimpleNamespace(call=lambda **kw: {}))
+    h = Shown(make().host_store.path)
+    h._intent_sent = {}
+    a.start("ao")
+    h._homes_refused = {"ao": "a Start's refusal from before the team started"}
+    _started(h)
+    assert asyncio.run(h.rpc_team_show(team="ao")) == {}, "a started team has no Start to refuse"
+    a.store.write({f"homes/{a.me.id}.json": json.dumps({**a.file(), "format": 2}) + "\n"}, "newer")
+    h.__dict__.pop("_homes_read", None)
+    asyncio.run(h._homes_step(root))
+    assert asyncio.run(h.rpc_team_show(team="ao")) == {"start_refused": homes.held_words("alpha", name)}
+
+
+def test_new_id_waits_for_a_step_under_way_and_nothing_of_the_old_id_comes_back(host, monkeypatch):
+    _a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    had = h._homes_id()
+    inside, go_on = threading.Event(), threading.Event()
+    went_by: list[str] = []
+
+    def step(_store, me, state, save, **_kw):
+        went_by.append(me.id)
+        if not inside.is_set():
+            state["wait"] = {"since": "2026-12-26T12:00:00Z"}
+            inside.set()
+            assert go_on.wait(10)
+            save()
+        return homes.StepResult()
+
+    monkeypatch.setattr(homes, "step", step)
+
+    async def go() -> None:
+        first = asyncio.create_task(h._homes_step(root))
+        assert await asyncio.to_thread(inside.wait, 10)
+        renewing = asyncio.create_task(h.rpc_repo_homes_act(new_id=True))
+        behind = asyncio.create_task(h._homes_step(root))
+        await asyncio.sleep(0.2)
+        assert not renewing.done() and h._homes_id() == had
+        go_on.set()
+        await asyncio.gather(first, renewing, behind)
+
+    asyncio.run(go())
+    assert h._homes_id() != had and name not in (h._host_rec["homes"].get("repos") or {})
+    assert went_by == [had, h._homes_id()], "the step queued behind it goes by the new id"
 
 
 def test_a_held_repo_has_no_pass(host):

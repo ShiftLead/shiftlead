@@ -27,6 +27,7 @@ from sessionorc.models import now_iso
 
 HOMES = "homes"  # the `shiftlead.home_calls` entry point, and the `host` record's section
 LOGIN_EVERY = 3600.0  # seconds after it last asked that the homes' step asks the code host's account again
+UNREAD = "the homes' files have not been read since the host agent started"
 
 
 class _BranchFailed(RpcError):
@@ -90,6 +91,7 @@ class HomesMixin:
         repo = PurePath(root).name
         me = await self._homes_me(root)
         async with self._homes_lock(repo):
+            me["id"] = self._homes_id()  # as `--new-id` left it, where this call waited behind one
             if in_turn is not None:
                 kw.update(await in_turn())
             loop = asyncio.get_running_loop()
@@ -109,8 +111,9 @@ class HomesMixin:
     async def _homes_step(self, root: str) -> Any:
         """The homes' step of one registered checkout (§4.4c *The homes' files*), and what it leaves this home to do:
         the started marks it clears, the sessions it ends and what the person is told. Where the step fails, the last
-        reading stands, and a home held back stays held: the result says so and does nothing else; None where
-        nothing holds it."""
+        reading stands, and a home held back stays held: the result says so and does nothing else. With no reading to
+        stand, none since the host agent started, the result is held too, so no pass takes another home's team for this
+        one's; None where the last reading stands and nothing holds it."""
         repo = PurePath(root).name
         ran: set[str] = self.__dict__.setdefault("_homes_ran", set())
         doc: Mapping[str, Any] | None = None
@@ -128,7 +131,7 @@ class HomesMixin:
             if words := self._homes_held_now(repo):
                 self.__dict__.setdefault("_homes_held", {})[repo] = words
                 return home_call(HOMES).StepResult(held=words)
-            return None
+            return None if root in ran else home_call(HOMES).StepResult(held=UNREAD)
         ran.add(root)
         read: dict[str, Any] = self.__dict__.setdefault("_homes_read", {})
         if got.branch is not None:
@@ -138,6 +141,11 @@ class HomesMixin:
             held[repo] = got.held
         else:
             held.pop(repo, None)
+        newer: dict[str, str] = self.__dict__.setdefault("_homes_newer", {})
+        if got.newer:
+            newer[repo] = got.newer
+        else:
+            newer.pop(repo, None)
         refused: dict[str, str] = self.__dict__.setdefault("_homes_refused", {})
         for team in self._homes_set_up(repo, doc) or ():
             refused.pop(team, None)
@@ -271,13 +279,35 @@ class HomesMixin:
     def _homes_root(self, repo: str) -> str | None:
         return next((str(r) for r in hosts.local_host().repos() if PurePath(str(r)).name == repo), None)
 
-    def _homes_page(self, team: str, repo: str) -> tuple[bool, str | None]:
+    def _homes_page(self, team: str, repo: str, started: bool = False) -> tuple[bool, str | None]:
         """For a page: whether `team`'s name is this home's on `repo`, and why its **Start** would be refused, both as
-        the last homes' step left them, so a page waits for no step and asks origin nothing. Before a step has read the
+        the last homes' step left them, so a page waits for no step and asks origin nothing. A `started` team has no
+        **Start** to refuse: only a newer home's `format`, which holds its passes, is said. Before a step has read the
         repo the team is this home's and nothing is refused; the press says why."""
         branch, me = self._homes_predicate(repo)
         mine = branch is None or not home_call(HOMES).not_mine(me, branch)(team)
-        return mine, self.__dict__.get("_homes_refused", {}).get(team)
+        kept, key = ("_homes_newer", repo) if started else ("_homes_refused", team)
+        return mine, self.__dict__.get(kept, {}).get(key)
+
+    async def _homes_new_id(self) -> str:
+        """`--new-id` once it has every repo's turn: a step under way ends first, so its `save` writes back nothing of
+        the old id, and the readings taken under that id are dropped."""
+        async with self.__dict__.setdefault("_homes_new_id_lock", asyncio.Lock()):
+            locks: dict[str, asyncio.Lock] = self.__dict__.setdefault("_homes_locks", {})
+            held: list[asyncio.Lock] = []
+            try:
+                while left := [locks[r] for r in sorted(locks) if locks[r] not in held]:  # one made while we waited
+                    for lock in left:
+                        await lock.acquire()
+                        held.append(lock)
+                rec = self._homes_rec()
+                hid = home_call(HOMES).new_id(rec, lambda: self.host_store.save(self._host_rec))  # type: ignore[attr-defined]
+                for reading in ("_homes_read", "_homes_held", "_homes_newer", "_homes_refused", "_homes_ran"):
+                    self.__dict__.pop(reading, None)
+                return str(hid)
+            finally:
+                for lock in held:
+                    lock.release()
 
     async def rpc_repo_homes_act(
         self, repo: str = "", take_over: str = "", new_id: bool = False, caller: Any = None
@@ -289,10 +319,7 @@ class HomesMixin:
             self._graph(),  # type: ignore[attr-defined]
         )  # fmt: skip
         if new_id:
-            rec = self._homes_rec()
-            hid = home_call(HOMES).new_id(rec, lambda: self.host_store.save(self._host_rec))  # type: ignore[attr-defined]
-            self.__dict__.pop("_homes_read", None)
-            self.__dict__.pop("_homes_held", None)
+            hid = await self._homes_new_id()
             return {"change": f"this home is now {hid}"}
         if not take_over:
             raise RpcError("name the act: take_over, or new_id")

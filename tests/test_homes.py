@@ -450,6 +450,23 @@ def test_a_home_that_finds_itself_taken_stops_though_its_own_push_fails(two, mon
     assert out.branch is not None, "the new reading is kept"
 
 
+def test_a_taken_home_with_no_readable_settings_waits_before_it_acts_or_writes(two):
+    a, b = two
+    a.start("ao")
+    b.set_up, b.marks = ["ao"], {"ao": {"stopped": {"at": "x"}}}
+    assert homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=b.set_up, now=NOW)
+    a.set_up = None
+    mark = a.state["mark"]
+    for first in (True, False):
+        out = a.step(NOW + timedelta(minutes=1), first=first)
+        assert out.held == homes.taken_words("repo", "beta") and not out.stop and not out.end and not out.notes
+    assert a.file()["taken"] and a.state["mark"] == mark and "told_taken" not in a.state
+    a.set_up = ["ao"]
+    out = a.step(NOW + timedelta(minutes=2))
+    assert out.stop == ["ao"] and out.end == ["ao"] and [n[0] for n in out.notes] == ["homes-taken:repo"]
+    assert a.file() is None
+
+
 def test_a_started_team_another_lists_is_stopped_though_another_write_is_due_and_fails(two, monkeypatch):
     a, b = two
     a.start("ao")
