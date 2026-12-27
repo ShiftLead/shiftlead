@@ -2,17 +2,18 @@
  "id": "TD-4092",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4092",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4092",
  "pr": 7109,
- "entered_at": "2026-12-27T00:05:32Z",
+ "entered_at": "2026-12-27T00:16:08Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "81fc4be3a4369c8635552e73eca064b150acfe75",
+   "head": "986a32b1ac0883c2d3e898f95984291e2ee87e21",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:05:32Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 986a32b1a. Both fixes asked for in the last review hold: a look is no line of the box and counts toward none (queue.attach, tested), and the retaken desk and phone screenshots match the UI check. The new browser test covers a line's Done, its Not yet and All done. The grouped-steps, find, moved-needs and ledger suites pass at the head (337), and the precheck is green. 1 finding. minor: app.py:1702 still registers the template global closed_line, which no template reads now that queue_ticket.html takes closed_step; drop that line (CLOSED_LINE itself is still used).",
+   "by": "ao-shiftlead-review-td-4092",
+   "to": "protected-read",
+   "head": "986a32b1ac0883c2d3e898f95984291e2ee87e21",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4092",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:06:22Z",
+    "ended": "2026-12-27T00:16:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 447974,
+      "cache_write": 105274,
+      "input": 12,
+      "output": 4877,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0294
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 12583,
+      "cache_read": 1346033,
+      "cache_write": 161433,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8124
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T00:16:08Z"
   }
  ],
  "intent": null,
