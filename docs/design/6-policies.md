@@ -3263,10 +3263,14 @@ is agent code and needs no grant; a session doing the same work does.
       - **A home that has just started is given three minutes to settle** (TD-4304; *designed, not built*, TD-4315: today
         the first slow load spends the page's one retry). It holds for every load and read the smoke judges: the HTTP
         half's, the browser half's and the `ao` reads.
-        - **The rule.** A load past its bound (for an `ao` read, exit 3 too) is tried again after `RETRY_PAUSE` and spends no
-          retry, where that try begins within `SETTLE` (180 seconds) of the UI's port answering. Where it would begin later,
+        - **The rule.** A load or read that got **no answer** is tried again after `RETRY_PAUSE` and spends no
+          retry, where that try begins within `SETTLE` (180 seconds) of the UI's port answering. *No answer* is a load or
+          an `ao` read past its bound, an `ao` read's exit 3, and the running build's read exiting 0 with a null `build`,
+          which is how `ao service status` says that the host agent did not answer it. That read is the smoke's first, right
+          after the port answers, so it is the likeliest to meet a home still starting. Where the try would begin later,
           it is judged as above, its one retry included. One that answers on such a try passes, told: *Sessions / slow
-          while the home started: answered in 3.1 s, 85 s after the UI*. What fails at once still does.
+          while the home started: answered in 3.1 s, 85 s after the UI*. What fails at once still does, a build that is not
+          the promoted one among it; and a `build` given with no commit in it is an answer, so it has its one retry as now.
         - **Why.** The reading before the install is of a home that has run for hours, and the smoke's first loads are of
           one a minute old. Of the 20 starts from 2026-12-25 00:37 to 2026-12-26 11:28 (local), 7 had a build of the page
           rows over 20 s in their first two minutes, one of 59 s; between the third and the fifth minute the median build
@@ -3279,7 +3283,8 @@ is agent code and needs no grant; a session doing the same work does.
           loads once, as now.
         - **What it does to the clocks.** `DEADLINE` and `SMOKE_BOUND` stay. A page that never answers is judged at most 235
           seconds after the UI's port answers where it is the first to hang (its last free try begins by 180, ends by 200,
-          and the retry after the pause ends by 235), so by 325 of the 480 even where the port took its whole `WAIT_BOUND`. A
+          and the retry after the pause ends by 235), so by 325 of the 480 even where the port took its whole `WAIT_BOUND`. An
+          `ao` read, whose bound is `AO_BOUND` (60 seconds), is by the same count judged by 315, so by 405 of the 480. A
           build that hangs a page the old one answered so still fails and is put back. The browser half's uncut timeout
           grows by what is left of `SETTLE` when it starts, so in a settling home it is cut by `DEADLINE` instead. Accepted:
           there a browser that hangs outside any load, or five pages that each hang in the browser and hung before the
@@ -3346,7 +3351,8 @@ is agent code and needs no grant; a session doing the same work does.
       is set, the smoke makes its `ao service status --json` read and the build check (TD-1041) first, once
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
-      gives none when the agent does not answer it. A build read is judged at once, another or none failing
+      gives none when the agent does not answer it; in a home that has just started, those tries are free (*A home that has
+      just started is given three minutes to settle*, above; *designed, not built*, TD-4315). A build read is judged at once, another or none failing
       as before. A read that gives no JSON is never told and passed over: where it is past `AO_BOUND` twice and
       unanswered before the install too, the smoke exits 75, *smoke could not judge:
       running build unknown — <the read's words> — <the host's load>*, and otherwise it fails as any read
