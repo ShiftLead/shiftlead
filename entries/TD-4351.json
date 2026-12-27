@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4351",
+ "holder": null,
  "branch": "td-4351-person-moved-ledger",
  "pr": 7169,
  "entered_at": "2026-12-27T20:06:26Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "9576fa406e3999cb1664a1428d6241b5764ab499",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "9576fa406e3999cb1664a1428d6241b5764ab499",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T20:06:26Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 9576fa406. minor: I agree with the earlier review's finding, by reading: `ledger.checkout_readme` opens `ledger_path(root)` without `layout_at`, so a moved repo whose .shiftlead.yml still names the single-file ledger after its split is taken as unmoved, and is refused or asked by its board's line. `checkout_moved` had this gap before, so it does not hold the merge. Checked: test_stage_end, test_stage_tick and test_person_words pass at the head, and the two stage files also pass merged with today's main; 7 of the new tests fail with the old _person_of put back; the remaining board_people readers in sessionorc serve board items alone; the design text, history and TD-4356's live gate match the code.",
+   "by": "ao-shiftlead-protected-read-td-4351",
+   "to": "merge",
+   "head": "9576fa406e3999cb1664a1428d6241b5764ab499",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4351",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T20:07:08Z",
+    "ended": "2026-12-27T20:11:20Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 217462,
+      "cache_write": 65821,
+      "input": 8,
+      "output": 3337,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6368
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T20:11:20Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "9576fa406e3999cb1664a1428d6241b5764ab499",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
