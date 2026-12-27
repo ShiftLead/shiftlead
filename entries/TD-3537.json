@@ -1,0 +1,26 @@
+{
+ "id": "TD-3537",
+ "team": "ao-grind",
+ "flow": "design-wise",
+ "stage": "design",
+ "holder": "ao-shiftlead-design-td-3537",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-27T00:58:47Z",
+ "counts": {},
+ "moves": 0,
+ "offers": 1,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": null,
+ "verdicts": {},
+ "history": [],
+ "intent": null,
+ "closed_at": null,
+ "spent_before": {
+  "ao-shiftlead-design-td-3537": {}
+ },
+ "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+}
