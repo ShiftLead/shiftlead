@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": null,
+ "holder": "ao-shiftlead-fact-check-td-4304",
  "branch": "design-td-4304",
  "pr": 7118,
  "entered_at": "2026-12-27T05:57:58Z",
@@ -15,7 +15,7 @@
   "fact-check:changes-wanted": 1
  },
  "moves": 11,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -601,7 +601,19 @@
     }
    }
   },
-  "ao-shiftlead-fact-check-td-4304": {}
+  "ao-shiftlead-fact-check-td-4304": {
+   "claude-sonnet-5-6": {
+    "input": 50,
+    "output": 19238,
+    "cache_read": 2860733,
+    "cache_write": 138361,
+    "turns": 25,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.032
+    }
+   }
+  }
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
