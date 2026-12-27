@@ -2,20 +2,20 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-4155",
+ "stage": "first-read",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T01:37:26Z",
+ "entered_at": "2026-12-27T02:09:32Z",
  "counts": {
-  "design:work-pushed": 7,
+  "design:work-pushed": 8,
   "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -832,6 +832,55 @@
    "to": "design",
    "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
    "at": "2026-12-27T01:37:26Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-4155",
+   "to": "first-read",
+   "head": "cf6be1dbf3c31ff3d53fe3fe5da3010fde2bd11b",
+   "run": {
+    "session": "ao-shiftlead-design-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:50:52Z",
+    "ended": "2026-12-27T02:09:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1534110,
+      "cache_write": 94393,
+      "input": 38,
+      "output": 9724,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2566
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 288,
+      "output": 141404,
+      "cache_read": 19615944,
+      "cache_write": 1104680,
+      "turns": 132,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 15.5899
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T02:09:32Z"
   }
  ],
  "intent": null,
@@ -869,5 +918,6 @@
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
  "merging": null,
- "gate_after_merge": false
+ "gate_after_merge": false,
+ "last_step": null
 }
