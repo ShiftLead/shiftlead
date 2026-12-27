@@ -38,7 +38,7 @@ def is_message(w: str) -> bool:
 def is_id_word(w: str) -> bool:
     """Whether a lower-cased find word is in an id's form: `TD-n`, `<repo>#TD-n`, `#n`, `<repo>#n`, `!n`, `<repo>!n`
     or a message id."""
-    return bool(entryid.FIND_RE.fullmatch(w) or _NUMBER.fullmatch(w)) or is_message(w)
+    return bool(entryid.is_find_id(w) or _NUMBER.fullmatch(w)) or is_message(w)
 
 
 def in_text(w: str, text: str) -> bool:
@@ -68,5 +68,5 @@ def in_tokens(w: str, text: str) -> bool:
     # a token that matches ends with the word's last digits, padded or not: a text without them is not split
     if w[len(w.rstrip("0123456789")) :] not in text:
         return False
-    entry = bool(entryid.FIND_RE.fullmatch(w)) and "#" not in w
+    entry = bool(entryid.is_find_id(w)) and "#" not in w
     return any((t := entryid.unpad(trim(x))) == w or (entry and t.endswith(f"#{w}")) for x in text.split())

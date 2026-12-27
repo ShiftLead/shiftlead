@@ -63,6 +63,7 @@ from sessionorc.models import (
     has_work,
     is_ended,
     now_iso,
+    reference_of,
 )
 
 log = logging.getLogger(__name__)
@@ -696,7 +697,11 @@ class MailMixin:
             )
         mine = [e for e in self.person_inbox if e.from_ == self._address(me) and not e.closed_reason]
         mine = [e for e in mine if e.kind in ASK_KINDS and e.open or e.kind == "note"]
-        same = [e for e in mine if e.kind == kind and e.shows == shows and (e.abouts or [e.about])[:1] == refs[:1]]
+
+        def first(abouts: list[Any]) -> list[str]:  # one entry however it was spelled when sent (§4.4)
+            return [queue_mod.held_spelling(str(a)) for a in abouts[:1]]
+
+        same = [e for e in mine if e.kind == kind and e.shows == shows and first(e.abouts or [e.about]) == first(refs)]
         if same:
             raise RpcError(f"already open: {same[0].id} (design §4.9b *One open copy*)", open=same[0].id)
         if kind == "ask" and parsed[0] is not None and parsed[0].kind == "gap":
@@ -2392,6 +2397,9 @@ class MailMixin:
         # -- `about` from the sender's one live claim, declared, else derived (§4.10, TD-748): what a
         # Queue card reads to draw the message on its row; none, or several, and it stays empty. A
         # reply keeps its thread's, so one thread is never about two entries --
+        # an id typed as an id, `<repo>#` or not (§4.4 *An entry's id carries its repo's short name*)
+        if about and entryid.REF_RE.fullmatch(about.strip()):
+            about = self._typed_ref(about.strip(), self._claim_repo(me) if me else None)
         if not about and replied is not None:
             about = replied.about
         if not about and me is not None:
@@ -3043,12 +3051,16 @@ class MailMixin:
         case and runs of white space folded; with no `about`, the same text too. Either kind refuses
         either; another sender's question, a `note` and a `reply` are not read."""
         mine = {sender} | {k for k in records if sender in mail.chain(records, k, self._successor)}
-        about, subject = _fold(entry.about), _fold(entry.subject or mail.subject_of(entry.text))
+
+        def on(m: MailEntry) -> str:  # one entry however it was spelled when sent (§4.4)
+            return _fold(reference_of(m.about, m.repo) or m.about)
+
+        about, subject = on(entry), _fold(entry.subject or mail.subject_of(entry.text))
         text = _fold(entry.text)
         for e in self.person_inbox:
             if not e.open or e.orphaned or e.from_ not in mine:
                 continue
-            if _fold(e.about) != about or _fold(e.subject or mail.subject_of(e.text)) != subject:
+            if on(e) != about or _fold(e.subject or mail.subject_of(e.text)) != subject:
                 continue
             if not about and _fold(e.text) != text:
                 continue
@@ -3140,6 +3152,8 @@ class MailMixin:
         ids: list[str] = []
         others: list[str] = []
         for m in entryid.REF_RE.finditer(text):
+            if not m["repo"] and entryid.prefix_of(m["id"]) not in entryid.prefixes_of(repo):
+                continue  # an ordinary word, or another repo's name: the outcome is prose (§4.4)
             # the repo's name alone or as the forge writes it, `<owner>/<name>`
             named = (m["repo"] or "").lstrip("([{`'\"*").rsplit("/", 1)[-1]
             if not named or named.casefold() == repo.casefold():

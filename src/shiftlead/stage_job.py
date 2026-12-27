@@ -382,12 +382,13 @@ def entries_work(
     prs: Iterable[Mapping[str, Any]],
     *,
     held: Collection[int] = (),
+    repo: str = "",
 ) -> frozenset[int]:
     """The numbers of the open pull requests that are the work of a pickable entry with no open stage record, which
     the Offer act takes and the seat for pull requests nobody holds skips (design §4.9c *Ways in*, §4.9e *Work in
     flight*): `stage_work.entry_work`'s match, the one the Offer act reads. One whose files are not read at its head
     yet may be an entry's, so it is skipped on this reading too."""
-    return frozenset(entry_prs(pickable, entries, prs, held=held))
+    return frozenset(entry_prs(pickable, entries, prs, held=held, repo=repo))
 
 
 def entry_prs(
@@ -396,6 +397,7 @@ def entry_prs(
     prs: Iterable[Mapping[str, Any]],
     *,
     held: Collection[int] = (),
+    repo: str = "",
 ) -> dict[int, str]:
     """`entries_work`'s pull requests, each with the pickable entry it is the work of."""
     rows = list(prs)
@@ -403,7 +405,7 @@ def entry_prs(
     for tid in pickable:
         if _open(entries.get(tid)):
             continue
-        got = stage_work.entry_work(tid, rows, held=held)
+        got = stage_work.entry_work(tid, rows, held=held, repo=repo)
         if got.pr is not None and isinstance(got.pr.get("number"), int):
             out[got.pr["number"]] = tid
     return out

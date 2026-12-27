@@ -13,7 +13,7 @@ a draft, is held by a live session or named by an open job record, or is another
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -39,12 +39,23 @@ class EntryWork:
     ours: bool = True
 
 
-def branch_ids(branch: object) -> frozenset[str]:
+def branch_ids(branch: object, prefixes: Sequence[str] = entryid.PREFIXES, held: Iterable[str] = ()) -> frozenset[str]:
     """The entry ids a branch name holds as whole tokens: `td2051-acts` and `TD-2051/acts` hold TD-2051, `td-205-1`
     holds TD-205 alone, and `xtd2051` and `td2051b` hold none."""
     if not isinstance(branch, str):
         return frozenset()
-    return frozenset(entryid.written(m.group(1)) for m in entryid.TOKEN_RE.finditer(branch))
+    held = tuple(held)
+    return frozenset(x for t in entryid.branch_ids(branch, prefixes) if (x := entryid.held_as(t, held)))
+
+
+def named_ids(branch: object, tid: str, repo: str | None = None) -> frozenset[str]:
+    """The ids of a branch compared with the one entry `tid` of `repo`: `tid`'s prefix and that repo's are read, never
+    another repo's. An id of `tid`'s number is `tid`; any other counts as another's, held or not, so a branch of two
+    names neither alone."""
+    if not isinstance(branch, str):
+        return frozenset()
+    found = entryid.branch_ids(branch, (entryid.prefix_of(tid), *entryid.prefixes_of(repo)))
+    return frozenset(entryid.held_as(t, (tid,)) or t for t in found)
 
 
 def _filing(row: Mapping[str, Any]) -> bool | None:
@@ -91,6 +102,7 @@ def aside_work(
     held: Collection[int] = (),
     jobs: Collection[int] = (),
     passed: Collection[int] = (),
+    repo: str | None = None,
 ) -> list[Aside]:
     """The open pull requests `tid`'s set-aside act takes, from the forge's own list: those whose branch holds this
     entry's id and no other's, a fork's, a sync's and one on a head the gate sweep uses passed over as `entry_work`
@@ -105,7 +117,7 @@ def aside_work(
             or row.get("sync")
             or branch.startswith(reports.SYNC_BRANCH)
             or reports.gate_head(branch)
-            or branch_ids(branch) != {tid}
+            or named_ids(branch, tid, repo) != {tid}
         ):
             continue
         whose = row.get("outside")
@@ -123,13 +135,18 @@ def aside_work(
 
 
 def entry_work(
-    tid: str, prs: Iterable[Mapping[str, Any]], *, held: Collection[int] = (), jobs: Collection[int] = ()
+    tid: str,
+    prs: Iterable[Mapping[str, Any]],
+    *,
+    held: Collection[int] = (),
+    jobs: Collection[int] = (),
+    repo: str | None = None,
 ) -> EntryWork:
     """What `tid`'s open pull requests mean for its offer. `prs` are the repo's rows and `held` the numbers of those a
     live session holds, which the caller reads with its own view of who is live (the switch-over's check passes the
     view with every session it will have ended taken as gone). `jobs` are the numbers an open job record names
-    (`stage_job.named_prs`)."""
-    matches = [row for row in prs if may_be_work(row) and branch_ids(row.get("branch")) == {tid}]
+    (`stage_job.named_prs`). `repo`, the entry's, says whose prefixes a branch is read by."""
+    matches = [row for row in prs if may_be_work(row) and named_ids(row.get("branch"), tid, repo) == {tid}]
     if not matches:
         return EntryWork("none")
     row = max(matches, key=_newest)

@@ -168,6 +168,13 @@ WORK_STEPS = (
     "what was done, not as open work. For each, read its line first (`ao board show <its id>`), tell me what it asks "
     "of me, wait for me, and once it is done close it (`ao board edit done --key <its id>`) before the next."
 )
+# …and a moved repo's lines, each an open entry's step (TD-4092)
+WORK_STEPS_ENTRIES = (
+    "I opened this session from the Queue to take the steps that wait on me on entries of {repo}'s ledger ({ledger}), "
+    "one at a time, in this order: {steps}. For each, read its entry first, tell me what it asks of me, wait for me, "
+    'and once it is done close it (`agent-cadence run ledger.py found TD-n --why "<what was done, and what you read '
+    'to see it>"`, landed by pull request) before the next.'
+)
 # The header's press on a card where two or more items wait on the person (design §4.5 screen 12 *Started from the
 # header on a card with items*, TD-1338, built by TD-1340): the walk sentence, in place of `WORK_OPENING`'s
 WORK_ALL = (
@@ -511,7 +518,8 @@ def work_text(
     elif walk:
         opening = WORK_ALL
     if steps:  # the grouped steps' press (TD-3497): the lines in order, in the first sentences' place
-        opening = WORK_STEPS.replace("{steps}", ", ".join(steps))
+        lines = all(re.fullmatch(rf"(?:[\w.-]+#)?{entryid.ID}", s) for s in steps)  # entries, not board lines
+        opening = (WORK_STEPS_ENTRIES if lines else WORK_STEPS).replace("{steps}", ", ".join(steps))
     for slot, value in (("{where}", where), ("{id}", id_), ("{repo}", repo), ("{ledger}", ledger)):
         opening = opening.replace(slot, value)
     ids = [", ".join(mine) or "none", ", ".join(rest) or "none"]

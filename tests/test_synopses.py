@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from sessionorc import ledgerboard
+
 ROOT = Path(__file__).resolve().parents[1]
 SYNOPSES = ROOT / "docs" / "synopses"
 LEDGER = ROOT / "docs" / "ledger"
@@ -27,10 +29,16 @@ LINE_REF = re.compile(r"(\S+):\d+")
 EXTENSION = re.compile(r"\.[A-Za-z][A-Za-z0-9]*$")
 
 
-def problems(name: str, text: str, ledger_ids: set[str]) -> list[str]:
+def _prefixes() -> tuple[str, ...]:
+    """The prefixes the ledger lists (§4.4 *An entry's id carries its repo's short name*), `TD` among them."""
+    return tuple(ledgerboard.prefixes((LEDGER / "README.md").read_text()))
+
+
+def problems(name: str, text: str, ledger_ids: set[str], prefixes: tuple[str, ...] = ()) -> list[str]:
     """What is wrong with the synopsis `name` (its file name) holding `text`, against the ledger's ids."""
     out: list[str] = []
-    m = re.fullmatch(r"(TD-\d+)\.md", name)
+    names = "|".join(prefixes or _prefixes())
+    m = re.fullmatch(rf"((?:{names})-\d+)\.md", name)
     if not m:
         return [f"{name}: a synopsis is named TD-<n>.md"]
     tid = m.group(1)
@@ -65,7 +73,8 @@ def problems(name: str, text: str, ledger_ids: set[str]) -> list[str]:
 
 
 def _ledger_ids() -> set[str]:
-    return {p.stem for p in (*LEDGER.glob("TD-*.md"), *(LEDGER / "archive").glob("TD-*.md"))}
+    files = (p for d in (LEDGER, LEDGER / "archive") for n in _prefixes() for p in d.glob(f"{n}-*.md"))
+    return {p.stem for p in files}
 
 
 def _synopses() -> list[Path]:
@@ -156,3 +165,9 @@ def test_one_written_before_the_assumptions_may_leave_them_out(monkeypatch):
 
 def test_a_synopsis_for_an_id_the_ledger_does_not_hold_fails():
     assert any("holds no TD-7" in p for p in problems("TD-7.md", GOOD, {"TD-8"}))
+
+
+def test_a_synopsis_of_a_short_names_entry_is_named_for_it():
+    text = "# SL-4: a title\n"
+    assert not [p for p in problems("SL-4.md", text, {"SL-4"}, ("SL", "TD")) if "is named" in p or "holds no" in p]
+    assert problems("XY-4.md", text, {"SL-4"}, ("SL", "TD")) == ["XY-4.md: a synopsis is named TD-<n>.md"]
