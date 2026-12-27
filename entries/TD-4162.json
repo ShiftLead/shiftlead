@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4162",
+ "holder": null,
  "branch": "design-td-4162",
  "pr": 7069,
  "entered_at": "2026-12-27T00:20:24Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "c2e84d133a9f152e100c6c79a7f4e64d61adfbd8",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "c2e84d133a9f152e100c6c79a7f4e64d61adfbd8",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -410,6 +415,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:20:24Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at c2e84d133: ready, 8 minor findings, none changes what is built. Numbers 1-6 are the second read's, checked and still standing. 1: the two-in-three bar can be met with no explainer (on 25 December up to 13 of 19 were answered on the card). 2: Worth keeping's Stores or adds leaves out the two press records and the note kept on the entry and the stage record. 3: TD-4167 Done when wants the design's example file to pass, while its Fix step 4 refuses the note that file holds. 4: \u00a74.5 screen 12 The buttons and \u00a74.5a's answers row still give the old order and filled button. 5: docs/briefs/techlead-context.md says nothing of \u00a74.9i or the explainer. 6: 'An answer frees the work at once' does not hold in an unmoved repo, where the lift waits for its pull request to merge. 7 (new): the synopsis does not say the explainer's recommendation takes the filled button and moves first. 8 (new): Tell me more on a board line whose Context names a closed entry has no road; /api/ledger/start refuses it with 409 and TD-4169 does not say what the button does then.",
+   "by": "ao-shiftlead-fact-check-td-4162",
+   "to": "merge",
+   "head": "c2e84d133a9f152e100c6c79a7f4e64d61adfbd8",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4162",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:20:52Z",
+    "ended": "2026-12-27T00:24:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1487493,
+      "cache_write": 132227,
+      "input": 28,
+      "output": 14373,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8214
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T00:24:03Z"
   }
  ],
  "intent": null,
@@ -456,5 +502,10 @@
   "ao-shiftlead-fact-check-td-4162": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "c2e84d133a9f152e100c6c79a7f4e64d61adfbd8",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
