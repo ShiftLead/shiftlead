@@ -2,20 +2,20 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T06:38:53Z",
+ "entered_at": "2026-12-27T06:45:04Z",
  "counts": {
   "design:work-pushed": 12,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d09eb4328697699679d062edbfa109adc44e9b5a",
+   "head": "a5e93adeaf48a6cca7170813e1df6cb0aabf1043",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
@@ -1370,6 +1370,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T06:38:53Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at a5e93adea. Ready: 3 minor findings, none would make builders build a different thing. Code claims checked and holding: the fixed texts found that are typed into a person's session open with a brief lead line, '[shiftlead] ' or 'shiftlead: ' (or are a starter prompt or Add entry's values line); Close out has shipped as versions 1 and 2 only. 1. minor: TD-3780's Worth keeping leaves out two additions. (a) starter_prompts/earlier/ stores old prompt bodies that git history already holds (the reason, that an install cannot read history, is sound) and adds a step to every change that raises a default's version. (b) 4.9b adds a standing rule that any text ShiftLead later types into a pane opens with one of the two openings; TD-4175's test covers only today's constants, so a new one would be read as the person's words unnoticed. 2. minor: older text not updated for 'ao prefs propose --none'. 4.9b Grown and groomed (about line 1996) still says a pass is the director's own proposal concluded, and (lines 2012-2015) that a fill that ended without proposing is filled again a day later; 6-policies rule 3 says the same; the preferences.groom.json key list there still reads interview: {by, base}, without scratch, pasts, past_runs or offer. A --none fill ends without proposing and is not filled again. 3. minor: TD-4175 Done when has no test that 'ao prefs interview --past' refuses a directory not in the list (4.7), nor one for --since/--until.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "second-read",
+   "head": "a5e93adeaf48a6cca7170813e1df6cb0aabf1043",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T06:39:33Z",
+    "ended": "2026-12-27T06:45:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 4382964,
+      "cache_write": 167987,
+      "input": 66,
+      "output": 24348,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3538
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 384,
+      "output": 205849,
+      "cache_read": 22863641,
+      "cache_write": 1535467,
+      "turns": 192,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 10.4875
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:45:04Z"
   }
  ],
  "intent": null,
