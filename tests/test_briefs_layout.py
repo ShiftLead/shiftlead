@@ -88,11 +88,12 @@ def test_this_repos_brief_reads_its_own_layout(role):
     assert cadence.pinned(REPO)
     text, made = repoconfig.resolve_role(repoconfig.load(REPO), role).compose()
     given = {s: made["slots"][s]["text"] for s in repoconfig.LAYOUT_SLOTS if s in made["slots"]}
-    assert set(given) - set(person_words.SLOTS) == NAMED[role]  # the same slots in this repo as in a bare one
+    # the same slots in this repo as in a bare one, but the board's: this repo has moved (TD-3601), and no text a
+    # moved repo is told names its notes board
+    assert set(given) - set(person_words.SLOTS) == NAMED[role] - {"{board}"}
     for slot, words in {
         "{test}": "pdm run test",
         "{lint}": "pdm run lint",
-        "{board}": "docs/user_attention/",  # split into its directory (ledgerboard v3.0, TD-1881)
         "{design_dir}": "docs/design/",
     }.items():
         if slot in given:
