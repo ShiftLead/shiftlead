@@ -105,8 +105,9 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   field. The ledger records the person's constraint in these words: *nothing on a page is a
   control that parses what an agent printed* (TD-071).
 - **A design waits for the person's Go** (§4.9h; *designed, not built*, TD-3779): a step in a flow, on by default in
-  `design-wise`, that a team turns off or narrows to far-reaching designs on its team page. On *Go* a
-  short session brings the pull request up to date and the home merges it.
+  `design-wise`, that a team turns off or narrows to far-reaching designs on its team page. On *Go* a short session
+  brings the pull request up to date and the home merges it. The built-in `hands-on` (TD-4155) has the step on each
+  finished build too.
 - **What follows the person to another machine** (§4.9g; *designed, not built*, TD-3503): a shared copy of their setup in
   their own cadence layer, `shiftlead/setup/`, compared item by item with what the home reads. Saved prompts and page
   settings are to be taken by themselves; permission rules, flows, roles, briefs, seat models and reserves wait for the
@@ -122,7 +123,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   **and** membership in the target's `controllers` (§9 invariant 11). Reads are never gated. The one
   exception is the `permit` grant's `decide` (`ao allow` / `ao deny`) on an unattended record's prompt,
   without `control` or membership, held by the director seat or a repo's prompts seat (its own repo's
-  records alone).
+  records alone). While the person has not let the director answer permission prompts, its verdict is to be kept as a
+  recommendation and not sent (§4.9j *In training*; *designed, not built*, TD-4180); a prompts seat's is sent as now.
   *Create adds the creator*, and a child's grants are a subset of its creator's.
 - **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
   badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a
