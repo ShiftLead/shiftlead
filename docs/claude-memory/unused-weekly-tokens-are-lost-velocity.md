@@ -9,4 +9,4 @@ The account has a fixed amount of usage per week. Whatever is unused when the we
 
 **Why:** the anchor had advised deferring work because "the tokens aren't really lost", and that was wrong. Paul plans the week around spending the whole window.
 
-**How to apply:** when the week's window is near its reset with room left (`ao gate`), look for idle sessions and why they are idle: the package split, an unanswered ask, a stalled restart. Hand them pickable work, and run reviews or live checks in parallel. Don't defer work to "save" the budget. The 5-hour window is the real limit within a week.
+**How to apply:** when the week's window is near its reset with room left (`ao gate`), look for idle sessions and why they are idle: the package split, an unanswered ask, a stalled restart. Hand them pickable work, and run reviews or live checks in parallel. Don't defer work to "save" the budget. The 5-hour window is the real limit within a week. For a dated window of extra usage, use the checklist *Next time* in `docs/decisions/2026-12-26-extra-usage-window.md`: every setting in it is Paul's to press.
