@@ -58,7 +58,7 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
 
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
-from sessionorc import paths, person_words, scratch
+from sessionorc import paths, person_words, queuereader, scratch
 from sessionorc.agent import HostAgent
 from sessionorc.tmux import Tmux
 
@@ -123,6 +123,13 @@ def _no_real_cutshort_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     from sessionorc import cutshort
 
     monkeypatch.setattr(cutshort, "SWEEP", lambda *a, **k: [])
+
+
+@pytest.fixture(autouse=True)
+def _queue_read_in_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No agent of a test starts the Queue's reader child (design §4.4 *The pass runs in a process of its own*,
+    TD-4314): each derives in the test's own process; `tests/test_queue_reader.py` holds the child."""
+    monkeypatch.setattr("sessionorc.queuereader.READER", queuereader.LocalReader)
 
 
 @pytest.fixture(autouse=True)

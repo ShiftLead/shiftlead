@@ -27,6 +27,7 @@ import threading
 import time
 import traceback
 from collections.abc import Coroutine, Generator
+from statistics import median
 from typing import Any
 
 log = logging.getLogger("shiftlead.stall")
@@ -134,11 +135,14 @@ class Spent:
         self._clock = clock
         self.since = clock()
         self._buckets: dict[int, dict[str, list[float]]] = {}  # bucket -> section -> [count, busy, longest]
+        self._passes: dict[int, list[float]] = {}  # bucket -> the Queue reader's passes, the seconds each took
 
     def _bucket(self) -> dict[str, list[float]]:
         now = int(self._clock() // BUCKET)
         for k in [k for k in self._buckets if k <= now - WINDOW / BUCKET]:
             del self._buckets[k]
+        for k in [k for k in self._passes if k <= now - WINDOW / BUCKET]:
+            del self._passes[k]
         return self._buckets.setdefault(now, {})
 
     def add(self, section: str, busy: float) -> None:
@@ -147,13 +151,20 @@ class Spent:
         row[1] += busy
         row[2] = max(row[2], busy)
 
+    def passed(self, took: float) -> None:
+        """One pass of the Queue's reader, `took` seconds of its own (§4.4 *The pass runs in a process of its own*,
+        TD-4314): kept each, so the account tells their median and longest."""
+        self._bucket()
+        self._passes.setdefault(int(self._clock() // BUCKET), []).append(took)
+
     def late(self, late: float) -> None:
         """A beat `late` seconds late: counted as the section `late`, its seconds how late."""
         self.add("late", late)
 
     def view(self) -> dict[str, Any]:
         """`{window, late: {n, total, longest}, sections: {name: {n, busy, longest, share}}}`, the window in seconds
-        (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window."""
+        (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window; and, where the
+        Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds."""
         self._bucket()
         window = min(WINDOW, max(self._clock() - self.since, 1e-9))
         rows: dict[str, list[float]] = {}
@@ -164,6 +175,7 @@ class Spent:
                 r[1] += busy
                 r[2] = max(r[2], longest)
         late = rows.pop("late", [0, 0.0, 0.0])
+        passes = [took for b in self._passes.values() for took in b]
         out = {
             name: {"n": int(n), "busy": round(busy, 4), "longest": round(longest, 4), "share": busy / window}
             for name, (n, busy, longest) in sorted(rows.items())
@@ -172,7 +184,11 @@ class Spent:
             "window": round(window, 1),
             "late": {"n": int(late[0]), "total": round(late[1], 2), "longest": round(late[2], 2)},
             "sections": out,
-        }
+        } | (
+            {"reader": {"n": len(passes), "median": round(median(passes), 4), "longest": round(max(passes), 4)}}
+            if passes
+            else {}
+        )
 
 
 spent = Spent()
@@ -192,6 +208,11 @@ def words(view: dict[str, Any]) -> str:
             parts.append(
                 f"{name} {float(r['busy']):.1f} s ({100 * float(r['share']):.1f}%, "
                 f"longest {float(r['longest']):.2f} s, ×{int(r['n'])})"
+            )
+        if reader := view.get("reader"):
+            parts.append(
+                f"queue reader ×{int(reader['n'])}, median {float(reader['median']):.2f} s, "
+                f"longest {float(reader['longest']):.2f} s"
             )
         return " · ".join(parts)
     except (KeyError, TypeError, ValueError):

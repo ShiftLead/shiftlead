@@ -25,7 +25,7 @@ from datetime import timedelta
 
 from _stubs import AgentShellStub, HookFedStub, refuse_home_binaries
 
-from sessionorc import adapters, gatesweep, hosts, mail, tools
+from sessionorc import adapters, gatesweep, hosts, mail, queuereader, tools
 from sessionorc import agent_common as agent_mod
 from sessionorc.agent import HostAgent, serve_until_signal
 from sessionorc.tmux import Tmux
@@ -49,6 +49,7 @@ async def _run(socket_name: str) -> None:
     # never the person's own Grok or Gemini (TD-2448): conftest's `_never_the_machines_programs`
     if refusing := os.environ.get("AO_TEST_REFUSING_BIN"):
         refuse_home_binaries(refusing)
+    queuereader.READER = queuereader.LocalReader  # never a reader child (TD-4314): conftest's `_queue_read_in_process`
     adapters.load_all()
     adapters.register(HookFedStub())  # test-only, hook-fed: see _stubs.py
     adapters.register(AgentShellStub())  # test-only, a shell that counts as an agent
