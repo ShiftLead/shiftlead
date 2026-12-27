@@ -2,22 +2,29 @@
  "id": "TD-4333",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4333",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4333",
  "pr": 7175,
- "entered_at": "2026-12-27T20:42:41Z",
+ "entered_at": "2026-12-27T20:46:15Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "97ab32ded5f9d7bcdeaa08a52e451eeebdb914b6",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T20:42:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 97ab32de. Ready to merge: no findings. I ran the comparison myself: moved_since() from 860125b4d (the Moved from: line) to 7f3e11c93 (first parent of #7143's merge b02281ae2) names nothing, docs/user_attention is identical between the two, and the control against b02281ae2 names 26 differences (13 items, 12 gates, 1 line), as the Log and the pull request say. The Log says it named nothing, which is what Done when asks. agent-cadence #552 (TD-452) is merged. The entry's text is carried whole into the archive but for Fix, which the closed form replaces; its line left in rank.yml is how archived entries stand there. ledger.py --check on this review's worktree (main, not this head) gives 0 errors; the pull request's precheck is green. I ran no test suite: the change is one ledger entry archived.",
+   "by": "ao-shiftlead-review-td-4333",
+   "to": "protected-read",
+   "head": "97ab32ded5f9d7bcdeaa08a52e451eeebdb914b6",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4333",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T20:44:47Z",
+    "ended": "2026-12-27T20:46:15Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 132374,
+      "cache_write": 51617,
+      "input": 6,
+      "output": 1705,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4735
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T20:46:15Z"
   }
  ],
  "intent": null,
