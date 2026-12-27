@@ -388,7 +388,8 @@ is agent code and needs no grant; a session doing the same work does.
      name is held by another live record, one whose launch record's stop time has passed (*its
      stop time has passed — Resume with changes…*), and one whose account is full, at the tool's own limit or over the
      person's line, with no other login to take (*No start into a full account*, above: the tool would refuse the brief,
-     or the gate would pause what the press started). Every refusal is made before anything is
+     or the gate would pause what the press started; the tool's own limit and the pick down a list are *designed, not
+     built*, TD-4298). Every refusal is made before anything is
      touched. A create that fails after the close is told to the person as the press's answer:
      the record stays `closed` with its marks, so the row stands and the press can be made again —
      a run-only record too, since the close a restart makes writes no `run_ended` (§4.9, TD-1149).
