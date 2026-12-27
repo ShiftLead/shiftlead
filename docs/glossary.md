@@ -142,7 +142,7 @@ not mix:
   adds to in `docs/cadence.toml`. An approval step or a review may run for such designs alone (*designed, not built*,
   design §4.9h). — *proposed* 2026-12-25.
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
-  `check-waits` on a live check, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
+  `check-waits` on a live check, `build-waits` on a build that cannot be made yet, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
@@ -474,7 +474,7 @@ not mix:
   again on that day; its state is `waiting` (design §4.4b). *Not:* a **snooze**, which
   is an Inbox row's, or hidden. — **decided** 2026-12-23 (Paul).
 - **moved repo** — one whose ledger declares `Ledgerboard: 4`, so what needs the person is on its entries alone
-  (design §4.4b *How a repo moves*; *designed, not built*, TD-3601). — *proposed* 2026-12-22.
+  (design §4.4b *How a repo moves*; this repo's move is made, TD-3601). — *proposed* 2026-12-22.
 - **board item** — one file of the board: a question or a small step for the person, with a `Due:` date and no number.
   A word for sessions, files and these docs; on a screen it is a *question*, or an entry that is *yours*. —
   **decided** 2026-12-21 (Paul), as *entry*.

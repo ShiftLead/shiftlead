@@ -26,9 +26,9 @@ in §4.5a's table does not exist**. What a word means is `docs/glossary.md`. Wha
 half-built is the ledger, `docs/ledger/` (each `TD-NNN.md`'s
 **Log** says what is built and what is not — *designed* is not *built* — and its **Kind** and
 `**Blocked by:**` what state it is in; its **Status** is `Open`). What waits on the
-person is `docs/user_attention.md`; *designed, not built* (TD-3507), in a repo that has moved to `Ledgerboard: 4` it is on
-the ledger entry it is about, as a `decision` or `step` gate, the board keeps notes alone, and the merge check reads the
-gate's own lines and no board item (design §4.4b). Both are written only through the helpers, `ledger.py` and
+person is on the ledger entry it is about, as a `decision` or `step` gate (this repo is at `Ledgerboard: 4`); the board,
+`docs/user_attention/`, keeps notes alone, and the merge check reads the gate's own lines and no board item (design
+§4.4b). Both are written only through the helpers, `ledger.py` and
 `board_edit.py` (design §4.4 *A session writes the ledger and the board only through the helpers*).
 
 ## 2. The parts
@@ -41,6 +41,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
 - **The host agent** (§4.4, `src/sessionorc/agent.py`): one per host, the only thing that
   creates, kills or types into an `ao-*` tmux session (§9 invariant 1). It serves RPCs on a unix
   socket, ticks, keeps each session's **record** (`src/sessionorc/models.py`) and its run log.
+  At the home it derives the Queue in a child process of its own, the Queue's reader (§4.4 *What a
+  build costs*; designed, not built, TD-4314: today on its own loop).
   **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
   session, an audit's run and a job's session (board answers, pull requests nobody holds and an
   audit's fix pull request, which the home merges after the review stage its `fixes:` names reads it,
@@ -91,8 +93,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   one entry opens as a page, §4.5 screen 6 *The rail* and *The message page*, TD-129; a message to
   the person has one shape, its first paragraph the whole of what they need, §4.10 *How a message
   to a person is written*, TD-127, and a `--subject`, a headline apart from that paragraph, §4.10
-  *A subject on every entry*, TD-561; what waits on the person — an `ask` or `steer`, a question passed up, a
-  board `decide` or `act` line, an entry's Ask, Answers and title — leads with one plain sentence of at most
+  *A subject on every entry*, TD-561; what waits on the person — an `ask` or `steer`, a question passed up, an
+  entry's Ask, Step, Answers and title — leads with one plain sentence of at most
   25 words with no code, each answer naming who acts after its ` — `, the context in plain words, and its
   writer refuses what breaks the rules a check can read, §4.10 *Text a person reads is checked at its writer*,
   TD-1845; the person's **Not clear** on one sends it back to its writer to rewrite — a pass-up so marked is

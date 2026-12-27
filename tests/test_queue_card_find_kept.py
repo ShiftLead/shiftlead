@@ -1,5 +1,7 @@
 """TD-3942, design §4.5 screen 12 *The find reads the card's page too*, *The read*: the rows' build makes the find's
-index, and an ask after it only matches, the first one included."""
+index, and an ask after it only matches, the first one included. Since TD-4157 the build keeps its `queue`
+reading and the index is made from it after the rows are kept, at an ask and while the find is in use
+(`test_queue_find_after_rows.py`)."""
 
 from __future__ import annotations
 
@@ -59,11 +61,12 @@ def _counted(monkeypatch, made: list[str]) -> None:
 
 
 @pytest.mark.parametrize("word", ["long way round", "TD-1000"])
-def test_an_ask_after_the_rows_are_read_builds_no_view_and_makes_no_places(tmp_path, monkeypatch, word):
+def test_an_ask_of_a_reading_whose_index_is_made_builds_no_view_and_makes_no_places(tmp_path, monkeypatch, word):
     calls: list[str] = []
     made: list[str] = []
     with TestClient(_followed(monkeypatch, tmp_path, calls), base_url="http://localhost") as c:
         _built(c)
+        assert c.get(ASK).status_code == 200  # makes the index, its calls no request's
         _counted(monkeypatch, made)
         calls.clear()
         got = c.get(ASK, params={"q": word})
@@ -107,9 +110,9 @@ def test_an_ask_while_a_press_holds_a_row_waits_for_a_build_begun_after_it():
             n["builds"] += 1
             if n["builds"] > 1:
                 await gate.wait()
-            return {"board": ([], ""), "counts": {"n": {}, "rev": 1, "rank": None}, "find": n["builds"]}
+            return {"board": ([], ""), "counts": {"n": {}, "rev": 1, "rank": None}, "queue": n["builds"]}
 
-        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()))
+        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()), index=lambda q, _: q)
         assert await keeper.found() == (1, True)
         press = keeper.press()
         asked = asyncio.ensure_future(keeper.found(press=press))
@@ -117,7 +120,7 @@ def test_an_ask_while_a_press_holds_a_row_waits_for_a_build_begun_after_it():
         assert not asked.done()
         gate.set()
         assert await asyncio.wait_for(asked, 1) == (2, True)
-        assert "find" not in (await keeper.get())  # never in the reading, which every read copies
+        assert "queue" not in (await keeper.get())  # never in the reading, which every read copies
         await keeper.stop()
 
     asyncio.run(run())
@@ -134,9 +137,9 @@ def test_an_ask_that_sends_no_press_still_waits_past_a_press_that_holds_a_row():
             n["builds"] += 1
             if n["builds"] > 1:
                 await gate.wait()
-            return {"board": ([], ""), "counts": {"n": {}, "rev": 1, "rank": None}, "find": n["builds"]}
+            return {"board": ([], ""), "counts": {"n": {}, "rev": 1, "rank": None}, "queue": n["builds"]}
 
-        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()))
+        keeper = rows.RowsKeeper(build, client=lambda: (_ for _ in ()).throw(ConnectionError()), index=lambda q, _: q)
         readings = ui.Readings()
         readings.rows = keeper
         assert await readings.found() == (1, False)
