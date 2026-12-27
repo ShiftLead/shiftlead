@@ -41,6 +41,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
 - **The host agent** (§4.4, `src/sessionorc/agent.py`): one per host, the only thing that
   creates, kills or types into an `ao-*` tmux session (§9 invariant 1). It serves RPCs on a unix
   socket, ticks, keeps each session's **record** (`src/sessionorc/models.py`) and its run log.
+  At the home it derives the Queue in a child process of its own, the Queue's reader (§4.4 *What a
+  build costs*; designed, not built, TD-4314: today on its own loop).
   **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
   session, an audit's run and a job's session (board answers, pull requests nobody holds and an
   audit's fix pull request, which the home merges after the review stage its `fixes:` names reads it,

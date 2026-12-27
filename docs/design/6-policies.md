@@ -3261,17 +3261,30 @@ is agent code and needs no grant; a session doing the same work does.
         before the install met a passing spike, and a hang passed so is read unanswered before the next
         install and passed again; each such promote's note names the page, which is the person's to act on.
       - **A home that has just started is given three minutes to settle** (TD-4304; *designed, not built*, TD-4315: today
-        the first slow load spends the page's one retry). For `SETTLE` (180 seconds) from the UI's port answering, a load of
-        the HTTP half or an `ao` read past its bound (for a read, exit 3 too) is tried again after `RETRY_PAUSE`, as often as one can begin
-        inside `SETTLE`, and spends no retry. From then on it is judged as above, its one retry still to come. One
-        that answers in that time passes, told: *Sessions / slow while the home started: answered in 3.1 s, 85 s after the
-        UI*. What fails at once still does. Why: the reading before the install is of a home that has run for hours, and
-        the smoke's first loads are of one a minute old. Of the 20 starts from 2026-12-25 00:37 to 2026-12-26 11:28 (local),
-        7 had a build of the page rows over 20 s in their first two minutes, one of 59 s; between the third and the fifth
-        minute the median build was 1.7 to 9.2 s. The commit rolled back on 2026-12-26 (434c5bf) was one of the 7: in its
-        builds over 20 s the `settings` and `list` reads took 3.5 to 5.7 s each. So was the commit put back in its place, a
-        minute later (1.2 to 5.7 s). So what failed it was the start and not the commit, as far as these
-        show. A build that hangs a page fails as before, up to three minutes later, inside `DEADLINE`.
+        the first slow load spends the page's one retry). It holds for every load and read the smoke judges: the HTTP
+        half's, the browser half's and the `ao` reads.
+        - **The rule.** A load past its bound (for an `ao` read, exit 3 too) is tried again after `RETRY_PAUSE` and spends no
+          retry, where that try begins within `SETTLE` (180 seconds) of the UI's port answering. Where it would begin later,
+          it is judged as above, its one retry included. One that answers on such a try passes, told: *Sessions / slow
+          while the home started: answered in 3.1 s, 85 s after the UI*. What fails at once still does.
+        - **Why.** The reading before the install is of a home that has run for hours, and the smoke's first loads are of
+          one a minute old. Of the 20 starts from 2026-12-25 00:37 to 2026-12-26 11:28 (local), 7 had a build of the page
+          rows over 20 s in their first two minutes, one of 59 s; between the third and the fifth minute the median build
+          was 1.7 to 9.2 s. The commit rolled back on 2026-12-26 (434c5bf) was one of the 7: in its builds over 20 s the
+          `settings` and `list` reads took 3.5 to 5.7 s each. So was the commit put back in its place, a minute later (1.2
+          to 5.7 s). So what failed it was the start and not the commit, as far as these show.
+        - **The browser half has it too**, since it starts as soon as the HTTP pages and the `ao` reads are done: where
+          those are quick, that is inside the same two minutes. Its child is given what is left of `SETTLE` when it starts,
+          and says in a page's row when a load that was slow in it fired. The reading before the install (`--once`)
+          loads once, as now.
+        - **What it does to the clocks.** `DEADLINE` and `SMOKE_BOUND` stay. A page that never answers is judged at most 235
+          seconds after the UI's port answers where it is the first to hang (its last free try begins by 180, ends by 200,
+          and the retry after the pause ends by 235), so by 325 of the 480 even where the port took its whole `WAIT_BOUND`. A
+          build that hangs a page the old one answered so still fails and is put back. The browser half's uncut timeout
+          grows by what is left of `SETTLE` when it starts, so in a settling home it is cut by `DEADLINE` instead. Accepted:
+          there a browser that hangs outside any load, or five pages that each hang in the browser and hung before the
+          install too, run the smoke out of time, and it cannot judge (*The smoke's own deadline*, below): a failure left for
+          the person, with nothing rolled back.
       - **A page slow before the install too stays as it is**: unanswered in both, it is told and fails nothing; answered in
         both and over its budget, it is told and fails nothing. The passing smokes since 2026-12-24 were all over the page
         budget, and that is a line for the person to read, never a reason to put a build back.
@@ -3367,7 +3380,7 @@ is agent code and needs no grant; a session doing the same work does.
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
       started. The browser half's own timeout grows for the retries, to every load it may make at its
       bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
-      seconds), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
+      seconds; and what is left of `SETTLE`, *designed, not built*, TD-4315), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
       outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
       the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
       page whose retry could not start among them) is named and never passed unchecked, and the smoke
