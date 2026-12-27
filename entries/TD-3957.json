@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3957",
+ "holder": null,
  "branch": "build-td-3957",
  "pr": 7196,
  "entered_at": "2026-12-27T23:43:26Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "b14b9500b4bdd48a05f3cb4bf268e7a0300edcf7",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "b14b9500b4bdd48a05f3cb4bf268e7a0300edcf7",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-27T23:43:26Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at b14b9500b. No blocking finding; four minor, the first review's four, each checked again for myself and two of them wider than it said. 1. minor: a record that changed hands is guarded only on the merge's pass branch. With two stores, a gate that fails on ci after the hand-over still writes the old home's ask on the other home's record, and one that gives no reading stamps unread_since on it. stage_make.make has the same gap: an act chosen before the hand-over closed a record that was by then the other home's, since its span reads the new tip and choose() does not look at the team. \u00a74.4c leaves such a record exactly as it is. The window is one pass, and no second home runs teams until TD-3960, so carry it into that build. 2. minor: the job merge's hand-over check has no test. With stage_job_merge.another_homes always False, test_stage_job_merge.py, test_audit_fix.py and test_two_homes.py all pass, so the pull request's line that each mechanism was broken in turn and its tests failed is not true of this one. 3. minor: origin is asked twice in a row before a merge (counted: 2), as store.ask() is followed by a span that now asks for itself; the comments saying nothing asks inside a span are stale in stage_merge.py:297, stage_job_merge.py:210 and homes.py:691 and :791. 4. minor: docs/design/4.9c-flows.md:2457 and docs/design/9-invariants.md:130 still mark one writer for each team's records as designed, not built. Also checked: the window between a first offer's two writes. The other home's offer there, and after a failed create, is refused and starts no session. The precheck is green at this head; I ran five of the changed test files myself (336 passed), not the rest.",
+   "by": "ao-shiftlead-protected-read-td-3957",
+   "to": "merge",
+   "head": "b14b9500b4bdd48a05f3cb4bf268e7a0300edcf7",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3957",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T23:44:17Z",
+    "ended": "2026-12-27T23:54:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1019025,
+      "cache_write": 159188,
+      "input": 20,
+      "output": 13917,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7557
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-27T23:54:28Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "b14b9500b4bdd48a05f3cb4bf268e7a0300edcf7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
