@@ -3228,6 +3228,12 @@
     else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${res.lifted.split("#").pop()}`, true);
     if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
+  // a *Not sent* kept and drawn, its item counted again
+  const drawFailed = (rec) => {
+    answerStore.put(rec);
+    if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
+    AO.drawAnswer(rec);
+  };
   // **Not sent**: the home refused it, it failed while it was written, or it never arrived
   AO.answerFailed = function (rec, e) {
     // a 503 that wrote nothing is the host agent being down: the home said nothing
@@ -3237,9 +3243,7 @@
     // one that had written something says what, and is not sent again; no answer at all, the home down among them,
     // is safe under its id
     rec.noretry = !!(e && e.sent);
-    answerStore.put(rec);
-    if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
-    AO.drawAnswer(rec);
+    drawFailed(rec);
     if (!itemOf(rec.key)) AO.toast(`Not sent: ${rec.words}. ${rec.why}`);
     if (rec.act === "intake" && AO.reviewFailed) AO.reviewFailed();
     if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
@@ -3326,9 +3330,8 @@
     if (o) { rec.state = "writing"; AO.drawAnswer(rec); askSoon(rec); return; }
     rec.state = "asking";
     const fail = (why, changed) => {
-      rec.state = "failed"; rec.why = why; rec.since = 0; answerStore.put(rec); rec.changed = changed;
-      if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
-      AO.drawAnswer(rec);
+      rec.state = "failed"; rec.why = why; rec.since = 0; rec.changed = changed;
+      drawFailed(rec);
     };
     if (Date.now() - rec.since >= AO.LOST_AFTER) { fail("it did not reach shiftlead", false); return; }
     AO.drawAnswer(rec);
