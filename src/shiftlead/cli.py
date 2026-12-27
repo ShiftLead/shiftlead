@@ -7383,12 +7383,15 @@ def cmd_service(args: argparse.Namespace) -> int:
         except OSError as e:  # the units are installed and running: a stage that failed is said, not raised
             print(f"shiftlead: the system units could not be staged ({e})", file=sys.stderr)
             staged = []
-        root = (
-            "optional, for an always-on machine (sessions then survive a stop of `systemd --user`): "
-            f"run once as root: {service.system_line()}"
-            if staged
-            else None
-        )
+        root = None
+        if staged and (service.SYSTEM_DIR / f"{service.TMUX_UNIT}.service").exists():
+            # this machine took the step already: an update to it is not optional (TD-4359)
+            root = f"the installed system units are out of date: run once as root: {service.system_line()}"
+        elif staged:
+            root = (
+                "optional, for an always-on machine (sessions then survive a stop of `systemd --user`): "
+                f"run once as root: {service.system_line()}"
+            )
         return emit(
             args,
             {"written": written, "status": status, "staged": staged, "root": root},

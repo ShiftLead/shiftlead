@@ -59,7 +59,7 @@ survive logout and reboot.
 
 **ShiftLead itself installs and runs as an ordinary user, without root.** Your system may want root to install
 Python or tmux. One optional step does too, worth taking on an always-on machine (*Optional, as root* below),
-and so does a Gemini profile.
+and so do a Gemini profile and the Tailscale setup for reaching it from your phone.
 
 Every repo ShiftLead serves runs [agent-cadence](https://github.com/ShiftLead/agent-cadence): its tree
 (synced, or pinned in `docs/cadence.toml`), its merge gate and a ledger in ledgerboard format (design §5
@@ -78,8 +78,9 @@ pdm run ao service install             # instead of the two `serve`/`ui` termina
 loginctl enable-linger                 # keeps those units running after logout and across a reboot
 ```
 
-That is the whole install. `ao service status` and `ao doctor tmux` then warn that tmux runs *under the user
-manager*: expected without the step below, and everything works.
+That is the whole install. With the units installed and the step below not taken, `ao service status` and `ao doctor`
+may warn that tmux runs *under the user manager* and that there is no watch timer. Both are expected, and everything
+works.
 
 ### Optional, as root: protect sessions on an always-on machine
 
@@ -114,7 +115,7 @@ python3 -m virtualenv ~/.local/share/shiftlead-venv          # (pipx works the s
 ~/.local/share/shiftlead-venv/bin/pip install '/path/to/shiftlead[ui]'
 ~/.local/share/shiftlead-venv/bin/ao service install          # units now run the stable copy; restarts them
 # optional, first time only: close sessions, `tmux kill-server`, then the sudo line it printed (above):
-sudo ~/.local/share/shiftlead-venv/bin/ao service install --system
+# sudo ~/.local/share/shiftlead-venv/bin/ao service install --system
 # only where no Promote press runs (the host agent does not answer, or neither the Inbox row nor `ao promote` runs):
 ~/.local/share/shiftlead-venv/bin/pip install --upgrade '/path/to/shiftlead[ui]' && ~/.local/share/shiftlead-venv/bin/ao service install
 ```

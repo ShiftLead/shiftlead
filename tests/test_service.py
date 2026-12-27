@@ -335,12 +335,20 @@ def test_ao_service_install_prints_the_root_line_only_when_staged(tmp_path, monk
     monkeypatch.setattr(
         service, "stage_system_units", lambda: [tmp_path / "shiftlead-tmux.service", tmp_path / "shiftlead-watch.timer"]
     )
+    etc = tmp_path / "etc"
+    etc.mkdir()
+    monkeypatch.setattr(service, "SYSTEM_DIR", etc)
     assert cli.main(["service", "install"]) == 0
     out = capsys.readouterr().out
     staged = f"{tmp_path / 'shiftlead-tmux.service'}, {tmp_path / 'shiftlead-watch.timer'}"
     assert f"staged {staged}; optional, for an always-on machine " in out
     assert "run once as root: sudo " in out
     assert out.rstrip().endswith("ao service install --system")
+    (etc / "shiftlead-tmux.service").write_text("an older text")  # installed and stale: an update, not an option
+    assert cli.main(["service", "install"]) == 0
+    out = capsys.readouterr().out
+    assert f"staged {staged}; the installed system units are out of date: run once as root: sudo " in out
+    assert "optional" not in out
     monkeypatch.setattr(service, "stage_system_units", lambda: [])
     assert cli.main(["service", "install"]) == 0
     assert "run once as root" not in capsys.readouterr().out
