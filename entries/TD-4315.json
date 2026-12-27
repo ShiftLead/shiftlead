@@ -2,17 +2,18 @@
  "id": "TD-4315",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4315",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4315",
  "pr": 7162,
- "entered_at": "2026-12-27T20:44:52Z",
+ "entered_at": "2026-12-27T20:53:22Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "cc9e3af6f558978f293296bcdcff74d95838559f",
+   "head": "ea444669b4043710e3a753a55de4d29510fb02a0",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T20:44:52Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ea444669b. Every Done-when line has a test; with the window switched off the 8 tests the body claims do fail; a real Chromium against a page whose script hangs behaves as the design says. One minor: scripts/smoke.py's smoke() tells a browser row's 'settled' only where the row has no error, so a page whose first browser load answered on a free try and whose second then went unanswered, and is told 'slow, as before the install', never gets its 'slow while the home started' line, though design \u00a76 says one that answers on such a try is told, and the HTTP half does tell it. It changes no verdict.",
+   "by": "ao-shiftlead-review-td-4315",
+   "to": "protected-read",
+   "head": "ea444669b4043710e3a753a55de4d29510fb02a0",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4315",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T20:48:00Z",
+    "ended": "2026-12-27T20:53:22Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 298027,
+      "cache_write": 91310,
+      "input": 10,
+      "output": 4101,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8722
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 12,
+      "output": 5407,
+      "cache_read": 443952,
+      "cache_write": 85293,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8793
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T20:53:22Z"
   }
  ],
  "intent": null,
