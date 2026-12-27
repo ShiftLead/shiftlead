@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3956",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
  "entered_at": "2026-12-27T19:48:30Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
+   "head": "f9557f9fcb26bfc2dd67b3db65e3eede7212178a",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -926,6 +926,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T19:48:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at f9557f9fcb26bfc2dd67b3db65e3eede7212178a. Two findings, both minor. I read the host agent's half (agent_homes, the stage pass, the schedule's start, Start and Delete), homes.py and the primer against 4.4c. Another home's teams are left out of the pass before any act, a held repo takes no pass, the marks are kept before each push, and the tick never waits on origin. 872 tests in 17 of the changed test files pass, as does lint; I did not run the whole suite, whose precheck is green at this head. The branch merges into main with no conflict, and the four screenshots match their lines. 1. minor: `ao repo homes` run on a node answers as if the node were a home. `repo_homes` is missing from `modes.HOME_READS` and `modes.FORWARDED` (and 4.4a's table of readings), so the node serves it itself, under an id of its own: `modes.offline_refusal(\"repo_homes\", \u2026)` is None where `repo_size` is forwarded, and the view then prints \"node1: this home; teams none\" with the real home listed as another. The command's take-over preview reads the same. It misleads and changes nothing, since `repo_homes_act` is forwarded to the home. Add it to both sets and to the table's readings row, with a test; a later pull request can carry it. 2. minor, the last review's, still open: docs/design/4.5a-controls.md, the Flows page's Delete row, says a flow is removed only where \"no open record was written under\" it, while the delete counts this home's teams' records alone (flow_save.held with home, as 4.4c says).",
+   "by": "ao-shiftlead-protected-read-td-3956",
+   "to": "merge",
+   "head": "f9557f9fcb26bfc2dd67b3db65e3eede7212178a",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T19:49:15Z",
+    "ended": "2026-12-27T19:58:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 583621,
+      "cache_write": 198727,
+      "input": 12,
+      "output": 12003,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9466
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 13914,
+      "cache_read": 1849985,
+      "cache_write": 196900,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2236
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T19:58:46Z"
   }
  ],
  "intent": null,
@@ -973,7 +1026,11 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "f9557f9fcb26bfc2dd67b3db65e3eede7212178a",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false,
  "last_step": null
 }
