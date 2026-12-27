@@ -2,18 +2,19 @@
  "id": "TD-4304",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4304",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4304",
  "pr": 7118,
- "entered_at": "2026-12-27T04:34:26Z",
+ "entered_at": "2026-12-27T04:38:01Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T04:34:26Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read at 9284879: SHIP, 7 findings, all minor, for TD-4314/TD-4315 to carry. Checked against the code: the pass's names and what it reads (_queue_pass, _queue_due, _queue_read, lay_held, _applied, one_reading; the derivation keeps no process state but entryid's prefixes, which the design sends), smoke.py's clocks (PAGE_BOUND 20, RETRY_PAUSE 15, AO_BOUND 60, WAIT_BOUND 90, DEADLINE 480: 235/325 and 315/405 are right, 435 is browser_timeout), the null-build read (commit_of, ao_read), KillMode=process, the synopsis's shape (34 lines), Worth keeping's three answers, the primer's line; no control is added. I confirm the first read's six, each checked again: 1 no rule for the home failing to take an answer the reader gave; 2 closed entries are resent every REPOS_EVERY since each full read installs a new list (agent_tick.py:6450); 3 the bound's paragraph leaves out the history's 306 ms with everything sent; 4 '7 of 20 starts' is 8 by my own count from the journal's 'listening on' lines and rows-timings build_ms (25th 00:37, 03:00, 10:52, 17:05, 18:24; 26th 07:41, 11:25, 11:28), and two of them, not one, were of 59 s; 5 the synopsis's 'nearly every page hangs' is wider than section 6; 6 the synopsis leaves out the 105 MB process. One more, minor: 7 section 4.4 'When it fails' has the mirror of 1 unsaid: the home counts a repo reading or closed entries as sent once pickled, but a reader that raises while taking them in (before it keeps them) 'goes on', so the home never resends and the reader derives from the older one until it moves again. Say that any raise outside queue.reading itself, on either side, ends the reader so the next pass sends everything.",
+   "by": "ao-shiftlead-second-read-td-4304",
+   "to": "fact-check",
+   "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4304",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T04:35:14Z",
+    "ended": "2026-12-27T04:38:01Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 795445,
+      "cache_write": 86729,
+      "input": 20,
+      "output": 5936,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7844
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:38:01Z"
   }
  ],
  "intent": null,
