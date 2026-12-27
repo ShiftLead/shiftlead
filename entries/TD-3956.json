@@ -2,18 +2,19 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3956",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-27T06:00:40Z",
+ "entered_at": "2026-12-27T06:10:08Z",
  "counts": {
   "build:work-pushed": 6,
   "review:ship": 1,
-  "protected-read:changes-wanted": 1
+  "protected-read:changes-wanted": 1,
+  "review:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
+   "head": "ae0e8a3dc78e1230bb46b4a110e397760e1be949",
    "stage": "review",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "protected-read": {
    "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
@@ -620,6 +621,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T06:00:40Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ae0e8a3dc78e1230bb46b4a110e397760e1be949. The protected read's two findings and the fifth review's minors 1 to 5 are cured in the code, the four committed screenshots match their lines, and 692 tests in 13 of the changed test files pass, as does ruff. I did not run the whole suite; its precheck is green at this head. Two findings: one must be fixed, one is minor. 1. build-changing: an open job that a Delete lets go is stuck for good once it has ended a stage, every job waiting to merge among them. homes.py `delete_team` writes `team: null` but keeps the record's `stage`. stage_job_pass.py `reading_on` returns None (no reading) where the team's flow is not found and `stage` is set, so `team-moved` is never chosen. Every job that ends a stage has one (stage_job_end.py:377 sets it, for a merge and for the person too). Probe, through `delete_team`, `start` and `seat_pass`: with `stage` None the job moves to the started team and is offered; with `stage` build or review it is unread at every pass, whether `ao` is made again or another team is started, nothing is offered, and it does not close even when its pull request has merged. The open record also keeps any new job from being offered for that pull request, and the person's Offer it again does not free it. It is worse than main in one case: there the job keeps its team's name, and a team made again under it takes the job up (same probe, record left as it was: offered). The entry's Done when asks for exactly this: \"a team deleted on a home alone with a job open, one waiting on the person and one merging among them, then made again and started: no refusal, and the job going on under it, or under another started team, with its pull request\"; 4.4c and 4.9d say the same. test_delete_frees_the_name_and_lets_go_of_open_jobs misses it: its jobs have no `stage`, and it runs no job pass after the Delete. Cure: let the record go as `stage_job.moved` does (`stage` and `flow` None, counts dropped, branch and pull request kept), or read a job with no team before that return; clear `merging` too, since `delete_team` pops a key `merge` that no job record has. Test it through `seat_pass`, for a job in review, one waiting on the person then offered again, and one merging, under the remade team and under another. 2. minor: `StageStore.drop_flow` (stagerecord.py:899) has no caller left in src now that `team_show.drop_copy` is gone; only its own test uses it, and `delete_team` writes the same removal a second way. tests/test_teamstore.py still stubs the removed `drop_copy` and calls it from a fake `_homes_delete`. Remove both, or have the one use the other.",
+   "by": "ao-shiftlead-review-td-3956",
+   "to": "build",
+   "head": "ae0e8a3dc78e1230bb46b4a110e397760e1be949",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T06:01:50Z",
+    "ended": "2026-12-27T06:10:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2119930,
+      "cache_write": 239589,
+      "input": 26,
+      "output": 13969,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6202
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 120,
+      "output": 95307,
+      "cache_read": 8462682,
+      "cache_write": 1005786,
+      "turns": 60,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 11.6454
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:10:08Z"
   }
  ],
  "intent": null,
