@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4341",
+ "holder": null,
  "branch": "design-td-4341",
  "pr": 7155,
  "entered_at": "2026-12-27T21:56:26Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "5e12e54d923de8281fe4f8dc9b54e9eeb3fb039e",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5e12e54d923de8281fe4f8dc9b54e9eeb3fb039e",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T21:56:26Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 5e12e54d9: ready. The names, usual values and cut figures checked hold, and TD-3315 does wait for the builds, since TD-4341 archives only with its last one. Four minor findings. (1) docs/synopses/TD-4341.md gives page sizes in thousands of bytes (1,010 to 720; 1,060 to 740) beside a limit of 850 that is 850 x 1024; in that unit they are 987 to 701 and 1,032 to 723. (2) \u00a74.5 A ticket sends what it shows, What holds it: the browser test's exemptions leave out the hidden wrapper of an item's own menu (details class 'more qdots qhid', ui/ticket.py), so TD-4342's test fails on it unless named. (3) Same passage: it says the button's title and the line above the buttons carry each consequence; a mail answer that lifts a hold has the lift's title instead (inbox_row.html answer_row), and the line above is only for the leading answers. Nothing shown changes. (4) \u00a74.5 Page loads, just above the new rule, still says a fold drawn open (an entry with Answers:, a press's detail) is sent whole, as it is shown; the new rule drops every fold on a Queue ticket, open or closed.",
+   "by": "ao-shiftlead-fact-check-td-4341",
+   "to": "merge",
+   "head": "5e12e54d923de8281fe4f8dc9b54e9eeb3fb039e",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4341",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T21:57:52Z",
+    "ended": "2026-12-27T22:02:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2231354,
+      "cache_write": 186464,
+      "input": 34,
+      "output": 18018,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1492
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T22:02:31Z"
   }
  ],
  "intent": null,
@@ -290,5 +336,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5e12e54d923de8281fe4f8dc9b54e9eeb3fb039e",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
