@@ -2,17 +2,18 @@
  "id": "TD-3601",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3601",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3601",
  "pr": 7143,
- "entered_at": "2026-12-27T07:19:18Z",
+ "entered_at": "2026-12-27T07:40:56Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "240b723045550bedb1c4e783be38b0b551446575",
+   "head": "c9b5ad5fc32ad0f12cde75483e7ee60254e278e6",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -312,6 +313,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T07:19:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at c9b5ad5f. Ready to merge: 0 blocking, 1 minor. The four findings of the review at 240b7230 are fixed. 1. minor: the texts disagree on whether a cloud session files an entry. AGENTS.md (*If you are a cloud session*) now says it files one with `ledger.py new --unnumbered`, as design \u00a74.4b *An entry with no number yet* does. docs/claude-memory/cloud-design-round.md:35 still says \"A cloud session writes no new entry\" and cites AGENTS.md for it; design \u00a74.4 *Without the home* (about line 5203) still leaves a cloud session's entry to its pull request's reader, citing AGENTS.md; and the docstring and assertions of tests/test_cloud_session_writes.py hold the old rule. Nothing is lost either way, since the reader's road still works. Bring the three into line in a follow-up. Checked and sound: `moved_since()` between 860125b4d (`Moved from:`) and main at 7f3e11c93 names nothing, and the merge with that main is clean. On the merged tree `ledger.py --check` at the new pin gives 0 errors, no open item is left on the board, and every open entry with a decision or step gate has its question or step. I read the 13 moved items in the diff against their entries. `ledger.py ask --file` and `new --question`, as the briefs and the ledger's README now give them, both write in a throwaway clone. The four other repos' entries exist, and TD-3602 names them. The 5,434 tests in the test files that name the ledger, the board or the briefs, or read this repo's docs, pass on the merged tree. I did not run the rest of the suite; the home's precheck is green on this head, on base 860125b4. If main gains a board item or a person's gate before the merge, the merge check will not say so: compare with `moved_since()` again just before merging. TD-4333 does it after.",
+   "by": "ao-shiftlead-review-td-3601",
+   "to": "protected-read",
+   "head": "c9b5ad5fc32ad0f12cde75483e7ee60254e278e6",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3601",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T07:20:16Z",
+    "ended": "2026-12-27T07:40:56Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1394782,
+      "cache_write": 143077,
+      "input": 28,
+      "output": 10688,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6374
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 46,
+      "output": 21661,
+      "cache_read": 2504369,
+      "cache_write": 287190,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2318
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T07:40:56Z"
   }
  ],
  "intent": null,
