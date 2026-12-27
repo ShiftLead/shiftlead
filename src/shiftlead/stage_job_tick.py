@@ -180,6 +180,7 @@ def pr_waits(
     local: str,
     cannot: Callable[[], str | None],
     team_cannot: Callable[[str], str | None],
+    repo: str = "",
 ) -> dict[str, dict[str, Any]]:
     """What each open pull request's work waits on, for rule 13 after the cut-over (design §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), by its number as text. Read once every sweep of the pass is done: `records`,
@@ -264,7 +265,7 @@ def pr_waits(
                 }
     first = f.first_started
     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
-    for n, tid in stage_job.entry_prs(pickable, records, f.rows).items():
+    for n, tid in stage_job.entry_prs(pickable, records, f.rows, repo=repo).items():
         if str(n) not in out and first:
             key = stage_pass.way_in(f.docs.get(first), kinds.get(tid) == "design-first")
             wait = {"why": "room"} if tid in refused else places.wait(first, key)
@@ -468,7 +469,7 @@ def run(
     held = held_read(rows, sessions, checkouts, local=local)
     first = min(started) if started else None
     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
-    work = stage_job.entries_work(pickable, records, rows, held=held or ())
+    work = stage_job.entries_work(pickable, records, rows, held=held or (), repo=Path(root).name if root else "")
     objects = {
         "board-answers": stage_job.board_objects(orders, records),
         "unheld-pull-requests": stage_job.pr_objects(

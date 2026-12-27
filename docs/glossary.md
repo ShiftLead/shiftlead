@@ -167,8 +167,13 @@ not mix:
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
 - **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
-  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
+  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). A seventh, the explainer, is
+  *designed, not built* (TD-4167; see **explanation**). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
+- **explanation** — the few short parts a session that did not do the work, the **explainer** (a built-in seat), writes on
+  a question that waits on the person: what it is, what matters, the recommendation and why, what waiting costs. It is
+  drawn on the card and changes nothing about the question (*designed, not built*, design §4.9i, TD-4162). *Not:* the
+  question's context, which its asker writes; a synopsis. — *proposed* 2026-12-26.
 - **built-in set** — a name, a model for each **built-in seat** (the sorter's in `default` alone) and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
   (design §4.9d *The built-in seats and their page*).
@@ -176,6 +181,10 @@ not mix:
   run *only when the work touches protected files* reads (design §4.9c *What is the repo's*). The first
   shape's **path set**, a named list a review stage picked, is read as part of the one list. — *proposed*
   2026-10-04 as path set, renamed 2026-11-21.
+- **protected test** — one of at most twelve test files in a repo, under its `held:`, that each guard one rule the design
+  rests on and say *Protected test* in their first lines. A build may change one, with a line in the file saying why, or
+  take one off, with its header gone and that line in the directory's README.md, and the review checks it (design §4.9c *Protected tests*,
+  designed, not built, TD-4139). *Not:* a test that may not change, nor every test under a protected path. — *proposed* 2026-12-25.
 - **verdict** — a review stage's word on a pull request, `ship` or `changes-wanted`, recorded on its latest
   push and checked by the end-of-stage command (design §4.9c). Until the cut-over, the first shape's word on a
   reader's reply, `pass`, `merged` or `findings`. — *proposed* 2026-10-04, reshaped 2026-11-21.

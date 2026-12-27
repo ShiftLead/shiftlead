@@ -27,7 +27,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import adapters, identity, link, logins, mail, paths
+from sessionorc import adapters, entryid, identity, link, logins, mail, paths
 from sessionorc.gitinfo import absolute_git_dir, clean_and_pushed, toplevel
 from sessionorc.instants import instant
 from sessionorc.instants import must as _parse
@@ -1610,7 +1610,7 @@ def own_question(s: Session, tid: str) -> tuple[bool, datetime | None]:
     takes."""
     is_open, closed = False, None
     for e in s.outbox:
-        if e.kind not in ("ask", "steer") or not _same_ref(e.about, tid):
+        if e.kind not in ("ask", "steer") or not _same_ref(e.about, tid, e.repo or s.repo):
             continue
         if e.open:
             is_open = True
@@ -1619,10 +1619,13 @@ def own_question(s: Session, tid: str) -> tuple[bool, datetime | None]:
     return is_open, closed
 
 
-def _same_ref(about: str | None, tid: str) -> bool:
-    """Whether a message's `about` names `tid`, both read as `normalize_ref` writes a claim's reference."""
+def _same_ref(about: str | None, tid: str, repo: str | None = None) -> bool:
+    """Whether a message's `about` names `tid`, both read as `normalize_ref` writes a claim's reference and as the
+    ledger of `repo`, the message's, spells the entry (`entryid.as_held`)."""
     try:
-        return bool(about) and normalize_ref(str(about)) == normalize_ref(tid)
+        if not about:
+            return False
+        return entryid.as_held(normalize_ref(str(about)), repo) == entryid.as_held(normalize_ref(tid), repo)
     except ValueError:
         return False
 

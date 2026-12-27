@@ -240,6 +240,8 @@ def ao(monkeypatch, tmp_path):
         cards = state["cards"]
         if method == "queue":
             return {"cards": cards}
+        if method == "repos":
+            return {}
         state["sent"].append(p)
         it = rank.intent(cards, p["ids"], p["prev"], p["next"], "person", AT, scope=p["scope"])
         keys: dict[str, str] = {}

@@ -497,11 +497,12 @@ def _check_pushed(
     doc: dict[str, Any],
     facts: Facts,
     records: Records,
+    repo: str = "",
 ) -> tuple[PullRequest, bool]:
     """`work-pushed`'s fact, and the first place the entry's branch and pull request are written (§4.9c): the pull
     request, and whether it leaves the entry open behind a person's last step in place of the archive."""
     tid = record["id"]
-    pr = _pushed_pr(record, facts)
+    pr = _pushed_pr(record, facts, repo)
     after = _stage_or_none(doc, where["to"])
     if not (stage["does"] == "build" and after is not None and after["does"] == "build") and not pr.precheck:
         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
@@ -520,14 +521,14 @@ def _check_pushed(
     return pr, False
 
 
-def _pushed_pr(record: dict[str, Any], facts: Facts) -> PullRequest:
+def _pushed_pr(record: dict[str, Any], facts: Facts, repo: str = "") -> PullRequest:
     """The entry's pull request, open on this repo at the worktree's head, from the branch the record or worktree
     names: a branch first written here holds the entry's id and no other."""
     tid = record["id"]
     branch = record.get("branch") or facts.branch()
     if not branch:
         raise Refused("this worktree is on no branch: work on the entry's branch and push it")
-    if not record.get("branch") and stage_work.branch_ids(branch) != {tid}:
+    if not record.get("branch") and stage_work.named_ids(branch, tid, repo) != {tid}:
         raise Refused(f"the branch {branch} does not name {tid} alone: an entry's branch holds its id and no other")
     pr = facts.pull_request(branch, record.get("pr"))
     if pr is None:
@@ -556,7 +557,8 @@ def _decide_open(facts: Facts, records: Records, tid: str, gate: str, ref: str) 
         item = ledgerboard.parse_item(facts.text_at(f"{records.board}/{name}", ref) or "", name)
         if item is None or item.kind != "decide" or item.closed is not None:
             continue
-        ref_of, named = ledgerboard._item_gate(item)
+        with ledgerboard.prefixed((entryid.prefix_of(tid),)):  # the Context names the entry as its heading does
+            ref_of, named = ledgerboard._item_gate(item)
         if ref_of and ledgerboard._num(ref_of) == ledgerboard._num(tid) and " ".join(str(named).split()) == gate:
             return True
     return False
@@ -603,13 +605,15 @@ def _kind_at(facts: Facts, records: Records, tid: str, ref: str) -> str:
     return ledgerboard.first_word(entry["fields"].get("kind")) if entry is not None else ""
 
 
-def _check_waits(record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records) -> PullRequest:
+def _check_waits(
+    record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records, repo: str = ""
+) -> PullRequest:
     """`check-waits`'s fact (§4.9c *A live check under a flow*): a live check's pull request of ledger and board files
     alone, unread by any review stage, that leaves the entry open behind a blocker it adds and that holds."""
     tid = str(record["id"])
     if stage["does"] not in flow3.WRITES:
         raise Refused(f"{CHECK_WAITS} is taken on a design or build stage alone")
-    pr = _pushed_pr(record, facts)
+    pr = _pushed_pr(record, facts, repo)
     if record.get("verdicts") and record.get("pr") == pr.number:
         raise Refused(
             f"a review stage has given pull request #{pr.number} a verdict, which is never merged past: end with "
@@ -895,6 +899,7 @@ def end(
     question: str | None = None,
     can_ask: bool = False,
     default: str = "main",
+    repo: str = "",
 ) -> dict[str, Any]:
     """Check `outcome` and write its move: `{entry, outcome, went, repeat}`, or `Refused` with nothing written.
     `leased`: the caller holds the entry's live lease, as the host agent read it, so an end on a record that is absent,
@@ -950,12 +955,12 @@ def end(
         post: Callable[[], None] | None = None  # a review's comment, posted once nothing can refuse the end
         where_kept = records or Records()
         if outcome == "work-pushed":
-            pr, left = _check_pushed(record, stage, where, doc, facts, where_kept)
+            pr, left = _check_pushed(record, stage, where, doc, facts, where_kept, repo)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
             # its merge closes the record with the entry open, and a later review's verdict leaves the mark
             record["last_step"] = pr.number if left else None
         elif outcome == CHECK_WAITS:
-            pr = _check_waits(record, stage, facts, where_kept)
+            pr = _check_waits(record, stage, facts, where_kept, repo)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
             record["last_step"] = None
         elif outcome in ("ship", "changes-wanted"):
@@ -1377,6 +1382,7 @@ def _call(
             read_findings=lambda named, n, head: _read_findings(facts, root, store, named, n, head),
             fix_pr=fix_pr,
             doc=_flow_doc(store, team),
+            repo=Path(root).name,
             facts=facts,
         )
     if waive is not None:
@@ -1425,6 +1431,7 @@ def _call(
         question=question,
         can_ask=can_ask,
         default=board.default_branch(Path(root)),
+        repo=Path(root).name,
     )
 
 

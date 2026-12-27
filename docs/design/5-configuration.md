@@ -187,7 +187,7 @@ reach:                                        # §4.5b *The setting*: the person
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
   **`builtins.<set>`** holds a built-in set — `label`, `models` (a model under `tech-lead`, `prompts`,
-  `board-answers`, `unheld-pull-requests`, `sweeper`) and `logins` in order — and `repos.<repo>.builtins` names the
+  `board-answers`, `unheld-pull-requests`, `sweeper`, and `explainer`, *designed, not built*, TD-4167) and `logins` in order — and `repos.<repo>.builtins` names the
   set a repo uses, `default` where absent; `builtins.default` always exists (§4.9d *The built-in seats and
   their page*). They are written by the Built-in seats page's own calls and, for `builtins.default`, by the window's move (§4.9e); absent, `default` reads as the package's models and an empty list. `cut_over: <date>`, at the top of the file, is written once by the window
   (§4.9e) and gates the team page's writes. **`sweep:` after the cut-over** keeps `on`, `every` and each
@@ -313,7 +313,7 @@ board: docs/user_attention.md         # the person's board (*The seams*); unset:
                                       # repo with no copy, this line as written fails every create
 # worktree_disposable: [frontend/build]   # ignored paths a build or an install makes again, which a finished worktree
                                       # may be removed with (*The seams*; designed, not built, TD-3783)
-held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing)
+held: ["src/sessionorc/**"]           # §4.9c: the paths a review stage holds (the `build` flow holds nothing), a repo's protected tests among them (*Protected tests*)
 
 about: Runs and watches coding-agent sessions   # what this repo is, in a line, for the seats that work across repos; one
                                       # line of text, cut at 300 characters; the person's `repos.<repo>.about` in

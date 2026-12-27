@@ -115,6 +115,14 @@ def test_an_archived_entry_names_its_file(tmp_path):
 
 
 @pytest.mark.unit
+def test_an_entry_of_a_short_name_names_its_history_file(tmp_path):
+    line = "## §6\n- 2026-11-07 (TD-x): x.\n"
+    root = _root(tmp_path, {"SL-4.md": line, "XY-4.md": line}, entries=("SL-4", "XY-4"))
+    (root / "docs" / "ledger" / "README.md").write_text("Ledgerboard: 4\nPrefix: SL\n", encoding="utf-8")
+    assert history.check(root) == ["docs/history/XY-4.md: not named TD-<n>.md or <YYYY-MM-DD>-<slug>.md"]
+
+
+@pytest.mark.unit
 def test_the_slug_is_the_branch_lowercased():
     assert history.slug("td-fix/Board_Edit") == "td-fix-board-edit"
     assert history.slug("TD1513--history..per entry") == "td1513-history-per-entry"

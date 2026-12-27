@@ -23,6 +23,7 @@ from sessionorc import (
     agent_common,
     board_moved,
     director_work,
+    entryid,
     hosts,
     ledgerboard,
     mail,
@@ -1537,7 +1538,11 @@ class InboxMixin(OpsMixin):
             (r for k, r in self._repos.items() if isinstance(r, Mapping) and str(r.get("root") or k) == root), None
         )
         entries = (((view if isinstance(view, Mapping) else {}).get("ledger") or {}).get("entries")) or ()
-        return any(isinstance(x, Mapping) and x.get("id") == ref and x.get("kind") == "live-check" for x in entries)
+        names = entryid.prefixes_of(Path(root).name)
+        return any(
+            isinstance(x, Mapping) and entryid.same(x.get("id"), ref, names) and x.get("kind") == "live-check"
+            for x in entries
+        )
 
     def _orphan_works(self, e: MailEntry, reason: str, picked: int | None) -> dict[str, Any]:
         """An orphaned build stage's look answered *Works* (§4.10 *A build stage's look is read by a job*, TD-2562):
@@ -1678,6 +1683,7 @@ class InboxMixin(OpsMixin):
             raise RpcError(f"{repo} is not a repo this home reads (its repos registry)")
         view = self._repos.get(root) or {}
         name = str(view.get("name") or Path(root).name)
+        id = self._typed_ref(str(id or "").strip(), root)  # type: ignore[attr-defined]
         if lift:
             if road or answer is not None or go or form is not None:
                 raise RpcError("Lift the hold is a press of its own: it takes no answer, Go with it or road")
@@ -1848,7 +1854,10 @@ class InboxMixin(OpsMixin):
         more: dict[str, Any] = dict(who)
         if road == "design":
             prs = ((self._repos.get(root) or {}).get("prs") or {}).get("open") or []
-            mine_prs = [p for p in prs if isinstance(p, Mapping) and queue_mod.branch_ref(p.get("branch")) == id]
+            names, held = entryid.prefixes_of(name), entryid.held_of(name)
+            mine_prs = [
+                p for p in prs if isinstance(p, Mapping) and queue_mod.branch_ref(p.get("branch"), names, held) == id
+            ]
             more["pr"] = mine_prs[0].get("number") if mine_prs else None
         write = board_moved.done if road == "done" else board_moved.design
 
