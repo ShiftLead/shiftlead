@@ -288,6 +288,7 @@ with sync_playwright() as p:
     ctx = b.new_context(viewport={"width": 1200, "height": 900})
     ctx.route_web_socket("**/events*", lambda ws: None)
     sent, how = [], {"status": 200, "sent": False, "running": False, "ops": [], "edit": None}
+    hung = []
 
     def api(route):
         u = route.request.url
@@ -303,6 +304,9 @@ with sync_playwright() as p:
         if "/api/person/" not in u:
             return route.fulfill(status=200, content_type="application/json", body="{}")
         sent.append(json.loads(route.request.post_data or "{}"))
+        if how.get("hang"):
+            how["hang"] = False
+            return hung.append(route)
         if how["status"] == 0:
             return route.abort()
         if how["status"] != 200:
@@ -840,6 +844,7 @@ CUT = (
     posted(1)
     wait(14000)
     out["never"] = [len(sent) > 2, len({x["op"] for x in sent}), line(mid), shown(mid)]
+
     b.close()
 print(json.dumps(out))
 """
@@ -861,6 +866,90 @@ def test_an_answer_a_phone_cuts_off_or_never_sends_arrives_when_the_page_is_back
     assert got["theirs"] == [0, 0] and got["overdue"] == 1
     assert got["never"][:2] == [True, 1] and "did not reach shiftlead" in got["never"][2]
     assert got["never"][3] == [1, 1, False]
+
+
+# what a send not heard goes through afterwards: locked again, its card not drawn, its item gone
+AFTER = (
+    CUT[: CUT.index("    # the screen locked inside")]
+    + r"""
+    # one the home says it is writing, the phone locked meanwhile: asked after again on the return
+    load()
+    clear()
+    how.update(status=0, ops={"state": "running"})
+    mid, row = press()
+    pg.clock.run_for(5200)
+    posted(1)
+    wait(3000)
+    out["writing"] = line(mid)
+    pg.evaluate(hide, "hidden")
+    wait(3000)
+    pg.evaluate(hide, "visible")
+    how["ops"] = {"state": "failed", "error": "the disk gave out"}
+    wait(3000)
+    out["written"] = [line(mid), shown(mid)]
+
+    # locked again with the second send still out, which is heard to fail after the return: the ten seconds start over
+    load()
+    clear()
+    how["status"] = 0
+    mid, row = press()
+    pg.evaluate(hide, "hidden")
+    posted(1)
+    wait(2000)
+    how["hang"] = True
+    pg.evaluate(hide, "visible")
+    wait(1000)
+    posted(2)
+    pg.evaluate(hide, "hidden")
+    wait(20000)
+    pg.evaluate(hide, "visible")
+    how["status"] = 200
+    hung.pop().abort()
+    wait(4000)
+    out["twice"] = [len(sent), line(mid)]
+
+    # a kept answer whose card is not drawn at the load, as one past the Queue's cut, is sent once it is
+    load()
+    clear()
+    mid, row = first()
+    pg.evaluate("(m) => { const r = document.querySelector(`.qcard .mailrow[data-msg='${m}']`);"
+                " const at = r.parentElement; r.remove(); window.draw = () => at.append(r);"
+                " localStorage.setItem('ao.unsent', JSON.stringify({stub: {id: 'stub', key: m, words: 'Yes',"
+                " said: 'x', url: '/api/person/reply', body: {reply_to: m, answer: 0, op: 'stub'}, sig: '',"
+                " at: Date.now()}})); return AO.answersResume(); }", mid)
+    wait(2000)
+    out["stub"] = [len(sent)]
+    pg.evaluate("draw()")
+    wait(3000)
+    out["stub"] += [len(sent), line(mid)]
+
+    # given up on where its item has left the page: said in a toast, and the page read again
+    load()
+    clear()
+    how["status"] = 0
+    mid, row = press()
+    pg.evaluate("() => { window.toasts = []; window.reads = 0; AO.toast = (m) => window.toasts.push(m);"
+                " AO.refreshInboxPage = () => { window.reads += 1; }; }")
+    pg.clock.run_for(5200)
+    posted(1)
+    row.evaluate("(r) => r.remove()")
+    wait(14000)
+    out["off"] = [pg.evaluate("window.toasts"), pg.evaluate("window.reads")]
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
+def test_a_cut_off_answer_is_followed_through_a_second_lock_and_an_undrawn_card(served, browser_python):  # noqa: F811
+    p = subprocess.run([browser_python, "-c", AFTER, served], capture_output=True, text=True, timeout=240)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert "Being written" in got["writing"]
+    assert "The disk gave out" in got["written"][0] and got["written"][1][:2] == [1, 1]
+    assert got["twice"][0] == 3 and got["twice"][1].startswith("You answered")
+    assert got["stub"][:2] == [0, 1] and got["stub"][2].startswith("You answered")
+    assert len(got["off"][0]) == 1 and "did not reach shiftlead" in got["off"][0][0] and got["off"][1] == 1
 
 
 def test_the_log_says_what_sent_an_answer_and_every_send_before(monkeypatch):

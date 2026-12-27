@@ -3228,11 +3228,15 @@
     else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${res.lifted.split("#").pop()}`, true);
     if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
-  // a *Not sent* kept and drawn, its item counted again
+  // a *Not sent*, however it was learnt: kept and drawn, its item counted again, said where the item is not on the
+  // page, and the page read again, which tells whether the question has changed
   const drawFailed = (rec) => {
     answerStore.put(rec);
     if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
     AO.drawAnswer(rec);
+    if (!itemOf(rec.key)) AO.toast(`Not sent: ${rec.words}. ${rec.why}`);
+    if (rec.act === "intake" && AO.reviewFailed) AO.reviewFailed();
+    if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
   // **Not sent**: the home refused it, it failed while it was written, or it never arrived
   AO.answerFailed = function (rec, e) {
@@ -3244,9 +3248,6 @@
     // is safe under its id
     rec.noretry = !!(e && e.sent);
     drawFailed(rec);
-    if (!itemOf(rec.key)) AO.toast(`Not sent: ${rec.words}. ${rec.why}`);
-    if (rec.act === "intake" && AO.reviewFailed) AO.reviewFailed();
-    if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
 
   // whatever redraws the items: the lines put back, a held answer whose item another road answered dropped
@@ -3285,18 +3286,29 @@
   };
 
   // a load: what was pressed and has not been heard to land
+  AO.answersWaiting = new Set();  // the ids of kept records not yet taken up
   AO.answersResume = async function () {
     if (!AO.onAnswerPage()) return;
     const kept = answerStore.read();
     for (const k of Object.keys(kept)) {
-      const r = kept[k];
-      if (Date.now() - r.at > AO.UNSENT_AGE) { answerStore.drop(k); continue; }
-      if (!itemOf(r.key)) continue;
-      AO.answersListen();
+      if (Date.now() - kept[k].at > AO.UNSENT_AGE) answerStore.drop(k); else AO.answersWaiting.add(k);
+    }
+    if (AO.answersWaiting.size) AO.answersListen();
+    AO.answersTakeUp();
+  };
+  // each waiting record whose item is drawn; one on a card the Queue's cut left as a stub waits for the card
+  AO.answersTakeUp = function () {
+    if (!AO.answersWaiting.size) return;
+    const kept = answerStore.read();
+    AO.answersWaiting.forEach((id) => {
+      const r = kept[id];
+      if (r && !itemOf(r.key)) return;
+      AO.answersWaiting.delete(id);
+      if (!r) return;
       // still held: its own page may be counting it down, in another tab, so it is this page's only well past its end
       const due = r.held ? r.held + AO.LOST_AFTER - Date.now() : 0;
-      if (due > 0) setTimeout(() => AO.answerTake(k), due + 100); else AO.answerTake(k);
-    }
+      if (due > 0) setTimeout(() => AO.answerTake(id), due + 100); else AO.answerTake(id);
+    });
   };
   // a kept record, read again as it is taken up: **Undo**, a landing or a newer press may have ended it
   AO.answerTake = function (id) {
@@ -3325,9 +3337,10 @@
       rec.state = "failed"; rec.why = o.error || "it failed";
       // one a restart cut off: the home's words and **Change answer** alone
       rec.noretry = !!o.sent;
-      answerStore.put(rec); AO.drawAnswer(rec); return;
+      drawFailed(rec); return;
     }
-    if (o) { rec.state = "writing"; AO.drawAnswer(rec); askSoon(rec); return; }
+    // one the home has: its ten seconds are not running
+    if (o) { rec.state = "writing"; rec.since = Date.now(); AO.drawAnswer(rec); askSoon(rec); return; }
     rec.state = "asking";
     const fail = (why, changed) => {
       rec.state = "failed"; rec.why = why; rec.since = 0; rec.changed = changed;
@@ -3342,12 +3355,13 @@
     if (el && rec.sig && el.dataset.sig && el.dataset.sig !== rec.sig) { fail("the question changed before it arrived", true); return; }
     AO.sendAnswer(rec, false, "return");
   };
-  // the page is in front of the person again: what was not heard is tried afresh, its time counted from now
+  // the page is in front of the person again: what has not landed is asked after afresh, its time counted from now,
+  // one being written and one whose send is still out among them
   AO.answersReturn = function () {
     Object.values(AO.answers).forEach((r) => {
-      if (r.state !== "asking" || r.sending) return;
+      if (r.state !== "asking" && r.state !== "writing") return;
       r.since = Date.now();
-      AO.answerAsk(r);
+      if (!r.sending) AO.answerAsk(r);
     });
   };
 
@@ -3380,9 +3394,9 @@
       if (!AO.onAnswerPage() || typeof MutationObserver === "undefined") return;
       let due = false;
       new MutationObserver(() => {
-        if (due || !Object.keys(AO.answers).length) return;
+        if (due || (!Object.keys(AO.answers).length && !AO.answersWaiting.size)) return;
         due = true;
-        queueMicrotask(() => { due = false; AO.answersRedraw(); });
+        queueMicrotask(() => { due = false; AO.answersTakeUp(); AO.answersRedraw(); });
       }).observe(document.body, { childList: true, subtree: true });
       AO.answersResume();
     };
