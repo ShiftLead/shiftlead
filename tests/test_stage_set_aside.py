@@ -106,7 +106,7 @@ class Store:
 
         return nullcontext()
 
-    def put_entry(self, rec: dict[str, Any], _why: str) -> None:
+    def put_entry(self, rec: dict[str, Any], _why: str, **_kw) -> None:
         self.rec = rec
 
     def links(self, _record: Any, _head: Any) -> list[str]:

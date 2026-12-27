@@ -80,7 +80,9 @@ def _offer(
         with store.locked():  # the second look (§4.9c act 5)
             if moved := _second_look(store.job(str(record["id"])) != was, reach.look, record):
                 return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
-            store.put_job(stage_job.offered(record, holder, act), f"offered to {holder}")
+            # a job's first record takes work, so it is never made again; an open one's offer is on work held
+            held_already = was is not None and not was.get("closed_at")
+            store.put_job(stage_job.offered(record, holder, act), f"offered to {holder}", again=held_already)
     except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
         return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
@@ -99,13 +101,13 @@ def _second_look(
 
 def _to_person(store: StageStore, record: dict[str, Any], reason: str) -> Made:
     """The job waits on the person: why kept on the record, from which its notice is drawn (§4.4b)."""
-    store.put_job(stage_job.to_person(record, reason), f"to the person: {reason}")
+    store.put_job(stage_job.to_person(record, reason), f"to the person: {reason}", again=True)
     return Made(True)
 
 
 def _gone(store: StageStore, record: dict[str, Any]) -> Made:
     """The object is gone: the record closed, and its notice with it."""
-    store.put_job(stage_job.closed(record), "closed: its object is gone")
+    store.put_job(stage_job.closed(record), "closed: its object is gone", again=True)
     return Made(True)
 
 
@@ -179,7 +181,7 @@ def make(
             got = _to_person(store, record, CARRY_PR_CLOSED if carry else closed_why)
         elif act.case == "stage-gone":
             moved = {**stage_job.moved(record, str(record["team"])), "holder": None}  # its holder ended first
-            store.put_job(moved, "its stage left the flow: offered afresh")
+            store.put_job(moved, "its stage left the flow: offered afresh", again=True)
             got = Made(True)
         elif act.case == "team-moved" and s.first_started:
             store.put_job(stage_job.moved(record, s.first_started), f"given to team {s.first_started}")

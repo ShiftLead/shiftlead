@@ -24,15 +24,13 @@ from typing import Any
 from sessionorc.instants import instant
 from shiftlead import stage_job
 from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, StateRefused
+from shiftlead.statebranch import DIR, SHARED, listed, others_listed, teams_of
 
 log = logging.getLogger(__name__)
 
 FORMAT = 1
-DIR = "homes"
-SHARED = "shared.json"
 WAIT = timedelta(minutes=10)  # at a foreign mark (§4.4c *Two machines with one id*)
 HOURLY = timedelta(hours=1)
-QUIET = timedelta(hours=12)  # a file with no team counts for nothing this long after its `seen`
 ID_WORD = "shiftlead-home"
 UNLISTED = "unlisted"
 UNLISTED_WORDS = "a home that has not said it is there"
@@ -172,24 +170,6 @@ def _iso(now: datetime) -> str:
     return now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def teams_of(doc: Mapping[str, Any] | None) -> dict[str, Any]:
-    got = doc.get("teams") if doc else None
-    return dict(got) if isinstance(got, Mapping) else {}
-
-
-def listed(hid: str, doc: Mapping[str, Any], shared: Mapping[str, Any] | None, now: datetime) -> bool:
-    """A home is listed while its file has no `taken`; one with no team, claim or branch and no shared work reads as
-    absent once `seen` is 12 hours old."""
-    if doc.get("taken"):
-        return False
-    if teams_of(doc) or doc.get("claims") or doc.get("branches"):
-        return True
-    if shared and shared.get("home") == hid:
-        return True
-    seen = instant(doc.get("seen"))
-    return seen is not None and now - seen < QUIET
-
-
 def name_of(hid: str, files: Mapping[str, Mapping[str, Any]]) -> str:
     """The home's name; two alike are drawn with four characters of their ids."""
     name = str((files.get(hid) or {}).get("name") or hid)
@@ -200,7 +180,7 @@ def name_of(hid: str, files: Mapping[str, Mapping[str, Any]]) -> str:
 
 def others(branch: Branch, me: str, now: datetime) -> dict[str, Mapping[str, Any]]:
     """The other listed homes' files, by id."""
-    return {h: d for h, d in branch.files.items() if h != me and listed(h, d, branch.shared, now)}
+    return others_listed(branch.files, branch.shared, me, now)
 
 
 MINE, OTHER, NOBODY = "mine", "other", "nobody"
@@ -418,14 +398,16 @@ def write_file(
     now: datetime,
     message: str,
     also: Mapping[str, str | None] | None = None,
+    again: bool = False,
 ) -> None:
     """The home's file written with a new mark, and `also`'s files in the same commit: the mark is kept on the `host`
-    record before the push, so a push whose answer is lost reads as no foreign mark."""
+    record before the push, so a push whose answer is lost reads as no foreign mark. `again` is the hourly `seen`
+    alone, which may be made again (§4.4c *Two writers on one branch*)."""
     mark = secrets.token_hex(8)
     state["writing"] = mark
     save()
     text = json.dumps({**doc, "seen": _iso(now), "mark": mark}, indent=1) + "\n"
-    store.write({**(also or {}), _path(hid): text}, message)
+    store.write({**(also or {}), _path(hid): text}, message, again=again)
     state["mark"] = mark
     state["wrote"] = _iso(now)
     state.pop("refused", None)
@@ -478,6 +460,7 @@ def _step(
     `host` record's teams, `set_up` the teams this home's settings put on the repo (None: the settings cannot be read,
     so no team joins the list), `first` the step's first run since the host agent started. A read that fails raises
     `StateError`."""
+    store.home = me.id
     now = now or datetime.now(UTC)
     out = StepResult()
     if not store.has_origin():
@@ -622,7 +605,8 @@ def _settle(
                 state.pop("writing", None)
                 save()
         elif changed or due:
-            write_file(store, me.id, wanted, state, save, now, f"shiftlead: home {me.name}")
+            # only the hourly `seen` rests on nothing the other homes hold; a change of the list does
+            write_file(store, me.id, wanted, state, save, now, f"shiftlead: home {me.name}", again=not changed)
     except StateMoved:
         log.info("the home file of %s moved under its step; chosen again next pass", repo)
     except StateRefused:  # no right to push: tried again an hour later, and holds nothing else back
@@ -696,6 +680,7 @@ def start(
     refused. The refusal's words, or None where the team may start. Only the person's (`person`) begins the ten minutes
     on a home that stands aside; the schedule's writes nothing there. Raises `StateError` where the branch cannot be
     read or written."""
+    store.home = me.id
     now = now or datetime.now(UTC)
     if not store.has_origin():
         return None
@@ -750,6 +735,7 @@ def delete_team(
     its flow and its name from this home's list, and letting go of its open job records. A team that is another's or
     nobody's touches nothing on the branch. A home held back from the repo writes nothing: `StateError`, in the
     words."""
+    store.home = me.id
     now = now or datetime.now(UTC)
     with store.locked():
         branch = read(store)
@@ -800,6 +786,7 @@ def take_over(
     """`ao repo homes <repo> --take-over <name>`, the first of its two ways (§4.4c *Until it is built*): each of the
     other home's teams goes to this home's team of the same name. `name` is a listed home's, or `unlisted` for the open
     records of teams no home lists. `{refused}` in its words where it cannot; else `{teams, entries, jobs}`."""
+    store.home = me.id
     now = now or datetime.now(UTC)
     store.ask()  # before the span, inside which origin is never asked
     with store.locked():
@@ -877,6 +864,7 @@ def view(
 ) -> dict[str, Any]:
     """`ao repo homes`: each home this one knows of, this one first, with its teams, the open entries it holds and its
     account; the open records of teams no home lists; and why this home stands aside or is held back."""
+    store.home = me.id
     now = now or datetime.now(UTC)
     branch = read(store) if store.has_origin() else Branch(present=False)
     records = [r for r in store.entries().values() if not r.get("closed_at")] if branch.present else []

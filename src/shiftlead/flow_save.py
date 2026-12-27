@@ -161,7 +161,7 @@ def _write_records(
                 if new != record:
                     changes[store._entry_path(tid)] = json.dumps(new, indent=1) + "\n"
             if changes:
-                store.write(changes, f"shiftlead: flow {flow} renames a stage ({len(changes)} entries)")
+                store.write(changes, f"shiftlead: flow {flow} renames a stage ({len(changes)} entries)", again=True)
                 moved += len(changes)
     return moved
 

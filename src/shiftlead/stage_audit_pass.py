@@ -397,7 +397,7 @@ def _listed(
         if current != records[owner]:  # moved since it was read: the next pass reads it again
             return s
         dropped_end = stage_audit.without_end(current, ends[-1])
-        store.put_audit(owner, key, dropped_end)
+        store.put_audit(owner, key, dropped_end, again=owner == team)
     return replace(s, list_open=False, repo_run=dropped_end)
 
 
@@ -447,7 +447,7 @@ def give_back(store: StageStore, team: str, key: str, run: Mapping[str, Any] | N
     with store.locked():
         if store.audit(team, key) != run:  # moved since it was read: the next pass reads it again
             return None
-        store.put_audit(team, key, now)
+        store.put_audit(team, key, now, again=True)
     return now
 
 
@@ -521,7 +521,7 @@ def _write_filing(
         if current.get("filing_head") != run.get("filing_head"):
             return None
         out = stage_audit.filing_ended(current, outcome, reason, now)
-        store.put_audit(team, key, out)
+        store.put_audit(team, key, out, again=True)
     if outcome != "merged":
         log.info("audit %s/%s: filing pull request #%s %s (%s)", team, key, run.get("filing"), outcome, reason)
     return out
@@ -639,7 +639,7 @@ def _offer(
                 record = stage_audit.with_ends(record, listed["ends"], listed["last"])
             if sized is not None:  # else the record keeps the last figures read
                 record["size"] = sized
-            store.put_audit(team, key, record)
+            store.put_audit(team, key, record, again=not fresh)  # a run's start takes work (§4.4c)
     except StateMoved:  # no refusal: the started session is ended and the run chosen again (§4.9c)
         return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
@@ -670,7 +670,7 @@ def _queue(
     else:
         read_from = _read_from(store, team, key, run, base, reach)
     record = stage_audit.queued(base, f.now, f.agent_start, read_from=read_from, prior=run)
-    store.put_audit(team, key, record)
+    store.put_audit(team, key, record, again=act.name == "measure-again")  # a measured start takes work
     try:
         reach.measure(team, key, audit, record)
     except Exception as e:  # noqa: BLE001 — a queued measure no thread took is begun again past its bound
@@ -745,12 +745,12 @@ def make(
                 return Made(False, f"the session holding the run could not be ended: {e}")
         if act.name == "rest":
             _close_fix(team, key, run, f"the run was {act.case or 'lost'} twice", reach)
-            store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
+            store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now), again=True)
             return Made(True)
         if act.name == "drop":  # turned off or superseded: nothing takes the run, and its record holds nobody
             ended = stage_audit.dropped(run or {}, act, f.now)
             _close_fix(team, key, run, ended["ended"]["reason"], reach)
-            store.put_audit(team, key, ended)
+            store.put_audit(team, key, ended, again=True)
             return Made(True)
         if act.name in ("measure", "measure-again"):
             return _queue(store, team, key, run, act, f, reach, audit)

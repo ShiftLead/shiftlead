@@ -808,12 +808,12 @@ def _apply(
     if went == "merge":
         record["waits"] = "merging"
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
-        store.put_entry(record, f"{outcome}: merging")
+        store.put_entry(record, f"{outcome}: merging", again=True)
     elif went == "person":
         args = (store, record, doc, stage, key, outcome, reason, where, person, blocked)
         _to_person(*args, head or pushed, question, by, design=design, live_check=live_check)
     else:
-        store.put_entry(record, f"{outcome}: to {went}")
+        store.put_entry(record, f"{outcome}: to {went}", again=True)
     return went
 
 
@@ -1081,6 +1081,8 @@ def call(
     does nothing on the repo (§4.4c): an end is refused where the record is not this home's team's."""
 
     store = StageStore(root)
+    if home:
+        store.home = home  # an end may come before the homes' step has run (§4.4c)
     try:
         with store.locked():  # the flow's copy and the record read in the span of the end's write (§4.9c)
             if held:

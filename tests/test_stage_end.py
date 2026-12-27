@@ -62,7 +62,7 @@ class Store:
 
         return copy.deepcopy(self.record)
 
-    def put_entry(self, record, _why):
+    def put_entry(self, record, _why, **_kw):
         self.record = record
         self.writes += 1
 

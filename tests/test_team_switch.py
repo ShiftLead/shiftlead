@@ -259,7 +259,7 @@ class _Store:
     def flow(self, _team):
         return self.copy
 
-    def put_flow(self, team, text):
+    def put_flow(self, team, text, **_kw):
         self.puts.append((team, text))
         self.copy = text
 

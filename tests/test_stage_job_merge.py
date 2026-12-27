@@ -60,6 +60,9 @@ class Store:
     def locked(self):
         return self.lock
 
+    def beside(self):
+        return False  # a home alone: nothing more is asked before a merge
+
     def reading(self):
         return contextlib.nullcontext()
 
@@ -69,7 +72,7 @@ class Store:
     def jobs(self):
         return copy.deepcopy(self.records)
 
-    def put_job(self, record, why):
+    def put_job(self, record, why, **_kw):
         self.records[record["id"]] = copy.deepcopy(dict(record))
         self.writes.append(why)
 
