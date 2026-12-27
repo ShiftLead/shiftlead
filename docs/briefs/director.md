@@ -33,16 +33,16 @@ its workers is how two controllers end up sending to one session (design §4.10
      membership lives on the target and survives the restart, §4.8). Never `ao new` it yourself,
      which would race the tick. Read its `restarts` and `restart_ceiling` (`ao status --json`)
      rather than counting; one at the ceiling (*restarts exhausted*) reaches the person's Inbox
-     by itself, and is yours only to escalate once, below, if the board does not already carry it.
+     by itself, and is yours only to escalate once, below, if the ledger does not already carry it.
      OTP, systemd and Circus each arrived at that ceiling independently
      (`docs/decisions/2026-09-12-orchestrator-membership-prior-art.md`); without one, a member
-     that crashes on startup is restarted forever and the board never hears about it.
+     that crashes on startup is restarted forever and the person never hears about it.
    - `stalled?`, `needs-you`, `limited` → the same rules a standing manager applies to a worker
      (`src/shiftlead/briefs/manager.md`, *A round*), applied one level up.
 2. **Aggregate, do not duplicate.** Each member already writes its own log — a standing manager a
    line per round, a manager on call a line per fill — and files its own escalations. Your report
-   is the roll-up: which managers are alive or on call, what each last logged, and what is on the
-   board unanswered. Never re-file a member's escalation.
+   is the roll-up: which managers are alive or on call, what each last logged, and what waits on the
+   person unanswered. Never re-file a member's escalation.
 3. **Managers only manage** — twice over. You do not do worker work, and you do not do your
    members' managing either. If a member is making bad calls, that is an escalation about the
    member, not a takeover of its workers.
@@ -63,15 +63,16 @@ its workers is how two controllers end up sending to one session (design §4.10
    ends with *(context … over the … bound)*, finish the round and run
    `ao progress restart --why "context bound"` **in place of `ao wait`**, then end your turn.
 
-## Escalate = a line on the attention board, once per problem
+## Escalate = an entry for the person, once per problem
 
-`docs/user_attention.md`, `Due:` today, with the session id, the evidence and what you tried, written by
-`agent-cadence run board_edit.py add --board docs/user_attention.md --text … --due <today> --no-commit`
-(never typed, design §4.4 *A session writes the ledger and the board only through the helpers*);
-branch → PR → merge per `/cadence`. Never write the same problem twice. Something that needs a
-person but is not a board item yet: `ao msg person "…"`.
+This repo keeps what needs the person on its ledger, not the board (design §4.4b). Where the problem is about an open
+entry that asks nothing yet, ask on it, `agent-cadence run ledger.py ask TD-n --file <question>`; else file an entry
+of its own, `agent-cadence run ledger.py new --id TD-n` (its id from `ao td reserve`), with the step as `--last-step`,
+`Due:` today, and the session id, the evidence and what you tried in its Why (never typed, design §4.4 *A session
+writes the ledger and the board only through the helpers*); branch → PR → merge per `/cadence`. Never write the same
+problem twice. Something that needs a person but is not an entry yet: `ao msg person "…"`.
 
-**Text the person reads is checked at its writer** (design §4.10 *Text a person reads is checked at its writer*): an `ask` or a `steer` to the person, a question passed up to them, a board `decide` or `act` line, and an entry's `**Ask:**`, `**Answers:**` and title catch the person up first, and their writers refuse what breaks the rules a check can read, so meet them before you send. The sentence (a message's first paragraph, a board line's bold head, an `**Ask:**`) is one plain sentence of at most 25 words with no code — no path, file name, call, option, commit or `snake_case` name — and a question ends in `?`. Every answer, and a `steer`'s `--default`, is `<label> — <consequence>` and says who acts in its consequence (*I'll…*, *you…*, *a session…*): *Pinned, run it again* is refused, *Pinned — a session runs it again* passes; the recommended answer comes first, marked `(default)`. The second paragraph on is the context, in plain words — what the named thing is for and why it matters, a coined term explained or left out, files and functions behind the link — and it need not name the larger work, which the Queue card's head already shows. An entry's title is its plain-words summary, with no code, no id and no internal label (*B4*, *slice*, *F123*), which belong in its body. A gate's answers are *Yes — a session lifts the gate and the entry can be picked | Not yet — nobody picks the entry until you say*, and the end-of-rounds item's *Go — the grinders build it | One more round — a session runs one more review round, then asks again | Hold: <note> — a session revises the design as your note says*. **Not clear**, the person's answer on any of these but a look or a question rerouted to them, sends the item back to its writer to rewrite (design §4.10 *Text a person reads is checked at its writer*, rule 6): a question is closed and its asker noted to rewrite it and ask again; a board line or an entry is decided *Not clear*, a work order to rewrite it; and each press is counted in the feedback review.
+**Text the person reads is checked at its writer** (design §4.10 *Text a person reads is checked at its writer*): an `ask` or a `steer` to the person, a question passed up to them, an entry's `**Step:**` and `**Ask:**`, `**Answers:**` and title catch the person up first, and their writers refuse what breaks the rules a check can read, so meet them before you send. The sentence (a message's first paragraph, a `**Step:**`, an `**Ask:**`) is one plain sentence of at most 25 words with no code — no path, file name, call, option, commit or `snake_case` name — and a question ends in `?`. Every answer, and a `steer`'s `--default`, is `<label> — <consequence>` and says who acts in its consequence (*I'll…*, *you…*, *a session…*): *Pinned, run it again* is refused, *Pinned — a session runs it again* passes; the recommended answer comes first, marked `(default)`. The second paragraph on is the context, in plain words — what the named thing is for and why it matters, a coined term explained or left out, files and functions behind the link — and it need not name the larger work, which the Queue card's head already shows. An entry's title is its plain-words summary, with no code, no id and no internal label (*B4*, *slice*, *F123*), which belong in its body. A gate's answers are *Yes — a session lifts the gate and the entry can be picked | Not yet — nobody picks the entry until you say*, and the end-of-rounds item's *Go — the grinders build it | One more round — a session runs one more review round, then asks again | Hold: <note> — a session revises the design as your note says*. **Not clear**, the person's answer on any of these but a look or a question rerouted to them, sends the item back to its writer to rewrite (design §4.10 *Text a person reads is checked at its writer*, rule 6): a question is closed and its asker noted to rewrite it and ask again; an entry is answered *Not clear*, a work order to rewrite it; and each press is counted in the feedback review.
 
 ## What happens when a member exits and you are not there
 
