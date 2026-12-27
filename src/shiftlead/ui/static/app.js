@@ -2805,7 +2805,9 @@
   // heard to land is kept in the browser's storage (`ao.unsent`), so a later load asks the home after it.
   AO.answers = {};  // item key → record
   AO.UNSENT_AGE = 86400000;  // a day, as long as the home knows an id
-  AO.LOST_AFTER = 10000;  // an id the home does not know is *Sending* this long from its sending, then *Not sent*
+  // an answer the home has not heard is tried this long with the page in front of the person, then *Not sent*; a
+  // record still *held* this long after its hold ended is one its page never sent
+  AO.LOST_AFTER = 10000;
   const ANSWER_SAID = "A session picks this up next.";
   // a held answer's line, which holds its card as an open words box does (§4.5 *While held nothing has been sent*)
   AO.qHeld = ".qhold[data-state^='held:']";
@@ -2826,7 +2828,8 @@
     put(rec) {
       const v = this.read();
       v[rec.id] = { id: rec.id, key: rec.key, act: rec.act, url: rec.url, body: rec.body, words: rec.words, said: rec.said,
-        box: rec.box, sig: rec.sig, at: rec.at, why: rec.why || "", noretry: !!rec.noretry };
+        box: rec.box, sig: rec.sig, at: rec.at, why: rec.why || "", noretry: !!rec.noretry, sends: rec.sends || [],
+        held: rec.state === "held" ? rec.until : 0 };
       this.write(v);
     },
     drop(id) { const v = this.read(); if (v[id]) { delete v[id]; this.write(v); } },
@@ -2984,9 +2987,11 @@
       rec.body = { ...rec.body, op: rec.id, wait: AO.OP_WAIT, was: rec.sig };
       if (had) answerStore.drop(had.id);  // a new answer in place of one that was not sent is a new press
       AO.answers[key] = rec;
+      Object.values(answerStore.read()).forEach((r) => { if (r.key === key) answerStore.drop(r.id); });
       const wait = AO.answerWait();
       if (!wait || boundNear(at, wait)) { AO.sendAnswer(rec); return; }
-      rec.state = "held"; rec.until = Date.now() + wait * 1000; rec.width = String(wait).length + 1;
+      rec.state = "held"; rec.until = Date.now() + wait * 1000; rec.width = String(wait).length + 1; rec.at = Date.now();
+      answerStore.put(rec);  // a page that goes without sending it leaves it for the next load
       const had2 = at && at.contains(document.activeElement);
       AO.drawAnswer(rec);
       if (had2 || document.activeElement === document.body) AO.answerFocus(rec, "[data-answer-undo]");
@@ -3010,7 +3015,7 @@
       tick = null;
       Object.values(AO.answers).forEach((r) => {
         if (r.state !== "held") return;
-        if (Date.now() >= r.until) { AO.sendAnswer(r); return; }
+        if (Date.now() >= r.until) { AO.sendAnswer(r, false, "timer"); return; }
         const el = itemOf(r.key);
         const n = el && el.parentElement && el.querySelector(".qhn");
         if (n) n.textContent = `${AO.secondsLeft(r)}s`;
@@ -3133,12 +3138,17 @@
   };
 
   // sent: the page's record written first, so a page that goes now leaves it behind; `leaving` sends by a request
-  // the browser finishes without the page
-  AO.sendAnswer = async function (rec, leaving) {
+  // the browser finishes without the page. `by` is what sent it (`press`, `timer`, `hidden`, `retry`, `return`),
+  // told to the home with every earlier send's, so its log says which arrived and when each began
+  AO.sendAnswer = async function (rec, leaving, by = "press") {
     const el = itemOf(rec.key);
     const had = el && el.contains(document.activeElement);
     const wasHeld = rec.state === "held";
-    rec.state = "writing"; rec.why = ""; rec.changed = false; rec.at = Date.now();
+    // one sent again unasked stays *Sending*: the person is told it is being written once the home has it
+    rec.state = by === "return" ? "asking" : "writing"; rec.why = ""; rec.changed = false; rec.at = Date.now();
+    if (by === "press" || by === "retry") rec.since = 0;
+    rec.sends = [...(rec.sends || []), [by, rec.at]].slice(-8);
+    rec.sending = true;
     answerStore.put(rec);
     AO.opMineAdd(rec.id);
     if (el) {
@@ -3154,19 +3164,38 @@
     if (rec.act === "intake" && AO.reviewSent) AO.reviewSent(rec.body.part);
     try {
       await AO.timePress(rec.control, async (clock) => {
+        // no response, or one cut off: the home said nothing, so the answer is not known to have been refused
+        const unheard = (e) => { e.unheard = true; throw e; };
+        const sends = rec.sends.map(([was, at]) => [was, Date.now() - at]);
         const r = await clock.fetch(rec.url, { method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify(rec.body), keepalive: !!leaving });
+          body: JSON.stringify({ ...rec.body, sends }), keepalive: !!leaving }).catch(unheard);
         AO.pressKeep(r.headers && r.headers.get ? r.headers.get("X-Rows-Press") : null);
         if (!r.ok) {
           let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
           const err = new Error(t); err.status = r.status;
           err.sent = !!(r.headers && r.headers.get && r.headers.get("X-AO-Sent")); throw err;
         }
-        let res = await r.json();
+        let res = await r.json().catch(unheard);
         if (res && res.state === "running" && res.op) res = await AO.opWait(res.op, res.started, rec.key);
         AO.answerLanded(rec, res || {});
       });
-    } catch (e) { AO.answerFailed(rec, e); }
+      rec.sending = false;
+    } catch (e) {
+      rec.sending = false;
+      if (e && e.unheard) AO.answerUnheard(rec); else AO.answerFailed(rec, e);
+    }
+  };
+  // a send the home was not heard to get: still *Sending*, the home asked and the same id sent again
+  AO.answerUnheard = function (rec) {
+    if (AO.answers[rec.key] !== rec) return;
+    rec.state = "asking"; rec.since = rec.since || Date.now();
+    answerStore.put(rec);
+    AO.drawAnswer(rec);
+    askSoon(rec);
+  };
+  const askSoon = (rec) => {
+    clearTimeout(rec.asks);
+    rec.asks = setTimeout(() => AO.answerAsk(rec), 1000);
   };
   AO.answerLanded = function (rec, res) {
     answerStore.drop(rec.id);
@@ -3251,27 +3280,41 @@
     });
   };
 
-  // a load: what was sent and has not been heard to land
+  // a load: what was pressed and has not been heard to land
   AO.answersResume = async function () {
     if (!AO.onAnswerPage()) return;
     const kept = answerStore.read();
     for (const k of Object.keys(kept)) {
       const r = kept[k];
       if (Date.now() - r.at > AO.UNSENT_AGE) { answerStore.drop(k); continue; }
-      const el = itemOf(r.key);
-      if (!el) continue;
-      if (!r.key.startsWith("q:") && !answerable(el)) { answerStore.drop(k); continue; }
-      const rec = { ...r, act: r.act || "", control: "answer" };
-      AO.answers[rec.key] = rec;
-      if (rec.why) { rec.state = "failed"; rec.changed = !!rec.sig && !!el.dataset.sig && el.dataset.sig !== rec.sig; AO.drawAnswer(rec); continue; }
-      rec.state = "asking";
-      AO.answerAsk(rec);
+      if (!itemOf(r.key)) continue;
+      AO.answersListen();
+      // still held: its own page may be counting it down, in another tab, so it is this page's only well past its end
+      const due = r.held ? r.held + AO.LOST_AFTER - Date.now() : 0;
+      if (due > 0) setTimeout(() => AO.answerTake(k), due + 100); else AO.answerTake(k);
     }
   };
+  // a kept record, read again as it is taken up: **Undo**, a landing or a newer press may have ended it
+  AO.answerTake = function (id) {
+    const r = answerStore.read()[id], el = r && itemOf(r.key);
+    if (!el || AO.answers[r.key] || (r.held && r.held + AO.LOST_AFTER > Date.now())) return;
+    if (!r.key.startsWith("q:") && !answerable(el)) { answerStore.drop(id); return; }
+    const rec = { ...r, act: r.act || "", control: "answer" };
+    AO.answers[rec.key] = rec;
+    if (rec.why) { rec.state = "failed"; rec.changed = !!rec.sig && !!el.dataset.sig && el.dataset.sig !== rec.sig; AO.drawAnswer(rec); return; }
+    rec.state = "asking"; rec.since = Date.now();
+    AO.answerAsk(rec);
+  };
+  // what became of a send not heard to land. One the home does not know never reached it, so the same id is sent
+  // again (§4.4 *A press sent twice is carried out once*); after `AO.LOST_AFTER` of that it is *Not sent*. A hidden
+  // page waits for its return, where the phone would cut the request off again
   AO.answerAsk = async function (rec) {
+    clearTimeout(rec.asks);
+    const waiting = () => AO.answers[rec.key] === rec && !rec.sending && (rec.state === "asking" || rec.state === "writing");
+    if (!waiting() || document.visibilityState === "hidden") return;
     let got = null;
     try { got = await AO.opsAsk([rec.id]); } catch (e) { /* asked again below */ }
-    if (AO.answers[rec.key] !== rec) return;
+    if (!waiting()) return;
     const o = got && (got.ops || []).find((x) => x.id === rec.id);
     if (o && o.state === "done") { forget(rec); if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage(); return; }
     if (o && o.state === "failed") {
@@ -3280,25 +3323,46 @@
       rec.noretry = !!o.sent;
       answerStore.put(rec); AO.drawAnswer(rec); return;
     }
-    rec.state = o ? "writing" : "asking";
-    if (!o && Date.now() - rec.at >= AO.LOST_AFTER) {
-      rec.state = "failed"; rec.why = "it did not reach shiftlead"; answerStore.put(rec); AO.drawAnswer(rec); return;
-    }
+    if (o) { rec.state = "writing"; AO.drawAnswer(rec); askSoon(rec); return; }
+    rec.state = "asking";
+    const fail = (why, changed) => {
+      rec.state = "failed"; rec.why = why; rec.since = 0; answerStore.put(rec); rec.changed = changed;
+      if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
+      AO.drawAnswer(rec);
+    };
+    if (Date.now() - rec.since >= AO.LOST_AFTER) { fail("it did not reach shiftlead", false); return; }
     AO.drawAnswer(rec);
-    setTimeout(() => AO.answerAsk(rec), 1000);
+    if (!got) { askSoon(rec); return; }
+    // an old answer is never sent to a question that has moved on
+    const el = itemOf(rec.key);
+    if (el && !rec.key.startsWith("q:") && !answerable(el)) { dropAnswered(rec); return; }
+    if (el && rec.sig && el.dataset.sig && el.dataset.sig !== rec.sig) { fail("the question changed before it arrived", true); return; }
+    AO.sendAnswer(rec, false, "return");
+  };
+  // the page is in front of the person again: what was not heard is tried afresh, its time counted from now
+  AO.answersReturn = function () {
+    Object.values(AO.answers).forEach((r) => {
+      if (r.state !== "asking" || r.sending) return;
+      r.since = Date.now();
+      AO.answerAsk(r);
+    });
   };
 
   // the hold lasts while the page is in front of the person
   AO.answersFlush = function () {
-    Object.values(AO.answers).forEach((r) => { if (r.state === "held") AO.sendAnswer(r, true); });
+    Object.values(AO.answers).forEach((r) => { if (r.state === "held") AO.sendAnswer(r, true, "hidden"); });
   };
-  // heard from the first answer held: a page with none held has nothing to send as it goes
+  // heard from the first answer held or kept: a page with neither has nothing to send as it goes or comes back
   let listening = false;
   AO.answersListen = function () {
     if (listening || typeof window === "undefined" || !window.addEventListener) return;
     listening = true;
     window.addEventListener("pagehide", () => AO.answersFlush());
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") AO.answersFlush(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") AO.answersFlush(); else AO.answersReturn();
+    });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) AO.answersReturn(); });
+    window.addEventListener("online", () => AO.answersReturn());
   };
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("click", (ev) => {
@@ -3306,7 +3370,7 @@
       if (!x) return;
       const line = x.closest(".qhold"), rec = line && AO.answers[line.dataset.key];
       if (!rec) return;
-      if (x.hasAttribute("data-answer-retry")) AO.sendAnswer(rec);  // the same press, under its own id
+      if (x.hasAttribute("data-answer-retry")) AO.sendAnswer(rec, false, "retry");  // the same press, under its own id
       else AO.answerBack(rec);
     });
     const start = () => {

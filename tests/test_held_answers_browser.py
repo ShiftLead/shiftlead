@@ -15,6 +15,8 @@ import uvicorn
 from test_ticket_card_browser import served  # noqa: F401
 from test_ui_page_bytes import WAITING, _app
 
+from shiftlead.ui.app import _log_sends
+
 # the longest script loads some thirty pages: 118 s at a load of 40, and its own bound is 240 s
 pytestmark = [pytest.mark.integration, pytest.mark.timeout(300)]
 
@@ -38,6 +40,8 @@ with sync_playwright() as p:
         body = route.request.post_data or ""
         if "reply_to" in body:
             sent.append(json.loads(body))
+            if how["status"] == 0:
+                return route.abort()
             if how["status"] != 200:
                 return route.fulfill(status=how["status"], content_type="application/json",
                                      body='{"detail": "the home said no"}')
@@ -130,7 +134,8 @@ with sync_playwright() as p:
     posted(2)
     out["fresh"] = [x["op"] for x in sent]
 
-    # one the home never heard of: *Sending* with no buttons, then *Not sent*
+    # one the home never heard of, and cannot be reached with: *Sending* with no buttons, then *Not sent*
+    how["status"] = 0
     load()
     pg.evaluate("(m) => localStorage.setItem('ao.unsent', JSON.stringify({lost: {id: 'lost', key: m, words: 'Yes',"
                 " said: 'x', url: '/api/person/reply', body: {reply_to: m, answer: 0, op: 'lost'}, sig: '',"
@@ -141,6 +146,7 @@ with sync_playwright() as p:
     pg.clock.run_for(12000)
     pg.wait_for_selector("[data-answer-retry]")
     out["lost"] = pg.locator(".qhold").first.inner_text()
+    how["status"] = 200
 
     # a record a day old draws nothing
     pg.evaluate("localStorage.setItem('ao.unsent', JSON.stringify({old: {id: 'old', key: 'x', at: 0}}))")
@@ -297,6 +303,8 @@ with sync_playwright() as p:
         if "/api/person/" not in u:
             return route.fulfill(status=200, content_type="application/json", body="{}")
         sent.append(json.loads(route.request.post_data or "{}"))
+        if how["status"] == 0:
+            return route.abort()
         if how["status"] != 200:
             return route.fulfill(status=how["status"], content_type="application/json",
                                  headers={"X-AO-Sent": "1"} if how["sent"] else {},
@@ -745,3 +753,119 @@ def test_undo_takes_back_the_control_that_was_pressed(served, browser_python):  
     assert got["form"] == "Another date: Friday" and got["form_sent"] == ["Another date: Friday", 3]
     assert got["road"] == ["shipped already", 0]
     assert got["road_sent"] == [1, "done", "shipped already", False]
+
+
+# a phone's ways to lose an answer (TD-4405): the send cut off as the page is hidden, the page gone before it could send
+CUT = (
+    MORE[: MORE.index("    # the home down")]
+    + r"""
+    hide = ("(v) => { Object.defineProperty(document, 'visibilityState', {get: () => v, configurable: true});"
+            " document.dispatchEvent(new Event('visibilitychange')); }")
+
+    def wait(ms):  # timers run a second at a time, each with its requests made and heard
+        for _ in range(ms // 1000):
+            pg.clock.run_for(1000)
+            pg.wait_for_timeout(150)
+
+    def stored():
+        return list(json.loads(pg.evaluate("localStorage.getItem('ao.unsent') || '{}'")).values())
+
+    def line(mid):
+        return pg.locator(f'.mailrow[data-msg="{mid}"] .qhold').first.inner_text()
+
+    def said():
+        return [[s[0] for s in x.get("sends", [])] for x in sent]
+
+    # the screen locked inside the wait, and the send cut off: nothing is said while hidden, sent again on the return
+    load()
+    clear()
+    how["status"] = 0
+    mid, row = press()
+    pg.evaluate(hide, "hidden")
+    posted(1)
+    wait(15000)
+    out["hidden"] = [len(sent), line(mid)]
+    how["status"] = 200
+    pg.evaluate(hide, "visible")
+    wait(3000)
+    out["back"] = [len({x["op"] for x in sent}), said(), line(mid), stored()]
+
+    # a reload that cuts the send off: the next page sends it again, under its id
+    load()
+    clear()
+    how["status"] = 0
+    mid, row = press()
+    pg.clock.run_for(5200)
+    posted(1)
+    pg.wait_for_timeout(300)
+    out["cut"] = [line(mid), [r["why"] for r in stored()]]
+    how["status"] = 200
+    load()
+    wait(3000)
+    out["cut_back"] = [len({x["op"] for x in sent}), said()[-1], line(mid)]
+
+    # a page that went with the answer still held, as a phone that discards it: written at the press, sent on a load
+    load()
+    clear()
+    mid, row = press()
+    kept = stored()
+    out["kept"] = [len(sent), [r["held"] > 0 for r in kept]]
+    row.locator("[data-answer-undo]").click()
+    out["undone"] = stored()
+
+    def plant(held):
+        rec = {**kept[0]}
+        load()
+        pg.evaluate("([r, held]) => localStorage.setItem('ao.unsent', JSON.stringify({[r.id]:"
+                    " {...r, held: Date.now() + held, at: Date.now()}}))", [rec, held])
+        sent.clear()
+        pg.reload(wait_until="load")
+        pg.wait_for_selector(".qcard.tkt .mailrow[data-msg]", state="attached")
+        wait(2000)
+
+    plant(-60000)
+    out["gone"] = [len(sent), said(), [x["op"] == kept[0]["id"] for x in sent], line(mid)]
+    # one another tab may still be counting down is left to it, and taken only once well past its end
+    plant(5000)
+    out["theirs"] = [len(sent), pg.locator(".qhold").count()]
+    wait(16000)
+    out["overdue"] = len(sent)
+
+    # never reached, however often: *Not sent*, its two ways out
+    load()
+    clear()
+    how["status"] = 0
+    mid, row = press()
+    pg.clock.run_for(5200)
+    posted(1)
+    wait(14000)
+    out["never"] = [len(sent) > 2, len({x["op"] for x in sent}), line(mid), shown(mid)]
+    b.close()
+print(json.dumps(out))
+"""
+)
+
+
+def test_an_answer_a_phone_cuts_off_or_never_sends_arrives_when_the_page_is_back(served, browser_python):  # noqa: F811
+    p = subprocess.run([browser_python, "-c", CUT, served], capture_output=True, text=True, timeout=240)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert got["still"] is True
+    assert got["hidden"][0] == 1 and got["hidden"][1].startswith("Sending")
+    ops, said, line, stored = got["back"]
+    assert ops == 1 and said == [["hidden"], ["hidden", "return"]] and line.startswith("You answered") and stored == []
+    assert got["cut"][0].startswith("Sending") and got["cut"][1] == [""]
+    assert got["cut_back"][:2] == [1, ["timer", "return"]] and got["cut_back"][2].startswith("You answered")
+    assert got["kept"] == [0, [True]] and got["undone"] == []
+    assert got["gone"][:3] == [1, [["return"]], [True]] and got["gone"][3].startswith("You answered")
+    assert got["theirs"] == [0, 0] and got["overdue"] == 1
+    assert got["never"][:2] == [True, 1] and "did not reach shiftlead" in got["never"][2]
+    assert got["never"][3] == [1, 1, False]
+
+
+def test_the_log_says_what_sent_an_answer_and_every_send_before(monkeypatch):
+    said: list[str] = []
+    monkeypatch.setattr("shiftlead.ui.app.log.info", lambda line, *args: said.append(line % args))
+    _log_sends({"op": "a1", "sends": [["hidden", 12300], ["return", 0], "not a send"]})
+    _log_sends({"op": "a2"})  # a press that was never held says nothing
+    assert said == ["answer a1 arrived; sent by hidden 12.3 s ago, return 0.0 s ago"]
