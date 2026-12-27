@@ -162,7 +162,7 @@ def test_a_failed_read_means_what_it_did_and_none_is_left_running(tmp_path, monk
         if failed == "settings":
             assert uiconf._read["person"] == {"name": "kept"}
         if failed == "queue":
-            assert got["find"] is None
+            assert got["queue"] is None
         if failed == "ops":
             assert all(not r.get("op_err") for g in mine["ledger"]["groups"] for r in g["rows"])
 

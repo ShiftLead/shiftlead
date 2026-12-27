@@ -44,6 +44,14 @@ whole keeps its rows but leaves the move to the next whole one, so a page that r
 readings past the cards under them. Every page's stream is sent `{event: "rows", rev}` when it moves, as `counts` is,
 and a page re-reads on it.
 
+**The find's index** (§4.4 *The find's index is made after the rows are kept*; TD-4157) is no part of a build. The
+keeper keeps the build's `queue` reading beside the kept one, and `index(queue, got)` makes from both, on a worker
+thread, what the Queue's find matches against: at an ask (`found`) where the kept reading has none, and, for `IN_USE`
+after the last ask, after each reading is put in place and its `rows` event sent. A reading put in place drops the old
+index. One is made at a time, by a task apart from the builder's (`_maker`): asks that need the same one wait for it
+together, of the readings put in place meanwhile only the newest is made next, and an ask whose reading was replaced
+while its index was made is answered from it. A making that raises is logged and answers None: the ask derives.
+
 **The Inbox's part** (TD-3262). A person's view also carries the Inbox's own rows — the person inbox as drawn, the
 state rows, the sections, the horizon, *Later*'s ledger rows and the rail's rows — which the Inbox page, its poll, its
 counts and the message page read from memory. A build's two comparisons (`parts`) move **`rev`** on everything else
@@ -94,6 +102,7 @@ KEEP = True  # off, the keeper builds nothing and every read derives, as before 
 GATHER = 5.0  # seconds a session's delta waits for others: a burst of deltas is one build
 TICK = 60.0  # the minute's build, for what falls due
 RETRY = 5.0  # a failed build, or a lost subscription, is tried again after this
+IN_USE = 120.0  # seconds after the last ask in which each reading kept has its find index made (§4.4, TD-4157)
 EVENT_KEEP = 60.0  # an event still unmet this long after it was heard is dropped, untimed (TD-3581)
 CLEAR_AFTER = 0.1  # seconds `clear` gives a push that moved two readers of it to ask this one's build
 WAIT = 2.0  # the most a request waits for a first build, or for rows at or past the counts it names
@@ -349,6 +358,13 @@ def named_by(ev: Mapping[str, Any]) -> dict[str, Any] | None:
     return {k: counts[k] for k in ("n", "rev", "rank", "q") if counts.get(k) is not None}
 
 
+class Making:
+    """A find index to be made, or being made: of the reading `serial` names, the asks that wait sharing `made`."""
+
+    def __init__(self, serial: int, queue: Any, got: Any, made: asyncio.Future[Any]) -> None:
+        self.serial, self.queue, self.got, self.made = serial, queue, got, made
+
+
 class Heard(NamedTuple):
     """A `repos` or `queue` event the kept reading did not meet, kept until a build put in place does (TD-3581)."""
 
@@ -384,8 +400,9 @@ def later(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> dict[str,
 
 class RowsKeeper:
     """The kept `rows` reading (module docstring). `build()` derives it — a dict of rows, with its `counts`, `whole`,
-    `read_ms` and `repos_n` (each repo reading's `n`) beside them, which the keeper takes off — on the host agent's
-    readings; `streams()` gives every page's open stream (the counts keeper's), which a moved `rev` is pushed to;
+    `read_ms`, `repos_n` (each repo reading's `n`) and `queue` (its `queue` reading, None without one) beside them,
+    which the keeper takes off — on the host agent's readings; `index(queue, got)` makes the find's index of them;
+    `streams()` gives every page's open stream (the counts keeper's), which a moved `rev` is pushed to;
     `moved()` is told after each move (the counts recount from the kept rows); `keep(record)` is given each build's
     time, a `rows` line for the rows file."""
 
@@ -399,6 +416,7 @@ class RowsKeeper:
         keep: Callable[[dict[str, Any]], None] | None = None,
         parts: Callable[[dict[str, Any]], tuple[Any, Any]] | None = None,
         present: Callable[[dict[str, Any], Hold], tuple[bool, bool]] | None = None,
+        index: Callable[[Any, dict[str, Any]], Any] | None = None,
     ) -> None:
         self._build = build
         # a reading's two comparisons (§4.5 *Two revisions*, TD-3262): what moves `rev`, and the Inbox part, which
@@ -412,9 +430,16 @@ class RowsKeeper:
         self._moved = moved
         self._keep = keep
         self._blob: bytes | None = None  # the kept reading, pickled: every read is its own copy, never shared
-        # the build's find index (§4.5 screen 12 *The read*, TD-3942): outside the reading and its pickle, shared by
-        # every ask and never written
-        self._found: Any = None
+        # the find's index (§4.5 screen 12 *The read*, TD-3942, TD-4157): the build's `queue` reading, outside the
+        # reading and its pickle, what makes the index of them, and the index of the kept reading once made — shared by
+        # every ask and never written, `(serial, index)`, the serial `builds`' as the reading was put in place
+        self._queue: Any = None
+        self._make_index = index
+        self._index: tuple[int, Any] | None = None
+        self._asked_at: float | None = None  # when the find was last asked (monotonic)
+        self._making: Making | None = None  # the one being made
+        self._next_making: Making | None = None  # …and the newest one asked for meanwhile
+        self._maker_task: asyncio.Task[None] | None = None
         # the build's records as a mail read draws with them (TD-3962): outside the reading, so none moves `rev`
         self._records: list[dict[str, Any]] | None = None
         self._kept: dict[str, Any] | None = None  # …and as built, compared with the next build's
@@ -454,6 +479,7 @@ class RowsKeeper:
         loop = asyncio.get_running_loop()
         if self._loop is not loop:  # a loop of its own (a test's client per request): the events are that loop's
             self._loop, self._task, self._wake, self._built = loop, None, asyncio.Event(), asyncio.Event()
+            self._maker_task, self._making, self._next_making = None, None, None
         if self._task is None or self._task.done():
             self._ask(urgent=True)
             # a context of its own: never the request's that started it, whose memo and figures end with it
@@ -461,9 +487,15 @@ class RowsKeeper:
 
     async def stop(self) -> None:
         task, self._task = self._task, None
-        if task is not None:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+        maker, self._maker_task = self._maker_task, None
+        for t in (task, maker):
+            if t is not None:
+                t.cancel()
+                await asyncio.gather(t, return_exceptions=True)
+        for m in (self._making, self._next_making):
+            if m is not None:
+                m.made.cancel()
+        self._making = self._next_making = None
 
     @property
     def failing(self) -> bool:
@@ -494,11 +526,60 @@ class RowsKeeper:
     async def found(
         self, at: Mapping[str, Any] | None = None, wait: float | None = None, press: int = 0
     ) -> tuple[Any, bool]:
-        """The kept build's find index, waited for as `get` waits, and whether any reading is kept: no copy is made."""
+        """The find's index of the kept reading, waited for as `get` waits, and whether any reading is kept: no copy
+        is made. The ask marks the find in use for `IN_USE` and makes the index where the reading has none; None where
+        it has no `queue` reading or the making failed. The making, or the wait for it, is the step `index`."""
         if not KEEP:
             return None, False
-        await self._wait(at, wait, press)
-        return self._found, self._blob is not None
+        self._asked_at = time.monotonic()
+        with timing.step("rows"):
+            await self._wait(at, wait, press)
+        if self._blob is None:
+            return None, False
+        if self._index is not None and self._index[0] == self.builds:
+            return self._index[1], True
+        if (made := self._want()) is None:
+            return None, True
+        with timing.step("index"):  # shielded: an ask that goes away takes the others' index with it no further
+            return await asyncio.shield(made), True
+
+    def _want(self) -> asyncio.Future[Any] | None:
+        """The future of the kept reading's index: the one being made or waiting to be, else a new one in the waiting
+        place, taking over the waiters of an older one not yet begun. None where there is nothing to make."""
+        if self._queue is None or self._make_index is None or self._kept is None:
+            return None
+        for m in (self._making, self._next_making):
+            if m is not None and m.serial == self.builds:
+                return m.made
+        older = self._next_making
+        made = older.made if older is not None else asyncio.get_running_loop().create_future()
+        self._next_making = Making(self.builds, self._queue, self._kept, made)
+        if self._maker_task is None or self._maker_task.done():
+            # a context of its own: never the asking request's, whose memo and figures end with it
+            self._maker_task = asyncio.get_running_loop().create_task(self._maker(), context=contextvars.Context())
+        return made
+
+    async def _maker(self) -> None:
+        """Make the indexes asked for, one at a time, apart from the builder: a build never waits for one."""
+        while (m := self._next_making) is not None:
+            self._making, self._next_making = m, None
+            index = None
+            try:
+                index = await asyncio.to_thread(self._make_index, m.queue, m.got)  # type: ignore[arg-type]
+            except Exception:  # an ask then derives, and says what it meets
+                log.warning("rows: the find's index could not be made", exc_info=True)
+            held = [m.queue, m.got]
+            m.queue = m.got = None
+            if m.serial == self.builds:  # a failed one too: not tried again for this reading
+                self._index = (m.serial, index)
+            m.made.set_result(index)
+            self._making = None
+            if m.serial != self.builds:  # a reading put out of place while its index was made: freed in pieces
+                await asyncio.to_thread(let_go, held)
+
+    @property
+    def in_use(self) -> bool:
+        return self._asked_at is not None and time.monotonic() - self._asked_at < IN_USE
 
     async def _wait(self, at: Mapping[str, Any] | None, wait: float | None, press: int) -> None:
         self.start()
@@ -622,11 +703,11 @@ class RowsKeeper:
         try:
             got = await asyncio.shield(task)
             took = (time.perf_counter() - t0) * 1000
-            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "find", "records")}
+            facts = {k: got.pop(k, None) for k in ("counts", "read_ms", "repos_n", "work", "queue", "records")}
             whole = bool(got.pop("whole", True))
             # the end, in pieces on a thread of its own; then the one step, with no await in it (TD-3411)
             end = await asyncio.to_thread(self._end, got, self._kept_parts)
-            old = [self._kept, self._kept_parts, self._found]  # freed below: in the step it would hold the loop
+            old = [self._kept, self._kept_parts, self._queue, self._index]  # freed below, not in the step
             line, moved, inbox_moved, ended = self._put(got, end, facts, whole, took, press, queue_moved, began)
         except asyncio.CancelledError:
             task.cancel()
@@ -650,6 +731,8 @@ class RowsKeeper:
             self._moved()  # a hold that ended over nothing standing too: the counts recount without it
         if moved or inbox_moved:
             await self._push({"event": "rows", "rev": self.rev, "inbox": self.inbox_rev})
+        if self.in_use:  # after the `rows` event, so no page waits for it (TD-4157)
+            self._want()
         await asyncio.to_thread(let_go, old)
         if self._keep is not None:  # the rows file, its `told_ms` judged by the smoke's note (§4.5, TD-3581)
             with contextlib.suppress(Exception):
@@ -712,7 +795,7 @@ class RowsKeeper:
         self._kept_n, self.builds = facts["repos_n"], self.builds + 1
         timing.RECENT.setdefault("rows", deque(maxlen=timing.KEPT)).append({"build": line["build_ms"]})
         self._kept, self._blob, self.counts = got, end.blob, facts["counts"]
-        self._found = facts.get("find")
+        self._queue, self._index = facts.get("queue"), None
         self._records = facts.get("records")
         self._kept_parts, self._kept_press = end.parts, press
         # the events this reading meets are timed and dropped; one heard since the build began that it does not meet
