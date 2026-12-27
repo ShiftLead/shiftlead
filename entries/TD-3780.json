@@ -2,21 +2,21 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3780",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T02:01:18Z",
+ "entered_at": "2026-12-27T02:46:30Z",
  "counts": {
-  "design:work-pushed": 8
+  "design:work-pushed": 9
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix and read again \u2014 A session names the extra copy, or keeps it from being made, fixes the small point, and the design is read once more.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "523aae207634a1687cef7703d89f603f9dc5c6a8",
@@ -842,6 +842,66 @@
    "to": "design",
    "head": null,
    "at": "2026-12-27T02:01:18Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3780",
+   "to": "first-read",
+   "head": "ed42742d37c888a8947240aaea573c11744e4ea4",
+   "run": {
+    "session": "ao-shiftlead-design-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T02:12:09Z",
+    "ended": "2026-12-27T02:46:30Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 105685,
+      "cache_write": 76317,
+      "input": 6,
+      "output": 7635,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0201
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 2473919,
+      "cache_write": 146233,
+      "input": 42,
+      "output": 20450,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0739
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 312,
+      "output": 160728,
+      "cache_read": 18723301,
+      "cache_write": 1214422,
+      "turns": 145,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 16.6758
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T02:46:30Z"
   }
  ],
  "intent": null,
@@ -877,5 +937,6 @@
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
  "merging": null,
- "gate_after_merge": false
+ "gate_after_merge": false,
+ "last_step": null
 }
