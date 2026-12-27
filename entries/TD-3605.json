@@ -2,18 +2,18 @@
  "id": "TD-3605",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3605",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3605",
  "pr": 7132,
- "entered_at": "2026-12-27T23:50:48Z",
+ "entered_at": "2026-12-27T23:55:17Z",
  "counts": {
   "build:work-pushed": 6,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "67bac46360ba740523584e392f4e9f1dd1bce812",
+   "head": "86b9e557fcba1642b7c571cca1967af60f8afd07",
    "stage": "review",
    "outcome": "ship"
   },
@@ -620,6 +620,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T23:50:48Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 86b9e557. The three findings of the last review are fixed. Ship: 0 blocking, 1 minor. 1. minor: the last round's change to *gone \u2014 now on* prints an internal key for a loose card. `goneOn` in ui/static/app.js now calls `AO.entryIds().show(to)`, and `card_page_now` can answer a loose card's id, `loose:<ref>` (design \u00a74.5 screen 12 names that case). `show` reads `loose:alpha` as the repo, so the line says \"gone \u2014 now on loose:alpha#TD-009 \u203a\", and \"loose:alpha#12\" for a pull request's number, where main says TD-009 and 12. Run under node on this head's app.js. It needs no short name, so it can show today, but only when an item moves to a loose card while its old card's page is open; the link itself is right. Fix: strip a leading `loose:` before `show`, and add the case to the toast test's refs. Checked and sound: the find reads an *after*, *holds*, *releases* and a completed line's card from the qualified id; an *after* drawn as a bare LB-004 on a card's page still leads to its card; address rules; links in prose, chains and long paths; `ao card` and `ao rank`; design, glossary and history text; the four screenshots against their lines. In a clone the id, one-place, screens, address, Inbox ledger and card page test files passed. I did not run the browser tests or the whole suite: for those I rely on the home's precheck, green on this head.",
+   "by": "ao-shiftlead-review-td-3605",
+   "to": "protected-read",
+   "head": "86b9e557fcba1642b7c571cca1967af60f8afd07",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3605",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T23:51:16Z",
+    "ended": "2026-12-27T23:55:17Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2097658,
+      "cache_write": 180238,
+      "input": 32,
+      "output": 14725,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1561
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 124,
+      "output": 62896,
+      "cache_read": 7440763,
+      "cache_write": 771806,
+      "turns": 61,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.921
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-27T23:55:17Z"
   }
  ],
  "intent": null,
