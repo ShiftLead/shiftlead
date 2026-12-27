@@ -2,17 +2,17 @@
  "id": "TD-3955",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3955",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3955",
  "pr": 7117,
- "entered_at": "2026-12-27T00:58:32Z",
+ "entered_at": "2026-12-27T01:50:11Z",
  "counts": {
-  "design:work-pushed": 1,
+  "design:work-pushed": 2,
   "first-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -103,6 +103,55 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:58:32Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3955",
+   "to": "first-read",
+   "head": "11dae68bbd7696042e68f98f825f05052b3da3d2",
+   "run": {
+    "session": "ao-shiftlead-design-td-3955",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:23:45Z",
+    "ended": "2026-12-27T01:50:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 999780,
+      "cache_write": 70784,
+      "input": 28,
+      "output": 7368,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9137
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 40,
+      "output": 18617,
+      "cache_read": 2367141,
+      "cache_write": 154587,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0826
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T01:50:11Z"
   }
  ],
  "intent": null,
@@ -124,5 +173,6 @@
   "ao-shiftlead-first-read-td-3955": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "last_step": null
 }
