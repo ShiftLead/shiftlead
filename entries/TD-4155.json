@@ -2,20 +2,21 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4155",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T03:33:04Z",
+ "entered_at": "2026-12-27T03:36:28Z",
  "counts": {
   "design:work-pushed": 9,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
   "second-read:ship": 2,
-  "fact-check:refused": 1
+  "fact-check:refused": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 13,
- "offers": 1,
+ "moves": 14,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -33,9 +34,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
+   "head": "4e777e94b267d2b079add264dd11863489d9247e",
    "stage": "fact-check",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -1089,6 +1090,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:33:04Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4e777e94b. 1. build-changing: on hands-on a live check's check-waits end merges ledger and board files that the design says must wait for the person. Design 4.9c 'A live check under a flow' sends check-waits to merge past every review stage, so it never reaches Build approval, and its test is only that the files are in the ledger or the board (src/shiftlead/stage_end.py _check_waits, reports.filing over workorders.filing_paths). That takes in docs/ledger/log-sources.toml, rank.yml, both README.md files and a held: file lying there. A live check enters by Build in this flow. So design 4.9h's table ('Any other file, though it lies in the ledger's or the board's directory, waits'), 'a held: file is never one', and the synopsis's 'Only entries, board items and review records pass without asking' are false for this road, and no build mends it: TD-4285 changes the one function that says whether an approval step runs, which check-waits never calls, and its tests take the live check through its review only. Fix: say in 4.9h what check-waits may merge where the flow has a step on its build route (for instance, it is refused unless every file is a record as TD-4285 defines one, the session ending 'other', which goes to the person), say the same at 4.9c's check-waits, and add it to TD-4285's Fix and Done when. The rest of what I checked holds: the counts (1,642 builds and 146 designs in 31 days, 2 builds at the median, 3.3 on average), the flow file against design-wise's, and files_at and the cut file list. The second read's two minors still stand for the builds to carry and are not counted again.",
+   "by": "ao-shiftlead-fact-check-td-4155",
+   "to": "design",
+   "head": "4e777e94b267d2b079add264dd11863489d9247e",
+   "findings": {
+    "all": 1,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:33:52Z",
+    "ended": "2026-12-27T03:36:28Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1211101,
+      "cache_write": 117338,
+      "input": 26,
+      "output": 11115,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7016
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 26,
+      "output": 8614,
+      "cache_read": 1466267,
+      "cache_write": 133315,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7661
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:36:28Z"
   }
  ],
  "intent": null,
