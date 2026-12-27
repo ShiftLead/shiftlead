@@ -2,22 +2,29 @@
  "id": "TD-4157",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4157",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4157",
  "pr": 7142,
- "entered_at": "2026-12-27T04:05:29Z",
+ "entered_at": "2026-12-27T04:08:54Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "985f5e8978f699da68e13f9766e2b26c525713db",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T04:05:29Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 985f5e897. The code does what the entry asks: the keeper, the maker task, the ask, the focus and the owed ask were read against the design and the Done when, and no behaviour fault was found. I ran no tests; cadence/precheck is green on this head. One line of the design must change. 1. build-changing (blocking): docs/design/4.5a-controls.md:182, the row \"Queue page | filters, find\", still ends with \"**Focusing the box readies the find** (*designed, not built*, TD-4157; ...)\", which this pull request builds. The same row now also carries a new sentence saying it as built (\"The box's focus sends the find's ask with no words while the page can be seen ...\"), so the row says the control twice and contradicts itself. The entry's last Done-when line (\"The design's sections say it as built\") is not met. Fix: keep one statement. Drop the \"designed, not built\" marker from the older one, fold in what only the new one says (only while the page can be seen; a hidden page's draw leaves one ask owed), and delete the other. 2. minor: src/shiftlead/ui/app.py:3680 still says \"the find's index as the last build made it (TD-3942)\"; no build makes it now. 3. minor: src/shiftlead/ui/cardfind.py:311, index()'s docstring, still says \"Made by the rows' build, ahead of any ask\"; it is made after the rows are kept, at an ask or while the find is in use. 4. minor: the UI check says the match line was read at desk (light) and phone (dark), but the one committed screenshot shows the desk in light alone. Commit the phone shot or say the image is the desk's.",
+   "by": "ao-shiftlead-review-td-4157",
+   "to": "build",
+   "head": "985f5e8978f699da68e13f9766e2b26c525713db",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4157",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T04:06:42Z",
+    "ended": "2026-12-27T04:08:54Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 217426,
+      "cache_write": 81162,
+      "input": 8,
+      "output": 1826,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7293
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:08:54Z"
   }
  ],
  "intent": null,
