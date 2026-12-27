@@ -2,17 +2,18 @@
  "id": "TD-3853",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3853",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3853",
  "pr": 7136,
- "entered_at": "2026-12-27T04:30:36Z",
+ "entered_at": "2026-12-27T04:40:46Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "fcaaf5f2e8c8460c2d7eeef34a4d96eaa222fc90",
+   "head": "159c7a7aaf5f0f0fcb05802e387af0d4ff649aa3",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T04:30:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 159c7a7aa. The six findings of the first review are answered: a stage the flow dropped counts by the record's own design_first (the new test fails with that argument taken out), and \u00a74.4, \u00a74.4b, \u00a74.5 and \u00a74.9c say what the press now does. The stage and flow suites, the help, stage-read and set-aside tests, and ruff pass. I also ran a pull request that merged between the mark and the act, and a mark an earlier move had written: both close the record as designed. UI check: both screenshots read as the help text does. 1. minor: src/shiftlead/stage_acts.py closed_expired keeps a sent-back record with a set_aside until the entry's next offer, but an entry archived after the press (Done\u2026, or by hand) has no next offer, so its closed record stays on the state branch's head for good. Let the thirty days apply once the entry is archived, or say so in \u00a74.4b. 2. minor: \u00a74.9c now says a merged pull request removes no mark after Back to design and the record closes; no test holds that branch of stage_make._set_aside (back with pr.state MERGED). My probe passed it; add one.",
+   "by": "ao-shiftlead-review-td-3853",
+   "to": "protected-read",
+   "head": "159c7a7aaf5f0f0fcb05802e387af0d4ff649aa3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3853",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T04:31:26Z",
+    "ended": "2026-12-27T04:40:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 423952,
+      "cache_write": 116547,
+      "input": 12,
+      "output": 8468,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1866
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 14422,
+      "cache_read": 1181510,
+      "cache_write": 148238,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7107
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:40:46Z"
   }
  ],
  "intent": null,
