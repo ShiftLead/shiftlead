@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4323",
+ "holder": null,
  "branch": "td-4323-design",
  "pr": 7147,
  "entered_at": "2026-12-27T07:04:54Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "2fe37d2cc91b6e5de5a1b9cb10d133b2df982457",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "2fe37d2cc91b6e5de5a1b9cb10d133b2df982457",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T07:04:54Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 2fe37d2cc. Fact-check holds: the design meets TD-4323's Done when, and what it says of today's code is borne out (end clears check_waits on every other outcome; check-waits is refused after a verdict; _move refuses merge; _holding skips another repo's ids; TD-3845's record stands at Review with no pull request). The eight minor findings already posted at this head still stand for the builds and are not counted again. Three more, all minor, for the builds: 1. A build's wait closes through _check_merged like a live check's, whose fixed words say 'its entry waits behind the blocker its live check merged' (CHECKED_WHY, written to the entry's Log, item close and commit when a question is cleared) and 'closed: its live check merged' on the record; neither the design nor TD-4336 asks for words true of a build. 2. TD-4337's Fix says to find the pull request by _pushed_pr's tests 'but for the precheck and the worktree's head'; _pushed_pr tests no precheck (its callers do), so only the worktree's head is left out. 3. The synopsis says 'Letting it carry on lands the wait'; the design says Carry on sends the pull request to its review where the flow has one, which can still send it back, and merges only where there is none.",
+   "by": "ao-shiftlead-fact-check-td-4323",
+   "to": "merge",
+   "head": "2fe37d2cc91b6e5de5a1b9cb10d133b2df982457",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4323",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T07:05:33Z",
+    "ended": "2026-12-27T07:09:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1833109,
+      "cache_write": 143058,
+      "input": 34,
+      "output": 19568,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9513
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T07:09:27Z"
   }
  ],
  "intent": null,
@@ -392,5 +438,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "2fe37d2cc91b6e5de5a1b9cb10d133b2df982457",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
