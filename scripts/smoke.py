@@ -22,6 +22,10 @@ the person is looking, which would leave what falls due untold for two minutes (
   told where that got no answer within the bound either, else failed. A browser `load` is judged like against like
   (TD-3096): against the reading's browser load of the route where it has one, else its HTTP load. An `ao` read past
   `AO_BOUND` or exiting 3 is retried and judged the same way.
+- For `SETTLE` from the UI's port answering the home has only just started (TD-4315): a load or read that got no
+  answer (a load or an `ao` read past its bound, a `load` that never fires, an `ao` read's exit 3, the running
+  build's read with a null `build`) is tried again after `RETRY_PAUSE` and spends no retry, where that try begins
+  inside it. One that answers then is told, with how long after the UI's port answered it did.
 - Before it fails for anything or tells anything slow it reads the units (`UNITS`): one stopped by hand makes it
   exit `NO_VERDICT` (75: it cannot judge the build); one not loaded, failed, restarting or killed out of memory
   fails, named. Every slow or unanswered line ends with the host's load.
@@ -100,6 +104,7 @@ PAGE_BOUND = 20.0  # seconds a load may take: the smoke's own, not a page budget
 WAIT_BOUND = 90.0  # seconds for the UI's port to answer: the run restarts the UI after the agent
 AO_BOUND = 60.0
 RETRY_PAUSE = 15.0  # before a slow load's or read's one retry (TD-2513)
+SETTLE = 180.0  # from the UI's port answering: a home this new has no answer tried again for free (TD-4315)
 DEADLINE = 480.0  # from the smoke's start, two minutes under the home's SMOKE_BOUND: nothing starts past it
 UNITS_BOUND = 10.0  # each `systemctl` call, DEADLINE or not
 BROWSER_SLACK = 60.0  # the browser half's timeout past every load it may make at its bound
@@ -595,12 +600,14 @@ class Smoke:
         units_bound: float,
         proc: Path,
         cpus: int | None,
+        settle: float,
     ) -> None:
         self.ao, self.sha, self.before = ao, sha, before
         self.bound, self.ao_bound, self.pause = bound, ao_bound, pause
         self.end = time.monotonic() + deadline
         self.systemctl, self.units_bound, self.units_dead = systemctl, units_bound, False
         self.proc, self.cpus = proc, cpus
+        self.settle, self.up = settle, 0.0  # `up`: when the UI's port answered
         self.told: list[str] = []
         self.retried: set[str] = set()  # the routes whose one retry is spent, across both halves
         self.last_units: dict[str, dict[str, str]] | None = None
@@ -611,6 +618,20 @@ class Smoke:
 
     def left(self) -> float:
         return self.end - time.monotonic()
+
+    # the home's start
+    def settle_left(self) -> float:
+        return max(0.0, self.up + self.settle - time.monotonic())
+
+    def settling(self) -> bool:
+        """Whether a try after the pause still begins while the home is settling (design §6 *This repo's smoke*)."""
+        return time.monotonic() + self.pause <= self.up + self.settle
+
+    def tell_settled(self, what: str, secs: float, at: float | None = None) -> None:
+        """One that got no answer and then did, on a try that spent nothing: told, `at` seconds after the UI (now)."""
+        after = time.monotonic() - self.up if at is None else at
+        answered = f"answered in {secs:.1f} s, {after:.0f} s after the UI"
+        self.tell(f"{what} slow while the home started: {answered}", slow_load=False)
 
     # the units and the host's load
     def units(self) -> tuple[dict[str, dict[str, str]] | None, str | None]:
@@ -730,45 +751,50 @@ class Smoke:
 
     # a page's HTTP load
     def page_load(self, base: str, page: str, route: str, rest: list[str], out: list[dict[str, Any]]) -> None:
-        """One load of a page, retried once a page where slow: its last load is put on `out`, a failed one too.
-        Raises on a failure, or where the deadline leaves it (and `rest`) unreached."""
+        """One load of a page, tried again for free while the home settles, then retried once a page where slow: its
+        last load is put on `out`, a failed one too. Raises on a failure, or where the deadline leaves it (and `rest`)
+        unreached."""
         if not self.fits(self.bound):
             self.stop_unreached([page, *rest])
-        got = timed_fetch(base, page, route, self.bound)
-        if not got["slow"]:
-            out.append(got)
-            if got["why"]:
-                raise self.fail(got["why"])
-            return
-        print(f"{line_of(got)} · {got['why']}", flush=True)
-        if route in self.retried:
-            out.append(got)
-            self.judged_slow(f"{page} {route}", "loads", route, self.bound, twice=False)
-            return
-        if not self.fits(self.pause + self.bound):
-            self.stop_unreached([f"{page} (its retry)", *rest])
-        self.retried.add(route)
-        time.sleep(self.pause)
-        got = timed_fetch(base, page, route, self.bound)
-        out.append(got)
-        if not got["slow"]:
-            if got["why"]:
-                raise self.fail(got["why"])
-            self.tell(f"{page} {route} slow once: answered in {got['total']:.1f} s on its retry", slow_load=False)
-            return
-        print(f"{line_of(got)} · {got['why']} (its retry)", flush=True)
-        self.judged_slow(f"{page} {route}", "loads", route, self.bound, twice=True)
+        free = retried = False  # this load's free tries, and whether it spent the page's retry
+        while True:
+            got = timed_fetch(base, page, route, self.bound)
+            if not got["slow"]:
+                out.append(got)
+                if got["why"]:
+                    raise self.fail(got["why"])
+                if retried:
+                    answered = f"answered in {got['total']:.1f} s on its retry"
+                    self.tell(f"{page} {route} slow once: {answered}", slow_load=False)
+                elif free:
+                    self.tell_settled(f"{page} {route}", got["total"])
+                return
+            print(f"{line_of(got)} · {got['why']}" + (" (its retry)" if retried else ""), flush=True)
+            settling = self.settling()
+            if not settling and (retried or route in self.retried):
+                out.append(got)
+                self.judged_slow(f"{page} {route}", "loads", route, self.bound, twice=retried)
+                return
+            if not self.fits(self.pause + self.bound):
+                self.stop_unreached([f"{page} (its retry)", *rest])
+            if settling:
+                free = True
+            else:
+                retried = True
+                self.retried.add(route)
+            time.sleep(self.pause)
 
     # an `ao` read
     def ao_read(self, args: tuple[str, ...], rest: list[str], build: bool = False) -> Any:
-        """One `ao` read, retried once after the pause where past its bound or exiting 3 (and, for the build read,
-        where its JSON has no build): its JSON, or None where it is told slow. Raises otherwise."""
+        """One `ao` read, tried again for free while the home settles where it got no answer, then retried once after
+        the pause where past its bound or exiting 3 (and, for the build read, where its JSON has no build): its JSON,
+        or None where it is told slow. Raises otherwise."""
         cmd = f"ao {' '.join(args)}"
         pre = "running build unknown — " if build else ""
-        retried, first = False, None
+        free, retried, first = False, False, None
         while True:
             if not self.fits(self.ao_bound):
-                self.stop_unreached([f"{cmd} (its retry)" if retried else cmd, *rest])
+                self.stop_unreached([f"{cmd} (its retry)" if free or retried else cmd, *rest])
             kind, what, secs = ao_once(self.ao, args, self.ao_bound)
             if kind == "bad":
                 raise self.fail(pre + what)
@@ -776,13 +802,22 @@ class Smoke:
                 print(f"{cmd} · exit 0 · {secs:.2f} s", flush=True)
                 if retried and first in ("slow", "down"):
                     self.tell(f"{cmd} slow once: answered in {secs:.1f} s on its retry", slow_load=False)
+                elif free and not retried:
+                    self.tell_settled(cmd, secs)
                 return what
             print(f"{cmd} · " + ("no build in its JSON" if kind == "ok" else str(what)), flush=True)
-            if retried:
+            # no answer: a null `build` is `ao`'s word that the host agent did not answer it; a `build` with no
+            # commit in it is an answer
+            unanswered = kind != "ok" or (isinstance(what, dict) and "build" in what and what["build"] is None)
+            settling = unanswered and self.settling()
+            if retried and not settling:
                 break
             if not self.fits(self.pause + self.ao_bound):
                 self.stop_unreached([f"{cmd} (its retry)", *rest])
-            retried, first = True, kind
+            if settling:
+                free = True
+            else:
+                retried, first = True, kind
             time.sleep(self.pause)
         if kind == "ok":  # JSON with no build, twice
             raise self.fail("running build unknown")
@@ -806,14 +841,16 @@ def browser(
     pause: float = RETRY_PAUSE,
     retried: set[str] | frozenset[str] = frozenset(),
     timeout: float | None = None,
+    settle: float = 0.0,
 ) -> tuple[list[str], str | None, dict[str, list[float | None]], list[dict[str, Any]], bool]:
     """The browser half, run as this script under `python` (`--browser`), cut at `timeout` (its uncut one where
     None): `(log lines, why or None, each route's DOM ready in seconds, cold load then judged, its rows, whether it
-    was cut short)`. A child that outlasts the uncut timeout did not finish; one cut short keeps what it reported."""
-    uncut = browser_timeout(bound, pause)
+    was cut short)`. A child that outlasts the uncut timeout did not finish; one cut short keeps what it reported.
+    `settle`, what is left of `SETTLE` as it starts, is told to the child, and the uncut timeout grows by it."""
+    uncut = browser_timeout(bound, pause) + settle
     timeout = uncut if timeout is None else min(timeout, uncut)
     argv = [str(python), str(Path(__file__).resolve()), "--browser", base, "--bound", f"{bound:g}"]
-    argv += ["--pause", f"{pause:g}", "--retried", ",".join(sorted(retried))]
+    argv += ["--pause", f"{pause:g}", "--retried", ",".join(sorted(retried)), "--settle", f"{settle:g}"]
     cut = False
     try:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
@@ -865,6 +902,7 @@ def browse(
     pause: float = RETRY_PAUSE,
     retried: set[str] | None = None,
     once: bool = False,
+    settle: float = 0.0,
 ) -> int:
     """`--browser`, under the smoke venv: each page loaded twice in headless Chromium, the second with the
     first's cache; one JSON line per page, its `error` an uncaught script error or a load that failed, its `dom`
@@ -873,10 +911,15 @@ def browse(
     retried once after `pause` where the page's retry is not in `retried` (spent by the HTTP half): `retry` is the
     retry's seconds where it fired, and `slow` true where it did not (or the retry was spent).
 
+    For the first `settle` seconds the home is still starting: a `load` that did not fire, with no script error, is
+    tried again after `pause` and spends no retry, where that try begins inside them. A row's `settled` is such a
+    load's first that fired: `[its seconds, seconds from the child's start to it]`, else None.
+
     With `once` (`--once`, the reading before the install's browser half, TD-3096) each page is loaded once, cold,
     with no retry, its row's `load` the seconds from the navigation's start to its `load` event, or None where it did
     not fire within `bound` (`slow`) or the load failed another way."""
     retried = set(retried or ())
+    started = time.monotonic()
     try:
         from playwright.sync_api import Error as PlaywrightError
         from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -897,36 +940,46 @@ def browse(
                 print(json.dumps(_load_once(pg, page, route, base, bound, errors)), flush=True)
                 pg.close()
                 continue
-            error, dom, slow, retry = None, [], False, None
+            error, dom, slow, retry, settled = None, [], False, None, None
             for _ in range(2):  # cold, then judged
-                try:
-                    pg.goto(base + route, wait_until="load", timeout=bound * 1000)
-                    dom.append(pg.evaluate(DOM_READY))
-                    continue
-                except PlaywrightTimeout as e:
-                    error = f"load never fired within {bound:g} s: {str(e).splitlines()[0]}"
-                except PlaywrightError as e:
-                    error = f"load failed: {str(e).splitlines()[0]}"
-                    break
-                if route in retried:
-                    slow = True
-                    break
-                retried.add(route)
-                time.sleep(pause)
-                t0 = time.monotonic()
-                try:
-                    pg.goto(base + route, wait_until="load", timeout=bound * 1000)
-                    dom.append(pg.evaluate(DOM_READY))
-                    error, retry = None, round(time.monotonic() - t0, 2)
-                except PlaywrightTimeout as e:
-                    error, slow = f"load never fired within {bound:g} s, twice: {str(e).splitlines()[0]}", True
-                    break
-                except PlaywrightError as e:
-                    error = f"load failed: {str(e).splitlines()[0]}"
+                free = spent = False  # this load's free tries, and whether it spent the page's retry
+                while True:
+                    t0 = time.monotonic()
+                    try:
+                        pg.goto(base + route, wait_until="load", timeout=bound * 1000)
+                        dom.append(pg.evaluate(DOM_READY))
+                    except PlaywrightTimeout as e:
+                        twice = ", twice" if spent else ""
+                        error = f"load never fired within {bound:g} s{twice}: {str(e).splitlines()[0]}"
+                    except PlaywrightError as e:
+                        error = f"load failed: {str(e).splitlines()[0]}"
+                        break
+                    else:
+                        error, now = None, time.monotonic()
+                        if spent:
+                            retry = round(now - t0, 2)
+                        elif free and settled is None:
+                            settled = [round(now - t0, 2), round(now - started, 2)]
+                        break
+                    settling = time.monotonic() + pause <= started + settle
+                    if settling and errors:  # a script error fails at once
+                        slow = True  # so the check below says the script error
+                        break
+                    if not settling and (spent or route in retried):
+                        slow = True
+                        break
+                    if settling:
+                        free = True
+                    else:
+                        spent = True
+                        retried.add(route)
+                    time.sleep(pause)
+                if error:
                     break
             if errors and (error is None or slow):
                 error, slow = f"script error: {errors[0].splitlines()[0]}", False
             row = {"page": page, "route": route, "error": error, "dom": dom, "slow": slow, "retry": retry}
+            row["settled"] = settled
             print(json.dumps(row), flush=True)
             if not error:  # a row of its own, after the verdict's: no reading of it can cost the page's
                 print(json.dumps({"page": page, "route": route, "widths": _widths(pg)}), flush=True)
@@ -1002,6 +1055,7 @@ def smoke(
     bound: float = PAGE_BOUND,
     ao_bound: float = AO_BOUND,
     pause: float = RETRY_PAUSE,
+    settle: float = SETTLE,
     deadline: float = DEADLINE,
     systemctl: str = "systemctl",
     units_bound: float = UNITS_BOUND,
@@ -1016,7 +1070,7 @@ def smoke(
         ao=ao or str(Path(sys.executable).with_name("ao")), sha=sha,
         before=reading(frm, sha, before_file or Path.cwd() / BEFORE_FILE),
         bound=bound, ao_bound=ao_bound, pause=pause, deadline=deadline,
-        systemctl=systemctl, units_bound=units_bound, proc=proc, cpus=cpus or os.cpu_count(),
+        systemctl=systemctl, units_bound=units_bound, proc=proc, cpus=cpus or os.cpu_count(), settle=settle,
     )  # fmt: skip
     loads: list[dict[str, Any]] = []  # each page's two loads, printed once the browser half's DOM ready is in
     dom: dict[str, list[float | None]] = {}
@@ -1044,6 +1098,7 @@ def smoke(
         why = wait_for(host, port, wait_bound)
         if why:
             raise s.fail(why, slow=True)
+        s.up = time.monotonic()
         print(f"the UI answers on {host}:{port}", flush=True)
         later = [p for p, _ in PAGES] + (["reach"] if reach else []) + [f"ao {' '.join(a)}" for a in reads]
         later += ["the browser half"] if python.exists() else []
@@ -1076,7 +1131,10 @@ def smoke(
         if python.exists():
             if not s.fits(bound):
                 s.stop_unreached(["the browser half"])
-            lines, why, dom, rows, cut = browser(python, base, bound, pause=pause, retried=s.retried, timeout=s.left())
+            began = time.monotonic() - s.up  # the child counts from its own start
+            lines, why, dom, rows, cut = browser(
+                python, base, bound, pause=pause, retried=s.retried, timeout=s.left(), settle=s.settle_left()
+            )
             for line in lines:
                 print(line, flush=True)
             s.told += [ln.split(" (", 1)[0] for ln in lines if ln.startswith("browser half skipped")]
@@ -1086,6 +1144,8 @@ def smoke(
                 page, route = str(r.get("page")), str(r.get("route"))
                 if isinstance(r.get("retry"), int | float):
                     s.tell(f"{page} {route} slow once: its load fired in {r['retry']:.1f} s on its retry", False)
+                if isinstance(settled := r.get("settled"), list) and not r.get("error"):  # beside a retry's, as HTTP's
+                    s.tell_settled(f"{page} {route}", settled[0], began + settled[1])
                 if r.get("slow"):
                     twice = "twice" in str(r.get("error"))
                     s.judged_load(page, route, bound, twice)
@@ -1125,12 +1185,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--bound", type=float, default=PAGE_BOUND, help=argparse.SUPPRESS)
     ap.add_argument("--pause", type=float, default=RETRY_PAUSE, help=argparse.SUPPRESS)
     ap.add_argument("--retried", default="", help=argparse.SUPPRESS)
+    ap.add_argument("--settle", type=float, default=0.0, help=argparse.SUPPRESS)
     ap.add_argument("--once", action="store_true", help=argparse.SUPPRESS)  # `--before`'s browser half
     args = ap.parse_args(argv)
     if args.setup:
         return setup()
     if args.browser:
-        return browse(args.browser, args.bound, args.pause, {r for r in args.retried.split(",") if r}, args.once)
+        retried = {r for r in args.retried.split(",") if r}
+        return browse(args.browser, args.bound, args.pause, retried, args.once, settle=args.settle)
     sha = os.environ.get("SHIFTLEAD_PROMOTE_SHA") or None
     frm = os.environ.get("SHIFTLEAD_PROMOTE_FROM") or None
     if args.before:

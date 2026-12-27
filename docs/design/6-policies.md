@@ -3261,8 +3261,7 @@ is agent code and needs no grant; a session doing the same work does.
         host from a new build that never answers it, and passes it. That holds too where the one reading
         before the install met a passing spike, and a hang passed so is read unanswered before the next
         install and passed again; each such promote's note names the page, which is the person's to act on.
-      - **A home that has just started is given three minutes to settle** (TD-4304; *designed, not built*, TD-4315: today
-        the first slow load spends the page's one retry). It holds for every load and read the smoke judges: the HTTP
+      - **A home that has just started is given three minutes to settle** (TD-4304, built by TD-4315). It holds for every load and read the smoke judges: the HTTP
         half's, the browser half's and the `ao` reads.
         - **The rule.** A load or read that got **no answer** is tried again after `RETRY_PAUSE` and spends no
           retry, where that try begins within `SETTLE` (180 seconds) of the UI's port answering. *No answer* is a load or
@@ -3281,8 +3280,9 @@ is agent code and needs no grant; a session doing the same work does.
           commit, as far as these show.
         - **The browser half has it too**, since it starts as soon as the HTTP pages and the `ao` reads are done: where
           those are quick, that is inside the same two minutes. Its child is given what is left of `SETTLE` when it starts,
-          and says in a page's row when a load that was slow in it fired. The reading before the install (`--once`)
-          loads once, as now.
+          and says in a page's row when a load that was slow in it fired (the first of the page's two that did), which the
+          smoke tells as the others. A load with an uncaught script error is not tried again for free: it fails at once.
+          The reading before the install (`--once`) loads once, as before.
         - **What it does to the clocks.** `DEADLINE` and `SMOKE_BOUND` stay. A page that never answers is judged at most 235
           seconds after the UI's port answers where it is the first to hang (its last free try begins by 180, ends by 200,
           and the retry after the pause ends by 235), so by 325 of the 480 even where the port took its whole `WAIT_BOUND`. An
@@ -3354,7 +3354,7 @@ is agent code and needs no grant; a session doing the same work does.
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
       gives none when the agent does not answer it; in a home that has just started, those tries are free (*A home that has
-      just started is given three minutes to settle*, above; *designed, not built*, TD-4315). A build read is judged at once, another or none failing
+      just started is given three minutes to settle*, above). A build read is judged at once, another or none failing
       as before. A read that gives no JSON is never told and passed over: where it is past `AO_BOUND` twice and
       unanswered before the install too, the smoke exits 75, *smoke could not judge:
       running build unknown — <the read's words> — <the host's load>*, and otherwise it fails as any read
@@ -3388,7 +3388,7 @@ is agent code and needs no grant; a session doing the same work does.
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
       started. The browser half's own timeout grows for the retries, to every load it may make at its
       bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
-      seconds; and what is left of `SETTLE`, *designed, not built*, TD-4315), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
+      seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
       outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
       the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
       page whose retry could not start among them) is named and never passed unchecked, and the smoke
