@@ -55,9 +55,11 @@ consumer appears (docs/design.md §10).
 
 Python 3.12+, tmux 3.2+ (`new-session -e`, bracketed `paste-buffer -p`; kmaster has 3.5a), and
 on each session host a user systemd session with `loginctl enable-linger`, so the host agent and the UI
-survive logout and reboot. The tmux server is kept by a system unit of its own, `shiftlead-tmux.service`,
-installed once by you as root (*Run it* below): linger alone does not protect it, since a server under the
-user manager ends, with every session in it, whenever `systemd --user` stops (design §4.1).
+survive logout and reboot.
+
+**ShiftLead itself installs and runs as an ordinary user, without root.** Your system may want root to install
+Python or tmux. One optional step does too, worth taking on an always-on machine (*Optional, as root* below),
+and so do a Gemini profile and the Tailscale setup for reaching it from your phone.
 
 Every repo ShiftLead serves runs [agent-cadence](https://github.com/ShiftLead/agent-cadence): its tree
 (synced, or pinned in `docs/cadence.toml`), its merge gate and a ledger in ledgerboard format (design §5
@@ -72,25 +74,38 @@ pdm run shiftlead-agent serve           # the host agent: tmux, sessions, hooks,
 pdm run ao ui                          # the web UI on http://127.0.0.1:8765 (localhost by default; see below)
 pdm run ao new td-302 -d ~/samscrape   # or the New session form; `ao shell` for a plain shell
 pdm run ao service install             # instead of the two `serve`/`ui` terminals: systemd user units
-                                       # (survive logout and reboot with linger; `ao service status`)
+                                       # (`ao service status` shows them)
+loginctl enable-linger                 # keeps those units running after logout and across a reboot
 ```
 
-**Once, as root: the tmux server's system unit.** `ao service install` writes the user units, and where the
-system units are missing or out of date it stages them under `~/.shiftlead/systemd/` and prints one line for you
-to run, `sudo /full/path/to/ao service install --system` (it names `ao` by its full path, since root's `PATH` has
-no venv). That line installs `shiftlead-tmux.service`, the tmux server outside the user manager so a stop of
-`systemd --user` ends no session, and `shiftlead-watch.timer`, which tells you when the home itself is down
-(design §4.1, §4.10). It is **refused while a tmux server not the unit's answers on your default socket**, and
-the host agent starts one at its own startup — under `serve` or the installed user unit — even with no session.
-So close any sessions first, stop that server, then run the printed line:
+That is the whole install. With the units installed and the step below not taken, `ao service status` and `ao doctor`
+may warn that tmux runs *under the user manager* and that there is no watch timer. Both are expected, and everything
+works.
+
+### Optional, as root: protect sessions on an always-on machine
+
+Without this step the tmux server runs under your user's systemd manager, so whatever stops that manager
+(`systemd --user`) ends every session. Linger does not prevent it. For a trial, or a machine where that is a
+nuisance and no more, skip this step. On a machine that runs unattended sessions around the clock, take it. It installs:
+
+- `shiftlead-tmux.service`, which runs the tmux server outside the user manager. The server and its sessions still
+  run as you, never as root; root is needed only to write the unit.
+- `shiftlead-watch.timer`, which tells you when the home itself is down (design §4.1, §4.10).
+
+Where these system units are missing or out of date, `ao service install` stages them under
+`~/.shiftlead/systemd/` for you to read and prints the line to run, `sudo /full/path/to/ao service install --system`
+(it names `ao` by its full path, since root's `PATH` has no venv). That line is **refused while a tmux server not
+the unit's answers on your default socket**, and the host agent starts one at its own startup — under `serve` or
+the installed user unit — even with no session. So close any sessions first, stop that server, then run the printed line:
 
 ```bash
 tmux kill-server                       # ends every session on your default socket
 sudo /full/path/to/ao service install --system   # the line `ao service install` printed, as it printed it
 ```
 
-`ao service status` and `ao doctor tmux` then say *system unit*; *under the user manager* is the warning that
-this step is still to do.
+`ao service status` and `ao doctor tmux` then say *system unit*.
+
+### Work on ShiftLead with ShiftLead
 
 To work on ShiftLead *with* ShiftLead, keep the running copy separate from the checkout: install
 a stable, non-editable copy and point the units at it, then promote a merge deliberately.
@@ -99,8 +114,8 @@ a stable, non-editable copy and point the units at it, then promote a merge deli
 python3 -m virtualenv ~/.local/share/shiftlead-venv          # (pipx works the same way, if you have it)
 ~/.local/share/shiftlead-venv/bin/pip install '/path/to/shiftlead[ui]'
 ~/.local/share/shiftlead-venv/bin/ao service install          # units now run the stable copy; restarts them
-# first time only: close sessions, `tmux kill-server`, then the sudo line it printed (above):
-sudo ~/.local/share/shiftlead-venv/bin/ao service install --system
+# optional, first time only: close sessions, `tmux kill-server`, then the sudo line it printed (above):
+# sudo ~/.local/share/shiftlead-venv/bin/ao service install --system
 # only where no Promote press runs (the host agent does not answer, or neither the Inbox row nor `ao promote` runs):
 ~/.local/share/shiftlead-venv/bin/pip install --upgrade '/path/to/shiftlead[ui]' && ~/.local/share/shiftlead-venv/bin/ao service install
 ```
