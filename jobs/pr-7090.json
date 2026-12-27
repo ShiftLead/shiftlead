@@ -5,16 +5,28 @@
  "object": "7090",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-7090",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-26T16:02:50Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "td4294-stale-lift-order-comment",
+ "pr": 7090,
+ "entered_at": "2026-12-27T19:34:56Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-job-pr-7090",
+   "to": "review",
+   "head": "1a86f7d827209986d2c855a7ba377ac8c3b03347",
+   "at": "2026-12-27T19:34:56Z"
+  }
+ ],
  "closed_at": null
 }
