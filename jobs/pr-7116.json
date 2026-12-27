@@ -5,17 +5,35 @@
  "object": "7116",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7116",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261227T002947Z",
  "pr": 7116,
- "entered_at": "2026-12-27T01:04:45Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-27T01:07:07Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "f37cf70cf89f134972d7402f75a9516ef1c2f78f",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at f37cf70cf. Two changed sentences say what the code does not; both are text fixes, neither changes what the code should do. 1. build-changing, docs/design/6-policies.md (rule 2's refusals, 'one whose account is full...'): the sentence now marks the whole refusal 'designed, not built, TD-4298', the person's-line half included. That half is built: _restart_check (src/sessionorc/agent.py) refuses when _profile_gated says the profile is over its usage line. Only the tool's own limit and the pick down a list are not built, which is what the PR's own 4.7 sentence and 6-policies' 'A person's Restart' bullet say. Mark only those two. The reason after the colon ('the tool would refuse the brief, or the gate would pause...') now also reads as part of the TD marker; keep it with the refusal. 2. build-changing, docs/design/4.10-messages.md ('An entry handed to a seat'): 'feature (empty from an intake part, whose words decide it)' says every intake part sends an empty type. Only a part the sorter did not type does (a named repo's note, which is not sorted). A sorted part carries the sorter's debt or feature (sorting.py parsed 'type', agent_sorter._sorter_put into new_part, sent by agent_intake._intake_hand as type=p['type']). Say that an intake part may send it empty, or carries the sorter's word; and the clause that follows, 'all from the form's fields and never read out of the text', then has to except the type, since the form asks no Type (4.9f). The other changed sentences match the code.",
+   "by": "ao-shiftlead-fact-check-job-pr-7116",
+   "to": "build",
+   "head": "f37cf70cf89f134972d7402f75a9516ef1c2f78f",
+   "at": "2026-12-27T01:07:07Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
