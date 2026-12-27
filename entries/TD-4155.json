@@ -2,21 +2,21 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4155",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T04:03:20Z",
+ "entered_at": "2026-12-27T04:10:06Z",
  "counts": {
   "design:work-pushed": 10,
   "first-read:changes-wanted": 3,
   "first-read:ship": 3,
-  "second-read:ship": 2,
+  "second-read:ship": 3,
   "fact-check:refused": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 16,
- "offers": 1,
+ "moves": 17,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -29,7 +29,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "4e777e94b267d2b079add264dd11863489d9247e",
+   "head": "9789acc5110453babcf0126fd8ab8bf20edff4cd",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1245,6 +1245,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T04:03:20Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 9789acc51. The flow's file, the table of what waits, the count (146 designs, two builds at the median, about 58 questions a day), each section it cites, the four builds and Worth keeping hold against the repo. Three minor findings. 1 (minor, \u00a74.9h The question on a build; the first read's, still there): the example's differs line, the box under the title on a phone, is a change the person would see, which the builder's words below it call no difference to list but a design-needs-changing; give the example a difference nobody sees, or say a layout fit is listed. 2 (minor, docs/synopses/TD-4155.md): \u00a74.9h says the file list is read from GitHub alone, so on GitLab every pull request at the step waits for the person, records too, and a live check's check-waits is always refused; the synopsis says only 'any whose files the home cannot read', and a person on GitLab would weigh that. 3 (minor, docs/briefs/techlead-context.md): the primer gains one sentence on the step, and says nothing of the merge rules this design changes for its own reader: the tech lead and the sweeper land only records there, and a job goes to the person; TD-4285 and TD-4311 do not name the primer in their Location, so name it there or say it now.",
+   "by": "ao-shiftlead-second-read-td-4155",
+   "to": "fact-check",
+   "head": "9789acc5110453babcf0126fd8ab8bf20edff4cd",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T04:04:12Z",
+    "ended": "2026-12-27T04:10:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2236933,
+      "cache_write": 129550,
+      "input": 44,
+      "output": 18587,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.264
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 86,
+      "output": 27037,
+      "cache_read": 4509007,
+      "cache_write": 239304,
+      "turns": 43,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.8128
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:10:06Z"
   }
  ],
  "intent": null,
