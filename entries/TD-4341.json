@@ -2,18 +2,19 @@
  "id": "TD-4341",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4341",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4341",
  "pr": 7155,
- "entered_at": "2026-12-27T21:51:42Z",
+ "entered_at": "2026-12-27T21:56:26Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "5e12e54d923de8281fe4f8dc9b54e9eeb3fb039e",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5e12e54d923de8281fe4f8dc9b54e9eeb3fb039e",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T21:51:42Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 5e12e54d9: ready. Checked against ui/ticket.py, queue.py, app.js, app.css, the templates, scripts/smoke.py and tests/test_ui_page_bytes.py: each name, cut, usual value and figure the design gives holds, and the old script reads a short stub without failing. Two minor findings, both the first read's, confirmed: (1) docs/synopses/TD-4341.md gives the page in thousands of bytes (1,010 to 720; 1,060 to 740) beside a limit of 850 that is 850 x 1024; in the limit's unit they are 987 to 701 and 1,032 to 723. (2) \u00a74.5 'A ticket sends what it shows', What holds it: the browser test's exemptions do not name the hidden wrapper of an item's own menu (ui/ticket.py writes details class 'more qdots qhid' with its summary around the data-px controls), so TD-4342's builder must add it or the test fails on it.",
+   "by": "ao-shiftlead-second-read-td-4341",
+   "to": "fact-check",
+   "head": "5e12e54d923de8281fe4f8dc9b54e9eeb3fb039e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4341",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T21:52:52Z",
+    "ended": "2026-12-27T21:56:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 637292,
+      "cache_write": 112270,
+      "input": 16,
+      "output": 8975,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2829
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T21:56:26Z"
   }
  ],
  "intent": null,
