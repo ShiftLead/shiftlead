@@ -10114,6 +10114,8 @@
     // ---- the words of a card's page, asked of the server (§4.5 screen 12 *The find reads the card's page too*,
     // TD-3760). `found` is the last answer, `{q, cards, lines}`; it only adds to what ids and titles show
     let found = null, findFailed = false, findWait = null, findAbort = null, afterFind = null, waitY = null;
+    // a hidden page's draw asks nothing: the ask it owes is sent when the tab is seen again (TD-4157)
+    let findOwed = false;
     const answered = () => (found && found.q === picks.find ? found : null);
     const hitOf = (map, key) => { const a = answered(); return a && Object.prototype.hasOwnProperty.call(a[map], key) ? a[map][key] : null; };
     // the answer for these words is still to come: a landing and a scroll offset wait for it
@@ -10135,6 +10137,7 @@
       if (none) none.textContent = findOut() ? "Looking in the cards’ pages…" : "no open card fits these picks";
     }
     async function askFind() {
+      findOwed = false;
       clearTimeout(findWait); findWait = null;
       if (findAbort) findAbort.abort();
       findFailed = false;
@@ -10538,6 +10541,11 @@
     let typing = null;
     const typed = () => ({ ...picks, find: String(findbox.value || "").split(/\s+/).filter(Boolean).join(" ") });
     if (findbox) {
+      // the box's focus warms the find's index before a word is typed (TD-4157): an ask with no words, beside any
+      // ask with words, neither dropping the other, its answer and its failure drawn nowhere
+      findbox.addEventListener("focus", () => {
+        if (!document.hidden) fetch("/api/queue/find?q=", { cache: "no-store" }).catch(() => {});
+      });
       findbox.addEventListener("input", () => {
         if (stubbed()) readRest();  // a find's first keystroke reads Up next's rest (TD-3246)
         clearTimeout(typing);
@@ -10955,7 +10963,9 @@
         });
       passed = kept.length > 0;  // a kept node is not the reading's copy
       drawing = true;
-      if (picks.find) setTimeout(askFind, 0);  // the answer stands until this draw's own replaces it (TD-3760)
+      // the answer stands until this draw's own replaces it (TD-3760); a hidden page's draw leaves its ask owed
+      // (TD-4157: a tab left behind would else keep the find's index in use)
+      if (picks.find) { findOwed = document.hidden; if (!findOwed) setTimeout(askFind, 0); }
       kept.forEach((k) => k.node.remove());
       const opened = $$(".qdline .qdbody:not([hidden])", lists).map((el) => el.closest(".qdline").dataset.key);
       const menus = AO.openMenus(lists);
@@ -11171,7 +11181,8 @@
     // returning to the tab re-reads at once and draws whole, unless a hold began before the reading arrived
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) { pointerOn = ""; touchOn = ""; gate.hidden(); return; }
-      gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true });
+      gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true })
+        .then(() => { if (findOwed && !document.hidden) askFind(); });
     });
     function heldIn(root, ref) {
       return $$(".qgroup .qcard", root).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
