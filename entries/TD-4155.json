@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4155",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
  "entered_at": "2026-12-27T04:10:06Z",
@@ -17,7 +17,7 @@
  },
  "moves": 17,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -34,9 +34,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "4e777e94b267d2b079add264dd11863489d9247e",
+   "head": "9789acc5110453babcf0126fd8ab8bf20edff4cd",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1298,6 +1298,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T04:10:06Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check read #7080 at 9789acc51. The counts (1,642 builds, 146 designs, median 2, mean 3.3, about 58 a day), the flow file against design-wise, this repo's audit settings under hands-on, and the code behaviour the builds rest on hold against the repo. Three minor findings. 1 (\u00a74.9h, the example build question): its differs line, the box under the title on a phone, is a change the person would see, which the builder's words below say ends design-needs-changing rather than being listed. 2 (docs/synopses/TD-4155.md): the file list is read from GitHub alone, so on GitLab every pull request at the step waits for the person, records too, and check-waits is always refused; the synopsis says only 'any whose files the home cannot read'. 3 (docs/briefs/techlead-context.md): the primer does not say that in such a repo the tech lead and sweeper land only records; neither TD-4285 nor TD-4311 names the primer in its Location.",
+   "by": "ao-shiftlead-fact-check-td-4155",
+   "to": "merge",
+   "head": "9789acc5110453babcf0126fd8ab8bf20edff4cd",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T04:10:21Z",
+    "ended": "2026-12-27T04:12:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 437205,
+      "cache_write": 112642,
+      "input": 12,
+      "output": 3216,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5265
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 56,
+      "output": 21543,
+      "cache_read": 2954534,
+      "cache_write": 256311,
+      "turns": 28,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5362
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:12:14Z"
   }
  ],
  "intent": null,
@@ -1358,7 +1411,11 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "9789acc5110453babcf0126fd8ab8bf20edff4cd",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false,
  "last_step": null
 }
