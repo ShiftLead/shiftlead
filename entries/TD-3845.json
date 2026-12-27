@@ -10,10 +10,36 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Review and merge the date": "review",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "052d4136b2a7-429c77c67cae4926",
+  "ask": "TD-3845 cannot be read until late January; should its new date go to review and merge?",
+  "context": "TD-3845 is a read of 30 days that have not passed: all of TD-3844's builds went live 2026-12-25 07:40 UTC. #7122 (precheck green, ledger only, not merged) gates the entry until 2027-01-25; nothing else can be done before then. It needs that merge, or the entry is offered again at once.",
+  "answers": {
+   "Review and merge the date \u2014 a session reviews": "review",
+   "Not yet \u2014 nobody works on it and you are asked again in 30 days, about when the 30 days are complete.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A check that, for 30 days after temporary files moved off the shared space, nobody had to clear it by hand and it never ran out.",
+   "rounds": [],
+   "open": "The new behaviour has been live since 2026-12-25, so the 30 days complete on 2027-01-24. #7122 records that date and changes nothing else; its checks passed.",
+   "links": [],
+   "full": "TD-3845 is a read of 30 days that have not passed: all of TD-3844's builds went live 2026-12-25 07:40 UTC. #7122 (precheck green, ledger only, not merged) gates the entry until 2027-01-25; nothing else can be done before then. It needs that merge, or the entry is offered again at once.",
+   "recommend": "Review and merge the date",
+   "because": "With the date merged, the check is picked up by itself once the 30 days are complete, without asking you again.",
+   "by": "ao-shiftlead-build-td-3845"
+  },
+  "at": "2026-12-27T01:07:14Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,31 +81,7 @@
    "at": "2026-12-27T01:07:14Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "TD-3845 cannot be read until late January; should its new date go to review and merge?",
-  "context": "TD-3845 is a read of 30 days that have not passed: all of TD-3844's builds went live 2026-12-25 07:40 UTC. #7122 (precheck green, ledger only, not merged) gates the entry until 2027-01-25; nothing else can be done before then. It needs that merge, or the entry is offered again at once.",
-  "answers": {
-   "Review and merge the date \u2014 a session reviews": "review",
-   "Not yet \u2014 nobody works on it and you are asked again in 30 days, about when the 30 days are complete.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A check that, for 30 days after temporary files moved off the shared space, nobody had to clear it by hand and it never ran out.",
-   "rounds": [],
-   "open": "The new behaviour has been live since 2026-12-25, so the 30 days complete on 2027-01-24. #7122 records that date and changes nothing else; its checks passed.",
-   "links": [],
-   "full": "TD-3845 is a read of 30 days that have not passed: all of TD-3844's builds went live 2026-12-25 07:40 UTC. #7122 (precheck green, ledger only, not merged) gates the entry until 2027-01-25; nothing else can be done before then. It needs that merge, or the entry is offered again at once.",
-   "recommend": "Review and merge the date",
-   "because": "With the date merged, the check is picked up by itself once the 30 days are complete, without asking you again.",
-   "by": "ao-shiftlead-build-td-3845"
-  },
-  "at": "2026-12-27T01:07:14Z",
-  "nonce": "052d4136b2a7-429c77c67cae4926",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3845": {}
