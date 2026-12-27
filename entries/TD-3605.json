@@ -2,21 +2,21 @@
  "id": "TD-3605",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "build",
- "holder": "ao-shiftlead-build-td-3605",
+ "stage": "review",
+ "holder": null,
  "branch": "build-td-3605",
  "pr": 7132,
- "entered_at": "2026-12-27T19:21:31Z",
+ "entered_at": "2026-12-27T21:41:31Z",
  "counts": {
-  "build:work-pushed": 4
+  "build:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it and review again \u2014 A session corrects the search box and adds the missing test, then a reviewer reads it once more.",
+ "answer": null,
  "verdicts": {
   "review": {
    "head": "75187d5cbe3f78144133e0bc4d092acf81d693d8",
@@ -421,6 +421,55 @@
    "to": "build",
    "head": null,
    "at": "2026-12-27T19:21:31Z"
+  },
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-build-td-3605",
+   "to": "review",
+   "head": "67bac46360ba740523584e392f4e9f1dd1bce812",
+   "run": {
+    "session": "ao-shiftlead-build-td-3605",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T19:23:07Z",
+    "ended": "2026-12-27T21:41:31Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 9065252,
+      "cache_write": 178821,
+      "input": 128,
+      "output": 37888,
+      "turns": 58,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.001
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 414,
+      "output": 157870,
+      "cache_read": 37167234,
+      "cache_write": 783288,
+      "turns": 197,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.4294
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T21:41:31Z"
   }
  ],
  "intent": null,
