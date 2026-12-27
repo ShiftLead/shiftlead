@@ -79,8 +79,9 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   acts on that node's sessions alone, reads its own repo, and mails the person, its node and whoever wrote to it (TD-3943).
 - **Several homes on one repo** (§4.4c, TD-2033): two homes that share only the repo's origin. Built (TD-3956): each
   home's file on `shiftlead/state`, a team belonging to one home, and `ao repo homes` with a take-over; until TD-3960 a
-  second home that lists a team refuses every Start. The rest is designed, not built: a team is one home's, its records
-  with it; one home does the repo's shared work, and whatever no rule gives to a home; a
+  second home that lists a team refuses every Start. Built (TD-3957): where another home is listed, a span asks origin,
+  a push refused for another home's own change is made again, a first offer is two writes and a merge asks before it
+  merges. The rest is designed, not built: a team is one home's, its records with it; one home does the repo's shared work, and whatever no rule gives to a home; a
   home that is gone is taken over by the person. Both homes are on one account of the code host. Each lifts the waits
   its own log of presses answers.
 - **State** (§4.2): hooks first, screen-scraping as a labelled fallback; a state shown as `hook`
