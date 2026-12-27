@@ -1003,7 +1003,7 @@ def _set_aside(
 
     def clear(r: dict[str, Any]) -> None:
         del r["set_aside_from"]
-        r.update(verdicts={}, branch=None, pr=None)
+        r.update(verdicts={}, branch=None, pr=None, design_first=True)  # as the act just wrote the entry
 
     _write_marked(store, tid, mark, "its build is set aside: a design begins", clear)
     return Made(True)
@@ -1109,6 +1109,7 @@ def offer(
                 record = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
                 record["sent_back"] = s.sent_backs
                 record["live_check"] = s.live_check
+                record["design_first"] = s.design
                 if listed:  # taken over from the record **Back to design…** closed
                     record["set_aside"] = [dict(x) for x in listed]
                     record["built_before"] = any("left" not in x for x in listed)

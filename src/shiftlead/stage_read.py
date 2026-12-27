@@ -563,9 +563,12 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
     aside = {x.get("pr") for x in live.get("set_aside") or [] if isinstance(x, Mapping)}
     rows = [r for r in f.rows if r.get("number") not in aside]  # set aside, or left as another's: never the entry's
     to = way_in(f.doc, True)
+    # the press rewrote the entry's `Kind:`, so the record's own word is read; one that keeps none leaves a stage
+    # its flow lacks as a design, which closes nothing
+    was_design = bool(live.get("design_first", True))
     back_aside = f.ledger.moved and (
         bool(live.get("set_aside_from"))
-        or (to is not None and sets_aside(live, f.doc, to, live_check=bool(live.get("live_check"))))
+        or (to is not None and sets_aside(live, f.doc, to, design=was_design, live_check=bool(live.get("live_check"))))
     )
     return Reading(
         back_aside=back_aside,

@@ -22,7 +22,7 @@ from shiftlead import flow3, stage_make, stage_merge, stage_pass, stage_question
 from shiftlead.stage_acts import Act, Reading, choose
 from shiftlead.stage_end import CARRY_ON, ForgeFacts, PullRequest, Refused, aside_stages, end, sets_aside
 from shiftlead.stage_fetch import RepoFacts, SessionsRead, build_live
-from shiftlead.stage_make import make, offer, set_aside
+from shiftlead.stage_make import make, offer, set_aside, sweep_closed
 from shiftlead.stage_read import EntryFacts, EntryLedger, ledger_on, reading_on
 from shiftlead.stage_start import Work, told
 from shiftlead.stage_work import aside_work
@@ -872,3 +872,37 @@ def test_an_entry_with_no_record_keeps_its_pull_request():
 def test_a_closed_record_of_a_reopened_entry_hands_nothing_on():
     rec = {**record(), "closed_at": "2026-12-20T00:00:00Z", "set_aside": [{"pr": 5}]}
     assert _back_facts(rec, rows=(_row(5),)).work.state == "take"
+
+
+@pytest.mark.parametrize(
+    ("kept", "case"),
+    [({"design_first": True}, "sent-back"), ({}, "sent-back"), ({"design_first": False}, "sent-back-mark")],
+    ids=["design-first", "written-before-the-field", "a-build"],
+)
+def test_back_to_design_counts_a_stage_the_flow_lacks_by_the_records_own_kind(kept, case):
+    history = [{"from": "design", "to": "first-read"}, {"from": "first-read", "to": "renamed-read"}]
+    rec = {k: v for k, v in record(stage="renamed-read", history=history, pr=5).items() if k != "design_first"}
+    s = _back_facts({**rec, **kept}, rows=(_row(5),))
+    assert choose({**rec, **kept}, s) == Act("reconcile", case)
+
+
+def test_the_first_offer_keeps_what_kind_the_entry_was_and_the_set_aside_act_rewrites_it(repo):  # noqa: F811
+    store = StageStore(repo)
+    store.ensure_branch()
+    s = Reading(pickable=True, may_start=True, within_size=True, design=True)
+    assert offer(store, TID, choose(None, s), s, WISE, lambda _k, _w: "s1", lambda _h, _t: None, team="t").made
+    assert store.entry(TID)["design_first"] is True
+    forge = Forge(repo)
+    forge.add(5)
+    store = marked(repo, pr=5, design_first=False)
+    assert act(store, forge).made and store.entry(TID)["design_first"] is True
+
+
+def test_a_sent_back_record_with_a_set_aside_outlives_its_thirty_days(repo):  # noqa: F811
+    store = StageStore(repo)
+    store.ensure_branch()
+    old = {**record(), "closed_at": "2026-01-01T00:00:00Z", "sent_back_closed": True}
+    store.put_entry({**old, "set_aside": [{"pr": 5}]}, "test")
+    assert sweep_closed(store, NOW) == []
+    store.put_entry(old, "test")  # nothing set aside: swept as any closed record
+    assert sweep_closed(store, NOW) == [TID]

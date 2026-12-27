@@ -394,7 +394,10 @@ def cannot_nudge(h: Holder) -> Holder:
 
 
 def closed_expired(record: Mapping[str, Any], now: datetime | None = None) -> bool:
-    """Whether a closed record has been kept its thirty days and leaves the branch's head."""
+    """Whether a closed record has been kept its thirty days and leaves the branch's head. One **Back to design…**
+    closed with a `set_aside` stays until the entry's next offer takes that list over (§4.4b)."""
+    if record.get("sent_back_closed") and record.get("set_aside"):
+        return False
     at = instant(record.get("closed_at"))
     # kept where it cannot be read: one bad date must not stop the sweep of the others
     return at is not None and (now or datetime.now(UTC)) - at >= CLOSED_KEPT
