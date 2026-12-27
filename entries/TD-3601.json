@@ -10,10 +10,36 @@
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "person",
  "blocked": null,
- "answers": null,
- "asked": null,
+ "answers": {
+  "Promoted, now move it": "build",
+  "Something else: <what>": null
+ },
+ "asked": {
+  "nonce": "9b35d522a177-0239ccf8059f76b1",
+  "ask": "Will you make the latest merged work live, so this repo can then be moved to keeping your questions on its ledger?",
+  "context": "The move cannot be made yet: the live copy (d36025fdd) lacks TD-3596, TD-3597, TD-3598, TD-3600, TD-3622, TD-3623, TD-4092 and TD-4104, all merged and not promoted. #7126 (ledger only, precheck green, not merged) gates TD-3601 on event (move-home), which lifts when the live copy has them. Nothing was moved.",
+  "answers": {
+   "Promoted, now move it \u2014 you promote the live copy first, then a session makes the move in one pull request.": "build",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "This repo is to keep each question for you on its ledger entry instead of also on the board. The running dashboard has to support that first.",
+   "rounds": [],
+   "open": "The live copy can read a moved repo but cannot yet write your answers to it. That work is merged, not live. Pull request 7126 makes the entry wait for it, and is not merged.",
+   "links": [],
+   "full": "The move cannot be made yet: the live copy (d36025fdd) lacks TD-3596, TD-3597, TD-3598, TD-3600, TD-3622, TD-3623, TD-4092 and TD-4104, all merged and not promoted. #7126 (ledger only, precheck green, not merged) gates TD-3601 on event (move-home), which lifts when the live copy has them. Nothing was moved.",
+   "recommend": "Promoted, now move it",
+   "because": "The move is ready to start once the live copy has the merged work, and nothing else is known to hold it.",
+   "by": "ao-shiftlead-build-td-3601"
+  },
+  "at": "2026-12-27T01:17:24Z",
+  "after_merge": false
+ },
  "answer": null,
  "verdicts": {},
  "history": [
@@ -55,31 +81,7 @@
    "at": "2026-12-27T01:17:24Z"
   }
  ],
- "intent": {
-  "person": "paul",
-  "ask": "Will you make the latest merged work live, so this repo can then be moved to keeping your questions on its ledger?",
-  "context": "The move cannot be made yet: the live copy (d36025fdd) lacks TD-3596, TD-3597, TD-3598, TD-3600, TD-3622, TD-3623, TD-4092 and TD-4104, all merged and not promoted. #7126 (ledger only, precheck green, not merged) gates TD-3601 on event (move-home), which lifts when the live copy has them. Nothing was moved.",
-  "answers": {
-   "Promoted, now move it \u2014 you promote the live copy first, then a session makes the move in one pull request.": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "This repo is to keep each question for you on its ledger entry instead of also on the board. The running dashboard has to support that first.",
-   "rounds": [],
-   "open": "The live copy can read a moved repo but cannot yet write your answers to it. That work is merged, not live. Pull request 7126 makes the entry wait for it, and is not merged.",
-   "links": [],
-   "full": "The move cannot be made yet: the live copy (d36025fdd) lacks TD-3596, TD-3597, TD-3598, TD-3600, TD-3622, TD-3623, TD-4092 and TD-4104, all merged and not promoted. #7126 (ledger only, precheck green, not merged) gates TD-3601 on event (move-home), which lifts when the live copy has them. Nothing was moved.",
-   "recommend": "Promoted, now move it",
-   "because": "The move is ready to start once the live copy has the merged work, and nothing else is known to hold it.",
-   "by": "ao-shiftlead-build-td-3601"
-  },
-  "at": "2026-12-27T01:17:24Z",
-  "nonce": "9b35d522a177-0239ccf8059f76b1",
-  "after_merge": false
- },
+ "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3601": {}
