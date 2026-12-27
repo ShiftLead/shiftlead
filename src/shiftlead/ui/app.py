@@ -2585,7 +2585,7 @@ class Readings:
     async def _ask_together(self) -> dict[tuple[str, str], tuple[bool, Any]]:
         """A build's seven reads, asked at once (§4.4 *A build's reads are made together*, TD-4156): each answer, or the
         failure it met, by `_asked_key`, for `call` to give where the derivation asks for it. It returns once every read
-        has ended, and a cancel of the build cancels them all."""
+        has ended, a cancelled build's too."""
         work = timing.work_now()
         asks: list[tuple[str, dict[str, Any]]] = [
             ("settings", {}),
@@ -2610,11 +2610,13 @@ class Readings:
 
         t0 = time.perf_counter()
         try:
-            got = await asyncio.gather(*(ask(m, p) for m, p in asks))
+            # a group, not `gather`, which ends a cancel at the first read to end and leaves the others closing
+            async with asyncio.TaskGroup() as group:
+                tasks = [group.create_task(ask(m, p)) for m, p in asks]
         finally:
             if work is not None:
                 work.waited += (time.perf_counter() - t0) * 1000
-        return {_asked_key(m, p): g for (m, p), g in zip(asks, got, strict=True)}
+        return {_asked_key(m, p): g for (m, p), g in zip(asks, (t.result() for t in tasks), strict=True)}
 
     async def _rows_build(self) -> dict[str, Any]:
         asked = await self._ask_together()
@@ -3770,7 +3772,7 @@ def create_app() -> FastAPI:
         parts=rows_parts,  # `rev` and the Inbox's own `inbox_rev` (TD-3262)
         present=rows_present,  # …and whether a hold that ends leaves its row standing
         # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
-        # push out — its `told_ms` judged by the smoke against a second (TD-3581)
+        # push out — its `told_ms` judged by the smoke against two seconds (TD-3581)
         keep=lambda rec: timing.keep_build(paths.home(), rec),
     )
     rd.watching = lambda: h.counts.watching  # the build reads the person inbox with `watching` (TD-3262)

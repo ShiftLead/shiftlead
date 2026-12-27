@@ -179,6 +179,8 @@ def test_a_cancelled_build_leaves_no_read_running(tmp_path, monkeypatch):
         try:
             await asyncio.sleep(30)
         finally:
+            if method != SEVEN[0]:  # one read ends at once, the rest take a while to close
+                await asyncio.sleep(0.2)
             running.discard(method)
 
     async def run():
@@ -189,6 +191,38 @@ def test_a_cancelled_build_leaves_no_read_running(tmp_path, monkeypatch):
         with pytest.raises(asyncio.CancelledError):
             await build
         assert not running
+
+    asyncio.run(run())
+
+
+def test_a_task_a_build_leaves_behind_asks_for_itself(tmp_path, monkeypatch):
+    """A task begun during the deriving carries the build's context, and not its answers once the build has ended."""
+    home = _Home(tmp_path)
+    ui = _home_app(monkeypatch, tmp_path, home)
+    hosts: list[str] = []
+    left: list[asyncio.Task] = []
+
+    async def run():
+        ended = asyncio.Event()
+
+        async def later():
+            await ended.wait()
+            await rd.call("host")
+
+        async def call(method, **kw):
+            if method == "host":
+                hosts.append(method)
+            if method == "identity":  # asked in the middle of the deriving
+                left.append(asyncio.create_task(later()))
+            async with ui.LocalClient() as c:
+                return await c.call(method, **kw)
+
+        rd = ui.Readings(call=call)
+        await rd.rows_build()
+        assert len(hosts) == 1 and left
+        ended.set()
+        await asyncio.gather(*left)
+        assert len(hosts) == 2
 
     asyncio.run(run())
 
