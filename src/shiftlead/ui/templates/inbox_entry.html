@@ -21,7 +21,7 @@
     {%- if t.to_name %} <span class="st">→</span> <span class="ref" title="{{ t.to | join(', ') }}">{{ t.to_name }}</span>{% endif %}
     <span class="badge kindmark k-{{ t.kind }}">{{ t.kind }}</span>
     {%- if t.to_name and t.pr is number %} {% if t.pr_url %}<a class="ref" href="{{ t.pr_url }}" target="_blank" rel="noopener">#{{ t.pr }}</a>{% else %}<span class="ref">#{{ t.pr }}</span>{% endif %}{% endif %}
-    {%- if t.about %} <span class="st">re {{ t.about | shown_id }}</span>{% endif %}
+    {%- if t.about %} <span class="st">re {{ t.about | shown_id(t.text_repo) }}</span>{% endif %}
     {%- if t.passed_up %} <span class="st">passed up by {{ t.passed_up }}</span>{% endif %}
     <span class="grow"></span>
     <span class="st age" data-since="{{ t.at or '' }}">{{ t.age or '' }}</span>

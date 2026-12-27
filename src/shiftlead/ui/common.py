@@ -631,10 +631,10 @@ templates.env.globals["state_words"] = state_words
 templates.env.globals["bare_id"] = bare_id
 
 
-def shown_id(ref: Any) -> str:
-    """A `<repo>#<id>` as the Inbox writes it, its repos mixed (§4.4 *On a screen the repo is shown only where it is
-    needed*): bare where the home reads one repo, or where its prefix alone says whose it is."""
-    return entryid.show(str(ref or ""), one_repo=entryid.one_repo())
+def shown_id(ref: Any, repo: Any = None) -> str:
+    """A ref as the Inbox writes it, its repos mixed (`entryid.shown`): `repo` is the mail's own (`text_repo`), whose
+    entry a bare id is."""
+    return entryid.shown(str(ref or ""), _repo_of(repo))
 
 
 templates.env.filters["shown_id"] = shown_id

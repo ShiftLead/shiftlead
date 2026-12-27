@@ -233,6 +233,19 @@ def show(ref: str, *, one_repo: bool = False, own: str | None = None) -> str:
     return s if any(n != _key(repo) and name in p for n, p in _REPO_PREFIXES.items()) else tid
 
 
+def shown(ref: str, repo: str | None = None) -> str:
+    """`ref` as a page that draws refs from anywhere writes it (§4.4 *On a screen the repo is shown only where it is
+    needed*): an entry's id qualified by a repo that was read, written as `show` writes it; anything else (a PR's
+    number, a repo not read) as it is. `repo` is the text's own repo, whose entry a bare id is."""
+    s = str(ref or "")
+    if repo and "#" not in s and is_id(s):
+        s = f"{repo}#{as_held(s, repo)}"
+    named, hash_, tid = s.rpartition("#")
+    if not hash_ or not is_id(tid) or _key(named) not in _SEEN:
+        return s
+    return show(s, one_repo=one_repo())
+
+
 def all_prefixes() -> tuple[str, ...]:
     """`TD` and every known repo's prefixes: what the feedback scrub covers."""
     return tuple(sorted({PREFIX, *(p for names in _REPO_PREFIXES.values() for p in names)}))

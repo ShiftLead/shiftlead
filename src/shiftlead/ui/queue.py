@@ -2633,7 +2633,8 @@ def apply_picks(view: dict[str, Any], picks: Mapping[str, Any], teams: Mapping[s
                 for q in _refs(r.get("qid")) for x in (q, q.rpartition("#")[2])}  # fmt: skip
         repo, _, tid = ref.rpartition("#")
         if ref not in held and not any(entryid.same_word(ref, h) for h in held):
-            where = [repo] if repo else list(view.get("repos") or ())
+            listing = entryid.prefix_of(tid)  # a repo that does not list the prefix has no such entry to link
+            where = [r for r in ([repo] if repo else view.get("repos") or ()) if listing in entryid.prefixes_of(r)]
             view["find_miss"] = {"id": tid, "repos": [{"name": r, "url": f"/repo/{quote(r)}#{tid}"} for r in where]}
     view["picks"] = dict(picks)
     loose = view.get("loose") or ()

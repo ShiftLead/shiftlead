@@ -88,10 +88,52 @@ def test_the_inbox_writes_them_as_the_queue_does():
     assert common.shown_id("alpha#12") == "alpha#12"
 
 
+def test_a_mails_re_names_its_own_repos_entry():
+    """`about` is stored bare: the row qualifies it with the mail's repo, so two repos on one prefix read apart."""
+    about = {"shiftlead": "TD-004", "alpha": "TD-004", "beta": "sl-4", "ledger": "LB-004"}
+    for template in ("inbox_rows.html", "inbox_entry.html"):
+        for repo, was in about.items():
+            row = _mail(was, repo)
+            if template == "inbox_rows.html":
+                html = common.templates.get_template(template).render(rows=[row], section="needs")
+            else:
+                page = {"entry": row, "thread": [row], "readonly": "read only", "back_url": "/inbox"}
+                page |= {"rows_after": None, "inbox_rev": None}
+                html = common.templates.get_template(template).render(page)
+            want = {"shiftlead": "shiftlead#TD-004", "alpha": "alpha#SL-004", "beta": "beta#SL-004", "ledger": "LB-004"}
+            assert f">re {want[repo]}<" in html, (template, repo)
+
+
+def test_a_home_that_reads_one_repo_bares_only_that_repos_entries(monkeypatch):
+    for name, empty in (("_REPO_PREFIXES", {}), ("_REPO_IDS", {}), ("_SPELLED", {}), ("_SEEN", set())):
+        monkeypatch.setattr(entryid, name, empty)
+    entryid.learn({"/x/solo": {"name": "solo", "ledger": {"prefixes": ["TD"]}}})
+    assert common.shown_id("solo#TD-4") == "TD-4"
+    assert common.shown_id("TD-4", "solo") == "TD-4"
+    assert common.shown_id("elsewhere#TD-4") == "elsewhere#TD-4"
+    assert common.shown_id("TD-4", "elsewhere") == "elsewhere#TD-4"
+    assert common.shown_id("solo#12") == "solo#12"
+
+
 def test_ao_card_writes_them_as_the_queue_does():
     for repo, tid in ENTRIES.items():
         text = "\n".join(cardtext.card_text({"card": {"id": f"{repo}#{tid}", "top": _row(repo)}, "mail": "ids"}))
         assert f"\n  {MIXED[repo]}  Medium" in text
+
+
+def test_ao_card_writes_every_id_of_a_card_the_same_way():
+    """The header, `start`, a row's `after`, an item's `on` and what the items mention (§4.4: a listing)."""
+    top = {**_row("ledger"), "after": ["ledger#LB-009", "alpha#SL-004"]}
+    item = {"item": "m-1", "on_row": "ledger#LB-004", "row": {"row": "ledger"}}
+    got = {
+        "card": {"id": "ledger#LB-004", "start": "ledger#LB-004", "top": top},
+        "wants": {"decide": [item]},
+        "mentioned": {"ledger#LB-009": [item]},
+    }
+    text = "\n".join(cardtext.card_text(got))
+    assert "ledger#" not in text
+    assert text.startswith("LB-004 — ") and "start LB-004" in text and "on LB-004" in text
+    assert "after LB-009 · after alpha#SL-004" in text and "\n  LB-009\n" in text
 
 
 def _found(find: str, team: list[str] = ()) -> list[str]:
@@ -107,6 +149,17 @@ def test_the_find_takes_any_case_and_any_prefix_of_the_repo():
     assert _found("ledger#td-4") == ["ledger"]
     assert _found("sl-4", ["shiftlead"]) == []
     assert apply_picks(_view(), {"filter": "", "team": [], "find": "TD-4"}, {})["find_miss"] is None
+
+
+def test_the_finds_note_offers_only_repos_that_list_the_prefix():
+    def miss(find: str) -> list[str]:
+        view = apply_picks(_view() | {"repos": list(ENTRIES)}, {"filter": "", "team": [], "find": find}, {})
+        return [r["name"] for r in view["find_miss"]["repos"]]
+
+    assert miss("LB-9") == ["ledger"]
+    assert miss("SL-9") == ["alpha", "beta"]
+    assert miss("TD-9") == list(ENTRIES)
+    assert miss("alpha#LB-9") == []
 
 
 def test_an_inbox_rows_refs_are_found_the_same_way():
@@ -129,6 +182,110 @@ def test_prose_is_read_by_its_own_repos_prefixes():
     # a wrong prefix of the same repo is its entry, linked as its file spells it
     assert _links("TD-4 and alpha#TD-4", "alpha") == [("TD-4", "alpha#SL-004"), ("alpha#TD-4", "alpha#SL-004")]
     assert _links("alpha#LB-4", "shiftlead") == []
+
+
+def _mail(about: str, repo: str) -> dict:
+    return {
+        "id": "m-000000000001", "kind": "ask", "from": "ao-x", "from_name": "x", "to": ["person"], "about": about,
+        "text": "a question?", "text_repo": repo, "at": "2026-12-26T08:00:00Z", "answers": [], "team": None,
+    }  # fmt: skip
+
+
+def test_a_menu_press_acts_on_the_entry_it_is_drawn_on():
+    """A row's ⋯ carries the repo and the ledger's own spelling beside the short id drawn, so its items and its
+    **Open** link are that entry's."""
+    macros = common.templates.env.get_template("queue_row.html").module
+    for repo, tid in ENTRIES.items():
+        row = {**_row(repo), "show": MIXED[repo], "page": "pickable"}
+        html = str(macros.menu(row))
+        assert f'data-repo="{repo}" data-ref="{tid}"' in html and "data-menu=" in html
+
+
+PAGE = """
+const fs = require("fs");
+const noop = () => {};
+const el = () => ({ dataset: {}, style: {}, addEventListener: noop, appendChild: noop,
+  classList: { toggle: noop, add: noop, remove: noop, contains: () => false },
+  querySelector: () => null, querySelectorAll: () => [] });
+const c = JSON.parse(process.argv[3]);
+const body = el(); body.dataset.prefixes = JSON.stringify(c.prefixes);
+global.document = { documentElement: el(), body, querySelector: () => null, querySelectorAll: () => [],
+  addEventListener: noop, createElement: el, getElementById: () => null };
+global.window = {};
+global.localStorage = { getItem: () => null, setItem: noop };
+global.matchMedia = () => ({ matches: false });
+global.setInterval = noop; global.setTimeout = noop; global.clearTimeout = noop;
+global.location = { pathname: "/", protocol: "http:", host: "x", hash: "" };
+global.fetch = () => Promise.reject(new Error("the probe makes no calls"));
+const src = fs.readFileSync(process.argv[2], "utf8");
+eval(src);
+const AO = window.AO;
+const fn = (from) => {  // a page's own `showHash`, run as written
+  const s = src.indexOf("    function showHash() {", src.indexOf(from));
+  return src.slice(s, src.indexOf("\\n    }\\n", s) + 6);
+};
+
+// the Queue's: what each address opens, or says
+const queue = c.queue.map((raw) => {
+  const got = { opened: null, said: null };
+  location.hash = "#" + encodeURIComponent(raw);
+  const hashMiss = (n) => { if (n) got.said = n.textContent; };
+  const pageIds = () => c.qids, lists = {}, hidden = () => false, stubbed = () => false;
+  const onCardQualified = (id) => (c.qids.includes(id) ? { id } : null);
+  const reveal = (e) => { if (e.id !== "qhashmiss") got.opened = e.id; };
+  const lineFor = () => null, findHash = (id) => { got.opened = "find:" + id; };
+  eval(fn("function onCardQualified(id)") + "showHash();");
+  return got;
+});
+
+// a Repo page's: the row each address scrolls to
+const repoPage = c.repo.map(([repo, ids, raw]) => {
+  let landed = null;
+  location.hash = "#" + raw;
+  const rows = ids.map((id) => ({ id, dataset: { list: "queued" }, classList: { contains: () => false },
+    closest: () => null, scrollIntoView: () => { landed = id; } }));
+  document.getElementById = (id) => rows.find((r) => r.id === id) || null;
+  const box = { querySelectorAll: () => rows, contains: () => true }, lists = {}, sought = new Set();
+  const unfold = noop, toggleFold = noop, $ = () => null;
+  eval(fn("AO.repo = function ()") + "showHash();");
+  return landed;
+});
+
+// the menu's **Open**, filled from what the mark says
+const open = c.menus.map(([repo, ref]) => {
+  const link = { setAttribute(k, v) { this[k] = v; } };
+  document.getElementById = () => ({ content: { querySelector: () => ({ cloneNode: () => link }) } });
+  const mark = { dataset: { menu: "open", repo, ref }, getAttribute: () => null };
+  const m = { children: [], replaceChildren: noop };
+  AO.fillMenu({ querySelector: (s) => (s === "summary" ? mark : m) });
+  return link.href;
+});
+console.log(JSON.stringify({ queue, repo: repoPage, open }));
+"""
+
+
+def test_each_page_lands_an_address_and_a_menu_press_on_the_right_entry(tmp_path):
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed: the rule is JavaScript, and nothing else runs it")
+    probe = tmp_path / "page.js"
+    probe.write_text(PAGE)
+    case = {
+        "prefixes": entryid.prefix_map(),
+        "qids": [f"{r}#{t}" for r, t in ENTRIES.items()],
+        "queue": ["LB-4", "alpha#TD-4", "SL-4"],
+        "repo": [["alpha", ["SL-004"], "TD-4"], ["ledger", ["LB-004"], "LB-004"], ["ledger", ["LB-004"], "SL-4"]],
+        "menus": list(ENTRIES.items()),
+    }
+    out = subprocess.run([node, str(probe), str(JS), json.dumps(case)], capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr
+    got = json.loads(out.stdout.strip().splitlines()[-1])
+    assert [q["opened"] for q in got["queue"]] == ["ledger#LB-004", "alpha#SL-004", None]
+    assert got["queue"][2]["said"] == (
+        "SL-4 is not opened: alpha and beta both use SL. Name the repo too, as in /queue#alpha%23SL-4."
+    )
+    assert got["repo"] == ["SL-004", "LB-004", None]
+    assert got["open"] == [f"/repo/{r}#{t}" for r, t in ENTRIES.items()]
 
 
 PROBE = """
