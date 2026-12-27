@@ -2485,15 +2485,15 @@ class Readings:
         return got
 
     async def found(self) -> tuple[cardfind.Index | None, bool]:
-        """The find's index as the last build made it (§4.5 screen 12 *The read*, TD-3942), and whether the rows are
-        still to be read: `(None, True)` before a first build that has not come within its wait; `(None, False)` where
-        the ask derives — no keeper, builds failing with none kept, or a reading with no `queue`. While a press holds a
-        row out it waits for a build begun after that press, so the row is not found again."""
+        """The find's index of the kept rows (§4.5 screen 12 *The read*, TD-3942), made by this ask where they have none
+        (TD-4157), and whether the rows are still to be read: `(None, True)` before a first build that has not come
+        within its wait; `(None, False)` where the ask derives — no keeper, builds failing with none kept, a reading
+        with no `queue`, or an index that could not be made. While a press holds a row out it waits for a build begun
+        after that press, so the row is not found again."""
         if self.rows is None or not rows_mod.KEEP:
             return None, False
         press = self.rows.presses if self.rows.held() else _ROWS_PRESS.get()
-        with timing.step("rows"):
-            got, kept = await self.rows.found(at=_ROWS_AT.get(), press=press)
+        got, kept = await self.rows.found(at=_ROWS_AT.get(), press=press)
         return got, not kept and not self.rows.failing
 
     async def mine(self) -> dict[str, Any] | None:
@@ -2548,8 +2548,9 @@ class Readings:
         what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
         loop. It answers the counts it was made from and whether its `queue` reading is under its repo readings
         (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and each repo reading's `n`
-        (`repos_n`), from which the keeper says how many moved (TD-3411). Run by the keeper in a context of its own,
-        never a request's.
+        (`repos_n`), from which the keeper says how many moved (TD-3411). It hands the keeper its `queue` reading, from
+        which the find's index is made after the rows are kept, never in the build (TD-4157). Run by the keeper in a
+        context of its own, never a request's.
 
         The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
         host's entry, a checkout's board path, the profiles and logins — is read once per build, and a scan its rows
@@ -2592,15 +2593,7 @@ class Readings:
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
         repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
-        found = None
-        if isinstance(queue, dict):
-            mine = people[PERSON]
-            try:
-                with timing.part("find"):
-                    found = await timing.off(find_index, queue, mine["sections"], mine["later"], fleet)
-            except Exception:  # an ask then derives, and says what it meets: never a build lost to the find
-                log.warning("rows: the find's index could not be made", exc_info=True)
-        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots(), "find": found}
+        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots(), "queue": queue}
         made["records"] = mail_records(fleet)
         return {**everyone, "people": people, **made}
 
@@ -3703,6 +3696,7 @@ def create_app() -> FastAPI:
         omit=REPOS_OMIT_ASK,
         parts=rows_parts,  # `rev` and the Inbox's own `inbox_rev` (TD-3262)
         present=rows_present,  # …and whether a hold that ends leaves its row standing
+        index=rows_index,  # the find's index, made after the rows are kept and only while the find is in use (TD-4157)
         # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
         # push out — its `told_ms` judged by the smoke against a second (TD-3581)
         keep=lambda rec: timing.keep_build(paths.home(), rec),
@@ -6822,14 +6816,21 @@ def attach_cards(
     )
 
 
-def find_index(
-    queue: Mapping[str, Any], sections: Mapping[str, Any], later: Any, fleet: list[dict[str, Any]]
-) -> cardfind.Index:
+def rows_index(queue: Mapping[str, Any], got: Mapping[str, Any]) -> cardfind.Index:
+    """The find's index of one kept reading (§4.4 *The find's index is made after the rows are kept*, TD-4157): its
+    `queue` reading and the person's sections and *Later*, none of them written. A reading of its own
+    (`reading.one_reading`): what it reads for every card is read once."""
+    mine = got["people"][PERSON]
+    with reading_mod.one_reading():
+        return find_index(queue, mine["sections"], mine["later"])
+
+
+def find_index(queue: Mapping[str, Any], sections: Mapping[str, Any], later: Any) -> cardfind.Index:
     """What the Queue's find matches against (§4.5 screen 12 *The read*, TD-3942): the Queue's view over the `queue`
     reading and the cards' mail read raw, and each card's and completed line's words by place. No Start session is
     read, and no fleet names a session: the reading alone does."""
     cards = [*(queue.get("cards") or ()), *(queue.get("completed") or ())]
-    mail = attach_cards(sections, later, fleet, cards, lambda e, sec: "", raw=True, starts=False)
+    mail = attach_cards(sections, later, [], cards, lambda e, sec: "", raw=True, starts=False)
     return cardfind.index(queue_view(queue, datetime.now(UTC), mail))
 
 
@@ -7146,9 +7147,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def queue_find(q: str = "") -> JSONResponse:
         """§4.5 screen 12 *The find reads the card's page too* (TD-3760): the cards and completed lines whose page
         holds every word of `q`, each with where it says it matched, naming only what ids and titles do not pass. It
-        only matches, on a worker thread, against what the rows' build made (*The read*, TD-3942); where the process
-        keeps no rows it derives the same from the `queue` reading. 503 with the host agent down or the rows not yet
-        read, 502 from a home that serves no Queue."""
+        only matches, on a worker thread, against the index of the rows' build's readings, made by the first ask of them
+        (*The read*, TD-3942, TD-4157); where the process keeps no rows it derives the same from the `queue` reading.
+        503 with the host agent down or the rows not yet read, 502 from a home that serves no Queue."""
         steps, t0 = timing.begin(), time.perf_counter()
         words = " ".join(q.split())
         if (down := h.rows_down()) is not None:
@@ -7156,6 +7157,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         kept, loading = await h.found()
         if loading:
             return JSONResponse({"error": ROWS_LOADING_NOTE}, status_code=503)
+        if kept is None and not words:  # the box's focus, with no index to make: nothing is derived for it (TD-4157)
+            return JSONResponse({"q": words, "cards": {}, "lines": {}})
         if kept is None:
             try:
                 got = await call("queue")
@@ -7171,7 +7174,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 else:
                     sections, later = await mail_reading(h, fleet, card_index(got))
             with timing.step("views"):
-                kept = find_index(got, sections, later, fleet)
+                kept = find_index(got, sections, later)
         with timing.step("find"):
             answer = await asyncio.to_thread(cardfind.match, kept, words)
         response = JSONResponse(answer)

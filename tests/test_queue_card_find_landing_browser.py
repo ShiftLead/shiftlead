@@ -30,15 +30,20 @@ LINE = ".qgroup .qcard:not(.qoff) .qmatch:not([hidden])"
 ids = "[...document.querySelectorAll('.qgroup .qcard:not(.qoff)[data-card]')].map((c) => c.dataset.card)"
 
 
+# the find box's focus sends an ask with no words (TD-4157): neither counted nor held here
+def empty(u):
+    return u.endswith("?q=")
+
+
 def fresh(b, hold=None, fail=False):
     ctx = b.new_context(viewport={"width": 1200, "height": 900})
     ctx.route_web_socket("**/events*", lambda ws: None)
     pg = ctx.new_page()
     pg.asks, pg.held, pg.errors = [], [], []
-    pg.on("request", lambda r: pg.asks.append(r.url) if "/api/queue/find" in r.url else None)
+    pg.on("request", lambda r: pg.asks.append(r.url) if "/api/queue/find" in r.url and not empty(r.url) else None)
     pg.on("pageerror", lambda e: pg.errors.append(str(e)))
     if hold:
-        pg.route(FIND, lambda r: pg.held.append(r))
+        pg.route(FIND, lambda r: r.continue_() if empty(r.request.url) else pg.held.append(r))
     if fail:
         pg.route(FIND, lambda r: r.fulfill(status=502, body="no"))
     return pg
@@ -189,7 +194,7 @@ with sync_playwright() as p:
         top = card.bounding_box()["y"]
         card.locator("a[data-cardhref]").first.click()
         pg.wait_for_url("**/card/**")
-        pg.route(FIND, lambda r: pg.held.append(r))
+        pg.route(FIND, lambda r: r.continue_() if empty(r.request.url) else pg.held.append(r))
         pg.go_back(wait_until="load")
         waited(pg)
         pg.wait_for_timeout(3000)
@@ -214,7 +219,7 @@ with sync_playwright() as p:
             if mode == "failed":
                 pg.route(FIND, lambda r: r.fulfill(status=502, body="no"))
             else:
-                pg.route(FIND, lambda r: pg.held.append(r))
+                pg.route(FIND, lambda r: r.continue_() if empty(r.request.url) else pg.held.append(r))
             pg.go_back(wait_until="load")
             if mode != "failed":
                 waited(pg)
