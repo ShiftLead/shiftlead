@@ -2,18 +2,19 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3780",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T05:34:01Z",
+ "entered_at": "2026-12-27T05:39:26Z",
  "counts": {
   "design:work-pushed": 10,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -1081,6 +1087,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:34:01Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 33e5a2b26, against the source and the transcripts on the home's machine (marks and counts only). The three Worth keeping answers are there, name every store, and the third can be looked up with ao prefs past. Four minor findings stand, two new, all for the builds. 1. minor, new: \u00a74.3 gives a Claude Code prompt no own only where promptSource is system or sdk, so a suggestion the person accepted (promptSource suggestion_accepted, origin human) has own and is read as what they typed. Of 600 transcripts written in the last three days, 33 such prompts, all in two of the person's own sessions. The words are the tool's, sent by one key, so the same stock suggestion accepted in two conversations becomes a finding with a quote the person never wrote. \u00a74.3 and TD-4174 should name it: kept and marked as accepted, so interview_past.md can weigh it, or left out; with a fixture. 2. minor, new: the synopsis's What it assumes leaves out that the person writes English. The correction list and the go-ahead list are English (\u00a74.9b Likely decisions first), so another language's corrections are in rest, written last, and the 240,000-character cut takes them first: 'the kind orders and never drops' holds only for a history under the cut. 3. minor, first read's, confirmed: Add entry's values line (ui/app.py entry_values) opens with neither a lead line nor a ShiftLead opening, so 'those are all the fixed texts' in \u00a74.9b ShiftLead's own texts is not so; TD-4175 strips the line and keeps the words after it. 4. minor, first read's, confirmed: the login pick and 'The model on <login>' are said for a switched home only; a first-shape home has profiles and no logins, and neither \u00a74.5a Interview dialog nor TD-4176 says what is drawn there. Checked and found as written: BRIEF_LINES, the three wrap-up wordings and the gate's pause and resume opening 'shiftlead: ', the twenty of prompts and sends, the record's day past its close, seven backups, the 32-character secret rule, queued_command lines (human 9, peer 39, task notices 278, none else), \u00a74.9j's --none, the synopsis's shape. Not checked by me: that Claude Code's cleanupPeriodDays also governs its file-history folder.",
+   "by": "ao-shiftlead-second-read-td-3780",
+   "to": "fact-check",
+   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:34:41Z",
+    "ended": "2026-12-27T05:39:26Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2050435,
+      "cache_write": 127470,
+      "input": 38,
+      "output": 13943,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.0076
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T05:39:26Z"
   }
  ],
  "intent": null,
