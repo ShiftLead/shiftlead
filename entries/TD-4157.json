@@ -2,17 +2,18 @@
  "id": "TD-4157",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4157",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4157",
  "pr": 7142,
- "entered_at": "2026-12-27T05:37:06Z",
+ "entered_at": "2026-12-27T05:50:45Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "985f5e8978f699da68e13f9766e2b26c525713db",
+   "head": "6e8696995f751b5fc6e91109518ee54635b6e011",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:37:06Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 6e8696995. Two minor findings. (1) minor: docs/design/4.5-ui.md screen 12 'The read' still leads with 'The ask only matches', while the next sentence says the first ask of a kept reading makes the index; the lead is true of a warm ask only. (2) minor: docs/ledger/TD-4017.md's first finding (no test has building the find's index raise) is stale: this PR removes that branch from the build and tests its replacement in tests/test_queue_find_after_rows.py.",
+   "by": "ao-shiftlead-review-td-4157",
+   "to": "protected-read",
+   "head": "6e8696995f751b5fc6e91109518ee54635b6e011",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4157",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:37:54Z",
+    "ended": "2026-12-27T05:50:45Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 635475,
+      "cache_write": 131839,
+      "input": 14,
+      "output": 8733,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3565
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 7308,
+      "cache_read": 688662,
+      "cache_write": 110233,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1658
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T05:50:45Z"
   }
  ],
  "intent": null,
