@@ -488,7 +488,7 @@ def spend_view(
         out["entries"].append(
             {
                 "ref": ref,
-                "href": f"/queue#{ref}" if entryid.has_prefix(ref) else "",
+                "href": f"/queue#{ref}" if entryid.is_id(ref) else "",
                 "title": (titles or {}).get(ref, ""),
                 "roles": [
                     f"{r} {money(v, unit)}" for r, v in sorted((e.get("by_role") or {}).items(), key=lambda kv: -kv[1])

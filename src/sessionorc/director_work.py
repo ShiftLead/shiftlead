@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from sessionorc import entryid, ledgerboard, reports, workorders
+from sessionorc import ledger as ledger_mod
 from sessionorc.instants import instant
 from sessionorc.models import PERSON as PERSON_ID
 
@@ -209,6 +210,26 @@ def _entry_ids(reading: Mapping[str, Any]) -> set[str] | None:
     return {str(e.get("id")) for e in led["entries"] if isinstance(e, dict) and e.get("id")}
 
 
+def question_open(ref: Ref, readings: Mapping[str, Any], since: datetime | None = None) -> bool | None:
+    """Whether the entry `ref` names (`<repo>#TD-n`) holds a question that is the person's to answer: a moved repo's
+    `decision` in one of `ledger.NEEDING`'s states (§4.4b *A delegate's answer*, TD-3622). None where no reading
+    answers, and where one older than `since` shows none (a question asked after it is not yet in it)."""
+    r = by_name(readings).get(str(ref.repo))
+    led = (r or {}).get("ledger")
+    if not isinstance(led, dict) or "error" in led or not isinstance(led.get("entries"), list):
+        return None
+    for n in led.get("needs") or ():
+        if (
+            isinstance(n, Mapping)
+            and str(n.get("id")) == ref.key
+            and n.get("kind") == "decision"
+            and ledger_mod.persons_own(n)
+            and n.get("state") in ledger_mod.NEEDING
+        ):
+            return True
+    return False if _after(led, since) else None
+
+
 def _open_prs(reading: Mapping[str, Any]) -> dict[int, dict[str, Any]] | None:
     prs = reading.get("prs")
     if not isinstance(prs, dict) or "error" in prs or not isinstance(prs.get("open"), list):
@@ -297,6 +318,12 @@ def watch_digest(readings: Mapping[str, Any], inbox_ids: Iterable[str]) -> str:
             ),
             "boards": None if (keys := _board_open_keys(r)) is None else sorted(keys),
         }
+        if (led or {}).get("moved"):  # its questions are on its entries: a new one changes no status (§4.4b)
+            out[name]["needs"] = sorted(
+                [str(n.get("id")), str(n.get("kind")), str(n.get("state"))]
+                for n in (led or {}).get("needs") or ()
+                if isinstance(n, dict)
+            )
     out["inbox"] = sorted(set(map(str, inbox_ids)))
     return hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()[:16]
 

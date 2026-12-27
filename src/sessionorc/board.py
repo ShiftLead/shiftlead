@@ -29,6 +29,7 @@ refuses a v2 board file, and that refusal is the press's, in its words.
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
 import logging
 import os
@@ -170,13 +171,14 @@ def said_not_clear(said: Any) -> bool:
     return " ".join(str(said or "").split()) in (NOT_CLEAR, LEDGER_NOT_CLEAR)
 
 
-def reanswers(kind: Any, said: Any, context: Any) -> bool:
+def reanswers(kind: Any, said: Any, context: Any, refs: Iterable[str] = ()) -> bool:
     """Whether a line still takes its answers after Not clear (§4.4 *Decide*, §4.5 screen 6, TD-3455): a `decide`
     line whose `Decided:` words `said` are either of Not clear's fixed texts and whose `Context:` names one entry and
-    its `decision (<person>)` gate. The write's check (`reanswers_not_clear`) and the page's draw read it alike."""
+    its `decision (<person>)` gate. The write's check (`reanswers_not_clear`) and the page's draw read it alike, the
+    page's with the item's `refs` as its reading gave them."""
     if str(kind or "").lower() != "decide" or not said_not_clear(said):
         return False
-    ref, gate = ledgerboard._context_gate(str(context or ""))
+    ref, gate = workorders.context_gate(str(context or ""), refs)
     return ref is not None and gate is not None and gate.lower().startswith("decision (")
 
 
@@ -510,6 +512,18 @@ class BuildsChanged(Refused):
 class _Neighbour(Refused):
     """A squash the forge refused while origin moved under it and the item still holds: a neighbouring
     line's change, which refuses nothing (§4.4) — the press is made once more on origin's new head."""
+
+
+def _by_repo_ids(fn: Any) -> Any:
+    """`fn(root, …)` run with `root`'s repo's prefixes, so a `Context:` this module reads through ledgerboard names
+    its entry (§4.4 *Whose prefixes a bare id is read by*)."""
+
+    @functools.wraps(fn)
+    def run(root: str | Path, *args: Any, **kwargs: Any) -> Any:
+        with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):
+            return fn(root, *args, **kwargs)
+
+    return run
 
 
 def _twice(press: Any) -> dict[str, Any]:
@@ -896,6 +910,7 @@ def _gh_quiet(t: Path, *args: str) -> None:
         subprocess.run([gh, *args], cwd=str(t), capture_output=True, text=True, timeout=GIT_TIMEOUT, check=False)
 
 
+@_by_repo_ids
 def write_back(
     root: str | Path,
     line: int | None,
@@ -1115,6 +1130,7 @@ def delegated_person(board: ledgerboard.Board, item: ledgerboard.BoardItem, dele
     return people[0] if people else "person"
 
 
+@_by_repo_ids
 def delegated_decide(root: str | Path, key: str, answer: str, delegate: str, *, today: str = "") -> dict[str, Any]:
     """The director's delegated answer (design §4.9b *Acting by delegation*, *`decide`*, §4.4 *A delegated answer*,
     TD-3131): the open item whose reference is `key` found on origin's head as the write-back finds it, refused, in
@@ -1192,6 +1208,7 @@ def _same(path: Path, text: str) -> bool:
         return False
 
 
+@_by_repo_ids
 def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     """**`board_find`** (§4.5 screen 12 *Three verbs: Have a session do it*, TD-1660): the open item whose
     reference is `key` (`board:<8 hex>`, §4.4 *A board line's id*: its id ends with them, ledgerboard v3.0,
@@ -1203,6 +1220,10 @@ def find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     without its label ("" where none), `session` the item's session (None where it names none), `due` its `Due:`,
     `context_refs` every ref of its `Context:` as written, `refs` its entry refs (`TD-n`, `<repo>#TD-n`), the
     item's reference as `key` and its id as `id`."""
+    return _find_line(root, line, key)
+
+
+def _find_line(root: str | Path, line: int | None, key: str) -> dict[str, Any]:
     root = Path(root)
     if not workorders.is_work_order(str(key or "")):
         raise Refused(f"{key!r} is not a board line's id: board: and eight hex digits (design §4.4)")
@@ -1511,7 +1532,7 @@ def _lists_other(it: ledgerboard.BoardItem, tid: str | Iterable[str], gate: str,
         try:
             if ledgerboard._num(x) in want:
                 continue
-            path, archived = led.entry_file(lb_ledger.tid_of(x))
+            path, archived = led.entry_file(_typed_tid(x))
         except (ledgerboard.Refused, ValueError):
             continue
         if not archived and ledgerboard._carried(led.read(path), gate) is not None:
@@ -1519,6 +1540,7 @@ def _lists_other(it: ledgerboard.BoardItem, tid: str | Iterable[str], gate: str,
     return False
 
 
+@_by_repo_ids
 def lift_on_press(
     root: str | Path,
     id: str,
@@ -1546,8 +1568,8 @@ def lift_on_press(
     case (d)'s *TD-n's hold is asked on board:<key>: answer it there*, case (b)'s holder, or ledgerboard's own."""
     root = Path(root)
     try:
-        tid = lb_ledger.tid_of(str(id or "").upper())
-        bids = [lb_ledger.tid_of(str(b or "").upper()) for b in builds or ()]
+        tid = _typed_tid(id)
+        bids = [_typed_tid(b) for b in builds or ()]
     except ledgerboard.Refused as e:
         raise Refused(str(e)) from None
     bids = [b for b in dict.fromkeys(bids) if b != tid]
@@ -1556,6 +1578,13 @@ def lift_on_press(
     with tree_lock(root):
         clock = _Clock()
         return _twice(lambda: _lift_on_press(root, tid, answer, dict(held or {}), entry_holder, clock, bids))
+
+
+def _typed_tid(tid: Any) -> str:
+    """A typed id at the ledger's width, whatever its prefix: which prefixes the ledger lists is said by the read of
+    the entry's file (§4.4 *An entry's id carries its repo's short name*)."""
+    got = str(tid or "").upper()
+    return lb_ledger.tid_of(got, (got.partition("-")[0], ledgerboard.TD_PREFIX))
 
 
 def _lift_on_press(
@@ -1867,7 +1896,8 @@ def ask_on_entry(
     `parts` (§4.9c *What the item holds*, TD-3412): `about`, `rounds`, `open`, `links`, `full`, `recommend` (an index
     into `answers`, or None) and `because`. With them the entry's Context is `question_detail`'s, the recommended answer
     carries the `(default)` mark on the entry and the item, and the item's detail is written over what `sweep` composes;
-    `context` is then not read."""
+    `context` is then not read. A moved repo's question is written on its entry alone, with no item
+    (`board_moved.ask`, §4.4b), and the reply carries no `id` or `key`."""
     root = Path(root)
     if parts is not None:
         answers = marked_answers(answers, parts.get("recommend"))
@@ -1934,6 +1964,12 @@ def _ask_in_tree(
         _reset(t, want)
         return {"gone": True}
     text = led.read(path) or ""
+    if ledger_mod.is_moved(led.texts()[0]):  # a moved repo's question is on its entry, and no item (§4.4b)
+        from sessionorc import board_moved  # here: it is built on this module
+
+        _reset(t, want)
+        assert parts is not None, "a moved repo's question is written from its parts"
+        return board_moved.ask_locked(root, tid, person, ask, answers, lifts, nonce, parts, clock)
     gate = f"decision ({person})"
     rel = workorders.board_rel(root)
     b = _board(t, rel)
@@ -2093,7 +2129,14 @@ def _archive_entry(root: Path, tid: str, why: str, clock: _Clock) -> dict[str, A
             _reset(t, want)
             return {"gone": True}
         plan = _plan(lb_ledger.plan_archive, led, tid, why, as_is=True)
-        gated, checks = _gate_live_checks(root, t, led, tid, plan.changes)
+        if ledger_mod.is_moved(led.texts()[0]):
+            from sessionorc import board_moved  # here: it is built on this module
+
+            # the writer itself gates the checks that waited (§4.4b *An archive gates the live checks that waited*)
+            board_moved._keeps_checks(t, plan)
+            gated, checks = {}, plan.info.get("gated", [])
+        else:
+            gated, checks = _gate_live_checks(root, t, led, tid, plan.changes)
         changes = {**plan.changes, **gated}
         lb_ledger.write(changes)
         rel = os.path.relpath(path, t)
@@ -2198,13 +2241,15 @@ def _design_again(root: Path, tid: str, left: str, reason: str, prs: list[int], 
         raise Refused(f"the entry could not be made a design, and the ledger is as it was: {e}") from None
 
 
+@_by_repo_ids
 def clear_question(root: str | Path, tid: str, person: str, nonce: str, why: str = MOVED_WHY) -> dict[str, Any]:
     """**A stage record's question cleared** (design §4.9c, reconcile, TD-2051, TD-2120): on origin's head, the
     `decision (<person>)` that the stage record's question `nonce` set on `tid` is removed with its Ask, Answers, Lifts
-    and Context, and the board item covering it alone is closed, landed as one pull request of the host agent's own;
-    `why` says why, on the entry's Log, the item's close and the commit (an entry moved to another team, a live check's
-    pull request merged). Returns the landing's `{commit, message, pr}` with `closed`, or `{"nothing": True}` where
-    there is nothing of that question to clear (already cleared, answered, or the entry gone)."""
+    and Context, and the board item covering it alone is closed, landed as one pull request of the host agent's own (a
+    moved repo's sections stay, and it has no item: §4.4b). `why` says why, on the entry's Log, the item's close and
+    the commit (an entry moved to another team, a live check's pull request merged). Returns the landing's `{commit,
+    message, pr}` with `closed`, or `{"nothing": True}` where there is nothing of that question to clear (already
+    cleared, answered, or the entry gone)."""
     root = Path(root)
     with tree_lock(root):
         clock = _Clock()
@@ -2238,7 +2283,9 @@ def _clear_question(root: Path, tid: str, person: str, nonce: str, clock: _Clock
         day = datetime.now(UTC).date().isoformat()
         out = ledgerboard.lift_gate(text, gate, TOOL, override=why, today=day)
         declared = tuple(ledgerboard.declared(led.texts()[0])[0])
-        for name in ("Ask", "Answers", "Lifts", "Context"):  # the writer refuses a section the entry lacks
+        # a moved repo's sections stay as the record of what was asked (§4.4b); else they go with the gate
+        gone = () if ledger_mod.is_moved(led.texts()[0]) else ("Ask", "Answers", "Lifts", "Context")
+        for name in gone:  # the writer refuses a section the entry lacks
             if name.lower() in ledgerboard._sections_of(out):
                 out = ledgerboard.edit_entry(
                     out, "edit", section=name, remove=True, today=day, declared_fields=declared

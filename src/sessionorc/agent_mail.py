@@ -26,6 +26,8 @@ from sessionorc import (
     hosts,
     ledgerboard,
     mail,
+    paths,
+    person_words,
     seat_send,
     unanswered,
     workorders,
@@ -61,6 +63,7 @@ from sessionorc.models import (
     has_work,
     is_ended,
     now_iso,
+    reference_of,
 )
 
 log = logging.getLogger(__name__)
@@ -694,7 +697,11 @@ class MailMixin:
             )
         mine = [e for e in self.person_inbox if e.from_ == self._address(me) and not e.closed_reason]
         mine = [e for e in mine if e.kind in ASK_KINDS and e.open or e.kind == "note"]
-        same = [e for e in mine if e.kind == kind and e.shows == shows and (e.abouts or [e.about])[:1] == refs[:1]]
+
+        def first(abouts: list[Any]) -> list[str]:  # one entry however it was spelled when sent (§4.4)
+            return [queue_mod.held_spelling(str(a)) for a in abouts[:1]]
+
+        same = [e for e in mine if e.kind == kind and e.shows == shows and first(e.abouts or [e.about]) == first(refs)]
         if same:
             raise RpcError(f"already open: {same[0].id} (design §4.9b *One open copy*)", open=same[0].id)
         if kind == "ask" and parsed[0] is not None and parsed[0].kind == "gap":
@@ -729,7 +736,8 @@ class MailMixin:
 
     def _recommend_joins(self, first: str, reply_to: str | None) -> str:
         """A `recommend`'s question (§4.9b *a recommendation*): `--reply-to` a seat's open `ask` or `steer` in the
-        person inbox, else its first `--about` an open `decide` line in the boards reading; refused otherwise."""
+        person inbox, else its first `--about` an open `decide` line in the boards reading, or a moved repo's entry
+        whose `decision` is the person's to answer (§4.4b *A delegate's answer*, TD-3622); refused otherwise."""
         if reply_to:
             q = next((e for e in self.person_inbox if e.id == reply_to), None)
             if q is None or q.from_ == PERSON or q.kind not in ("ask", "steer") or not q.open:
@@ -740,9 +748,12 @@ class MailMixin:
             for line in workorders.open_lines(self._repos):
                 if line["key"] == first and line.get("kind") == "decide":
                     return first
+        if p is not None and p.kind == "entry" and director_work.question_open(p, self._repos) is True:
+            return first
         raise RpcError(
-            f"no open question: a recommend joins a seat's open question to the person (--reply-to <id>) or an "
-            f"open decide line (its first --about board:<key>), not {first} (design §4.9b)"
+            f"no open question: a recommend joins a seat's open question to the person (--reply-to <id>), an open "
+            f"decide line (its first --about board:<key>), or an entry's open question of yours in a moved repo "
+            f"(--about <repo>#TD-n), not {first} (design §4.9b)"
         )
 
     async def _refs_live(self, refs: list[str], parsed: list[director_work.Ref]) -> None:
@@ -2386,6 +2397,9 @@ class MailMixin:
         # -- `about` from the sender's one live claim, declared, else derived (§4.10, TD-748): what a
         # Queue card reads to draw the message on its row; none, or several, and it stays empty. A
         # reply keeps its thread's, so one thread is never about two entries --
+        # an id typed as an id, `<repo>#` or not (§4.4 *An entry's id carries its repo's short name*)
+        if about and entryid.REF_RE.fullmatch(about.strip()):
+            about = self._typed_ref(about.strip(), self._claim_repo(me) if me else None)
         if not about and replied is not None:
             about = replied.about
         if not about and me is not None:
@@ -2585,6 +2599,8 @@ class MailMixin:
                 self._mark(settle.id, outcome=new, was=None)
             else:
                 self._mark(settle.id, outcome=new)
+            if settle.handed_entry and state == "done":
+                self._keep_pictures(settle, text)
         if onto is not None and onto.outcome:
             # a question on a handed entry's thread takes its `blocked` outcome up: the entry owes again,
             # the outcome kept as the entry's own `was` for its next outcome to take (TD-1694)
@@ -3035,12 +3051,16 @@ class MailMixin:
         case and runs of white space folded; with no `about`, the same text too. Either kind refuses
         either; another sender's question, a `note` and a `reply` are not read."""
         mine = {sender} | {k for k in records if sender in mail.chain(records, k, self._successor)}
-        about, subject = _fold(entry.about), _fold(entry.subject or mail.subject_of(entry.text))
+
+        def on(m: MailEntry) -> str:  # one entry however it was spelled when sent (§4.4)
+            return _fold(reference_of(m.about, m.repo) or m.about)
+
+        about, subject = on(entry), _fold(entry.subject or mail.subject_of(entry.text))
         text = _fold(entry.text)
         for e in self.person_inbox:
             if not e.open or e.orphaned or e.from_ not in mine:
                 continue
-            if _fold(e.about) != about or _fold(e.subject or mail.subject_of(e.text)) != subject:
+            if on(e) != about or _fold(e.subject or mail.subject_of(e.text)) != subject:
                 continue
             if not about and _fold(e.text) != text:
                 continue
@@ -3051,6 +3071,19 @@ class MailMixin:
                 f"a question*)",
                 open=e.id,
             )
+
+    def _repo_moved(self, s: Session | None) -> tuple[bool | None, bool | None]:
+        """(moved, keeps a board) of the repo of the session spoken to (§4.4b *What a session is told follows its
+        repo*): its `repo`, else its `dir`, as this host's disk holds it. (None, None) where the home cannot read
+        it: no session, one of another host, or a checkout that does not read."""
+        root = (s.repo or s.dir) if s is not None and (s.host or self.host) == self.host else None
+        if not root:
+            return None, None
+        moved = ledger_mod.checkout_moved(root)
+        return moved, None if moved is None else workorders.board_path(root)[0] != "absent"
+
+    def _wrapup_for(self, s: Session) -> str:
+        return person_words.wrapup(self._repo_moved(s)[0])
 
     def _check_person_depth(self, sender: str, *, question: bool) -> None:
         """The person inbox's depths (design §4.10 *The numbers*): it fills exactly when the person
@@ -3075,9 +3108,10 @@ class MailMixin:
         elif per is not None and sum(1 for e in counted if e.from_ == sender) >= per:
             full = f"{mail.PERSON_FULL_LEAD} {per} {what} from {sender}"
         if full:
+            moved, board = self._repo_moved(self.sessions.get(sender))
             raise RpcError(
-                f"{full}: the person is away — write the line on user_attention.md with a Due: date, "
-                f"the channel that reaches an absent person (design §4.10)"
+                f"{full}: the person is away — {person_words.full_inbox(moved, question=question, board=board)} "
+                "(design §4.10)"
             )
 
     def _mark(self, msg_id: str, *, person: bool = True, **fields: Any) -> None:
@@ -3109,6 +3143,35 @@ class MailMixin:
             self.person_store.save(self.person_inbox)
         if fields.get("outcome"):
             self._look_back(msg_id, fields["outcome"])
+
+    def _keep_pictures(self, handed: MailEntry, text: str) -> None:
+        """The entries a hand-off's outcome names, written into its draft folder's claim, so the sweep keeps the
+        pictures while one is open (design §4.9f *Pictures outlive their note*, TD-3638). A write that fails is
+        logged, never the caller's: the outcome stands."""
+        repo = str((handed.entry or {}).get("repo") or "")
+        ids: list[str] = []
+        others: list[str] = []
+        for m in entryid.REF_RE.finditer(text):
+            if not m["repo"] and entryid.prefix_of(m["id"]) not in entryid.prefixes_of(repo):
+                continue  # an ordinary word, or another repo's name: the outcome is prose (§4.4)
+            # the repo's name alone or as the forge writes it, `<owner>/<name>`
+            named = (m["repo"] or "").lstrip("([{`'\"*").rsplit("/", 1)[-1]
+            if not named or named.casefold() == repo.casefold():
+                ids.append(m["id"].upper())
+            else:
+                others.append(m[0])
+        if handed.draft and repo and others:
+            log.info("%s: %s name another repo than %s, so keep no pictures", handed.id, ", ".join(others), repo)
+        if not (handed.draft and repo and ids):
+            return
+        folder = paths.attachments_dir() / handed.draft
+        if not folder.is_dir():
+            log.warning("%s: its pictures' folder %s is gone, so no entry keeps it", handed.id, handed.draft)
+            return
+        try:
+            agent_common.claim_entries(folder, repo, ids, datetime.now(UTC))
+        except OSError as e:
+            log.warning("%s: could not keep the pictures for %s: %s", handed.id, ", ".join(ids), e)
 
     def _look_back(self, handed: str, outcome: dict[str, Any]) -> None:
         """**The seat's outcome ends the wait** (design §4.10 *A look*, §4.5a **Send to reviewer**,
@@ -3551,6 +3614,15 @@ class MailMixin:
                         boards[e.id] = name if root else ""
                     if isinstance(e.orphaned, dict) and e.open and await self._orphan_live_check(e):
                         live.add(e.id)
+                # the repo whose claims an orphaned question's answer reaches, as the press reads it (TD-4130): only
+                # where the stamp's path alone would name another
+                names = queue_mod.repo_roots(self._repos)
+                claims: dict[str, str] = {}
+                for e in held:
+                    if isinstance(e.orphaned, dict) and e.open:
+                        repo = boards.get(e.id) or mail.claim_repo(e.orphaned, names)
+                        if repo != mail.claim_repo(e.orphaned):
+                            claims[e.id] = repo
                 review = settings_mod.director(settings_mod.load())["review"]
                 box = {
                     "id": PERSON,
@@ -3581,9 +3653,10 @@ class MailMixin:
                                         **(e.orphaned or {}),
                                         **({"board": boards[e.id]} if e.id in boards else {}),
                                         **({"live_check": True} if e.id in live else {}),
+                                        **({"claim_repo": claims[e.id]} if e.id in claims else {}),
                                     }
                                 }
-                                if e.id in boards or e.id in live
+                                if e.id in boards or e.id in live or e.id in claims
                                 else {}
                             ),
                         }

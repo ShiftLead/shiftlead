@@ -35,12 +35,14 @@ from sessionorc import (
     director_work,
     diskbook,
     endedbook,
+    entryid,
     gitinfo,
     homesweep,
     hosts,
     installread,
     intake,
     keptwork,
+    ledgerboard,
     link,
     logins,
     mail,
@@ -146,6 +148,7 @@ from sessionorc.models import (
     RECENT_PROMPTS,
     SORTER_MARK,
     SYSTEM,
+    WRAPUP_PROMPT,
     Pending,
     ProgressEntry,
     Session,
@@ -1063,7 +1066,8 @@ class TickMixin:
         entries, numbers = stuck_mod.with_the_person(reading, names)
         return {
             "peers": {a: r for a, r in graph.items() if r.repo == root},
-            "names": stuck_mod.pr_entries(reading.get("prs")),
+            "name": name,
+            "names": stuck_mod.pr_entries(name, reading.get("prs")),
             "lifts": self._lifts_entries(name, reading),
             "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
             "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
@@ -1105,7 +1109,8 @@ class TickMixin:
         why = str(wait.get("why") or "")
         lifts = [] if wait.get("entry") else facts["lifts"].get(n, [])  # a lifts PR names no entry itself
         first = lifts[0].rpartition("#")[2] if lifts else ""
-        entry = stuck_mod.own_entry(wait.get("entry") or first) or facts["names"].get(n, "")
+        named = stuck_mod.own_entry(wait.get("entry") or first)  # a lifts line or a record may spell it `TD-n`
+        entry = entryid.as_held(named, facts["name"]) or facts["names"].get(n, "")
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (
@@ -1200,16 +1205,19 @@ class TickMixin:
                 for m, out in (("stuck", stuck_new), ("open", open_new)):
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and k not in closed})
                 continue
+            if not stuck_mod.ledger_read(reading):  # an answered entry's order is the ledger's: kept as stored
+                for m, out in (("stuck", stuck_new), ("open", open_new)):
+                    out.update({k: v for k, v in kept[m].items() if v.get("repo") == name and "#" in k})
             if roster is not None and name not in roster:
                 continue
             teams = self._host_rec.get("teams") or {}
             peers = {a: r for a, r in graph.items() if r.repo == root}
             asked = stuck_mod.asked_refs(self.person_inbox, str(reading.get("root") or root), roots, now)
-            for o in stuck_mod.orders(reading):
-                key = o["id"]
-                held = stuck_mod.holders(key, peers, now)
-                held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], key))), default=None)
-                muted = stuck_mod.asked_about(o, asked)
+            for o in stuck_mod.orders(reading, name):
+                key, ref = o["id"], o.get("ref") or o["id"]
+                held = stuck_mod.holders(ref, peers, now)
+                held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
+                muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
                 if muted:
@@ -1303,7 +1311,8 @@ class TickMixin:
         the record's holder, or the seat's one running job session, read as an actor; else the job's own reason —
         `{state: job, why}` with `repo` for *no team started* and `words` for *cannot run* — read as a team's is,
         naming no actor."""
-        w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX))
+        # a line's by its eight hex digits, an answered entry's by its `TD-n` (§4.4b)
+        w = (self._board_waits.get(repo) or {}).get(key.removeprefix(workorders.PREFIX).rpartition("#")[2])
         if not isinstance(w, Mapping) or w.get("why") in (None, "person"):
             return None
         why = str(w["why"])
@@ -1535,7 +1544,10 @@ class TickMixin:
                     continue
                 log.info("%s reached its run_until (%s); asking it to wrap up", s.id, s.run_until)
                 try:
-                    await self._submit(s.id, adapters.get(s.adapter), s.wrapup_prompt)
+                    text = s.wrapup_prompt
+                    if text == WRAPUP_PROMPT:
+                        text = await asyncio.to_thread(self._wrapup_for, s)  # in the words of its repo (§4.4b)
+                    await self._submit(s.id, adapters.get(s.adapter), text)
                 except Exception:  # noqa: BLE001 — a pane that will not take a prompt is killed below
                     log.warning("%s would not take the wrap-up prompt; it will be stopped anyway", s.id)
                 s.wrapup_sent_at = now_iso()
@@ -3070,6 +3082,7 @@ class TickMixin:
             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
         followed = self._lift_closed(root)
         lifts = await self._lift_sweep_args(root, again)
+        reserve = self._numbers_reserve(root)  # the ids of a moved repo's build entries (§4.4b, TD-3600)
         got, why = await asyncio.to_thread(
             lambda r=root, o=others, h=host: gatesweep_mod.sweep(
                 r,
@@ -3078,6 +3091,7 @@ class TickMixin:
                 today_local=date.today(),  # noqa: DTZ011 — a board's date is the person's
                 by=by,
                 host=h,
+                reserve=reserve,
                 **lifts,
             )
         )
@@ -4040,6 +4054,7 @@ class TickMixin:
         what the team's `on_work` says. Never on a node, and never after the cut-over (§4.9e)."""
         o = e.orphaned if isinstance(e.orphaned, dict) else {}
         team, name, ref = str(o.get("team") or ""), str(o.get("name") or ""), str(o.get("ref") or "")
+        ref = entryid.as_held(ref, str(o.get("repo") or ""))  # stamped before the filing merge, maybe
         if self.mode != "home" or self._first_shape_off or not (team and name and ref):
             return
         try:
@@ -5647,9 +5662,10 @@ class TickMixin:
                     q = next((x for x in self.person_inbox if x.id == e.joins), None)
                     gone = q is None or not q.open
                 else:
-                    gone = (p := director_work.parse(e.joins)) is not None and director_work.ref_open(
-                        p, self._repos, sent
-                    ) is False
+                    p = director_work.parse(e.joins)
+                    entry = p is not None and p.kind == "entry"
+                    read = director_work.question_open if entry else director_work.ref_open
+                    gone = p is not None and read(p, self._repos, sent) is False
                 if gone:
                     closing.append((e.id, "question_closed"))
         for mid, reason in closing:
@@ -6423,6 +6439,9 @@ class TickMixin:
                 # and the lifts PRs' entries are the sweep's and the lifts pass's (§4.4, TD-3632)
                 if (lf := (self._repos.get(r) or {}).get("lifts")) is not None:
                     v.setdefault("lifts", lf)
+                # and the numbers PR's entry is the numbers pass's (§4.4b, TD-3600)
+                if (nm := (self._repos.get(r) or {}).get("numbers")) is not None:
+                    v.setdefault("numbers", nm)
                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:
@@ -6445,6 +6464,14 @@ class TickMixin:
                 self._archived.pop(r, None)
                 self._ledger_branch.pop(r, None)
             self._repos.update(changed)
+            named = entryid.named_repos()
+            entryid.learn(changed)
+            if entryid.named_repos() != named:
+                await self._push_repo_ids()  # type: ignore[attr-defined]
+            for (
+                r
+            ) in changed:  # in the pass that first reads a number's entry (§4.4 *A number the ledger does not hold*)
+                self._respell_claims(r)
             if changed or gone:
                 self.repos_store.save(self._repos)
                 await self._queue_before_repos()
@@ -6488,11 +6515,13 @@ class TickMixin:
                     if isinstance(e, dict) and (e.get("taken") or {}).get("by") in ("stage", "pr")
                 }
             ids = {str(e.get("id")) for e in led["entries"] if isinstance(e, dict)}
-            for o, ref, _at in self._live_claims():
-                if ref in ids:
-                    taken.setdefault(ref, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
+            for o, ref, _at in self._live_claims(repo=str(reading.get("name") or name)):
+                listed = entryid.prefixes_of(name)
+                tid = next((i for i in ids if entryid.same(i, ref, listed)), ref)  # by number: claimed before the merge
+                if tid in ids:
+                    taken.setdefault(tid, {"by": "claim", "session": o.id, "why": f"claimed by {o.name or o.id}"})
             taken.update(answer)
-        reading["ledger"] = ledger_mod.mark_taken(led, taken)
+        reading["ledger"] = ledger_mod.mark_taken(led, taken, self._claims_refused.get(name))
 
     def _switched_repos(self) -> set[str]:
         """The repos some switched team names (§4.4 *What the stage passes tell it*): the stage pass's last reading of
@@ -6686,7 +6715,7 @@ class TickMixin:
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
                     }
-                    person = [o for o in got if o.get("lift") or o.get("lifts") or o.get("sweep")]
+                    person = [o for o in got if o.get("lifts") or o.get("sweep")]
                     told = {n: v for n, v in told_was.items() if n not in gates}
                     told |= {n: v for n, v in got_told.items() if n in gates}
                     notes = [(sid, p) for sid, p in got_notes if str(p["number"]) in gates]
@@ -7193,11 +7222,12 @@ class TickMixin:
             try:
                 reader = ledger_mod.LiveReader(root, (live or {}).get(Path(root).name))
                 led = ledgers is None or root in ledgers or "ledger" not in old
-                out[root], arch, fetched = TickMixin._read_repo(
-                    root, old, root in full, now, by_remote, resolve, reader, ledger=led, boards=boards,
-                    held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
-                    branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
-                )  # fmt: skip
+                with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):  # a board's prose (§4.4)
+                    out[root], arch, fetched = TickMixin._read_repo(
+                        root, old, root in full, now, by_remote, resolve, reader, ledger=led, boards=boards,
+                        held=(keys or {}).get(root), roster=registry if registry is not None else roots, emit=emit,
+                        branch=((side or {}).get("branches") or {}).get(root), stamp=(side or {}).get("stamp"),
+                    )  # fmt: skip
                 if side is not None:
                     if arch is not None:
                         side.setdefault("archived", {})[root] = arch
@@ -8766,7 +8796,15 @@ class TickMixin:
                 # the ledger path the client read from the repo's config at create (design §5
                 # `ledger:`), else the default — the record's own, never a re-read of `.shiftlead.yml`
                 asyncio.to_thread(
-                    reports.derive, s.dir, branch, pend, s.ledger or reports.LEDGER_DEFAULT, left, reviews
+                    reports.derive,
+                    s.dir,
+                    branch,
+                    pend,
+                    s.ledger or reports.LEDGER_DEFAULT,
+                    left,
+                    reviews,
+                    # the repo, only where its ids carry a short name (§4.4); a main checkout's record has no `repo`
+                    *([s.repo or s.dir] if len(entryid.prefixes_of(s.repo or s.dir)) > 1 else []),
                 )
                 for s, branch, pend, left, reviews in due
             ),
@@ -10760,6 +10798,39 @@ def sweep_roots(repos: Mapping[Any, Any] | None) -> list[str]:
     return sorted({str(r.get("root") or k) for k, r in (repos or {}).items() if isinstance(r, Mapping)})
 
 
+def _entries_archived(repo: str, ids: list[str]) -> bool:
+    """Whether every one of `ids` is in the archive of `repo`'s ledger, as the home's checkout holds it. A repo the
+    home does not read, a ledger that cannot be read and an id that is not archived are all *no*: the person's
+    pictures are the safe direction."""
+    root = next((r for r in hosts.local_host().repos() if Path(r).name == repo), None)
+    if root is None:
+        return False
+    _led, text, archive, faults = ledger_mod.read_pair(ledger_mod.ledger_path(root), ledger_mod.fs_io(root))
+    if text is None or faults:
+        return False
+    archived = {entryid.number(e["id"]) for e in ledgerboard.entries(archive or "")}
+    return all(entryid.number(i) in archived for i in ids)
+
+
+def _prune_filed(folder: Path, claim: dict[str, Any], now: datetime, keep: int, rm: _Removal) -> None:
+    """A draft folder whose claim names entries (§4.9f *Pictures outlive their note*, TD-3638): kept while one is
+    open, then `keep` days from the sweep that first found them all archived, written as `closed_at`; under `0` kept.
+    A reopened entry takes `closed_at` off again."""
+    if keep <= 0:
+        return
+    closed = _entries_archived(str(claim.get("repo") or ""), [str(i) for i in claim["entries"]])
+    at = instant(claim.get("closed_at"))
+    if not closed or at is None:
+        if rm.dry or closed == (at is not None):
+            return
+        claim = {k: v for k, v in claim.items() if k != "closed_at"} | (
+            {"closed_at": now.isoformat()} if closed else {}
+        )
+        agent_common.write_draft_claim(folder, claim)
+    elif at < now - timedelta(days=keep) and not rm.rmtree(folder):
+        log.info("pruned draft %s (its entries have been archived %d days)", folder.name, keep)
+
+
 def _prune_drafts(
     now: datetime,
     keep: int,
@@ -10769,14 +10840,15 @@ def _prune_drafts(
 ) -> None:
     """The Add entry form's draft folders (design §4.6 *Run-log retention*, §4.4 *The Add entry form's
     draft*, TD-630), by their `claimed.json`: one with none is removed once nothing in it was written
-    for `ATTACH_PART_IDLE_S`, whatever `keep`; one claimed by a hand (`by: hand:<ask id>`) is removed
+    for `DRAFT_IDLE_S`, whatever `keep`; one claimed by a hand (`by: hand:<ask id>`) is removed
     `keep` days after its `at`, and kept under `0`; one claimed by a session lives as that session's
     own folder does — kept while its id is in `live_ids` (`None`: nothing is known, so kept), its
-    files then going by age and the folder, claim and all, once nothing else is left. A claim that
+    files then going by age and the folder, claim and all, once nothing else is left; one whose claim
+    names `entries` goes by them (`_prune_filed`). A claim that
     cannot be read is kept: the person's files are the safe direction. `rm` (a dry run's) records instead.
     `still_live` reads the records again just before a session's draft loses a file (TD-2124)."""
     rm = rm or _Removal()
-    idle = now.timestamp() - paths.ATTACH_PART_IDLE_S
+    idle = now.timestamp() - paths.DRAFT_IDLE_S
     cutoff = (now - timedelta(days=keep)).timestamp()
     for folder in paths.attachments_dir().glob("draft-*"):
         if not paths.DRAFT.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir():
@@ -10786,11 +10858,14 @@ def _prune_drafts(
             if claim is None:
                 last = max([folder.lstat().st_mtime, *(f.lstat().st_mtime for f in folder.iterdir())])
                 if last < idle and not rm.rmtree(folder):
-                    log.info("pruned draft %s (unclaimed, nothing written for an hour)", folder.name)
+                    log.info("pruned draft %s (unclaimed, nothing written for a day)", folder.name)
                 continue
             by = str(claim.get("by") or "")
+            if claim.get("entries"):  # a hand-off's pictures: kept while an entry it became is open (§4.9f)
+                _prune_filed(folder, claim, now, keep, rm)
+                continue
             if by.startswith("intake:"):  # a note's own folder: kept while the note is (§4.9f)
-                gone = not claim.get("entries") and not intake.note_file(by[len("intake:") :]).exists()
+                gone = not intake.note_file(by[len("intake:") :]).exists()
                 if gone and not rm.rmtree(folder):
                     log.info("pruned draft %s (its note is gone)", folder.name)
                 continue

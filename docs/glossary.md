@@ -62,7 +62,8 @@ not mix:
   runs*, TD-1976): a lost or silent session is the home's to notice, a question the techlead's, and a
   permission prompt the director's or the **prompts seat**'s — a built-in seat, one per repo, written only
   where the org has no director. A **job** is what the two built-in seats *board answers* and *pull requests
-  nobody holds* run: one decided board item or one pull request, with a record and a holder as an entry in a
+  nobody holds* run: one decided board item (in a moved repo, one entry on whose gate an
+  answer of the person's stands) or one pull request, with a record and a holder as an entry in a
   stage has. A **carry** job (design §4.9c) brings over the entries and board items a
   closed pull request had filed, once the person's answer archived its entry.
 - **techlead** — the technical go-between of TD-075: a session that answers technical
@@ -89,6 +90,7 @@ not mix:
   *There is one director, and it is a seat*, TD-2648). *Not:* a manager of managers; conductor (decided and replaced the same
   day), orc-of-orcs, orchestrator of orchestrators, top orc. — **decided** 2026-09-16 (Paul).
 - **What changed**, **a brief on a period** — `/changed`: what changed, which issues were found and which were fixed in each registered repo, since the person last asked or over the last n days; the home gathers the facts, the director writes the words (design §4.5f; *designed, not built*, TD-3571). *Not:* **Brief me** (a conversation about what stands now), a role's **brief** (what a session is told), the director's **digest** (its own acts). — *proposed* 2026-12-25 (the designer).
+- **training**, **kind of question** — the time in which the director recommends an answer and the person gives it, kept by kind (*scope, risk, spending, style, permissions*) until the person lets it answer that kind by itself; **told** and **noticed** say whether a preference is the person's word or the director's reading of their answers (design §4.9j; *designed, not built*, TD-3781). *Not:* a level (how far past what is written it may answer), training a model. — *proposed* 2026-12-26 (the designer).
 - **setup** — what a person has set up in ShiftLead that is about them and not a machine (saved prompts, page settings, permission rules, seat models, reserves, flows, roles, briefs), and the **shared copy** of it in their cadence layer, by which it follows them to another machine (design §4.9g, TD-3503). *Not:* a worktree's setup (`worktree_setup:`), the Setup of an install. — *proposed* 2026-12-25.
 - **preferences** — what the person has written of what they would say, in layers the director reads
   in order, the most specific winning: the package's defaults, the person's own
@@ -117,14 +119,28 @@ not mix:
 - **project** — a heading on repos that belong together; a repo sits in at most one, and a repo in
   none is its own heading. Only the mail gate and the brief's Project block act on it. — *proposed*
   (ADR 2026-09-13); a heading on repos **decided** 2026-10-15 (Paul, TD-722).
-- **flow** — the path a ledger entry takes from filed to done, written as records: a list of **stages**, a
-  list of **audits**, in one file a check must pass (design §4.9c,
-  TD-1954). A team runs one flow; the person is in every flow and is no stage. Built in: `design-wise` (the first shape's `td`), `build-review`,
-  `build`, and `design-build-review` (*designed, not built*, TD-4122). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul; TD-307), reshaped 2026-11-21 (TD-1954).
+- **flow** — the path a ledger entry takes from filed to done, written as records: a list of **stages**, a list of
+  **audits**, in one file a check must pass (design §4.9c, TD-1954). A team runs one flow; the person is in every flow
+  and is no stage but at an **approval step**. Built in: `design-wise` (the first shape's `td`), `build-review`,
+  `build`, `design-build-review` (*designed, not built*, TD-4122) and `hands-on`, where the person approves each design
+  and each finished build (*designed, not built*, TD-4286). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul;
+  TD-307), reshaped 2026-11-21 (TD-1954).
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
-  hyphens. — *proposed* 2026-10-04, reshaped 2026-11-21 (design §4.9c).
+  hyphens. An **approval step** is a stage of a fourth kind, `approve`, with no model and no session: the person's
+  answer ends it (*designed, not built*, design §4.9h). — *proposed* 2026-10-04, reshaped 2026-11-21 (design §4.9c).
+- **approval step** — a step of a flow where the person answers on a design, or in `hands-on` on a finished build too,
+  *Go*, *Changes wanted*, *Drop it* or *Not yet*, before it merges; a stage of the kind `approve`, with no session, on
+  by default in `design-wise` and set per team (*designed, not built*, design §4.9h, TD-3779). *Not:* sign-off, gate. —
+  *proposed* 2026-12-25.
+- **finishing session** — the short session that, after the person's *Go* at an approval step, brings the pull request
+  up to date and, for a design, writes the *Go* on its review record, changing nothing the person read; the home checks that
+  and merges (*designed, not built*, design §4.9h, TD-4108). — *proposed* 2026-12-25.
+- **far-reaching** — said of a design that changes what every session reads, who acts or decides for the person, what
+  waits for the person, or something that cannot be undone; any doubt counts. The cadence's word (§4.8.7), which a repo
+  adds to in `docs/cadence.toml`. An approval step or a review may run for such designs alone (*designed, not built*,
+  design §4.9h). — *proposed* 2026-12-25.
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
   `check-waits` on a live check, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
@@ -141,16 +157,25 @@ not mix:
   stage ask.
 - **stage record** — where an entry is in its flow: one file per entry on the repo's `shiftlead/state` branch,
   written only by the home, which the end-of-stage command calls (design §4.9c, §4.4). — *proposed* 2026-11-21.
+- **missed defect** — something a merged change got wrong on the day it merged, whether or not a review could have seen it. The entry
+  filed for it names what let it through: the pull request, the design, or *unknown* (design §4.9c). — *proposed*
+  2026-12-25 (TD-3963; *designed, not built*, TD-4132 and TD-4133). *Not:* escape, although the field is `Escaped from:`.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
   its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
   where to look, it files the problems it finds in entries, those of one cause in one entry where its flow batches them,
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
-  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from. *Not:* what a
+  *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
+  A repo may add one of its own to a built-in flow (*designed, not built*, TD-4124). *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
 - **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
-  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). No flow or team sets them. Called a *support seat* until 2026-11-22.
+  sweeper, and the sorter, which alone acts for no repo (it splits what the person adds). A seventh, the explainer, is
+  *designed, not built* (TD-4167; see **explanation**). No flow or team sets them. Called a *support seat* until 2026-11-22.
   — *proposed* 2026-11-22 (design §4.9c, §4.9d).
+- **explanation** — the few short parts a session that did not do the work, the **explainer** (a built-in seat), writes on
+  a question that waits on the person: what it is, what matters, the recommendation and why, what waiting costs. It is
+  drawn on the card and changes nothing about the question (*designed, not built*, design §4.9i, TD-4162). *Not:* the
+  question's context, which its asker writes; a synopsis. — *proposed* 2026-12-26.
 - **built-in set** — a name, a model for each **built-in seat** (the sorter's in `default` alone) and a list of logins in order. A repo
   uses one set, `default` unless it names another, and the Built-in seats page sets them. — *proposed* 2026-11-22
   (design §4.9d *The built-in seats and their page*).
@@ -158,6 +183,10 @@ not mix:
   run *only when the work touches protected files* reads (design §4.9c *What is the repo's*). The first
   shape's **path set**, a named list a review stage picked, is read as part of the one list. — *proposed*
   2026-10-04 as path set, renamed 2026-11-21.
+- **protected test** — one of at most twelve test files in a repo, under its `held:`, that each guard one rule the design
+  rests on and say *Protected test* in their first lines. A build may change one, with a line in the file saying why, or
+  take one off, with its header gone and that line in the directory's README.md, and the review checks it (design §4.9c *Protected tests*,
+  designed, not built, TD-4139). *Not:* a test that may not change, nor every test under a protected path. — *proposed* 2026-12-25.
 - **verdict** — a review stage's word on a pull request, `ship` or `changes-wanted`, recorded on its latest
   push and checked by the end-of-stage command (design §4.9c). Until the cut-over, the first shape's word on a
   reader's reply, `pass`, `merged` or `findings`. — *proposed* 2026-10-04, reshaped 2026-11-21.
@@ -176,7 +205,7 @@ not mix:
   end-of-rounds item lists in `Parts:`, carrying the same `decision (paul)` hold as the design. It reads *waits on TD-n's
   question* and asks nothing of its own; the design's **Go now — build …** lifts it with the design (design §4.4
   *A design's question is asked once, on the design*, TD-2021). In a moved repo it is a part the design's `Covers` names
-  (design §4.4b; *designed, not built*, TD-3507). — *proposed* 2026-11-19.
+  (design §4.4b). — *proposed* 2026-11-19.
 - **answer bar** — the row of controls a question on the Queue and a card's page ends in: the item's answers, **Something else…**, **Start session**, then **Details** (on the Queue); its other controls are in **⋯**. An item that is no question keeps its own buttons (design §4.5 screen 12 *The ticket card*, TD-1832). *Not:* the Queue's **bar**, the Refresh bar at the page's top. — *proposed* 2026-11-14.
 - **press line** — the one sentence above an item's answer bar saying what became of the person's press that did not finish: still with a session, could not be done, or refused (design §4.5 screen 12 *A press is never left stranded*, TD-1832). *Not:* an outcome, which is the seat's report (§4.10) and which the press line quotes. — *proposed* 2026-11-14.
 - **left behind** — of a process: still running after the ShiftLead session or scratch home that started it has gone, by the rules of design §4.6 *Told what finished sessions left running*. ShiftLead names such a process to the person and never stops it. — *proposed* 2026-11-23 (TD-2127).
@@ -228,7 +257,7 @@ not mix:
 - **lane** — what a member may pick: its own `lane:`, else its flow stage's lane words, else its role's, `free-pick` or `design-first`, read against each entry's header, and shared by every member that carries the same words; nothing splits it between them or hands an entry to one (design §4.8 *Choosing in a free-pick lane*, TD-749). A lane written as a list of ledger ids matches nothing in the team's lanes. — *proposed*. A lane word matches a ledger entry by its header (design §6 rule 6); an `owner:<word>` in the lane narrows it to entries whose `Owner:` is that word or absent (TD-214).
 - **pickable** — of a ledger entry: not blocked, which is derived and never written (design §4.4 *Repo facts*, cadence §2.4, TD-223): nothing in its `Blocked by:` still holds it, and no open entry names it in `Part of:` (TD-1129). What holds is design §4.4 *Pickable is derived*'s list: an entry named that is open or found nowhere, a `decision (<person>)`, an `event (<name>)`, an `until YYYY-MM-DD` after today's UTC date, and a retired or unreadable item; an archived entry named, in this repo or another, releases only when it closed done (any Status word the reader knows but Superseded and Dropped, Open among them, or none) or was Superseded by a chain ending in one, and one archived Dropped, with a Status word the reader does not know, or with a broken chain keeps the block (TD-2961). Whether a given worker may take it is its lane's kind and owner words. On the kind bar and `ao repo`'s first line, *pickable* counts the builds a session can take now (design §4.4 *Whether a session can take an entry is one answer*, TD-3417). *Not:* the `**Pickable:**` header line, retired. — *proposed* 2026-09-28.
 - **Sessions page** — the home page, `/`: the card grid of every session, grouped project → repo → team (design §4.5 screen 1); Not: *the Org page*, its name until 2026-10-18 (TD-900) — in older text that is this page.
-- **Queue** — the person's page of **cards**, one per effort, ranked by the person (design §4.5 screen 12, §4.4 *The Queue*, TD-748): where a TD is, and whether the org works what the person thinks matters first. *Not:* the Inbox, which keeps what names no TD; nor a message queue.
+- **Queue** — the person's page of **cards**, one per effort, ranked by the person (design §4.5 screen 12, §4.4 *The Queue*, TD-748): where a TD is, and whether the org works what the person thinks matters first. *Not:* the Inbox, which keeps what names no TD (*designed, not built*, design §4.5d, TD-3902: what names no entry and needs the person stands at the head of the Queue); nor a message queue.
 - **card** — on the Queue, one connected component of the open ledgers' `Blocked by:` and `Part of:` ids, across repos and teams, with no exception: an entry and everything it joins, headed by its **top entry** (the open root parent with the best key, else the design the rest follow, else the entry with no open blocker). *Not:* a session's card on the Sessions page, which is a session's.
 - **kept card**, **loose card** — on the Queue, where an item that needs the person draws when no open card holds its entry (design §4.5 screen 12, TD-1453): a *kept* card is the completed card its entry is on, drawn as a card at the head of Recently completed while the item is open; a *loose* card is made for a ref no card holds (an unread repo's entry, an id found nowhere), keyed by the item's entry ref, else by its PR when it names only a PR tied to no entry and drawn at the end of In progress. *Not:* an open card, which the ledger makes.
 - **what was done** — a finished entry's summary for the person: a few plain sentences in the archived entry's `What was done:` section, written by the session whose pull request closes it (design §4.5g; *designed, not built*, TD-3745). *Not:* the `Resolved:` line (where the lasting content is), synopsis (a design's page, written before it is built). — *proposed* 2026-12-25 (the designer).
@@ -287,7 +316,13 @@ not mix:
 - **home** (host agent) — the one host agent that holds the org's session graph and mail; kmaster
   on Paul's machines. *Not:* hub, master, server. — **decided** 2026-09-16 (Paul, design §4.4a).
   (The *home* of an agent — its checkout — is a different, older sense; say *home host agent* when
-  the context could mean either.)
+  the context could mean either.) *Several homes on one repo*: each its own host agent, sharing only the repo's
+  origin (design §4.4c, TD-2033; designed, not built).
+- **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
+  sweeper, sync merges, the daily gate sweep (but for waits another home's own log answers), a rank place for an entry
+  that has none, untagged entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one
+  live copy serves all, and whatever no rule gives to a home. With several homes on a repo, one of them does it (design
+  §4.4c *Work that belongs to no team*). — *proposed* 2026-12-24 (TD-2033).
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **sandbox node** — a node in a microVM the home makes with Docker Sandboxes, where agents hold placeholders and not
@@ -344,7 +379,7 @@ not mix:
   *proposed*.
 - **the person's own session** — a session the person started by hand (`by_person: true`: `ao new`
   or `ao shell` outside any pane or in the person's own shell, the New session form, Add entry's
-  **Open a session**, **Open shell here**, **+ New ▾ Shell**; never a supervised start or a Restart), still interactive and holding no seat, whoever leads it now. With no `controllers`, it may mail
+  **Open a session**, **Open shell here**, **+ Session ▾ Shell**; never a supervised start or a Restart), still interactive and holding no seat, whoever leads it now. With no `controllers`, it may mail
   any record with an agent in any kind, whatever its team or project, and be replied to, its mail
   marked `[person-session]` (an instruction on what to do or avoid binding like the person's own);
   with a controller, only another such session (design §4.10, TD-1042, TD-1116). *Not:* a session a session
@@ -428,15 +463,16 @@ not mix:
   ledger (design §4.4 *An entry's id carries its repo's short name*). A repo that names none uses `TD`, and older entries
   keep the letters they were filed with. It labels a number and identifies no repo: two repos may have the same one.
   In the ledger's file and the code it is the *prefix*. *Not:* project key, code. — **decided** 2026-12-21 (Paul,
-  TD-3506; designed, not built).
+  TD-3506; the home and `ao` built by TD-3604, the screens, TD-3605, designed,
+  not built).
 - **step (`step (<person>)`)** — a gate on a ledger entry: something the person has to do before the entry goes on, or,
-  as its **last step**, before it is finished (design §4.4b; *designed, not built*, TD-3507). *Yours* on a screen.
+  as its **last step**, before it is finished (design §4.4b). *Yours* on a screen.
   *Not:* a stage, or a question, which is `decision (<person>)`. — *proposed* 2026-12-22.
 - **note** (of the board) — in a moved repo, the one kind of thing a board holds: what the person may want to know,
-  with nothing to do and no number (design §4.4b; *designed, not built*, TD-3507). — **decided** 2026-12-21 (Paul).
+  with nothing to do and no number (design §4.4b). — **decided** 2026-12-21 (Paul).
 - **Not yet** — of an entry's question or step, in a moved repo: the person puts it off, for 30 days or to a day they
   pick. It stays on its card, reads *you said not yet, asks again <date>*, can be answered at any time, and needs them
-  again on that day; its state is `waiting` (design §4.4b; *designed, not built*, TD-3507). *Not:* a **snooze**, which
+  again on that day; its state is `waiting` (design §4.4b). *Not:* a **snooze**, which
   is an Inbox row's, or hidden. — **decided** 2026-12-23 (Paul).
 - **moved repo** — one whose ledger declares `Ledgerboard: 4`, so what needs the person is on its entries alone
   (design §4.4b *How a repo moves*; *designed, not built*, TD-3601). — *proposed* 2026-12-22.
@@ -452,17 +488,16 @@ not mix:
   as `board:<key>` in the `free-pick` lanes of the repo's teams (a design's answer, its `Context:` an open
   design-first entry's gate, in the `design-first` lanes, §6 rule 6, TD-1590) until a session closes it (design §4.4
   *Board write-back*, TD-380). — *proposed* 2026-10-07 (the designer).
-- **filing PR** — an open PR, not a sync PR and not on a head the gate sweep's rule reads (`reports.lift_of`, `sweep_of` or `lifts_of`: each such PR its own order), whose changed files are all the repo's ledger, its board or the board's archive:
+- **filing PR** — an open PR, not a sync PR and not on a head the gate sweep's rule reads (`reports.sweep_of` or `lifts_of`: each such PR its own order), whose changed files are all the repo's ledger, its board or the board's archive:
   it files or changes entries and nothing else. One nobody holds a day after it opened is a work order
   `pr:<n>` in the grinders' lanes (design §4.4 *A filing PR nobody holds is a work order*, TD-1804). —
   *proposed* 2026-11-13 (the designer).
 - **ledger** — a v2 directory `docs/ledger/` of one `TD-NNN.md` per entry, as shiftlead's is since TD-1195, or a v1 file `docs/technical_debt.md` (design §4.4 *Either layout*, TD-1143): known issues and deferred work as `TD-NNN` entries. —
   *proposed*.
-- **Add entry** — the form by which the person puts an entry in a repo's ledger from a page: their
-  words and a Type, then **Hand to the techlead** (mail that fills the seat, which drafts the
-  entry and lands it by PR) or **Open a session** (an interactive session with the words in its
-  composer, not sent). The page writes no file (design §4.9 *Add an entry to the ledger*).
-  *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28*.
+- **Add entry** — the form, on every page, by which the person adds entries in their own words (**+ Entry**): with a repo
+  named the words go to its techlead, with none they are sorted and approved first, and *Talk it through instead* opens
+  an interactive session with the words in its composer, not sent. The page writes no file (design §4.9f *The form*).
+  *Not:* drafter, as a role or a seat: the techlead seat drafts. — *proposed 2026-09-28; built as written by TD-3637*.
 - **Entries to review** — the Queue's section of what the person added and the **sorter** proposes a place for, each approved,
   answered, fixed or dropped before any work starts (design §4.9f; *built by TD-3639*). *Not:* triage. —
   **decided** 2026-12-21 (Paul).
@@ -487,15 +522,15 @@ not mix:
   home reads beside its seats (design §4.7 *Feedback*, *Reports from other installs*; TD-1718). *Not:*
   telemetry: nothing is sent by the procedure. — *proposed* 2026-11-13 (the designer).
 - **run window** — the hours unattended sessions would be allowed to work: *not built* (design §6 *Run window*, phase 3). — *proposed*.
-- **setting** — a value the person turns without redefining anything: a reserve, a team's stop time or priority, a schedule, the promote's `auto`, the person's own editor and terminal. Every setting lives in the home's `settings.yml` (design §5), written by the writers §5 lists: most keys through `set_settings`, and some by calls of their own (`set_reach`; the team page's and the Built-in seats page's) or by the person's hand; the Settings page (§4.5 screen 8), which writes through `set_settings`, is where most are turned. *Not:* definition, option, config. — *proposed* 2026-09-25 (Paul's line).
+- **setting** — a value the person turns without redefining anything: an account's reserve, a team's stop time, a schedule, the promote's `auto`, the person's own editor and terminal. Every setting lives in the home's `settings.yml` (design §5), written by the writers §5 lists: most keys through `set_settings`, and some by calls of their own (`set_reach`; the team page's and the Built-in seats page's) or by the person's hand; the Settings page (§4.5 screen 8), which writes through `set_settings`, is where most are turned. *Not:* definition, option, config. — *proposed* 2026-09-25 (Paul's line).
 - **definition** — what a team, a repo, a host or a profile *is*: `org.yml`, `.shiftlead.yml`, `hosts.yml`, `profiles.yml`, edited by hand or by PR and shown read-only on the Settings page with where each comes from. *Not:* setting. — *proposed* 2026-09-25.
 - **start time** — the instant a `scheduled` record's start falls due (design §6 *Start time*, TD-026): it becomes a session then, or later, once its account has room (*A start waits for its account*; *designed, not built*, TD-3810): set at `ao new --at` or on the New session form, moved by `ao at`; the stop time's twin. *Not:* schedule (a team's standing rule), start_at (the field). — *proposed* 2026-09-25.
 - **schedule** — a person's standing press to start a team, kept in `settings.yml` under `teams.<team>.schedule` (design §6 *Schedule*, TD-026): today one shape, *at the reset* of a profile's window, carried out as a replay of the team's last start. *Not:* cron, timer, run window (the hours a schedule would keep a team inside; *not built*). — *proposed* 2026-09-24.
 - **promote** — make a repo's `main` the live copy: for this repo, install main's head, from a worktree made for the run, into the live venv and restart the units (design §6 *Promote*, *A rollback* → *How it reaches `run`*; the hand-run pair in `docs/promote.md` is the one road that installs the checkout); for any repo, its `promote.run` (design §5 `promote:`, §6 *Promote*, TD-120). While main's head is still being checked, a person's press can instead promote the newest commit of `main` the home's precheck passed (`ao promote --green`, **Promote `<sha7>`**; design §6 *The newest green commit*, TD-2405), a forward promote that leaves no hold. A person's press (`ao promote`, the Inbox row) or the home's policy under `auto: true`; never an agent's, the anchor session's included (neither its press nor the hand-run pair), and the pair is typed by the person themselves, only where no press can reach it: a first install, a press that cannot run (the host agent does not answer, or neither the row nor `ao promote` runs; for a going back, `ao`), and, for another repo's `run`, a checkout on a node only (design §6 *Who runs the pair by hand*, TD-2435). *Not:* deploy (a repo's own word for its `run`), release, upgrade. — *proposed* 2026-09-24.
-- **What goes live** — `/live/<repo>`: the completed entries a promote of the repo would make live, with a synopsis of each, those merged since that have not passed their checks, and what the last promote brought (design §4.5e; *designed, not built*, TD-3975). *Not:* release notes (nothing is written for it), Recently completed (every repo's closes in a window, live or not). — *proposed* 2026-12-25 (the designer).
+- **What goes live** — `/live/<repo>`: the completed entries a promote of the repo would make live, with a synopsis of each (here the row's *What was done* text, not a design's synopsis page), those merged since that have not passed their checks, and what the last promote brought (design §4.5e; *designed, not built*, TD-3975). *Not:* release notes (nothing is written for it), Recently completed (every repo's closes in a window, live or not). — *proposed* 2026-12-25 (the designer).
 - **rollback** — a person's promote of a commit of `main` older than what is live (`ao promote --sha`, `--back`; design §6 *A rollback*, TD-212). It leaves a **hold**: the automatic promote starts nothing for that repo until a promote of main's head the person presses concludes (TD-1554: there is no Dismiss). *Not:* revert (a commit on `main` that undoes another; the cure a rollback buys time for), downgrade. — *proposed* 2026-09-28.
-- **reserve** — the usage gate's setting (design §6, TD-100, 2026-09-22): what the person keeps back of a quota window for their own interactive work — a flat percent (`30` of a session window) or a percent per day (`{per_day: 10}` of a weekly one). Per account (the usage key `<adapter>:<account>` every profile on it shares; TD-1581, 2026-11-11), per window label, in the home's `settings.yml` (replicated to nodes, §4.4a); a team may add its own **reserve priority** on top (§6), for its sessions on its own list of logins and never for a built-in seat's or a job's (TD-2544; *designed, not built*, TD-2624). The gate computes the **line** from it. On a **metered** account the reserve is an **amount** per window — money (`$5`) with prices, tokens (`2M tok`) without — that is the window's 100, read against the account's spend (design §4.2a, §6; 2026-09-25). — *proposed 2026-09-22*
-- **line** — the percentage at which the usage gate pauses an account's unattended sessions (TD-1581): `100 − reserve` for a flat reserve, `100 − per_day × days left` (today counted whole) for a per-day one, so a weekly line rises as the week goes; on a metered window `100 − team priority`, the amount itself for an account's plain sessions. Shown beside the number on the top bar's chip; a session paused at it carries the *paused · usage* mark, not a state. — *proposed 2026-09-22*
+- **reserve** — the usage gate's setting (design §6, TD-100, 2026-09-22): what the person keeps back of a quota window for their own interactive work — a flat percent (`30` of a session window) or a percent per day (`{per_day: 10}` of a weekly one). Per account (the usage key `<adapter>:<account>` every profile on it shares; TD-1581, 2026-11-11), per window label, in the home's `settings.yml` (replicated to nodes, §4.4a). A team has none of its own (§6, TD-2544; *designed, not built*, TD-4293). The gate computes the **line** from it. On a **metered** account the reserve is an **amount** per window — money (`$5`) with prices, tokens (`2M tok`) without — that is the window's 100, read against the account's spend (design §4.2a, §6; 2026-09-25). — *proposed 2026-09-22*
+- **line** — the percentage at which the usage gate pauses an account's unattended sessions (TD-1581): `100 − reserve` for a flat reserve, `100 − per_day × days left` (today counted whole) for a per-day one, so a weekly line rises as the week goes; on a metered window 100, the amount itself. Shown beside the number on the top bar's chip; a session paused at it carries the *paused · usage* mark, not a state. — *proposed 2026-09-22*
 - **metered** — a profile billed per token: `billing: metered` in `profiles.yml` (design §4.2a, TD-128) — an API key, a hosted open-weights model, a second adapter billed the same way — with the profile's own prices per million tokens by kind, or none for a self-hosted model. Its reading is the account's spend, summed by the home over `day`, `week` and `month` (§4.4), never a poll; its bound is an amount reserve (§6). *Not:* API profile, pay-as-you-go, budget (the word for the wake budget, §4.10). — *proposed* 2026-09-25 (the designer, #547; reconciled with Paul).
 - **API-equivalent** — a subscription profile's spend as an estimate at API prices (design §4.4 *Spend per seat*, TD-818): the tool's own figure where it prices its turns (Grok Build), else the turns weighed at the person's weights (`spend.weights`), drawn `≈$`; never a bill, and read by no gate. *Not:* cost, bill (a metered profile's). — *proposed* 2026-10-17
 - **seat ledger** — the home's record of who spent what (`seat_spend.json`, design §4.4 *Spend per seat*, TD-818): each turn of every profile charged to the record that spent it and the entry it was doing. *Not:* the account's ledger (`spend.json`, a metered key's bill). — *proposed* 2026-10-17

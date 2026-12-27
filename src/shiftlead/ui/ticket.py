@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections import Counter
 from collections.abc import Mapping
 from typing import Any
 
@@ -94,6 +95,10 @@ def _pr(r: Mapping[str, Any]) -> str:
     return f"#{n}" if n else ""
 
 
+# a wait phrase that names a day: an `until` gate's, or a put-off question's (§4.4 *Waiting*, §4.4b *Not yet*)
+WAIT_DATED = re.compile(r"^(waits until|asks you again) ")
+
+
 def _line(text: str, href: str = "", title: str = "") -> dict[str, str]:
     return {"text": text, "href": href, "title": title}
 
@@ -155,13 +160,13 @@ def block(c: Mapping[str, Any]) -> dict[str, Any]:
         return {**out, "css": "review", "word": "In review", "lines": lines, "read": str(held.get("qid") or "")}
     if group == "waiting" and (w := c.get("wait")):
         column, phrase = str(w.get("column") or ""), str(w.get("phrase") or "")
-        dated = phrase.startswith("waits until ")
+        dated = WAIT_DATED.match(phrase)
         would = " · ".join(f"would be {x['n']} in {x['repo']}" for x in c.get("would_be") or ())
         return {
             **out,
             "css": "waiting",
             "word": column if dated else column[:1].upper() + column[1:],
-            "lines": [_line("waits until then" if dated else phrase)],
+            "lines": [_line(f"{dated[1]} then" if dated else phrase)],
             "title": would,
         }
     if group == "in_progress":
@@ -238,7 +243,7 @@ def rest_waits(c: Mapping[str, Any]) -> str:
         return ""
     phrase = str(c["wait"].get("phrase") or "")
     who = "It" if len(_open(c)) <= 1 else "The rest"
-    return f"{who} {phrase}" if phrase.startswith("waits") else f"{who} is {phrase}"
+    return f"{who} {phrase}" if phrase.startswith(("waits", "asks")) else f"{who} is {phrase}"
 
 
 def notices(c: Mapping[str, Any]) -> list[str]:
@@ -248,6 +253,8 @@ def notices(c: Mapping[str, Any]) -> list[str]:
         out.append("The move has not landed yet, retrying")
     elif c.get("pending"):
         out.append("Moved, lands within a minute")
+    for r in c.get("start_refused") or ():
+        out.append(f"Start refused: {r['qid']} — {r['why']}")
     for f in c.get("passed_over") or ():
         out.append(f"Passed over by {f['name']}{': ' + str(f['why']) if f.get('why') else ''}")
     h = c.get("stalled_holder")
@@ -291,7 +298,7 @@ def held_up(c: Mapping[str, Any]) -> str:
     wait = c.get("wait") if c.get("group") == "waiting" else None
     if wait:
         column, phrase = str(wait.get("column") or ""), str(wait.get("phrase") or "")
-        if phrase.startswith("waits until "):
+        if WAIT_DATED.match(phrase):
             others.append(f"a date, {column}")
         else:
             others.append({"event": "an event", "settling": "a settling time"}.get(column.lower(), "a blocked entry"))
@@ -540,28 +547,67 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
 
 def step_of(c: Mapping[str, Any]) -> Mapping[str, Any] | None:
     """A kept card's one step (§4.5 screen 12 *The grouped steps*, TD-3497): its only item for the person, where that is
-    one board line of kind `act`; else None. A note that asks nothing (*Read*) is no item for the person; an item *with
-    you* or answered, which the card draws, is one."""
+    one board line of kind `act`, or a moved repo's entry whose need is a `step` that is no look (TD-4092); else None.
+    A note that asks nothing (*Read*) is no item for the person; an item *with you* or answered, which the card draws,
+    is one."""
     w = c.get("wants") or {}
     items = [*(w.get("decide") or ()), *(w.get("do") or ())]
     if c.get("group") != "kept" or len(items) != 1 or w.get("with_you") or w.get("answered"):
         return None
     m = items[0]
-    ok = str(m.get("item") or "").startswith("board:") and str(m.get("board_kind") or "").lower() == "act"
-    return m if ok else None
+    act = str(m.get("item") or "").startswith("board:") and str(m.get("board_kind") or "").lower() == "act"
+    return m if act or m.get("step") else None
+
+
+def _open_step(c: Mapping[str, Any]) -> bool:
+    """An open Up next card the box takes (§4.5 screen 12 *The grouped steps*, TD-4092): its one item a moved repo's
+    step on its own top entry, and no other open entry on it."""
+    top = c.get("top") or {}
+    if c.get("group") != "up_next" or top.get("archived") or not all(r.get("archived") for r in c.get("rows") or ()):
+        return False
+    m = step_of({**c, "group": "kept"})
+    return m is not None and bool(m.get("step")) and m.get("on_row") == top.get("qid")
+
+
+def _repo_of_card(c: Mapping[str, Any]) -> str:
+    return str((c.get("top") or {}).get("repo") or "")
+
+
+def gather_steps(view: dict[str, Any]) -> dict[str, Any]:
+    """`queue_view`'s answer for the Queue page, a moved repo's open step cards moved from Up next to the kept cards
+    where their repo has `STEPS_AT` or more lines for the box, the kept cards' counted (§4.5 screen 12 *The grouped
+    steps*, TD-4092). They leave Up next's count and order. A card's own page does not ask: it draws the open card."""
+    up = view.get("up_next") or []
+    found = [c for c in up if _open_step(c)]
+    if not found:
+        return view
+    kept = view.get("kept") or []
+    lines = Counter(map(_repo_of_card, [*found, *(c for c in kept if step_of(c) is not None)]))
+    take = {str(c["id"]) for c in found if lines[_repo_of_card(c)] >= STEPS_AT}
+    if not take:
+        return view
+    return {
+        **view,
+        "kept": [*kept, *({**c, "group": "kept"} for c in up if str(c["id"]) in take)],
+        "up_next": [c for c in up if str(c["id"]) not in take],
+        "upnext": [i for i in view["upnext"] if i not in take],
+        "uprank": [i for i in view["uprank"] if i not in take],
+        "n": {**view["n"], "up_next": view["n"]["up_next"] - len(take)},
+    }
 
 
 def kept_drawn(cards: Any) -> list[dict[str, Any]]:
     """The kept cards as *Recently completed* draws them: a `{steps}` for each repo with `STEPS_AT` or more cards
     `step_of` takes, drawn first, then every other card as `{card}`, in the order given. `steps` is `{repo, n, lines,
-    items, ref, href}` — `lines` the cards, each with its step (`m`), highest priority first, then oldest by its entry's
+    items, ref, open}` — `lines` the cards, each with its step (`m`), highest priority first, then oldest by its entry's
     close; `items` the `{card, item}` the **Start session** sends, one for each line, the folded among them; `ref` the
-    first line's entry, which it starts on. Every card stays one card to the counts, the picks and the find."""
+    first line's entry, which it starts on; `open` whether any line's entry is open. Every card stays one card to the
+    picks and the find."""
     cards = list(cards or ())
     by: dict[str, list[dict[str, Any]]] = {}
     for c in cards:
         if (m := step_of(c)) is not None:
-            by.setdefault(str((c.get("top") or {}).get("repo") or ""), []).append({"c": c, "m": m})
+            by.setdefault(_repo_of_card(c), []).append({"c": c, "m": m})
 
     def order(x: dict[str, Any]) -> tuple[int, str, str]:
         top = x["c"].get("top") or {}
@@ -583,6 +629,7 @@ def kept_drawn(cards: Any) -> list[dict[str, Any]]:
                     "lines": lines,
                     "items": [{"card": x["c"]["id"], "item": x["m"]["item"]} for x in lines],
                     "ref": str((first.get("top") or {}).get("id") or ""),
+                    "open": any(not (x["c"].get("top") or {}).get("archived") for x in lines),
                 }
             }
         )

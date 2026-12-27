@@ -18,7 +18,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from sessionorc import paths
+from sessionorc import paths, person_words
 from sessionorc.models import now_iso
 
 log = logging.getLogger(__name__)
@@ -45,6 +45,7 @@ LAYOUT_SLOTS = (
     "{design_dir}",
     "{cadence_rules}",
     "{cadence_guide}",
+    *person_words.SLOTS,  # how something is written for the person, per repo (§4.4b, TD-3623)
 )
 
 
@@ -321,6 +322,8 @@ def fill(prompt_from: dict[str, Any], merged: bool = True) -> tuple[str, list[di
         else:
             raise Unreadable(f"slot {slot} is neither a file, a text, a layer's, one's own nor the org's checkouts")
         text = text.replace(str(slot), value)
+    if "{org}" in slots:  # the director serves every repo: what its slots do not name is told both roads (§4.4b)
+        text = person_words.fill(text, None)
     if TEMPLATE_SLOT in slots and (unnamed := [n for n in LAYOUT_SLOTS if n in text and n not in slots]):
         raise Unreadable(f"made before the brief named {', '.join(unnamed)}: told what it was told, the stored prompt")
     prefix = prompt_from.get("prefix")

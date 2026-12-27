@@ -1641,7 +1641,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
     assert 'b.closest("details.more")' in js and 'b.closest("details")' not in js
     for tpl in (UI / "templates").glob("*.html"):
         for tag in re.findall(r"<details[^>]*>", tpl.read_text(encoding="utf-8")):
-            menu = 'class="more"' in tag or 'class="more qdots"' in tag  # a Queue card's ⋯ is a menu (TD-914)
+            # a Queue card's ⋯ is a menu (TD-914), and so is the top bar's **Repos ▾** (TD-4128)
+            menu = any(f'class="more{k}"' in tag for k in ("", " qdots", " repomenu"))
             section = any(f'id="{k}"' in tag for k in ("sec-fyi", "sec-answered", "snoozedbox"))
             # …or the board's *not shown* fold (TD-220): rows with controls, and never closed by a press
             # …or the ledger's *for you* fold (TD-368): links only, remembered by the Inbox
@@ -1666,6 +1667,8 @@ def test_a_press_folds_its_own_menu_and_never_the_section_it_sits_in():
             fold = fold or 'class="setfold"' in tag
             # …or the Queue's *Earlier* under *Entries to review* (TD-3639): lines with rows, never closed by a press
             fold = fold or 'class="qrvearlier"' in tag
+            # …or Add entry's *Talk it through instead* (TD-3637): in a dialog, with its own controls
+            fold = fold or 'class="entryfold"' in tag
             # …or a Focus side card (TD-156): a fold the Focus page remembers, never closed by a press
             side = "data-side=" in tag
             assert menu + section + fold + side == 1, f"{tpl.name}: {tag} is not a menu, a known section or a fold"

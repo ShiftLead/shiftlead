@@ -180,6 +180,26 @@ def next_round(run: Mapping[str, Any] | None, every: Clock | None, merged_since:
     return f"in {_span(left)}" if left > timedelta(0) else "due now"
 
 
+def next_listed(every: Clock, s: AuditReading, team: str, owner: str, now: datetime) -> str:
+    """`next_round` for a `list:` audit, whose clock is the repo's (§4.9d *The page*, TD-4101): read from `s.repo_run`,
+    `owner`'s record, and never `due now` while something `due_listed` reads holds the start: `running now` for the
+    team's own run, `waits for <team>'s run` for another's, a young repo's time left, and `waits for the last list`
+    once the clock has come round and the list is open or could not be read. `""` where the clock cannot be told."""
+    if every.off:
+        return "off"
+    run = s.repo_run
+    if run is None:
+        if s.born is None:
+            return ""
+        span = timedelta(hours=every.n) if every.unit == "hours" else timedelta(days=every.n)
+        left = s.born + span - now
+        return f"in {_span(left)}" if left > timedelta(0) else "due now"
+    if run.get("holder"):
+        return "running now" if owner == team else f"waits for {owner}'s run"
+    got = next_round(run, every, None, now)
+    return "waits for the last list" if got == "due now" and s.list_open is not False else got
+
+
 def due_listed(every: Clock, s: AuditReading, now: datetime) -> bool | None:
     """Whether a `list:` audit is due (§4.9c *An audit looks for work that earns too little* → *When it starts*,
     TD-3645): by its `every` from the repo's newest start under its key, and with none only once the default branch's

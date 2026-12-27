@@ -9,7 +9,7 @@ import pytest
 import yaml
 from test_stage_start import assert_told_which_wins, with_person
 
-from sessionorc import teamstore
+from sessionorc import person_words, teamstore
 from shiftlead import flow3, stage_job, stage_job_start, stage_start, teams
 
 pytestmark = pytest.mark.unit
@@ -56,7 +56,13 @@ def test_a_job_starts_in_the_build_role_on_the_seats_model_its_lane_the_work_ord
     assert (x.role, x.lane, x.name, x.team, got.model) == ("grinder", [lane], name, "t", "sonnet")
     assert x.create_params([])["controllers"] == [] and x.create_params([])["supervised"] is True
     text = stage_job_start.brief_of(brief)
-    marks = ["one job of a built-in seat", "## Mechanics", "ao stage end <outcome>", "## This repo's rules", text]
+    marks = [
+        "one job of a built-in seat",
+        "## Mechanics",
+        "ao stage end <outcome>",
+        "## This repo's rules",
+        person_words.fill(text, False),
+    ]
     at = [x.prompt.index(m) for m in marks]
     assert at == sorted(at)
     assert "THE REPO RULES" in x.prompt
@@ -203,7 +209,7 @@ def test_only_a_pull_request_jobs_session_is_told_closed_unmerged():
         ("filing", "**A filing pull request**"),
         ("handed", "**A pull request the person handed over**"),
         ("sync", "**A sync pull request**"),
-        ("lift", "**A lift pull request**"),
+        ("lifts", "**A lifts pull request**"),
         ("sweep", "**A sweep pull request**"),
         ("record", "**A record pull request**"),
     ],
@@ -219,7 +225,7 @@ def test_a_pull_request_jobs_brief_is_its_orders_words_by_its_kind(world, kind, 
             ("filing", "**A filing"),
             ("handed", "**A pull request the person handed over"),
             ("sync", "**A sync"),
-            ("lift", "**A lift"),
+            ("lifts", "**A lifts"),
             ("sweep", "**A sweep"),
             ("record", "**A record"),
         )
@@ -249,9 +255,10 @@ def test_the_closing_words_each_kind_ends_on_are_its_outcomes():
     for kind in stage_job_start.PR_KINDS:
         text = stage_job_start.brief_of("unheld-pull-requests", kind)
         assert "`work-pushed`" in text and "`closed-unmerged`" in text, kind
-    lift = stage_job_start.brief_of("unheld-pull-requests", "lift")
-    assert "a fresh gate <new> in place of <old>" in lift and "never by `ledger.py lift`" in lift
-    assert "end `other` with what you read" in lift
+    lifts = stage_job_start.brief_of("unheld-pull-requests", "lifts")
+    assert "ledger.py lift TD-n" in lifts and "Leave every `- lift:` line in the body" in lifts
+    with pytest.raises(ValueError):  # a single lift's kind is retired (TD-3633)
+        stage_job_start.brief_of("unheld-pull-requests", "lift")
     assert "`gh pr ready <n>`" in stage_job_start.brief_of("unheld-pull-requests", "sync")
 
 

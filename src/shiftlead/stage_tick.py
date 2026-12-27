@@ -505,6 +505,9 @@ def run(
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
         got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs))
     got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local))
+    fresh = now or datetime.now(UTC)
+    refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
+    got = dataclasses.replace(got, start_refused=refused)
     if pr_orders is None:
         return got
     started = [t for t in teams if served and stage_start.team_started(host_teams, t)]
@@ -544,7 +547,7 @@ def _taken(
             tid = str(entry.get("id") or "")
             if not tid or tid in out:
                 continue
-            work = stage_work.entry_work(tid, rows, held=held, jobs=named)
+            work = stage_work.entry_work(tid, rows, held=held, jobs=named, repo=root.name)
             if work.pr is not None and work.state in ("wait", "unread"):
                 out[tid] = {"by": "pr", "pr": work.pr["number"], "why": work.why}
         return out
@@ -690,6 +693,7 @@ def _pr_waits(
             ),
             entries=entries,
             orders=pr_orders,
+            repo=root.name,
             limits={t: stage_size.limits(e) for t, e in teams.items()},
             held=held,
             local=local,

@@ -363,7 +363,7 @@ def waiting_of(entries: Iterable[Any]) -> dict[str, list[dict[str, Any]]]:
         if _f(e, "kind") not in WAITING_KINDS:
             continue
         closed = _f(e, "closed_reason") or _f(e, "closed_by") or _f(e, "expired_at")
-        ref = reference_of(_f(e, "about"))
+        ref = reference_of(_f(e, "about"), _f(e, "repo"))
         sender = _f(e, "from_") if not isinstance(e, Mapping) else e.get("from")
         if closed or ref is None or not sender:
             continue

@@ -1,7 +1,8 @@
 """The two built-in seats' passes over their jobs as the tick takes them (design §4.9d *How each one runs*, TD-2053).
 
 `run` is called by `stage_tick.run` after the repo's teams' pass, with the parts of the home's repo reading the jobs
-read: its work orders (the board's open decided lines), its pull request orders, its boards and its pull request rows.
+read: its work orders (the board's open decided lines, a moved repo's answered entries),
+its pull request orders, its boards and its pull request rows.
 It makes each seat's trigger (`stage_job.board_objects`, `pr_objects`), one `JobFacts`, and takes
 `stage_job_pass.seat_pass` for each seat. `reach_for` is how a job's act reaches the world: its session launched by
 `stage_job_start.launch` on the seat's model (`builtinstore`, the set the repo uses) and created through the host
@@ -121,8 +122,9 @@ def board_waits(
     local: str,
     cannot: Callable[[], str | None],
 ) -> dict[str, dict[str, Any]]:
-    """What each open decided line's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the line's eight
-    hex digits: `{why: person}` for a record that waits on the person (not reported), `{why: merging}` for one that
+    """What each work order's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the decided line's eight
+    hex digits, or by the `TD-n` of a moved repo's answered entry (§4.4b): `{why: person}` for a record that
+    waits on the person (not reported), `{why: merging}` for one that
     waits on the home's merge, `{why: held, holder}` for one whose holder is named; for a line with no record, or one
     with no holder that waits on nothing, the first of `{why: no_team}` (no team of the repo is started),
     `{why: review}` (a record at a later stage of its team's flow, a review's, which the seat's one job never holds
@@ -136,10 +138,10 @@ def board_waits(
     out: dict[str, dict[str, Any]] = {}
     for o in orders:
         oid = str(o.get("id") or "")
-        if not oid.startswith(workorders.PREFIX):
+        if (key := stage_job.order_key(o)) is None:
             continue
-        line = oid[len(workorders.PREFIX) :]
-        r = seat.get(f"board-{line}") or {}
+        line = oid.removeprefix(workorders.PREFIX)
+        r = seat.get(key) or {}
         if r.get("waits") in ("person", "merging"):
             out[line] = {"why": r["waits"]}
         elif r.get("holder"):
@@ -178,6 +180,7 @@ def pr_waits(
     local: str,
     cannot: Callable[[], str | None],
     team_cannot: Callable[[str], str | None],
+    repo: str = "",
 ) -> dict[str, dict[str, Any]]:
     """What each open pull request's work waits on, for rule 13 after the cut-over (design §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), by its number as text. Read once every sweep of the pass is done: `records`,
@@ -262,7 +265,7 @@ def pr_waits(
                 }
     first = f.first_started
     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
-    for n, tid in stage_job.entry_prs(pickable, records, f.rows).items():
+    for n, tid in stage_job.entry_prs(pickable, records, f.rows, repo=repo).items():
         if str(n) not in out and first:
             key = stage_pass.way_in(f.docs.get(first), kinds.get(tid) == "design-first")
             wait = {"why": "room"} if tid in refused else places.wait(first, key)
@@ -466,7 +469,7 @@ def run(
     held = held_read(rows, sessions, checkouts, local=local)
     first = min(started) if started else None
     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
-    work = stage_job.entries_work(pickable, records, rows, held=held or ())
+    work = stage_job.entries_work(pickable, records, rows, held=held or (), repo=Path(root).name if root else "")
     objects = {
         "board-answers": stage_job.board_objects(orders, records),
         "unheld-pull-requests": stage_job.pr_objects(

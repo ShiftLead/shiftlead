@@ -58,7 +58,7 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
 
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
-from sessionorc import paths, scratch
+from sessionorc import paths, person_words, scratch
 from sessionorc.agent import HostAgent
 from sessionorc.tmux import Tmux
 
@@ -1308,6 +1308,11 @@ def gate_on(gate: dict, prof: str) -> dict | None:
     return next((a for a in gate["accounts"].values() if prof in a["profiles"]), None)
 
 
+def old_brief(path: Path) -> str:
+    """A packaged brief as a repo that has not moved is told it: its passages filled (design §4.4b, TD-3623)."""
+    return person_words.fill(path.read_text(encoding="utf-8"), False)
+
+
 async def park_ticks(agent) -> None:
     """Stop the fixture's tick loop for the rest of the test, so a test that must own the clock
     **owns** it: every tick after this is one the test takes by hand with `await agent.tick()`.
@@ -1679,12 +1684,14 @@ def pinned_script(name: str) -> Path:
 
 def copy_pinned_ledgerboard(scripts: Path) -> Path:
     """The pinned tree's `scripts/ledgerboard/` package (v2.3, TD-1330) copied into `scripts`, beside a
-    reader copied there that imports it; returns the copy."""
+    reader copied there that imports it, and `entry_id.py` beside it; returns the package's copy."""
     pkg = pinned_script("ledgerboard/__init__.py").parent
     dest = Path(scripts) / "ledgerboard"
     dest.mkdir(parents=True, exist_ok=True)
     for f in pkg.glob("*.py"):  # file by file: the pinned tree is read-only, and a copied mode would keep it
         (dest / f.name).write_bytes(f.read_bytes())
+    # the id's form, a sibling the pinned scripts import from beside themselves (agent-cadence TD-358)
+    (Path(scripts) / "entry_id.py").write_bytes(pinned_script("entry_id.py").read_bytes())
     return dest
 
 

@@ -30,11 +30,11 @@ from sessionorc.models import entry_closed, is_ended
 from sessionorc.queue import (  # noqa: F401 — the home's
     DESIGN_KEY,
     HOLDER,
+    ITEM_REF,
     KEPT,
     LOOSE,
     PERSON,
     SYNOPSIS_KEY,
-    TD_REF,
     _key_sort,
     asker_repos,
     card_entries,
@@ -266,13 +266,13 @@ def _item_home(
         # `asked_entries` reads it: one the repo holds on no card (archived, say) leaves the line off every card
         # rather than on another repo's that happens to share the number
         name = str(e.get("repo_name") or "")
-        named = covered(e, entries) or ([*_refs(m)] if m and not name else [])
+        named = covered(e, entries) or ([*_refs(m, name)] if m and not name else [])
         # its home is the first entry it covers that an open card holds — its `Context:` refs, its `Parts:`, its
         # `decision (paul)` members `Part of` a `Context:` entry (TD-1380) — the later held ones its mentions
         refs = [r for r in named if r in index]
         if not refs and not name and m:
             # a line with no repo: its refs looked up bare, by `card_index`'s one-repo rule, the later its mentions
-            refs = [r for r in _refs(m) if r in index]
+            refs = [r for r in _refs(m, name) if r in index]
         if not named and name and m and (pr := context_pr(m)) is not None:
             # a `Context:` naming no entry but a PR ties by that PR (TD-1552): the entry it names stands in for one
             # the `Context:` would name — on its open card whatever `needs` is; tied, never named
@@ -284,19 +284,25 @@ def _item_home(
             return lifts_home(held_up, index, inbox)
         if e.get("sweep"):
             return inbox  # the gate sweep's board PR stays on the Inbox tab, never a card by its title (TD-1854)
-        refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "pr"
+        refs, by = own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")), "pr"
     elif kind == "fork_pr":  # by its title alone: a fork's branch is a stranger's name (TD-1292)
-        refs, by = own_refs(_refs(str(e.get("title") or "")), e.get("repo")), "title"
+        refs, by = (
+            own_refs(_refs(str(e.get("title") or ""), e.get("repo")), e.get("repo")),
+            "title",
+        )
     elif kind == "login_pr":
         # another login's PR (TD-3151): by the one entry id its branch holds, since that entry waits on it (§4.9e *Work
         # in flight*), and by its title only where the branch holds none
-        ids = stage_work.branch_ids(e.get("branch"))
+        ids = stage_work.branch_ids(e.get("branch"), entryid.prefixes_of(e.get("repo")), entryid.held_of(e.get("repo")))
         named_in = str(e.get("title") or "") if not ids else " ".join(ids) if len(ids) == 1 else ""
-        refs, by = own_refs(_refs(named_in), e.get("repo")), "pr"
+        refs, by = own_refs(_refs(named_in, e.get("repo")), e.get("repo")), "pr"
     elif kind == "notice":
         # a notice of the machinery's own (§4.4b, TD-3599): on the card of the entry it names, else of its pull
         # request's, else the Inbox's *Needs you*: never a kept or a loose card
-        refs, by = own_refs(_refs(str(e.get("entry") or "")), e.get("repo")), "about"
+        refs, by = (
+            own_refs(_refs(str(e.get("entry") or ""), e.get("repo")), e.get("repo")),
+            "about",
+        )
         if (not refs or refs[0] not in index) and (named_by := pr_entry(index, e.get("repo"), e.get("pr"))) in index:
             refs, by = [str(named_by)], "pr"
     elif kind == "stuck" and (held_up := e.get("lifts_held")) is not None:
@@ -470,13 +476,14 @@ def digest_acts(sections: Mapping[str, list[dict[str, Any]]]) -> None:
             e["dismiss_all"] = [str(e["id"]), *(x["id"] for x in listed)]
 
 
-def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
+def director_joins(sections: Mapping[str, list[dict[str, Any]]], drawn: Collection[str] = ()) -> None:
     """The director's notes drawn with what they are about (§4.5 screen 6 *One place for each thing that needs the
     person*, §4.9b *a recommendation*, TD-1934), over the homed rows of every section, in place: a `recommend` leaves
     its own section and is drawn under the question it `joins` — a seat's ask or steer by its mail id, a `decide`
     line by its `board:<key>` — as that row's `director_recommends` (`{id, text, repo}`, in order), wherever that row is
     drawn; and a note or ask whose first `--about` is a board key takes that line's home (its card, else the Inbox). One
-    whose question or line is drawn nowhere keeps the home `director_home` gave it."""
+    whose question or line is drawn nowhere keeps the home `director_home` gave it. A `recommend` on a moved repo's
+    entry whose ledger row draws it (`drawn`, `ledger_for_you`'s `recommended`, TD-3622) leaves its section too."""
     rows = [e for k, got in sections.items() if k != "snoozed" for e in got]
     by_id = {str(e["id"]): e for e in rows if e.get("id") and not e.get("row")}
     by_key = {str(e["key"]): e for e in rows if e.get("row") == "board" and e.get("key")}
@@ -488,6 +495,8 @@ def director_joins(sections: Mapping[str, list[dict[str, Any]]]) -> None:
             shows = e.get("shows")
             if not director_item(e):
                 kept.append(e)
+                continue
+            if shows == "recommend" and str(e.get("id")) in drawn:
                 continue
             joins = str(e.get("joins") or "")
             if shows == "recommend" and (q := by_id.get(joins) or by_key.get(joins)) is not None:
@@ -593,8 +602,8 @@ def releases_of(
         return r if "#" in r else (f"{name}#{r}" if name else "")
 
     m = board_context(e)
-    designs = {q for r in (_refs(m) if m else ()) if (q := own(r))}
-    parts = {q for p in e.get("parts") or () for r in _refs(str(p)) if (q := own(r))}
+    designs = {q for r in (_refs(m, name) if m else ()) if (q := own(r))}
+    parts = {q for p in e.get("parts") or () for r in _refs(str(p), name) if (q := own(r))}
     rel = [h for h in holds if h["id"] in parts and (entries.get(h["id"]) or {}).get("held_by") in designs]
     offered = [str(a) for a in e.get("answers") or () if str(a).strip()]
     label = next((x for x in lb._labels(offered) if lb._lifting(x, e.get("lifts"), offered)), None)
@@ -678,17 +687,19 @@ def design_link(
     kind = e.get("row")
     if kind == "board":
         m = board_context(e)
-        got, repo = (_refs(m) if m else []), str(e.get("repo_name") or "")
+        repo = str(e.get("repo_name") or "")
+        got = _refs(m, repo) if m else []
     elif kind == "ledger":
         if e.get("why") == "yours":  # the entry's own *held* row draws it, not one the person owns
             return {}
-        got, repo = _refs(str(e.get("id") or "")), str(e.get("name") or "")
+        repo = str(e.get("name") or "")
+        got = _refs(str(e.get("id") or ""), repo)
     elif kind or e.get("kind") not in DESIGN_MAIL:
         return {}
     else:
         # its sender's repo, else no repo's: a bare ref then drops and a qualified one reads as written (TD-1541)
         own = str(e.get("repo") or "").strip() or (askers or {}).get(str(e.get("id") or ""))
-        got = own_refs(_refs(e.get("about")), own or None)
+        got = own_refs(_refs(e.get("about"), own), own or None)
         repo = ""
     if not got:
         return {}
@@ -716,7 +727,10 @@ def line_names(e: Mapping[str, Any]) -> set[str]:
     m = board_context(e)
     name = str(e.get("repo_name") or "")
     out: set[str] = set()
-    for r in [*(_refs(m) if m else ()), *(x for p in e.get("parts") or () for x in _refs(p))]:
+    for r in [
+        *(_refs(m, name) if m else ()),
+        *(x for p in e.get("parts") or () for x in _refs(p, name)),
+    ]:
         if "#" in r:
             out.add(r)
         elif name:
@@ -754,8 +768,8 @@ def covered(e: Mapping[str, Any], entries: Mapping[str, Mapping[str, Any]] | Non
     def own(r: str) -> str:
         return r if "#" in r else (f"{name}#{r}" if name else "")
 
-    ctx = [q for r in (_refs(m) if m else ()) if (q := own(r))]
-    parts = [q for p in e.get("parts") or () for r in _refs(str(p)) if (q := own(r))]
+    ctx = [q for r in (_refs(m, name) if m else ()) if (q := own(r))]
+    parts = [q for p in e.get("parts") or () for r in _refs(str(p), name) if (q := own(r))]
     out = list(dict.fromkeys([*ctx, *parts]))
     if entries:
         kids = held_members(entries)
@@ -868,7 +882,8 @@ def split_later(
                 keep.append({**e, **{k: home[k] for k in ("covers", "holds", "releases") if k in home}, **link})
     # `n` here is the rows the Inbox draws, a *waiting, then yours* one among them, so its list is not hidden; the
     # rail counts through `rail_rows`, which leaves that row out (TD-1926)
-    return {"n": sum(len(g["rows"]) for g in groups), "groups": groups}, rest, moved, unshown
+    kept = {k: lf[k] for k in ("recommended",) if lf and k in lf}  # what `director_joins` takes from its section
+    return {"n": sum(len(g["rows"]) for g in groups), "groups": groups, **kept}, rest, moved, unshown
 
 
 # a review's verdict in words on the who-closed-it line (§4.5 screen 12 *Recently completed*, TD-1899)
@@ -1063,6 +1078,8 @@ def answered_case(e: Mapping[str, Any]) -> str:
         # *waiting, then yours* (TD-1926): after every other case, so a row with an earlier word keeps it
         if e.get("then_yours"):
             return "then_yours"
+        if e.get("put_off"):
+            return "put_off"
         return "early" if e.get("early") else ""
     if a.get("until"):
         return "until"
@@ -1115,7 +1132,7 @@ def item_ref(e: Mapping[str, Any]) -> str:
         return str(e.get("key") or "")
     if row == "ledger":
         tid = str(e.get("id") or "")
-        return qid(str(e.get("name") or ""), tid) if TD_REF.fullmatch(tid) else ""
+        return qid(str(e.get("name") or ""), tid) if ITEM_REF.fullmatch(tid) else ""
     if row == "red_pr":
         return f"{e.get('repo')}#{e.get('pr')}"
     mid = str(e.get("id") or "")
@@ -1157,7 +1174,7 @@ def waits_on_me(mine: Iterable[str], wants: Mapping[str, Any]) -> list[str]:
     for w in WANTS:
         for m in wants.get(w) or ():
             ref = str(m.get("item") or "")
-            if ref and not TD_REF.fullmatch(ref) and ref not in out:
+            if ref and not ITEM_REF.fullmatch(ref) and ref not in out:
                 out.append(ref)
     return out
 
@@ -1267,6 +1284,10 @@ def attach(
             # *waiting, then yours* (§4.5 screen 12 *A press is never left stranded*, TD-1926): a held entry, a line
             # covering one, or an `ask --lift` on one, whose question waits on open work — grey, never a Decide item
             return "answered", "", None
+        if e.get("put_off") and want in WANTS:
+            # *you said not yet* (§4.4b *Not yet puts a question or a step off*): in the grey section, counted on no
+            # pill, its whole bar drawn (`answered_case` `put_off`)
+            return "answered", "", None
         if e.get("early") and want in WANTS:
             # *asked early* (§4.5 screen 12 *A question asked early is no want while its entry waits*, TD-2172): an
             # entry, a line covering only such entries, or an `ask --lift` on one — in the grey section, counted on
@@ -1323,7 +1344,7 @@ def attach(
             e = {**e, "lift_reply": lift}
         if (
             e.get("row") == "ledger"
-            and (want in WANTS or (want == "answered" and answered_case(e) in ("then_yours", "early")))
+            and (want in WANTS or (want == "answered" and answered_case(e) in ("then_yours", "early", "put_off")))
             and (str(e.get("on_row") or "") in strip_rows or covered_by(e, strip))
         ):
             # only the entry's own question goes, its grey *waiting, then yours* and *asked early* too, the line
@@ -1360,6 +1381,18 @@ def attach(
                 "red": e.get("row") == "red_pr",
                 # a board line's own kind, which the grouped steps read (§4.5 screen 12 *The grouped steps*, TD-3497)
                 **({"board_kind": str(e.get("kind") or "")} if e.get("row") == "board" else {}),
+                # a moved repo's step that is a need now, which they read too (§4.4b *The counts*, TD-4092). A look is
+                # none of theirs: it wants *Works* or *Not right* from somebody who looked, and draws no **Done**
+                **(
+                    {"step": True}
+                    if e.get("row") == "ledger"
+                    and e.get("moved")
+                    and e.get("why") == "yours"
+                    and not e.get("look")
+                    and not e.get("put_off")
+                    and not e.get("early")
+                    else {}
+                ),
                 # a fork's PR or another login's: no Start session, as a red PR's (TD-1292, TD-3151)
                 "fork": e.get("row") in ("fork_pr", "login_pr"),
                 # a stopped holder's state row: its own controls, no Start session and outside the header's count
@@ -1492,6 +1525,24 @@ def _cut_item(m: Mapping[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _other_spellings(index: Mapping[str, Any], id: str) -> list[str]:
+    """The qids of the open cards' entries `id` names by another of its repo's names (`TD-4` for `SL-004`, `SL-3` for
+    `TD-003`; §4.4 *An entry's id carries its repo's short name*): the same number, under a prefix of the card's repo,
+    in the repo `id` names or, bare, in any."""
+    if not (m := entryid.REF_RE.fullmatch(id.strip())):
+        return []
+    want, tid = str(m["repo"] or "").rpartition("/")[2].casefold(), m["id"]
+    found = set()
+    for k, v in index.items():
+        repo, _, held = k.partition("#")
+        if not held or ":" in repo or (want and repo.rpartition("/")[2].casefold() != want):
+            continue
+        # `held` is a card's, so its prefix is one its repo lists, known here or not
+        if entryid.same(held, tid, (*entryid.prefixes_of(repo), entryid.prefix_of(held))):
+            found.add(v[1])
+    return sorted(found)
+
+
 def card_view(
     queue: Mapping[str, Any] | None,
     mail: Mapping[str, Any] | None,
@@ -1513,6 +1564,10 @@ def card_view(
     q = queue or {}
     key = (_refs(id) or [id])[0]
     index = card_index(q)
+    if key not in index and len(named := _other_spellings(index, str(id))) > 0:
+        if len(named) > 1:
+            return {"ambiguous": [(_refs(x) or [x])[0] for x in named]}
+        key = (_refs(named[0]) or named)[0]  # a card's id as written, the index's at the ledger's width
     if key not in index:
         if "#" not in key:
             held = sorted(
@@ -1614,26 +1669,32 @@ def _finds(w: str, text: str) -> bool:
 _find_word = findrule.find_word  # a find word as `_find_text` writes it
 
 
-BESIDE_RE = entryid.BESIDE_RE
 same_td = entryid.same  # two ids one entry, by number (`TD-9` and a card's `TD-009`), else as written
 
 
+def is_beside(name: Any) -> bool:
+    """`name` is a `with-td-` name, the person's own session beside another holder (§4.5 screen 12)."""
+    return bool(entryid.beside_id(str(name or "").lower(), entryid.all_prefixes()))
+
+
 def beside_td(name: Any, ref: Any) -> bool:
-    """`name` is a `with-td-` name (`BESIDE_RE`) on `ref`, its digits compared through `same_td` as `TD-<digits>`
+    """`name` is a `with-td-` name on `ref`, its digits compared through `same_td` as `TD-<digits>`
     (so `with-td-1` never meets `TD-12`, and `with-td-012` is `TD-12`)."""
-    m = BESIDE_RE.fullmatch(str(name or "").lower())
-    return bool(m) and same_td(entryid.written(m.group(1)), ref)
+    ref = str(ref or "")
+    names = (entryid.prefix_of(ref),) if entryid.is_id(ref) else entryid.PREFIXES
+    tid = entryid.beside_id(str(name or "").lower(), names)
+    return bool(tid) and same_td(tid, ref)
 
 
 def started_on(name: Any, lane: Iterable[Any]) -> str:
     """The entry a session being started is on (§4.4 *A start under way is drawn on every page*, TD-3523): the first
     `TD-n` of its lane, else the one its `td-<n>` or `with-td-` name names, else none."""
     for ref in lane:
-        if re.fullmatch(entryid.ID, str(ref), re.I):
+        if entryid.is_id(str(ref)):
             return str(ref)
     low = str(name or "").lower()
-    m = BESIDE_RE.fullmatch(low) or entryid.NAME_RE.fullmatch(low)
-    return entryid.written(m.group(1)) if m else ""
+    names = entryid.all_prefixes()
+    return entryid.beside_id(low, names) or entryid.named_id(low, names)
 
 
 def claim_on(s: Mapping[str, Any], ref: str) -> Mapping[str, Any] | None:
@@ -1755,7 +1816,7 @@ def item_start(
         on = on_row
     else:
         on = str(card["start"])
-        if TD_REF.fullmatch(item):
+        if ITEM_REF.fullmatch(item):
             if item not in card_entries(card)[0] and item != on:
                 return {}
             on = item
@@ -1804,9 +1865,15 @@ def branch(r: Mapping[str, Any]) -> str:
         return "done"
     if r.get("held_by"):  # *waits on TD-n's question*, read before its `needs` (TD-2026)
         return "waiting"
-    if r.get("needs") and not (r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early")):
+    if r.get("needs") and not (
+        r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early") or r.get("put_off")
+    ):
         return "needs"
-    if state.startswith("waits ") or state in ("waiting", "settling") or r.get("then_yours") or r.get("early"):
+    if (
+        state.startswith("waits ")
+        or state in ("waiting", "settling")
+        or any(r.get(k) for k in ("then_yours", "early", "put_off"))
+    ):
         return "waiting"  # *asked early* too: teal, its need no test reads (TD-2184)
     return "open"
 
@@ -1817,7 +1884,7 @@ def _seg(r: Mapping[str, Any]) -> dict[str, str]:
     word = (
         ""
         # its own word: *waiting, then yours*, *asked early* (TD-2184), a held build's *waits on TD-n's question*
-        if r.get("with_you") or r.get("answered") or r.get("then_yours") or r.get("early") or r.get("held_by")
+        if any(r.get(k) for k in ("with_you", "answered", "then_yours", "early", "held_by", "put_off"))
         else {"owner": "yours to do", "decision": "your decision"}.get(str(r.get("needs") or ""), "")
     )
     return {"b": branch(r), "title": f"{r.get('show') or r.get('qid')}: {word or r.get('state') or 'open'}"}

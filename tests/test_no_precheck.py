@@ -115,7 +115,7 @@ class _Store:
 def test_the_team_page_says_a_repo_sets_no_precheck_with_the_cure(tmp_path, monkeypatch, toml, said):
     root = _repo(tmp_path, toml)
     monkeypatch.setattr(team_show, "StageStore", _Store)
-    monkeypatch.setattr(team_show, "audit_rounds", lambda *a: {})
+    monkeypatch.setattr(team_show, "audit_rounds", lambda *a, **k: {})
     monkeypatch.setattr(team_show, "_flow_doc", lambda *a: {"name": "build", **FLOW})
     head = {"word": "stopped"}
     got = team_show.call(team="t", doc=_doc(), rows={}, head=head, here="home", roots=[root])

@@ -201,9 +201,7 @@ def test_a_node_that_does_not_answer_disables_the_session_way_and_hand_still_ans
     assert got["default"] == ""
     r = c.post("/api/entry/session", json={"repo": "samscrape", "type": "debt"})
     assert r.status_code == 409 and r.json()["detail"].startswith("node1 did not answer") and created == []
-    r = c.post("/api/entry/hand", json={"repo": "samscrape", "type": "debt", "words": "an entry"})
-    assert r.status_code == 200, r.text
-    assert handed and handed[0]["teams"][0]["team"] == "sam-grind"
+    assert plan(c)["teams"][0]["team"] == "sam-grind"  # the Team pick still reads it
 
 
 def test_a_branch_the_node_cannot_tell_disables_the_session_way(tmp_path, monkeypatch):

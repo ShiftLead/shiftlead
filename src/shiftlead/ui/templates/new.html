@@ -18,6 +18,8 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
   {% if prefill.why and prefill.press == 'start' %}<div class="warn" id="resumewhy">⚠ Start session could not be one press: {{ prefill.why }} — the form is filled in as it would have started; change what needs changing and Start.</div>
   {%- elif prefill.why %}<div class="warn" id="resumewhy">⚠ Resume could not be one press: {{ prefill.why }} — the form is filled in from that session; change what needs changing and Start.</div>{% endif %}
   <form method="post" action="/new" class="col gap"{% if prefill.prefilled %} data-prefilled="1"{% endif %}>
+    {#- opened by **+ Session ▾** → *Agent* (§4.9f, TD-3637): **Start session** opens the Focus in its own window -#}
+    {%- if pop %}<input type="hidden" name="pop" value="1">{% endif %}
     {%- if intake_part %}<input type="hidden" name="intake_part" value="{{ intake_part }}"><input type="hidden" name="draft" value="{{ intake_draft }}">{% endif %}
     {#- design §4.5a New session **the form** (TD-277; TD-284 slice 1): asked in the order a
         person starts a session — who (Name, Host, Role, Profile), where (Team, Project, the
@@ -203,6 +205,7 @@ from <span class="mono">{{ name }}</span>{% if key %} <span class="mono">{{ key 
         <div class="field"><label>Resume (optional)</label><input class="input mono" name="resume" value="{{ prefill.resume }}" placeholder="the tool's session id"></div>
       </div>
     </details>
+    <p class="warn" id="starterr" role="alert" hidden></p>
     <div class="row gap end"><a class="btn" href="/">Cancel</a><button class="btn primary" type="submit">Start session</button></div>
     {#- design §4.5a New session **Room** (§4.9 *Room on a host*, TD-2887): the picked host's room, read with its other
         readings; a host with none draws this note under Start, which disables nothing #}

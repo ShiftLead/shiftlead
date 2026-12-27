@@ -59,20 +59,26 @@ ANY_PR = re.compile(r"#(\d+)")
 
 
 def qid(repo: str, tid: str) -> str:
-    """An entry across repos: `shiftlead#TD-769`, the id written `TD-NNN`."""
-    return f"{repo}#{ledger_mod._norm(tid)}"
+    """An entry across repos: `shiftlead#TD-769`, the id written `TD-NNN` and spelled as that repo's ledger has the
+    entry (`entryid.as_held`): a `Part of:`, a `<repo>#` blocker and a lift line are typed by hand, and `TD-4` there is
+    the `SL-004` the ledger holds."""
+    return f"{repo}#{entryid.as_held(ledger_mod._norm(tid), repo)}"
 
 
 # an entry named in a mail item, a board line's `Context:` or a PR's title: `TD-n`, or `<repo>#TD-n`, the
 # `<repo>` a checkout's name or its origin's path (`owner/name`, deeper for a nested group; TD-1371)
 TD_REF = entryid.prose_re()
+# a field that can hold only an id, `<repo>#` or not: read by its shape, whatever its prefix
+ITEM_REF = re.compile(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?{entryid.ID}")
 
 
-def refs(text: Any) -> list[str]:
+def refs(text: Any, repo: str | None = None) -> list[str]:
     """The entries a text names, in order, each once: `TD-n` with its number as the ledger writes it, and an
-    origin path's `<repo>` lowercased, as ledgerboard compares it (TD-1371). A list of the caller's own."""
+    origin path's `<repo>` lowercased, as ledgerboard compares it (TD-1371). `repo` is the text's own repo, whose
+    prefixes a bare id is read by beside `TD`; with none, `TD` alone. A list of the caller's own."""
     text = str(text or "")
-    return list(_refs(text) if len(text) <= REFS_KEPT else _refs.__wrapped__(text))
+    names = entryid.prefixes_of(repo)
+    return list(_refs(text, names) if len(text) <= REFS_KEPT else _refs.__wrapped__(text, names))
 
 
 # a text longer than this is searched each time: the kept texts are held, and the host agent's memory is watched
@@ -80,11 +86,11 @@ REFS_KEPT = 2000
 
 
 @functools.lru_cache(maxsize=4096)
-def _refs(text: str) -> tuple[str, ...]:
+def _refs(text: str, prefixes: tuple[str, ...] = entryid.PREFIXES) -> tuple[str, ...]:
     """`refs`' reading: each Queue reading (at most every ten seconds with nothing moved, and at each press, TD-2589)
     reads the same board lines and mail again, so each text is searched once while it is among the last few thousand
     (TD-2507)."""
-    return entryid.read(text)
+    return entryid.read(text, prefixes)
 
 
 # a completed card's entry in `card_index`, keyed `kept:<ref>` so no open card's lookup meets it: only an item that
@@ -114,7 +120,7 @@ DESIGN_KEY = "design:"
 SYNOPSIS_KEY = "synopsis:"
 # a PR whose title leads with an entry's id and the word *design* (§4.9c *The designer records its PR*): `TD-n
 # design: …`, never a build's (*TD-m: … TD-n …*) or a ledger edit's (*TD-n: …*)
-DESIGN_TITLE = re.compile(rf"^\s*{entryid.ID_N}\s+design(?=[\s:]|$)", re.I)
+DESIGN_TITLE = re.compile(rf"^\s*({entryid.ID})\s+design(?=[\s:]|$)", re.I)
 
 
 def design_prs(
@@ -139,7 +145,7 @@ def design_prs(
         for pr in (got or {}).get("open") or () if isinstance(got, Mapping) else ():
             n = pr.get("number") if isinstance(pr, Mapping) else None
             if isinstance(n, int) and not isinstance(n, bool) and (m := DESIGN_TITLE.match(str(pr.get("title") or ""))):
-                open_design.setdefault(qid(name, entryid.written(m.group(1))), []).append(pr)
+                open_design.setdefault(qid(name, m.group(1).upper()), []).append(pr)
 
     def own(q: str, e: Mapping[str, Any]) -> tuple[int, Mapping[str, Any] | None] | None:
         section = [n for n in e.get("design_pr") or () if isinstance(n, int) and not isinstance(n, bool)]
@@ -287,7 +293,8 @@ def pr_refs(name: str, prs: Mapping[str, Any] | None) -> dict[str, str]:
                 continue
             for field in order:
                 text = str(pr.get(field) or "")
-                got = [branch_ref(text)] if field == "branch" else refs(text)
+                names = entryid.prefixes_of(name)
+                got = [branch_ref(text, names, entryid.held_of(name))] if field == "branch" else refs(text, name)
                 if got := own_refs([r for r in got if r], name):
                     out[key] = got[0]
                     break
@@ -331,11 +338,18 @@ def own_refs(found: Iterable[str], repo: str | None) -> list[str]:
     elsewhere*, TD-1509): a row that names its repo never draws on another repo's card; with no `repo` it is read as
     no repo's (§4.5 screen 6 *A mail item's bare ref is its sender's repo's*, TD-1541) — only the refs written
     qualified are kept, so a bare one matches no key, the one choke point every reader of a mail item's refs
-    shares."""
+    shares. Each is then spelled as its repo's ledger has it (`held_spelling`)."""
     found = list(found)
     if not repo:
-        return [r for r in found if "#" in r]
-    return list(dict.fromkeys(r if "#" in r else f"{repo}#{r}" for r in found))
+        return list(dict.fromkeys(held_spelling(r) for r in found if "#" in r))
+    return list(dict.fromkeys(held_spelling(r if "#" in r else f"{repo}#{r}") for r in found))
+
+
+def held_spelling(q: str) -> str:
+    """A `<repo>#<id>` with its id as that repo's ledger spells the entry (`entryid.as_held`): what every lookup by a
+    card's or an entry's qid is made with."""
+    repo, _, tid = q.rpartition("#")
+    return f"{repo}#{entryid.as_held(tid, repo)}" if repo and entryid.is_id(tid) else q
 
 
 def _repo_name(root: Any) -> str:
@@ -515,7 +529,7 @@ def first_ref(about: Any, words: Any, repo: str | None = None) -> str | None:
     """The one entry a mail item names (§4.5 screen 6 *Where a row is drawn*): the first ref of its `about`,
     else the first `TD-n` of `words` (its subject and text), a bare one read as `repo`'s (its asker's, `own_refs`,
     TD-1509); None where it names none."""
-    named = own_refs(refs(about), repo) or own_refs(refs(words), repo)
+    named = own_refs(refs(about, repo), repo) or own_refs(refs(words, repo), repo)
     return named[0] if named else None
 
 
@@ -527,8 +541,8 @@ def held_refs(
     each bare `TD-n` read as `repo`'s (`own_refs`), kept where `index` holds them — its home the first, the later
     ones its mentions, never the first ref alone. `by` is `about` when the first held ref came from `about`, else
     `words`."""
-    about_refs = own_refs(refs(about), repo)
-    named = about_refs + [r for r in own_refs(refs(words), repo) if r not in about_refs]
+    about_refs = own_refs(refs(about, repo), repo)
+    named = about_refs + [r for r in own_refs(refs(words, repo), repo) if r not in about_refs]
     held = [r for r in named if r in (index or {})]
     return held, ("about" if held and held[0] in about_refs else "words")
 
@@ -536,8 +550,8 @@ def held_refs(
 def named_refs(about: Any, words: Any, repo: str | None = None) -> tuple[list[str], list[str]]:
     """Every ref a mail item names, in order — `about`'s, then those of `words` — each bare `TD-n` read as `repo`'s
     (`own_refs`), and `about`'s alone, which say where the first was read (TD-1468)."""
-    about_refs = own_refs(refs(about), repo)
-    return about_refs + [r for r in own_refs(refs(words), repo) if r not in about_refs], about_refs
+    about_refs = own_refs(refs(about, repo), repo)
+    return about_refs + [r for r in own_refs(refs(words, repo), repo) if r not in about_refs], about_refs
 
 
 def kept_or_loose(named: Iterable[str], index: Mapping[str, tuple[str, str]] | None) -> tuple[str, str, str] | None:
@@ -870,12 +884,13 @@ def _civil(v: Any) -> date | None:
 def _line_qid(ref: str, repo: str, refs_open: Mapping[str, str]) -> str | None:
     """A board line's ref as an entry across repos: a bare `TD-n` its own board's repo's, a qualified one through
     the open members' index, else as written where it names a repo by its name (TD-1355, TD-1371)."""
-    got = refs(ref)
+    got = refs(ref, repo)
     if not got:
         return None
     if "#" not in got[0]:
-        return qid(repo, got[0])
-    return refs_open.get(got[0]) or got[0]
+        return qid(repo, entryid.as_held(got[0], repo))
+    found = held_spelling(got[0])
+    return refs_open.get(found) or found
 
 
 def parent_qid(member: Mapping[str, Any]) -> str | None:
@@ -1044,7 +1059,7 @@ def _case_d_lines(
             if not isinstance(it, Mapping) or it.get("kind") != "decide" or it.get("decided"):
                 continue
             ctx = str(it.get("context") or "")
-            ref, gate = lb._context_gate(ctx)
+            ref, gate = workorders.context_gate(ctx, it.get("refs") or ())
             if ref is None or gate is None or lb._gate_key(gate) != key:
                 continue
             g = lb.CONTEXT_ANY_GATE_RE.search(ctx)
@@ -1081,7 +1096,7 @@ def lift_ask_target(repos: Mapping[str, Mapping[str, Any]], ref: str, repo: str 
     )
     if root is None:
         return None
-    tid = m.group("id").upper()
+    tid = entryid.as_held(m.group("id").upper(), name)
     open_: dict[str, dict[str, Any]] = {}
     for n, r in rs.by_name.items():
         for e in r["ledger"]["entries"]:
@@ -1151,7 +1166,7 @@ def _read_board_lines(boards: Mapping[str, Iterable[Mapping[str, Any]]]) -> list
                             "decided": str(d.get("date") or "") if d else None, "by": it.get("decided_by"),
                             "delegate": it.get("decided_delegate"), "scope": it.get("decided_scope"),
                             "said": str(d.get("text") or "") if d else "",
-                            "refs": [str(r) for r in it.get("refs") or () if refs(r)],
+                            "refs": [str(r) for r in it.get("refs") or () if refs(r, repo)],
                             "parts": [str(p) for p in it.get("parts") or ()], "closed": None, "to": [],
                             "gate": lb._context_gate(str(it.get("context") or ""))[1],
                             "at": int(it.get("at") or 0), "session": str(it.get("session") or ""),
@@ -1198,7 +1213,9 @@ def held_builds(
     person's own, and named in the `Context:` of no open undecided line of its own. [] for any other entry. `lines`
     is `_board_lines(boards)`, `asked` `_asked_lines(lines, linked)` and `newest` `_newest_lines(lines, linked)`, each
     passed by a caller that reads many designs (TD-3192, TD-3475)."""
-    if not ledger_mod.decided_by(dict(design), PERSON) or ledger_mod.is_person_owner(design.get("owner")):
+    if design.get("moved") or not ledger_mod.decided_by(dict(design), PERSON):
+        return []  # a moved repo's cover is the question's own `Covers` (§4.4b), read in `held_map`
+    if ledger_mod.is_person_owner(design.get("owner")):
         return []
     repo = str(design.get("repo") or "")
     me = qid(repo, str(design.get("id") or ""))
@@ -1267,6 +1284,8 @@ def held_map(
     newest = _newest_lines(lines, linked)
     out: dict[str, str] = {}
     for q, e in entries.items():
+        if e.get("moved") and (cover := e.get("covered_by")):
+            out[q] = qid(str(e.get("repo") or ""), str(cover))
         for b in held_builds(e, entries, boards, linked, lines=lines, asked=asked, newest=newest):
             out.setdefault(b, q)
     return out
@@ -1378,7 +1397,8 @@ def _carried_rank(ln: Mapping[str, Any]) -> int:
     """A closed line's place among same-day answers (§4.4 *One line answers*, TD-2020): the highest `TD-m` number
     its `Closed:` carries it to, 0 where it carries to none. A later answer is carried to an entry filed later, so
     the higher number is the newer answer; the board keeps no time of day."""
-    return max((int(m["n"]) for t in ln.get("to") or () if (m := TD_REF.search(str(t)))), default=0)
+    found = (re.search(entryid.ID, str(t)) for t in ln.get("to") or ())  # ids alone: read by their shape
+    return max((entryid.number(m[0]) for m in found if m), default=0)
 
 
 def board_hold(
@@ -1572,11 +1592,12 @@ def design_done(e: Mapping[str, Any]) -> bool:
     """§4.8 *A finished design lets go of its derived claim* (TD-1567): an open `design-first` entry that some entry,
     open or archived, names in `Part of:` (`parts_open`, `parts_archived` — an archived part keeps it done after its
     last build archives while the entry waits on something else, §4.9c) and whose `Blocked by:` carries no
-    `decision (paul)` — the gate alone, never an `Owner:`."""
+    `decision (paul)` and no `step (paul)` — the gate alone, never an `Owner:`."""
     return (
         str(e.get("kind") or "") == "design-first"
         and bool(e.get("parts_open") or e.get("parts_archived"))
         and not ledger_mod.decided_by(dict(e), PERSON)
+        and not any(str(b).lower() == f"step ({PERSON})" for b in e.get("blocked_by") or ())
     )
 
 
@@ -1719,7 +1740,8 @@ def holds_row(e: Any, row: OnRow, linked: Mapping[str, str] | None = None) -> bo
     if not on_person and _get(e, "bound") and not _get(e, "paused_at"):
         return True
     about = _get(e, "about")
-    for ref in own_refs(refs(about), str(_get(e, "repo") or "") or row.repo):
+    home = str(_get(e, "repo") or "") or row.repo
+    for ref in own_refs(refs(about, home), home):
         if row.qid and (linked.get(ref) if linked is not None else ref) == row.qid:
             return True
     pr = _get(e, "pr")
@@ -1952,7 +1974,7 @@ def reading(
         for b in e.get("blocked_by") or []:
             if ledger_mod.is_gate(b):
                 continue  # an `until` or `event` gate is a wait, never past reach (TD-1395)
-            if m := re.fullmatch(r"decision \((.+)\)", b):
+            if m := re.fullmatch(r"(?:decision|step) \((.+)\)", b):
                 far = m.group(1).strip().lower() != PERSON
             elif entryid.ID_RE.fullmatch(b):
                 far = qid(e["repo"], b) not in open_
@@ -2000,7 +2022,7 @@ def reading(
         for pr in (r.get("prs") or {}).get("open") or []:
             if not isinstance(pr, Mapping) or not isinstance(pr.get("number"), int):
                 continue
-            ref = branch_ref(pr.get("branch"))
+            ref = branch_ref(pr.get("branch"), entryid.prefixes_of(name), entryid.held_of(name))
             if ref and (q := qid(name, ref)) in open_:
                 prs.setdefault(q, dict(pr))
         for q, claims in held.items():
@@ -2060,6 +2082,13 @@ def reading(
             e = open_[q]
             st, needs, hold, restart = _state(e, held.get(q, []), prs.get(q), recs, now, waits, disk_full or {})
             word = st
+            # a moved repo's (§4.4b): the record says it, so no board or mail hold is read for it
+            moved = bool(e.get("moved"))
+            off = ledger_mod.put_off(e) if needs else ""
+            # an answer nobody holds yet reads so; a holder's or an open PR's word says more
+            if moved and not needs and st == "ready" and (e.get("need") or {}).get("state") == "answered":
+                st = "your answer waits for a session"
+            said = ledger_mod.answer_line(e.get("need"), now.astimezone(UTC).date()) if moved and needs else ""
             # the need rows' `with_you` mark is the person's own session on a row that waits on them (TD-1281); on
             # any other row it holds, its record is the holder alone and the row carries no mark (TD-1567)
             mine = hold if needs else None
@@ -2079,10 +2108,10 @@ def reading(
                     asker_repo=askers,
                     lines=board_lines,
                 )  # fmt: skip
-                if needs and not mine
+                if needs and not mine and not moved
                 else None
             )
-            if needs and not mine and answered is None and handed:
+            if needs and not mine and not moved and answered is None and handed:
                 # a step handed by Have a session do it, its ask open (§4.5 screen 12, TD-1660): a mail or board
                 # answer wins, and the mark below is drawn over it
                 answered = handed_hold(e, handed, boards, linked, now)
@@ -2104,12 +2133,18 @@ def reading(
             # yielding to *with you*, a press's mark, a hand-off and a mail answer about the build
             design = str(e.get("held_by") or "")
             held_word = bool(
-                design and needs and not mine and not applying and not (answered and answered.get("kind") != "board")
+                design
+                and (needs or e.get("covered_by"))  # a moved repo's covered part has no item of its own (§4.4b)
+                and not mine
+                and not applying
+                and not (answered and answered.get("kind") != "board")
             )
             if held_word:
                 st, answered = f"waits on {design.rpartition('#')[2]}'s question", None
             then_yours = fact if fact and needs and not mine and not answered and not held_word else None
             early = str(e.get("early") or "") if needs and not mine and not answered and not held_word else ""
+            if off and not mine and not applying:
+                st = off
             if then_yours:
                 st = "waiting, then yours"
             elif early:
@@ -2136,6 +2171,9 @@ def reading(
             return {
                 # the row field, where the held word stands alone: a row that yields carries none (TD-2026)
                 **({"held_by": design} if held_word else {}),
+                **({"put_off": off} if off else {}),
+                **({"moved": True} if moved else {}),  # its presses write the entry, and say so (§4.4b)
+                **({"answer_line": said} if said else {}),
                 "qid": q,
                 "repo": e["repo"],
                 "id": e["id"],
@@ -2296,7 +2334,7 @@ def open_work(entries: Mapping[str, Mapping[str, Any]], xref: Callable[[str], st
 
     out: dict[str, list[str]] = {}
     for q in entries:
-        if not held(q):
+        if not held(q) or entries[q].get("moved"):
             continue
         counted = [w for w in blockers[q] | parts[q] if not held(w) and not _reaches(blockers, w, q)]
         if counted:
@@ -2351,18 +2389,6 @@ class Counted(NamedTuple):
     gates: dict[str, list[str]]
 
 
-def gate_waits(e: Mapping[str, Any], today: str) -> list[str]:
-    """An entry's own date or event waits (§4.4 *A question whose entry only waits is asked early*, TD-2172), read
-    from its `gates` (`ledger.gates_of`): `until <date>` for each `until` day after `today`, then `event (<name>)`
-    for each event gate."""
-    g = e.get("gates")
-    if not isinstance(g, Mapping):
-        return []
-    days = sorted(str(d) for d in g.get("until") or () if str(d) > today)
-    events = [str(x.get("name") or "") for x in g.get("events") or () if isinstance(x, Mapping)]
-    return [f"until {d}" for d in days] + [f"event ({n})" for n in events if n]
-
-
 def counted_work(
     entries: Mapping[str, Mapping[str, Any]],
     xref: Callable[[str], str | None],
@@ -2379,15 +2405,17 @@ def counted_work(
     blocker whose own chain reaches the member is not added, as `open_work` drops one (a cycle of gated ids counts
     for nothing). `work` is `with_held(open_work(…))` alone, what every reader reads until the next slice switches
     them to the fact; `wide` is the fixed point. `parts` are the counted ids naming the member, or one of its held
-    builds, in `Part of:`; `gates` each member's own `gate_waits` (`today`, the UTC day, by default the clock's)."""
+    builds, in `Part of:`; `gates` each member's own `ledger.gate_waits` (`today`, the UTC day, by default the
+    clock's)."""
     today = today or datetime.now(UTC).date().isoformat()
     blockers = _open_blockers(entries, xref)
 
     def gated(q: str) -> bool:
         return ledger_mod.decided_by(dict(entries[q]), PERSON)
 
-    members = [q for q in entries if gated(q)]
-    gates = {q: w for q in members if (w := gate_waits(entries[q], today))}
+    # a moved repo's question is asked by its record's state, never by counted work (§4.4b)
+    members = [q for q in entries if gated(q) and not entries[q].get("moved")]
+    gates = {q: w for q in members if (w := ledger_mod.gate_waits(entries[q], today))}
     base = open_work(entries, xref)
     work = {q: list(ids) for q, ids in base.items()}
     while True:
@@ -2405,6 +2433,21 @@ def counted_work(
     for q, ids in work.items():
         work[q] = sorted(ids, key=lambda w: _key_sort(str(entries[w].get("key") or ""), w))
     merged = with_held(work, held, entries, xref)
+    # a moved repo's question or step is early by its record and its own gates (`ledger.is_early`, §4.4b), never by
+    # counted work: its waits are the open blockers in flight, its own or, where it has none, its parent's, and its own
+    # date or event. `wide` and `gates`
+    # alone take them: `work` is what the fact and `open_work` read
+    for q, e in entries.items():
+        if not ledger_mod.is_early(e, today):
+            continue
+        up = parent_qid(e)
+        near = blockers[q] - {w for w in blockers[q] if parent_qid(entries[w]) == q or w == up}
+        if not near and up in entries:
+            near = blockers[up] - {q}
+        if near:
+            merged[q] = sorted(near, key=lambda w: _key_sort(str(entries[w].get("key") or ""), w))
+        if own := ledger_mod.gate_waits(e, today):
+            gates[q] = own
 
     def within(p: str | None, q: str) -> bool:  # `p` is `q` or one of its held builds, however deep
         seen: set[str] = set()
@@ -2453,9 +2496,11 @@ def has_fact(q: str, counted: Counted, entries: Mapping[str, Mapping[str, Any]])
     """**The fact** (§4.4 *The card's status*, TD-1926, TD-2172): the member has an open part among its counted work,
     or is a gated `Owner: paul` entry with counted work of either kind. What the *waiting, then yours* word, the
     withheld answers, Lift and the home's stale refusal read, never `open_work` alone."""
+    e = entries.get(q) or {}
+    if e.get("moved"):  # a moved repo has no fact: its record says whether it is early (§4.4b)
+        return False
     if counted.parts.get(q):  # `counted` holds gated members alone, so the gate needs no test of its own
         return True
-    e = entries.get(q) or {}
     return bool(counted.wide.get(q)) and ledger_mod.is_person_owner(e.get("owner"))
 
 
@@ -2507,14 +2552,17 @@ def asked(
     designs = set(held.values())
     fact: dict[str, list[str]] = {}
     early: dict[str, str] = {}
-    for q in {*counted.wide, *counted.gates}:
+    for q in {*counted.wide, *counted.gates, *(q for q, e in entries.items() if ledger_mod.is_early(e))}:
         if has_fact(q, counted, entries):
             fact[q] = list(counted.wide.get(q) or ())
             continue
         e = entries.get(q) or {}
-        if q in held or q in designs or ledger_mod.is_person_owner(e.get("owner")):
+        # a design with a question is asked as any, its answer keeping work moving. A moved repo's step or
+        # `Owner: paul` entry is early as any: its record is all that is read (§4.4b)
+        if q in designs or (not e.get("moved") and (q in held or ledger_mod.is_person_owner(e.get("owner")))):
             continue
-        if line := early_line(q, counted, entries):
+        # an early record whose blocker the reading cannot name is early still
+        if line := early_line(q, counted, entries) or ("once its blocker closes" if ledger_mod.is_early(e) else ""):
             early[q] = line
     return Asked(fact, early)
 
@@ -2568,11 +2616,7 @@ def _state(
     only where the need is set. A row whose every stuck holder a full disk explains (`_full_disk`) reads `DISK_WORD`
     in *stalled*'s place, its holder carrying the spell (§4.4 *A holder a full disk stops is not stalled*)."""
     # `Owner: paul` holds nothing (TD-1375): the gate is the need, and the Owner says it is the person's to do
-    need = (
-        ("owner" if ledger_mod.is_person_owner(e.get("owner")) else "decision")
-        if ledger_mod.decided_by(dict(e), PERSON)
-        else None
-    )
+    need = ledger_mod.item_kind(e)
     own = sorted((rec for rec, _ in claims if not getattr(rec, "unattended", False)), key=lambda r: str(r.id))
     if need:
         if own:
@@ -2790,6 +2834,12 @@ def _card(
         "repos": sorted({open_[q]["repo"] for q in members}),
         "members": members,
         "passed_over": [],
+        # the card's entries whose stage's start was refused its claim (§4.5a *Queue card: start refused*, TD-4130)
+        "start_refused": [
+            {"qid": q, "why": str(open_[q]["start_refused"]).partition(" (a lease")[0]}
+            for q in members
+            if open_[q].get("start_refused")
+        ],
     }
 
 
@@ -2801,14 +2851,10 @@ def _start(members: list[str], open_: Mapping[str, Mapping[str, Any]], keyed: Ma
     # a held build is passed over, so Start session opens on its design (TD-2026)
     by_key = sorted((q for q in members if not open_[q].get("held_by")), key=lambda q: _key_sort(keyed[q], q))
     # the gate itself, not `_own`: an entry whose question waits on open work is still the one Start opens (TD-1926)
-    owned = [
-        q
-        for q in by_key
-        if ledger_mod.is_person_owner(open_[q].get("owner")) and ledger_mod.decided_by(dict(open_[q]), PERSON)
-    ]
+    owned = [q for q in by_key if ledger_mod.item_kind(open_[q]) == "owner"]
     if len(owned) == 1:
         return owned[0]
-    return next((q for q in by_key if ledger_mod.decided_by(dict(open_[q]), PERSON)), top)
+    return next((q for q in by_key if ledger_mod.item_kind(open_[q])), top)
 
 
 def card_entries(card: Mapping[str, Any]) -> tuple[list[str], list[str]]:
@@ -2843,6 +2889,7 @@ def _status(rows: list[dict[str, Any]], ents: list[Mapping[str, Any]]) -> str:
         r["needs"] and not r.get("with_you") and not r.get("answered") and not r.get("then_yours")
         and not r.get("early")  # a question asked early is no need while its entry waits (TD-2184)
         and not r.get("held_by")  # a held build's word is no need (TD-2026)
+        and not r.get("put_off")  # a question put off is no need until its day (§4.4b)
         for r in rows
     ):  # fmt: skip
         return "needs you"
@@ -2857,7 +2904,7 @@ def _status(rows: list[dict[str, Any]], ents: list[Mapping[str, Any]]) -> str:
         # blocked only by open ids (a gate is the `waiting` mark's, TD-1395)
         ids = [b for b in e.get("blocked_by") or [] if not ledger_mod.is_gate(b)]
         # an open part counts as an open id its parent is blocked by (TD-1130)
-        return bool(ids or e.get("parts_open")) and all(not b.startswith("decision (") for b in ids)
+        return bool(ids or e.get("parts_open")) and all(not b.startswith(("decision (", "step (")) for b in ids)
 
     # a held build never makes its card wait or block: its design, always left, is read (TD-2026)
     ents = [e for e in ents if not e.get("held_by")] or ents
@@ -2874,6 +2921,8 @@ def _own(e: Mapping[str, Any]) -> bool:
     nothing (TD-1375) — with no counted open work and not asked early: one with some, or asked early, waits as a
     member blocked by open ids does (TD-1926, TD-2172), read from the stamped `counted_work` and `early`, never from
     `parts_open`."""
+    if e.get("moved"):
+        return ledger_mod.person_need(e) is not None and not e.get("early")
     return ledger_mod.decided_by(dict(e), PERSON) and not e.get("counted_work") and not e.get("early")
 
 
@@ -2925,7 +2974,8 @@ def _wait(
         if w.get("on") == "until" and DATE.fullmatch(str(w.get("until") or "")):
             day = date.fromisoformat(str(w["until"]))
             words = f"{day:%b} {day.day}"
-            return {"column": words, "phrase": f"waits until {words}", "id": q}
+            said = "asks you again" if w.get("asks") else "waits until"  # put off is not `until` (§4.4b)
+            return {"column": words, "phrase": f"{said} {words}", "id": q}
         why = str(w.get("why") or "")  # the Event line's words (TD-1395)
         phrase = f"waits on {why}" if why else "waits on an event"
         e = open_[q]

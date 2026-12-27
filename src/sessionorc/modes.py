@@ -81,6 +81,7 @@ HOME_EDITS = frozenset(
         "set_settings",
         "set_reach",
         "entry_add",
+        "entry_back",
         "intake_add",
         "intake_act",
         "intake_approve",
@@ -194,7 +195,7 @@ MERGES = frozenset({"pr_merge"})
 # The director's delegated answer (§4.9b *Acting by delegation*, *`decide`*, TD-3131): the host agent writes it in its
 # own tree, as every board write-back, and its act record in the home's mailbox, so it is forwarded while the link is up
 # and refused offline.
-DECIDES = frozenset({"board_decide"})
+DECIDES = frozenset({"board_decide", "entry_decide"})
 # The rank's intents (§4.4 *A move lands*, TD-769): `ranks.json` is the home's, and a move is a person's or an
 # interactive session's wherever it sits, so `rank_move` is forwarded while the link is up and refused offline.
 RANKS = frozenset({"rank_move"})
@@ -304,6 +305,7 @@ FORWARDED = frozenset(
         "set_settings",
         "set_reach",
         "entry_add",
+        "entry_back",
         "intake",
         "intake_add",
         "intake_act",
@@ -347,6 +349,7 @@ FORWARDED = frozenset(
         "stage_end",
         "pr_merge",
         "board_decide",
+        "entry_decide",
         "rank_move",
         # a session's acts on another session, its `create`, and its `decide` (refused at the home too, TD-119)
         "send",

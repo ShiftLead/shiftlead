@@ -89,7 +89,7 @@ def entry_role(org: orgmod.Org, team: str, type_: str, files: teams.Files | None
 def entry_line(role: str, host: str = "") -> str:
     """The one line under **Open a session** (§4.5a), the page's whole sentence: what the press will start,
     and the host it starts on where that is the team's on another host (TD-1064). No name, which the **Name**
-    box beside the button shows, and no *no team* tail, which **Hand to the techlead**'s reason says (TD-1190)."""
+    box beside the button shows, and no *no team* tail, which the Inbox's hand-off says (TD-1190)."""
     on = f" on {host}" if host else ""
     return f"Starts an interactive {role} session in a new worktree{on}, with your words in its composer, not sent."
 
@@ -100,7 +100,7 @@ entry_teams = teams.entry_teams
 
 
 def entry_hand(servicing: list[dict[str, str]], records: Mapping[str, dict[str, Any]]) -> dict[str, str]:
-    """**Hand to the techlead**'s state on the Add entry form (§4.5a): `{team, to, name, why, line}`.
+    """The hand-off's state for a repo (§4.5a, the Inbox's live-look hand): `{team, to, name, why, line}`.
     `why` is the reason the button is disabled — *no team services this repo*, *this team has no
     techlead seat*, *<seat>: the techlead seat has no checkout on its host* — else empty; `line` is
     §4.10's *When it is read* for an `ask` with no bound in the form's voice (TD-1190): a seat on call —
@@ -259,7 +259,7 @@ def pr_rows(
     conflicting — its word, how long, and past `ORPHAN_AFTER` whose it is among `fleet`'s records
     (`teamrun.red_prs`, TD-613), or a filing PR the reading lists, its word *filing* and its age since `created`
     (§4.4 *A filing PR nobody holds is a work order*, TD-1811), or a PR the gate sweep opened that the reading
-    lists, its word *lift* or *sweep*, its age since its stamp and the gate it lifts in its tag's title (§4.4 *A PR
+    lists, its word *lifts* or *sweep*, its age since its stamp and what it holds in its tag's title (§4.4 *A PR
     the gate sweep opens is the team's at once*, TD-1854), or one the person handed over, its word *handed*, its age
     since the press and its order's reason in the title (§4.4 *What a hand-over gives*, TD-3162);
     `not_run` for one whose CI never started
@@ -483,6 +483,8 @@ def ledger_kept(r: Mapping[str, Any], off: bool) -> dict[str, Any]:
             (
                 {
                     **e,
+                    # a moved repo's question put off stays listed and is counted nowhere (§4.4b)
+                    **({"put_off": later} if (later := ledger.put_off(e)) else {}),
                     # what it waits for (§4.5a *Repo page: waits mark*, TD-716): the line whole on hover
                     "wait": teamrun.wait_words(e, short=True),
                     "wait_line": teamrun.wait_line(e),

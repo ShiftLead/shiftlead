@@ -69,6 +69,9 @@ PRESS_RPCS = frozenset(
         "prefs_interview",
     }
 )
+# kinds whose body carries the press's id and does nothing twice for it (a note keeps it, `intake_add`): one begun
+# and not done is run again rather than refused, so words pressed again after a lost answer land once
+RUN_AGAIN = frozenset({"intake_add"})
 WAIT_MAX = 5.0  # the most a call may name: a page names 150 ms
 DONE_KEPT = 600.0  # seconds a done operation is kept, for a page that asks after it
 FAILED_KEPT = 86400.0  # …and a failed one of a page's press: the row's error line for a day at most
@@ -171,7 +174,8 @@ class OpsMixin:
                 first, task = run
                 got = await self._press_wait(first, press.wait, task)
                 return {**got, "repeat": True} if isinstance(got, dict) else got
-            if (line := self._presses().get(press.id)) is not None:
+            line = self._presses().get(press.id)
+            if line is not None and (line.get("state") == "done" or press.kind not in RUN_AGAIN):
                 return self._press_again(line)
             press.taken = press.id
             now = datetime.now(UTC).isoformat()

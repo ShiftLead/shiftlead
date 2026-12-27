@@ -1764,6 +1764,10 @@ class SettingsMixin:
             node=got if node else None,
             own=None if node else got,
             elsewhere=await self._logins_elsewhere(node),
+            # what says whether another team's `list:` audit run still holds (§4.9d *The page*, TD-4101)
+            marks=dict(self._host_rec.get("teams") or {}),
+            graph=dict(self._graph()),  # type: ignore[attr-defined]
+            snapshotted=frozenset(self._intent_sent),  # type: ignore[attr-defined]
             head=self._team_head(name, doc),
             entries=entries,
             here=hosts.local_host().name,

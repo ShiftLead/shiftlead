@@ -83,6 +83,10 @@ def test_it_serves_the_org_with_fixture_sessions_and_leaves_nothing(tmp_path):
         # the fixture repo is served (§5 *The seams*, TD-1011): its ledger is drawn, no lack in its place
         repo = urllib.request.urlopen(url + "repo/repo", timeout=30).read().decode()
         assert 'id="unserved"' not in repo and "Technical debt" in repo
+        # and that reader runs from its copy: every module it imports came with it
+        reader = home / "repo" / "scripts" / "nudge_user_attention.py"
+        ran = subprocess.run([sys.executable, "-B", str(reader), "--help"], capture_output=True, text=True, timeout=30)
+        assert ran.returncode == 0, ran.stderr
     finally:
         proc.send_signal(signal.SIGTERM)
         assert proc.wait(timeout=30) == 0
