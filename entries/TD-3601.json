@@ -6,41 +6,15 @@
  "holder": null,
  "branch": null,
  "pr": null,
- "entered_at": "2026-12-27T01:02:34Z",
+ "entered_at": "2026-12-27T01:55:59Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": "person",
+ "offers": 0,
+ "waits": null,
  "blocked": null,
- "answers": {
-  "Promoted, now move it": "build",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "9b35d522a177-0239ccf8059f76b1",
-  "ask": "Will you make the latest merged work live, so this repo can then be moved to keeping your questions on its ledger?",
-  "context": "The move cannot be made yet: the live copy (d36025fdd) lacks TD-3596, TD-3597, TD-3598, TD-3600, TD-3622, TD-3623, TD-4092 and TD-4104, all merged and not promoted. #7126 (ledger only, precheck green, not merged) gates TD-3601 on event (move-home), which lifts when the live copy has them. Nothing was moved.",
-  "answers": {
-   "Promoted, now move it \u2014 you promote the live copy first, then a session makes the move in one pull request.": "build",
-   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "This repo is to keep each question for you on its ledger entry instead of also on the board. The running dashboard has to support that first.",
-   "rounds": [],
-   "open": "The live copy can read a moved repo but cannot yet write your answers to it. That work is merged, not live. Pull request 7126 makes the entry wait for it, and is not merged.",
-   "links": [],
-   "full": "The move cannot be made yet: the live copy (d36025fdd) lacks TD-3596, TD-3597, TD-3598, TD-3600, TD-3622, TD-3623, TD-4092 and TD-4104, all merged and not promoted. #7126 (ledger only, precheck green, not merged) gates TD-3601 on event (move-home), which lifts when the live copy has them. Nothing was moved.",
-   "recommend": "Promoted, now move it",
-   "because": "The move is ready to start once the live copy has the merged work, and nothing else is known to hold it.",
-   "by": "ao-shiftlead-build-td-3601"
-  },
-  "at": "2026-12-27T01:17:24Z",
-  "after_merge": false
- },
- "answer": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Something else: merge #7126, so the entry waits for the promote by itself and the move then starts with no further answer",
  "verdicts": {},
  "history": [
   {
@@ -79,6 +53,15 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T01:17:24Z"
+  },
+  {
+   "from": "build",
+   "outcome": "answer",
+   "reason": "Something else: merge #7126, so the entry waits for the promote by itself and the move then starts with no further answer",
+   "by": "paul",
+   "to": "build",
+   "head": null,
+   "at": "2026-12-27T01:55:59Z"
   }
  ],
  "intent": null,
@@ -87,5 +70,7 @@
   "ao-shiftlead-build-td-3601": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
