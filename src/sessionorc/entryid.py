@@ -213,9 +213,10 @@ def prefix_map() -> dict[str, list[str]]:
     return {_SPELLED.get(n, n): list(p) for n, p in _REPO_PREFIXES.items()}
 
 
-def one_repo() -> bool:
-    """Whether the readings this process took name one repo at most: a page of one repo writes its ids bare."""
-    return len(_SEEN) <= 1
+def only_repo() -> str:
+    """The one repo the readings this process took name, as it is written, or "" where they name none or several: a
+    page of that repo writes its ids bare."""
+    return _SPELLED.get(key := next(iter(_SEEN)), key) if len(_SEEN) == 1 else ""
 
 
 def show(ref: str, *, one_repo: bool = False, own: str | None = None) -> str:
@@ -244,7 +245,7 @@ def shown(ref: str, repo: str | None = None) -> str:
     named, hash_, tid = s.rpartition("#")
     if not hash_ or not is_id(tid) or _key(named) not in _SEEN:
         return s
-    return show(s, one_repo=one_repo())
+    return show(s, one_repo=bool(only_repo()))
 
 
 def all_prefixes() -> tuple[str, ...]:

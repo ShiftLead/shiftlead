@@ -61,15 +61,18 @@
         const listed = prefixesOf(r[1]);
         return listed.includes(w[2].toUpperCase()) && listed.includes(r[2].toUpperCase()) && +w[3] === +r[3];
       },
-      // `ref`, a `<repo>#<id>`, as a line of this page writes it (`entryid.show`): bare on a home of one repo and on
-      // its own Repo page, else only where its prefix is not `TD`, its repo lists it and no other repo does
+      // the repo a ref names, or "", and whether its prefix is `TD`
+      repoOf: (ref) => (parts(ref) || [])[1] || "",
+      isTd: (ref) => ((parts(ref) || [])[2] || "").toUpperCase() === "TD",
+      // `ref`, a `<repo>#<id>`, as a line of this page writes it (`entryid.show`): bare for the one repo the home reads
+      // and on its own Repo page, else only where its prefix is not `TD`, its repo lists it and no other repo does
       show(ref) {
         const r = parts(ref);
         if (!r || !r[1]) return String(ref);
         const tail = String(ref).slice(r[1].length + 1), pre = r[2].toUpperCase();
         const data = typeof document !== "undefined" ? document.body?.dataset : null;
         const page = typeof location !== "undefined" ? /^\/repo\/([^/]+)/.exec(location.pathname || "") : null;
-        if ((data && data.oneRepo !== undefined) || (page && key(decodeURIComponent(page[1])) === key(r[1]))) return tail;
+        if ((data && data.oneRepo && key(data.oneRepo) === key(r[1])) || (page && key(decodeURIComponent(page[1])) === key(r[1]))) return tail;
         const others = Object.keys(byRepo).some((o) => key(o) !== key(r[1]) && byRepo[o].includes(pre));
         return pre !== "TD" && prefixesOf(r[1]).includes(pre) && !others ? tail : String(ref);
       },
@@ -9093,6 +9096,22 @@
       return t === word || (entry && t.endsWith("#" + word)) || ids.sameWord(word, t);
     });
   };
+  // whether `ids`, the text of a card's ids, holds the entry a find's `ref` names: `apply_picks`'s rule, held to it
+  // by shared cases. A typed `TD` id reaches no further than it did (§4.4): another prefix's entry of its number is it
+  // only in a repo the picks name (`repos`, `qPickedRepos`)
+  AO.qHolds = (ids, ref, repos) => {
+    const e = AO.entryIds(), typed = !e.repoOf(ref) && e.isTd(ref);
+    return AO.qRefs(ids).some((r) => r === ref || r.replace(/^.*#/, "") === ref
+      || ((!typed || !!(repos && repos.has(e.repoOf(r)))) && e.sameWord(ref, r)));
+  };
+  // the repos the picked chips name, or null where none is picked: a team's repo (`teams`: name → repo), and a name
+  // no team holds is a repo
+  AO.qPickedRepos = (picks, teams) => {
+    if (!picks.team.length) return null;
+    const own = (t) => Object.prototype.hasOwnProperty.call(teams || {}, t);
+    const repos = new Set(picks.team.filter((t) => t !== "@director").map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
+    return repos.size ? repos : new Set(["\0"]);
+  };
   AO.qPicks = (search) => {
     const p = new URLSearchParams(search || "");
     const many = (k) => {
@@ -9217,13 +9236,8 @@
   // the Director chip (`@director`, §4.9b *The Director filter*, TD-1935) adds to the team chips: an item passes it
   // while it carries the director's open mail (`item.director`, a card's `data-director`)
   AO.qPass = (item, picks, teams) => {
-    let repos = null;
+    const repos = AO.qPickedRepos(picks, teams);
     const byDirector = picks.team.includes("@director");
-    if (picks.team.length) {
-      const own = (t) => Object.prototype.hasOwnProperty.call(teams || {}, t);
-      repos = new Set(picks.team.filter((t) => t !== "@director").map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
-      if (!repos.size) repos = new Set(["\0"]);
-    }
     const words = picks.find.split(/\s+/).filter(Boolean).map(AO.qWord);
     const statusPick = !!picks.filter;
     if (item.kind === "other") return !(statusPick || !!repos || words.length > 0);
@@ -10336,8 +10350,7 @@
     }
     // an id the find names that no open card holds is asked of the server once, for the archive's line
     function held(ref) {
-      return $$(".qgroup .qcard:not(.qstand)", lists).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
-        .some((r) => r === ref || r.replace(/^.*#/, "") === ref || AO.entryIds().sameWord(ref, r)));
+      return heldIn(lists, ref, ".qgroup .qcard:not(.qstand)");
     }
     // the window of Recently completed's lines the page holds, and the wider one picked, if any (TD-882)
     const loaded = () => ($("#qcompleted", lists) || { dataset: {} }).dataset.loaded || "day";
@@ -11258,9 +11271,9 @@
       gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true })
         .then(() => { if (findOwed && !document.hidden) askFind(); });
     });
-    function heldIn(root, ref) {
-      return $$(".qgroup .qcard", root).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
-        .some((r) => r === ref || r.replace(/^.*#/, "") === ref || AO.entryIds().sameWord(ref, r)));
+    function heldIn(root, ref, sel = ".qgroup .qcard") {
+      const repos = AO.qPickedRepos(picks, teams);
+      return $$(sel, root).some((el) => AO.qHolds(el.dataset.ids || "", ref, repos));
     }
     // ---- Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
     // a stand-in: a stub whose card the rest holds as no open card — one quiet line, its id and *done — refresh*, no

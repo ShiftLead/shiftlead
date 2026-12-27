@@ -419,7 +419,7 @@ const src = fs.readFileSync(process.argv[2], "utf8");
 const c = JSON.parse(process.argv[3]);
 global.document = { body: { dataset: { prefixes: JSON.stringify(c.prefixes) } } };
 global.location = { pathname: c.path };
-if (c.oneRepo) global.document.body.dataset.oneRepo = "";
+if (c.oneRepo) global.document.body.dataset.oneRepo = c.oneRepo;
 const AO = {};
 const s = src.indexOf("AO.entryIds = "), e = src.indexOf("\\n  };\\n", s);
 eval(src.slice(s, e + 5));
@@ -430,7 +430,43 @@ console.log(JSON.stringify(c.refs.map((r) => AO.entryIds().show(r))));
 def test_a_toast_writes_an_id_as_a_mixed_page_does(tmp_path):
     """*hold lifted on …* (§4.4 *On a screen the repo is shown only where it is needed*)."""
     refs = [f"{r}#{t}" for r, t in ENTRIES.items()] + ["other#LB-004"]
-    case = {"prefixes": entryid.prefix_map(), "refs": refs, "path": "/queue", "oneRepo": False}
+    case = {"prefixes": entryid.prefix_map(), "refs": refs, "path": "/queue", "oneRepo": ""}
     assert _probe(tmp_path, SHOW, case) == [entryid.show(r) for r in refs]
     assert _probe(tmp_path, SHOW, case | {"path": "/repo/alpha"})[1] == "SL-004"
-    assert _probe(tmp_path, SHOW, case | {"oneRepo": True, "refs": ["shiftlead#TD-004"]}) == ["TD-004"]
+    one = case | {"oneRepo": "shiftlead", "refs": ["shiftlead#TD-004", "other#TD-004"]}
+    assert _probe(tmp_path, SHOW, one) == ["TD-004", "other#TD-004"]
+
+
+@pytest.mark.parametrize("read, only", [([], ""), (["solo"], "solo"), (["solo", "duo"], "")])
+def test_the_page_names_a_repo_only_where_one_was_read(monkeypatch, read, only):
+    """So the script's writer drops no repo the server's `shown` would keep."""
+    monkeypatch.setattr(entryid, "_SEEN", set())
+    entryid.learn({f"/x/{name}": {"name": name} for name in read})
+    assert entryid.only_repo() == only
+
+
+HOLDS = """
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[2], "utf8");
+const c = JSON.parse(process.argv[3]);
+global.document = { body: { dataset: { prefixes: JSON.stringify(c.prefixes) } } };
+const AO = {};
+const cut = (name) => eval(src.slice(src.indexOf(name), src.indexOf("\\n  };\\n", src.indexOf(name)) + 5));
+["AO.entryIds = ", "AO.qRefs = ", "AO.qHolds = ", "AO.qPickedRepos = "].forEach(cut);
+console.log(JSON.stringify(c.cases.map(([find, team]) =>
+  AO.qHolds(c.ids, AO.qRefs(AO.entryIds().upper(find))[0], AO.qPickedRepos({ team }, {})))));
+"""
+
+
+def test_the_find_box_holds_an_id_where_the_server_does(tmp_path):
+    """Enter asks for the archive's line only where the box says no card holds the id (§4.4 *A typed `TD` id reaches
+    no further*): the script's rule is `apply_picks`'s, case by case."""
+    finds = ("TD-4", "td-004", "alpha#TD-4", "sl-4", "TD-9", "beta#TD-4")
+    cases = [[find, team] for find in finds for team in ([], ["alpha"], ["beta"], ["@director"])]
+    view = _view() | {"repos": list(ENTRIES)}
+    view["up_next"] = [c for c in view["up_next"] if c["top"]["repo"] == "alpha"]
+    server = [apply_picks(view, {"filter": "", "team": team, "find": find}, {})["find_miss"] is None
+              for find, team in cases]  # fmt: skip
+    case = {"prefixes": entryid.prefix_map(), "ids": "alpha#SL-004", "cases": cases}
+    assert _probe(tmp_path, HOLDS, case) == server
+    assert server[cases.index(["TD-4", []])] is False and server[cases.index(["TD-4", ["alpha"]])] is True
