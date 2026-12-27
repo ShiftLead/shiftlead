@@ -2,19 +2,19 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3956",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-27T19:24:55Z",
+ "entered_at": "2026-12-27T19:48:30Z",
  "counts": {
   "build:work-pushed": 8,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1,
   "review:changes-wanted": 2
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,9 +22,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "72d3c550c1658f27f1cb00a7c9c874b68bba3ab0",
+   "head": "f9557f9fcb26bfc2dd67b3db65e3eede7212178a",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "protected-read": {
    "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
@@ -873,6 +873,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T19:24:55Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f9557f9fcb26bfc2dd67b3db65e3eede7212178a. One finding, minor. The seventh review's five findings are cured: only the person's Start begins the ten minutes on a home that stands aside, a Start and a take-over ask origin before their span, a flow's delete counts this home's records alone, rule 13 and the notices of a repo no team names wait for the first homes' step, and the warning on a running team's page now has its screenshot, which matches its line. I took each of the four code fixes out in turn and a test failed each time. A probe of a home standing aside, its schedule asking over an hour beside the running machine of the same id, began no wait and stopped nothing on the other. 1,002 tests in 18 of the changed test files pass, as does lint; I did not run the whole suite, whose precheck is green at this head. The branch merges into main with no conflict. 1. minor: docs/design/4.5a-controls.md, the Flows page's Delete row, still says a flow is removed only where \"no open record was written under\" it. The delete now counts this home's teams' records alone (flow_save.held with home), as 4.4c says. Add \"of this home's teams\" to the row; on a home alone the two read the same, so a later pull request can carry it.",
+   "by": "ao-shiftlead-review-td-3956",
+   "to": "protected-read",
+   "head": "f9557f9fcb26bfc2dd67b3db65e3eede7212178a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T19:32:41Z",
+    "ended": "2026-12-27T19:48:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 911090,
+      "cache_write": 175737,
+      "input": 18,
+      "output": 11484,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8178
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 176,
+      "output": 131335,
+      "cache_read": 13106692,
+      "cache_write": 1456592,
+      "turns": 88,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 16.9015
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T19:48:30Z"
   }
  ],
  "intent": null,
