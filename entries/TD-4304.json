@@ -2,19 +2,20 @@
  "id": "TD-4304",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4304",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4304",
  "pr": 7118,
- "entered_at": "2026-12-27T04:38:01Z",
+ "entered_at": "2026-12-27T04:42:56Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -355,6 +361,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T04:38:01Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Fact-check of TD-4304's #7118 at 9284879. 1 (build-changing by \u00a74.8.10 only, a false figure; it changes no build and strengthens the argument): '7 of 20 starts' had a page-rows build over 20 s in their first two minutes is 8 of 20. Counted from the journal's 20 'listening on' lines, 2026-12-25 00:37 to 2026-12-26 11:28, against rows-timings.jsonl build_ms within 120 s: 25th 00:37, 03:00, 10:52, 17:05, 18:24; 26th 07:41, 11:25, 11:28; the same 8 whether a build is placed by its start or end. Two of them had a build of 59 s, not one. Fix it in docs/design/6-policies.md (A home that has just started, the Why point, both mentions of 7), docs/history/TD-4304.md \u00a76, TD-4315's Why, docs/synopses/TD-4304.md and #7118's body. 2 (minor): 'between the third and fifth minute the median build was 1.7 to 9.2 s' (6-policies.md, TD-4315's Why): the 9.2 is reproduced only by minutes 4-5 of the 11:25 start on the 26th, which takes in the builds of the 11:28 restart; with each window cut at the next start and taken as 120-300 s I get 1.7 to 8.0. Checked and holding: the late-beat and stack figures (429 of 707 slow beats in the pass, matched exactly from the journal), repo readings being replaced and never changed in place, the reading's doing-log use, and the derivation's in-process state (entryid prefixes). The second read's minors for TD-4314/TD-4315 stand and are not counted here.",
+   "by": "ao-shiftlead-fact-check-td-4304",
+   "to": "design",
+   "head": "9284879d4af700df104bfefa5d91dc5767a362e5",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4304",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T04:38:21Z",
+    "ended": "2026-12-27T04:42:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2550922,
+      "cache_write": 134824,
+      "input": 46,
+      "output": 17239,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9669
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:42:56Z"
   }
  ],
  "intent": null,
