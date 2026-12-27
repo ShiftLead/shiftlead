@@ -2,18 +2,19 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4155",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T01:27:21Z",
+ "entered_at": "2026-12-27T01:32:51Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -729,6 +735,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T01:27:21Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at beff22b0f, the design against the repo: the flow file, the cited sections, the four builds, the synopsis, the controls rows, the primer and the history hold. Two minor findings. 1. minor: TD-4284's Done when asks that a team's approval setting count over the flow's own word, but TD-4109 builds that setting and TD-4284 is Blocked by TD-4107 and the decision alone (the first read's finding, still so at this head): add TD-4109 to its blockers, or say 'once TD-4109 is built' as TD-4285 and TD-4311 do. 2. minor: the count in design \u00a74.9h, the history, the synopsis and the board item is low. At this head the ledger holds 1,642 entries of Kind: build added 2026-11-26 to 2026-12-26 and 146 designs with builds filed then, not 1,488 and 135: 1,488 is the count to 2026-12-25 and a few hours, divided by 31 days. That is 53 builds and nearly 5 designs a day, some 58 questions and not 52. The median of 2 builds, the mean of 3.4 and the conclusion, a flow for projects with few changes, stand.",
+   "by": "ao-shiftlead-second-read-td-4155",
+   "to": "fact-check",
+   "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:27:58Z",
+    "ended": "2026-12-27T01:32:51Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1654188,
+      "cache_write": 121240,
+      "input": 32,
+      "output": 10281,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6822
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T01:32:51Z"
   }
  ],
  "intent": null,
