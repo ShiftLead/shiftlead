@@ -2,7 +2,7 @@
 
 Ledgerboard: 4
 Live ref: shiftlead@promote/live
-Moved from: 332fd25764f36b757240499378e9c5dbad1df190
+Moved from: 3b67d97a3869a81846f9b747387bfffcc77b149f
 People: paul
 
 Known issues, compromises, and deferred work. Add an entry any time a problem is identified but not immediately fixed — no exceptions, however small (cadence §2: `agent-cadence path cadence.md`).
