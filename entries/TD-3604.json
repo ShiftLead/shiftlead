@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3604",
+ "holder": null,
  "branch": "build-td-3604",
  "pr": 7049,
  "entered_at": "2026-12-27T00:06:31Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "d48eed212bd0d1c3dc6950e6af1400000fe5dac3",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "d48eed212bd0d1c3dc6950e6af1400000fe5dac3",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -729,6 +734,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:06:31Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at d48eed212, the whole diff, with most care on what changes for repos that have no short name, since that part is live at once. The precheck is green on this head and it merges cleanly. The two commits main has gained since use none of the names this removes. I ran the short-name, entryid, history, synopsis, claim, stage-end, audit-end, board-edit, rank, work-order, stuck and ledger test files green (1071 passed). In a repo on TD alone, prose, branches, claims and typed ids read as before in the cases I probed. Two new findings, both minor. 1. Minor, every repo. `ao stage show <repo>#TD-n` shows this repo's record when the repo is not found. `rpc_stage_show` (src/sessionorc/agent_stage.py:431) does `names.get(other\u2026, root)`, so an unknown name, or the right name in another case, falls back to the caller's repo. Run with a repo `plain`: `nosuch#TD-004` and `Plain#TD-004` both ask for TD-004 in `plain`. On main such an id is refused (\"an entry's id is TD-n\"). It is a read and changes nothing, but the wrong entry is printed with nothing said. Fix: refuse a repo the home does not read, and match names in any case; add a test. 2. Minor, every repo. Reading a ledger is slower. `blocked_ids` (src/sessionorc/ledger.py:246) calls `entryid.spelled`, which walks every id the ledger holds for each blocker. On this repo's ledger (771 open entries) that is 0.74 s of a 5.2 s read, and a whole read took 7.1 to 7.4 s against 5.5 to 5.7 s on main, on a busy machine. It runs off the main thread, so nothing breaks. Fix: make one map by number for the reading, as `entryid._by_number` does. The last review's two minor findings (the director's typed ids, and the Repo page's *Its builds* line) are on this same head and still stand; I did not run them again or count them here.",
+   "by": "ao-shiftlead-protected-read-td-3604",
+   "to": "merge",
+   "head": "d48eed212bd0d1c3dc6950e6af1400000fe5dac3",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3604",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:07:21Z",
+    "ended": "2026-12-27T00:12:54Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 557262,
+      "cache_write": 173834,
+      "input": 12,
+      "output": 10213,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7064
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T00:12:54Z"
   }
  ],
  "intent": null,
@@ -764,6 +810,10 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "d48eed212bd0d1c3dc6950e6af1400000fe5dac3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
