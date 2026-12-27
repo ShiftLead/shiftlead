@@ -2,20 +2,20 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3780",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T06:06:36Z",
+ "entered_at": "2026-12-27T06:12:14Z",
  "counts": {
   "design:work-pushed": 11,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "head": "d09eb4328697699679d062edbfa109adc44e9b5a",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
@@ -1246,6 +1246,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T06:06:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d09eb4328. 1 (build-changing): the synopsis says 'Words you sent but did not write are left out too' and never mentions pastes, but design 4.9b 'What the script takes' reads a paste sent with nothing typed beside it (a log, or another's text pasted whole) as the person's message and hands it to the model. The dialog's words in 'The choice' also say only 'what you typed and what it answered'. Say in both that a paste sent alone is read. 2 (build-changing): the synopsis says 'Anything that would have the director ask you less is always a question'; 4.9b 'The interview may first read' limits that to what touches Always ask me, Permissions or Spending, so a Scope or Risk line that makes it ask less can be a finding. Make the synopsis and the design agree. 3 (minor): TD-4176 Location leaves out files its Fix changes: src/shiftlead/briefs/director.md, src/sessionorc/prefs_groom.py and src/shiftlead/cli.py.",
+   "by": "ao-shiftlead-first-read-td-3780",
+   "to": "design",
+   "head": "d09eb4328697699679d062edbfa109adc44e9b5a",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T06:07:17Z",
+    "ended": "2026-12-27T06:12:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2919473,
+      "cache_write": 151609,
+      "input": 46,
+      "output": 15230,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0508
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 332,
+      "output": 185628,
+      "cache_read": 19399676,
+      "cache_write": 1373752,
+      "turns": 166,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.2919
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:12:14Z"
   }
  ],
  "intent": null,
