@@ -2,17 +2,17 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4155",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T00:30:58Z",
+ "entered_at": "2026-12-27T00:35:50Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "0218a68317ac62d1bc62da0fadc17fc4ef239e9c",
+   "head": "6ad1cedd0d7b349686c507f5542a6925e37e046a",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -573,6 +573,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T00:30:58Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4155, first read of #7080 at 6ad1cedd0. 4 findings, 1 blocking. Otherwise the design meets the entry's Done when, and Worth keeping answers its three lines. 1. BLOCKING (a false statement). Design \u00a74.9c, \"hands-on reads design-wise's settings\", third point: it gives \"a fixes: whose to: is Review or Protected read\" as a setting that fits design-wise alone, \"a problem of hands-on and never of design-wise\". Protected read is wrong. It has only-when, and rule 10 (src/shiftlead/flow3.py, _fixes) refuses fixes.to on such a stage, so that setting is already a problem of design-wise. TD-4286's test names Review only and is right. Fix: drop \"or Protected read\". 2. Minor. \u00a74.9c \"A directory may not take a preset's name ... nor a built-in flow's name\" still lists design-wise, build-review, build and design-build-review, not hands-on. A person's or repo's own flow already called hands-on gives way to the built-in from the promote. The design says so for design-build-review (\"A flow already of this name gives way\") and says nothing for hands-on. 3. Minor. \u00a74.9h \"The stamp's pull request reaches the person\" says the sweep's note tells them where held: matches the board's README.md. In a moved repo (Ledgerboard 4) the Swept stamps are in the ledger's README.md (\u00a74.4b; the sweep procedure), so the case to name is whichever README holds the stamp. 4. Minor. Synopsis: \"With any team of a project on this flow, the weekly tidy-up and the tech lead land only such records by themselves.\" \u00a74.9h limits them only where a team's build stage would be told of the step, so a team on hands-on with the build step narrowed to none (or to far-reaching with no files listed) does not. Not a finding on the text: at this head the pull request conflicts with main in docs/design.md, so it needs a merge of main before it can merge.",
+   "by": "ao-shiftlead-first-read-td-4155",
+   "to": "design",
+   "head": "6ad1cedd0d7b349686c507f5542a6925e37e046a",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:32:10Z",
+    "ended": "2026-12-27T00:35:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1842625,
+      "cache_write": 154197,
+      "input": 30,
+      "output": 17031,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9714
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 168,
+      "output": 98003,
+      "cache_read": 10469576,
+      "cache_write": 762613,
+      "turns": 84,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.0778
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T00:35:50Z"
   }
  ],
  "intent": null,
