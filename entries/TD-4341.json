@@ -2,22 +2,29 @@
  "id": "TD-4341",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4341",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4341",
  "pr": 7155,
- "entered_at": "2026-12-27T07:19:07Z",
+ "entered_at": "2026-12-27T07:25:59Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3f8513f9bacd439e856cae22b592c4cdd71b5783",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T07:19:07Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7155 at 3f8513f9b. The byte figures add up and the cut of the hidden markup matches the stylesheet; one sentence about the grouped step's line has to change before builds follow it. 1. build-changing. docs/design/4.5-ui.md, *A ticket sends what it shows*: a grouped step's line \"sends its sentence and the controls a line draws\"; TD-4342's Done when says \"its sentence and Done alone\". A line draws more than that today: the press's error (`.rowerr`, with the home's held words in `.rowerr[data-op]`, from inbox_row.html's row macro), which app.css places under the line (`.qstep .qmail .mailrow > .rowerr`), and a board line's reply lines, its *decided:* line and holds line (inbox_row.html's board macro), none hidden by the `.qstep` rules. A build that follows these words drops them, so a press the home could not write shows nothing after a load; a build that follows \"what the ticket does not show is left out\" keeps them. The browser test catches only what is sent and hidden, never what is shown and dropped. Say that the line leaves out what the sheet hides and its item's other controls, and keeps every line it shows, the press's error among them; correct TD-4342's Done when to match. 2. minor. Same section: \"The card's page draws them all and is sent them all\". It draws the kind line, the folds and the consequences, but not the foot or the rule before Start session: `.tkt .qmail .mfoot` and `.tkt .qabar .qrule` apply to `.tktpage` too, and `.tktpage .qabar > .qrule` hides the rule again. It is sent them; it does not draw them. 3. minor. TD-4341 *Worth keeping*, *Not worth keeping if*: it is read off a promote's note, which says nothing until TD-4345 (Low, not named there) is live, and the smoke loads /queue with no pick, while the switch's page is about 22 KB larger. So no note can read as holding when it was never looked at, or while the needs-you page is over. Name TD-4345 and /queue in the line, or name TD-3315's live read.",
+   "by": "ao-shiftlead-first-read-td-4341",
+   "to": "design",
+   "head": "3f8513f9bacd439e856cae22b592c4cdd71b5783",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4341",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T07:20:48Z",
+    "ended": "2026-12-27T07:25:59Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1486022,
+      "cache_write": 154565,
+      "input": 28,
+      "output": 18054,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9475
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T07:25:59Z"
   }
  ],
  "intent": null,
