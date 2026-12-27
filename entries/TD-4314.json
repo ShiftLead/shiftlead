@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-4314",
  "branch": "build-td-4314",
  "pr": 7156,
  "entered_at": "2026-12-27T07:59:50Z",
@@ -11,7 +11,7 @@
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -61,7 +61,8 @@
  "closed_at": null,
  "sent_back": 0,
  "spent_before": {
-  "ao-shiftlead-build-td-4314": {}
+  "ao-shiftlead-build-td-4314": {},
+  "ao-shiftlead-review-td-4314": {}
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "last_step": null,
