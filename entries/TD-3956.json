@@ -2,17 +2,18 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3956",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-27T03:58:30Z",
+ "entered_at": "2026-12-27T04:04:53Z",
  "counts": {
   "build:work-pushed": 5,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
    "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -524,6 +530,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:58:30Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 01a0e3a2952255e3dcdd08a362ad581354d0d895. One finding must be fixed, one is minor. The four screenshots match their lines, and 520 tests in nine of the changed test files pass (test_homes, test_agent_homes, test_stage_end, test_stage_pass_agent, test_schedule, test_team_switch, test_teamstore, test_ui_teams, test_person_only), as does ruff. I did not run the whole suite; its precheck is green at this head. 1. build-changing: a schedule's start makes the host agent's tick wait on origin, on a home alone too. agent_tick.py `_schedules` is awaited as a step of the tick, `_schedule_switched` now awaits `_schedule_homes`, and that runs ls-remote, fetch and push, after waiting its turn behind any homes' step of the repo. Each git call may take 60 s (stagerecord.py GIT_TIMEOUT). Where origin fails, the reset is held as `branch` and asked again at the very next tick, with no pause, for as long as the outage lasts. So while the code host hangs, every tick (2 s apart otherwise) is held for a minute or more for each such team, and what comes after that step waits with it: mail, first prompts, doorbells, stuck work, and the next reading of every session. Probe, with the real agent's step, an origin that takes the connection and never answers, and git's bound cut to 4 s: three ticks running were each held 4.1 s, the whole bound, with `held: branch`. Before this change a switched team's schedule asked no network. The code's own rule is that the tick must not wait on the network (`_due_reports`: \"`gh` talks to the network, and the tick and its push must not wait on it\"), and the Done when says a home alone behaves as before but for its file and its writes. Run the ask in a task of its own, one for each team, its answer applied at a later tick, with a pause between tries while the branch cannot be read. Test it through `_schedules` with an ask that does not return: the present tests replace `_schedule_homes` with one that answers at once. 2. minor, cured by the same change: `_schedules` copies the team's host record before that wait and writes the copy back after it, so a change made meanwhile is lost. Probe with `_schedule_homes` replaced by a slow one that then fails: the person's Start answered \"g started\" and set the mark, and the schedule's write then took the mark off. With the real lock it needs the person's Start to be pushing when the tick copies the record, and the schedule's own ask to fail after it; the held reset would start the team later. Apply the answer to the record as it stands then, and only where the team is still there, not started and not wound down. The fifth review's six minor findings are at this same commit and still stand; I do not count them again, and they are best cured in the same round, its 1, 3, 4 and 5 above all.",
+   "by": "ao-shiftlead-protected-read-td-3956",
+   "to": "build",
+   "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:58:59Z",
+    "ended": "2026-12-27T04:04:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1008610,
+      "cache_write": 181137,
+      "input": 18,
+      "output": 10010,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8511
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:04:53Z"
   }
  ],
  "intent": null,
