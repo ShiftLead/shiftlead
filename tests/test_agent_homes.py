@@ -167,6 +167,19 @@ def test_the_schedules_start_waits_for_a_branch_it_could_not_write_and_for_the_c
     monkeypatch.setattr(homes, "start", real)
 
 
+def test_the_schedules_start_writes_nothing_on_a_home_that_stands_aside(host):
+    _a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    kept = {"aside": {"since": "2026-12-26T12:00:00Z"}}
+    h._host_rec["homes"] = {"repos": {name: copy.deepcopy(kept)}}
+    assert asyncio.run(h._schedule_homes("ao", name)) == ("left", homes.aside_words(name))
+    assert h._host_rec["homes"]["repos"][name] == kept, "no ten minutes begun, so no clock ends it"
+    with pytest.raises(RpcError, match=homes.WAIT_WORDS):  # the person's Start begins them
+        asyncio.run(h._homes_start("ao", name, person=True))
+    assert "wait" in h._host_rec["homes"]["repos"][name]
+
+
 def test_the_wait_and_standing_aside_survive_a_restart_and_hold_a_failed_step(host, monkeypatch):
     _a, make, root = host
     name = root.rsplit("/", 1)[-1]

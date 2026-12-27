@@ -227,9 +227,10 @@ class HomesMixin:
         """`(branch, home id)` as the last homes' step read them for `repo`; `(None, "")` before one has."""
         return self.__dict__.get("_homes_read", {}).get(repo) or (None, "")
 
-    async def _homes_start(self, team: str, repo: str) -> None:
+    async def _homes_start(self, team: str, repo: str, *, person: bool = False) -> None:
         """A Start's part of the homes' files (§4.4c *A team belongs to one home*), before the started mark is set:
-        refused with the design's words, or the team listed."""
+        refused with the design's words, or the team listed. `person`: the person pressed it, so it ends a standing
+        aside (*Standing aside has no clock*)."""
         root = self._homes_root(repo)
         if root is None:
             return
@@ -241,7 +242,7 @@ class HomesMixin:
             return {"marks": copy.deepcopy(self._host_rec.get("teams") or {})}  # type: ignore[attr-defined]
 
         try:
-            refusal = await self._homes(root, "start", in_turn=own, team=team, repo=repo)
+            refusal = await self._homes(root, "start", in_turn=own, team=team, repo=repo, person=person)
         except _TeamGone:
             raise
         except Exception as e:  # noqa: BLE001 — a branch not read or written refuses the Start in its words

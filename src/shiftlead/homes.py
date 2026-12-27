@@ -688,19 +688,23 @@ def start(
     team: str,
     repo: str,
     marks: Mapping[str, Any] | None,
+    person: bool = False,
     now: datetime | None = None,
 ) -> str | None:
     """A Start, the person's or the schedule's, before the started mark is set: the team listed in the same span of the
     lock that read the other files, so of two Starts of one name one push lands and the other is chosen again and
-    refused. The refusal's words, or None where the team may start. Raises `StateError` where the branch cannot be read
-    or written."""
+    refused. The refusal's words, or None where the team may start. Only the person's (`person`) begins the ten minutes
+    on a home that stands aside; the schedule's writes nothing there. Raises `StateError` where the branch cannot be
+    read or written."""
     now = now or datetime.now(UTC)
     if not store.has_origin():
         return None
+    if state.get("aside") and not person:
+        return aside_words(repo)
     for attempt in (1, 2, 3):
         try:
+            store.ask()  # before the span, inside which origin is never asked
             with store.locked():
-                store.ask()
                 store.ensure_branch()
                 branch = read(store)
                 confirm_writing(branch.files.get(me.id), state)
@@ -797,8 +801,8 @@ def take_over(
     other home's teams goes to this home's team of the same name. `name` is a listed home's, or `unlisted` for the open
     records of teams no home lists. `{refused}` in its words where it cannot; else `{teams, entries, jobs}`."""
     now = now or datetime.now(UTC)
+    store.ask()  # before the span, inside which origin is never asked
     with store.locked():
-        store.ask()
         branch = read(store)
         if not branch.present:
             return {"refused": f"{repo} has no shiftlead/state branch, so no other home works it"}

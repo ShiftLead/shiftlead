@@ -13,7 +13,17 @@ import pytest
 from test_stage_job_pass import FLOW, facts
 from test_stagerecord import _clone, repo  # noqa: F401 — the fixture
 
-from shiftlead import flow_save, homes, stage_end, stage_job, stage_job_make, stage_job_pass, stage_tick, teams
+from shiftlead import (
+    flow_save,
+    homes,
+    stage_end,
+    stage_job,
+    stage_job_make,
+    stage_job_pass,
+    stage_tick,
+    stagerecord,
+    teams,
+)
 from shiftlead.stagerecord import StageStore, StateError, StateMoved, new_record
 
 NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
@@ -53,9 +63,17 @@ class Home:
             self.marks[team] = {"stopped": {"at": "x", "by": "taken"}}
         return got
 
-    def start(self, team: str, at: datetime = NOW) -> str | None:
+    def start(self, team: str, at: datetime = NOW, *, person: bool = True) -> str | None:
         refused = homes.start(
-            self.store, self.me, self.state, self.save, team=team, repo="repo", marks=self.marks, now=at
+            self.store,
+            self.me,
+            self.state,
+            self.save,
+            team=team,
+            repo="repo",
+            marks=self.marks,
+            person=person,
+            now=at,
         )
         if refused is None:
             self.marks[team] = {"started": {"since": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "by": "person"}}
@@ -255,6 +273,32 @@ def test_a_home_that_stands_aside_starts_its_ten_minutes_at_a_start(two):
     assert a.step(NOW + timedelta(minutes=5)).held == homes.aside_words("repo"), "not cut short"
     assert a.step(NOW + timedelta(minutes=13)).held is None, "ten minutes passed clean"
     assert a.start("ao", NOW + timedelta(minutes=14)) is None
+
+
+def _apart(monkeypatch) -> None:
+    """Give each checkout a held tip of its own, as two machines have: in one process every store of an origin shares
+    one."""
+    kept: dict[str, stagerecord._Shared] = {}
+    monkeypatch.setattr(stagerecord, "_shared", lambda root: kept.setdefault(str(root), stagerecord._Shared()))
+
+
+def test_a_start_asks_origin_before_it_reads(two, monkeypatch):
+    a, b = two
+    _apart(monkeypatch)
+    a.start("ao")
+    assert "already has a team ao" in b.start("ao")  # b now holds a reading, good for two minutes
+    homes.delete_team(a.store, a.me, a.state, a.save, team="ao", now=NOW)
+    assert b.start("ao") is None, "the other home's Delete is seen"
+
+
+def test_a_take_over_asks_origin_before_it_reads(two, monkeypatch):
+    a, b = two
+    _apart(monkeypatch)
+    a.start("x")
+    b.step()
+    a.start("y")
+    got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=["ao", "x"], now=NOW)
+    assert "this home has no team y" in got["refused"], "the other home's new team is seen"
 
 
 def test_delete_frees_the_name_and_lets_go_of_open_jobs(two):
@@ -684,6 +728,25 @@ def test_a_flow_save_that_would_rekey_a_held_repos_records_is_refused(two, monke
             "made", renamed, saved["version"], {"build": "make"}, [a.root], home=a.me.id, blocked={"repo": words}
         )
     assert a.store.entry("TD-190")["stage"] == "build"
+
+
+def test_another_homes_open_record_refuses_no_delete_of_a_flow(two, tmp_path, monkeypatch):
+    a, b = two
+    a.start("ao")
+    a.store.put_entry(new_record("TD-190", "made", "build", team="ao"), "t")
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path / "home"))
+    flow = (
+        "format: 3\nname: made\nstages:\n  - name: Build\n    does: build\n    model: opus\n    takes: any\n"
+        "    work-pushed: merge\n"
+    )
+    saved = flow_save.save("made", flow, None, roots=[a.root], home=a.me.id)
+
+    def delete(home: homes.Me, root) -> dict:
+        args = {"name": "made", "text": "", "version": saved["version"], "renames": None, "delete": True}
+        return flow_save.call(**args, roots=[root], home=home.id)
+
+    assert "still holds TD-190" in delete(a.me, a.root)["refused"], "its own home keeps the flow"
+    assert delete(b.me, b.root) == {"name": "made", "deleted": True}
 
 
 def test_a_listed_team_with_no_mark_is_stopped_unless_the_settings_cannot_be_read(two):

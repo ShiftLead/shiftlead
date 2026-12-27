@@ -593,8 +593,16 @@ class StageMixin:
                     del held[name]
         if not self._first_shape_off:  # type: ignore[attr-defined]
             return
-        await self._unteamed_notices(calls, names, named)
-        for name, root in sorted(names.items()):
+        # until a step has read a repo's branch nothing says whose a team is (§4.4c): the last reading stands, and a
+        # home held back writes no notice
+        ran = self.__dict__.get("_homes_ran", ())
+        read = {n: r for n, r in names.items() if r in ran}
+        await self._unteamed_notices(
+            calls,
+            {n: r for n, r in read.items() if not self._homes_held_now(n)},  # type: ignore[attr-defined]
+            named,
+        )
+        for name, root in sorted(read.items()):
             if name not in named:
                 await self._unteamed_read(calls, name, root)
 

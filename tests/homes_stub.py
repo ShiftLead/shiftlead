@@ -23,7 +23,7 @@ class NoHomes:
     def _homes_predicate(self, repo):
         return None, ""
 
-    async def _homes_start(self, team, repo) -> None:
+    async def _homes_start(self, team, repo, *, person=False) -> None:
         pass
 
     async def _schedule_homes(self, team, repo):

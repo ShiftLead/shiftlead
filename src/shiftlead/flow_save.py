@@ -260,9 +260,9 @@ def picked(name: str) -> list[str]:
     return sorted(str(t) for t, entry in teams.items() if isinstance(entry, Mapping) and entry.get("flow") == name)
 
 
-def held(name: str, roots: Iterable[str | Path]) -> list[str]:
-    """The entries whose open record in a repo at `roots` was written under `name`."""
-    return sorted({str(record.get("id") or "?") for _root, record in open_records(roots, name)})
+def held(name: str, roots: Iterable[str | Path], home: str = "") -> list[str]:
+    """The entries whose open record in a repo at `roots` was written under `name`; with `home`, its teams' alone."""
+    return sorted({str(record.get("id") or "?") for _root, record in open_records(roots, name, home)})
 
 
 render = flow3.render  # the one writer of a flow's text, which a repo's settings laid over a built-in use too
@@ -376,7 +376,7 @@ def call(
     try:
         with _SAVING:
             if delete:
-                return _delete(name, version, running(name, where), held(name, where))
+                return _delete(name, version, running(name, where), held(name, where, home))
             return save(name, text, version, renames, where, home, blocked)
     except (ValueError, StateError, yaml.YAMLError, OSError) as e:  # FlowError and a bad org file are ValueErrors
         return {"refused": str(e)}

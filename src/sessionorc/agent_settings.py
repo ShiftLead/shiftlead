@@ -1214,7 +1214,8 @@ class SettingsMixin:
                     raise RpcError(teamstore.undeclared_refusal(name, repo, line))
         if started and not teamstore.started(self._host_rec.get("teams"), name):
             # listed on the repo's branch before the mark is set, or refused (§4.4c *A team belongs to one home*)
-            await self._homes_start(name, str(doc["teams"][name]["repo"]).strip())  # type: ignore[attr-defined]
+            repo = str(doc["teams"][name]["repo"]).strip()
+            await self._homes_start(name, repo, person=True)  # type: ignore[attr-defined]
         teams = self._host_rec.setdefault("teams", {})
         before = copy.deepcopy(teams.get(name))
         mark = teamstore.mark_started if started else teamstore.mark_stopped
