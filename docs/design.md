@@ -30,7 +30,7 @@ grep the directory, read a section by its file.
 - **§4.3** [Adapter contract](design/4.3-adapter-contract.md) — what a tool adapter supplies: argv, hooks, pane classification, the composer.
 - **§4.4** [Host agent](design/4.4-host-agent.md) — the per-host process that owns tmux, the record, the tick and the RPC.
 - **§4.4a** [Home and nodes: one session graph across hosts](design/4.4a-home-and-nodes.md) — one session graph across hosts: the home, its nodes, and how a container node is made.
-- **§4.4b** [What needs the person is on its entry](design/4.4b-what-needs-the-person.md) — a question or a step of the person's is kept on its ledger entry alone, the board keeps notes, and a seat that stopped is drawn from its record (designed, not built).
+- **§4.4b** [What needs the person is on its entry](design/4.4b-what-needs-the-person.md) — a question or a step of the person's is kept on its ledger entry alone, the board keeps notes, and a seat that stopped is drawn from its record (partly built).
 - **§4.4c** [Several homes on one repo](design/4.4c-several-homes.md) — two machines that share only a repo's origin work one ledger: a team is one home's, one home does the repo's shared work, and the person takes over from a home that is gone (designed, not built).
 - **§4.5** [UI](design/4.5-ui.md) — the pages — Sessions, Focus, Inbox, New session, Repo, Settings, Help — and what each shows.
 - **§4.5a** [Controls](design/4.5a-controls.md) — every control, what it does and who executes it; a control not in this table does not exist.
