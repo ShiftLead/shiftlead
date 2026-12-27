@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": "merging",
+ "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -778,7 +778,7 @@
   }
  ],
  "intent": null,
- "closed_at": null,
+ "closed_at": "2026-12-27T00:15:40Z",
  "spent_before": {
   "ao-shiftlead-build-td-3604": {
    "claude-sonnet-5-6": {
