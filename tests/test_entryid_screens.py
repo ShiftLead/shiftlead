@@ -5,6 +5,7 @@ repo's. Four repos: `shiftlead` on `TD`, `alpha` and `beta` sharing `SL`, `ledge
 
 from __future__ import annotations
 
+import argparse
 import json
 import shutil
 import subprocess
@@ -14,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from sessionorc import entryid
-from shiftlead import cardtext
+from shiftlead import cardtext, cli
 from shiftlead.ui import common, findrule, render
 from shiftlead.ui.queue import apply_picks, holds_of, queue_view
 from shiftlead.ui.repo import debt_cards
@@ -113,6 +114,51 @@ def test_a_home_that_reads_one_repo_bares_only_that_repos_entries(monkeypatch):
     assert common.shown_id("elsewhere#TD-4") == "elsewhere#TD-4"
     assert common.shown_id("TD-4", "elsewhere") == "elsewhere#TD-4"
     assert common.shown_id("solo#12") == "solo#12"
+
+
+def test_nothing_learned_writes_every_id_with_its_repo(monkeypatch):
+    for name, empty in (("_REPO_PREFIXES", {}), ("_REPO_IDS", {}), ("_SPELLED", {}), ("_SEEN", set())):
+        monkeypatch.setattr(entryid, name, empty)
+    for ref in ("alpha#SL-004", "beta#SL-004", "ledger#LB-004"):
+        assert entryid.show(ref) == ref
+
+
+@pytest.mark.parametrize("ui", [None, "http://elsewhere:1"])
+def test_ao_card_that_read_no_repos_names_every_repo(ui, monkeypatch, capsys):
+    for name, empty in (("_REPO_PREFIXES", {}), ("_REPO_IDS", {}), ("_SPELLED", {}), ("_SEEN", set())):
+        monkeypatch.setattr(entryid, name, empty)
+
+    def down(*_a, **_k):
+        raise cli.AgentError("down")
+
+    monkeypatch.setenv("SHIFTLEAD_SESSION", "s")
+    monkeypatch.setattr(cli, "call_sync", down)
+    monkeypatch.setattr(cli, "_ui_card", lambda base, ref: {"card": {}})
+    seen: list[str] = []
+    monkeypatch.setattr(cli, "_card_text", lambda got, cut: seen.append(entryid.show("alpha#SL-004")) or [])
+    assert cli.cmd_card(argparse.Namespace(ref="SL-004", ui=ui, json=False)) == 0
+    assert seen == ["alpha#SL-004"]
+    assert ("the repos were not read (down)" in capsys.readouterr().err) is (ui is None)
+
+
+@pytest.mark.parametrize(
+    ("text", "repo", "drawn"),
+    [
+        ("web-2#14", "shiftlead", ["web-2#14"]),  # a repo's name shaped like an id, its number still a link
+        ("web-2/group#4", "shiftlead", ["web-2/group#4"]),
+        ("alpha/web-2#14", "shiftlead", []),
+        ("SHA-256/TD-4", "shiftlead", []),  # nothing follows the `/` of a word that is no reference
+        ("gen-11/TD-4", "shiftlead", []),
+        ("PR-12/TD-4", "shiftlead", []),
+        ("TD-4/TD-5", "shiftlead", ["TD-4", "TD-5"]),
+    ],
+)
+def test_a_word_shaped_like_an_id_is_none_of_a_reference(text, repo, drawn):
+    render.set_forges(
+        [(n, f"o/{n}", "github", f"https://github.com/o/{n}") for n in (*PREFIXES, "web-2")]
+        + [("group", "web-2/group", "github", "https://github.com/web-2/group")]
+    )
+    assert [form for form, _ref, _a, _b in render.references(text, repo)] == drawn
 
 
 def test_ao_card_writes_them_as_the_queue_does():
@@ -365,3 +411,26 @@ def test_the_pages_address_and_find(tmp_path):
     got = _probe(tmp_path, PROBE, case)
     assert dict(zip(ADDRESS, got["address"], strict=True)) == ADDRESS
     assert got["finds"] == [findrule.in_tokens(findrule.find_word(w), t) for w, t in FINDS] == [True, True, False]
+
+
+SHOW = """
+const fs = require("fs");
+const src = fs.readFileSync(process.argv[2], "utf8");
+const c = JSON.parse(process.argv[3]);
+global.document = { body: { dataset: { prefixes: JSON.stringify(c.prefixes) } } };
+global.location = { pathname: c.path };
+if (c.oneRepo) global.document.body.dataset.oneRepo = "";
+const AO = {};
+const s = src.indexOf("AO.entryIds = "), e = src.indexOf("\\n  };\\n", s);
+eval(src.slice(s, e + 5));
+console.log(JSON.stringify(c.refs.map((r) => AO.entryIds().show(r))));
+"""
+
+
+def test_a_toast_writes_an_id_as_a_mixed_page_does(tmp_path):
+    """*hold lifted on …* (§4.4 *On a screen the repo is shown only where it is needed*)."""
+    refs = [f"{r}#{t}" for r, t in ENTRIES.items()] + ["other#LB-004"]
+    case = {"prefixes": entryid.prefix_map(), "refs": refs, "path": "/queue", "oneRepo": False}
+    assert _probe(tmp_path, SHOW, case) == [entryid.show(r) for r in refs]
+    assert _probe(tmp_path, SHOW, case | {"path": "/repo/alpha"})[1] == "SL-004"
+    assert _probe(tmp_path, SHOW, case | {"oneRepo": True, "refs": ["shiftlead#TD-004"]}) == ["TD-004"]

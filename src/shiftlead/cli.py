@@ -6778,9 +6778,13 @@ def cmd_card(args: argparse.Namespace) -> int:
         if args.ui or os.environ.get("SHIFTLEAD_SESSION"):
             try:
                 got = _ui_card(base, args.ref)
-                # each repo's prefixes, which say where an id is written bare; unread, every id stays qualified
-                with contextlib.suppress(AgentError):
-                    entryid.learn(call_sync("repos") or {})
+                # each repo's prefixes, which say where an id is written bare; unread, every id stays qualified.
+                # Another home's UI (`--ui`) serves repos this host's readings do not name, so none are learned
+                if not args.ui:
+                    try:
+                        entryid.learn(call_sync("repos") or {})
+                    except AgentError as e:
+                        print(f"[shiftlead] the repos were not read ({e}): every id names its repo", file=sys.stderr)
             except _NoUI:
                 raise _CardRefusal(f"no UI answers at {args.ui}" if args.ui else NO_UI_CARD) from None
         else:

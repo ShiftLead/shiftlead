@@ -221,14 +221,15 @@ def one_repo() -> bool:
 def show(ref: str, *, one_repo: bool = False, own: str | None = None) -> str:
     """`ref`, a `<repo>#<id>`, as a page or a listing writes it (§4.4 *On a screen the repo is shown only where it is
     needed*): bare on a page or line of one repo (`one_repo`, or `own` naming the ref's), and on a mixed one where its
-    prefix is not `TD` and no other known repo lists it; else as it is. What is no qualified ref is unchanged."""
+    prefix is not `TD`, the ref's own repo is known to list it and no other known repo does; else as it is, so a process
+    that has read no repo names every one. What is no qualified ref is unchanged."""
     s = str(ref or "")
     repo, hash_, tid = s.rpartition("#")
     if not hash_:
         return s
     if one_repo or (own and _key(own) == _key(repo)):
         return tid
-    if not is_id(tid) or (name := prefix_of(tid)) == PREFIX:
+    if not is_id(tid) or (name := prefix_of(tid)) == PREFIX or name not in prefixes_of(repo):
         return s
     return s if any(n != _key(repo) and name in p for n, p in _REPO_PREFIXES.items()) else tid
 

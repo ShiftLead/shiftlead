@@ -639,6 +639,7 @@ def shown_id(ref: Any, repo: Any = None) -> str:
 
 templates.env.filters["shown_id"] = shown_id
 templates.env.globals["entry_prefixes"] = entryid.prefix_map  # what `app.js`'s reader of an id takes (`<body>`)
+templates.env.globals["one_entry_repo"] = entryid.one_repo
 templates.env.globals["own_repo"] = own_repo
 templates.env.globals["cap_first"] = cap_first
 templates.env.globals["plain"] = rendermod.plain

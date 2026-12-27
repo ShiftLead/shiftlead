@@ -61,6 +61,18 @@
         const listed = prefixesOf(r[1]);
         return listed.includes(w[2].toUpperCase()) && listed.includes(r[2].toUpperCase()) && +w[3] === +r[3];
       },
+      // `ref`, a `<repo>#<id>`, as a line of this page writes it (`entryid.show`): bare on a home of one repo and on
+      // its own Repo page, else only where its prefix is not `TD`, its repo lists it and no other repo does
+      show(ref) {
+        const r = parts(ref);
+        if (!r || !r[1]) return String(ref);
+        const tail = String(ref).slice(r[1].length + 1), pre = r[2].toUpperCase();
+        const data = typeof document !== "undefined" ? document.body?.dataset : null;
+        const page = typeof location !== "undefined" ? /^\/repo\/([^/]+)/.exec(location.pathname || "") : null;
+        if ((data && data.oneRepo !== undefined) || (page && key(decodeURIComponent(page[1])) === key(r[1]))) return tail;
+        const others = Object.keys(byRepo).some((o) => key(o) !== key(r[1]) && byRepo[o].includes(pre));
+        return pre !== "TD" && prefixesOf(r[1]).includes(pre) && !others ? tail : String(ref);
+      },
       // what an address `/queue#<id>` names among the entries `qids` of the page (§4.5 screen 12 *Addresses*): `id` as
       // the entry is spelled; or, for a bare id of a prefix other than `TD` that two repos list, `repos`, naming them
       address(asked, qids) {
@@ -3234,7 +3246,7 @@
     } else AO.drawAnswer(rec);
     if (res.handed) AO.toast(res.handed.words, res.handed.ok);
     else if (res.note) AO.toast(res.note, true);
-    else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${res.lifted.split("#").pop()}`, true);
+    else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${AO.entryIds().show(res.lifted)}`, true);
     if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
   // **Not sent**: the home refused it, it failed while it was written, or it never arrived
@@ -4003,7 +4015,7 @@
       else if (action === "message" || action === "reply") say(`mailed to ${(res.delivered || []).join(", ")} — lands in the inbox, nothing typed`, true);
       if (action === "answer" && !orphanNote) say(`answered ${(res.delivered || []).join(", ")} — the reply is the answer you pressed`, true);
       // a lifting answer to an `ask --lift` (§4.10 *An `ask` that lifts the person's gate*, TD-1833)
-      const liftedRef = (r) => String(r || "").split("#").pop();
+      const liftedRef = (r) => AO.entryIds().show(r || "");
       if (["answer", "reply"].includes(action) && res.lifted) say(`hold lifted on ${liftedRef(res.lifted)}`, true);
       else if (["answer", "reply"].includes(action) && res.lifted_before) say(`${liftedRef(res.lifted_before)} was no longer held`, true);
       if (action === "unmail") {
