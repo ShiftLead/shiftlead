@@ -69,8 +69,12 @@ flows:
       # 90.2%), rounded down to 5.
       # pytest-cov writes its report in the command's own temporary directory and the command copies it to the home's
       # path once pytest has ended: the suite refuses every write under the runner's home (tests/conftest.py, TD-2446),
-      # where the home's path lies (TD-3203).
+      # where the home's path lies (TD-3203). Vendored code is tested at its source, so `ignore:` names the paths the
+      # code audit's `size:` leaves out below (*Code a repo copies in from another is not counted*, TD-4184).
+      # Off since 2026-12-27, at Paul's word, until audits group what is worked together (TD-4357): one run filed 97
+      # entries. TD-4408's build takes `every: never` out; the next run then counts from this audit's last start.
       tests-audit:
+        every: never
         touching: [src/**, tests/**]
         coverage:
           tools:
@@ -86,7 +90,13 @@ flows:
                 --cov=src --cov-report= --cov-report=xml:"$T/report.xml";
                 test -s "$T/report.xml"; } &&
                 cp "$T/report.xml" "$SHIFTLEAD_COVERAGE_REPORT" && test -s "$SHIFTLEAD_COVERAGE_REPORT"
-          ignore: ["tests/**", "docs/**", "**/*.md"]
+          ignore:
+            - tests/**
+            - docs/**
+            - "**/*.md"
+            - src/shiftlead/ui/static/vendor/**
+            - src/sessionorc/ledgerboard/**
+            - src/sessionorc/agent_cadence.py
           unlisted: ignore
           goal: {changed: 80, whole: 90}
           waive-max: 20
