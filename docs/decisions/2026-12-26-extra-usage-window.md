@@ -1,6 +1,7 @@
 # A preset for a window of extra usage, or a checklist (2026-12-26)
 
-**Status:** recommended, for TD-3537. The answer is a checklist, *Next time* below, and no preset.
+**Status:** taken for TD-3537 on 2026-12-27, as the default of a question to Paul that lapsed with no answer. The answer
+is a checklist, *Next time* below, and no preset; a word from Paul reopens it.
 
 **Read** from `settings.yml`'s history in the home's directory, the transcripts of the two sessions that prepared the
 window (`25decreset`, `td-3534`) and of a guardians-devenv session (`guards`), `ao gate`, `ao spend`, the suite slots'
