@@ -2,17 +2,18 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3781",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-27T03:12:25Z",
+ "entered_at": "2026-12-27T03:18:49Z",
  "counts": {
   "design:work-pushed": 9,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -945,6 +951,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:12:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Ready. Read at 7060de7a7, whole: the new design section, its pointers in the other sections, the synopsis, the history, the five build entries and the four shots. The design says what the Done when asks, the builds are filed, and the three Worth keeping answers are there and can be looked up. The code claims I checked hold on main: a reply to a system note is refused, and the director's permission row is such a note; the row template draws Overrule on it today; a read entry of mail goes after twelve hours and the archive after 90 days; a prompt's fill is keyed by the prompt's id; the permit gate, the kept-for-person check, the layer commit and the groom state are where the builds name them; ao decide is on main; the package's preferences carry the five headings the kinds are named for. I agree with the first read's three minor findings and add three, all minor, none needing another read. 1. minor, Worth keeping, Stores or adds: the Preferences page keeps the person's picks in the browser until Save, over a reload (the design's 'Nothing is written until Save'; TD-4183's tests). That is a store the answer does not name, and nothing says when a pick for a change that no longer waits is dropped. TD-4183 should say it. 2. minor, the Preferences page with no director: the design says the page can still be read and edited then, and TD-4183 builds that state. But the Director card, which carries the only standing link to the page, is drawn only where the org defines a director (settings.html, the Director section's condition), so the state is reached only from a proposal's row after an interview started on the command line. TD-4183 should give the page a road that does not need the card, or drop the state. 3. minor, the synopsis, What it assumes: it leaves out that ten counted and nine taken are a first choice and not measured, which the design says itself; if they are wrong a kind is offered too early or never. No bullet there is filler. The synopsis is at its 40 lines, so a line has to give way.",
+   "by": "ao-shiftlead-second-read-td-3781",
+   "to": "fact-check",
+   "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:12:56Z",
+    "ended": "2026-12-27T03:18:49Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2781562,
+      "cache_write": 138516,
+      "input": 50,
+      "output": 21871,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6478
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:18:49Z"
   }
  ],
  "intent": null,
