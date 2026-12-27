@@ -11,6 +11,7 @@ import os
 from types import SimpleNamespace
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import settings as settings_mod
 from sessionorc import teamstore as ts
@@ -22,7 +23,7 @@ from shiftlead import cli
 STAGES = [{"key": "build", "name": "Build"}, {"key": "protected-read", "name": "Protected read"}]
 
 
-class _Home(SettingsMixin):
+class _Home(NoHomes, SettingsMixin):
     def __init__(self):
         self._bg = set()
         self.pushed = 0

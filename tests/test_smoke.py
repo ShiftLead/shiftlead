@@ -4,8 +4,10 @@ server and a stub `ao`, never the live UI."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import gzip
 import importlib.util
+import io
 import json
 import re
 import socket
@@ -141,6 +143,8 @@ if m == "down":
     sys.exit(print("the host agent is not answering", file=sys.stderr) or 3)
 if m == "prose":
     sys.exit(print("not json") or 0)
+if m in ("null", "nocommit"):
+    sys.exit(print(json.dumps({{"build": None if m == "null" else {{}}}})) or 0)
 if m.startswith("build:"):
     sys.exit(print(json.dumps({{"build": {{"built_from": {{"commit": m[6:]}}}}}})) or 0)
 print('{{"ok": true}}')
@@ -155,7 +159,8 @@ ANSWER = 1.5
 
 def _ao(tmp_path: Path, fail: str | None = None, prose: str | None = None, plan: dict | None = None) -> str:
     """A stub `ao` that answers JSON, or follows `plan`: each subcommand's list, one item a call — `hang` (5 s),
-    `fail` (exit 2), `down` (exit 3), `prose` (exit 0, not JSON), `build:<sha>`, `ok` — then answers. `fail` and
+    `fail` (exit 2), `down` (exit 3), `prose` (exit 0, not JSON), `build:<sha>`, `null` (a null `build`), `nocommit`,
+    `ok` — then answers. `fail` and
     `prose` name a subcommand that does so on every call. It logs every argv."""
     plan = dict(plan or {})
     for name, how in ((fail, "fail"), (prose, "prose")):
@@ -213,6 +218,7 @@ def _run(tmp_path, port, capsys, **kw):
         kw["proc"] = _proc(tmp_path)
     kw.setdefault("cpus", 4)
     kw.setdefault("pause", 0.05)
+    kw.setdefault("settle", 0.0)  # a home long started: the three minutes have their own tests (TD-4315)
     kw.setdefault("before_file", tmp_path / sm.BEFORE_FILE)
     kw.setdefault("press_path", tmp_path / "no-presses.jsonl")
     code = sm.smoke(wait_bound=kw.pop("wait_bound", 3.0), **kw)
@@ -474,7 +480,10 @@ def test_the_reach_url_is_read_from_settings_and_handed_to_the_smoke(tmp_path, m
 
 class _Page:
     """A fake Playwright page: `wide` is wider than its window, `script` fires its `pageerror` during the load, `never`
-    times out every `goto`, `script-never` does both, `once` times out the first, `refused` raises another error."""
+    times out every `goto`, `script-never` does both, `once` times out the first, `twice` the first two,
+    `refused` raises another error. A timeout moves `clock`, where one is given, on by its bound."""
+
+    clock = None
 
     def __init__(self, behave: dict[str, str], error: type, timeout: type):
         self.behave, self.error, self.timeout, self.handlers, self.loads = behave, error, timeout, {}, 0
@@ -490,11 +499,13 @@ class _Page:
     def goto(self, url, wait_until, timeout):
         self.route = "/" + url.split("://", 1)[1].partition("/")[2]
         b = self.behave.get(self.route)
-        assert wait_until == "load" and timeout == 500 and self.unseen
+        assert wait_until == "load" and timeout in (500, 20_000) and self.unseen
         if b in ("script", "script-never"):
             self.handlers["pageerror"](RuntimeError("TypeError: x is undefined\n    at app.js:1"))
         self.gotos += 1
-        if b in ("never", "script-never") or (b == "once" and self.gotos == 1):
+        if b in ("never", "script-never") or (b == "once" and self.gotos == 1) or (b == "twice" and self.gotos <= 2):
+            if self.clock:
+                self.clock.now += timeout / 1000
             raise self.timeout("Timeout 500ms exceeded.\n=== logs ===")
         if b == "refused":
             raise self.error("net::ERR_CONNECTION_REFUSED at http://ui/\n=== logs ===")
@@ -778,7 +789,9 @@ def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spe
     args = argv.read_text().splitlines()
     assert args[args.index("--retried") + 1] == "/queue"
     got = {}
-    monkeypatch.setattr(sm, "browse", lambda base, bound, pause, retried, once: got.update(retried=retried) or 0)
+    monkeypatch.setattr(
+        sm, "browse", lambda base, bound, pause, retried, once, settle: got.update(retried=retried) or 0
+    )
     assert sm.main(args[1:]) == 0 and got["retried"] == {"/queue"}
     # a run with no slow load hands an empty set, and the child reads it as none spent; at the live bound, so a page
     # the loaded machine slows past half a second spends no retry (TD-3337)
@@ -1242,7 +1255,7 @@ def test_browse_once_loads_each_page_once_cold_with_no_retry(monkeypatch, capsys
     assert rows["/settings"]["error"].startswith("load failed:") and not rows["/settings"]["slow"]
     assert log == ["browser closed", "stopped"]
     got: dict = {}
-    monkeypatch.setattr(sm, "browse", lambda *a: got.setdefault("a", a) and 0)
+    monkeypatch.setattr(sm, "browse", lambda *a, **kw: got.setdefault("a", a) and 0)
     sm.main(["--browser", "http://ui", "--bound", "20", "--once"])
     assert got["a"][-1] is True
 
@@ -1359,23 +1372,23 @@ def _build(at: str, told: float | None, work: float = 236, read: float = 816, en
 
 def test_slow_rows_is_the_weeks_median_wait_to_be_drawn(tmp_path):
     """§4.5 *Responsiveness* (TD-3581): the UI's builds of the rows a page draws, a `rows` line each in the rows file,
-    told when the last week's median `told_ms` is past a second, with those builds' reads, own work and end medians
+    told when the last week's median `told_ms` is past two seconds, with those builds' reads, own work and end medians
     beside it; a line without `told_ms`, a press and an old build are not counted."""
     now = datetime(2026, 12, 14, 12, tzinfo=UTC)
     at = (now - timedelta(hours=1)).isoformat(timespec="seconds")
     old = (now - timedelta(days=8)).isoformat(timespec="seconds")
     f = _presses(tmp_path / "p.jsonl", [
-        *(_build(at, ms) for ms in (700, 1400, 2600)),
+        *(_build(at, ms) for ms in (1700, 2400, 3600)),
         *(_build(at, None, work=9000) for _ in range(40)),  # the minute's builds, not judged
         *(_build(old, 10) for _ in range(9)),  # older than the week
         {"at": at, "control": "kill", "answer_ms": 50},  # a press, not a build
         {"at": at, "control": "rows"},  # no figure: left out
     ])  # fmt: skip
     assert sm.slow_rows(f, now) == [
-        "rows over budget: median 1.4 s from a move told to its rows kept, over 3 builds"
+        "rows over budget: median 2.4 s from a move told to its rows kept, over 3 builds"
         " (reads 816 ms, own work 236 ms, end 178 ms)"
     ]
-    for told in (1000, 400):  # at the second, and under it: silent
+    for told in (2000, 400):  # at two seconds, and under: silent
         assert sm.slow_rows(_presses(tmp_path / f"q{told}.jsonl", [_build(at, told)]), now) == []
     older = [_build(at, None), {"at": at, "control": "rows", "build_ms": 9000, "moved": 1}]
     assert sm.slow_rows(_presses(tmp_path / "o.jsonl", older), now) == [], "a line without told_ms is not judged"
@@ -1397,12 +1410,12 @@ def test_a_week_of_rows_builds_leaves_a_week_old_press_told(tmp_path):
         timing.keep_press(home, {"at": at, "control": "dismiss", "page": "/queue", "ok": True, "answer_ms": 3000.0})
     for m in range(6 * 24 * 60):
         at = (start + timedelta(minutes=m)).isoformat(timespec="seconds")
-        timing.keep_build(home, _build(at, 1500.0))
+        timing.keep_build(home, _build(at, 2500.0))
     press = timing.press_file(home)
     assert sm.slow_presses(press, now) == ["press dismiss over budget: median 3.0 s over 20 presses"]
     assert sm.rows_file(press) == timing.rows_file(home)
     assert sm.slow_rows(sm.rows_file(press), now) == [
-        "rows over budget: median 1.5 s from a move told to its rows kept, over 8640 builds"
+        "rows over budget: median 2.5 s from a move told to its rows kept, over 8640 builds"
         " (reads 816 ms, own work 236 ms, end 178 ms)"
     ]
     assert len(timing.rows_file(home).read_text().splitlines()) == 8640  # under its own 20,000: none cut
@@ -1434,7 +1447,7 @@ def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, 
     home = tmp_path / "home"
 
     async def build():
-        await asyncio.sleep(1.1)
+        await asyncio.sleep(2.1)
         return {"board": ([], ""), "read_ms": 1.0, "repos_n": {"/r/a": 1}, "counts": {"n": {"/r/a": 2}}}
 
     async def run():
@@ -1447,3 +1460,275 @@ def test_a_rows_build_made_slow_is_told_on_the_note_and_fails_nothing(tmp_path, 
     code, lines = _run(tmp_path, port, capsys, press_path=f)
     told = [t for t in lines[-1].split("; ") if t.startswith("rows over budget: median ")]
     assert code == 0 and len(told) == 1 and " from a move told to its rows kept, over 1 build (reads " in told[0]
+
+
+# TD-4315 (design §6 *A home that has just started is given three minutes to settle*): no answer inside `SETTLE` of the
+# UI's port answering is tried again and spends no retry. Each runs on the smoke's own bounds and a clock it moves.
+
+SETTLING = {"settle": sm.SETTLE, "pause": sm.RETRY_PAUSE}
+
+
+def _loads(monkeypatch, clock, plan: dict, takes: dict | None = None) -> list[str]:
+    """`timed_fetch` faked on the clock: `plan[route]` is how many of its loads get no answer (True: every one), each
+    taking its bound; another takes `takes[route]` seconds, 1 by default. Returns each route asked."""
+    seen: list[str] = []
+
+    def timed_fetch(base, page, route, bound):
+        seen.append(route)
+        left = plan.get(route, 0)
+        slow = left is True or left > 0
+        if slow and left is not True:
+            plan[route] = left - 1
+        total = bound if slow else (takes or {}).get(route, 1.0)
+        clock.now += total
+        why = f"{page} {route}: no answer within {bound:g} s" if slow else None
+        got = {"page": page, "route": route, "status": None if slow else 200, "first": None if slow else 0.01}
+        return got | {"total": total, "bytes": 0, "timing": "", "why": why, "slow": slow}
+
+    monkeypatch.setattr(sm, "timed_fetch", timed_fetch)
+    return seen
+
+
+def test_a_page_unanswered_twice_while_the_home_starts_passes_and_says_how_long_after_the_ui(
+    tmp_path, stub, clock, monkeypatch, capsys
+):
+    port, _, _ = stub
+    seen = _loads(monkeypatch, clock, {"/queue": 2})
+    code, lines = _run(tmp_path, port, capsys, **SETTLING)
+    assert code == 0, lines[-1]
+    assert "Queue /queue slow while the home started: answered in 1.0 s, 75 s after the UI" in lines[-1].split("; ")
+    assert seen.count("/queue") == 4 and clock.slept == [15.0, 15.0] and "slow once" not in lines[-1]
+
+
+def test_a_page_never_answered_is_judged_after_the_three_minutes_with_its_one_retry(
+    tmp_path, stub, clock, monkeypatch, capsys
+):
+    port, _, _ = stub
+    for was, want in ((12.0, 1), (None, 0)):
+        clock.now, clock.slept = 0.0, []
+        seen = _loads(monkeypatch, clock, {"/queue": True})
+        _before(tmp_path, loads={"/queue": was})
+        code, lines = _run(tmp_path, port, capsys, frm=FROM, **SETTLING)
+        assert code == want, lines[-1]
+        assert sm.SETTLE < clock.now < sm.DEADLINE
+        assert sum("(its retry)" in ln for ln in lines) == 1
+        if want:
+            assert lines[-1].startswith("smoke failed: Queue /queue: no answer within 20 s, twice; 12.0 s before")
+            assert seen.count("/queue") == 7  # from 4 s, a try each 35 s while one begins by 180, then the retry
+        else:
+            assert f"Queue /queue slow, as before the install (no answer within 20 s) — {LOAD}" in lines[-1]
+
+
+def _reads(monkeypatch, clock, cmd: str, kind: str, times: int | bool) -> list[str]:
+    """`ao_once` faked on the clock: `cmd`'s first `times` calls (True: every one) are `slow` or `down`."""
+    calls: list[str] = []
+    left = [times]
+
+    def ao_once(ao, args, bound):
+        name = " ".join(args[:-1])
+        calls.append(name)
+        if name == cmd and (left[0] is True or left[0] > 0):
+            left[0] = left[0] if left[0] is True else left[0] - 1
+            secs = bound if kind == "slow" else 1.0
+            clock.now += secs
+            why = f"ao {cmd} --json: no answer within {bound:g} s" if kind == "slow" else f"ao {cmd} --json exited 3: x"
+            return kind, why, secs
+        clock.now += 1.0
+        return "ok", {}, 1.0
+
+    monkeypatch.setattr(sm, "ao_once", ao_once)
+    return calls
+
+
+@pytest.mark.parametrize("kind", ["slow", "down"])
+def test_an_ao_read_with_no_answer_while_the_home_starts_is_as_a_page(tmp_path, stub, clock, monkeypatch, capsys, kind):
+    port, _, _ = stub
+    _loads(monkeypatch, clock, {})
+    calls = _reads(monkeypatch, clock, "repo", kind, 2)
+    code, lines = _run(tmp_path, port, capsys, **SETTLING)
+    assert code == 0, lines[-1]
+    assert calls.count("repo") == 3
+    assert any(
+        t.startswith("ao repo --json slow while the home started: answered in 1.0 s, ") for t in lines[-1].split("; ")
+    )
+    for was, told in ((0.4, False), (None, kind == "slow")):  # an exit 3 is never told
+        clock.now = 0.0
+        calls = _reads(monkeypatch, clock, "repo", kind, True)
+        _before(tmp_path, ao={"ao repo --json": was})
+        code, lines = _run(tmp_path, port, capsys, frm=FROM, **SETTLING)
+        assert sm.SETTLE < clock.now < sm.DEADLINE
+        assert sum("ao repo --json" in ln for ln in lines[:-1] if not ln.startswith("told")) == calls.count("repo")
+        if told:
+            assert code == 0 and "ao repo --json slow, as before the install" in lines[-1]
+        else:
+            assert code == 1 and lines[-1].startswith("smoke failed: ao repo --json"), lines[-1]
+            assert "twice" in lines[-1]
+
+
+def test_the_build_read_with_a_null_build_is_tried_again_while_the_home_starts(tmp_path, stub, clock, capsys):
+    port, _, _ = stub
+    ao = _ao(tmp_path, plan={"service": ["null"] * 3 + [f"build:{SHA}"]})
+    code, lines = _run(tmp_path, port, capsys, sha=SHA, ao=ao, **SETTLING)
+    assert code == 0, lines[-1]
+    told = "ao service status --json slow while the home started: answered in 0.0 s, 45 s after the UI"
+    assert told in lines[-1].split("; ")
+    (tmp_path / "ao.log").unlink()
+    clock.now = 0.0
+    code, lines = _run(tmp_path, port, capsys, sha=SHA, ao=_ao(tmp_path, plan={"service": ["null"] * 99}), **SETTLING)
+    assert code == 1 and lines[-1] == "smoke failed: running build unknown"
+    # a try every 15 s from the port to 180 s, then the one retry
+    assert len((tmp_path / "ao.log").read_text().splitlines()) == 14
+    (tmp_path / "ao.log").unlink()
+    code, lines = _run(
+        tmp_path, port, capsys, sha=SHA, ao=_ao(tmp_path, plan={"service": ["nocommit"] * 99}), **SETTLING
+    )
+    assert code == 1 and lines[-1] == "smoke failed: running build unknown"
+    assert len((tmp_path / "ao.log").read_text().splitlines()) == 2  # an answer: the one retry it has
+
+
+@pytest.mark.parametrize(
+    ("page", "ao", "why"),
+    [
+        (500, None, "Queue /queue: status 500"),
+        ("cut", None, "Queue /queue: the body does not end its </html>"),
+        ("short", None, "Queue /queue: IncompleteRead"),
+        (None, {"repo": ["fail"]}, "ao repo --json exited 2: boom: repo"),
+        (None, {"repo": ["prose"]}, "ao repo --json: its output is not JSON"),
+        (None, {"service": [f"build:{FROM}"]}, "running build fffffff is not the promoted aaaaaaa"),
+    ],
+)
+def test_what_fails_at_once_still_does_while_the_home_starts(tmp_path, stub, clock, capsys, page, ao, why):
+    port, b, _ = stub
+    b["/queue"] = page
+    plan = {"service": [f"build:{SHA}"]} | (ao or {})
+    code, lines = _run(tmp_path, port, capsys, sha=SHA, ao=_ao(tmp_path, plan=plan), **SETTLING)
+    assert code == 1 and lines[-1].startswith(f"smoke failed: {why}"), lines[-1]
+    assert clock.slept == []
+
+
+def test_a_refused_connection_fails_at_once_while_the_home_starts(tmp_path, clock, monkeypatch, capsys):
+    monkeypatch.setattr(sm, "wait_for", lambda *a: None)  # the port answered, then refuses
+    code, lines = _run(tmp_path, sm_free_port(), capsys, **SETTLING)
+    assert code == 1 and lines[-1].startswith("smoke failed: Sessions /: ") and "refused" in lines[-1]
+    assert clock.slept == []
+
+
+def test_a_slow_load_after_the_three_minutes_has_the_one_retry_and_the_reading_before_loads_once(
+    tmp_path, stub, clock, monkeypatch, capsys
+):
+    port, _, _ = stub
+    seen = _loads(monkeypatch, clock, {"/queue": True}, takes={"/": 100.0})
+    _before(tmp_path, loads={"/queue": 3.0})
+    code, lines = _run(tmp_path, port, capsys, frm=FROM, **SETTLING)
+    assert code == 1 and lines[-1].startswith("smoke failed: Queue /queue: no answer within 20 s, twice; 3.0 s before")
+    assert seen.count("/queue") == 2 and clock.slept == [15.0]
+    seen.clear()
+    kw = {"unit": _unit(tmp_path, port), "venv": tmp_path / "no-venv", "ao": _ao(tmp_path), "frm": FROM, "sha": SHA}
+    assert sm.before(out=tmp_path / "r.json", **kw) == 0
+    assert seen == [r for _, r in sm.PAGES]
+
+
+def _half(monkeypatch, clock, tmp_path, behave: dict[str, str]) -> Path:
+    """The browser half run for real, in this process: the smoke venv's `python` is `main` on a faked Playwright
+    whose timeouts move the clock."""
+    _playwright(monkeypatch, behave)
+    monkeypatch.setattr(_Page, "clock", clock)
+    venv = tmp_path / "venv"
+    (venv / "bin").mkdir(parents=True, exist_ok=True)
+    (venv / "bin" / "python").touch()
+    real = subprocess.run
+
+    def run(argv, *a, **kw):
+        if argv[0] != str(venv / "bin" / "python"):
+            return real(argv, *a, **kw)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = sm.main(argv[2:])
+        return types.SimpleNamespace(stdout=out.getvalue(), stderr="", returncode=code)
+
+    monkeypatch.setattr(sm.subprocess, "run", run)
+    return venv
+
+
+def test_a_load_that_fires_on_its_third_try_while_the_home_starts_passes(tmp_path, stub, clock, monkeypatch, capsys):
+    port, _, _ = stub
+    venv = _half(monkeypatch, clock, tmp_path, {"/queue": "twice"})
+    code, lines = _run(tmp_path, port, capsys, venv=venv, **SETTLING)
+    assert code == 0, lines[-1]
+    assert "Queue /queue slow while the home started: answered in 0.0 s, 70 s after the UI" in lines[-1].split("; ")
+
+
+def test_a_page_late_on_a_free_try_and_again_on_its_retry_is_told_for_both(tmp_path, stub, monkeypatch, capsys):
+    port, _, _ = stub
+    row = {"page": "Queue", "route": "/queue", "error": None, "dom": [], "slow": False, "retry": 1.0}
+    venv = _venv(tmp_path, [row | {"settled": [15.0, 54.0]}])
+    code, lines = _run(tmp_path, port, capsys, venv=venv, **SETTLING)
+    assert code == 0, lines[-1]
+    said = lines[-1].split("; ")
+    assert "Queue /queue slow once: its load fired in 1.0 s on its retry" in said
+    assert any(t.startswith("Queue /queue slow while the home started: answered in 15.0 s") for t in said), said
+
+
+def test_a_load_that_never_fires_is_judged_after_the_three_minutes(tmp_path, stub, clock, monkeypatch, capsys):
+    port, _, _ = stub
+    venv = _half(monkeypatch, clock, tmp_path, {"/queue": "never"})
+    for was, want in ((14.0, 1), (None, 0)):
+        clock.now, clock.slept = 0.0, []
+        f = _before(tmp_path)
+        f.write_text(json.dumps(json.loads(f.read_text()) | {"browser": {"/queue": was}}))
+        code, lines = _run(tmp_path, port, capsys, venv=venv, frm=FROM, **SETTLING)
+        assert code == want, lines[-1]
+        assert sm.SETTLE < clock.now < sm.DEADLINE
+        if want:
+            assert "its load did not fire within 20 s, twice; 14.0 s before the install" in lines[-1]
+        else:
+            assert "Queue /queue slow, as before the install (its load did not fire" in lines[-1]
+
+
+def test_a_script_error_fails_at_once_in_a_load_that_never_fires_while_the_home_starts(
+    tmp_path, stub, clock, monkeypatch, capsys
+):
+    port, _, _ = stub
+    venv = _half(monkeypatch, clock, tmp_path, {"/queue": "script-never"})
+    code, lines = _run(tmp_path, port, capsys, venv=venv, **SETTLING)
+    assert code == 1 and lines[-1] == "smoke failed: Queue /queue: script error: TypeError: x is undefined"
+    assert clock.slept == []
+
+
+def test_a_browser_half_that_starts_after_the_three_minutes_has_the_one_retry(
+    tmp_path, stub, clock, monkeypatch, capsys
+):
+    port, _, _ = stub
+    _loads(monkeypatch, clock, {}, takes={"/": 100.0})
+    venv = _half(monkeypatch, clock, tmp_path, {"/queue": "never"})
+    code, lines = _run(tmp_path, port, capsys, venv=venv, **SETTLING)
+    assert code == 1 and "its load did not fire within 20 s, twice" in lines[-1]
+    assert clock.slept == [15.0]
+
+
+def test_a_page_that_hangs_in_the_browser_alone_is_judged_inside_the_deadline_after_the_ports_whole_wait(
+    tmp_path, stub, clock, monkeypatch, capsys
+):
+    port, _, _ = stub
+
+    def wait_for(*a):
+        clock.now += sm.WAIT_BOUND
+
+    monkeypatch.setattr(sm, "wait_for", wait_for)
+    venv = _half(monkeypatch, clock, tmp_path, {"/queue": "never"})
+    code, lines = _run(tmp_path, port, capsys, venv=venv, **SETTLING)
+    assert code == 1 and lines[-1].startswith("smoke failed: Queue /queue: its load did not fire"), lines[-1]
+    assert clock.now <= sm.WAIT_BOUND + 235 < sm.DEADLINE
+
+
+def test_the_browser_halfs_timeout_grows_by_what_is_left_of_the_three_minutes(tmp_path, monkeypatch):
+    got = []
+
+    def run(argv, *a, **kw):
+        got.append((argv, kw["timeout"]))
+        return types.SimpleNamespace(stdout="", stderr="", returncode=0)
+
+    monkeypatch.setattr(sm.subprocess, "run", run)
+    sm.browser(tmp_path / "python", "http://ui", settle=100.0)
+    argv, timeout = got[0]
+    assert timeout == sm.browser_timeout() + 100 and argv[argv.index("--settle") + 1] == "100"

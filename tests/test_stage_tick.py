@@ -1321,3 +1321,34 @@ def test_a_team_that_cannot_run_is_worded_as_its_page_words_it() -> None:
     assert stage_tick.team_cannot_run(call, "t") == "t cannot run build"
     assert stage_tick.team_cannot_run(call, "u") is None and asked == [("team_show", "t"), ("team_show", "u")]
     assert stage_tick.team_cannot_run(never, "t") is None, "a reading that fails names no reason"
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("readme", "board", "asked"),
+    [
+        ("# Ledger\n\nLedgerboard: 4\nPeople: paul\n", "# User Attention Board\n\nLedgerboard: 3\n", "paul"),
+        ("# Ledger\n\nLedgerboard: 4\nPeople: paul\n", None, "paul"),  # a moved repo may keep no board
+        (
+            README,
+            "# User Attention Board\n\nLedgerboard: 3\nPeople: sam\n",
+            "sam",
+        ),  # a repo that has not moved: the board's
+    ],
+)
+def test_the_pass_asks_the_person_the_repos_layout_names(
+    root: Path, monkeypatch: pytest.MonkeyPatch, readme: str, board: str | None, asked: str
+) -> None:
+    (root / "docs/ledger/README.md").write_text(readme, encoding="utf-8")
+    if board is not None:
+        (root / "docs/user_attention").mkdir(parents=True)
+        (root / "docs/user_attention/README.md").write_text(board, encoding="utf-8")
+    given: list[str] = []
+
+    def facts(*_a: Any, **kw: Any) -> None:
+        given.append(kw["person"])
+        return None
+
+    monkeypatch.setattr(stage_tick.stage_pass, "repo_facts", facts)
+    assert a_pass(root, Kept()) is not None
+    assert given == [asked]

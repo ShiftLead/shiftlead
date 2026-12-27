@@ -581,14 +581,6 @@ def open_records(team: str, repo: str, roots: Iterable[str | Path]) -> list[str]
     ]
 
 
-def drop_copy(team: str, repo: str, roots: Iterable[str | Path]) -> None:
-    """The team's copy of its flow removed from the state branch, at its Delete."""
-    root = _root(repo, [Path(r).expanduser() for r in roots])
-    if root is None:
-        raise StateError(f"{repo} is not a registered checkout here")
-    StageStore(root).drop_flow(team)
-
-
 def _listed_round(
     team: str,
     key: str,
@@ -685,20 +677,22 @@ def call(
     marks: Mapping[str, Any] | None = None,
     graph: Mapping[str, Session] | None = None,
     snapshotted: Collection[str] = (),
+    mine: bool = True,
 ) -> dict[str, Any]:
     """The `team_show` RPC's body, in a thread of the host agent. `node_mark` is the home's *cannot run* mark of a
     team on a node (§4.9d *A team on a node*), as the host record keeps it, `set_marks` its marks of the built-in sets,
     `node` the node's logins as it last reported them, `own` the home's read for a team here, and `elsewhere` the logins
     hosts other than the team's hold, `graph` and `snapshotted` the home's sessions and the nodes whose snapshot has
     arrived, which say whether another team's `list:` run still holds. A state branch that cannot be read costs
-    the entries and the team's own copy of its flow, said in `unread`, and never the rest of the read."""
+    the entries and the team's own copy of its flow, said in `unread`, and never the rest of the read. A team that
+    is not this home's on the repo (`mine` False, §4.4c) draws no entries and nothing of the branch."""
     where = [Path(r).expanduser() for r in roots]
     if not teamstore.switched(doc, team):
         return view(team, doc, rows, head, here, None, ())
     director = _has_director()
     teams = doc["teams"]
     root = _root(str(teams[team]["repo"]), where)
-    store = StageStore(root) if root is not None else None
+    store = StageStore(root) if root is not None and mine else None
     unread = None if root is not None else f"{teams[team]['repo']} is not a registered checkout here"
     records: list[dict[str, Any]] = []
     name = str(teams[team].get("flow") or "")
@@ -946,6 +940,7 @@ def switch_preview(
     roots: Iterable[str | Path],
     live: Iterable[str] = (),
     on_node: OnNode = None,
+    mine: bool = True,
 ) -> dict[str, Any]:
     """The switch preview (§4.9d): every open record of the team and what a switch to `flow` does to it, and the
     sessions-at-once numbers it drops. `refused` says why the team cannot run it, and Switch now is then disabled. A
@@ -967,10 +962,14 @@ def switch_preview(
     root = _root(str(entry["repo"]), where)
     if root is None:
         raise StateError(f"{entry['repo']} is not a registered checkout here")
-    store = StageStore(root)
-    with store.reading():  # the copy and the records over one tip (§4.9c *The records are read once*)
-        old = _flow_doc(team, str(entry.get("flow") or ""), store, where, str(entry["repo"]))
-        lines = switch_lines(store.entries().values(), team, row["doc"], old, live)
+    if mine:
+        store = StageStore(root)
+        with store.reading():  # the copy and the records over one tip (§4.9c *The records are read once*)
+            old = _flow_doc(team, str(entry.get("flow") or ""), store, where, str(entry["repo"]))
+            lines = switch_lines(store.entries().values(), team, row["doc"], old, live)
+    else:  # another home's name has nothing of this team's on the branch (§4.4c)
+        old = _flow_doc(team, str(entry.get("flow") or ""), None, where, str(entry["repo"]))
+        lines = []
     keys = set(_keys(row["doc"], old))
     numbers = entry.get("at_once") if isinstance(entry.get("at_once"), Mapping) else {}
     return {
@@ -992,6 +991,7 @@ def switch_push(
     roots: Iterable[str | Path],
     check: bool = True,
     on_node: OnNode = None,
+    mine: bool = True,
 ) -> list[str]:
     """A switch's commit point (§4.9d): the team's copy of `flow` pushed to the state branch, unless the copy already
     is it (a switch a restart finishes). Its stage keys, for the numbers kept. Raises where the team cannot run the
@@ -1002,6 +1002,8 @@ def switch_push(
     root = _root(repo, where)
     if root is None:
         raise StateError(f"{repo} is not a registered checkout here")
+    if not mine:  # picking its flow writes its setting alone (§4.4c)
+        return _keys(row["doc"], _flow_doc(team, str(doc["teams"][team].get("flow") or ""), None, where, repo))
     store = StageStore(root)
     with store.locked():
         old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where, repo)

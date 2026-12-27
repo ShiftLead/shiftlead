@@ -32,7 +32,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from sessionorc import (
@@ -180,6 +180,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     RESUME_MIN,  # noqa: F401
     ROUND_LINE_CAP,  # noqa: F401
     SCALE_STEP,  # noqa: F401
+    SCHEDULE_ASK_PAUSE,  # noqa: F401
     SCHEDULE_LATE,  # noqa: F401
     SEAT_ASK_LINGER,  # noqa: F401
     SEAT_IDLE_GRACE,  # noqa: F401
@@ -304,6 +305,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
 from sessionorc.agent_director import DirectorMixin
 from sessionorc.agent_doctor import DoctorMixin
 from sessionorc.agent_forget import ForgetMixin
+from sessionorc.agent_homes import HomesMixin
 from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
@@ -728,6 +730,7 @@ class HostAgent(
     LoginsMixin,
     NodeToolsMixin,
     StageMixin,
+    HomesMixin,
     PaneEndMixin,
     ForgetMixin,
     DirectorMixin,
@@ -1344,6 +1347,11 @@ class HostAgent(
         self._work_first: dict[tuple[str, str], datetime] = {}
         # §6 *Schedule* (TD-133): (team, profile, window) whose schedule has no reset to wait for, said once a run
         self._schedule_quiet: set[tuple[str, str, str]] = set()
+        # a switched team's ask of the homes' files (§6 *Schedule*, TD-3956): the task and the start it is for, when a
+        # team may be asked for again after a wait, and the wait last said
+        self._schedule_asks: dict[str, tuple[tuple[str, ...], asyncio.Task[tuple[str, str] | None]]] = {}
+        self._schedule_again: dict[str, datetime] = {}
+        self._schedule_said: dict[str, tuple[str, str]] = {}
         self._question_ended = False  # rule 8: a lapse wrote a question's mark the sweep must push (TD-274)
         # rule 9 (§6, TD-241): team → when the home's reading of *finished* first held; in memory, and
         # dropped the tick it stops holding, so a restart of the home starts the settle again
@@ -2012,6 +2020,10 @@ class HostAgent(
                 for team, rec in sorted((self._host_rec.get("teams") or {}).items())
                 if isinstance(rec, dict) and any(isinstance(rec.get(k), dict) for k in ("started", "stopped"))
             }
+            # why a team's **Start** is refused, as the homes' step last read the branch (§4.4c *Start is refused*)
+            for team, words in sorted((self.__dict__.get("_homes_refused") or {}).items()):
+                out["team_marks"].setdefault(team, {})["refused"] = words
+            out["homes"] = self._homes_readings()  # §4.4 *A stale team*, §4.9d *New team*: every listed home's teams
         else:
             out["link"] = dict(self.home_link)
         return out
@@ -5588,6 +5600,12 @@ class HostAgent(
             renames=renames,
             delete=delete,
             roots=hosts.local_host().repos(),
+            home=self._homes_id(),  # a save re-keys this home's alone
+            blocked={  # and none on a repo it is held back from
+                p.name: words
+                for p in map(PurePath, hosts.local_host().repos())
+                if (words := self._homes_held_now(p.name))
+            },
         )
         if "refused" in got:
             raise RpcError(str(got["refused"]))

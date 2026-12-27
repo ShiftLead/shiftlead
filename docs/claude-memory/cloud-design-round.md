@@ -1,6 +1,6 @@
 ---
 name: cloud-design-round
-description: How a design round runs from a claude.ai/code cloud session — ask Paul for a park on the board and wait for it to merge, propose in chat, Sonnet rounds to READY, builds listed in the PR for its reader to file, one branch
+description: How a design round runs from a claude.ai/code cloud session — ask Paul for a park on the entry and wait for it to merge, propose in chat, Sonnet rounds to READY, builds listed in the PR for its reader to file, one branch
 metadata:
   type: feedback
 ---
@@ -16,17 +16,14 @@ designer on kmaster works a stack of design PRs that can sit open for hours. If 
 compare and reconcile; never design twice (cadence §2.9).
 
 **Ask for the park first.** A cloud session cannot claim a lease (`ao progress claim` needs a session on
-kmaster), so the designer would pick the same entry. Nor does it write the board: the board is written only
-through the helpers, and a cloud session's one signal is its PR (AGENTS.md, *If you are a cloud session*). So
-ask Paul in chat, before designing, to park the entry from kmaster: a board item saying *TD-NNN is being designed
-in a cloud session at Paul's ask — not by the designer*, with a `Due:` three days out, written by
-`agent-cadence run board_edit.py add` and merged by its PR. Where `agent-cadence` runs in the container, add a
-Log line on the entry naming the park (`agent-cadence run ledger.py note TD-NNN "…"`; an open entry's Status is
-`Open` alone), else leave that to the park too. **Check that the park merged before proposing anything**: the
-designer reads the board on `main`, so an open park PR parks nothing (cadence §3.6; TD-128 was
-designed twice on 2026-09-25 this way). The design PR's body asks its reader to close the park item
-(`board_edit.py done`). The designer's brief honours a board park; a mail from Paul to the designer covers the
-current run only.
+kmaster), so the designer would pick the same entry, and a cloud session's one signal is its PR (AGENTS.md, *If you are a
+cloud session*). So
+ask Paul in chat, before designing, to park the entry from kmaster: an `until` gate three days out
+(`agent-cadence run ledger.py set TD-NNN --blocked-by "<its ids>, until <date>"`) with a Log line saying it is being
+designed in a cloud session at Paul's ask (`ledger.py note`), merged by its PR (design §4.4b: nothing of it goes on
+the board). **Check that the park merged before proposing anything**: the designer reads the ledger on `main`, so an
+open park PR parks nothing (cadence §3.6; TD-128 was designed twice on 2026-09-25 this way). The design PR's body asks
+its reader to take the gate off. A mail from Paul to the designer covers the current run only.
 
 **The round.** Read the entry, the design sections it names and the code it names (entries lag
 reality). Propose in chat first — Paul pushes back fast and decides fast; his answers are the

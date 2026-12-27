@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import shutil
+import time
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -33,11 +34,14 @@ class SyncMixin:
     _logins: dict[tuple[str, str], str]  # the home's own login by forge and host, read once and kept (§4.4, TD-3150)
 
     def _home_login(self, remote: str) -> str | None:
-        """The home's own login on `remote`'s forge (§4.4 *Another login's PR is no work order either*), read once and
-        kept, asked again by each call while it is unread; None then. Blocking where it asks: run it off the loop."""
+        """The home's own login on `remote`'s forge (§4.4 *Another login's PR is no work order either*), kept, asked
+        again by each call while it is unread and by the homes' step an hour after it was last asked (§4.4c); None while
+        unread. Blocking where it asks: run it off the loop."""
         key = sync_mod.login_host(remote)
-        if not self._logins.get(key) and (got := sync_mod.home_login(*key)):
-            self._logins[key] = got
+        if not self._logins.get(key):
+            self.__dict__.setdefault("_login_asked", {})[key] = time.monotonic()
+            if got := sync_mod.home_login(*key):
+                self._logins[key] = got
         return self._logins.get(key)
 
     def _handed(self, root: str, remote: str) -> dict[int, list[str]]:

@@ -142,7 +142,7 @@ not mix:
   adds to in `docs/cadence.toml`. An approval step or a review may run for such designs alone (*designed, not built*,
   design §4.9h). — *proposed* 2026-12-25.
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
-  `check-waits` on a live check, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
+  `check-waits` on a live check, `build-waits` on a build that cannot be made yet, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
@@ -162,7 +162,7 @@ not mix:
   2026-12-25 (TD-3963; *designed, not built*, TD-4132 and TD-4133). *Not:* escape, although the field is `Escaped from:`.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
   its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
-  where to look, it files the problems it finds in entries, those of one cause in one entry where its flow batches them,
+  where to look, it files the problems it finds in entries, those one session would fix together in one entry where its flow batches them (a **group**; *designed, not built*, TD-4407: today those of one cause),
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
   A repo may add one of its own to a built-in flow (*designed, not built*, TD-4124). *Not:* what a
@@ -317,7 +317,8 @@ not mix:
   on Paul's machines. *Not:* hub, master, server. — **decided** 2026-09-16 (Paul, design §4.4a).
   (The *home* of an agent — its checkout — is a different, older sense; say *home host agent* when
   the context could mean either.) *Several homes on one repo*: each its own host agent, sharing only the repo's
-  origin (design §4.4c, TD-2033; designed, not built).
+  origin (design §4.4c, TD-2033; each home's file and a team belonging to one home are built, TD-3956, the rest
+  designed, not built).
 - **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
   sweeper, sync merges, the daily gate sweep (but for waits another home's own log answers), a rank place for an entry
   that has none, untagged entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one
@@ -475,7 +476,7 @@ not mix:
   again on that day; its state is `waiting` (design §4.4b). *Not:* a **snooze**, which
   is an Inbox row's, or hidden. — **decided** 2026-12-23 (Paul).
 - **moved repo** — one whose ledger declares `Ledgerboard: 4`, so what needs the person is on its entries alone
-  (design §4.4b *How a repo moves*; *designed, not built*, TD-3601). — *proposed* 2026-12-22.
+  (design §4.4b *How a repo moves*; this repo's move is made, TD-3601). — *proposed* 2026-12-22.
 - **board item** — one file of the board: a question or a small step for the person, with a `Due:` date and no number.
   A word for sessions, files and these docs; on a screen it is a *question*, or an entry that is *yours*. —
   **decided** 2026-12-21 (Paul), as *entry*.

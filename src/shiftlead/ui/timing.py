@@ -179,9 +179,10 @@ class Work:
     milliseconds: `cpu`, the CPU time of the build's own steps on the loop (`Stepped`) and of its calls on worker
     threads (`off`), the decoding of the host agent's answers left out as its wait is (`read`); `gc`, the garbage
     collections that ran on those threads meanwhile, which `cpu` counts too; `parts`, each named part's wall time
-    less its waits for the host agent's answers (`part`); `waited`, those waits' sum, which a build makes in turn, and
-    `reads`, it by the call waited for. Wall
-    time past `waited` and `cpu` is waiting too: for the interpreter, the loop or a core."""
+    less its waits for the host agent's answers (`part`); `waited`, the time the build waited for those answers: the
+    wait for its seven reads, asked together, plus each later call's own; `reads`, each call's own wait, which for the
+    seven overlap, so they do not sum to `waited`. Wall time past `waited` and `cpu` is waiting too: for the
+    interpreter, the loop or a core."""
 
     def __init__(self) -> None:
         self.cpu = self.read = self.gc = self.waited = 0.0
