@@ -2,22 +2,29 @@
  "id": "TD-4405",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4405",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4405",
  "pr": 7188,
- "entered_at": "2026-12-27T22:56:22Z",
+ "entered_at": "2026-12-27T23:02:46Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b4d6e0337a2c512e339713eaf6b592fe641df9ba",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T22:56:22Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b4d6e0337. The approach holds and the new log line does reach the UI's log, but the retry has two gaps on the phone's own path. I reproduced both in a browser with the CUT script's harness. 1. build-changing: a lock while the page is polling a running answer stops the polling for good, so a failure reads as success. In app.js, AO.answerAsk returns without rescheduling when the page is hidden, and AO.answersReturn skips every record whose state is not \"asking\". One the home reported as running is \"writing\", so nothing asks again. Main kept polling. Reproduced: POST cut off, /api/ops says running, page hidden 3 s and shown again, ops then says failed. Twenty seconds later the item still reads \"You answered: ... Being written.\" with no buttons. The same run without the hiding reads \"Not sent: ... The disk gave out.\" with both buttons. Fix: resume polled \"writing\" records on return too, and add that case to the test. 2. build-changing: a second lock can draw \"Not sent\" at once on the return, with no fresh try. AO.answersReturn skips a record whose send is still in flight, so rec.since keeps the time of the first return. When that cut-off send is then heard to fail, AO.answerUnheard keeps the old since, and AO.answerAsk finds ten seconds passed and fails it without sending. Reproduced where the failure is heard after the second return: hidden, shown, resend in flight, hidden 20 s, shown, that request aborted. It reads \"Not sent: ... It did not reach shiftlead.\" with 0 further sends, though the home was reachable. Design 4.5 in this PR says ten seconds of trying in front of the person, and TD-3766's Done when says never \"Not sent\". Fix: restart the time on return for a send in flight too, and test it. 3. build-changing: docs/history/TD-4405.md is missing. The PR changes the behaviour design 4.5 After an answer states, including dropping \"no other page or tab ever sends it\". AGENTS.md sends the dated fact to docs/history/TD-<n>.md under the same section. The account is only in the ledger entry's Log now. 4. minor: the new \"Not sent\" in AO.answerAsk (fail) skips what AO.answerFailed does after drawing: the toast when the item is no longer on the page, AO.reviewFailed for Entries to review, and AO.refreshInboxPage. These sends reached answerFailed before this PR. The design's \"Where the re-read shows that the question changed\" depends on that re-read. 5. minor: AO.answersResume runs once, at the load, and skips a record whose item is not drawn. The Queue sends cards past its cut as stubs, so an answer kept for one is neither sent nor mentioned, even once the rest is read. The skip is older than this PR, but the design now promises that the next load sends it. Either take kept records up when the rest is drawn, or say the limit in the design.",
+   "by": "ao-shiftlead-review-td-4405",
+   "to": "build",
+   "head": "b4d6e0337a2c512e339713eaf6b592fe641df9ba",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4405",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T22:57:18Z",
+    "ended": "2026-12-27T23:02:46Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 543391,
+      "cache_write": 113922,
+      "input": 14,
+      "output": 10508,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2303
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85"
+   },
+   "at": "2026-12-27T23:02:46Z"
   }
  ],
  "intent": null,
