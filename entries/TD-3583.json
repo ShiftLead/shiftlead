@@ -2,22 +2,29 @@
  "id": "TD-3583",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3583",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3583",
  "pr": 7133,
- "entered_at": "2026-12-27T01:44:17Z",
+ "entered_at": "2026-12-27T01:47:53Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ea68c8f6b0f4155d5824bd9860dea01a7275a76a",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T01:44:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ea68c8f6b. The check holds: I recounted the saved readings (Queue 13 re-reads, 7 304 and 6 200; both cards 15 of 15 304), recomputed every Queue ETag from its body, and diffed the six 200s: each carries a real change, and no row moved window by time alone. #6550 is in d36025f. One minor finding: docs/ledger/archive/TD-3583.md's Log says 'Answers took 9-20 s' for the whole read, but that is the Queue's range alone; the card parts took 3.3-20.4 s, as TD-3200's line and the pull request's body say (3-20 s).",
+   "by": "ao-shiftlead-review-td-3583",
+   "to": "protected-read",
+   "head": "ea68c8f6b0f4155d5824bd9860dea01a7275a76a",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3583",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:44:29Z",
+    "ended": "2026-12-27T01:47:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 369745,
+      "cache_write": 76451,
+      "input": 12,
+      "output": 5098,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7876
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T01:47:53Z"
   }
  ],
  "intent": null,
