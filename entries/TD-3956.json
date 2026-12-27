@@ -2,19 +2,19 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3956",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-27T07:00:37Z",
+ "entered_at": "2026-12-27T07:09:15Z",
  "counts": {
   "build:work-pushed": 7,
   "review:ship": 1,
   "protected-read:changes-wanted": 1,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,7 +22,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ae0e8a3dc78e1230bb46b4a110e397760e1be949",
+   "head": "72d3c550c1658f27f1cb00a7c9c874b68bba3ab0",
    "stage": "review",
    "outcome": "changes-wanted"
   },
@@ -723,6 +723,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T07:00:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 72d3c550c1. One finding must be fixed, four are minor. 1. build-changing (blocking): the schedule ends a standing aside with no person involved, and the machine that was running is then the one stopped. `homes.start` (src/shiftlead/homes.py) begins the ten minutes for any caller on a home that stands aside, and `_schedule_homes` calls it through `_homes_start`. It answers `left`, but the wait is already saved, and `_marks` drops `aside` once ten minutes pass clean, which is likely, since a quiet home writes only hourly. It is reachable: standing aside puts `by: taken` only on started teams, so a team stopped at its stop time keeps `by: until`, which the schedule starts at the next reset. Reproduced at this head: `_schedule_homes` on an aside home returns ('left', ...) and leaves `wait` in the kept state; the next step after ten minutes reads held None with `aside` gone. With two homes of one id, the clone's schedule at minute 20 leads to the ORIGINAL standing aside at minute 31, its started team stopped and its sessions listed to be ended. Design section 6 says a team on a home that stands aside \"is left alone\", and docs/history/TD-2033.md says standing aside \"ends by the person's act alone\" and that two machines started over each other every morning is what this avoids. test_the_schedules_start_waits_for_a_branch_it_could_not_write_and_for_the_check stubs `homes.start` there, so it cannot see the write. Fix: only a person's Start begins the ten minutes; the schedule's writes nothing on an aside home. Test it with the real `homes.start`, asserting the kept state is unchanged, and say in 4.4c that the Start which ends it is the person's. 2. minor: `store.ask()` in `homes.start` and `take_over` never asks origin. It runs inside `store.locked()`, where `StageStore.ask` returns the pinned tip (all 80 calls in tests/test_homes.py run at span depth 1). So a Start or a take-over can be refused on a reading up to two minutes old, for example just after the other home deleted its team. Writes stay safe by their lease. Ask before the span, or drop the call. 3. minor: deleting a flow on the Flows page still counts other homes' records. `flow_save.call` passes `held(name, where)`, which calls `open_records` with no `home`, so an open record of another home's team under a flow of the same name refuses the delete here. The save path was given `home`; the delete was not. 4. minor: rule 13 in a repo no team names is read before the first homes' step. `_stage_pass` only creates the step's task, then `_unteamed_waits` runs with no homes' reading, so for the first pass after a restart or `--new-id` another home's records read as this home's. 4.4c says rule 13 keeps its last reading until a step has read the branch. I expect it to last about a minute and to restart clocks, not to draw a row; I did not run this one. 5. minor: the UI check for a started team held by a newer format (`team.html`, under Running) cites no screenshot, and none is committed. Also, not counted: the branch now conflicts with main in docs/design/4.4a-home-and-nodes.md. Checked and sound: ruff is clean, and the test files run (homes, agent_homes, schedule, team switch and store, stage pass and end, stagerecord, the teams page, cli) pass. The sixth review's fix holds: its eight cases fail without it. The four committed screenshots match their lines.",
+   "by": "ao-shiftlead-review-td-3956",
+   "to": "build",
+   "head": "72d3c550c1658f27f1cb00a7c9c874b68bba3ab0",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T07:01:27Z",
+    "ended": "2026-12-27T07:09:15Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1564400,
+      "cache_write": 205909,
+      "input": 22,
+      "output": 18613,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3325
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 148,
+      "output": 109787,
+      "cache_read": 10841220,
+      "cache_write": 1247157,
+      "turns": 74,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 14.3418
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T07:09:15Z"
   }
  ],
  "intent": null,
