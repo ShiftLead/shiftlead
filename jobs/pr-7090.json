@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "td4294-stale-lift-order-comment",
  "pr": 7090,
- "entered_at": "2026-12-27T19:39:06Z",
+ "entered_at": "2026-12-27T19:40:57Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "1a86f7d827209986d2c855a7ba377ac8c3b03347",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "1a86f7d827209986d2c855a7ba377ac8c3b03347",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "1a86f7d827209986d2c855a7ba377ac8c3b03347",
    "at": "2026-12-27T19:39:06Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "1a86f7d827209986d2c855a7ba377ac8c3b03347",
+   "at": "2026-12-27T19:40:57Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "1a86f7d827209986d2c855a7ba377ac8c3b03347",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
