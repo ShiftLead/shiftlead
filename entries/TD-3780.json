@@ -2,20 +2,20 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3780",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T06:45:04Z",
+ "entered_at": "2026-12-27T06:49:43Z",
  "counts": {
   "design:work-pushed": 12,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "head": "a5e93adeaf48a6cca7170813e1df6cb0aabf1043",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -1423,6 +1423,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T06:45:04Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at a5e93adea. Ready: 5 minor findings, none would make builders build a different thing. Checked against the code and holding: the names the design cites exist as it says (mail.BRIEF_LINES, RECENT_PROMPTS and SENDS_KEEP at 20, person_words.wrapup, adapters.same_home, each adapter's default_home, CLOSED_KEEP one day, BACKUP_KEEP 7, the 32-character secret rule of the feedback report, Brief me's existing: true); the wrap-up prompt and the usage gate's pause and resume open 'shiftlead: ', and the lines the host agent types open '[shiftlead] '; Close out is at version 2 and the example has no id; version 1's body is in commit 23d286c34; every file the build entries name exists; the synopsis is 40 non-blank lines in the five sections. The first read's three findings stand as minor, and I agree with each: 1. minor: Worth keeping leaves out starter_prompts/earlier/, which stores prompt bodies git history already holds (its reason, that an install cannot read history, holds) and adds a step to each change that raises a default's version, so its last sentence, 'A change ... does nothing more', is not quite so; and the standing rule that any text ShiftLead later types into a pane opens with one of the two openings, which TD-4175's test holds for today's constants only. 2. minor: older text in 4.9b Grown and groomed still says a pass is the director's own proposal concluded and that a fill that ended without proposing is filled again a day later, with 6-policies rule 3 the same; 'ao prefs propose --none' ends a pass without a proposal and is not filled again. 3. minor: TD-4175's Done when has no test that 'ao prefs interview --past' refuses a directory not in the list, nor one for --since and --until. Two more: 4. minor: Not worth keeping if waits for five interviews that read past sessions on one home, where the offer comes once and one interview runs at a time, so the count may never reach five and no date says when to judge on fewer. 5. minor: docs/history/TD-3780.md has sections for 4.9b, 4.3, 4.7 and 4.5a only; the change to 4.5 (an earlier version's body is kept on every version raise) and the lines added to 4.4a, 4.5d and 4.8 have no dated line under their own sections.",
+   "by": "ao-shiftlead-second-read-td-3780",
+   "to": "fact-check",
+   "head": "a5e93adeaf48a6cca7170813e1df6cb0aabf1043",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T06:45:56Z",
+    "ended": "2026-12-27T06:49:43Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1251510,
+      "cache_write": 111360,
+      "input": 28,
+      "output": 11156,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4785
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 46,
+      "output": 17466,
+      "cache_read": 2644786,
+      "cache_write": 132076,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3412
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:49:43Z"
   }
  ],
  "intent": null,
