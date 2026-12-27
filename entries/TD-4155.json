@@ -2,20 +2,20 @@
  "id": "TD-4155",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4155",
+ "stage": "second-read",
+ "holder": null,
  "branch": "td-4155-design",
  "pr": 7080,
- "entered_at": "2026-12-27T03:22:20Z",
+ "entered_at": "2026-12-27T03:28:36Z",
  "counts": {
   "design:work-pushed": 9,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cf6be1dbf3c31ff3d53fe3fe5da3010fde2bd11b",
+   "head": "4e777e94b267d2b079add264dd11863489d9247e",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "beff22b0fef5912fff11b69b3a51c6c00bae64c1",
@@ -983,6 +983,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:22:20Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Ready. Two minor findings, neither worth another round; the builds can carry them. 1. minor: design \u00a74.9h *What passes the step on a build's route* (and TD-4285) knows an entry file only by its id name. A moved repo also files entries as `docs/ledger/unnumbered/<date>-<hex>.md` (design \u00a74.4b), and the pull request that numbers one moves it from that name. Neither passes, so a change that is only entries would still bring the person a notice, against the table's \"only entries ... | no\". It errs on the side of waiting. TD-4285 should either count those files or say that they wait. 2. minor: the example build question in \u00a74.9h has `try: ... run \\`pdm run ao ui\\` in a copy of the branch`. Run that way, an unmerged branch's pages run against the person's live home. AGENTS.md (*Building against live sessions*) says to use a scratch home (`scripts/look_home.py`), and sessions will copy the example, so it should show that road. Checked: the flow file in \u00a74.9h, with its approval steps and the not-yet-built `known-fixes` keys taken out, passes `flow3.check`; the question counts match the ledger (146 designs with builds, median 2, mean 3.3; 1,641 builds counted against the 1,642 stated).",
+   "by": "ao-shiftlead-first-read-td-4155",
+   "to": "second-read",
+   "head": "4e777e94b267d2b079add264dd11863489d9247e",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4155",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:24:32Z",
+    "ended": "2026-12-27T03:28:36Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2688794,
+      "cache_write": 173761,
+      "input": 38,
+      "output": 21673,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1807
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 292,
+      "output": 172780,
+      "cache_read": 19180098,
+      "cache_write": 1268690,
+      "turns": 146,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.7212
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:28:36Z"
   }
  ],
  "intent": null,
