@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3780",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
  "entered_at": "2026-12-27T06:49:43Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "33e5a2b265d88689a3a7a76c2d3a2f8b33a91d52",
+   "head": "a5e93adeaf48a6cca7170813e1df6cb0aabf1043",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -1476,6 +1476,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T06:49:43Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #7072 at a5e93adea: ready. 6 findings, all minor. Code claims checked and holding: the two lead lines, the 20-entry prompts and sends lists, the shiftlead openings on the wrap-up and usage gate texts, Reopen and push going out after the lead line, the interview, groom and propose behaviour as built, a fresh scratch directory for each new run, and version 1 of Close out in 23d286c34. New: 1. minor: \u00a74.9b says every version of Close out ShiftLead has shipped is cut, but the first one, 'Is there anything else we should do here before closing out this session?' (seeded from af5e1d1dd until 23d286c34, with no id or version), is neither close-out-1.md nor covered by TD-4175's test, so a folder seeded then still has it read as the person's words. Minor because the window was two days and a finding from it is only put to the person to confirm. From the second read, checked and agreed: 2. minor: Worth keeping leaves out starter_prompts/earlier/ and the step it adds when a default's version is raised. 3. minor: \u00a74.9b Grown and groomed and 6-policies still say a pass is a proposal concluded and that a fill without a proposal is filled again, with no word of propose --none. 4. minor: TD-4175 has no test that --past refuses an unlisted directory, nor one for --since and --until. 5. minor: the five-interview threshold may never be reached on one home. 6. minor: docs/history/TD-3780.md has no line under 4.4a, 4.5, 4.5d or 4.8.",
+   "by": "ao-shiftlead-fact-check-td-3780",
+   "to": "merge",
+   "head": "a5e93adeaf48a6cca7170813e1df6cb0aabf1043",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T06:49:59Z",
+    "ended": "2026-12-27T06:53:19Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2158742,
+      "cache_write": 154342,
+      "input": 36,
+      "output": 10126,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9346
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 12591,
+      "cache_read": 2003543,
+      "cache_write": 139598,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8847
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:53:19Z"
   }
  ],
  "intent": null,
@@ -1547,7 +1600,11 @@
  },
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "a5e93adeaf48a6cca7170813e1df6cb0aabf1043",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false,
  "last_step": null
 }
