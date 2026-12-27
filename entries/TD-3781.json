@@ -2,21 +2,21 @@
  "id": "TD-3781",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3781",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3781",
  "pr": 7075,
- "entered_at": "2026-12-27T02:01:21Z",
+ "entered_at": "2026-12-27T03:08:38Z",
  "counts": {
-  "design:work-pushed": 8
+  "design:work-pushed": 9
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix it first \u2014 a session writes that rule into the director's answering instructions, fixes the two small points, and the design is read again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "b55b4a5c1d42f802cfdfd18ec65489051ec06b8e",
@@ -842,6 +842,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-27T02:01:21Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3781",
+   "to": "first-read",
+   "head": "7060de7a78b6dc62359162b8588ad4ad8e37dd37",
+   "run": {
+    "session": "ao-shiftlead-design-td-3781",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T02:47:48Z",
+    "ended": "2026-12-27T03:08:38Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 3203597,
+      "cache_write": 169262,
+      "input": 50,
+      "output": 21249,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.42
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 332,
+      "output": 197003,
+      "cache_read": 21107742,
+      "cache_write": 1298635,
+      "turns": 149,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 18.552
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:08:38Z"
   }
  ],
  "intent": null,
@@ -877,5 +926,6 @@
  "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
  "check_waits": null,
  "merging": null,
- "gate_after_merge": false
+ "gate_after_merge": false,
+ "last_step": null
 }
