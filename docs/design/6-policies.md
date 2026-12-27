@@ -3272,11 +3272,12 @@ is agent code and needs no grant; a session doing the same work does.
           while the home started: answered in 3.1 s, 85 s after the UI*. What fails at once still does, a build that is not
           the promoted one among it; and a `build` given with no commit in it is an answer, so it has its one retry as now.
         - **Why.** The reading before the install is of a home that has run for hours, and the smoke's first loads are of
-          one a minute old. Of the 20 starts from 2026-12-25 00:37 to 2026-12-26 11:28 (local), 7 had a build of the page
-          rows over 20 s in their first two minutes, one of 59 s; between the third and the fifth minute the median build
-          was 1.7 to 9.2 s. The commit rolled back on 2026-12-26 (434c5bf) was one of the 7: in its builds over 20 s the
-          `settings` and `list` reads took 3.5 to 5.7 s each. So was the commit put back in its place, a minute later (1.2
-          to 5.7 s). So what failed it was the start and not the commit, as far as these show.
+          one a minute old. Of the 20 starts from 2026-12-25 00:37 to 2026-12-26 11:28 (local), 8 had a build of the page
+          rows over 20 s in their first two minutes, two of them one of 59 s; from two to five minutes after a start (or to
+          the next start, where that came sooner) the median build was 1.8 to 8.0 s. The commit rolled back on 2026-12-26
+          (434c5bf) was one of the 8: in its builds over 20 s the `settings` and `list` reads took 3.5 to 5.7 s each. So was
+          the commit put back in its place, a minute later (1.2 to 5.7 s). So what failed it was the start and not the
+          commit, as far as these show.
         - **The browser half has it too**, since it starts as soon as the HTTP pages and the `ao` reads are done: where
           those are quick, that is inside the same two minutes. Its child is given what is left of `SETTLE` when it starts,
           and says in a page's row when a load that was slow in it fired. The reading before the install (`--once`)
