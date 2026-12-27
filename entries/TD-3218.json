@@ -3,10 +3,10 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": null,
- "branch": "build-td-3218",
- "pr": 7042,
- "entered_at": "2026-12-26T04:56:03Z",
+ "holder": "ao-shiftlead-build-td-3218",
+ "branch": null,
+ "pr": null,
+ "entered_at": "2026-12-27T23:51:36Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
@@ -16,92 +16,12 @@
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [
-  {
-   "from": "build",
-   "outcome": "check-waits",
-   "reason": "Read on the live copy at 3844303: no page names a derivation, but the median wait for a move to be drawn is 4625.6 ms over 282 builds against 1,000 ms. Filed TD-4149 (design-first) in #7042; TD-3218 is Blocked by it.",
-   "by": "ao-shiftlead-build-td-3218",
-   "to": "merge",
-   "head": "956c7d5961ec3ceb9ec896f5df9cef1b860cee1f",
-   "run": {
-    "session": "ao-shiftlead-build-td-3218",
-    "team": "ao-grind",
-    "flow": "design-wise",
-    "model": "claude-sonnet-5-6",
-    "tool": "claude-code",
-    "tool_version": "2.1.358 (Claude Code)",
-    "login": "claude-code:default",
-    "login_moves": [],
-    "started": "2026-12-26T04:55:59Z",
-    "ended": "2026-12-26T05:13:27Z",
-    "models": {
-     "claude-opus-5-5": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "input": 0,
-      "output": 0,
-      "turns": 0,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.0
-      }
-     },
-     "claude-sonnet-5-5": {
-      "cache_read": 0,
-      "cache_write": 0,
-      "input": 0,
-      "output": 0,
-      "turns": 0,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 0.0
-      }
-     },
-     "claude-sonnet-5-6": {
-      "cache_read": 2702936,
-      "cache_write": 162392,
-      "input": 70,
-      "output": 25268,
-      "turns": 32,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 1.1727
-      }
-     }
-    },
-    "spent_before": {
-     "claude-opus-5-5": {
-      "input": 5990,
-      "output": 113407,
-      "cache_read": 23052461,
-      "cache_write": 942433,
-      "turns": 278,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 14.4421
-      }
-     },
-     "claude-sonnet-5-5": {
-      "input": 90,
-      "output": 37501,
-      "cache_read": 1900214,
-      "cache_write": 488877,
-      "turns": 45,
-      "unweighed": 0,
-      "figure": {
-       "\u2248$": 2.7107
-      }
-     }
-    },
-    "asks": 0,
-    "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547"
-   },
-   "at": "2026-12-26T05:13:27Z"
-  }
- ],
+ "history": [],
  "intent": null,
- "closed_at": "2026-12-26T05:20:48Z",
+ "closed_at": null,
+ "sent_back": 0,
+ "live_check": true,
+ "design_first": false,
  "spent_before": {
   "ao-shiftlead-build-td-3218": {
    "claude-opus-5-5": {
@@ -125,12 +45,19 @@
     "figure": {
      "\u2248$": 2.7107
     }
+   },
+   "claude-sonnet-5-6": {
+    "input": 72,
+    "output": 25660,
+    "cache_read": 2823443,
+    "cache_write": 162643,
+    "turns": 33,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.1897
+    }
    }
   }
  },
- "flow_hash": "1d27eae7b38a85bdc32c27c4aa2d91232795e8a4bc932a2f85e759d122dd3547",
- "check_waits": 7042,
- "merging": null,
- "clearing": null,
- "carried": null
+ "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
 }
