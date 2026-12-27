@@ -2,20 +2,20 @@
  "id": "TD-3780",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-3780",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-3780",
  "pr": 7072,
- "entered_at": "2026-12-27T05:43:52Z",
+ "entered_at": "2026-12-27T06:06:36Z",
  "counts": {
-  "design:work-pushed": 10,
+  "design:work-pushed": 11,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -1175,6 +1175,77 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T05:43:52Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-3780",
+   "to": "first-read",
+   "head": "d09eb4328697699679d062edbfa109adc44e9b5a",
+   "run": {
+    "session": "ao-shiftlead-design-td-3780",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T05:46:10Z",
+    "ended": "2026-12-27T06:06:36Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-opus-5-6": {
+      "cache_read": 1684810,
+      "cache_write": 153332,
+      "input": 28,
+      "output": 18698,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.9377
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 6,
+      "output": 7635,
+      "cache_read": 105685,
+      "cache_write": 76317,
+      "turns": 3,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0201
+      }
+     },
+     "claude-opus-5-6": {
+      "input": 420,
+      "output": 208806,
+      "cache_read": 25610792,
+      "cache_write": 1542917,
+      "turns": 195,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 21.6433
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:06:36Z"
   }
  ],
  "intent": null,
