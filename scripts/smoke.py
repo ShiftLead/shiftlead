@@ -1144,7 +1144,7 @@ def smoke(
                 page, route = str(r.get("page")), str(r.get("route"))
                 if isinstance(r.get("retry"), int | float):
                     s.tell(f"{page} {route} slow once: its load fired in {r['retry']:.1f} s on its retry", False)
-                elif isinstance(settled := r.get("settled"), list) and not r.get("error"):
+                if isinstance(settled := r.get("settled"), list) and not r.get("error"):  # beside a retry's, as HTTP's
                     s.tell_settled(f"{page} {route}", settled[0], began + settled[1])
                 if r.get("slow"):
                     twice = "twice" in str(r.get("error"))

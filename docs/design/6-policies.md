@@ -3353,7 +3353,7 @@ is agent code and needs no grant; a session doing the same work does.
       the port answers and before any page, so the deadline never leaves it unreached. The read is retried
       as any `ao` read is, and once after `RETRY_PAUSE` too where its JSON has no build, since the command
       gives none when the agent does not answer it; in a home that has just started, those tries are free (*A home that has
-      just started is given three minutes to settle*, above; *designed, not built*, TD-4315). A build read is judged at once, another or none failing
+      just started is given three minutes to settle*, above). A build read is judged at once, another or none failing
       as before. A read that gives no JSON is never told and passed over: where it is past `AO_BOUND` twice and
       unanswered before the install too, the smoke exits 75, *smoke could not judge:
       running build unknown — <the read's words> — <the host's load>*, and otherwise it fails as any read
@@ -3387,7 +3387,7 @@ is agent code and needs no grant; a session doing the same work does.
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
       started. The browser half's own timeout grows for the retries, to every load it may make at its
       bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
-      seconds; and what is left of `SETTLE`, *designed, not built*, TD-4315), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
+      seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
       outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
       the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
       page whose retry could not start among them) is named and never passed unchecked, and the smoke

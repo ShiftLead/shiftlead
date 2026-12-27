@@ -1658,6 +1658,17 @@ def test_a_load_that_fires_on_its_third_try_while_the_home_starts_passes(tmp_pat
     assert "Queue /queue slow while the home started: answered in 0.0 s, 70 s after the UI" in lines[-1].split("; ")
 
 
+def test_a_page_late_on_a_free_try_and_again_on_its_retry_is_told_for_both(tmp_path, stub, monkeypatch, capsys):
+    port, _, _ = stub
+    row = {"page": "Queue", "route": "/queue", "error": None, "dom": [], "slow": False, "retry": 1.0}
+    venv = _venv(tmp_path, [row | {"settled": [15.0, 54.0]}])
+    code, lines = _run(tmp_path, port, capsys, venv=venv, **SETTLING)
+    assert code == 0, lines[-1]
+    said = lines[-1].split("; ")
+    assert "Queue /queue slow once: its load fired in 1.0 s on its retry" in said
+    assert any(t.startswith("Queue /queue slow while the home started: answered in 15.0 s") for t in said), said
+
+
 def test_a_load_that_never_fires_is_judged_after_the_three_minutes(tmp_path, stub, clock, monkeypatch, capsys):
     port, _, _ = stub
     venv = _half(monkeypatch, clock, tmp_path, {"/queue": "never"})
