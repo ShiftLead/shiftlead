@@ -3,24 +3,68 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "build",
- "holder": "ao-shiftlead-build-td-3827",
- "branch": null,
- "pr": null,
+ "holder": null,
+ "branch": "build-td-3827",
+ "pr": 7121,
  "entered_at": "2026-12-27T00:45:57Z",
  "counts": {},
  "moves": 0,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "check-waits",
+   "reason": "Step 1's readings all hold. Paul has a board item to run the command that turns the rule on; the check waits until 2026-12-31, then reads each repo's rules on main. See #7121.",
+   "by": "ao-shiftlead-build-td-3827",
+   "to": "merge",
+   "head": "122750ee038949f10ab591a6d43a05873b085aec",
+   "run": {
+    "session": "ao-shiftlead-build-td-3827",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T00:45:54Z",
+    "ended": "2026-12-27T01:01:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 3435890,
+      "cache_write": 181188,
+      "input": 84,
+      "output": 29166,
+      "turns": 38,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3602
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T01:01:22Z"
+  }
+ ],
  "intent": null,
  "closed_at": null,
  "spent_before": {
   "ao-shiftlead-build-td-3827": {}
  },
- "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+ "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f",
+ "check_waits": 7121,
+ "merging": {
+  "head": "122750ee038949f10ab591a6d43a05873b085aec",
+  "stage": "build",
+  "outcome": "check-waits"
+ }
 }
