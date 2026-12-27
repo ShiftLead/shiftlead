@@ -5,18 +5,25 @@
  "object": "7191",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7191",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "lifts/2026-12-27T2227Z",
  "pr": 7191,
- "entered_at": "2026-12-27T23:37:01Z",
+ "entered_at": "2026-12-27T23:39:10Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "27adce72fe0d43ea77c572281f255e4bf8711e49",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "27adce72fe0d43ea77c572281f255e4bf8711e49",
    "at": "2026-12-27T23:37:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 27adce72: all four checks pass at 75702f085 (which promote/live still contains): TD-4156 and TD-4315 carry Resolved in the archive there, and #7107 and #7169 are in it for TD-4306 and TD-4356. TD-4316 rightly keeps live-td4314, still open. Only the gate lines and their Log lines changed; precheck is green.",
+   "by": "ao-shiftlead-review-job-pr-7191",
+   "to": "protected-read",
+   "head": "27adce72fe0d43ea77c572281f255e4bf8711e49",
+   "at": "2026-12-27T23:39:10Z"
   }
  ],
  "closed_at": null
