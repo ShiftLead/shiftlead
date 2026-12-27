@@ -14,7 +14,7 @@
   AO.entryIds = (prefixes) => {
     // the page carries the prefixes by repo (`<body data-prefixes>`, `entryid.prefix_map`): a box, an address and a
     // drawn id are read for any of them
-    const carried = typeof document !== "undefined" && document.body && document.body.dataset.prefixes;
+    const carried = typeof document !== "undefined" && document.body?.dataset?.prefixes;
     const byRepo = carried ? JSON.parse(carried) : {};
     const names = [...new Set(prefixes || ["TD", ...Object.values(byRepo).flat()])].sort((a, b) => b.length - a.length);
     const alt = `(?:${names.join("|")})`, id = `${alt}-\\d+`;

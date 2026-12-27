@@ -85,6 +85,16 @@ def _no_node_holds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_known_prefixes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Design §4.4 *An entry's id carries its repo's short name*: what a process learned of repos (`entryid.learn`)
+    says how a page writes an id. Every test starts knowing none, so no test's repos change another's pages."""
+    from sessionorc import entryid
+
+    for name, empty in (("_REPO_PREFIXES", {}), ("_REPO_IDS", {}), ("_SPELLED", {}), ("_SEEN", set())):
+        monkeypatch.setattr(entryid, name, empty)
+
+
+@pytest.fixture(autouse=True)
 def _no_tmp_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     """Design §4.6 *A lasting record of full spells* (TD-3854): the machine's `/tmp` is watched as a pool where it lies
     on another file system than the scratch roots, which depends on where the run's `TMPDIR` is. A test watches none

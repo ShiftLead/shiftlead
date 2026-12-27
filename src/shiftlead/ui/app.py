@@ -283,6 +283,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     said_text,  # noqa: F401
     shaped,  # noqa: F401
     short_date,  # noqa: F401
+    shown_id,  # noqa: F401
     stalled_title,  # noqa: F401
     start_fields,  # noqa: F401
     state_words,  # noqa: F401

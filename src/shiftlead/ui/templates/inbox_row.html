@@ -2098,7 +2098,7 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 </div>
 {#- on a card its `**Ask:**` line is the sentence, else its title (§4.5 screen 12 *An item's shape*) -#}
 {%- if card_whole(mode, e) and e.ask %}<div class="body sentence">{{ md(e.ask, origin, inline=True, repo=e.name or "") }}</div>
-{%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}">{% if e.id %}<b class="mono">{{ (e.name ~ "#" ~ e.id) | shown_id }}</b> {% endif %}{{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
+{%- else %}<div class="body{% if card_whole(mode, e) %} sentence{% endif %}">{% if e.id %}<b class="mono">{{ e.id if mode == "card" else (e.name ~ "#" ~ e.id) | shown_id }}</b> {% endif %}{{ md(e.title, origin, inline=True) if mode == 'card' else e.title }}</div>{% endif %}
 {%- if e.detail %}
 {#- open where its **In full:** is folded apart, as a board item's is (§4.5 screen 12 *An item's shape*) #}
 {{ fold(e.row_id, fold_open or (e.answers and not card_whole(mode, e)) or board_in_full(e.detail).full != '', 'ledger', e) }}
