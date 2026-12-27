@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from _v3board import item, ref_of, write_board
+from conftest import old_brief
 
 from sessionorc import board, ledgerboard, workorders
 from shiftlead import repoconfig
@@ -362,6 +363,51 @@ def test_carried_to_checks_its_own_repos_name_and_takes_anothers_as_written(tmp_
     assert why == f"carried to {root.name}#TD-5 and agent-cadence#TD-999"
 
 
+def _short_name_repo(tmp_path: Path) -> Path:
+    """A ledger on `SL` holding `TD-003` and `SL-004`."""
+    root = ledger_repo(tmp_path)
+    led = root / "docs/ledger"
+    for f in led.rglob("TD-*.md"):
+        f.unlink()
+    (led / "README.md").write_text("# Ledger\n\nLedgerboard: 4\nPrefix: SL\n", encoding="utf-8")
+    for tid in ("TD-003", "SL-004"):
+        text = f"## {tid}: One\n\n**Priority:** Low\n**Added:** 2026-10-01\n**Status:** Open\n\n**Why:** x\n"
+        (led / f"{tid}.md").write_text(text, encoding="utf-8")
+    return root
+
+
+@pytest.mark.unit
+def test_carried_to_refuses_a_prefix_a_repo_with_no_short_name_does_not_have(tmp_path, monkeypatch, capsys):
+    rc, out, why = carried(ledger_repo(tmp_path), monkeypatch, capsys, "--carried-to", "PR-5")
+    assert rc == 1 and "neither open nor archived" in out and why is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize(
+    ("typed", "written"),
+    [("TD-4", "SL-004"), ("SL-4", "SL-004"), ("SL-3", "TD-003"), ("TD-4, SL-004", "SL-004")],
+)
+def test_carried_to_writes_a_short_name_repos_id_as_its_entry_is_spelled(tmp_path, monkeypatch, capsys, typed, written):
+    rc, out, why = carried(_short_name_repo(tmp_path), monkeypatch, capsys, "--carried-to", typed)
+    assert rc == 0, out
+    assert why == f"carried to {written}"
+
+
+@pytest.mark.unit
+def test_carried_to_writes_its_own_repos_qualified_id_spelled_and_refuses_an_unlisted_prefix(
+    tmp_path, monkeypatch, capsys
+):
+    from shiftlead import cli
+
+    root = _short_name_repo(tmp_path)
+    monkeypatch.setattr(cli, "_td_repo", lambda repo: (_ for _ in ()).throw(cli.AgentError("not registered")))
+    rc, out, why = carried(root, monkeypatch, capsys, "--carried-to", "XY-4")
+    assert rc == 1 and why is None, out
+    rc, out, why = carried(root, monkeypatch, capsys, "--carried-to", f"{root.name}#TD-4")
+    assert rc == 0, out
+    assert why == f"carried to {root.name}#SL-004"
+
+
 @pytest.mark.unit
 def test_carried_to_on_main_gives_the_branch_refusal(tmp_path, monkeypatch, capsys):
     root = ledger_repo(tmp_path)
@@ -384,6 +430,6 @@ def test_the_briefs_close_anothers_work_with_carried_to():
     work name the option, so no session types *see TD-n* again."""
     top = Path(__file__).parents[1]
     for rel in ("src/shiftlead/briefs/grinder.md",):  # a design stage closes no line (TD-2521)
-        text = (top / rel).read_text(encoding="utf-8")
+        text = old_brief(top / rel)
         assert "ao board edit done" in text and "--carried-to TD-n" in text, rel
         assert '--why "see TD-n"' not in text and '--why "carried to TD-n"' not in text, rel

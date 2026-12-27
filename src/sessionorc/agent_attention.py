@@ -226,7 +226,7 @@ class AttentionMixin:
         for e in [e for e in self.person_inbox if e.from_ in (me, *ids) and e.open]:
             if e.orphaned:
                 continue
-            ref = reference_of(e.about)
+            ref = reference_of(e.about, e.repo)
             if ref is None:
                 self._close_entry(e.id, "asker_gone", at)
                 continue

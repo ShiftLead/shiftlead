@@ -26,9 +26,9 @@ in §4.5a's table does not exist**. What a word means is `docs/glossary.md`. Wha
 half-built is the ledger, `docs/ledger/` (each `TD-NNN.md`'s
 **Log** says what is built and what is not — *designed* is not *built* — and its **Kind** and
 `**Blocked by:**` what state it is in; its **Status** is `Open`). What waits on the
-person is `docs/user_attention.md`; *designed, not built* (TD-3507), in a repo that has moved to `Ledgerboard: 4` it is on
-the ledger entry it is about, as a `decision` or `step` gate, the board keeps notes alone, and the merge check reads the
-gate's own lines and no board item (design §4.4b). Both are written only through the helpers, `ledger.py` and
+person is on the ledger entry it is about, as a `decision` or `step` gate (this repo is at `Ledgerboard: 4`); the board,
+`docs/user_attention/`, keeps notes alone, and the merge check reads the gate's own lines and no board item (design
+§4.4b). Both are written only through the helpers, `ledger.py` and
 `board_edit.py` (design §4.4 *A session writes the ledger and the board only through the helpers*).
 
 ## 2. The parts
@@ -41,6 +41,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
 - **The host agent** (§4.4, `src/sessionorc/agent.py`): one per host, the only thing that
   creates, kills or types into an `ao-*` tmux session (§9 invariant 1). It serves RPCs on a unix
   socket, ticks, keeps each session's **record** (`src/sessionorc/models.py`) and its run log.
+  At the home it derives the Queue in a child process of its own, the Queue's reader (§4.4 *What a
+  build costs*; designed, not built, TD-4314: today on its own loop).
   **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
   session, an audit's run and a job's session (board answers, pull requests nobody holds and an
   audit's fix pull request, which the home merges after the review stage its `fixes:` names reads it,
@@ -91,8 +93,8 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   one entry opens as a page, §4.5 screen 6 *The rail* and *The message page*, TD-129; a message to
   the person has one shape, its first paragraph the whole of what they need, §4.10 *How a message
   to a person is written*, TD-127, and a `--subject`, a headline apart from that paragraph, §4.10
-  *A subject on every entry*, TD-561; what waits on the person — an `ask` or `steer`, a question passed up, a
-  board `decide` or `act` line, an entry's Ask, Answers and title — leads with one plain sentence of at most
+  *A subject on every entry*, TD-561; what waits on the person — an `ask` or `steer`, a question passed up, an
+  entry's Ask, Step, Answers and title — leads with one plain sentence of at most
   25 words with no code, each answer naming who acts after its ` — `, the context in plain words, and its
   writer refuses what breaks the rules a check can read, §4.10 *Text a person reads is checked at its writer*,
   TD-1845; the person's **Not clear** on one sends it back to its writer to rewrite — a pass-up so marked is
@@ -105,8 +107,9 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   field. The ledger records the person's constraint in these words: *nothing on a page is a
   control that parses what an agent printed* (TD-071).
 - **A design waits for the person's Go** (§4.9h; *designed, not built*, TD-3779): a step in a flow, on by default in
-  `design-wise`, that a team turns off or narrows to far-reaching designs on its team page. On *Go* a
-  short session brings the pull request up to date and the home merges it.
+  `design-wise`, that a team turns off or narrows to far-reaching designs on its team page. On *Go* a short session
+  brings the pull request up to date and the home merges it. The built-in `hands-on` (TD-4155) has the step on each
+  finished build too.
 - **What follows the person to another machine** (§4.9g; *designed, not built*, TD-3503): a shared copy of their setup in
   their own cadence layer, `shiftlead/setup/`, compared item by item with what the home reads. Saved prompts and page
   settings are to be taken by themselves; permission rules, flows, roles, briefs, seat models and reserves wait for the
@@ -122,11 +125,12 @@ gate's own lines and no board item (design §4.4b). Both are written only throug
   **and** membership in the target's `controllers` (§9 invariant 11). Reads are never gated. The one
   exception is the `permit` grant's `decide` (`ao allow` / `ao deny`) on an unattended record's prompt,
   without `control` or membership, held by the director seat or a repo's prompts seat (its own repo's
-  records alone).
+  records alone). While the person has not let the director answer permission prompts, its verdict is to be kept as a
+  recommendation and not sent (§4.9j *In training*; *designed, not built*, TD-4180); a prompts seat's is sent as now.
   *Create adds the creator*, and a child's grants are a subset of its creator's.
 - **Nothing keys on a role, a team or a project but what §9 invariant 9 names.** They are badges, and a
   badge grants nothing. A badge may select which of the person's own settings applies: the `team` badge a
-  team's own settings (§5 `teams.<team>`, the stop time and the reserve among them), and the `role` badge which of
+  team's own settings (§5 `teams.<team>`, the stop time among them), and the `role` badge which of
   the person's `permissions:` rules answers an unattended member's prompt (§5, §4.9b *The director seat*).
   Besides those, the host agent reads `role` in four places, each listed under the invariant's *What
   `role` is read for* and none a grant: an `ask` carrying a PR to a `fact-checker` is refused, a leftover
@@ -215,7 +219,7 @@ the gate sweep's lifts, which the home lands itself (design §4.4 *The sweep's l
 and, in a repo whose ledger declares 4, the one that gives numbers to entries filed without one,
 whoever opened it (design §4.4b *Giving the number*, TD-3829); the home merges the one it
 has just written with no precheck, as it does a press, and, in a repo that sets `precheck`, prechecks one it finds open where its head has no status (TD-3912). The protected files are listed in `.shiftlead.yml`'s top-level `held:`
-(*What is the repo's: `held:`*), which by itself makes no PR of a flow wait; a session that holds no stage (one the
+(*What is the repo's: `held:`*; a few tests are to be among them, *Protected tests*, designed, not built, TD-4139), which by itself makes no PR of a flow wait; a session that holds no stage (one the
 person started) merges a change to one only once the person has read it or said Go (§4.9c *The merge gate under a
 flow*). None of this reading is your seat's;
 your brief's *A held PR* is the first shape's, and goes with it (TD-2056). One PR may also be merged by the

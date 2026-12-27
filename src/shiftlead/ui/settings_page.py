@@ -1111,13 +1111,13 @@ def director_grants(readings: Any, seat: str | None) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     rows = [r for r in (readings.values() if isinstance(readings, Mapping) else ()) if isinstance(r, Mapping)]
     for r in sorted(rows, key=lambda r: str(r.get("name") or Path(str(r.get("root") or "")).name)):
+        led = r.get("ledger") if isinstance(r.get("ledger"), Mapping) else {}
         got = r.get("boards") if isinstance(r.get("boards"), Mapping) else {}
-        grants = [
-            g
-            for b in (got.get("boards") or () if "error" not in got else ())
-            if isinstance(b, Mapping)
-            for g in workorders.grants_of(b, seat)
-        ]
+        if led.get("moved"):  # its questions are on its entries, so its grant is its ledger's (§4.4b)
+            sources: list[Any] = [led]
+        else:
+            sources = list(got.get("boards") or () if "error" not in got else ())
+        grants = [g for b in sources if isinstance(b, Mapping) for g in workorders.grants_of(b, seat)]
         if grants:
             out.append({"repo": str(r.get("name") or Path(str(r.get("root") or "")).name), "grants": grants})
     return out

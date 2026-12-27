@@ -91,7 +91,7 @@ def ask_works(records: Mapping[str, Session]) -> dict[str, dict[str, Any]]:
             "from_name": name(e.from_),
             "to_names": [name(t) for t in e.to],
             "about": e.about or "",
-            "refs": queue_mod.refs(f"{e.subject or ''} {e.text or ''}"),
+            "refs": queue_mod.refs(f"{e.subject or ''} {e.text or ''}", e.repo),
             "repo": e.repo or "",
         }
         for e in open_asks(records)
@@ -337,7 +337,23 @@ def board_read(reading: Any) -> str:
     return "good"
 
 
-def orders(reading: Mapping[str, Any]) -> list[dict[str, Any]]:
+def orders(reading: Mapping[str, Any], repo: str = "") -> list[dict[str, Any]]:
+    """A repo reading's work orders as rule 13 reads them: its decided board lines (`board_orders`) and, in a moved
+    repo, each entry on whose gate an answer stands (§4.4b, `workorders.answer_orders`), keyed
+    `board:<repo>#TD-n` since an entry's id names no one repo, its `ref` the `TD-n` a session claims,
+    spelled as a claim spells it."""
+    answers = [
+        {
+            "id": f"board:{repo}#{o['id']}",
+            "ref": own_entry(o["id"]),
+            "entry": workorders.entry({**o, "refs": [o["id"]]}),
+        }
+        for o in workorders.answer_orders(reading)
+    ]
+    return [*board_orders(reading), *answers]
+
+
+def board_orders(reading: Mapping[str, Any]) -> list[dict[str, Any]]:
     """A repo reading's decided board lines as rule 13 reads them, each `{id, entry}`: its stored `work_orders`'
     `board:<key>` orders, the joined list `ao repo` prints (§6 rule 6 *save a design's answer*, TD-1705), so
     `lane_records` sees a design's answer's `lane` and `for` and never hands it to a free-pick lane (TD-1924). A
@@ -435,11 +451,14 @@ def asked_refs(person_inbox: Iterable[MailEntry], root: str, roots: Mapping[str,
     return {normalize_ref(q["ref"]) for qs in work.waiting_of(mine).values() for q in qs}
 
 
-def asked_about(order: Mapping[str, Any], asked: set[str]) -> bool:
+def asked_about(order: Mapping[str, Any], asked: set[str], repo: str | None = None) -> bool:
     """Whether a work order's line is one the person is asked about: its `Context:` (its `refs`) a bare `TD-n`
-    among `asked` — a PR, a repo-qualified ref, more than one ref or no `Context:` has no such question."""
+    among `asked` — a PR, a repo-qualified ref, more than one ref or no `Context:` has no such question. The line
+    is read as `repo`'s ledger spells its entry, as the questions are."""
     refs = [str(r) for r in (order.get("entry") or {}).get("refs") or ()]
-    return len(refs) == 1 and bool(_BARE_TD.fullmatch(refs[0])) and normalize_ref(refs[0]) in asked
+    if len(refs) != 1 or not _BARE_TD.fullmatch(refs[0]):
+        return False
+    return entryid.as_held(normalize_ref(refs[0]), repo) in asked
 
 
 # -- an open pull request, after the cut-over (§6 rule 13 *An open pull request, after the cut-over*, TD-3152) ------
@@ -451,15 +470,15 @@ def pr_key(repo: str, number: int) -> str:
     return f"{PR}{repo}#{number}"
 
 
-def _own(found: Iterable[str], names: Iterable[str]) -> set[str]:
+def _own(found: Iterable[str], names: Iterable[str], name: str) -> set[str]:
     """The entries among `found` (`queue.refs`') that are the repo's own, bare: a bare `TD-n`, or one qualified by one
-    of the repo's `names`."""
+    of the repo's `names`; each as the ledger of the repo (`name`) spells it (`entryid.as_held`)."""
     mine = {n.lower() for n in names}
     out = set()
     for ref in found:
         repo, _, tid = ref.rpartition("#")
         if not repo or repo.lower() in mine:
-            out.add(tid)
+            out.add(entryid.as_held(tid, name))
     return out
 
 
@@ -468,15 +487,15 @@ def own_entry(tid: Any) -> str:
     return normalize_ref(str(tid)) if tid else ""
 
 
-def pr_entries(prs: Mapping[str, Any] | None) -> dict[int, str]:
-    """The entry each of a repo's pull requests names, by number (`queue.pr_refs`), in `own_entry`'s form; one naming
-    another repo's entry has none."""
+def pr_entries(name: str, prs: Mapping[str, Any] | None) -> dict[int, str]:
+    """The entry each of the pull requests of the repo `name` names, by number (`queue.pr_refs`, whose prefixes and
+    held ids are the repo's), in `own_entry`'s form; one naming another repo's entry has none."""
     from sessionorc import queue as queue_mod  # `queue` reaches this module through `rank` and `store`
 
     out: dict[int, str] = {}
-    for key, ref in queue_mod.pr_refs("r", prs).items():
+    for key, ref in queue_mod.pr_refs(name, prs).items():
         repo, _, tid = ref.rpartition("#")
-        if repo == "r":
+        if repo == name:
             out[int(key.rpartition("#")[2])] = own_entry(tid)
     return out
 
@@ -492,11 +511,16 @@ def about_pr(e: MailEntry, number: int) -> bool:
 
 def own_question(r: Session, entry: str, number: int | None) -> bool:
     """Whether a session has an open `ask` or `steer` of its own (its `outbox`) about what it holds: the entry, or the
-    pull request."""
+    pull request. The entry and the question's are compared as the repo's ledger spells them."""
+
+    def about_entry(e: MailEntry) -> bool:
+        repo = e.repo or r.repo
+        return reference_of(e.about, repo) == entryid.as_held(own_entry(entry), repo)
+
     return any(
         e.open
         and e.kind in ("ask", "steer")
-        and ((entry and reference_of(e.about) == own_entry(entry)) or (number is not None and about_pr(e, number)))
+        and ((entry and about_entry(e)) or (number is not None and about_pr(e, number)))
         for e in r.outbox
     )
 
@@ -530,6 +554,10 @@ def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[s
     from sessionorc import queue as queue_mod
 
     names = list(names)
+    name = str(reading.get("name") or "")
+    rows = [e for e in (reading.get("ledger") or {}).get("entries") or () if isinstance(e, Mapping)]
+    if any(e.get("moved") for e in rows):
+        return _with_the_person_moved(rows, names, name)
     entries = {
         own_entry(e.get("id"))
         for e in (reading.get("ledger") or {}).get("entries") or ()
@@ -543,10 +571,35 @@ def with_the_person(reading: Mapping[str, Any], names: Iterable[str]) -> tuple[s
             if it.get("kind") in ("watch", "fyi"):
                 continue
             context = str(it.get("context") or " ".join(str(r) for r in it.get("refs") or ()))
-            named = queue_mod.refs(context)
-            entries |= _own([*named, *(r for p in it.get("parts") or () for r in queue_mod.refs(str(p)))], names)
+            named = queue_mod.refs(context, name)
+            parts = (r for p in it.get("parts") or () for r in queue_mod.refs(str(p), name))
+            entries |= _own([*named, *parts], names, name)
             if not named and (n := queue_mod.context_pr(context)) is not None:
                 prs.add(n)
+    return entries, prs
+
+
+def _with_the_person_moved(rows: list[Mapping[str, Any]], names: list[str], name: str) -> tuple[set[str], set[int]]:
+    """`with_the_person` in a moved repo (§4.4b *A pull request the person already has is not stuck work too*): an
+    entry carrying a person's gate, a `step` as well as a `decision`, a covered part's too, whatever its state; and
+    what the `Context:` of another entry's `need` names, unless that record reads `answered`, a session's move."""
+    from sessionorc import queue as queue_mod
+
+    who = ledger_mod.PERSON_OWNER
+    gates = {f"decision ({who})", f"step ({who})"}
+    entries: set[str] = set()
+    prs: set[int] = set()
+    for e in rows:
+        if any(str(b).lower() in gates for b in e.get("blocked_by") or ()):
+            entries.add(own_entry(e.get("id")))
+        need = e.get("need")
+        if not isinstance(need, Mapping) or need.get("state") == "answered":
+            continue
+        context = str(need.get("context") or "")
+        named = queue_mod.refs(context, name)
+        entries |= _own(named, names, name)
+        if not named and (n := queue_mod.context_pr(context)) is not None:
+            prs.add(n)
     return entries, prs
 
 

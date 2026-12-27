@@ -28,6 +28,7 @@ import yaml
 from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
 from sessionorc.held import REST_FILES_CAP
 from shiftlead import flow3, repoconfig, stage_question, stage_work
+from shiftlead.flow3 import sets_aside
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
     HOME,
@@ -460,30 +461,75 @@ def _review_body(
     return "\n".join([*lines, "", f"— {caller} (stage {flow3.key_of(stage['name'])})"])
 
 
+def _moved_readme(facts: Facts, records: Records, ref: str) -> str | None:
+    """The ledger's `README.md` (or its one file) at `ref` where it is a moved repo's (§4.4b), else None."""
+    path = records.ledger if records.ledger.endswith(".md") else f"{records.ledger}/{ledgerboard.LEDGER_README}"
+    text = facts.text_at(path, ref)
+    return text if text is not None and ledger.is_moved(text) else None
+
+
+def _sentenced_gate(entry: Mapping[str, Any], kind: str, who: str, readme: str) -> dict[str, Any] | None:
+    """A moved entry's `kind (who)` gate as `ledgerboard.person_gate` reads it, where it has its sentence and the
+    ledger's `People:` names `who`; None otherwise."""
+    said = ledgerboard.person_gate(str(entry.get("text") or ""))
+    if said is None or said["kind"] != kind or said["person"].lower() != who.lower() or not said["sentence"]:
+        return None
+    return said if who.lower() in {p.lower() for p in ledgerboard.ledger_people(readme) or []} else None
+
+
+def _left_to_a_last_step(facts: Facts, records: Records, tid: str, pr: PullRequest) -> bool:
+    """Whether `tid`, open at the pull request's head of a moved repo, waits on a person's **Last step** and on nothing
+    else (§4.4b *What finishes an entry's work stays on it*)."""
+    readme = _moved_readme(facts, records, pr.base)
+    entry = None if readme is None else _entry_at(facts, records, tid, pr.head)
+    if readme is None or entry is None:
+        return False
+    gates = ledgerboard.parse_gates(entry.get("blocked_raw"), moved=True)
+    if len(gates["steps"]) != 1 or any(gates[k] for k in ("ids", "decisions", "until", "events", "retired", "bad")):
+        return False
+    said = _sentenced_gate(entry, "step", gates["steps"][0], readme)
+    return said is not None and said["last"]
+
+
 def _check_pushed(
-    record: dict[str, Any], stage: dict[str, Any], where: dict[str, Any], doc: dict[str, Any], facts: Facts
-) -> PullRequest:
-    """`work-pushed`'s fact, and the first place the entry's branch and pull request are written (§4.9c)."""
+    record: dict[str, Any],
+    stage: dict[str, Any],
+    where: dict[str, Any],
+    doc: dict[str, Any],
+    facts: Facts,
+    records: Records,
+    repo: str = "",
+) -> tuple[PullRequest, bool]:
+    """`work-pushed`'s fact, and the first place the entry's branch and pull request are written (§4.9c): the pull
+    request, and whether it leaves the entry open behind a person's last step in place of the archive."""
     tid = record["id"]
-    pr = _pushed_pr(record, facts)
+    pr = _pushed_pr(record, facts, repo)
     after = _stage_or_none(doc, where["to"])
     if not (stage["does"] == "build" and after is not None and after["does"] == "build") and not pr.precheck:
         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
     if stage["does"] == "build" and (where["to"] == "merge" or (after is not None and after["does"] == "review")):
         archived = f"docs/ledger/archive/{tid}.md"
         if not any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files):
-            raise Refused(f"pull request #{pr.number} does not archive {tid}: archive the entry on the branch")
-    return pr
+            if _left_to_a_last_step(facts, records, tid, pr):
+                return pr, True
+            instead = ""
+            if _moved_readme(facts, records, pr.base) is not None:
+                instead = (
+                    ", or where only the person's last step is left, leave it open with `step (<person>)` and its "
+                    "**Last step:** and nothing else in its `Blocked by`"
+                )
+            raise Refused(f"pull request #{pr.number} does not archive {tid}: archive the entry on the branch{instead}")
+    return pr, False
 
 
-def _pushed_pr(record: dict[str, Any], facts: Facts) -> PullRequest:
+def _pushed_pr(record: dict[str, Any], facts: Facts, repo: str = "") -> PullRequest:
     """The entry's pull request, open on this repo at the worktree's head, from the branch the record or worktree
     names: a branch first written here holds the entry's id and no other."""
     tid = record["id"]
     branch = record.get("branch") or facts.branch()
     if not branch:
         raise Refused("this worktree is on no branch: work on the entry's branch and push it")
-    if not record.get("branch") and stage_work.branch_ids(branch) != {tid}:
+    if not record.get("branch") and stage_work.named_ids(branch, tid, repo) != {tid}:
         raise Refused(f"the branch {branch} does not name {tid} alone: an entry's branch holds its id and no other")
     pr = facts.pull_request(branch, record.get("pr"))
     if pr is None:
@@ -512,18 +558,25 @@ def _decide_open(facts: Facts, records: Records, tid: str, gate: str, ref: str) 
         item = ledgerboard.parse_item(facts.text_at(f"{records.board}/{name}", ref) or "", name)
         if item is None or item.kind != "decide" or item.closed is not None:
             continue
-        ref_of, named = ledgerboard._item_gate(item)
+        with ledgerboard.prefixed((entryid.prefix_of(tid),)):  # the Context names the entry as its heading does
+            ref_of, named = ledgerboard._item_gate(item)
         if ref_of and ledgerboard._num(ref_of) == ledgerboard._num(tid) and " ".join(str(named).split()) == gate:
             return True
     return False
 
 
-def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], ref: str, was: str | None) -> list[str]:
+def _holding(
+    facts: Facts, records: Records, tid: str, entry: dict[str, Any], ref: str, was: str | None, base_ref: str
+) -> list[str]:
     """The blockers the entry's `Blocked by` at `ref` adds to `was`, the default branch's value, that hold at `ref`
     (§4.9c *An outcome is the session's word, checked*, `check-waits`): an id whose entry file is there and not
     archived, an `until` after today's UTC day, an `event` whose section the entry holds, and a `decision` with its
-    open `decide` item on the board."""
-    now, before = ledgerboard.parse_gates(entry.get("blocked_raw")), ledgerboard.parse_gates(was)
+    open `decide` item on the board. A moved repo's (§4.4b) person's gate, `decision` or `step`, holds by the entry
+    alone: its sentence, a person `People:` names, and for a `decision` an answer that lifts."""
+    readme = _moved_readme(facts, records, base_ref)
+    moved = readme is not None
+    now = ledgerboard.parse_gates(entry.get("blocked_raw"), moved=moved)
+    before = ledgerboard.parse_gates(was, moved=moved)
     today = datetime.now(UTC).date().isoformat()
     out: list[str] = []
     for item in now["ids"]:
@@ -532,6 +585,14 @@ def _holding(facts: Facts, records: Records, tid: str, entry: dict[str, Any], re
     out += [f"until {d}" for d in now["until"] if d not in before["until"] and d > today]
     text = str(entry.get("text") or "")
     out += [f"event ({n})" for n in now["events"] if n not in before["events"] and f"**Event ({n}):**" in text]
+    if readme is not None:
+        for kind in ("decision", "step"):
+            had = {w.lower() for w in before[f"{kind}s"]}
+            for who in now[f"{kind}s"]:
+                said = None if who.lower() in had else _sentenced_gate(entry, kind, who, readme)
+                if said is not None and (kind == "step" or said["answers"] is not None):
+                    out.append(f"{kind} ({who.lower()})")
+        return out
     for who in now["decisions"]:
         gate = f"decision ({who.lower()})"
         if who.lower() not in {w.lower() for w in before["decisions"]} and _decide_open(facts, records, tid, gate, ref):
@@ -545,13 +606,15 @@ def _kind_at(facts: Facts, records: Records, tid: str, ref: str) -> str:
     return ledgerboard.first_word(entry["fields"].get("kind")) if entry is not None else ""
 
 
-def _check_waits(record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records) -> PullRequest:
+def _check_waits(
+    record: dict[str, Any], stage: dict[str, Any], facts: Facts, records: Records, repo: str = ""
+) -> PullRequest:
     """`check-waits`'s fact (§4.9c *A live check under a flow*): a live check's pull request of ledger and board files
     alone, unread by any review stage, that leaves the entry open behind a blocker it adds and that holds."""
     tid = str(record["id"])
     if stage["does"] not in flow3.WRITES:
         raise Refused(f"{CHECK_WAITS} is taken on a design or build stage alone")
-    pr = _pushed_pr(record, facts)
+    pr = _pushed_pr(record, facts, repo)
     if record.get("verdicts") and record.get("pr") == pr.number:
         raise Refused(
             f"a review stage has given pull request #{pr.number} a verdict, which is never merged past: end with "
@@ -568,10 +631,15 @@ def _check_waits(record: dict[str, Any], stage: dict[str, Any], facts: Facts, re
     head = None if any(f.endswith(f"/archive/{tid}.md") for f in pr.files) else _entry_at(facts, records, tid, pr.head)
     if head is None:
         raise Refused(f"pull request #{pr.number} archives {tid}: a check that holds ends with work-pushed")
-    if not _holding(facts, records, tid, head, pr.head, base.get("blocked_raw")):
+    if not _holding(facts, records, tid, head, pr.head, base.get("blocked_raw"), pr.base):
+        gate = (
+            "a `step` or a `decision` with its sentence on the entry"
+            if _moved_readme(facts, records, pr.base) is not None
+            else "a `decision` with its open `decide` item"
+        )
         raise Refused(
             f"pull request #{pr.number} adds no blocker that holds to {tid}'s Blocked by: an open entry's id, an "
-            "`until` after today, an `event` with its section, or a `decision` with its open `decide` item"
+            f"`until` after today, an `event` with its section, or {gate}"
         )
     return pr
 
@@ -598,31 +666,6 @@ def _flow_answers(where: Mapping[str, Any]) -> dict[str, Any]:
     """The answers the flow writes for a move to the person, in its words, each to the stage it names."""
     offered = (where.get("answers") or {}).items()
     return {f"{label} — a session takes it to {flow3.key_of(to)}": flow3.key_of(to) for label, to in offered}
-
-
-def _kind_of_stage(doc: Mapping[str, Any], key: str, design: bool) -> str:
-    """What the stage `key` of `doc` does; one the flow no longer has counts by the entry's `Kind:`."""
-    for st in doc.get("stages") or []:
-        if isinstance(st, Mapping) and flow3.key_of(st.get("name")) == key:
-            return str(st.get("does"))
-    return "design" if design else "build"
-
-
-def sets_aside(
-    record: Mapping[str, Any], doc: Mapping[str, Any], to: str, *, design: bool = False, live_check: bool = False
-) -> bool:
-    """Whether a move of `record`, at its stage now, to the stage `to` sets its build's work aside (§4.9c *A design
-    begun after a build starts clean*): `to` is a design stage whose design merges by itself, and the last design or
-    build stage the entry was in, this one and then each its history was moved from, was a build. A live check is
-    never one."""
-    if live_check or not flow3.merges_alone(doc, to):
-        return False
-    rows = [r.get("from") for r in reversed(record.get("history") or []) if isinstance(r, Mapping)]
-    for key in (record.get("stage"), *rows):
-        kind = _kind_of_stage(doc, str(key), design)
-        if kind in flow3.WRITES:
-            return kind == "build"
-    return False
 
 
 def aside_stages(
@@ -832,6 +875,7 @@ def end(
     question: str | None = None,
     can_ask: bool = False,
     default: str = "main",
+    repo: str = "",
 ) -> dict[str, Any]:
     """Check `outcome` and write its move: `{entry, outcome, went, repeat}`, or `Refused` with nothing written.
     `leased`: the caller holds the entry's live lease, as the host agent read it, so an end on a record that is absent,
@@ -887,11 +931,14 @@ def end(
         post: Callable[[], None] | None = None  # a review's comment, posted once nothing can refuse the end
         where_kept = records or Records()
         if outcome == "work-pushed":
-            pr = _check_pushed(record, stage, where, doc, facts)
+            pr, left = _check_pushed(record, stage, where, doc, facts, where_kept, repo)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
+            # its merge closes the record with the entry open, and a later review's verdict leaves the mark
+            record["last_step"] = pr.number if left else None
         elif outcome == CHECK_WAITS:
-            pr = _check_waits(record, stage, facts, where_kept)
+            pr = _check_waits(record, stage, facts, where_kept, repo)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head
+            record["last_step"] = None
         elif outcome in ("ship", "changes-wanted"):
             pr, head = _check_read(record, facts, ship=outcome == "ship")
             verdict = "SHIP" if outcome == "ship" else "BLOCK"
@@ -1286,7 +1333,9 @@ def _call(
     from shiftlead import stage_audit_end, stage_job_end  # each imports this module
 
     found = counts(outcome, findings, blocking)
-    if question is not None and (stage_audit_end.is_ref(tid) or stage_job_end.is_ref(tid)):
+    # a moved repo's answer job holds its entry's `TD-n`, told from an entry's stage by the job's record (§4.4b)
+    job = stage_job_end.is_ref(tid) or stage_job_end.answer_ref(store, tid, caller, leased)
+    if question is not None and (stage_audit_end.is_ref(tid) or job):
         return {"refused": "`--question` is an entry's: an audit's and a job's end take none"}
     facts = ForgeFacts(directory, whose) if seen is None else NodeFacts(root, seen, whose)
     if stage_audit_end.is_ref(tid):  # an audit run's session holds the run's lease, not an entry (TD-2053)
@@ -1309,6 +1358,7 @@ def _call(
             read_findings=lambda named, n, head: _read_findings(facts, root, store, named, n, head),
             fix_pr=fix_pr,
             doc=_flow_doc(store, team),
+            repo=Path(root).name,
             facts=facts,
         )
     if waive is not None:
@@ -1324,7 +1374,7 @@ def _call(
         doc = repoconfig.parse_yaml(text)
     except yaml.YAMLError:  # a stored flow edited by hand into bad YAML is a refusal, not a failed call (TD-2150)
         return {"refused": f"team {team}'s flow on the state branch cannot be read"}
-    if stage_job_end.is_ref(tid):  # a built-in seat's job session holds its work order, not an entry (TD-2053)
+    if job:  # a built-in seat's job session holds its work order, not an entry (TD-2053)
         return stage_job_end.end_job(
             store,
             tid,
@@ -1357,6 +1407,7 @@ def _call(
         question=question,
         can_ask=can_ask,
         default=board.default_branch(Path(root)),
+        repo=Path(root).name,
     )
 
 

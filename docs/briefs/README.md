@@ -64,7 +64,7 @@ now, and write the direction where sessions read:
 | The direction | Where it lasts |
 |---|---|
 | a path to keep out of, or a rule for one role | a line in that role's file here (the table above), by PR |
-| an entry to wait or stop | `**Blocked by:** decision (<person>)` with an `**Ask:**` in its body, by a ledger PR (`agent-cadence run ledger.py set TD-n --blocked-by "…, decision (<person>)" --ask <file>`, the gate and its Ask in one write, since the writer refuses a decision with no Ask and an Ask with no decision; never `set --field Ask=…`, since Ask is no header field; design §4.4 *Holding an entry is a decision on it*; the Ask file is one line, the question alone, and any context goes in `--context <file>`, which writes a `**Context:**` section right after it) |
+| an entry to wait or stop | `**Blocked by:** decision (<person>)` with its `**Ask:**`, by a ledger PR (`agent-cadence run ledger.py ask TD-n --file <question>`, or `ledger.py new … --question <file>` for a new entry: the file holds `**Ask:**` (the question alone, in one line), `**Context:**`, `**Answers:**` and `**Lifts:**`, and the one write puts the gate with them; design §4.4 *Holding an entry is a decision on it*) |
 | a condition on an entry | the entry's **Why** or **Fix** (`agent-cadence run ledger.py edit TD-n --section Fix --from <file>`, the whole section, since it replaces what is there) or its `**Blocked by:**` (`agent-cadence run ledger.py set TD-n --blocked-by …`) |
 | a path to cross only after a read | the repo's `held:` paths in `.shiftlead.yml` |
 

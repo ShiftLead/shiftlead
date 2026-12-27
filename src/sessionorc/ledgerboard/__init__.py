@@ -1,4 +1,4 @@
-# ledgerboard v4.1 sha256:985cd7a3e8a04023b7b36592e0b83a1b80353ac8b40e550e428ecf6790a76629
+# ledgerboard v4.2 sha256:bf2416254b73c8702921efa3c7bda7772a07057fde353e33794a5557bbb03a67
 # SYNCED FILE — canonical copy: ShiftLead/ledgerboard ledgerboard/__init__.py (vendored by agent-cadence as files/scripts/ledgerboard/__init__.py)
 # Edit it there and release; an edit made in a consumer's copy is overwritten by the next vendor or sync.
 """The ledger and board formats, defined once (SPEC.md).
@@ -697,8 +697,8 @@ def _written_blocked(value: str) -> str:
 def ref_key(ref: str) -> str:
     """A ref as compared (v2.4): ``<repo>#TD-n`` with its repo lowercased, any other ref as written.
     Only the comparison folds case; the text, and an item's key, keep the repo as written."""
-    repo, sep, rest = ref.rpartition("#")
-    return f"{repo.lower()}#{rest}" if sep and ID_ITEM_RE.match(rest) and REPO_RE.fullmatch(repo) else ref
+    repo, _, rest = ref.rpartition("#")
+    return f"{repo.lower()}#{rest}" if ID_ITEM_RE.match(rest) and REPO_RE.fullmatch(repo) else ref
 
 
 ORIGIN_SCP_RE = re.compile(r"^(?:[^@/:\s]+@)?(?P<host>[A-Za-z0-9][A-Za-z0-9.-]*):(?P<path>[^/\s][^\s]*)$")
@@ -966,8 +966,8 @@ def pickable(ledger: str, archive: str, resolve: Resolve | None = None, undeclar
     **Pickable is derived, never written:** an entry is pickable when it has no Blocked by field,
     or every entry it names is archived in a way that releases it (SPEC *Superseded and dropped*: not
     Dropped, not a Status word this reader does not know, not superseded by a chain that does not end
-    Resolved) and it has no ``decision``, no ``event`` and no ``until`` after ``today`` (v2.4) — and no open entry is Part of it (v2.1; its ``parts_open``, kept apart from
-    ``blocked_by``). An item that cannot be read, a retired item (``hold``, a role in ``decision (…)``), an
+    Resolved) and it has no ``decision``, no ``event``, no ``until`` after ``today`` (v2.4) and, in a ledger at 4,
+    no ``step`` (v4.0) — and no open entry is Part of it (v2.1; its ``parts_open``, kept apart from ``blocked_by``). An item that cannot be read, a retired item (``hold``, a role in ``decision (…)``), an
     entry in neither the ledger nor the archive, or another repo's entry the reader cannot resolve keeps the block.
     ``today`` is required: the UTC date, a date or ``YYYY-MM-DD`` (an aware datetime
     is taken as its UTC date). ``resolve`` answers a ``<repo>#TD-NNN`` item (see ``Resolve``); without
@@ -1067,7 +1067,7 @@ def _pickable(ledger: str, archive: str, resolve: Resolve | None, undeclared: bo
             etype = TYPES[0]
         for key, allowed in vocab.items():
             v = first_word(e["fields"].get(key))
-            if v and v not in allowed:
+            if v and v not in allowed and key != "ask":  # a question is free words: its declaration names the place
                 flags.add(f"⚠ {e['id']}: {key} {v!r} is not in the preamble's Fields: vocabulary "
                           f"({' | '.join(allowed)})", e["id"], key, "vocabulary")
         if undeclared and vocab:
@@ -7862,9 +7862,10 @@ def _logged(text: str, what: str, value: str | None, lines: list[str], day: str)
     got = (e["id"], e["title"], e["fields"],
            [(_section_key(lead) if lead is not None else None, t) for lead, t in _entry_sections(_entry_parts(out)[2])])
     tail = log_lines(out)[-len(lines):] if lines else []
+    odd = ("malformed",) if what == "mark" else ("note", "malformed")  # a stage's mark is a note (v4.2)
     # words holding a whole comment are refused above (_log_words()); no other input is known to reach the Log's two
     # tests, which `got`'s own Log section covers
-    if got != want or [r["text"] for r in tail] != lines or any(r["kind"] in ("note", "malformed") for r in tail):
+    if got != want or [r["text"] for r in tail] != lines or any(r["kind"] in odd for r in tail):
         raise Refused(f"after the {what} the entry would not read back as meant — edit by hand")
     return out
 
@@ -8027,6 +8028,18 @@ def lift_gate(text: str, gate: str, by: str, *, answer: str | None = None, evide
     return _logged(text, "lift", value, [f"gate lifted: {written} — by {who}; answer \"{said}\""], day)
 
 
+def _ask_note(nonce: str) -> str:
+    """The Log note ``asked by the stage record: <nonce>``; refused for a nonce that is empty, holds Unicode
+    whitespace or does not encode as UTF-8."""
+    if not isinstance(nonce, str) or not re.fullmatch(r"\S+", nonce):
+        raise Refused(f"a question's nonce is one or more characters with no whitespace, not {nonce!r}")
+    try:
+        nonce.encode("utf-8")
+    except UnicodeEncodeError:
+        raise Refused(f"a question's nonce encodes as UTF-8, and {nonce!r} does not") from None
+    return ASK_NOTE + nonce
+
+
 def ask_gate(text: str, person: str, ask: str, context: str, answers: list[str], lifts: list[str], nonce: str,
              today: date | str, declared_fields=()) -> str:
     """One open entry's text after a tool asks ``person`` about it (v3.6, SPEC *Ledger entries and their edits*):
@@ -8051,12 +8064,7 @@ def ask_gate(text: str, person: str, ask: str, context: str, answers: list[str],
         raise Refused("declared_fields is a tuple, list, set or dict of strings")
     if not is_person(person) or person.lower() in RETIRED_ROLES:
         raise Refused(f"who is asked is a person's name and no retired role, not {person!r}")
-    if not isinstance(nonce, str) or not re.fullmatch(r"\S+", nonce):
-        raise Refused(f"a question's nonce is one or more characters with no whitespace, not {nonce!r}")
-    try:
-        nonce.encode("utf-8")
-    except UnicodeEncodeError:
-        raise Refused(f"a question's nonce encodes as UTF-8, and {nonce!r} does not") from None
+    note = _ask_note(nonce)
     day = utc_day(today, "ask_gate()'s today")
     found = entries(text)
     if len(found) != 1:
@@ -8067,7 +8075,6 @@ def ask_gate(text: str, person: str, ask: str, context: str, answers: list[str],
     g = parse_gates(e["blocked_raw"])
     if g["decisions"] or g["retired"] or any(re.match(r"decision\b", x, re.IGNORECASE) for x in g["bad"]):
         raise Refused(f"{e['id']}'s Blocked by already holds a decision: {e['blocked_raw']}")
-    note = ASK_NOTE + nonce
     if note in text:
         raise Refused(f"{e['id']} already holds {note!r}")
     if "ask" in e["fields"] or "ask" in _declared_keys(declared_fields):
@@ -10325,17 +10332,22 @@ def _moved_additions(base: _Tree, head: _Tree) -> list[tuple[str, str]]:
     adds (SPEC *A gate a pull request adds*)."""
     out = []
     listed = {p.lower() for p in ledger_people(head.readme) or []}
+    taken: set[tuple[int, str]] = set()  # (the base's entry, gate): the gates a part has taken, each by one part only
     for num in sorted(head.live):
         text = head.live[num]
         e = _record(text)
         was = base.live.get(num)
-        if was is None:
-            was = _twin(num, text, base.live, head)
-        kept = None  # the head's copy of the entry this one was parted from
+        if was is None:  # renumbered: matched as tripwire() matches it, so a gate line it has gained is no bar
+            was = _twin(num, text, base.live, head) or next(
+                (t for n, t in sorted(base.live.items()) if _number_at_head(base, head, n) == num), None)
+        kept = source = None  # of the entry this one was parted from: the head's copy, the base's number
         if was is None and base.major < MOVED_MAJOR and (parted := _parted_from(head, base, num)):
-            was, kept = base.live[parted[0]], head.live.get(parted[1])
+            source = parted[0]
+            was, kept = base.live[source], head.live.get(parted[1])
         gates = _gates_of(text)  # a parted gate is one that was there, once the entry it came from has let it go
-        gained = [x for x in gates if not _holds(was, x[2]) or _holds(kept, x[2])]
+        gained = [x for x in gates if not _holds(was, x[2]) or _holds(kept, x[2]) or (source, _gate_key(x[2])) in taken]
+        if source is not None:
+            taken.update((source, _gate_key(x[2])) for x in gates if x not in gained)
         if not gained:
             continue
         tid = e["id"]
@@ -12152,7 +12164,8 @@ def covered_writes(before: str, ledger: str, after: str, parts: Sequence[str], *
     kept = {_gate_key(g) for kind, _, g in _person_gates(new) if kind == "decision"}
     # what the write did is read from the Log lines it added, never from which decision stands first
     added = [r["text"] for r in log_lines(after)[len(log_lines(before)):]]
-    got = re.fullmatch(r"(?:asked again|gate added): (decision \(.*\))", added[-1]) if added else None
+    said_last = added[:-1] if added and added[-1].startswith(ASK_NOTE) else added  # past a stage's mark (v4.2)
+    got = re.fullmatch(r"(?:asked again|gate added): (decision \(.*\))", said_last[-1]) if said_last else None
     asked = got[1] if got else None  # the question an ``ask`` wrote
     lifted = {_gate_key(x.split(" — ")[0][len("gate lifted: "):]): x for x in added if x.startswith("gate lifted: ")}
     texts = {}
@@ -12399,14 +12412,19 @@ def _day_value(name: str, value: str | None) -> str | None:
 @_moved_scoped
 def ask_entry(text: str, ledger: str, person: str, question: Mapping[str, str], *, today: date | str,
               scope: str | None = None, due: str | None = None, by: str | None = None,
-              parent: str | None = None) -> str:
+              parent: str | None = None, mark: str | None = None) -> str:
     """One open entry's text after ``person`` is asked ``question`` (``question_sections()``'s result or a mapping of
     its keys), written whole in one write (v4.0, SPEC *Asking, stepping and answering*). ``by`` is the session, needed
     where the question takes another gate's place. ``covers``, its ids comma-separated, replaces the entry's
     ``**Covers:**`` (``""`` takes it off); left out, it stands. ``parent`` is the text of the open entry this one is
-    ``Part of``: refused for a covered part. The parts' own writes are ``covered_writes()``'s."""
+    ``Part of``: refused for a covered part. The parts' own writes are ``covered_writes()``'s. ``mark`` is a nonce
+    held to ``ask_gate()``'s rules (v4.2): the write then ends with the Log note ``asked by the stage record:
+    <mark>``, right after the question's own Log line and with its date; refused for a text that holds that note."""
+    note = None if mark is None else _ask_note(mark)
     e = _moved_entry(text, ledger)
     _not_covered(e, parent)
+    if note is not None and note in text:
+        raise Refused(f"{e['id']} already holds {note!r}")
     names = dict(GATE_SECTIONS)
     if not isinstance(question, Mapping) or set(question) - set(QUESTION_SECTIONS) or "ask" not in question:
         raise Refused("a question is a mapping with its ask, and context, recommended, caveats, lifts, answers")
@@ -12422,6 +12440,9 @@ def ask_entry(text: str, ledger: str, person: str, question: Mapping[str, str], 
     out = _write_gate(text, ledger, "decision", person, written, header, today, by)
     if "answers" in written or "lifts" in written:
         entry_answers(out)  # refused when they cannot be offered
+    if note is not None:
+        day = utc_day(today, "a gate writer's today")
+        out = _logged(out, "mark", entries(out)[0]["blocked_raw"], [note], day)
     return out
 
 
@@ -12840,6 +12861,49 @@ def _unread_log(item: BoardItem) -> list[str]:
     return [f"on the board's Log: {_log_words('words', ln)}" for ln in got if ln]
 
 
+def _unread_header(item: BoardItem) -> list[str]:
+    """The lines of an item's header block that the reader takes nothing from, comments dropped, each as the line of
+    a Context that keeps it (SPEC *Moving a repo*)."""
+    lay = _item_layout(item.raw)
+    if lay is None:
+        return []
+    _, bare, _, a, b, _ = lay
+    unread = {"Kind": item.kind is None, "Added": item.added is None, "Parts": not item.parts,
+              "Doer": item.doer is None, "Scope": item.scope is None, "Due": item.bad_due is not None,
+              "Hide until": item.hide_until is None}
+    out, seen = [], set()
+    for line in COMMENT_RE.sub("", "\n".join(bare[a:b])).split("\n"):
+        if not line.strip():
+            continue
+        m = FIELD_RE.match(line)
+        name = ITEM_FIELD_KEYS.get(field_key(m.group(1))) if m else None
+        if name is None or name in seen or unread.get(name, False):
+            out.append(f"The board item's header line, not read: {line.strip()}")
+        seen.add(name)
+    return out
+
+
+def _uncarried(item: BoardItem, *, look: bool = False, doer: bool = False) -> list[str]:
+    """The header values of an item that a step, a look or a check has no place for, each as the line of a Context
+    that keeps it (SPEC *Moving a repo*). A ``look`` carries the fixed answers, ``Works`` the one that lifts, and a
+    ``(default)`` on ``Works`` with them.
+    ``doer`` where the road has no place for a ``Doer``, as a step's and a look's have."""
+    out = []
+    fixed = (look and tuple(item.answers) == LIVE_LOOK_ANSWERS and not any(item.consequences)
+             and item.default in (None, LIVE_LOOK_ANSWERS[0]))
+    if item.answers and not fixed:
+        out.append(f"The board offered: {' | '.join(_item_answers(item))}")
+    if item.parts:
+        out.append(f"The board item's Parts: {', '.join(item.parts)}")
+    if doer and item.doer:
+        out.append(f"The board item's Doer: {item.doer[2]}")
+    if item.scope:
+        out.append(f"The board item's Scope: {item.scope}")
+    if item.lifts and not (look and item.lifts == ["Works"]):
+        out.append(f"The board item's Lifts: {' | '.join(item.lifts)}")
+    return out
+
+
 def _said_lines(item: BoardItem, gate: str, person: str, ledger: str, text: str, day: str
                 ) -> tuple[list[tuple[str, str]], dict[str, str | None]]:
     """The Log lines, each with its date, that put what was said on an item onto ``gate``, and the ``Asks again``
@@ -12977,7 +13041,7 @@ def _own_entry(move: _Move, item: BoardItem, question: bool, look: bool, person:
     parts = _item_parts(item)
     title = _item_title(item.words)
     words = " ".join(item.words.split())
-    more: list[str] = []
+    more: list[str] = _unread_header(item)
     if question:
         ask = " ".join(parts.get("question", "").split()) or words
         if _said(ask) != _said(words):
@@ -12985,6 +13049,9 @@ def _own_entry(move: _Move, item: BoardItem, question: bool, look: bool, person:
         offered = _answers_line(item, tid, alone=True) if item.answers else None
         if item.answers and offered is None:
             more.append(f"The board offered: {' | '.join(_item_answers(item))}")
+        plain = not item.answers and " | ".join(item.lifts or []) == _plain_answers()["lifts"]
+        if item.lifts and offered is None and not plain:
+            more.append(f"The board item's Lifts: {' | '.join(item.lifts)}")
         written = {"ask": ask, **(offered or _plain_answers())}
         if item.parts:
             more.append(f"The board item's Parts: {', '.join(item.parts)}")
@@ -12997,8 +13064,7 @@ def _own_entry(move: _Move, item: BoardItem, question: bool, look: bool, person:
                           [("Why", MOVED_WHY), ("Fix", QUESTION_FIX), ("Done when", QUESTION_DONE)])
         return ask_entry(text, move.ledger, person, written, today=move.asked(item), scope=item.scope,
                          due=item.due.isoformat() if item.due else None)
-    if not look and item.answers:
-        more.append(f"The board offered: {' | '.join(_item_answers(item))}")
+    more += _uncarried(item, look=look)
     if parts.get("question"):
         more.append(f"The board item asked: {parts['question']}")
     text = move.entry(tid, nonce, title, [], [("Why", MOVED_WHY)])
@@ -13018,7 +13084,8 @@ def _check_entry(move: _Move, item: BoardItem, tid: str, nonce: str | None) -> s
     text = move.entry(tid, nonce, _item_title(words),
                       [*move.build_fields(), *([("Blocked by", f"until {until}")] if until else [])],
                       [("Why", MOVED_WHY),
-                       ("Context", _context_of(item, {"context": _paragraph(item.detail)})),
+                       ("Context", _context_of(item, {"context": _paragraph(item.detail)},
+                                              [*_unread_header(item), *_uncarried(item, doer=True)])),
                        ("Fix", f"Make this check: {words}"), ("Done when", CHECK_A_DAY_DONE)])
     lines = [(move.day, f"gate added: until {until}")] if until else []
     for when, who, said, _ in _item_said(item):
@@ -13089,7 +13156,7 @@ def _onto_question(move: _Move, item: BoardItem, num: int, gate: str, person: st
     have = _sections_of(text)
     new: dict[str, str] = {}
     fields: dict[str, str | None] = {}
-    other: list[str] = []  # what the entry has its own of, where the item's differs: for its Context
+    other = _unread_header(item)  # and, below, what the entry has its own of, where the item's differs: for its Context
     stand_in = _stands_in(text)
     if stand_in:  # the item's answers take the plain ones' place, where one of them lifts
         theirs = _answers_line(item, record["id"], alone=True) if item.answers else None
@@ -13145,6 +13212,10 @@ def _onto_question(move: _Move, item: BoardItem, num: int, gate: str, person: st
     if item.lifts is not None and "lifts" in have and "lifts" not in new \
             and sorted(item.lifts) != sorted(entry_answers(text)["lifts"] or []):
         other.append(f"The board item's Lifts: {' | '.join(item.lifts)}")
+    elif item.lifts and "lifts" not in have and "lifts" not in new:  # no answers to write them with
+        other.append(f"The board item's Lifts: {' | '.join(item.lifts)}")
+    if item.doer:
+        other.append(f"The board item's Doer: {item.doer[2]}")
     if item.due and "due" not in record["fields"]:
         fields["Due"] = item.due.isoformat()
     if item.scope and "scope" not in record["fields"]:
@@ -13180,9 +13251,7 @@ def _onto_step(move: _Move, item: BoardItem, num: int, look: bool, person: str) 
     text = move.live[num]
     parts = _item_parts(item)
     words = " ".join(item.words.split())
-    more = []
-    if not look and item.answers:
-        more.append(f"The board offered: {' | '.join(_item_answers(item))}")
+    more = [*_unread_header(item), *_uncarried(item, look=look)]
     if parts.get("question"):
         more.append(f"The board item asked: {parts['question']}")
     context = _paragraph([*_sections_of(text).get("context", []), parts.get("context", ""), *more])
@@ -13288,6 +13357,10 @@ def take_board(items: Sequence[BoardItem], closed: Sequence[BoardItem], entry_te
         if item.decided is None and any(field_key(n) == "decided" for n, _ in item.fields):
             left(item, "its Decided does not read as an answer: write it as `<date>[ by <person>] — <label>`, or take "
                        "the line off")
+            continue
+        if any(field_key(n) == "closed" for n, _ in item.fields):  # open, so its Closed did not read
+            left(item, "its Closed does not read as a close, which closing it would write over: write it as "
+                       "`<date>[ — <why>]`, or take the line off")
             continue
         try:
             if kind == "watch" and not look:

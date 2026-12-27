@@ -154,6 +154,9 @@ class Reading:
     archive_open: bool = False  # the home's own pull request archiving this entry is open
     merge_running: bool = False
     team_moved: bool = False
+    sent_backs: int = 0  # the entry Log's `sent back to design` lines (§4.4b)
+    # **Back to design…** closes the build's open pull requests first: a moved repo's record that a build wrote (§4.9c)
+    back_aside: bool = False
     stage_known: bool = True
     flow_current: bool = True
     gate: bool = False  # the entry carries the home's `decision` gate
@@ -239,10 +242,11 @@ def switch_case(record: Mapping[str, Any], stage_known: bool) -> SwitchCase:
 
 
 def checked(record: Mapping[str, Any], s: Reading) -> bool:
-    """Whether the record's pull request merged and is the one its accepted `check-waits` marked (§4.9c *A merge the
-    person takes over*): by the home or by hand, whatever the record waited on."""
-    mark = record.get("check_waits")
-    return bool(mark) and s.pr_state == "merged" and record.get("pr") == mark
+    """Whether the record's pull request merged and is one that leaves its entry open: the one its accepted
+    `check-waits` marked (§4.9c *A merge the person takes over*), or one a `work-pushed` left behind the person's last
+    step (*A build may leave the person's last step*). By the home or by hand, whatever the record waited on."""
+    pr = record.get("pr")
+    return bool(pr) and s.pr_state == "merged" and pr in (record.get("check_waits"), record.get("last_step"))
 
 
 def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
@@ -253,7 +257,14 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
         return "renumbered"
     if s.entry == "archived":
         return "close"
-    if checked(record, s):  # a live check's merge closes its record with the entry open, ahead of any intent
+    # **Back to design…** pressed since the record was written (§4.4b): it closes, and the entry enters by its way in
+    if waits != "merging" and s.sent_backs > int(record.get("sent_back") or 0):
+        if not s.back_aside:
+            return "sent-back"
+        if record.get("holder") or not record.get("set_aside_from"):
+            return "sent-back-mark"
+        return _SETTLED if s.build_live else "sent-back-aside"
+    if checked(record, s):  # such a merge closes its record with the entry open, ahead of any intent
         return "check-merged"
     if intent := record.get("intent"):
         if s.gate and s.mark != intent.get("nonce"):  # a decision the home did not write: adopted, never asked over
@@ -383,7 +394,10 @@ def cannot_nudge(h: Holder) -> Holder:
 
 
 def closed_expired(record: Mapping[str, Any], now: datetime | None = None) -> bool:
-    """Whether a closed record has been kept its thirty days and leaves the branch's head."""
+    """Whether a closed record has been kept its thirty days and leaves the branch's head. One **Back to design…**
+    closed with a `set_aside` stays until the entry's next offer takes that list over (§4.4b)."""
+    if record.get("sent_back_closed") and record.get("set_aside"):
+        return False
     at = instant(record.get("closed_at"))
     # kept where it cannot be read: one bad date must not stop the sweep of the others
     return at is not None and (now or datetime.now(UTC)) - at >= CLOSED_KEPT

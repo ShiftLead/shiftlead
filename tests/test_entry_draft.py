@@ -155,7 +155,7 @@ async def test_hand_to_the_techlead_claims_the_draft_for_the_ask(agent, tmp_path
 @pytest.mark.integration
 @pytest.mark.parametrize("keep", [7, 0])
 async def test_the_sweep_reads_a_drafts_claim(agent, tmp_path, keep):
-    """Unclaimed: removed an hour after its last write whatever `runs_keep_days`, a younger one kept.
+    """Unclaimed: removed a day after its last write whatever `runs_keep_days`, a younger one kept.
     Claimed by a hand: removed `keep` days after the claim, kept under `0`. Claimed by a session:
     kept while the session is live, then its files go by age as the session's own folder's do, the
     folder going with its claim once nothing else is left. A claim that cannot be read is kept."""
@@ -164,9 +164,9 @@ async def test_the_sweep_reads_a_drafts_claim(agent, tmp_path, keep):
     await park_ticks(agent)
     (paths.home() / "hosts.yml").write_text(f"local:\n  runs_keep_days: {keep}\n")
     now = datetime.now(UTC)
-    old, day = 2 * paths.ATTACH_PART_IDLE_S, 86400
+    old, day = 2 * paths.DRAFT_IDLE_S, 86400
     abandoned = _draft("draft-0000000a", {"shot.png": old})
-    writing = _draft("draft-0000000b", {"shot.png": old, "new.png": 60})
+    writing = _draft("draft-0000000b", {"shot.png": old, "new.png": 2 * paths.ATTACH_PART_IDLE_S})
     hand_old = _draft(
         "draft-0000000c", {"a.png": 9 * day}, {"by": "hand:m-1", "at": (now - timedelta(days=8)).isoformat()}
     )
@@ -177,7 +177,7 @@ async def test_the_sweep_reads_a_drafts_claim(agent, tmp_path, keep):
     garbled = _draft("draft-00000011", {"a.png": old})
     (garbled / paths.DRAFT_CLAIM).write_text("{not json")
     await asyncio.to_thread(agent._prune_runs, now, set(), {"ao-live-1"})
-    assert not abandoned.exists(), "an abandoned form leaves nothing past the hour"
+    assert not abandoned.exists(), "an abandoned form leaves nothing past the day"
     assert writing.exists() and garbled.exists() and live.exists() and hand_young.exists()
     if keep:
         assert not hand_old.exists() and not ended.exists()

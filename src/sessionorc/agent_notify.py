@@ -117,7 +117,7 @@ class NotifyMixin:
             card = _card(e, index, askers)
             s = graph.get(e.from_)
             name, team = (s.name or e.from_, s.team or "") if s is not None else (e.from_, e.team or "")
-            ref = reference_of(e.about) or ""
+            ref = reference_of(e.about, e.repo) or ""
             if e.kind == "ask" and e.open:
                 line = notify.ask_line(name, team, ref)
                 ask_card = _card(e, index, askers, needs=True)  # its kept or loose card too (TD-1468)
@@ -135,7 +135,7 @@ class NotifyMixin:
             for e in r.inbox:
                 outcome = e.outcome or {}
                 if e.handed_entry and outcome.get("state") == "blocked":
-                    line = notify.blocked_line(r.name or addr, r.team or "", reference_of(e.about) or "")
+                    line = notify.blocked_line(r.name or addr, r.team or "", reference_of(e.about, e.repo) or "")
                     rows[f"blocked:{e.id}"] = _Row(
                         str(outcome.get("at") or ""),
                         line,

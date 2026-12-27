@@ -120,7 +120,7 @@ html.phonefocus body { padding: 0; }
 .tabs .repomenu { display: flex; } .repomenu > summary.tab { cursor: pointer; } details.more.repomenu .menu { max-height: 70vh; overflow-y: auto; max-width: calc(100vw - 16px); overflow-wrap: anywhere; }  /* Repos ▾, the way to a Repo page (TD-4128) */
 /* §4.5a Sessions top bar **the bar's three groups** (TD-931, built by TD-932): the places (the tabs, each number
    after its word), the readings (one dim monospace strip, hairline dividers, nothing shaped like a button) and the
-   tools (Settings, ◐ and ? as borderless glyphs at the bar's button height, then + New ▾). The readings and the
+   tools (Settings, ◐ and ? as borderless glyphs at the bar's button height, then + Session ▾). The readings and the
    tools wrap together, right-aligned, when the bar does not fit its row */
 .barend { display: flex; align-items: center; justify-content: flex-end; gap: 6px 14px; min-width: 0; } .barend > :not(.readings) { flex: none; }
 .readings { display: inline-flex; align-items: center; min-width: 0; overflow: hidden; font-family: "JetBrains Mono", monospace; font-size: var(--t-small); color: var(--topdim); white-space: nowrap; }
@@ -153,7 +153,7 @@ html.phonefocus body { padding: 0; }
 /* every control of the bar is a finger high on a phone or a touch screen: two rows are 88 px */
 @media (max-width: 720px), (pointer: coarse) {
   .topbar { padding-block: 4px; row-gap: 0; }
-  .topbar :is(.tab, .tools .btn.light, #newmenu > summary) { height: 40px; box-sizing: border-box; }
+  .topbar :is(.tab, .tools .btn.light, #entrybtn, #newmenu > summary) { height: 40px; box-sizing: border-box; }
   .topbar :is(.wordmark, .readings > *) { line-height: 40px; }
   .readings > * + * { border-image: linear-gradient(transparent 28%, var(--topline) 28% 72%, transparent 72%) 1; }  /* the hairline keeps its words' height */
   #buildchip a { display: inline-block; }
@@ -166,7 +166,7 @@ html.phonefocus body { padding: 0; }
 .btn.primary { background: var(--primary); color: var(--primary-fg); border-color: transparent; }
 .btn.danger { color: var(--stalled-fg); border-color: #e5b4b4; }
 .btn.ghost { border-color: transparent; background: transparent; color: var(--strong); }
-.btn.light { background: transparent; color: var(--topfg); border-color: #4b5563; height: 26px; } .topbar .btn.primary { height: 26px; }  /* + New ▾, the bar's one filled button in both themes (§4.5a *the bar's three groups*) */
+.btn.light { background: transparent; color: var(--topfg); border-color: #4b5563; height: 26px; } .topbar .btn.primary { height: 26px; }  /* + Session ▾, the bar's one filled button in both themes (§4.5a *the bar's three groups*) */
 .btn.sm { height: 26px; font-size: var(--t-small); padding: 0 8px; } .btn:disabled { opacity: .45; cursor: default; }
 /* a press with no row, marked while it is out (§4.5 screen 6 rule 2, TD-1997): styled as :disabled is */
 [data-act][aria-disabled="true"] { opacity: .45; cursor: default; }
@@ -591,7 +591,7 @@ details.more { position: relative; } details.more summary { list-style: none; } 
    clipped by the card's `overflow: hidden`, which the card's one height needs */
 details.more .menu { position: fixed; z-index: 40; background: var(--card); border: 1px solid var(--border); border-radius: 4px; padding: 4px; display: flex; flex-direction: column; min-width: 170px; box-shadow: 0 6px 20px rgba(0,0,0,.15); }
 details.more .menu button { text-align: left; background: none; border: 0; padding: 6px 8px; color: var(--fg); font: inherit; cursor: pointer; border-radius: 3px; } details.more .menu button:hover { background: var(--hover); }
-/* the top bar's + New ▾ (§4.5a, TD-428): Session is a link, drawn as the menu's buttons are */
+/* the top bar's + Session ▾ (§4.5a, TD-428): Session is a link, drawn as the menu's buttons are */
 details.more .menu a { text-align: left; padding: 6px 8px; color: var(--fg); text-decoration: none; border-radius: 3px; } details.more .menu a:hover { background: var(--hover); }
 details.more .menu .menutoggle { display: flex; align-items: center; gap: 6px; padding: 6px 8px; color: var(--fg); cursor: pointer; border-radius: 3px; } details.more .menu .menutoggle:hover { background: var(--hover); } details.more .menu .menutoggle.off { opacity: .45; cursor: default; }  /* copy on select (TD-174) */
 #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
@@ -640,35 +640,25 @@ body.popped .page { padding: 10px 12px; } body.popped .termbox, body.popped .ter
 /* each part's source above it (TD-1017): smaller and in italics, so it reads as a label and never as the text */
 .kv dd.told .toldhead { font-size: var(--t-cap); font-style: italic; color: var(--muted); margin: 8px 0 2px; }
 .kv dd.told .toldhead:first-child { margin-top: 0; }
-#entryline { white-space: normal; }  /* the note under Open a session wraps */
-/* §4.5a *Add entry…*: *Its layout* (TD-1190, built by TD-1197), the mockup AddEntry.dc.html. The dialog's 720px is
-   its own: the other dialogs that share .maildlg keep 560px */
+/* §4.9f *The form* (TD-3637): the **Add entry** dialog. Its 720px is its own: the other dialogs that share .maildlg
+   keep 560px. On a phone it fills the screen, the box above the keyboard (§4.9f *On a phone*) */
 #entrydlg.maildlg { width: min(720px, 94vw); }
-#entrydlg .entryhead { display: flex; align-items: flex-start; gap: 10px; }
-#entrydlg .entrytitle { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; min-width: 0; flex: 1; }
-#entrywhere { font-size: var(--t-mono-s); color: var(--muted); overflow-wrap: anywhere; }
-#entryattachrow { margin-top: -6px; }
-#entrydlg .fieldcap { font-size: var(--t-cap); font-weight: 600; color: var(--strong); text-transform: uppercase; letter-spacing: .04em; }  /* as .field > label */
-#entrydlg .entryopts { display: flex; flex-wrap: wrap; gap: 6px; }
-#entrydlg .entryopt { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--card); cursor: pointer; }
-#entrydlg .entryopt:has(input:checked) { border-color: var(--strong); }
-#entrydlg .entryopt input { margin: 0; }
-#entrydlg .entryword { display: flex; flex-wrap: wrap; column-gap: 6px; align-items: baseline; }
-#entrydlg .entryword .note { font-size: var(--t-small); }
-#entrydlg .entryways { border-top: 1px solid var(--line); padding-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-#entrydlg .entryway { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-#entrydlg .entryway:first-child { padding-right: 16px; }
-#entrydlg .entryway + .entryway { border-left: 1px solid var(--line); padding-left: 16px; }
-#entrydlg .entryway > .note[hidden] { display: none; }
-#entrydlg .entrynamed { flex-wrap: nowrap; }
+#entrydlg .entryheading { gap: 2px; }
+#entrydlg .entrypicks { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+#entrydlg .entrypick { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+#entrydlg [hidden] { display: none; }
+#entrydlg #entryto { max-width: min(20rem, 60vw); }
+#entrydlg select.input, #entrydlg input.input#entryname { width: auto; flex: none; }
+#entrydlg input.input#entryname { width: 170px; height: 30px; font-family: "JetBrains Mono", monospace; font-size: var(--t-mono-s); }  /* §4.5a *Add entry form: Name* (TD-677) */
+#entrydlg summary { cursor: pointer; color: var(--muted); }
+#entrydlg #entryfold > .entrypicks { margin: 10px 0 8px; }
+#entrydlg :is(p.warn, p.note) { margin: 0; }
+#entryline { white-space: normal; display: block; }
 #entryline.bad { color: var(--stalled-fg); } input.input#entryname.bad { border-color: var(--stalled); }  /* a name not free, as the *taken* shot draws it */
-input.input#entryname { flex: 1 1 0; min-width: 0; max-width: 170px; height: 30px; font-family: "JetBrains Mono", monospace; font-size: var(--t-mono-s); }  /* §4.5a *Add entry form: Name* (TD-677) */
 @media (max-width: 720px) {
-  #entrydlg .entryways { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
-  #entrydlg .entryway:first-child { padding-right: 0; }
-  #entrydlg .entryway + .entryway { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
-  #entrydlg .entryopts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
-  #entrydlg .entryopt { align-items: flex-start; }
+  #entrydlg.maildlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; box-sizing: border-box; overflow-y: auto; }
+  #entrydlg .entrypicks > * { min-height: 44px; }
+  #entrydlg :is(select.input, input.input, .btn, summary) { min-height: 44px; align-content: center; }
 }
 details.side .doing { margin-top: 8px; font-size: var(--t-small); line-height: 1.55; overflow-wrap: anywhere; }
 /* the Focus Prompts card (§4.5 *The Prompts card*, TD-977): two lines a row, the body scrolling past eight */
@@ -810,14 +800,14 @@ details.side .kv { margin-top: 10px; } details.side .kv dd .grants, details.side
   .focus .side.rail { width: 100%; } .focus .siderail { flex-direction: row; flex-wrap: wrap; } .focus .railbtn { width: 44px; height: 44px; }
   /* a phone's bar is two rows (§4.5a *the bar's three groups* **Widths**, TD-3167): the places across the first, no
      wordmark; the readings at the left of the second, the tools at its right, and the host is left off */
-  .topbar { padding-inline: 10px; } .topbar :is(.wordmark, .grow, #hostchip, #shellform) { display: none; }
+  .topbar { padding-inline: 10px; } .topbar :is(.wordmark, .grow, #hostchip) { display: none; }
   .tabs { flex: 1 1 100%; } .tab, .tabs .repomenu { flex: 1 1 auto; justify-content: center; } .repomenu > summary.tab { flex: 1; }
   .barend { flex: 1 1 100%; column-gap: 8px; } .readings { flex: 1 1 0; }
   .grid { grid-template-columns: 1fr; }
 }
 /* the held bar on a phone, held upright or on its side (*Phone layout*'s narrow query, TD-1192, TD-3167): away while the
    page scrolls down, back at once on a scroll up — the transition is on `away` alone, so no transform is left for
-   + New ▾'s fixed menu to be placed against */
+   + Session ▾'s fixed menu to be placed against */
 @media (max-width: 720px), (pointer: coarse) and (max-height: 500px) {
   .topbar.away { transform: translateY(-100%); transition: transform .15s ease-out; }
 }
@@ -1587,7 +1577,9 @@ a.qstate:hover, a.qstatus:hover { text-decoration: none; color: var(--link); }
 .qrow .qmail { padding-left: 2ch; }
 .qmail > * { margin: 4px 0; }
 .qmention { font-style: italic; }
-.qmail details.more:not(.qdots) { display: none; }  /* every row's Snooze: the Queue has no Snooze (§4.5 screen 12) */
+.qmail details.more:not(.qdots):not([data-notyet]) { display: none; }  /* every row's Snooze: the Queue has no Snooze (§4.5 screen 12) */
+.notyetpair { display: inline-flex; align-items: stretch; gap: 4px; max-width: 100%; }  /* **Not yet** and its ▾ */
+details.more[data-notyet] .menu label { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; }  /* **Not yet ▾** (§4.4b) */
 /* the three verbs (§4.5 screen 12 *Three verbs*, TD-914): the Answer row's buttons, the recommended one outlined
    with no caption, what each leads to beside it; the ⋯, one mark always drawn, its menu the page's `details.more` */
 /* a button and what it leads to stay together; a consequence with no room beside its button goes under it (TD-3269) */
@@ -2483,12 +2475,12 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
   :is(input, select):not([type="checkbox"], [type="radio"], [type="range"]) { min-height: 40px; }
 
   /* presses that stand 40 px high. `align-content` centres the words of a box that is not flex */
-  :is(button, summary, [role="button"], .btn, .menu a, .menutoggle, .ru-menu > a, .ru-go, .qf, .seg a, .radio, .entryopt, .chip):where(:not(.topbar *, .imark, .helpmark, .badge, .pill, .unseen-n, .ru-c, .boardkey)) { min-height: 40px; align-content: center; }
+  :is(button, summary, [role="button"], .btn, .menu a, .menutoggle, .ru-menu > a, .ru-go, .qf, .seg a, .radio, .chip):where(:not(.topbar *, .imark, .helpmark, .badge, .pill, .unseen-n, .ru-c, .boardkey)) { min-height: 40px; align-content: center; }
   :is(.qf:not(.qswitch), .seg a, .qghead, .ru-tot a, :is(.mrow, .drow, .qstate) a, :is(.brow, .qrow) .meta > a, .asked a, .spnav a, .spendpage table a, #repohead a, a:is(.meta, .h2, .ref, .name, .mono, .strong, .muted, .st, .cfig, .qownpage, .qon, .qsub, .holdsref, .qstate, .qstatus, .qpill, .cardback, .spendfig)):where(:not(.topbar *, .badge, .btn, .body *, p *, .secinfo *, .setarea *)) { display: inline-block; min-height: 40px; align-content: center; }
   .page .btn.sm:is(.ghost, .link) { min-width: 40px; justify-content: center; }
   .tsum .bar, .tsum .blocks { height: 40px; }  /* each segment is a link */
   .menu :is(a, .menutoggle), .rollup-list :is(.ru-go, .ru-menu > :is(a, button)) { align-items: center; }
-  label:has(> input:is([type="checkbox"], [type="radio"])):where(:not(.setarea *, .radio, .entryopt)) { min-height: 40px; }
+  label:has(> input:is([type="checkbox"], [type="radio"])):where(:not(.setarea *, .radio)) { min-height: 40px; }
 
   .rollup-list :is(.ru-go, .ru-dots-btn) { min-height: 40px; }
   .rail .railline { align-items: center; }
@@ -2750,6 +2742,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qcard.qstep, .qcard.qstep.wants > .qhead { border-left: 0; }
 .qcard.qstep > .qhead, .qcard.qstep.wants > .qhead { background: none; box-shadow: none; }
 .qstep > .qhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 0; background: none; min-width: 0; font-size: var(--t-small); }
+.qstep > .qhead > a.qid { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }  /* a long repo's id wraps (TD-4092) */
 .qstep .qpword { color: var(--muted); }
 .qstep .qpword.p-high { color: var(--strong); font-weight: 600; }
 .qstep > .qhead:target { background: var(--alarm-bg); }
@@ -2765,7 +2758,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qstep .qmail .mailrow > .qabar { margin: 0 0 0 auto; }
 .qstep .qmail .mailrow > .rowerr, .qstep .qmail .mailrow > .qpress { flex: 1 0 100%; }
 /* a line's one button is its own **Done** */
-.qstep .qabar > :not(.qanswers), .qstep .qanswers > :not([data-board-act="done"]) { display: none; }
+.qstep .qabar > :not(.qanswers), .qstep .qanswers > :not([data-board-act="done"], [data-words="done"], .notyetpair) { display: none; }
 .qsteps-rest:not(:has(.mailrow)) { display: none; }
 .qsteps-rest > summary { padding: 8px 14px; cursor: pointer; border-top: 1px solid var(--line2); }
 @media (max-width: 720px) {

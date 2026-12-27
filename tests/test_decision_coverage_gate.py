@@ -1,10 +1,8 @@
-"""TD-1377, design §4.4 *What waits on the person*: the merge gate refuses a `decision (paul)` a PR adds with no
-board item to answer it. The gate is the pinned agent-cadence's `check_cadence.py`, whose *gates* row runs
-ledgerboard's `uncovered_decisions()` (its target design §1.2, §7.2 step 4; SPEC *The merge gate's verdicts*) —
-ShiftLead carries no copy and writes no second check. This runs that row over a repo laid out as this one is (the
-v2 ledger `docs/ledger/` with this checkout's own preamble, the board `docs/user_attention.md` with its `People:`
-line), so a pin that drops the row, or a layout the row no longer reads as refusing, fails here rather than letting
-a gate that asks nobody merge."""
+"""TD-1377, design §4.4b *What the merge check asks*: the merge gate refuses a `decision (paul)` a PR adds with no
+answer that lifts it. The gate is the pinned agent-cadence's `check_cadence.py`, whose *gates* row runs
+ledgerboard's own rule — ShiftLead carries no copy and writes no second check. This runs that row over a ledger laid
+out as this one is (`docs/ledger/` with this checkout's own preamble), so a pin that drops the row, or a preamble the
+row no longer reads as refusing, fails here rather than letting a gate that asks nobody merge."""
 
 from __future__ import annotations
 
@@ -17,7 +15,6 @@ from conftest import pinned_script
 
 ROOT = Path(__file__).resolve().parents[1]
 ENTRY = "docs/ledger/TD-001.md"
-BOARD = "docs/user_attention.md"
 HEAD = """## TD-001: A thing the person must decide
 
 **Priority:** Medium
@@ -32,18 +29,13 @@ HEAD = """## TD-001: A thing the person must decide
 {ask}
 **Fix:** a fix.
 """
-ASK = "\n**Ask:** Go ahead with the fix?\n"
-BOARD_HEAD = """# User Attention Board
+ASK = """
+**Ask:** Go ahead with the fix?
 
-People: paul
+**Answers:** Go — a session makes the fix | Not yet — nobody works on it
 
-## Needs the user
-
+**Lifts:** Go
 """
-ITEM = (
-    "- [ ] decide 2026-11-05 (session `grinder-ao-2` on kmaster) — Go ahead with the fix? "
-    "Context: TD-001 decision (paul). Due: 2026-11-19. Answers: Yes | Not yet. Lifts: Yes.\n"
-)
 
 
 def _gate():
@@ -72,14 +64,14 @@ def _commit(repo: Path, files: dict[str, str], msg: str) -> str:
 
 
 def _repo(tmp_path: Path) -> Path:
-    """origin (bare) and a clone whose `origin/main` holds the base: the ledger's real preamble, one open entry
-    with no gate, and a board that lists Paul on `People:` with no item."""
+    """origin (bare) and a clone whose `origin/main` holds the base: the ledger's real preamble and one open entry
+    with no gate."""
     origin, repo = tmp_path / "origin.git", tmp_path / "shiftlead"
     _git(tmp_path, "init", "-q", "--bare", "-b", "main", str(origin))
     _git(tmp_path, "init", "-q", "-b", "main", str(repo))
     _git(repo, "remote", "add", "origin", str(origin))
     readme = (ROOT / "docs/ledger/README.md").read_text()
-    _commit(repo, {"docs/ledger/README.md": readme, ENTRY: HEAD.format(blocked="", ask=""), BOARD: BOARD_HEAD}, "base")
+    _commit(repo, {"docs/ledger/README.md": readme, ENTRY: HEAD.format(blocked="", ask="")}, "base")
     _git(repo, "push", "-q", "origin", "main")
     _git(repo, "fetch", "-q", "origin")
     return repo
@@ -92,26 +84,22 @@ def _row(gate, repo: Path, files: dict[str, str]) -> dict:
     return gate.row_gates(pr, str(repo))
 
 
-def test_a_decision_added_with_no_board_item_fails_the_gate_and_one_with_its_item_passes(tmp_path):
+def test_a_decision_added_with_no_question_fails_the_gate_and_one_with_its_answers_passes(tmp_path):
     gate = _gate()
     repo = _repo(tmp_path)
-    held = HEAD.format(blocked="**Blocked by:** decision (paul)\n", ask=ASK)
 
-    bare = _row(gate, repo, {ENTRY: held})
+    bare = _row(gate, repo, {ENTRY: HEAD.format(blocked="**Blocked by:** decision (paul)\n", ask="")})
     assert bare["status"] == "fail", bare
-    assert "TD-001 gains decision (paul)" in bare["detail"] and "no open decide item" in bare["detail"], bare
+    assert "TD-001" in bare["detail"], bare
 
-    asked = _row(gate, repo, {ENTRY: held, BOARD: BOARD_HEAD + ITEM})
+    asked = _row(gate, repo, {ENTRY: HEAD.format(blocked="**Blocked by:** decision (paul)\n", ask=ASK)})
     assert asked["status"] == "pass", asked
 
 
-def test_a_new_gated_decide_item_none_of_whose_answers_lifts_fails_the_gate(tmp_path):
-    """The row's other refusal, as §4.4 says: two answers or more and each that ends the wait in `Lifts:`, else
-    only `Go` lifts and the gate refuses a decide item with no lifting answer."""
+def test_a_new_decision_none_of_whose_answers_lifts_fails_the_gate(tmp_path):
     gate = _gate()
     repo = _repo(tmp_path)
-    held = HEAD.format(blocked="**Blocked by:** decision (paul)\n", ask=ASK)
-    no_lift = ITEM.replace(" Lifts: Yes.", "")
-    got = _row(gate, repo, {ENTRY: held, BOARD: BOARD_HEAD + no_lift})
+    no_lift = ASK.replace("\n**Lifts:** Go\n", "").replace("Go — a session makes the fix | ", "")
+    got = _row(gate, repo, {ENTRY: HEAD.format(blocked="**Blocked by:** decision (paul)\n", ask=no_lift)})
     assert got["status"] == "fail", got
-    assert "none of its answers lifts it" in got["detail"], got
+    assert "lift" in got["detail"], got

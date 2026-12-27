@@ -280,6 +280,10 @@ agent and no checkout of this repo, so it works inside a container node too. Tha
 this section is the pointer (TD-067). `ao --skill` is the other document and answers the other
 question: how to behave *inside* a session, once one is running.
 
+## Which flow to use
+
+[docs/flows.md](docs/flows.md) says what each built-in flow is for, who would use which, and what each asks of you.
+
 ## Which designs wait for you
 
 **By default, none.** A team's design merges once its flow's reviews pass, and its builds can start straight away. You

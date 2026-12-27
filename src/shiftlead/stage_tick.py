@@ -547,7 +547,7 @@ def _taken(
             tid = str(entry.get("id") or "")
             if not tid or tid in out:
                 continue
-            work = stage_work.entry_work(tid, rows, held=held, jobs=named)
+            work = stage_work.entry_work(tid, rows, held=held, jobs=named, repo=root.name)
             if work.pr is not None and work.state in ("wait", "unread"):
                 out[tid] = {"by": "pr", "pr": work.pr["number"], "why": work.why}
         return out
@@ -693,6 +693,7 @@ def _pr_waits(
             ),
             entries=entries,
             orders=pr_orders,
+            repo=root.name,
             limits={t: stage_size.limits(e) for t, e in teams.items()},
             held=held,
             local=local,

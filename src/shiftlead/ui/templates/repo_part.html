@@ -64,7 +64,7 @@
     <button class="imark" type="button" aria-expanded="false" aria-controls="info-debt"{{ help_attr('board') }}>i</button>
     <span class="grow"></span>
     {% if ledger_editor %}{% from "file_link.html" import file_link %}{% if ledger_editor.dir %}{{ file_link(ledger_editor, "‹› Open ledger folder", "open the ledger's folder in " ~ ledger_editor.label, "btn sm ghost") }}{% else %}{{ file_link(ledger_editor, "‹› Open ledger", "open the ledger in " ~ ledger_editor.label ~ ", at line 1", "btn sm ghost") }}{% endif %}{% endif %}
-    {% if r.ledger %}<button class="btn sm ghost" type="button" data-addentry="{{ name }}" title="write what you have; a session drafts the entry (design §4.9)">Add entry…</button>{% endif %}</div>
+    {% if r.ledger %}<button class="btn sm ghost" type="button" data-addentry="{{ name }}" title="add entries to this repo, in your own words">Add entry…</button>{% endif %}</div>
   {% for ln in lanes or [] %}{% with url = '' %}{% include "lanes_line.html" %}{% endwith %}{% endfor %}
   {# what needs a team, and a team the ledger and the definitions disagree on (§4.4 *An entry names its team*, TD-764) #}
   {% if team_notes and team_notes.needs %}<div class="meta teamnote">needs a team: {% for i in team_notes.needs.ids %}<a href="#{{ i }}">{{ i }}</a>{{ ', ' if not loop.last }}{% endfor %}{% if team_notes.needs.to %} — {{ team_notes.needs.to }}{% endif %}</div>{% endif %}

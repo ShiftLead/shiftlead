@@ -666,6 +666,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         team=repo.team,
         now=repo.now,
         doc=repo.doc,
+        repo=Path(repo.root).name,
         ledger=on.ledger,
         renumbered_to=on.renumbered_to,
         text=on.text,

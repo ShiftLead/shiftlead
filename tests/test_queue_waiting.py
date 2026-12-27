@@ -242,7 +242,7 @@ def test_ao_rank_list_prints_waiting_unnumbered_after_in_progress_with_its_phras
     ])  # fmt: skip
     settle.mark_waits(r["ledger"]["entries"], NOW)
     cards = _cards({root: r}, [_rec("w", root, "TD-003")])["cards"]
-    monkeypatch.setattr(cli, "call_sync", lambda rpc, **kw: {"cards": cards})
+    monkeypatch.setattr(cli, "call_sync", lambda rpc, **kw: {} if rpc == "repos" else {"cards": cards})
     assert cli.main(["rank", "--list"]) == 0
     out = [ln.split() for ln in capsys.readouterr().out.splitlines()]
     assert [(ln[0], ln[1]) for ln in out] == [("·", "r#TD-003"), ("·", "r#TD-002"), ("1", "r#TD-001")]

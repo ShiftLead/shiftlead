@@ -101,7 +101,7 @@
             (`AO.fillMenu`), as a header card's are; a lift draws them whole beside it #}
         {%- set keys = [] %}
         {%- if not t.lift_here or t.archived %}{% for name in names %}{% if name in ('Back to design…', 'Done…', 'Open') %}{% set _ = keys.append({'Back to design…': 'design', 'Done…': 'done', 'Open': 'open'}[name]) %}{% endif %}{% endfor %}{% endif %}
-        {%- if names or drawn %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own='{{ own | list | tojson }}'{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
+        {%- if names or drawn %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own='{{ own | list | tojson }}'{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if t.moved %} data-moved="1"{% endif %}{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
           {%- if single %}{{ proxies(drawn[0][2]) }}{% endif %}
           {%- if up and not page %}<button type="button" role="menuitem" class="qmove" data-move="top">Move to top</button><button type="button" role="menuitem" class="qmove" data-move="up">Move up</button><button type="button" role="menuitem" class="qmove" data-move="down">Move down</button>{% endif %}
           {%- if live and t.lift_here %}<button role="menuitem" type="button" data-act="ledger" data-id="person" data-repo="{{ t.repo }}" data-ref="{{ t.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ go_attrs(t.id, t.go_builds) }}>{{ go_now(t.id, t.go_builds).label }}</button>
@@ -146,13 +146,14 @@
 {% endmacro %}
 
 {#- the grouped steps (§4.5 screen 12 *The grouped steps*, §4.5a *Queue page, Recently completed*, TD-3497): a repo's
-    kept cards that each wait for one `act` line, drawn as one box. Each line is still its own `.qcard` (its id, its
+    kept cards that each wait for one step, an `act` line or a moved repo's `step` (whose open cards are here too,
+    `ui.ticket.gather_steps`, TD-4092), drawn as one box. Each line is still its own `.qcard` (its id, its
     address, the picks, the counts and the page's patch read it as any card) with the item's own drawn row inside, its
     other controls hidden by the sheet. The box is no card. -#}
 {% macro step_line(x) %}{% set c = x.c %}{% set v = ticket_view(c) %}{% set t = c.top %}{% set w = c.wants %}
 {%- set href = card_path(c.id) %}{% set ti = ticket_item(x.m.html, 'do', href) %}
 <div class="qcard qstep edge-{{ c.edge or 'ended' }} g-kept st-{{ (c.status or '') | replace(' ', '-') }} wants{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}" data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if w.director %} data-director{% endif %} data-lead="{{ t.qid }}" data-item="{{ x.m.item }}" data-entries='{{ v.entries | tojson }}'{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
-  <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}" data-done tabindex="-1">
+  <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}"{% if t.archived %} data-done{% endif %} tabindex="-1">
     <a class="qid mono" href="{{ href }}" data-cardhref title="{{ t.title }}">{{ t.show }}</a><span class="qpword p-{{ v.pcls }}">{{ v.priority }}{% if v.design_first %} <span class="qdfirst">· design first</span>{% endif %}</span>
   </div>
   <div class="qsec qsec-do" data-sec="do"><section class="qask" data-want="do"><div class="qmail inboxrows">{{ ti.html }}</div></section></div>
@@ -160,10 +161,10 @@
 {%- endmacro %}
 
 {% macro steps(s) %}
-<div class="qsteps" data-steps="{{ s.repo }}" data-closed="{{ closed_line }}">
+<div class="qsteps" data-steps="{{ s.repo }}" data-closed="{{ closed_step }}">
   <div class="qsteps-head">
     <div class="qblock b-you"><span class="qbword">You</span></div>
-    <div class="qsteps-words"><strong>{{ s.repo }}: <span data-steps-n>{{ s.n }}</span> <span data-steps-noun data-one="finished entry waits" data-many="finished entries each wait">finished entries each wait</span> for one step of yours</strong><span class="meta">One session can take them all</span></div>
+    <div class="qsteps-words">{% set one, many = ('entry waits', 'entries each wait') if s.open else ('finished entry waits', 'finished entries each wait') %}<strong>{{ s.repo }}: <span data-steps-n>{{ s.n }}</span> <span data-steps-noun data-one="{{ one }}" data-many="{{ many }}">{{ many }}</span> for one step of yours</strong><span class="meta">One session can take them all</span></div>
     <span class="qsteps-acts">
       <button type="button" class="btn sm ghost" data-steps-all{{ help_attr('steps-done') }}>All done</button>
       <button type="button" class="btn sm qstart" data-act="ledger_start" data-id="person" data-repo="{{ s.repo }}" data-ref="{{ s.ref }}" data-steps='{{ s['items'] | tojson }}'{{ help_attr('steps-start') }}>Start session</button>

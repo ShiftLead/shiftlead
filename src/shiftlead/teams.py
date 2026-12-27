@@ -642,7 +642,7 @@ def entry_teams(org: orgmod.Org, root: str, host: str, declared: Collection[str]
     and `name` that seat's name — which is what `entry_add` is handed by the
     Add entry form and `ao td add` (TD-218: the RPC, `sessionorc`'s own code, does
     not read `org.yml`). Those that define a techlead seat come first, so the first is the one
-    **Hand to the techlead** hands to with the **Team** pick blank (design §4.9 *Teams*: a repo has any
+    a hand-off goes to with the **Team** pick blank (design §4.9 *Teams*: a repo has any
     number of teams) — in `declared`'s order, the ledger's `Team` vocabulary, where it names them, a
     team it leaves out after, in definition order (§4.10 *An entry handed to a seat*, TD-764)."""
     out = []

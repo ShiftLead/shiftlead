@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 
-from sessionorc import agent_common, intake, mail, paths
+from sessionorc import agent_common, intake, mail, paths, presses
 from sessionorc.agent_common import RpcError
 from sessionorc.client import AgentError, LocalClient
 
@@ -171,6 +171,22 @@ async def test_a_note_is_on_disk_before_the_call_answers_and_one_id_is_one_note(
 
 
 @pytest.mark.integration
+async def test_an_add_cut_short_runs_again_and_writes_one_note(agent, tmp_path):
+    """§4.4 *A press sent twice is carried out once*: a home stopped under an Add leaves its line with no end, and the
+    same id again finds the note it wrote, or writes the one it did not."""
+    _registry(tmp_path, "alpha")
+    async with LocalClient() as person:
+        first = await person.call("intake_add", words="w", op="op-lost", wait=5)
+        for oid in ("op-lost", "op-unwritten"):  # begun, never ended: after the write, and before it
+            presses.Presses().begin(oid, "intake_add", "intake:new", "now")
+        agent._presses_file = presses.Presses()
+        again = await person.call("intake_add", words="w", op="op-lost", wait=5)
+        other = await person.call("intake_add", words="v", op="op-unwritten", wait=5)
+    assert again["id"] == first["id"] != other["id"]
+    notes, bad = intake.read_notes()
+    assert bad == [] and sorted(n["words"] for n in notes) == ["v", "w"]
+
+
 async def test_a_note_one_byte_over_is_refused_with_nothing_written(agent, tmp_path):
     repos = _registry(tmp_path, "shop")
     await park_ticks(agent)
@@ -751,3 +767,24 @@ async def test_when_a_part_started_waiting_anew_is_kept(agent, tmp_path):
         got = await person.call("intake_act", part=f"{nid}.1", act="fix", words="on a phone")
     assert got["state"] == "rereading" and got["place"] == "shop"
     assert intake.read_note(nid)["parts"][0]["asked_at"]
+
+
+async def test_each_teams_machine_is_said_for_the_pick(agent, tmp_path):
+    """§4.9f *Files and a team on another machine*: **Team** moves the line, so the reading names each team's host."""
+    repos = _registry(tmp_path, "alpha")
+    async with LocalClient() as person:
+        await _techlead(agent, person, repos["alpha"], "near")
+        far = await _techlead(agent, person, repos["alpha"], "far")
+        agent.sessions[far].host = "node1"
+        (place,) = (await person.call("intake"))["places"]
+    assert place["team_away"] == {"near": "", "far": "node1"}
+
+
+async def test_intake_says_what_became_of_an_unheard_add(agent, tmp_path):
+    """§4.9f *The words are not lost*: the form asks by the press's id before it sends the words again."""
+    _registry(tmp_path, "alpha")
+    async with LocalClient() as person:
+        assert (await person.call("intake", press="op-none"))["press"] == {"state": "nothing"}
+        added = await person.call("intake_add", words="w", op="op-one", wait=5)
+        said = (await person.call("intake", press="op-one"))["press"]
+    assert said == {"state": "added", **added}

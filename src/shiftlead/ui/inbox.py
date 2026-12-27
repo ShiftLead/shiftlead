@@ -55,7 +55,7 @@ from sessionorc.agent_common import (
 )
 from sessionorc.client import call_sync
 from sessionorc.instants import instant
-from sessionorc.models import DEAD, PERSON, entry_open, is_ended, is_live, normalize_ref, open_prompts
+from sessionorc.models import DEAD, PERSON, entry_closed, entry_open, is_ended, is_live, normalize_ref, open_prompts
 from sessionorc.work import manager_of, wound_down
 from shiftlead import review as review_mod
 from shiftlead import stage_job, stage_seats, teamrun, teams
@@ -782,8 +782,9 @@ def review_pr(progress: Collection[dict[str, Any]], ref: str) -> int | None:
 def board_choices(roots: Collection[str | Path] | None = None) -> list[dict[str, str]]:
     """The boards *Put on the board* may write to (design §4.5a *Inbox row: FYI*, TD-140): each
     checkout this host's repos registry names that carries a board, as `{label, root, board}` with
-    both paths resolved — the paths `board_edit` resolves against the same registry. On a node the
-    org is the home's (§4.4a), so a node offers none."""
+    both paths resolved — the paths `board_edit` resolves against the same registry. A repo whose
+    ledger has moved (§4.4b) is offered with or without a board, marked `moved`: what is put there is
+    an entry (**Make it an entry**). On a node the org is the home's (§4.4a), so a node offers none."""
     if roots is None:
         if hosts.is_node():
             return []
@@ -800,9 +801,21 @@ def _board_choices(roots: Collection[str | Path]) -> list[dict[str, str]]:
     for r in roots:
         root = Path(r).expanduser().resolve()
         rel = workorders_mod.board_path(root)[1]
-        if rel is not None and (root / rel).exists():
-            out.append({"label": root.name, "root": str(root), "board": str((root / rel).resolve())})
+        moved = _moved_checkout(root)
+        if moved or (rel is not None and (root / rel).exists()):
+            board = str((root / workorders_mod.board_rel(root)).resolve())
+            out.append({"label": root.name, "root": str(root), "board": board, **({"moved": True} if moved else {})})
     return out
+
+
+def _moved_checkout(root: Path) -> bool:
+    """Whether the checkout's ledger declares a moved repo's format (§4.4b). What the form is worded by; the home
+    decides by its own reading of origin, so a checkout not yet pulled words it as before the move."""
+    at = root / ledger_mod.ledger_path(root)
+    try:
+        return ledger_mod.is_moved((at / "README.md" if at.is_dir() else at).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):  # no ledger that reads: not a moved one
+        return False
 
 
 def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None) -> list[dict[str, Any]]:
@@ -1799,7 +1812,8 @@ def stuck_rows(
     A `board:` entry (a decided line waiting on a session, TD-1497 slice 2) is a row here too, keyed by its line's
     `board:<key>` with `board_repo` its repo's name, its work *the decided line on <repo>'s board* and no actor for
     a team read whole (its name the team's, no **Open**); `stuck_onto_boards` lays it on the line's own row where the
-    page holds one, which is then drawn in its place.
+    page holds one, which is then drawn in its place. A moved repo's answered
+    entry is keyed `board:<repo>#TD-n`, its work *your answer on <repo>'s TD-n*, and has no line to be drawn on (§4.4b).
 
     A `pr:<repo>#<n>` entry (an open pull request, after the cut-over, TD-3152) is a row here: its work *<repo>'s PR
     #<n>*, with *(<TD-n>, <stage>)* where a stage record carries it, on that entry's card, else on the card of the entry
@@ -1832,7 +1846,8 @@ def stuck_rows(
         if board:
             # a decided line: its work is the line (`stuck_onto_boards` names it from the row); a team read whole
             # has no actor, its name the team's (§6 rule 13 *What the person sees*)
-            work = {"about": "", "refs": [], "repo": repo}
+            tid = key.partition("#")[2]  # `board:<repo>#TD-n`: a moved repo's answered entry, no line (§4.4b)
+            work = {"about": tid, "refs": [tid] if tid else [], "repo": repo}
             if not repo or not isinstance(reason, Mapping):
                 continue
             if not isinstance(actor, Mapping):
@@ -1842,7 +1857,9 @@ def stuck_rows(
         since = str(v.get("since") or "")
         aid = str(actor.get("id") or "")
         name = str(actor.get("name") or aid)
-        if board:
+        if board and work.get("about"):
+            what = f"your answer on {repo}'s {work['about']}"
+        elif board:
             what = f"the decided line on {repo}'s board"
         elif pr:
             by = ", ".join(str(x) for x in (v.get("entry"), v.get("stage")) if x)
@@ -2198,7 +2215,7 @@ def _pr_named(e: Mapping[str, Any], n: int) -> list[str]:
     elif e.get("lifts"):
         named.append(str(e.get("lifts_why") or ""))
     elif e.get("sweep"):
-        named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1])))
+        named += sorted(queue_mod.refs(str(workorders_mod.sweep_words(e)[1]), _s(e.get("repo"))))
     else:
         named += [str(x) for x in e.get("failing") or ()]
     return [x for x in named if x]
@@ -3303,6 +3320,7 @@ def board_rows(
                         it.get("kind"),
                         (it.get("decided") or {}).get("text") if isinstance(it.get("decided"), Mapping) else "",
                         it.get("context"),
+                        it.get("refs") or (),
                     ),
                     # a press landing (§4.4 *A press is drawn as it lands*, TD-1508): the home's mark, laid over
                     "applying": dict(it["applying"]) if isinstance(it.get("applying"), Mapping) else None,
@@ -3708,6 +3726,7 @@ def inbox_sections(
     snoozed: Collection[dict[str, Any]] = (),
     roots: Mapping[str, str] | None = None,
     entries_open: Mapping[str, Mapping[str, Any]] | None = None,
+    recommended: Collection[str] = (),
     archived_week: int = 0,
 ) -> dict[str, Any]:
     """Design §4.5 screen 6: the person inbox split into the page's three sections, plus what is
@@ -3915,11 +3934,12 @@ def inbox_sections(
         ]
     lifts_homed(out)  # a lifts PR's item: on its one card or nowhere, never the Inbox's (§4.4, TD-3632)
     # the director's recommendation under its question, and a note about a board line on that line's card (TD-1934)
-    director_joins(out)
+    director_joins(out, recommended)
     # each act a digest lists, linked to its card, else to its PR (§4.9b *How the person sees the acts*, TD-1936)
     digest_acts(out)
     # the rows the Director filter picks, and whether any open director mail stands (§4.9b, TD-1935)
-    director_open = mark_director(out, director_senders(fleet))
+    # a recommendation drawn under a ledger row stands too, though no section's row carries it (TD-3622)
+    director_open = mark_director(out, director_senders(fleet)) or bool(recommended)
     # a stuck row and its actor's own pending or stopped holder's row: one counted item for one cause (TD-1497)
     stuck_onto_holders(out, lambda r: board_waiting_on(r, fleet, at, starting))
     # several stuck rows with one actor and reason on one surface read once (§6 rule 13, TD-1497)
@@ -4366,7 +4386,7 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             add(QUESTION, text, re.sub(r"^[a-z_]+: ", "", text))
         elif kind == "restart" and (m := re.match(r"restart wanted · (.*?) — (.*)$", text)):
             why = "" if m.group(2) == "no reason given" else m.group(2)
-            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1)))]))
+            add(QUESTION, text, " ".join([why, *sorted(queue_mod.refs(m.group(1), _s(e.get("repo"))))]))
         if isinstance(held := e.get("held"), Mapping):
             add(QUESTION, held.get("name"))
         doing(e.get("doing"))
@@ -4656,6 +4676,37 @@ templates.env.globals["rail_rows"] = rail_rows
 templates.env.globals["rail_counts"] = rail_counts
 
 
+NOT_YET_ANSWERS = ("not yet", "keep waiting")  # an `Answers:` naming one has **Not yet** in its own place (§4.4b)
+
+
+def _moved_fields(e: Mapping[str, Any], need: Mapping[str, Any], team: str, now: datetime) -> dict[str, Any]:
+    """What a ledger row of a moved repo's draws beyond an old one's (§4.4b, §4.5a): `lifts`, one bool per answer in
+    step with the answers kept; `not_yet`, on every question and step the person can press; `later`, the index of an
+    answer that is **Not yet** by name, else None; `session_do`, **Have a session do it** after **Done** on a step
+    with no answers of its own, where a team services the repo, never on one that ends *only you can do this* nor on
+    one that came back; and `tomorrow`, the first day the date box takes."""
+    if not e.get("moved"):
+        return {"moved": False}
+    offered = [a for a in need.get("answers") or () if str(a.get("label") or "").strip()]
+    later = next((i for i, a in enumerate(offered) if str(a["label"]).strip().casefold() in NOT_YET_ANSWERS), None)
+    sentence = str(need.get("sentence") or "").strip().rstrip(".").casefold()
+    session = (
+        need.get("kind") == "step"
+        and not offered
+        and bool(team)
+        and need.get("state") != "returned"
+        and not sentence.endswith("only you can do this")
+    )
+    return {
+        "moved": True,
+        "lifts": [bool(a.get("lifts")) for a in offered],
+        "not_yet": need.get("kind") in ("decision", "step"),
+        "later": later,
+        "session_do": session,
+        "tomorrow": (now.astimezone(UTC).date() + timedelta(days=1)).isoformat(),
+    }
+
+
 def _added_words(day: str, today: date | None = None) -> str:
     """A ledger row's age words from its `Added:` date (§4.5a **Inbox row: ledger entry**):
     *added Oct 7*, the year after it when it is not `today`'s year (the caller's local day, else the clock's, TD-2491);
@@ -4786,7 +4837,23 @@ def ledger_for_you(
         if group is not None:
             groups.append(group)
     entries_open = {q: {**v, "open_work": list(v["open_work"])} for q, v in cross["entries"].items()}
-    return {"n": sum(g["n"] for g in groups), "groups": groups, "entries": entries_open}
+    said = sorted(str(s["id"]) for g in groups for row in g["rows"] for s in row.get("director_recommends") or ())
+    return {
+        "n": sum(g["n"] for g in groups),
+        "groups": groups,
+        "entries": entries_open,
+        **({"recommended": said} if said else {}),
+    }
+
+
+def _director_says(questions: Iterable[Mapping[str, Any]], ref: str) -> list[dict[str, Any]]:
+    """The director's open recommendations on the question entry `ref` (`<repo>#TD-n`) holds, each `{id, text, repo}`,
+    drawn under its row (§4.4b *A delegate's answer*, TD-3622)."""
+    return [
+        {"id": e.get("id"), "text": e.get("text") or "", "repo": e.get("text_repo") or ""}
+        for e in questions
+        if e.get("shows") == "recommend" and e.get("joins") == ref and not entry_closed(e)
+    ]
 
 
 def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[str, Any] | None:
@@ -4929,10 +4996,12 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
             and ledger_mod.decided_by(dict(e), ledger_mod.PERSON_OWNER)
             and not queue_mod.lift_case_d({**e, "repo": name}, boards, opens, repo_key, held_of)
         )
+        says = _director_says(questions, f"{name}#{e['id']}")
         rows.append(
             {
                 "row": "ledger",
                 "id": e["id"],
+                "director_recommends": says,  # drawn under its question (§4.4b *A delegate's answer*, TD-3622)
                 "row_id": f"ledger:{name}:{e['id']}",  # the row's `data-msg` and fold key: an id is per repo
                 # its operations' target, as `ops.ledger_target` names it: the row's `data-target` (TD-3199)
                 "op_target": f"ledger:{queue_mod.qid(name, e['id'])}",
@@ -4961,6 +5030,7 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 "answer_line": ledger_mod.answer_line(need, now.astimezone(UTC).date()),
                 "look": need.get("kind") == "step" and bool(answers),
                 "step": need.get("kind") == "step",  # draws **Done** wherever its row is (§4.5a)
+                **_moved_fields(e, need, team, now),  # **Not yet**, **Have a session do it** and the rest (§4.4b)
                 "default": answers[d] if ok and not heads[d] else "",
                 # the gate's own pair (TD-2186): each button's title says what it does to the hold
                 "gate_pair": pair,
@@ -5028,6 +5098,8 @@ def _ledger_group(root: Any, r: dict[str, Any], c: Mapping[str, Any]) -> dict[st
                 early_line="",
                 lift_item=False,
                 gate_pair=False,
+                not_yet=False,
+                session_do=False,
             )
     for u in loose:  # no number yet: drawn by its title, and takes no press (§4.4b)
         n = u["need"]
