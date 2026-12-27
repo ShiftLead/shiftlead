@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
-import logging
 import threading
 
 import pytest
@@ -159,7 +158,17 @@ def test_an_ask_while_a_press_holds_a_row_answers_from_a_build_after_it_without_
     asyncio.run(run())
 
 
-def test_an_index_that_raises_is_logged_and_answers_none(caplog):
+def _warned(monkeypatch) -> list[str]:
+    """What the keeper warns of, taken at its logger: another test's uvicorn server may have turned `uvicorn.error`
+    down or cut it from the root, where `caplog` listens."""
+    said: list[str] = []
+    monkeypatch.setattr(rows.log, "warning", lambda msg, *a, **k: said.append(msg % a))
+    return said
+
+
+def test_an_index_that_raises_is_logged_and_answers_none(monkeypatch):
+    warned = _warned(monkeypatch)
+
     async def run():
         home = _Home()
 
@@ -169,10 +178,9 @@ def test_an_index_that_raises_is_logged_and_answers_none(caplog):
         keeper = _manual(home.keeper())
         keeper._make_index = broken
         assert await keeper.build_once()
-        with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
-            assert await keeper.found() == (None, True)
-            assert await keeper.found() == (None, True)
-        assert [r.getMessage() for r in caplog.records].count("rows: the find's index could not be made") == 1
+        assert await keeper.found() == (None, True)
+        assert await keeper.found() == (None, True)
+        assert warned.count("rows: the find's index could not be made") == 1
         assert keeper.error is None and keeper.builds == 1
         await keeper.stop()
 
@@ -255,7 +263,8 @@ def test_an_ask_with_no_words_derives_nothing_where_there_is_no_index_to_make(tm
         assert got.status_code == 200 and got.json() == {"q": "", "cards": {}, "lines": {}}
 
 
-def test_an_index_that_raises_leaves_the_ask_to_derive_the_same(tmp_path, monkeypatch, caplog):
+def test_an_index_that_raises_leaves_the_ask_to_derive_the_same(tmp_path, monkeypatch):
+    warned = _warned(monkeypatch)
     def broken(queue, got):
         raise ValueError("no index")
 
@@ -264,7 +273,7 @@ def test_an_index_that_raises_leaves_the_ask_to_derive_the_same(tmp_path, monkey
         _built(c)
         got = c.get(ASK, params={"q": "long way round"})
         assert got.status_code == 200, got.text
-    assert "the find's index could not be made" in caplog.text
+    assert "rows: the find's index could not be made" in warned
     monkeypatch.setattr(rows, "KEEP", False)
     with TestClient(_app(tmp_path, monkeypatch, waiting=WAITING), base_url="http://localhost") as c:
         assert c.get(ASK, params={"q": "long way round"}).json() == got.json()
