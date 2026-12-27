@@ -2,18 +2,19 @@
  "id": "TD-3955",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3955",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3955",
  "pr": 7117,
- "entered_at": "2026-12-27T01:55:54Z",
+ "entered_at": "2026-12-27T02:02:40Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "11dae68bbd7696042e68f98f825f05052b3da3d2",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "11dae68bbd7696042e68f98f825f05052b3da3d2",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T01:55:54Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 11dae68bb. 1 minor finding, the first read's, still at this head: docs/history/TD-3955.md, second line, says the vendored ledgerboard's 20 later lines are taken out by its place in ignore: (TD-4288); TD-4288 is open and not built, and .shiftlead.yml at this head and on main ignores only tests, docs and markdown. Say it will take them out. Checked for myself from the audit's report at 7ec810081 and git blame: 1,728 listed and not run; 7 lines of code (two bare else, one closing bracket, three lines of a log message, one argument of a call), 22 comments, 13 blanks; in the run's own range one bare else in shiftlead's files and 20 vendored lines. The 313 came out 314 by my classing, as it did for the first read: not counted. The design's three cases, the whole figure and the mutation pointer agree with coverage.py's measured(); no control or behaviour changes. Worth keeping has its three answers, stores nothing, and its third can be counted from an audit's report and range. The synopsis keeps the shape and the writing rule and names both assumptions.",
+   "by": "ao-shiftlead-second-read-td-3955",
+   "to": "fact-check",
+   "head": "11dae68bbd7696042e68f98f825f05052b3da3d2",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3955",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T01:58:49Z",
+    "ended": "2026-12-27T02:02:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 659649,
+      "cache_write": 63607,
+      "input": 20,
+      "output": 6213,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3983
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T02:02:40Z"
   }
  ],
  "intent": null,
