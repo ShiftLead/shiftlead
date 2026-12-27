@@ -2,17 +2,17 @@
  "id": "TD-4323",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4323",
+ "stage": "design",
+ "holder": null,
  "branch": "td-4323-design",
  "pr": 7147,
- "entered_at": "2026-12-27T06:22:44Z",
+ "entered_at": "2026-12-27T06:27:02Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "fbb95f4681ea3c7140cfdf2294e4fa0647c80b06",
+   "head": "c7e2c0a89e646e9826c94507a1a691b7d685b1ff",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T06:22:44Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at c7e2c0a89. The design's counts hold against the stage records (26 and 17 `other` ends, 65 `check-waits` on 34 entries). 7 findings, 1 blocking. 1. build-changing: at the fourth wait on a flow with no review stage, such as `build`, the stopped move is `merge`. \u00a74.9c *Limits* says an answer in the person's own words takes the stopped move too, and its fresh session is given it. Here there is no session: \"no, build the rest now\" would merge the wait and the words would reach nobody. \u00a74.9c *A build whose entry has to wait* and TD-4336 name only *Carry on*. `_move` (stage_make.py) refuses a fixed destination today, and TD-4336 lifts that, so own words merge too unless the design says otherwise. Say what own words do there (for example, back to the build stage with them) and test it. The fallback's CARRY_ON line, \"a session makes the move\", is also untrue there. 2. minor: a live check's pull request that a review sends back has no end but `other`. `_check_waits` refuses one with a verdict, `build-waits` refuses a live check, and `work-pushed` wants the archive. So fixing a wrong date the reviewer found asks the person again. TD-4337's test covers only the `work-pushed` that archives. 3. minor: TD-4337's Fix says the mark does not ask the precheck. Its first Done-when case says a red precheck (and a draft) is \"not marked\". \u00a74.9c lists only the Log line and the count of three as not asked. Say whether a gated, records-only pull request with a red precheck or in draft is marked. 4. minor: *Worth keeping*, *Stores or adds*, leaves out what TD-4337 adds: a forge read on every `other` and `not-needed` end with no pull request on the record (it can now refuse the end), the branch, number and mark it writes, and a new reconcile case. *Not worth keeping if* measures TD-4336 alone. 5. minor: *Not worth keeping if* counts over 60 days from \"the stage records\", but a closed record leaves the branch's head after 30 days (`closed_expired`), and a `build-waits` record closes at its merge. Say it is counted from the state branch's history. An `other` row also names no pull request, so say how one is told to be wait-only. 6. minor: the cap rests on \"TD-3153 waited twice, for good reason\". Its stage record and Log show the person answered the second wait with \"Close it now\" (2026-12-24), and the entry was archived, not left to wait. State that, since it bears on leaving a second wait to the reviewer (the synopsis says the same). 7. minor: the synopsis's *What it rules out* says \"Any change to how live checks wait\". The design does change it: `check_waits` outlasts a review's verdict, a live check's `other` end is now marked, and its review reads the wait's words.",
+   "by": "ao-shiftlead-first-read-td-4323",
+   "to": "design",
+   "head": "c7e2c0a89e646e9826c94507a1a691b7d685b1ff",
+   "findings": {
+    "all": 7,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4323",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T06:22:58Z",
+    "ended": "2026-12-27T06:27:02Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1008280,
+      "cache_write": 127622,
+      "input": 22,
+      "output": 13967,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.751
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 15744,
+      "cache_read": 1042591,
+      "cache_write": 122239,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7507
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T06:27:02Z"
   }
  ],
  "intent": null,
