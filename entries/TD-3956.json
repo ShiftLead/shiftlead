@@ -2,16 +2,17 @@
  "id": "TD-3956",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3956",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3956",
  "pr": 7107,
- "entered_at": "2026-12-27T03:49:41Z",
+ "entered_at": "2026-12-27T03:58:30Z",
  "counts": {
-  "build:work-pushed": 5
+  "build:work-pushed": 5,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,9 +20,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "09fd3f7b5d7c96b87049a08ea8473c6a337ce512",
+   "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -470,6 +471,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T03:49:41Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 01a0e3a2952255e3dcdd08a362ad581354d0d895. The fourth review's four fixes are in place, the four committed screenshots match their lines, and 560 tests in the changed files I ran pass (test_homes, test_agent_homes, test_schedule, test_stage_end, test_team_switch, test_stage_pass_agent, test_ui_teams, test_cli_org, test_teamstore, test_person_only), as does ruff. I did not run the whole suite; its precheck is green at this head. Six findings, all minor: none does harm on a home alone, each other needs a rare meeting of events or has no reader yet. 1-4 were each reproduced with a scratch probe; 5 partly, 6 from reading. 1. minor, for TD-3958 to settle before it reads the field: a team with no mark on this home can stay `started` in its file. 4.4c's table says a team with neither mark is `stopped`; homes.py `_team_entry` keeps whatever the file held. Probe: a home whose state was reset, still set up with `ao`, writes `ao: {started}` at every later write, and `ao repo homes` prints it as started. Only that command reads it today, but TD-3958 decides by it who runs an audit and when the shared work passes on. Keep the file's word only where the settings cannot be read; else turn a kept `started` into `stopped`. 2. minor, a gap in the design that the code follows: a Start on a home that stands aside cannot see a quiet twin. It writes nothing in its ten minutes, and a running machine with nothing changed writes only hourly, so the ten minutes pass clean beside it. Probe: the original running, Start pressed on the copy, no foreign mark in ten minutes, a second Start goes on, and the original then stands aside with its team stopped and sessions ended. It takes two presses by the person, one machine still ends up alone, and unpushed work is kept. Either write one mark when that wait begins, as the first wait does, or say in 4.4c that this Start takes the repo from a machine that may still be running. 3. minor: a step queued behind `--new-id` whose read then fails still lets one unfiltered pass run. agent_homes.py `_homes_step` takes `_homes_ran` before it waits for its turn, so it holds the old set and returns None. Probe: the pass was handed `ao` with no homes' reading, against 4.4c's \"or since `--new-id`\". Look the set up again after the call. 4. minor: a home taken over repeats its note and its closing of sessions at each pass while its push fails. `_settle` saves `told_taken` only after `store.write` succeeds on the path that removes the file. Probe: three passes with the push failing gave three `homes-taken` notes; they share a fold key, so the person should see one line renewed. Save before the push. 5. minor: a schedule's start that waits behind a Delete can list the deleted name again. `homes.start` does not check that the team still exists once it has its turn. Probe at the level of homes.py: a start after the Delete lists `ao` as started and later steps keep it, so the name is taken with no team here to delete. It needs a reset to fall within the seconds of a Delete's push. Check the settings inside the turn, as the step does. 6. minor: the fourth round's UI check has no committed screenshot of the new warning on a running team's page and says the other widths were not run. A test holds the words, and the line is an ordinary note block.",
+   "by": "ao-shiftlead-review-td-3956",
+   "to": "protected-read",
+   "head": "01a0e3a2952255e3dcdd08a362ad581354d0d895",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3956",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T03:50:48Z",
+    "ended": "2026-12-27T03:58:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1054133,
+      "cache_write": 197591,
+      "input": 18,
+      "output": 19234,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1763
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 98,
+      "output": 73386,
+      "cache_read": 6970272,
+      "cache_write": 800906,
+      "turns": 49,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 9.2694
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T03:58:30Z"
   }
  ],
  "intent": null,
