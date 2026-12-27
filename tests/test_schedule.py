@@ -483,3 +483,42 @@ async def test_the_reset_leaves_a_team_whose_repo_reads_unserved_alone_and_count
     _acct(agent, "claude-code:acct", now + timedelta(minutes=1))
     await agent._schedules(now + timedelta(minutes=2))
     assert _rec_of(agent)["started"]["by"] == "schedule"
+
+
+@pytest.mark.parametrize(("how", "held"), [("wait-branch", "branch"), ("wait-check", "check")])
+async def test_the_homes_files_not_answering_holds_the_reset_to_the_next_tick(agent, monkeypatch, how, held):
+    """§6 *Schedule*, §4.4c (TD-3956): a start the homes' files could not answer is tried again, the same reset,
+    however long after; a refusal that waiting does not end counts it fired."""
+    await _switched(agent, monkeypatch)
+    answers: list = [(how, "origin away"), (how, "origin away"), None]
+
+    async def asked(_team, _repo):
+        return answers.pop(0)
+
+    monkeypatch.setattr(agent, "_schedule_homes", asked)
+    now = datetime.now(UTC)
+    reset = now - timedelta(minutes=1)
+    _acct(agent, "claude-code:acct", reset)
+    await agent._schedules(now)
+    rec = _rec_of(agent)
+    assert "started" not in rec and "schedule_fired" not in rec
+    assert rec["schedule_next"]["held"] == held
+    assert agent._schedule_starts("g", LOGIN_RULE, now)["held"] == held, "the pages are told which wait it is"
+    await agent._schedules(now + SCHEDULE_LATE)
+    await agent._schedules(now + SCHEDULE_LATE * 2)
+    rec = _rec_of(agent)
+    assert rec["started"]["by"] == "schedule" and rec["schedule_fired"] == _iso(reset) and not answers
+
+
+async def test_a_refusal_of_the_homes_files_leaves_the_team_and_counts_the_reset(agent, monkeypatch):
+    await _switched(agent, monkeypatch)
+
+    async def asked(_team, _repo):
+        return "left", "already has a team g"
+
+    monkeypatch.setattr(agent, "_schedule_homes", asked)
+    now = datetime.now(UTC)
+    _acct(agent, "claude-code:acct", now - timedelta(minutes=1))
+    await agent._schedules(now)
+    rec = _rec_of(agent)
+    assert "started" not in rec and rec["schedule_fired"] == _iso(now - timedelta(minutes=1))

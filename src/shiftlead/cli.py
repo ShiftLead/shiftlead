@@ -3437,7 +3437,12 @@ def _schedule_words(t: dict[str, Any]) -> str:
         return f"{head} — {starts['at']}"
     when = at.astimezone()
     # the wait's why (§6 *Schedule*, TD-2514), in the team card's words (`uiconf.held_words`; ui is an extra)
-    whys = {"tmux": "the tmux server's unit", "adapter": "a tool's adapter"}
+    whys = {
+        "tmux": "the tmux server's unit",
+        "adapter": "a tool's adapter",
+        "branch": "the shiftlead/state branch",
+        "check": "the check of another machine",
+    }
     if starts.get("held") == "ok":
         whys["ok"] = f"your OK on {adapters.tool_label(str(starts.get('adapter') or 'a tool'))}"
     why = whys.get(str(starts.get("held")), "a node's link")

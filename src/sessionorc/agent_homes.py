@@ -29,6 +29,10 @@ HOMES = "homes"  # the `shiftlead.home_calls` entry point, and the `host` record
 LOGIN_EVERY = 3600.0  # seconds after it last asked that the homes' step asks the code host's account again
 
 
+class _BranchFailed(RpcError):
+    """A Start refused because the homes' branch could not be read or written: no word on whether the team may start."""
+
+
 class HomesMixin:
     _logins: dict[tuple[str, str], str]
     _login_asked: dict[tuple[str, str], float]
@@ -220,16 +224,23 @@ class HomesMixin:
         try:
             refusal = await self._homes(root, "start", team=team, repo=repo, marks=marks)
         except Exception as e:  # noqa: BLE001 — a branch not read or written refuses the Start in its words
-            raise RpcError(f"{team} was not started: {e}") from None
+            raise _BranchFailed(f"{team} was not started: {e}") from None
         if refusal:
             raise RpcError(refusal)
 
-    async def _schedule_homes(self, team: str, repo: str) -> str | None:
-        """`_homes_start` for the schedule's start, whose refusal is its words and no error."""
+    async def _schedule_homes(self, team: str, repo: str) -> tuple[str, str] | None:
+        """`_homes_start` for the schedule's start (§6 *Schedule*): None where the team may start, else `(how, words)`,
+        `how` what `_schedule_fired` is told: `wait-branch` while the branch is not read or written, `wait-check` while
+        the ten minutes' check of another machine runs on a home not standing aside, `left` for a refusal that waiting
+        does not end."""
         try:
             await self._homes_start(team, repo)
+        except _BranchFailed as e:
+            return "wait-branch", str(e)
         except RpcError as e:
-            return str(e)
+            kept = (self._homes_rec().get("repos") or {}).get(repo) or {}
+            waits = str(e) == home_call(HOMES).WAIT_WORDS and not kept.get("aside")
+            return ("wait-check" if waits else "left"), str(e)
         return None
 
     async def _homes_whose(self, team: str, repo: str) -> dict[str, str]:

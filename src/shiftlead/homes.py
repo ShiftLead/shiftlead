@@ -861,6 +861,7 @@ def view(
     now = now or datetime.now(UTC)
     branch = read(store) if store.has_origin() else Branch(present=False)
     records = [r for r in store.entries().values() if not r.get("closed_at")] if branch.present else []
+    jobs = [r for r in store.jobs().values() if not r.get("closed_at")] if branch.present else []
     homes = []
     theirs = others(branch, me.id, now)
     ids = [me.id, *sorted(theirs, key=lambda h: name_of(h, branch.files))]
@@ -882,8 +883,8 @@ def view(
             }
         )
     known = {t for d in branch.files.values() if not d.get("taken") for t in teams_of(d)}
-    unlisted = sorted({str(r["team"]) for r in records if r.get("team") and r["team"] not in known})
-    out: dict[str, Any] = {"repo": repo, "homes": homes, "unlisted": unlisted if theirs else []}
+    unlisted = sorted({str(r["team"]) for r in [*records, *jobs] if r.get("team") and r["team"] not in known})
+    out: dict[str, Any] = {"repo": repo, "homes": homes, "unlisted": unlisted}
     if reason := held_back(state, branch, repo, me.id):
         out["held"] = reason
         if aside := state.get("aside"):

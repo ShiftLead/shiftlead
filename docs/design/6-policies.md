@@ -2055,7 +2055,8 @@ is agent code and needs no grant; a session doing the same work does.
          a pull request may rest overnight as its author means, and a draft parks one for longer. The person's own
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
-     - **With several homes on one repo** (*designed, not built*, TD-2033; §4.4c *Stuck work another home has*) a
+     - **With several homes on one repo** (§4.4c *Stuck work another home has*; the record of a team another home lists is
+       built, TD-3956, the rest of this paragraph *designed, not built*, TD-2033) a
        decided line or a pull request that another home has is not read here: one carried by a record of a team
        another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
        another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
@@ -4045,8 +4046,9 @@ teams:
   down (a held reset is never counted late), and so does a tmux server that is not the unit's (§4.1,
   TD-2514) where a record would be replayed live on this home, or a member to be replayed live whose adapter its host does not
   have (§4.3, TD-3443), or whose tool needs the person's OK (§4.3 *Unattended work needs a usage reading and a limit*;
-  TD-3522): nothing is written until it is. The held reset
-  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter` or `ok` (with `adapter`, the tool waited for); an older record's `true` reads as
+  TD-3522): nothing is written until it is. A switched team's start is held the same way while the homes' branch
+  cannot be read or written, and while the home's ten minutes' check of another machine runs (§4.4c; TD-3956). The held reset
+  keeps its why on the home's record (`schedule_next.held`: `link`, `tmux`, `adapter`, `ok` (with `adapter`, the tool waited for), `branch` or `check`; an older record's `true` reads as
   `link`), and the `settings` read's `starts` carries it, so the team card and `ao schedule` say which wait it is. A team with anything live at the
   reset is left alone, and so is one a person stopped (it did not end by its own ending); either way the
   reset counts as fired. One with no launch
@@ -4061,7 +4063,13 @@ teams:
   whose **`stopped.by` is the stop time**; it leaves alone a team that is started, one whose
   `stopped.by` is the person, which waits for the person's Start, and one whose repo the home reads as
   unserved (§5 *The seams*; §4.9d *A team whose repo is unserved is not started*, TD-2671), logged with the
-  lack. Either way the reset counts as fired. A kill or a person's Close is never undone, as rule 1 says. With
+  lack. A team this would start is put to the homes' files first (§4.4c *A team belongs to one home*; TD-3956), and
+  one of three things follows: it may start, and the mark is set; a refusal that waiting does not end (another home
+  lists the name, or has another team there; the team has work from a home not heard from; a newer format; this home
+  stands aside), and the team is left alone, logged with the words; or the branch cannot be read or written, or the
+  ten minutes' check runs on a home not standing aside, and **the same reset is held to the next tick**, as above,
+  counted as fired only once one of the first two answers. In every case but that held one the reset counts as
+  fired. A kill or a person's Close is never undone, as rule 1 says. With
   the ledger still empty each member runs once, declares `none`, and the team winds down again. The
   team card says it (§4.5a *starts* note); `ao schedule` (§4.7) and the Settings page's **schedule**
   field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,

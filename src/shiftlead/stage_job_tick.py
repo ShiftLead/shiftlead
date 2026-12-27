@@ -219,11 +219,17 @@ def pr_waits(
     seat = _Seat(jobs, f, refused, local, cannot)
     out: dict[str, dict[str, Any]] = {}
     for r in jobs.values():
-        if r.get("closed_at") or _number(r.get("pr")) is None:
+        if r.get("closed_at"):
             continue
         if elsewhere(r.get("team")):
-            out[str(r["pr"])] = {"why": "elsewhere"}
-        elif r.get("seat") == "board-answers":
+            # a job of the seat for pull requests nobody holds names its pull request as its object, having none yet
+            for num in (r.get("pr"), r.get("object") if r.get("seat") == PR_SEAT else None):
+                if (n := _number(num)) is not None:
+                    out[str(n)] = {"why": "elsewhere"}
+            continue
+        if _number(r.get("pr")) is None:
+            continue
+        if r.get("seat") == "board-answers":
             out[str(r["pr"])] = {"why": "board"}
         elif r.get("kind") == stage_job.CARRY and (n := _number(r.get("object"))) is not None:
             # its own pull request, held as a board answer's is: the work order is still its closed object's
@@ -260,6 +266,13 @@ def pr_waits(
     for (team, name), run in sorted(audits.items()):
         at = [run.get("started_at")]
         n = stage_audit.filing_merging(run)
+        if elsewhere(team):  # its filing and its fix branch's, whoever holds the run or nobody
+            branch = stage_audit.fix_branch(team, name, run.get("started_at"))
+            fixes = [r["number"] for r in f.rows if branch and r.get("state") == "open" and r.get("branch") == branch]
+            for num in (n, *fixes):
+                if num is not None:
+                    out.setdefault(str(num), {"why": "elsewhere"})
+            continue
         if n is not None and str(n) not in out:
             since = (run.get(stage_audit.FILING_MERGE) or {}).get("since")
             out[str(n)] = {"by": "audit", "why": "merging", "at": [str(x) for x in (*at, since) if x]}

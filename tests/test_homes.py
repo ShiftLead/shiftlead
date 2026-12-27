@@ -320,6 +320,14 @@ def test_the_view_names_each_home_and_the_records_nobody_lists(two):
     assert got["unlisted"] == ["ghost"]
 
 
+def test_the_view_of_a_home_alone_names_the_team_an_old_delete_left_a_job_under(two):
+    a, _b = two
+    a.store.put_job(_job("ghost"), "t")
+    assert "has not said it is there" in a.start("ghost")
+    got = homes.view(a.store, a.me, a.state, repo="repo", set_up=[], now=NOW)
+    assert got["unlisted"] == ["ghost"], "the name `--take-over unlisted` is for"
+
+
 def test_the_pull_request_an_open_record_carries_named_or_not_yet():
     def row(n: int, branch: str, **more) -> dict:
         return {
@@ -368,6 +376,47 @@ def test_the_jobs_and_the_rule_13_readings_leave_another_homes_records_alone(two
         b.root, [{"id": "board:1234abcd"}], local="h", now=NOW, branch_of_homes=homes.read(b.store), home=b.me.id
     )
     assert unteamed == {"1234abcd": {"why": "elsewhere"}}
+
+
+def _open_pr(number: int, branch: str) -> dict:
+    return {"number": number, "branch": branch, "state": "open", "head": "h", "filing": False, "filing_head": "h"}
+
+
+@pytest.mark.parametrize("kind", [None, stage_job.CARRY])
+def test_rule_13_reads_another_homes_job_on_a_pull_request_as_elsewhere(two, kind):
+    """A job of the seat for pull requests nobody holds is made with `pr` null and names its pull request as its
+    object."""
+    a, b = two
+    a.start("ao")
+    a.store.put_job(_job("ao", key="pr-8", object="8", pr=None, holder="w", **({"kind": kind} if kind else {})), "t")
+    prs = {"open": [_open_pr(8, "x")], "recent": []}
+    got = stage_tick.unteamed_pr_waits(
+        b.root, prs, [], local="h", now=NOW, branch_of_homes=homes.read(b.store), home=b.me.id
+    )
+    assert got == {"8": {"why": "elsewhere"}}
+
+
+@pytest.mark.parametrize("holder", ["w", None])
+def test_rule_13_reads_another_homes_audit_as_elsewhere(two, holder):
+    from shiftlead import stage_audit, stage_job_pass, stage_job_tick
+
+    a, b = two
+    a.start("ao")
+    run = {"started_at": "2026-12-26T11:00:00Z", "holder": holder, "filing": 3, stage_audit.FILING_MERGE: {}}
+    run[stage_audit.FILING_MERGE] = {"since": "2026-12-26T11:30:00Z"}
+    fix = stage_audit.fix_branch("ao", "docs", run["started_at"])
+    f = stage_job_pass.JobFacts(now=NOW, live=(), rows=[_open_pr(3, "filing"), _open_pr(4, fix)])
+    got = stage_job_tick.pr_waits(
+        {},
+        {},
+        {("ao", "docs"): run},
+        f,
+        local="h",
+        cannot=lambda: None,
+        team_cannot=lambda _team: None,
+        elsewhere=homes.listed_elsewhere(b.me.id, homes.read(b.store), NOW),
+    )
+    assert got == {"3": {"why": "elsewhere"}, "4": {"why": "elsewhere"}}
 
 
 def _fail_write_once(monkeypatch) -> None:

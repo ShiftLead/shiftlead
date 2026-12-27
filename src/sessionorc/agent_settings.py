@@ -736,7 +736,8 @@ class SettingsMixin:
         the reset in the profile's reading while it is ahead — `{at}`, with `held` while a passed reset
         waits, its why: `link` for a node's link, `tmux` for the tmux server's unit (§4.1, TD-2514), `adapter` for a
         member's adapter its host does not have (§4.3, TD-3443), `ok` with `adapter`, that tool, for the person's OK
-        (TD-3522); `{at: None}` when nothing is known to wait for."""
+        (TD-3522), `branch` and `check` for the homes' files (§4.4c, TD-3956); `{at: None}` when nothing is known to
+        wait for."""
         if not isinstance(rule, dict) or not rule.get("window"):
             return {"at": None}
         login = None
@@ -763,7 +764,7 @@ class SettingsMixin:
         if same and (at := utc(nxt.get("at"))) is not None:
             # `held` the wait's why (§6 *Schedule*, TD-2514, TD-3443); an older record's `true` was a link
             held = nxt.get("held")
-            why = held if held in ("tmux", "adapter", "ok") else "link"
+            why = held if held in ("tmux", "adapter", "ok", "branch", "check") else "link"
             tool = {"adapter": nxt["adapter"]} if why == "ok" and nxt.get("adapter") else {}
             return {"at": said(at), **({"held": why, **tool} if held else {})}
         if login:

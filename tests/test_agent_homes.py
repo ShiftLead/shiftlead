@@ -21,6 +21,7 @@ from sessionorc.agent_homes import LOGIN_EVERY, HomesMixin
 from sessionorc.agent_stage import StageMixin
 from sessionorc.store import HostStore
 from shiftlead import cli, homes
+from shiftlead.stagerecord import StateError
 
 pytestmark = pytest.mark.unit
 
@@ -138,10 +139,29 @@ def test_a_start_and_the_schedules_start_are_refused_in_the_designs_words(host):
     words = f"{name} already has a team ao, on alpha: make this one under another name"
     with pytest.raises(RpcError, match="already has a team ao"):
         asyncio.run(h._homes_start("ao", name))
-    assert asyncio.run(h._schedule_homes("ao", name)) == words
+    assert asyncio.run(h._schedule_homes("ao", name)) == ("left", words)
     asyncio.run(h._homes_step(root))
     assert h._homes_page("ao", name) == (False, words), "a page reads what the step left, and waits for no step"
     assert asyncio.run(h._homes_whose("ao", name)) == {"kind": "other", "name": "alpha"}
+
+
+def test_the_schedules_start_waits_for_a_branch_it_could_not_write_and_for_the_check(host, monkeypatch):
+    a, make, root = host
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    real = homes.start
+
+    def away(*_a, **_kw):
+        raise StateError("origin away")
+
+    monkeypatch.setattr(homes, "start", away)
+    how, words = asyncio.run(h._schedule_homes("ao", name))
+    assert how == "wait-branch" and "origin away" in words
+    monkeypatch.setattr(homes, "start", lambda *_a, **_kw: homes.WAIT_WORDS)
+    assert asyncio.run(h._schedule_homes("ao", name)) == ("wait-check", homes.WAIT_WORDS)
+    h._host_rec["homes"] = {"repos": {name: {"aside": {"since": "2026-12-26T12:00:00Z"}}}}
+    assert asyncio.run(h._schedule_homes("ao", name)) == ("left", homes.WAIT_WORDS), "a person's to settle"
+    monkeypatch.setattr(homes, "start", real)
 
 
 def test_the_wait_and_standing_aside_survive_a_restart_and_hold_a_failed_step(host, monkeypatch):

@@ -3677,6 +3677,8 @@ class TickMixin:
             rec.pop("schedule_next", None)  # nothing upcoming; `schedule_fired` stays, a fact
             return
         which = {"login": login, "window": rule["window"]}
+        # what the reset was held for on the last tick, read before `_schedule_due` writes the next one
+        waited = rec["schedule_next"].get("held") if isinstance(rec.get("schedule_next"), dict) else None
         due = self._schedule_due(team, which, self._login_resets(login, rule["window"]), rec, now)
         if due is None:
             return
@@ -3693,8 +3695,10 @@ class TickMixin:
             log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), why)
             how = "left"
         elif (refused := await self._schedule_homes(team, repo)) is not None:  # type: ignore[attr-defined]
-            log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), refused)
-            how = "left"
+            how, words = refused
+            if how == "left" or waited != SCHEDULE_WAITS[how]:  # a wait is said once, not every tick
+                said = "is left alone" if how == "left" else "waits"
+                log.info("schedule: %s at the reset %s %s: %s", team, _iso_of(due), said, words)
         else:
             teamstore.mark_started(held, team, "schedule", now_iso())
             log.info("schedule: %s started at the reset %s", team, _iso_of(due))
@@ -3733,8 +3737,8 @@ class TickMixin:
 
     def _schedule_fired(self, which: dict[str, str], rec: dict[str, Any], due: datetime, how: str) -> None:
         """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait, `SCHEDULE_WAITS`'
-        — a member's node link down, the tmux server's refusal (§4.1, TD-2514) or a member's adapter its host does not
-        have (§4.3, TD-3443)."""
+        — a member's node link down, the tmux server's refusal (§4.1, TD-2514), a member's adapter its host does not
+        have (§4.3, TD-3443), or the homes' branch not read or written, or their ten minutes' check (§4.4c)."""
         how, _, tool = how.partition(":")  # `wait-ok:<tool>`: the tool whose OK is waited for
         if how in SCHEDULE_WAITS:
             # held, with its why: the same reset, next tick, however long the wait lasts; `held` names which, for the
@@ -10536,7 +10540,14 @@ class TickMixin:
 
 
 # what a schedule's start waits for, as `schedule_next.held` keeps it (§6 *Schedule*)
-SCHEDULE_WAITS = {"wait": "link", "wait-tmux": "tmux", "wait-adapter": "adapter", "wait-ok": "ok"}
+SCHEDULE_WAITS = {
+    "wait": "link",
+    "wait-tmux": "tmux",
+    "wait-adapter": "adapter",
+    "wait-ok": "ok",
+    "wait-branch": "branch",
+    "wait-check": "check",
+}
 
 
 def _started_on(params: Mapping[str, Any]) -> str | None:
