@@ -2,17 +2,17 @@
  "id": "TD-3605",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3605",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3605",
  "pr": 7132,
- "entered_at": "2026-12-27T04:18:49Z",
+ "entered_at": "2026-12-27T04:23:03Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "774e9206f0e97ec766fd472938a0675995b63111",
+   "head": "ac6b23551491d3f17fe01b4c061077a3de27a7ea",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
    },
    "at": "2026-12-27T04:18:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at ac6b2355. The three findings of the last review are fixed. Changes wanted: 3 blocking, 1 minor. 1. build-changing: `ao card` drops the repo exactly when it does not know the prefixes. cli.py cmd_card says \"unread, every id stays qualified\" and suppresses a failed `repos` read, but `entryid.show` bares any non-TD id when no OTHER known repo lists its prefix, and with nothing learned none does. Run at this head with `call_sync` raising AgentError: a card of alpha#SL-004 prints \"SL-004 \u2014 t\", so alpha's and beta's SL-004 read the same and nothing says the read failed (\u00a77.15). `ao card --ui <another home>` is open to the same, since it learns the local home's repos and not that UI's. Fix in `show`: write it bare on a mixed listing only where the ref's own repo is known to list that prefix (`prefix in prefixes_of(repo)`), else leave it qualified; add a test with nothing learned. 2. build-changing: the link pattern now takes any two to six letters, a hyphen and digits as a match (LINKED_ID in render._FORM), before anything asks whether it is an id. (a) A pull request reference to a repo with such a name stops being a link: with repo `web-2` registered, `render.references(\"web-2#14\", \"shiftlead\")` gives the link on main and () here; the pattern falls back from the qualified form and takes `web-2` as an entry id, which `_reference` then refuses. (b) `SHA-256/TD-4`, `gen-11/TD-4` and `PR-12/TD-4` now draw TD-4 as a link, and main draws none: design \u00a74.10 admits a `/` before only where a reference ends just before it, and SHA-256 is none. Have `_matches` chain only after a match that `linked` accepts, and do not let a bare id match where `#` or `!` and a digit follow, or build the pattern from the known prefixes; add both cases as tests. 3. build-changing (text left untrue, \u00a77.17): docs/glossary.md, *short name*, still says \"the screens, TD-3605, designed, not built\", and design \u00a74.10 still names `queue._show`, which this change removes (now `entryid.show`). 4. minor: the \"hold lifted on ...\" toast on the Inbox and Queue (app.js:3237 and liftedRef at 4007) still cuts the repo off, so two repos on SL read alike there. The body says so, but no entry holds it: use the page's writer or file it. Checked and sound: the address rules, the find and its archive note, `ao rank`, the mail's `re`, *holds* lines, bare `after` links through to the card page, and the four screenshots against their lines. I ran probes of `show`, `ao card`, the renderer (against main too) and the card page's lookup; my own pytest run was refused, because the virtualenv here does not match the branch, so I rely on the home's precheck, which is green on this head.",
+   "by": "ao-shiftlead-review-td-3605",
+   "to": "build",
+   "head": "ac6b23551491d3f17fe01b4c061077a3de27a7ea",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3605",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-27T04:19:52Z",
+    "ended": "2026-12-27T04:23:03Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 993306,
+      "cache_write": 154189,
+      "input": 18,
+      "output": 10030,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6329
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 52,
+      "output": 27115,
+      "cache_read": 3107232,
+      "cache_write": 324619,
+      "turns": 25,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7609
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "53933fe66b816451adaf53d1312470e0e405490b4b8c276075d2e05d6571f81f"
+   },
+   "at": "2026-12-27T04:23:03Z"
   }
  ],
  "intent": null,
