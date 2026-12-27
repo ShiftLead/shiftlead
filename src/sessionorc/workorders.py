@@ -25,9 +25,10 @@ import re
 import signal
 import subprocess
 import threading
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from functools import cache
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -446,12 +447,11 @@ def board_items(board: ledgerboard.Board, today: date) -> list[dict[str, Any]]:
     ]
 
 
-_ID = rf"(?:{ledgerboard.REPO}#)?{entryid.ID}"
+_ID = rf"(?:{ledgerboard.REPO}#)?{entryid.ID}"  # a field's id, read by its shape
 # a `Closed:` reason's leading *carried to* or *see* ids (§4.4 *The boards*, TD-1368; *see* TD-1528), either case of
 # the first letter: joined only by `,`, `and` or `&`, ending at the first other word, dash, colon or sentence end —
 # *carried to TD-9 — see TD-4* is TD-9, *see TD-1525: the bought sixth round* is TD-1525
 _JOIN = r"(?:\s*,\s*(?:(?:and|&)\s+)?|\s+(?:and|&)\s+)"
-CARRIED_RE = re.compile(rf"^[\s—–-]*(?:[Cc]arried to|[Ss]ee)\s+(?P<ids>{_ID}(?:{_JOIN}{_ID})*)")
 _ID_RE = re.compile(_ID)
 # a v2 board's archive file beside the board's (§4.4 *The boards*): `<board stem>_archive.md`
 ARCHIVE_SUFFIX = "_archive"
@@ -462,14 +462,33 @@ def archive_rel(board: Path) -> Path:
     return board.with_name(f"{board.stem}{ARCHIVE_SUFFIX}{board.suffix}")
 
 
-def carried_to(reason: str) -> list[str]:
+@cache
+def _carried_res(prefixes: tuple[str, ...]) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """(a reason's leading ids, one of them), for a board of the repo with `prefixes`: a reason is prose, so a bare id
+    is read by those and `TD` alone, and a `<repo>#` one by its shape."""
+    one = rf"(?:{ledgerboard.REPO}#{entryid.ID}|{entryid.bare(prefixes)})"
+    return re.compile(rf"^[\s—–-]*(?:[Cc]arried to|[Ss]ee)\s+(?P<ids>{one}(?:{_JOIN}{one})*)"), re.compile(one)
+
+
+def carried_to(reason: str, prefixes: Sequence[str] = entryid.PREFIXES) -> list[str]:
     """The ids a `Closed:` reason's leading *carried to* or *see* lists, as written, each once — [] for any other
-    reason (§4.4 *The boards*, TD-1368; *see*, the form sessions came to write, read as the same words, TD-1528)."""
-    m = CARRIED_RE.match(reason)
-    return list(dict.fromkeys(x.group(0) for x in _ID_RE.finditer(m.group("ids")))) if m else []
+    reason (§4.4 *The boards*, TD-1368; *see*, the form sessions came to write, read as the same words, TD-1528).
+    `prefixes` are the board's repo's (§4.4 *Whose prefixes a bare id is read by*)."""
+    lead, one = _carried_res(tuple(prefixes))
+    m = lead.match(reason)
+    return list(dict.fromkeys(x.group(0) for x in one.finditer(m.group("ids")))) if m else []
 
 
-def carried(board: ledgerboard.Board) -> list[dict[str, Any]]:
+def context_gate(context: str, refs: Iterable[str] = ()) -> tuple[str | None, str | None]:
+    """ledgerboard's `(the one entry ref, the one gate)` of a `Context:`, outside the reading that scoped it to its
+    repo's prefixes: `refs`, the item's as that reading gave them, say which prefixes it read (§4.4 *Whose prefixes a
+    bare id is read by*)."""
+    names = {entryid.prefix_of(r) for r in (str(x).rpartition("#")[2] for x in refs) if entryid.is_id(r)}
+    with ledgerboard.prefixed(names):
+        return ledgerboard._context_gate(context)
+
+
+def carried(board: ledgerboard.Board, prefixes: Sequence[str] = entryid.PREFIXES) -> list[dict[str, Any]]:
     """The closed decided items that may still hold a member (§4.4 *The boards* `carried`, *The card's status*,
     TD-1368): every closed `decide` item with a `Decided` whose `Context` names an entry, the board's closed items
     read whole (its archive too), as `{key, ref, decided, decided_by, closed, to, at, refs, parts, gate}`, and
@@ -501,7 +520,7 @@ def carried(board: ledgerboard.Board) -> list[dict[str, Any]]:
                     else {}
                 ),
                 "closed": {"date": day.isoformat() if day else "", "why": why},
-                "to": carried_to(why),
+                "to": carried_to(why, prefixes),
                 "at": n,
                 "refs": refs,
                 "parts": list(it.parts),
@@ -515,6 +534,13 @@ def carried(board: ledgerboard.Board) -> list[dict[str, Any]]:
 def read_boards(
     root: str | Path, *, fetch: bool = True, board: str | Path | None = None, fetched: Fetched | None = None
 ) -> dict[str, Any]:
+    """`_read_boards` with the repo's own prefixes, so a `Context:` naming `SL-4` reads it as an entry (§4.4 *Whose
+    prefixes a bare id is read by*)."""
+    with ledgerboard.prefixed(entryid.prefixes_of(Path(root).name)):
+        return _read_boards(root, fetch=fetch, board=board, fetched=fetched)
+
+
+def _read_boards(root: str | Path, *, fetch: bool, board: str | Path | None, fetched: Fetched | None) -> dict[str, Any]:
     """The repo's board as the host agent keeps it (design §4.4 *Each reading has one owner*, *The
     boards*, TD-615), read in-process through ledgerboard (TD-585), whole, by `load_board()` (v3.0, TD-1881):
     `{boards: [...], today}`, each board `{label, board, root, source, fetch_note, fetch_case, fetch_why, items,
@@ -562,7 +588,7 @@ def read_boards(
         return {"error": f"{path} could not be read ({why})"}
     items = board_items(read, today)
     try:
-        held = carried(read)
+        held = carried(read, entryid.prefixes_of(root.name))
     except Exception:  # noqa: BLE001 — an item ledgerboard cannot read holds nothing; the board still reads
         held = []
     b: dict[str, Any] = {
@@ -754,7 +780,7 @@ def design_of(order: dict[str, Any]) -> str | None:
     `Context` where that Context names exactly one entry and exactly one gate, `decision (<any person>)` — read
     from the order's `context` as ledgerboard reads an item's gate (v3.0, TD-1881), since `refs` holds bare ids;
     else None."""
-    ref, gate = ledgerboard._context_gate(str(order.get("context") or ""))
+    ref, gate = context_gate(str(order.get("context") or ""), order.get("refs") or ())
     if ref is None or gate is None or not gate.startswith("decision (") or not _BARE_TD_RE.fullmatch(ref):
         return None
     return ref
@@ -1123,14 +1149,16 @@ def lifts_held_up(r: Mapping[str, Any], lifts: Iterable[Mapping[str, Any]]) -> l
     """The ids of the entries a lifts PR holds up (§4.4 *The sweep's lifts land together*, TD-3509): those of its
     body's `- lift:` lines that are open on main and still carry the gate named."""
     entries = {str(x.get("id")): x for x in (r.get("ledger") or {}).get("entries") or () if isinstance(x, Mapping)}
+    prefixes = tuple((r.get("ledger") or {}).get("prefixes") or entryid.PREFIXES)
     out = []
-    for lift in lifts:
-        gates = (entries.get(str(lift.get("id"))) or {}).get("gates") or {}
+    for lift in lifts:  # a line's id may be in the spelling the entry had before its repo took a name
+        tid = next((i for i in entries if entryid.same(i, lift.get("id"), prefixes)), "")
+        gates = (entries.get(tid) or {}).get("gates") or {}
         gate = str(lift.get("gate") or "")
         dates = {f"until {d}" for d in gates.get("until") or ()}
         events = {f"event ({x.get('name')})" for x in gates.get("events") or ()}
         if gate in dates | events:
-            out.append(str(lift["id"]))
+            out.append(tid)
     return list(dict.fromkeys(out))
 
 

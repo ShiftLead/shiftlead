@@ -17,6 +17,7 @@ from sessionorc import (
     adapters,
     agent_common,
     containers,
+    entryid,
     hosts,
     identity,
     link,
@@ -942,9 +943,10 @@ class RemoteMixin:
                     self._node_tools_timer(host, mux)  # its report is due within two passes (§4.2b *The report*)
                     # and the settings once per dial (§4.4a *Settings, replicated*, TD-147), after the
                     # reply: nothing is pushed to a link before its snapshot is taken
-                    task = asyncio.ensure_future(self._push_settings(host))
-                    self._bg.add(task)
-                    task.add_done_callback(self._bg.discard)
+                    for push in (self._push_settings(host), self._push_repo_ids(host)):
+                        task = asyncio.ensure_future(push)
+                        self._bg.add(task)
+                        task.add_done_callback(self._bg.discard)
                 await self._push_changes()
                 return {"taken": taken}
             if method == "gone":
@@ -1131,6 +1133,27 @@ class RemoteMixin:
                     continue
                 except (link.LinkError, TimeoutError) as e:
                     log.warning("the settings did not reach %s: %s — it is sent again on its next dial", h, e)
+
+    async def _push_repo_ids(self, host: str | None = None) -> None:
+        """Each named repo's prefixes and ids (`entryid.named_repos`), whole, to `host`'s link once its snapshot is
+        taken or, after a reading changed them, to every node whose link is up: a node reads no repo facts, and reads
+        its own sessions' branches by these (§4.4 *An entry's id carries its repo's short name*). A notification, sent
+        again on the next dial where it did not land; a node of an older build does not know it."""
+        if self.mode != "home":
+            return
+        repos = entryid.named_repos()
+        for h, mux in list(self._link_muxes.items()):
+            if host is not None and h != host:
+                continue
+            if h not in self._intent_sent or (host is not None and not repos):
+                continue  # no snapshot yet, or nothing to say to a node that has just dialled
+            try:
+                async with asyncio.timeout(agent_common.REPORT_WRITE):
+                    await mux.notify("repo_ids", repos=repos)
+            except link.LinkClosed:
+                continue
+            except (link.LinkError, TimeoutError) as e:
+                log.warning("the repos' prefixes did not reach %s: %s — they are sent again on its next dial", h, e)
 
     async def _push_intent(self) -> None:
         """What changed in the home-owned fields, or the unread count, of a linked node's records

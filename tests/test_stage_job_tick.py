@@ -88,7 +88,7 @@ def test_a_pickable_entrys_pull_request_is_the_entrys(store, monkeypatch):
     monkeypatch.setattr(stage_job_tick, "pickable_on", lambda e, team: True)
     seen: list[Any] = []
 
-    def work(pickable, records, rows, *, held):
+    def work(pickable, records, rows, *, held, repo):
         seen.append(list(pickable))
         return frozenset({4})
 

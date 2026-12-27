@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 INDEX_BULLET = re.compile(r"^- \*\*§(\S+?)\*\*")
-FILE_NAME = re.compile(r"^(TD-[1-9][0-9]*|[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
+PREFIX_LINE = re.compile(r"^Prefix:(.*)$", re.M)  # the ledger README's short names (§4.4); `TD` is always read
 HEADING = re.compile(r"^## §(\S+)$")
 DATED = re.compile(r"^- ([0-9]{4}-[0-9]{2}-[0-9]{2}) ")
 
@@ -46,6 +46,21 @@ def sections(root: Path = ROOT) -> list[str]:
         if m:
             found.append(m.group(1))
     return [*found, "title"]
+
+
+def prefixes(root: Path = ROOT) -> tuple[str, ...]:
+    """The prefixes the ledger lists, `TD` among them."""
+    readme = root / "docs" / "ledger" / "README.md"
+    text = readme.read_text(encoding="utf-8") if readme.is_file() else ""
+    named = [p.strip() for m in PREFIX_LINE.finditer(text) for p in m.group(1).split(",")]
+    return tuple(dict.fromkeys([*filter(None, named), "TD"]))
+
+
+def file_name(names: tuple[str, ...]) -> re.Pattern[str]:
+    """A history file's name: an entry's id of one of `names`, or a day and a slug."""
+    ids = "|".join(map(re.escape, names))
+    day = r"[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(?:-[a-z0-9]+)*"
+    return re.compile(rf"^(?P<name>(?P<entry>(?:{ids})-[1-9][0-9]*)|{day})\.md$")
 
 
 def normal(section: str) -> str:
@@ -157,6 +172,7 @@ def check(root: Path = ROOT) -> list[str]:
         return []
     known = set(sections(root))
     ledger = root / "docs" / "ledger"
+    names = file_name(prefixes(root))
     problems: list[str] = []
     for p in sorted(hist.iterdir()):
         rel = f"docs/history/{p.name}"
@@ -165,11 +181,11 @@ def check(root: Path = ROOT) -> list[str]:
             continue
         if p.name == "README.md":
             continue
-        if not FILE_NAME.match(p.name):
+        if not (m := names.match(p.name)):
             problems.append(f"{rel}: not named TD-<n>.md or <YYYY-MM-DD>-<slug>.md")
             continue
-        stem = p.name.removesuffix(".md")
-        if stem.startswith("TD-") and not ((ledger / p.name).exists() or (ledger / "archive" / p.name).exists()):
+        stem = m["entry"]
+        if stem and not ((ledger / p.name).exists() or (ledger / "archive" / p.name).exists()):
             problems.append(f"{rel}: names {stem}, which the ledger does not hold (renumbered? git mv it)")
         in_heading, in_bullet = False, False
         for n, raw in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from sessionorc import ledger, teamstore, work, workorders
+from sessionorc import entryid, ledger, teamstore, work, workorders
 from sessionorc.instants import instant
 from sessionorc.models import entry_open, open_prompts, pr_marks, stop_note
 from sessionorc.reports import branch_ref
@@ -521,7 +521,12 @@ def motion_rows(
     def branches(rd: Mapping[str, Any] | None) -> dict[str, int]:
         got: dict[str, int] = {}
         for p in ((rd or {}).get("prs") or {}).get("open") or []:
-            if isinstance(p, dict) and isinstance(p.get("number"), int) and (ref := branch_ref(p.get("branch"))):
+            names, held = entryid.prefixes_of((rd or {}).get("name")), entryid.held_of((rd or {}).get("name"))
+            if (
+                isinstance(p, dict)
+                and isinstance(p.get("number"), int)
+                and (ref := branch_ref(p.get("branch"), names, held))
+            ):
                 got.setdefault(ref, p["number"])  # oldest first, as the reading keeps them
         return got
 

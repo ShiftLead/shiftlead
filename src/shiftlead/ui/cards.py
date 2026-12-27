@@ -12,7 +12,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sessionorc import hosts, identity, mail, naming, work
+from sessionorc import entryid, hosts, identity, mail, naming, work
 from sessionorc.adapters import short_model
 from sessionorc.agent_common import (
     CLOSED_KEEP,
@@ -1222,7 +1222,9 @@ def review_wait(
     numbers = {p["number"] for p in opened if isinstance(p.get("number"), int)}
     by_branch: dict[str, int] = {}
     for p in opened:
-        if isinstance(p.get("number"), int) and (ref := branch_ref(p.get("branch"))):
+        name = (r or {}).get("name") if isinstance(r, dict) else None
+        ref = branch_ref(p.get("branch"), entryid.prefixes_of(name), entryid.held_of(name))
+        if isinstance(p.get("number"), int) and ref:
             by_branch.setdefault(ref, p["number"])
     pr = None
     for p in s.get("progress") or ():

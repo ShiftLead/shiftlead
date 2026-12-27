@@ -471,6 +471,7 @@ class EntryFacts:
     team: str
     now: datetime
     doc: Mapping[str, Any]
+    repo: str = ""  # the repo's name: whose prefixes a pull request's branch is read by
     ledger: EntryLedger | None = None
     renumbered_to: str | None = None
     text: str | None = None
@@ -542,7 +543,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
     if live is None:
         return Reading(
             pickable=f.entry is not None and pickable_on(f.entry, f.team),
-            work=entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs),
+            work=entry_work(f.tid, f.rows, held=f.held, jobs=f.jobs, repo=f.repo),
             carried_open=record is not None and carried_on(record, f.text, f.rows, f.branches),
             **common,
         )
@@ -561,6 +562,6 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         if live.get("holder")
         else None,
         # a record naming no pull request reads the forge's find, which reconcile writes on it (TD-2643)
-        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, rows, held=f.held, jobs=f.jobs),
+        work=EntryWork("none") if live.get("pr") else entry_work(f.tid, rows, held=f.held, jobs=f.jobs, repo=f.repo),
         **common,
     )

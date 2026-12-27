@@ -928,7 +928,7 @@ class StageStore:
             got = self._git("show", f"{head}:{path}")
             m = re.search(r"^\*\*Part of:\*\*(.*)$", got.stdout, re.M) if got.returncode == 0 else None
             if m and (parent := parse_part_of(m.group(1))[0]):
-                return parent
+                return entryid.as_held(parent, str(self.root))  # the synopsis file is named as the entry is spelled
         return ""
 
     def fallback(
