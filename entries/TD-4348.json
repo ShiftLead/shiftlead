@@ -2,22 +2,29 @@
  "id": "TD-4348",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
- "entered_at": "2026-12-28T07:04:41Z",
+ "entered_at": "2026-12-28T07:08:06Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "2a8f6b86279a8866575e76ae3315b52c003610c4",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T07:04:41Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7226 at 2a8f6b862. One finding to fix, four minor. 1. build-changing. \u00a74.9c \"One paragraph beside it\" and TD-4454 Fix 3 add the paragraph to every launch where a variable is set and there is a prompt, whatever the session is told to do. With default settings every Claude Sonnet session differs, so it lands on design-wise's First read and Fact-check stages, its Build stage, fact-checker seats and so on. There it is the last thing in the first prompt: \"the reader is a fresh subagent on opus, start it like this\". That follows stage_start.py's READ_BY_REVIEW (\"run none of your own\") or REVIEW_LINE (\"post none\"). One builder would write it unconditionally and another as \"if you start a reader\". The no-subagent wording (\"posts no cadence-review: line\") would also reach a session whose job is to post one. Say which sessions get the paragraph, or word it to apply only where the session is told to start a reader, and hold that with a TD-4454 test (a Sonnet build with a review stage, a review stage). 2. minor. CADENCE_* wins over every repo's file (cadence_config.py resolve), and the variables are worked out for the launch directory only. A set variable therefore overrides another repo's review-model, fact-check-model or sweep-model: director.md step 3 reads fact-check-model in the gap repo's checkout, and feedback.md reads sweep-model with -C <checkout>. \"Every text that sends a session there is right as it stands\" does not hold there, and \"Not followed\" does not name this. 3. minor. docs/reviews/TD-4348.md Class says \"nothing changes in agent-cadence\", but agent-cadence TD-464 asks to change \u00a74.8, \u00a74.9, \u00a79.18 and step 3 so that this design's mark and launcher-set variables are allowed. The pinned settings still say \"never the author's own\". Neither the design, TD-4454 nor the synopsis's \"What it assumes\" says the own-model read depends on that change, or what holds until it lands. Only the history names it. 4. minor. \u00a74.9c says a Sonnet session, \"as three of design-wise's audits and its builds are, is given Opus for the reader it starts\". In flows3/design-wise/flow.yml every build goes to the Review stage, so those builds start no reader, except for a check-waits end. 5. minor. docs/briefs/techlead-context.md (about lines 208-220) still says each PR's read is on the repo's review-model or fact-check-model. This changes which model reads, and the primer is not updated.",
+   "by": "ao-shiftlead-first-read-td-4348",
+   "to": "design",
+   "head": "2a8f6b86279a8866575e76ae3315b52c003610c4",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T07:05:35Z",
+    "ended": "2026-12-28T07:08:06Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 680928,
+      "cache_write": 123874,
+      "input": 16,
+      "output": 12244,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6861
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T07:08:06Z"
   }
  ],
  "intent": null,
