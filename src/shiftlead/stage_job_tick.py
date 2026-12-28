@@ -581,6 +581,7 @@ def run(
     there: Elsewhere | None = None,
     ours: Callable[[], bool] | None = None,
     begins: Begins | None = None,
+    begun: Callable[[int], str | None] = lambda _number: None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
@@ -648,7 +649,7 @@ def run(
             log.exception("the job pass of seat %s failed", seat)
             out[seat] = None
     if gate_land is not None:
-        for seat, steps in merges(store, rows, docs, gate_land, reach, reread, elsewhere).items():
+        for seat, steps in merges(store, rows, docs, gate_land, reach, reread, elsewhere, begun).items():
             if out.get(seat) is not None:
                 out[seat] = (*(out[seat] or ()), *steps)
     if waits is not None:
@@ -712,6 +713,7 @@ def merges(
     reach: JobReach,
     reread: Head | None = None,
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    begun: Callable[[int], str | None] = lambda _number: None,
 ) -> dict[str, tuple[JobStep, ...]]:
     """Each job waiting `merging` has its merge made, by seat. Its head is its pull request's as `rows` read it (an
     open one's `head`), and its flow its team's (`docs`); a job whose team's flow is not read this pass is left as it
@@ -737,7 +739,9 @@ def merges(
             continue
         try:
             pr = record.get("pr")
-            made = stage_job_merge.run(store, key, heads.get(pr), doc, gate, land, shut=pr in shut, reread=reread)
+            made = stage_job_merge.run(
+                store, key, heads.get(pr), doc, gate, land, shut=pr in shut, reread=reread, begun=begun
+            )
         except Exception:  # noqa: BLE001 — one job's merge failing is that job's
             log.exception("the merge of job %s failed", key)
             continue
