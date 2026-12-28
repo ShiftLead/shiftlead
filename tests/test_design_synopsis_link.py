@@ -218,9 +218,11 @@ def test_the_card_the_inbox_row_and_the_design_s_own_header_draw_it(github, tmp_
     head = head[: head.index("</span></span>") + 14]
     head = html_mod.unescape(head)
     assert "the queue's design" in head and "data-file-link" in head and ">GitHub</a>" in head
-    items = _draws(card20)
+    assert len(_draws(card20)) == 1  # the header's: an item's are on its kind line, the card's page's (TD-4342)
+    page = c.get("/card/s%23TD-20").text
+    items = _draws(page)
     assert len(items) == 3  # the header's, and each item's
-    assert card20.count('class="st designpr"') == 1 and f'href="{WEB}/pull/12"' in card20  # the ask --pr 12 drops it
+    assert page.count('class="st designpr"') == 1 and f'href="{WEB}/pull/12"' in page  # the ask --pr 12 drops it
     first = items[1]
     assert re.search(
         r"<a class=\"editor ref\"[^>]*data-file-link[^>]*title=\"the design(&#39;|')s synopsis, in your editor\">synopsis</a>",
@@ -238,7 +240,7 @@ def test_the_card_the_inbox_row_and_the_design_s_own_header_draw_it(github, tmp_
 def test_with_no_editor_link_the_word_itself_links_github(github, tmp_path, monkeypatch):
     monkeypatch.setattr(uiconf, "open_in", lambda: uiconf.OpenIn(kind="none"))
     c = client(monkeypatch, tmp_path, fake(_q(_syn(), TD20=12), [mail("m1", "which way?", about="TD-20")]))
-    (got,) = _draws(html_mod.unescape(c.get("/queue").text))
+    (got,) = _draws(html_mod.unescape(c.get("/card/s%23TD-20").text))
     assert 'title="the design\'s synopsis, on GitHub">synopsis</a>' in got and "GitHub</a>" not in got.replace(
         ">synopsis</a>", ""
     )
