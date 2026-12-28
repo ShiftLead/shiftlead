@@ -126,7 +126,10 @@ class HomesMixin:
 
         def row(s: Session) -> dict[str, Any]:
             address = addresses[id(s)]
-            return out.setdefault(address, {"id": address, "branch": (s.git or {}).get("branch"), "claims": []})
+            # a session of another repo is here for its claim alone: its checkout's branch is not one of this repo
+            ours = self._claim_repo(s).casefold() == repo.casefold()  # type: ignore[attr-defined]
+            branch = (s.git or {}).get("branch") if ours else None
+            return out.setdefault(address, {"id": address, "branch": branch, "claims": []})
 
         for s in graph.values():
             if not is_ended(s) and self._claim_repo(s).casefold() == repo.casefold():  # type: ignore[attr-defined]
@@ -136,27 +139,32 @@ class HomesMixin:
             row(s)["claims"].append({"ref": ref, "at": at, "forced": forced})
         return list(out.values())
 
-    async def _homes_lost(self, lost: tuple[tuple[str, str, str], ...]) -> None:
+    async def _homes_lost(self, repo: str, lost: tuple[tuple[str, str, str], ...]) -> None:
         """A claim here that another home holds by the time it can be written (§4.4c *A claim no team made*): ended,
-        and its session sent one note with the refusal's words."""
+        and its session sent one note with the refusal's words. `repo` is the claim repo `lost`'s references are in,
+        each given without it: a claim is found by both together, however its session wrote it."""
         for address, ref, words in lost:
             s = self._graph().get(address)  # type: ignore[attr-defined]
             if s is None:
                 continue
-            held = next(
-                (e for e in s.progress if e.status == "claimed" and e.source == "declared" and s._is_ref(e.ref, ref)),
-                None,
-            )
-            if held is None:
+            want, theirs = mail.claim_key(ref, repo), self._claim_repo(s)  # type: ignore[attr-defined]
+            held = [
+                e.ref
+                for e in s.progress
+                if e.status == "claimed" and e.source == "declared" and mail.same_claim(want, e.ref, theirs)
+            ]
+            ended: list[str] = []
+            for written in held:  # one entry claimed in two spellings is two claims, and one note
+                entry = ProgressEntry(ref=written, status="dropped", why=words)
+                if s.report_progress(entry):
+                    await self._report(s, True, entry)  # type: ignore[attr-defined]
+                    ended.append(written)
+            if not ended:
                 continue
-            entry = ProgressEntry(ref=held.ref, status="dropped", why=words)
-            if not s.report_progress(entry):
-                continue
-            await self._report(s, True, entry)  # type: ignore[attr-defined]
             try:
-                self._system_note(address, f"your claim on {held.ref} is ended: {words}")  # type: ignore[attr-defined]
+                self._system_note(address, f"your claim on {ended[0]} is ended: {words}")  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — the claim is ended either way; a note that fails is a log line
-                log.exception("%s could not be told that its claim on %s is ended", address, held.ref)
+                log.exception("%s could not be told that its claim on %s is ended", address, ended[0])
 
     @contextlib.asynccontextmanager
     async def _homes_claiming(self, s: Session, ref: str, force: bool) -> AsyncIterator[dict[str, Any]]:
@@ -250,7 +258,7 @@ class HomesMixin:
         refused.update(got.refused)
         await self._homes_stop(repo, got.stop)
         await self._homes_end(repo, got.end)
-        await self._homes_lost(got.lost)
+        await self._homes_lost(self._homes_claim_repo(root), got.lost)
         for fold, text in got.notes:
             try:
                 self._system_note(PERSON, text, fold=fold)  # type: ignore[attr-defined]

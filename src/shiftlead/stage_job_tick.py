@@ -165,7 +165,8 @@ def board_waits(
     back and which runs on that stage's own model), `{why: cannot_run, words}` (`cannot`, read only here: the set's
     *cannot run board answers* words, or None), `{why: busy, holder}` (the seat's one running job session) and
     `{why: next}`. A holder is the graph's address: the home's own bare, a node's `id@<node>`. A line whose job is
-    another listed home's team's is `{why: elsewhere}` (§4.4c *Stuck work another home has*, 1)."""
+    another listed home's team's is `{why: elsewhere}` (§4.4c *Stuck work another home has*, 1); one with no record
+    that another home's claim holds is that with `claim: true`, which a holder here comes before (3, after 2)."""
 
     seat = {str(k): r for k, r in records.items() if r.get("seat") == "board-answers" and not r.get("closed_at")}
     said: list[str | None] = []
@@ -177,8 +178,10 @@ def board_waits(
             continue
         line = oid.removeprefix(workorders.PREFIX)
         r = seat.get(key) or {}
-        if (r and elsewhere(r.get("team"))) or (not r and there and there.claimed(_line_ref(key), repo)):
+        if r and elsewhere(r.get("team")):
             out[line] = {"why": "elsewhere"}
+        elif not r and there and there.claimed(_line_ref(key), repo):
+            out[line] = {"why": "elsewhere", "claim": True}  # a session here that holds it is read before this
         elif r.get("waits") in ("person", "merging"):
             out[line] = {"why": r["waits"]}
         elif r.get("holder"):

@@ -13,7 +13,22 @@ from conftest import park_ticks
 from test_homes import NOW, Home, two  # noqa: F401 — the fixture
 from test_stage_read import facts
 from test_stagerecord import git, repo  # noqa: F401 — the fixture `two` takes
-from test_stuck import ORDER_WAIT, PR_WAIT, home, member, pr, prs, put, read  # noqa: F401 — the fixture
+from test_stuck import (  # noqa: F401 — the fixture
+    KEY,
+    ORDER_WAIT,
+    OWAIT,
+    PR_WAIT,
+    ROOT,
+    board,
+    claimed,
+    home,
+    member,
+    pr,
+    prs,
+    put,
+    read,
+)
+from test_stuck import NOW as STUCK_NOW
 
 from sessionorc import agent_homes, hosts, workorders
 from sessionorc import models as sessions
@@ -313,7 +328,10 @@ def test_rule_13_reads_a_line_claimed_elsewhere_as_elsewhere():
     f = SimpleNamespace(started=(), docs={})
     held = Elsewhere((Claim(f"board:{LINE}", "alpha", z(NOW)),))
     got = stage_job_tick.board_waits({}, orders, f, local="here", cannot=lambda: None, there=held, repo="repo")
-    assert got == {LINE: {"why": "elsewhere"}}
+    assert got == {LINE: {"why": "elsewhere", "claim": True}}
+    job = {f"board-{LINE}": {"seat": "board-answers", "team": "t"}}
+    theirs = stage_job_tick.board_waits(job, orders, f, local="here", cannot=lambda: None, elsewhere=lambda _t: True)
+    assert theirs == {LINE: {"why": "elsewhere"}}, "a job record of another home is read before a holder here"
     assert stage_job.order_key(orders[0]) == f"board-{LINE}"
 
 
@@ -403,6 +421,142 @@ async def test_with_no_other_home_listed_the_command_makes_no_push(agent, two, m
     async with LocalClient() as person:
         await person.call("progress", id="ao-w", ref="TD-190")
     assert calls == []
+
+
+def test_a_holder_here_is_told_of_a_pull_request_held_elsewhere_too_and_it_is_no_order():
+    row = {"number": 4, "branch": "b", "checks": "red", "red_since": z(NOW - timedelta(hours=5)), "state": "open"}
+    holder = sessions.Session(id="ao-w", name="w", kind="interactive", adapter="shell", dir="/w", state="idle")
+    holder.git = {"branch": "b"}
+    here = {"elsewhere": lambda _pr: True}
+    orders, told, notes = workorders.red_prs([row], [holder], NOW, {}, timedelta(hours=1), **here)
+    assert orders == [] and [sid for sid, _ in notes] == ["ao-w"]
+    later = NOW + timedelta(hours=2)
+    orders, _, notes = workorders.red_prs([row], [holder], later, told, timedelta(hours=1), **here)
+    assert orders == [] and notes == [], "told once, and no order while the other home holds it"
+
+
+@pytest.mark.parametrize("waits", [{"why": "elsewhere", "claim": True}, {"why": "elsewhere"}])
+async def test_a_line_held_here_is_read_here_whatever_another_home_claims(home, monkeypatch, waits):  # noqa: F811
+    """A claim of another home comes after a session here that holds the line; its job record comes before."""
+    held = Elsewhere((Claim(KEY, "alpha", z(NOW)),))
+    monkeypatch.setattr(home, "_homes_elsewhere", lambda _repo: held, raising=False)
+    home._first_shape_off = True
+    put(home, member("w", progress=[claimed(KEY, STUCK_NOW)]))
+    home._board_waits = {"fx": {KEY.removeprefix("board:"): waits}}
+    await read(home)
+    got = await read(home, STUCK_NOW + OWAIT + timedelta(hours=1))
+    assert (got.get(KEY, {}).get("actor", {}).get("id") == "ao-w") is bool(waits.get("claim"))
+
+
+def test_a_session_of_another_repo_adds_its_claim_and_no_branch(agent, tmp_path):
+    root = str(tmp_path / "b")
+    agent.sessions["ao-o"] = sessions.Session(
+        id="ao-o", name="o", kind="interactive", adapter="shell", dir="/x/other", repo="/x/other",
+        state="idle", host=agent.host, git={"branch": "work"},
+        progress=[sessions.ProgressEntry(ref="b#TD-190", status="claimed", at=z(datetime.now(UTC)))],
+    )  # fmt: skip
+    (row,) = agent._homes_live(root)
+    assert row["branch"] is None and [c["ref"] for c in row["claims"]] == ["TD-190"]
+
+
+@pytest.mark.parametrize(
+    "repo_of, written, kept",
+    [("other", "b#TD-190", ["TD-190"]), ("b", "B#TD-190", []), ("b", "TD-190", [])],
+)
+async def test_a_lost_claim_is_ended_by_repo_and_reference_together(agent, both, monkeypatch, repo_of, written, kept):
+    a, b = both
+    root = str(b.root)
+    await park_ticks(agent)
+    local = SimpleNamespace(name="beta", repos=lambda: [root])
+    monkeypatch.setattr(agent_homes.hosts, "local_host", lambda: local)
+    monkeypatch.setattr(hosts, "local_host", lambda: local)
+    monkeypatch.setattr(sync_mod, "home_login", lambda *_a: "paul")
+    monkeypatch.setattr(sync_mod, "login_host", lambda _remote: ("github", "github.com"))
+    monkeypatch.setattr(agent, "_homes_id", lambda: b.me.id)
+    await agent._homes_step(root)
+    claim(a, "TD-190", [live("s", "main", "TD-190", at=datetime.now(UTC))], at=datetime.now(UTC))
+    where = root if repo_of == "b" else "/x/other"
+    own = ["TD-190"] if repo_of == "other" else []
+    at = z(datetime.now(UTC))
+    agent.sessions["ao-w"] = sessions.Session(
+        id="ao-w", name="w", kind="interactive", adapter="shell", dir=where, repo=where, state="idle", host=agent.host,
+        progress=[sessions.ProgressEntry(ref=r, status="claimed", at=at) for r in [written, *own]],
+    )  # fmt: skip
+    await agent._homes_step(root)
+    w = agent.sessions["ao-w"]
+    assert [e.ref for e in w.progress if e.status == "claimed"] == kept
+    assert [e.ref for e in w.progress if e.status == "dropped"] == [written]
+    assert sum("is ended" in e.text for e in w.inbox) == 1
+
+
+# A first build's record names no pull request: a branch naming no entry, one naming two, one of ledger files alone.
+# A second branch beside the record's own pull request. A board answer's job, open, its pull request not yet named.
+FIRST_BUILD = [("entry", "a-fix"), ("entry", "td190-td191"), ("entry", "ledger-notes"), ("second", "another")]
+BOARD_JOB = [("job", "board-answer")]
+
+
+@pytest.mark.parametrize("state", ["working", "limited"])
+@pytest.mark.parametrize("record, branch", [*FIRST_BUILD, *BOARD_JOB])
+async def test_a_pull_request_its_record_does_not_name_is_held_on_the_other_home(
+    home,  # noqa: F811
+    two,  # noqa: F811
+    monkeypatch,
+    record,
+    branch,
+    state,
+):
+    a, b = two
+    root = str(a.root)
+    pushed(a, branch)
+    if record == "job":
+        job = {"id": f"board-{LINE}", "team": "ao", "seat": "board-answers", "object": LINE, "offers": 1}
+        a.store.put_job(job, "a board answer's job")
+    else:
+        named = {"branch": "td190", "pr": 7} if record == "second" else {}
+        a.store.put_entry({**new_record("TD-190", "f", "build", team="ao"), **named}, "a stage's record")
+    with monkeypatch.context() as alpha:
+        local = SimpleNamespace(name="alpha", repos=lambda: [root])
+        alpha.setattr(agent_homes.hosts, "local_host", lambda: local)
+        alpha.setattr(hosts, "local_host", lambda: local)
+        alpha.setattr(sync_mod, "home_login", lambda *_a: "paul")
+        alpha.setattr(sync_mod, "login_host", lambda _remote: ("github", "github.com"))
+        alpha.setattr(home, "_homes_id", lambda: a.me.id)
+        at = z(datetime.now(UTC))
+        refs = [] if record == "job" else ["TD-190", "TD-192"]
+        put(home, member("s", state, git={"branch": branch}, stage="build"))
+        home.sessions["ao-s"].repo = home.sessions["ao-s"].dir = root
+        home.sessions["ao-s"].progress = [sessions.ProgressEntry(ref=r, status="claimed", at=at) for r in refs]
+        await home._homes_step(root)
+    got = there(b, datetime.now(UTC))
+    if record != "job":
+        assert got.claimed("TD-192", "repo") and not got.claimed("TD-190", "repo"), "the second claim alone"
+
+    ago = z(NOW - timedelta(days=2))
+    if branch == "ledger-notes":
+        row = pr(5, branch=branch, checks="passed", filing=True, head="h", filing_head="h", created=ago)
+    else:
+        row = pr(5, branch=branch, checks="red", red_since=z(NOW - timedelta(hours=2)))
+    kw = {"filing_after": timedelta(hours=1), "key": []}
+    assert workorders.red_prs([row], [], NOW, {}, timedelta(hours=1), **kw)[0], "an order where nobody holds it"
+    orders, _, notes = workorders.red_prs(
+        [row], [], NOW, {}, timedelta(hours=1), elsewhere=lambda p: got.holds_pr(p, "repo"), **kw
+    )
+    assert orders == [] and notes == []
+    jobs = {"unheld-pull-requests": {"pr-5": "x"}}
+    stage_job_tick._drop_held_elsewhere(jobs, {}, [row], got, "repo")
+    assert jobs == {"unheld-pull-requests": {}}, "no job offered"
+
+    put(home)
+    home._repos = {ROOT: board()}
+    seen = [got]
+    monkeypatch.setattr(home, "_homes_elsewhere", lambda _repo: seen[0], raising=False)
+    prs(home, {**row, "updated": z(STUCK_NOW - timedelta(days=3))}, waits={5: {"why": "next"}})
+    later = STUCK_NOW + PR_WAIT + PR_WAIT + ORDER_WAIT
+    await read(home)
+    assert "pr:fx#5" not in await read(home, later), "no stuck entry"
+    seen[0] = NOWHERE
+    await read(home, later)
+    assert "pr:fx#5" in await read(home, later + PR_WAIT + ORDER_WAIT), "one where nobody holds it"
 
 
 def test_an_entry_claimed_elsewhere_is_offered_to_nobody_here():

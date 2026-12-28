@@ -1239,7 +1239,9 @@ class TickMixin:
                 if not waits and not held:  # no job pass read it: another home's claim holds it (§4.4c, 3)
                     there = self._homes_elsewhere(name)  # type: ignore[attr-defined]
                     waits = {"why": "elsewhere"} if there.claimed(ref, name) else waits
-                if waits.get("why") == "elsewhere" or (name in self.__dict__.get("_homes_held", {}) and not held):
+                # another home's claim alone comes after a session here that holds the line; its job record before
+                theirs = waits.get("why") == "elsewhere" and not (waits.get("claim") and held)
+                if theirs or (name in self.__dict__.get("_homes_held", {}) and not held):
                     muted = True  # another home's (§4.4c *Stuck work another home has*): its clock kept, `asked` set
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry

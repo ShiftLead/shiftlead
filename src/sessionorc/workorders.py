@@ -1336,8 +1336,9 @@ def red_prs(
     long it is red (design §4.4 *A draft is no work order*, TD-745); its spell's memory is kept, so a PR
     marked ready red past `after` is an order at once and a holder told before the draft is not told again.
 
-    One `elsewhere` names, which a live session of another home holds (§4.4c *A claim no team made*), is no order and
-    no note of any kind: that home's session is at work on it. Its spell's memory is kept.
+    One `elsewhere` names, which a live session of another home holds (§4.4c *A claim no team made*), is no order:
+    that home's session is at work on it. A holder here is told as of any it holds, and with none here nothing is
+    said. Its spell's memory is kept.
 
     A fork's PR (the reading's `fork`) is no order and no note either (design §4.4 *A fork's PR is no work
     order*, TD-1285): its fix is its author's, and running its code here is the person's call. Nor is another login's
@@ -1377,8 +1378,6 @@ def red_prs(
         was = told.get(num) if (told.get(num) or {}).get("red_since") == since else None
         if was:
             kept[num] = was  # this red spell's memory stays while it lasts
-        if elsewhere(pr):
-            continue  # held by a session of another home (§4.4c): no order, and no session here to tell
         if pr.get("draft") and not sync:
             continue  # a draft is no order and no note, its memory kept for when it is ready (TD-745)
         if theirs(pr) and not sync:
@@ -1388,6 +1387,9 @@ def red_prs(
         if filing and not is_filing_order(pr, now, filing_after or after, key, reads):
             continue  # not yet, or not now: its spell's memory kept while it is a filing row (TD-1811)
         holders = [r for r in records if holds_pr(r, pr)]
+        theirs_too = elsewhere(pr)  # held by a session of another home (§4.4c): no order while it is
+        if theirs_too and not holders:
+            continue
         if not holders and (sync or gate or handed):
             orders.append(pr_order(pr, priorities))
             continue
@@ -1401,7 +1403,7 @@ def red_prs(
         if was is None:
             kept[num] = {"red_since": since, "at": now.isoformat()}
             notes.extend((r.id, pr) for r in holders)
-        elif now - must(was["at"]) >= after:
+        elif now - must(was["at"]) >= after and not theirs_too:
             orders.append(pr_order(pr, priorities))
     orders.sort(key=lambda o: (not o.get("sync"), bool(o.get("filing"))))  # sync first, filing last (stable)
     return orders, kept, notes
