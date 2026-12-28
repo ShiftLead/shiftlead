@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4456",
+ "holder": null,
  "branch": "build-td-4456",
  "pr": 7247,
  "entered_at": "2026-12-28T13:50:40Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "6fc0d09eb1a1e5dac63a57da0a1d678b4e3305ac",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6fc0d09eb1a1e5dac63a57da0a1d678b4e3305ac",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T13:50:40Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 6fc0d09eb. Ready to merge. Checked: `witness.repo_named` before and after the change gives identical answers on 40,000 random folder and checkout lists of my own (nested, sibling names, `..`, trailing slash, `/`), and 60 lookups over 7 checkouts went from 14.6 ms to 1.7 ms. All four callers of `_live_claims` read it in a plain loop with no wait inside, so making the checkout names once a pass cannot leave them stale. Both parts of the Done when are met, no behaviour or control changes, so no design change is owed, and the precheck is green on this head. I ran no test suite myself. 1. minor (the review stage's finding, still true): the stubs of `_does_shared_work` in `tests/test_builtin_fill_login.py` and `tests/test_seat_policy.py` are not needed, and their comment is out of date: the branch's base already answers yes for a seat with no repo (`src/sessionorc/agent_homes.py:347`), so nothing would ask the suite's own checkout. They do no harm; drop them when those tests are next touched.",
+   "by": "ao-shiftlead-protected-read-td-4456",
+   "to": "merge",
+   "head": "6fc0d09eb1a1e5dac63a57da0a1d678b4e3305ac",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4456",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T13:51:35Z",
+    "ended": "2026-12-28T13:52:44Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 72631,
+      "cache_write": 46037,
+      "input": 4,
+      "output": 1003,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4029
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T13:52:44Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "6fc0d09eb1a1e5dac63a57da0a1d678b4e3305ac",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
