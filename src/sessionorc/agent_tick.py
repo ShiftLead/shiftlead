@@ -3097,7 +3097,8 @@ class TickMixin:
         self._sweeping.discard(root)
         if root in self._resweep:
             self._resweep.discard(root)
-            self._swept_on.pop(root, None)
+            if not self._swept_in_half(root):  # type: ignore[attr-defined] — no second reading of its log (§4.4c)
+                self._swept_on.pop(root, None)
 
     async def _sweep_root(
         self, root: str, roots: list[str], today: date, by: str, *, again: bool = False
@@ -3115,7 +3116,8 @@ class TickMixin:
         ours = await self._does_shared_work(root)  # type: ignore[attr-defined] — §4.4c: the event checks and record pass too
         if ours is None:
             return False
-        if ours is not True and await self._homes_held_why(Path(root).name):  # type: ignore[attr-defined]
+        name = Path(root).name  # the kept answer first: a held home is asked again every tick, and reads no branch
+        if ours is not True and (self._homes_held_now(name) or await self._homes_held_why(name)):  # type: ignore[attr-defined]
             return False  # a home held back reads nothing, and reads its log once it is held back no more
         self._sweep_quiet = {(r, w) for r, w in self._sweep_quiet if r != root}
         others = [r for r in roots if r != root and Path(r).is_dir()]
@@ -3140,7 +3142,10 @@ class TickMixin:
                 **lifts,
             )
         else:
-            run = functools.partial(gatesweep_mod.host_log_sweep, root, today_utc=today, by=by, host=host, **lifts)
+            before = (self._repos.get(root) or {}).get("host_log_stuck") or []
+            run = functools.partial(
+                gatesweep_mod.host_log_sweep, root, today_utc=today, by=by, host=host, stuck_before=before, **lifts
+            )
         got, why = await asyncio.to_thread(run)
         await self._lift_pass_ended(root, followed if got is not None else set())
         if got is None:

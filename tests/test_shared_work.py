@@ -521,7 +521,7 @@ def test_the_gate_sweep_is_left_and_asked_again_where_it_is_held_or_could_not_be
     async def held(_repo: str) -> str:
         return "another machine runs as this home"
 
-    home = _Asks(answer, _homes_held_why=held)
+    home = _Asks(answer, _homes_held_why=held, _homes_held_now=lambda _repo: None)
     assert asyncio.run(agent_tick.TickMixin._sweep_root(home, "/r", ["/r"], date(2026, 12, 26), "tick")) is False
     assert home.asked == ["/r"]
 

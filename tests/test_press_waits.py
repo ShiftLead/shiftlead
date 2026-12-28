@@ -211,6 +211,45 @@ def test_a_reading_of_error_and_a_refused_lift_are_kept_as_stuck(boxes, monkeypa
     assert a.sweep()["stuck"] == [{"id": "TD-9", "gate": "event (applied)", "why": "w"}]
 
 
+def test_what_was_stuck_stays_while_the_forge_cannot_be_asked(boxes, monkeypatch):
+    a, _ = boxes
+    a.press()
+
+    def refused(*_a):
+        raise gatesweep.SweepError("ledger.py lift: no")
+
+    def down(*_a, **_k):
+        raise gatesweep.SweepError("gh pr list: no answer")
+
+    with monkeypatch.context() as m:
+        m.setattr(gatesweep, "_write_lift", refused)
+        before = a.sweep()["stuck"]
+    with monkeypatch.context() as m:
+        m.setattr(gatesweep, "open_rows", down)
+        assert a.sweep(stuck_before=before)["stuck"] == before
+        assert a.sweep()["stuck"] == [], "an outage alone is no case of stuck"
+    assert a.sweep(stuck_before=before)["stuck"] == [], "lifted: clear of it"
+
+
+def test_a_refused_lift_is_kept_where_the_push_of_the_others_then_fails(boxes, monkeypatch):
+    a, _ = boxes
+    _commit(a.root, {"docs/ledger/TD-11.md": _press("TD-11")})
+    a.press()
+    write = gatesweep._write_lift
+
+    def one_refused(tree, x, by):
+        if x["id"] == "TD-9":
+            raise gatesweep.SweepError("ledger.py lift: no")
+        write(tree, x, by)
+
+    def unpushed(*_a, **_k):
+        raise gatesweep.SweepError("git push: no answer")
+
+    monkeypatch.setattr(gatesweep, "_write_lift", one_refused)
+    monkeypatch.setattr(gatesweep, "_ship", unpushed)
+    assert a.sweep()["stuck"] == [{"id": "TD-9", "gate": "event (applied)", "why": "ledger.py lift: no"}]
+
+
 def test_ao_repo_homes_prints_what_this_home_could_not_lift():
     stuck = [{"id": "TD-9", "gate": "event (applied)", "why": "the source is private"}]
     lines = cli._home_lines({"repo": "r", "homes": [], "unlisted": [], "stuck": stuck})
@@ -290,13 +329,51 @@ async def test_a_home_held_back_or_unable_to_ask_origin_begins_nothing_and_tries
     assert ran == ["half"] and parked._swept_on[root] == today
 
 
-async def test_the_home_that_wrote_a_lift_lands_it_whoever_does_the_shared_work(parked, monkeypatch):
-    async def does(_root):
-        raise AssertionError("landing a lifts pull request is no duty of the shared work")
+async def test_a_live_tag_pushed_while_the_log_is_read_brings_no_second_reading(parked, monkeypatch):
+    root, today = "/r/shiftlead", date(2026, 11, 8)
+    ran = _answers(monkeypatch, parked, False)
+    half = gatesweep.host_log_sweep
 
-    monkeypatch.setattr(parked, "_does_shared_work", does)
-    parked._repos["/r"] = {"prs": {"open": [], "at": NOW.isoformat()}, "lifts": {}}
-    await parked._lifts_repo("/r")  # and a home with no entry of a pull request touches none
+    def pushed(at, **kw):
+        parked._live_ref_moved([at])
+        return half(at, **kw)
+
+    monkeypatch.setattr(gatesweep, "host_log_sweep", pushed)
+    parked._repos[root] = {}
+    await parked._sweep_pass(today)
+    await parked._sweep_pass(today)
+    assert ran == ["half"] and root not in parked._resweep
+
+
+async def test_a_home_already_held_back_reads_no_branch_on_each_tick(parked, monkeypatch):
+    root, today = "/r/shiftlead", date(2026, 11, 8)
+    ran = _answers(monkeypatch, parked, False)
+    asked: list[str] = []
+
+    async def why(repo):
+        asked.append(repo)
+
+    monkeypatch.setattr(parked, "_homes_held_why", why)
+    monkeypatch.setattr(parked, "_homes_held_now", lambda _repo: "standing aside")
+    parked._repos[root] = {}
+    for _ in range(3):
+        await parked._sweep_pass(today)
+    assert ran == [] and asked == [] and root not in parked._swept_on
+
+
+async def test_the_tick_hands_the_reading_what_was_stuck_before(parked, monkeypatch):
+    root, before = "/r/shiftlead", [{"id": "TD-9", "gate": "event (applied)", "why": "w"}]
+    _answers(monkeypatch, parked, False)
+    handed: list = []
+
+    def half(_root, stuck_before, **_kw):
+        handed.append(stuck_before)
+        return {"checks": [], "lifts": [], "stuck": stuck_before, "applied": [], "to_file": {}, "to_close": {}}, None
+
+    monkeypatch.setattr(gatesweep, "host_log_sweep", half)
+    parked._repos[root] = {"host_log_stuck": before}
+    await parked._sweep_pass(date(2026, 11, 8))
+    assert handed == [before] and parked._repos[root]["host_log_stuck"] == before
 
 
 # -- which home offers a live check -------------------------------------------------------------------------
@@ -342,6 +419,20 @@ def test_a_check_is_offered_where_the_press_was_made_and_elsewhere_from_the_eigh
 )
 def test_a_check_that_waited_on_no_press_is_offered_by_either(text):
     assert _offer(text) == homes.PressOffer()
+
+
+@pytest.mark.parametrize("theirs", ["box", "beta box"], ids=["named as this one", "named apart"])
+def test_two_homes_of_one_name_keep_the_order(theirs):
+    mine = "box" if theirs == "box" else "alpha"
+    files = {
+        "aaaa1111": {"name": mine},
+        "bbbb2222": {"name": theirs, "teams": {"bo": {"started": "x"}}, "seen": "2026-11-08"},
+    }
+    me, others = homes.press_names(homes.Branch(files, {"home": "aaaa1111"}), "aaaa1111", NOW)
+    assert (me, list(others)) == (mine, [theirs])
+    lifted = LIFTED.replace("beta-box", gatesweep.by_token(theirs))
+    got = homes.press_offer(_check(lifted), me=me, held=(), others=others, today=TODAY)
+    assert got == homes.PressOffer(False, theirs)
 
 
 def test_the_newest_lifted_host_log_gate_is_the_one_looked_at():

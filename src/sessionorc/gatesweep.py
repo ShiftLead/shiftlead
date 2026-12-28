@@ -49,7 +49,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Mapping
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -668,14 +668,16 @@ def write_lifts(
     today_utc: date,
     now: datetime,
     save: Callable[[str, dict[str, Any] | None], None] | None = None,
+    failed: list[tuple[dict[str, Any], str]] | None = None,
 ) -> tuple[list[str], list[tuple[dict[str, Any], str]]]:
     """Every one of `lifts` that can be written, in one tree and one commit on one `lifts/` head, opened as one
     PR (§4.4 *One bad lift does not hold the others*): each written in turn, then the tree read by `ledger_errors`
     against the commit it was made at, and taken back out where the writer refused it, the check gave an error it
     did not give before it, or the check could not run. `save` is handed the head's entry before the push, and None
-    for a name the push then gave up. The run's lines, and each lift left out with why."""
+    for a name the push then gave up. The run's lines, and each lift left out with why, which is added to `failed` as it
+    happens, so a caller keeps them when a later step raises."""
     said: list[str] = []
-    failed: list[tuple[dict[str, Any], str]] = []
+    failed = [] if failed is None else failed
     branch = lifts_branch(today_utc, now)
     with Tree(root, base, branch) as tree:
         at = _git(tree, "rev-parse", "HEAD")
@@ -1081,22 +1083,23 @@ def _land_lifts(
     handed: Collection[int],
     save: Callable[[str, dict[str, Any] | None], None] | None,
     now: datetime | None,
-) -> tuple[list[str], list[tuple[dict[str, Any], str]]]:
-    """The lifts no open pull request holds, written in one (`write_lifts`): the run's lines and each the writer
-    left out. A step that fails is a line, and the next day's pass tries again."""
+) -> tuple[list[str], list[tuple[dict[str, Any], str]], bool]:
+    """The lifts no open pull request holds, written in one (`write_lifts`): the run's lines, each the writer left
+    out, and whether the run got to its end. A step that fails is a line, and the next day's pass tries again."""
     said: list[str] = []
     failed: list[tuple[dict[str, Any], str]] = []
     try:
         held = held_by_open(root, lifts, open_rows(root), login, handed)
         said += [f"lift {tid} {gate}: PR #{n} holds it — nothing to do" for (tid, gate), n in held.items()]
         if due_ := [x for x in lifts if (x["id"], x["gate"]) not in held]:
-            got, failed = write_lifts(
-                root, base, due_, by, today_utc=today_utc, now=now or datetime.now(UTC), save=save
+            got, _ = write_lifts(
+                root, base, due_, by, today_utc=today_utc, now=now or datetime.now(UTC), save=save, failed=failed
             )
             said += got
     except (SweepError, lb.Refused, OSError, subprocess.SubprocessError) as e:
         said.append(f"lifts: not done — {e}")
-    return said, failed
+        return said, failed, False
+    return said, failed, True
 
 
 def _apply_own(
@@ -1118,7 +1121,7 @@ def _apply_own(
     extra: list[dict] = []
     failed: list[tuple[dict[str, Any], str]] = []
     if p["lifts"]:
-        got, failed = _land_lifts(
+        got, failed, _ = _land_lifts(
             root, p["base"], p["lifts"], by, today_utc=today_utc, login=login, handed=handed, save=save, now=now
         )
         said += got
@@ -1382,12 +1385,14 @@ def host_log_sweep(
     handed: Collection[int] = (),
     save: Callable[[str, dict[str, Any] | None], None] | None = None,
     now: datetime | None = None,
+    stuck_before: Collection[Mapping[str, str]] = (),
 ) -> tuple[dict[str, Any] | None, str | None]:
     """What a home that does not do the repo's shared work sweeps (§4.4c *A wait each home answers from its own
     log*, TD-4141): each open `host-log` gate asked of this home's own log, and those that passed lifted by the
     sweep's road. No other check, no `until`, no board and no record. `(reading, None)`: `checks`, `lifts`, the
     run's `applied` lines and `stuck`, each `{id, gate, why}` this log answered and could not lift (a reading of
-    *error*, a lift the writer refuses); or `(None, why)`."""
+    *error*, a lift the writer refuses); or `(None, why)`. `stuck_before` is the last reading's `stuck`: where the
+    lifts could not all be landed, one of them stays stuck, since this reading is not clear of it."""
     try:
         base, text, _ = _ledger_at(root)
         rows = host_log_rows(root, base, text, [], host)
@@ -1402,10 +1407,13 @@ def host_log_sweep(
             stuck.append({"id": r["id"], "gate": gate, "why": str(r.get("why") or "")})
     said: list[str] = []
     if lifts:
-        said, failed = _land_lifts(
+        said, failed, landed = _land_lifts(
             root, base, lifts, by, today_utc=today_utc, login=login, handed=handed, save=save, now=now
         )
         stuck += [{"id": x["id"], "gate": x["gate"], "why": why} for x, why in failed]
+        if not landed:
+            unsettled = {(x["id"], x["gate"]) for x in lifts} - {(s["id"], s["gate"]) for s in stuck}
+            stuck += [dict(s) for s in stuck_before if (s["id"], s["gate"]) in unsettled]
     return {"checks": rows, "lifts": lifts, "stuck": stuck, "applied": said, "to_file": {}, "to_close": {}}, None
 
 

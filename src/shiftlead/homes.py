@@ -1447,14 +1447,16 @@ def _started(doc: Mapping[str, Any]) -> bool:
 
 
 def press_names(branch: Branch, me: str, now: datetime) -> tuple[str, dict[str, Mapping[str, Any]]]:
-    """This home's name and each other listed home's file by name, as `press_offer` takes them; where two share a
-    name, one with a started team stands for it."""
-    theirs: dict[str, Mapping[str, Any]] = {}
+    """This home's name and each other listed home's file by name, as `press_offer` takes them. The names are the
+    files' own, which a lift's line is signed with, not `name_of`'s, which tells two alike apart for drawing: where
+    two other homes' names are one token (`gatesweep.by_token`), one with a started team stands for both."""
+    theirs: dict[str, tuple[str, Mapping[str, Any]]] = {}
     for hid, doc in sorted(others(branch, me, now).items()):
-        name = name_of(hid, branch.files)
-        if name not in theirs or _started(doc):
-            theirs[name] = doc
-    return name_of(me, branch.files), theirs
+        name = str(doc.get("name") or hid)
+        token = gatesweep.by_token(name)
+        if token not in theirs or _started(doc):
+            theirs[token] = (name, doc)
+    return str((branch.files.get(me) or {}).get("name") or me), dict(theirs.values())
 
 
 # -- the host agent's one way in (`shiftlead.home_calls` `homes`) ------------------------------------------
