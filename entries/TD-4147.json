@@ -2,17 +2,18 @@
  "id": "TD-4147",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4147",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4147",
  "pr": 7229,
- "entered_at": "2026-12-28T07:58:38Z",
+ "entered_at": "2026-12-28T08:03:59Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "61de395aaeb4b9f53b4fc9464f89f52372701cc1",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "61de395aaeb4b9f53b4fc9464f89f52372701cc1",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T07:58:38Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 61de395aaeb4b9f53b4fc9464f89f52372701cc1. Ready: no blocking finding. Worked out for myself: the 43 questions a limit raised on designs from 2026-12-03 to 2026-12-28 (42 First read, 1 Second read) from the stage records on the state branch; that the check refuses an unknown key on a move (flow3._move) while a running move reads its limit alone (stage_end.goes), and that a kept copy runs unchecked (stage_fetch.team_flow); First read and Design review both on Sonnet, Second read on Fable; TD-4455's blockers (TD-4119, itself after TD-4117 and TD-4118, and TD-4122) and its tests; hands-on's key in 4.9h; both synopses against the README's shape and rule; the three Worth keeping answers, each countable from the stage records. 3 minor. 1 (new): the new bullet gives work to Design review at its limit and says where it runs and how a wrong mark is bounded, but not what it needs of the tool (nothing beyond a stage session's own end with a fixes file) nor what the person loses with no login for it, which design 4.9c 'A design that gives work to a model says where it runs' asks of a revision. 2 (as First read): docs/design/4.9c-flows.md 'Where it is on', 'Any flow may set it on either' no longer plainly means design or build reviews. 3 (as First read): Worth keeping's Stores or adds names the three more rounds but not why they must be.",
+   "by": "ao-shiftlead-second-read-td-4147",
+   "to": "fact-check",
+   "head": "61de395aaeb4b9f53b4fc9464f89f52372701cc1",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4147",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T07:59:34Z",
+    "ended": "2026-12-28T08:03:59Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1363069,
+      "cache_write": 97073,
+      "input": 32,
+      "output": 13353,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3602
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T08:03:59Z"
   }
  ],
  "intent": null,
