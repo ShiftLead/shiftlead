@@ -142,7 +142,9 @@ not mix:
   adds to in `docs/cadence.toml`. An approval step or a review may run for such designs alone (*designed, not built*,
   design §4.9h). — *proposed* 2026-12-25.
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
-  `check-waits` on a live check, `build-waits` on a build that cannot be made yet, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
+  `check-waits` on a live check, `build-waits` on a build that cannot be made yet (*designed, not built*, TD-4336),
+  `waits-for-parts` on a merged design (*designed, not built*, TD-3863), `ship`, `changes-wanted`, or `other` when
+  none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
