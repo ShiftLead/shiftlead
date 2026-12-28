@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4123",
+ "holder": null,
  "branch": "build-td-4123",
  "pr": 7252,
  "entered_at": "2026-12-28T17:05:03Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -27,9 +27,9 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "de9aa792cfb5110623d39e88b60f64a2f4a1ebad",
+   "head": "f6d17f60344a659d90cb861c08a9c29e1f7680d7",
    "stage": "protected-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -355,6 +355,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T17:05:03Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at f6d17f60344a659d90cb861c08a9c29e1f7680d7. The code does what the Done when and design \u00a74.7, \u00a74.3 and \u00a74.4a ask, and both findings of the last protected read are fixed: \u00a74.7, the history and the docstring say the publish check's accept file is a temporary file, and a quotation is compared by its four fields. One finding, minor: src/shiftlead/friction.py run declares seen as set[str], and it now holds tuples of fields too, so the annotation is stale; nothing behaves wrongly. Run here at this head: the friction, feedback report and conformance tests, the identity, history, disk, digest and other feedback tests, and lint, all passing. The one-minute bound was measured here, read-only, over a week of this machine's transcripts with the host's read called in one process: 49 s in all (names 7 s, read 41 s) at load about 34, 185 lines from 165 sessions, 3 not in the form, Gemini and Grok named as known gaps. cadence/precheck is green on this head and it merges into main without conflict.",
+   "by": "ao-shiftlead-protected-read-td-4123",
+   "to": "merge",
+   "head": "f6d17f60344a659d90cb861c08a9c29e1f7680d7",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4123",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:05:18Z",
+    "ended": "2026-12-28T17:13:27Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 421914,
+      "cache_write": 108303,
+      "input": 12,
+      "output": 5090,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0526
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 32,
+      "output": 9488,
+      "cache_read": 1605732,
+      "cache_write": 117065,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4476
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:13:27Z"
   }
  ],
  "intent": null,
@@ -405,5 +458,10 @@
  },
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "f6d17f60344a659d90cb861c08a9c29e1f7680d7",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
