@@ -2,17 +2,18 @@
  "id": "TD-4148",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4148",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4148",
  "pr": 7238,
- "entered_at": "2026-12-28T10:27:03Z",
+ "entered_at": "2026-12-28T10:29:19Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T10:27:03Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read 33f5edbbd. The order in \u00a74.5a's row matches the built heading (name, count, window's words, then the picker against the right edge, queue_part.html) and the three sections, their rows and the three builds' Done when agree with it; Worth keeping stores nothing and its third answer can be looked up. Four minor. (1) docs/design/4.5e-what-goes-live.md, 'The heading of Recently completed': the pointer sentence sits before 'So the list is reached when no line is drawn', so 'So' follows from the link's place; move the pointer after it. (2) docs/design/4.5-ui.md screen 17 still says the page is reached from 'the right end' of the heading and does not point to \u00a74.5a's row; it does not contradict the order. (3) docs/synopses/TD-4148.md 'What it rules out' names a menu holding the three links; neither the design, its history nor the entry says a menu was weighed, so the synopsis says what the design does not: drop it or put the choice in docs/history/TD-4148.md. (4) docs/history/TD-4148.md has lines under \u00a74.5a and \u00a74.5 alone, though \u00a74.5e, \u00a74.5f and \u00a74.5g changed too (\u00a74.5g now names three pages where it named two), so a read of those sections' history does not find this entry.",
+   "by": "ao-shiftlead-second-read-td-4148",
+   "to": "fact-check",
+   "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4148",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T10:27:18Z",
+    "ended": "2026-12-28T10:29:19Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 406225,
+      "cache_write": 56019,
+      "input": 14,
+      "output": 2443,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0754
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T10:29:19Z"
   }
  ],
  "intent": null,
