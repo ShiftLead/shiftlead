@@ -2,17 +2,17 @@
  "id": "TD-4342",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4342",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4342",
  "pr": 7206,
- "entered_at": "2026-12-28T05:20:08Z",
+ "entered_at": "2026-12-28T05:32:48Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "59446152098829225566c59eab33ebabf52e1d6a",
+   "head": "c67de7492a5f72380b6779c5748320fa542fedf8",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:20:08Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at c67de7492a5f72380b6779c5748320fa542fedf8. The code does what design \u00a74.5 *A ticket sends what it shows* says, and all five findings of the last round are fixed. I ran the two new test files, the re-read, menu-fill, held-answers, page-bytes and ticket-card tests at this head: 135 passed. One false line in the design is left. 1. build-changing: docs/design/4.5-ui.md:5919, in the paragraph on the Queue's 850 KB, still says '*A ticket sends what it shows* (*designed, not built*, TD-4342)', while line 5959 of the same file says it is built by TD-4342. The entry's *Done when* asks that \u00a74.5 say it as built, and the entry is archived as Resolved here. Make it '(built by TD-4342)', as its neighbour TD-4343 reads. A grep of docs/design for TD-4342 shows no other place that still says it is not built. 2. minor: the byte figures in the pull request and docs/history/TD-4342.md (408,945 to 347,812 for /queue) were taken before TD-4343 came in from main. At this head, in my scratch path, /queue goes from 378,211 at the merge base to 317,318, and ?filter=needs-you from 378,244 to 317,351. The saving, some 61 KB, is the same. Measure again, or say they were read before TD-4343.",
+   "by": "ao-shiftlead-review-td-4342",
+   "to": "build",
+   "head": "c67de7492a5f72380b6779c5748320fa542fedf8",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4342",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:21:11Z",
+    "ended": "2026-12-28T05:32:48Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 573929,
+      "cache_write": 118020,
+      "input": 14,
+      "output": 5939,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1778
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 26,
+      "output": 17117,
+      "cache_read": 1462720,
+      "cache_write": 154470,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8707
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:32:48Z"
   }
  ],
  "intent": null,
