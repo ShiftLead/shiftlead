@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": null,
+ "holder": "ao-shiftlead-first-read-td-4492",
  "branch": "design-td-4492",
  "pr": 7278,
  "entered_at": "2026-12-28T20:46:46Z",
@@ -11,7 +11,7 @@
   "design:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -63,7 +63,8 @@
  "live_check": false,
  "design_first": true,
  "spent_before": {
-  "ao-shiftlead-design-td-4492": {}
+  "ao-shiftlead-design-td-4492": {},
+  "ao-shiftlead-first-read-td-4492": {}
  },
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
