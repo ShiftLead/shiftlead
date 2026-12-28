@@ -2,17 +2,17 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4319",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T05:22:33Z",
+ "entered_at": "2026-12-28T05:27:14Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7d9f94e99cbb8636d6c31b1cb3a97c48cf4f4d0b",
+   "head": "77ae9b2b9f5c0592c8027fafdc69afaf632f444b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:22:33Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7215 at 77ae9b2b9. Two build-changing findings and one minor one. 1. build-changing: two logins on one server cannot offer different models. Design \u00a74.3 makes two logins on one server one account, while each login's sign-in asks which models to offer. The code reads models once per account, from the first login's folder (src/sessionorc/tools.py `_login_tree`, `accounts[key][\"models\"]`), and every login of the account gets that list (src/sessionorc/teamstore.py `login_rows`). So the second login is offered the first one's models, its launch is refused as \"not in server.json\", and a model only it chose reads \"cannot run\". Neither the design nor TD-4440/TD-4442 changes this. Say whether models are per login for `own`, or one list per server. `reach` has the same split: it takes a login's folder but is asked once per account, so say which login's key and models it checks. 2. build-changing: `at_once` is held by the pick alone, so the stated cap does not hold. \u00a74.2a calls it \"the most unattended sessions that may be live on its account together\", and TD-4440 item 2 has it \"read by the one pick\". A tick's restart replays the launch record on its login with no pick (src/sessionorc/agent_tick.py `_replay`), and an unattended launch that names a login outright makes none either. While a restarting session's pane is dead its place reads free, a waiting stage can take it, and the replay then makes 2 at a limit of 1. Say whether a restart keeps its place, and whether a launch that names a login is refused at the number. 3. minor: \u00a74.3 `headerTimeout`. With 15 minutes and three such waits, a server that accepts a request and never answers keeps the turn working for about 45 minutes before `server_down`. The card reads `stalled?` from 20 minutes, and a failed `reach` alone does nothing. \"It stays under STALL_AFTER\" is true of one wait only; say so.",
+   "by": "ao-shiftlead-first-read-td-4319",
+   "to": "design",
+   "head": "77ae9b2b9f5c0592c8027fafdc69afaf632f444b",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:24:21Z",
+    "ended": "2026-12-28T05:27:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1493375,
+      "cache_write": 140623,
+      "input": 26,
+      "output": 19827,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9102
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 66,
+      "output": 31920,
+      "cache_read": 3666494,
+      "cache_write": 268359,
+      "turns": 33,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7594
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:27:14Z"
   }
  ],
  "intent": null,
