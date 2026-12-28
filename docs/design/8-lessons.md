@@ -47,7 +47,8 @@ layer repo, the one personal home (§4.8 *The person's own additions*).
   (§4.3, TD-425). `AGENT_MODEL` and `AGENT_MODEL_FILE` are the next (§4.2, TD-638): the commit hook
   reads the file, which the host agent rewrites when the model in use changes, so a variable set once
   at launch is not the only source and no hook asks `ao`. `CADENCE_REVIEW_MODEL`, `CADENCE_FACT_CHECK_MODEL` and
-  `CADENCE_SWEEP_MODEL` are set only where a session's tool needs another reader than the settings name (§4.9c *The reader a
+  `CADENCE_SWEEP_MODEL` are set where a session's tool needs another model than the settings name, and the first two also where
+  the reader is, or may be, on the session's own model (§4.9c *The reader a
   session starts itself runs on a model its own tool has*; *designed, not built*, TD-4454). The one call to `ao` in the pinned agent-cadence is
   `agent_sessions.person_session_refusal()`, which reads the caller's record in `ao status --json` only when
   `SHIFTLEAD_SESSION` is set, so a person's own terminal with no shiftlead never reaches it, and refuses when `ao`
