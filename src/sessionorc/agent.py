@@ -58,6 +58,7 @@ from sessionorc import (
     ownscope,
     paths,
     prefs_groom,
+    queuereader,
     readcount,
     reports,
     roomwait,
@@ -1303,6 +1304,15 @@ class HostAgent(
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None
+        # the derivation runs in a process of its own (§4.4 *The pass runs in a process of its own*, TD-4314):
+        # the reader, the pass last made, the one not yet begun, what the pass under way was sent, and whether the
+        # reading held is a held-back one
+        self._queue_reader = queuereader.READER(self.build)
+        self._queue_task: asyncio.Task[Exception | None] | None = None
+        self._queue_next: asyncio.Task[Exception | None] | None = None
+        self._queue_tasks: set[asyncio.Task[Exception | None]] = set()  # each pass not yet ended, for the stop
+        self._queue_sent: dict[str, Any] | None = None
+        self._queue_held = False
         # moved at each pass whose reading differs from the last, its `at` aside (§4.4 *An event the kept rows already
         # hold asks for no build*, TD-3580): said with the counts by the RPC and the event, never in a press's answer
         self._queue_q = time.time_ns() // 1_000_000
@@ -1535,6 +1545,7 @@ class HostAgent(
                         w.close()
         finally:
             ticker.cancel()
+            await self._queue_stop()
             if self._ended_marked:  # `ended.json` on the agent's stop (§4.6, TD-2680)
                 try:
                     endedbook.write(self._ended)
@@ -1771,7 +1782,8 @@ class HostAgent(
     async def rpc_queue(self, omit: list[str] | None = None) -> dict[str, Any]:
         """The Queue's reading (design §4.4 *The Queue: cards, and the rank that orders them*, TD-769):
         the cards in rank order, In progress first, the completed cards and the other work, as
-        `sessionorc.queue.reading` derives them, with the moves not yet landed applied (`_queue_ranked`);
+        `sessionorc.queue.reading` derives them in the Queue's reader, a process of its own, the last pass's reading
+        (§4.4 *The pass runs in a process of its own*), with the moves not yet landed applied (`_queue_ranked`);
         `omit` as the `repos` RPC takes it. The home's: a
         node, or a home before its first tick, serves an empty reading."""
         got = self._queue or {"cards": [], "completed": [], "other_work": [], "at": None}

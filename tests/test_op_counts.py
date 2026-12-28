@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from conftest import park_ticks
 from test_board import _orphan, _registered, _registry, repo  # noqa: F401 — `repo` is the fixture
 from test_press_ops import Gate, _decide_item, _gated, _ops_heard, _press
 from test_press_ops_named import _ended
@@ -134,6 +135,7 @@ async def test_a_new_mapping_of_readings_carries_the_counts_on(agent):
 async def test_a_press_mark_cleared_moves_the_repos_count(agent, monkeypatch):
     """The mark is laid over the repo's view, so clearing it moves the repo's count, and the `repos` push carries the
     moved one (TD-3217, TD-3355)."""
+    await park_ticks(agent)  # the pass the clear runs yields, and a tick would drop a repo no registry names
     told: list[dict[str, Any]] = []
 
     async def broadcast(ev: dict[str, Any]) -> None:

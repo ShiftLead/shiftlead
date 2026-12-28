@@ -4122,6 +4122,11 @@ teams:
   field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,
   above. Window overrides with an expiry, calendar-shaped windows and one-off runs were dropped on the
   person's scope answer of 2026-09-25: none is designed or to be built.
+  **There is no preset for a known window of extra usage** (TD-3537): no named set of numbers that is applied together
+  and put back at an end time. The usage gate's reserve, a team's sessions at once, *suites at once* and the sessions'
+  unit's memory each stay a setting of their own that the person sets and puts back. The steps, in order, and why a
+  preset is not worth its upkeep are the checklist in
+  [ADR 2026-12-26](../decisions/2026-12-26-extra-usage-window.md) (*Next time*).
 - **Team stop time** (§5 `teams.<team>.until`; the Settings page and `ao team until`, §4.7): the
   team-wide form of a session's `run_until`. On every tick, each live session carrying the team's
   badge — members and seats — whose `run_until` is unset or later than the team's takes the team's

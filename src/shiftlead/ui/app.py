@@ -1743,6 +1743,21 @@ def _press_args(body: Mapping[str, Any]) -> dict[str, Any]:
     return {"op": oid[:64], "wait": wait, "was": str(body.get("was") or "")[:64]}
 
 
+def _log_sends(body: Mapping[str, Any]) -> None:
+    """design §4.5 *After an answer*: a held answer's request says what sent it and every earlier send of it, each
+    with how long ago it began (`sends`, `[[by, ms], …]`), so the log tells a send that arrived late from one that
+    never did (TD-4405)."""
+    sends = body.get("sends")
+    if not isinstance(sends, list) or not sends:
+        return
+    said = [
+        f"{str(s[0])[:8]} {s[1] / 1000:.1f} s ago"
+        for s in sends[-8:]
+        if isinstance(s, list) and len(s) == 2 and isinstance(s[1], (int, float))
+    ]
+    log.info("answer %s arrived; sent by %s", str(body.get("op") or "")[:64], ", ".join(said))
+
+
 def _row_line(body: Mapping[str, Any]) -> int | None:
     """A board press's `line`, where the row still sends one (a v2 board's), else None: a v3 item has no line, and
     its `key` names it (ledgerboard v3.0, TD-1881)."""
@@ -7355,6 +7370,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
         if not isinstance(body, dict) or not body.get("part") or not body.get("act"):
             raise HTTPException(400, "send {part, act}")
+        _log_sends(body)
         keys = ("part", "act", "choice", "pick", "words", "place", "owner", "priority")
         got = await call("intake_act", **{k: body[k] for k in keys if k in body}, **_press_args(body))
         return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
@@ -9215,6 +9231,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if action not in PERSON_ACTIONS:  # each action named, so every press is in `HOLDS`, `NO_WAIT` or `WAITS`
             raise HTTPException(404, f"no action {action}")
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        _log_sends(body)
         if action in PERSON_ACTS or action == "snooze":
             ref = str(body.get("msg") or "").strip()
             if not ref:
