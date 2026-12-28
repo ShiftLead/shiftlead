@@ -70,6 +70,9 @@ class Facts:
             files=("docs/x.md", "docs/ledger/archive/TD-8.md"),
         )
 
+    def text_at(self, _path, _ref):
+        return None
+
     def post_review(self, _number, _body):
         pass
 

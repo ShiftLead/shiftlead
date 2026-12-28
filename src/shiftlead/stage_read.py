@@ -54,6 +54,7 @@ from sessionorc.instants import instant
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
 from sessionorc.models import Session, is_ended, winding
+from shiftlead import findings
 from shiftlead.flow3 import key_of, sets_aside, way_in
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
@@ -533,6 +534,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
     common = {
         "design": f.ledger.design,
         "live_check": f.ledger.live_check,
+        "group": findings.group_kind(f.text),
         "open_parts": f.ledger.open_parts,
         "had_parts": f.ledger.had_parts,
         "archive_open": forge.archive_open,
