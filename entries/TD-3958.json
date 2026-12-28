@@ -2,17 +2,17 @@
  "id": "TD-3958",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3958",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3958",
  "pr": 7218,
- "entered_at": "2026-12-28T06:19:18Z",
+ "entered_at": "2026-12-28T06:27:47Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "8070e9c34ac7395d7d42a9749be714224c9dc94e",
+   "head": "cfa33f0dfb40f6d8c3afb61fb270f0996ecb2a9c",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T06:19:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at cfa33f0df. The nine findings of the last read are fixed, precheck is green, the 272 tests I ran in the changed areas pass, and both screenshots match their lines. Four findings, three blocking. 1. build-changing: the branch deletes merged design text of another entry. The merge ff868929b resolved docs/design/4.5a-controls.md to the branch's side in three rows, so what TD-4163's design (#7193) put there is lost. \"With several people on the repo\" stands 5 times on origin/main and 3 times here. Gone are: the sentence on the red PR row (drawn on the homes of its author's account alone, TD-4412); the one on the another login's PR row (a listed account's pull request has no row here, TD-4412); and the route map row's clause that an audit with `each_home: true` reads *on each machine* (TD-4413). `git diff origin/main...cfa33f0df -- docs/design/4.5a-controls.md` shows them as removed lines, so the squash would take them off main. Put the three back and keep only this entry's mark changes. 2. build-changing: 4.5a's **Not clear** row now says, with its *designed, not built* mark off, that on a question of a stage whose record another home's team holds it is drawn disabled and refused, *press it on <name>*. Nothing builds that. `press_on` is read only by the notices (`agent_stage._notice_press`, `ui/inbox.notice_rows`, `inbox_row.html`), and `not_clear_on` and the page's `not_clear` branch to `ledger_decide` know no home. The entry's Fix names Not clear beside Offer it again and Dismiss. Build it with a test, or put the mark back and leave it on an open entry (TD-3414 builds the press that writes the record), saying so in 4.4c too. 3. build-changing: a due sweeper, or a due hand of untagged entries, holds up the host agent's whole tick while origin is slow. `_fill` awaits `_does_shared_work` inline, and it is reached from the tick by `_keep_running` and `_seat_pass`. The ask is a `git ls-remote` with a 60 s limit, taken after waiting for the repo's homes lock, which a homes step may hold over its own git calls. A failed ask is None, which is not kept, so the next tick asks and waits again: I ran `_fill` three times with an ask that fails after 1 s, and each waited 1 s and asked again. With origin unreachable every tick can stop for up to a minute for as long as the seat is due, and session states, stop times and the usage gate stop with it. A home alone has this too, and did not before. Ask in a task of its own, as the other network reads the tick starts, or read an answer already asked; and give a failed ask a pause as well. 4. minor: the pull request says the Team page's *run by <name>* and *waits for <team>'s run* are \"held by tests\". No test calls `audit_rounds` with `homes_read`; the one *waits for other's run* test is the older `list:` one on a single home. I ran both cases by hand and the words come out right, so only the tests are missing. The Done when asks for both, and also for a job offered from an older tip being refused by its lease, which has none either.",
+   "by": "ao-shiftlead-review-td-3958",
+   "to": "build",
+   "head": "cfa33f0dfb40f6d8c3afb61fb270f0996ecb2a9c",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3958",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T06:21:30Z",
+    "ended": "2026-12-28T06:27:47Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 709897,
+      "cache_write": 186978,
+      "input": 14,
+      "output": 11276,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8634
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 16713,
+      "cache_read": 1447250,
+      "cache_write": 199831,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2224
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T06:27:47Z"
   }
  ],
  "intent": null,
