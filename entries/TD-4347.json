@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4347",
+ "holder": null,
  "branch": "design-td-4347",
  "pr": 7222,
  "entered_at": "2026-12-28T15:24:07Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T15:24:07Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 646f3c5: ready. Code claims checked hold (flow models and audits, adapter families, sorter's no-tools need, seat_model, the named functions and files, every audit told to post a fact-check). Both earlier minors still stand. 1. minor: docs/flows.md's list of readers still Claude's and the synopsis leave out a session the person starts by hand, which section 4.9d lists, while the entry's Log and the PR body say all three name it. 2. minor: docs/flows.md line 48 says design-wise and hands-on need a login offering Fable, which a stand-in makes false; neither TD-4451 nor TD-4452's Fix rewords it.",
+   "by": "ao-shiftlead-fact-check-td-4347",
+   "to": "merge",
+   "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4347",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T15:24:35Z",
+    "ended": "2026-12-28T15:27:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 653922,
+      "cache_write": 122852,
+      "input": 16,
+      "output": 4389,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6007
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T15:27:38Z"
   }
  ],
  "intent": null,
@@ -496,5 +542,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
