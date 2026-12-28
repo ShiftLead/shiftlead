@@ -2,17 +2,18 @@
  "id": "TD-4438",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4438",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4438",
  "pr": 7220,
- "entered_at": "2026-12-28T16:07:15Z",
+ "entered_at": "2026-12-28T16:13:14Z",
  "counts": {
   "design:work-pushed": 5,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "e0d89199fb090aa693e8d7665b1be6245f71a73f",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e0d89199fb090aa693e8d7665b1be6245f71a73f",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -524,6 +530,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T16:07:15Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e0d89199f. Every figure and code claim in \u00a74.6 checked out (REPORT_WRITE 5 s and its link close, LINK_SILENCE 45 s, the 16 KiB / 22 KB / 180 KB / 160 KB/s sums, container_nodes(), a sandbox entry's container: key, HostStore.load, the five attach lines in cli.py, ptyprocess in the ui extra, 4404 the one final close). Worth keeping has its three answers; terminal_days repeats nothing stored (a record's seen_at is a turn stamp, not days). No work is given to a model. Four findings, all minor. 1. minor: after TD-4448 takes the old refusal out, the design gives no words for term_open refused at a node (a person on host1 typing ao focus for a session of the home or of another node); \u00a74.6 says only that a node neither serves nor forwards it, and TD-4447's Done when asks for 'the design's words' for the call on a node's own socket and the call forwarded from one. Give the line the person reads. 2. minor: the terminal's new message seen shares its name and most of its rule with the seen call the page already makes for a visible Focus (ui/app.py's session/seen action, agent.py rpc_seen, which keeps seen_at and serves another host's session too). \u00a74.6 should say they are two things and why the day is not counted off the first (it needs the terminal drawn, and ao focus), or give the message another name, so a builder does not join them. 3. minor: TD-4446 moves the pty bridge into sessionorc and does not name AGENTS.md:77 and README.md:50, which both say the web pages' pty bridge is shiftlead's; add them to its Fix. 4. minor: the synopsis's What it assumes leaves out that left, dead and lost are read from tmux's exit codes as tried on the home's tmux 3.5a; a node with another tmux whose detach exits otherwise would end as dead, and TD-4446's tests run on the home's tmux alone. Name it, or have TD-4449 read host1's tmux version.",
+   "by": "ao-shiftlead-second-read-td-4438",
+   "to": "fact-check",
+   "head": "e0d89199fb090aa693e8d7665b1be6245f71a73f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4438",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T16:07:39Z",
+    "ended": "2026-12-28T16:13:14Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1349177,
+      "cache_write": 119410,
+      "input": 28,
+      "output": 14190,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7482
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T16:13:14Z"
   }
  ],
  "intent": null,
