@@ -10,7 +10,7 @@ from __future__ import annotations
 import html
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from markupsafe import Markup
@@ -437,13 +437,70 @@ def _sentence(label: str, attrs: Mapping[str, str]) -> str:
     return BUTTON_SENTENCES.get(label, "")
 
 
-def item(markup: str, want: str = "decide", href: str = "", page: bool = False) -> dict[str, Any]:
+# ---- what the Queue's page leaves out (§4.5 *Page loads*: *A ticket sends what it shows*; TD-4342) ----
+
+_TAG = re.compile(r"<(/?)([a-zA-Z][\w-]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>")
+_VOID = frozenset({"br", "hr", "img", "input", "link", "meta", "source", "wbr"})
+_Drop = Callable[[str, list[str], Mapping[str, str], list[str]], bool]
+
+
+def _cut(markup: str, drop: _Drop) -> str:
+    """`markup` without each element `drop(name, classes, attributes, parent's classes)` names, with all it holds.
+    Every `<` of a session's words is escaped, so each tag read here is the renderer's own."""
+    out: list[str] = []
+    stack: list[tuple[str, list[str]]] = []
+    at, skip = 0, None  # `skip` the depth of the element being left out
+    for m in _TAG.finditer(markup):
+        closing, name, raw = m.group(1), m.group(2).lower(), m.group(3)
+        if closing:
+            for i in range(len(stack) - 1, -1, -1):
+                if stack[i][0] == name:
+                    del stack[i:]
+                    if skip is not None and i <= skip:
+                        at, skip = m.end(), None
+                    break
+            continue
+        attrs = _attrs(raw)
+        cls = attrs.get("class", "").split()
+        void = name in _VOID or raw.rstrip().endswith("/")
+        if skip is None and drop(name, cls, attrs, stack[-1][1] if stack else []):
+            out.append(markup[at : m.start()])
+            if void:
+                at = m.end()
+            else:
+                skip = len(stack)
+        if not void:
+            stack.append((name, cls))
+    if skip is None:
+        out.append(markup[at:])
+    return "".join(out)
+
+
+def _not_on_ticket(name: str, cls: list[str], attrs: Mapping[str, str], parent: list[str]) -> bool:
+    """What a ticket's row does not show: its kind line, every fold, its foot, the rule before **Start session** and
+    the consequence beside an answer."""
+    return any(c in cls for c in ("mhead", "mfoot", "qrule", "alead")) or (name == "details" and "fold" in cls)
+
+
+def _not_on_line(name: str, cls: list[str], attrs: Mapping[str, str], parent: list[str]) -> bool:
+    """What a grouped step's line does not show: the ticket's, its *leads* and every control of its item but **Done**
+    (and a moved repo's **Not yet** pair)."""
+    if _not_on_ticket(name, cls, attrs, parent) or "leads" in cls:
+        return True
+    if "qabar" in parent:
+        return "qanswers" not in cls
+    done = attrs.get("data-board-act") == "done" or attrs.get("data-words") == "done"
+    return "qanswers" in parent and not (done or "notyetpair" in cls)
+
+
+def item(markup: str, want: str = "decide", href: str = "", page: bool = False, line: bool = False) -> dict[str, Any]:
     """One drawn item (`inbox_row.html` in card mode) as the ticket card draws it: `html` with its bar in the
     design's order — the item's answers, **Something else…**, **Start session**, **Details** — and every other
-    control hidden in place (it keeps its row, its data and its road), and `more`, `{n, msg, label, title}` for each,
-    which the card's or the item's ⋯ draws as a proxy. A question is an item with an answer row; any other keeps its
-    buttons as they are. At most one is filled: the recommended answer, or **Start session** on a Do item. The quiet
-    line of what an answer leads to is drawn above the bar."""
+    control hidden in place (it keeps its row, its data and its road), and `more`, `{label}` for each, the names the
+    ⋯'s mark reads (the browser builds its items from the row's controls, `AO.qTktNames`). A question is an item with
+    an answer row; any other keeps its buttons as they are. At most one is filled: the recommended answer, or **Start
+    session** on a Do item. The quiet line of what an answer leads to is drawn above the bar. Off the card's page
+    (`page`) the row is sent without what the sheet would hide; `line` is a grouped step's, which keeps less."""
     markup = str(markup)  # a Markup would escape every plain string joined to it
     msg = m.group(1) if (m := _MSG.search(markup)) else ""
     context = full = paths = sentence = ""
@@ -455,6 +512,7 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
         markup, context, full = _take_context(markup)
     span = _bar_span(markup)
     more: list[dict[str, str]] = []
+    drop = None if page else _not_on_line if line else _not_on_ticket
     out = {
         "more": more,
         "msg": msg,
@@ -464,7 +522,7 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
         "sentence": sentence,
     }
     if span is None:
-        return {"html": Markup(markup), **out}
+        return {"html": Markup(_cut(markup, drop) if drop else markup), **out}
     a, b = span
     bar = markup[a:b]
     question = 'class="row gap wrap sugg qanswers"' in bar
@@ -484,7 +542,7 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
         if label == "Answer…":
             label = "Answer in your own words…"
         n = str(len(more))
-        more.append({"n": n, "msg": msg, "label": label, "title": html.unescape(attrs.get("title", ""))})
+        more.append({"label": label})
         return f'<{tag} data-px="{n}" data-pxl="{html.escape(label)}">{body}</{tag.split()[0]}>'
 
     def control(mm: re.Match[str]) -> str:
@@ -514,7 +572,7 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
                 raw = raw.replace(" rec", "")
             return f"<{tag}{raw}>{body}</{tag}>"
         if label == "Answer…" and else_form:
-            return f"<{tag}{_add_class(raw, 'qhid')}>{body}</{tag}>"
+            return ""  # no name and no key reaches it
         return proxy(f"{tag}{_add_class(raw, 'qhid')}", attrs, body)
 
     def said(mm: re.Match[str]) -> str:
@@ -541,9 +599,10 @@ def item(markup: str, want: str = "decide", href: str = "", page: bool = False) 
     lines = "".join(
         f'<p class="qlead">{html.escape(label.strip(chr(8220) + chr(8221)))}: {html.escape(c.rstrip("."))}.</p>'
         for label, c in leads
-        if c and not page  # the page says each consequence beside its button
+        if c and not page and not line  # the page says each consequence beside its button
     )
-    return {"html": Markup(markup[:a] + lines + new + markup[b:]), **out}
+    row = markup[:a] + lines + new + markup[b:]
+    return {"html": Markup(_cut(row, drop) if drop else row), **out}
 
 
 def step_of(c: Mapping[str, Any]) -> Mapping[str, Any] | None:

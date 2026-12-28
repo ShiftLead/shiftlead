@@ -191,16 +191,26 @@ def own_lease(s: Session, ref: str, now: datetime | None = None) -> bool:
     return False
 
 
+# Each module found and loaded, by name, for the process's life (§4.4 *A home call's module is found once*): a search
+# reads the entry points of every installed package. Read from worker threads too; two at once load the same module.
+_found: dict[str, Any] = {}
+
+
 def home_call(name: str) -> Any:
-    """The module the group names `name`, or a refusal naming the install that lacks it."""
+    """The module the group names `name`, or a refusal naming the install that lacks it. Kept once found, so only a
+    name not found, or a module that would not load, is searched for again."""
+    if name in _found:
+        return _found[name]
     for ep in entry_points(group=GROUP):
         if ep.name != name:
             continue
         try:
-            return ep.load()
+            module = ep.load()
         except Exception as e:  # noqa: BLE001 — a broken module refuses this call and never takes the agent down
             log.exception("the %s entry point %s failed to load", GROUP, name)
             raise RpcError(f"the {name} code could not be loaded ({type(e).__name__}): reinstall shiftlead") from None
+        _found[name] = module
+        return module
     raise RpcError(f"this install has no {GROUP} entry point {name}: reinstall shiftlead, then try again")
 
 

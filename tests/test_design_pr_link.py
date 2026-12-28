@@ -213,8 +213,11 @@ def test_the_card_and_the_inbox_row_draw_it(tmp_path, monkeypatch):
     c = client(monkeypatch, tmp_path, fake(q, entries))
     html = c.get("/queue").text
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
-    assert 'class="st designpr"' in card20 and "· design #12</span>" in card20
-    assert html.count('class="st designpr"') == 1  # the item about other#TD-9 links nothing
+    # the link is on the item's kind line, which the card's page is sent and the Queue is not (TD-4342)
+    assert 'class="st designpr"' not in card20
+    page = c.get("/card/s%23TD-20").text
+    assert 'class="st designpr"' in page and "· design #12</span>" in page
+    assert page.count('class="st designpr"') == 1  # the item about other#TD-9 links nothing
     # with no origin the number is bare; an Inbox row draws the same words
     inbox = c.get("/inbox").text
     fyi = inbox[inbox.index('id="sec-fyi"') :]
