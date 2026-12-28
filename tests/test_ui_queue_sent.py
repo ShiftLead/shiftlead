@@ -60,9 +60,6 @@ ENTRIES = [entry(), entry(s="TD-1"), entry(s=""), entry(q="s#TD-2", s="s#TD-2", 
 
 READ = r"""
 const t = JSON.parse(require("fs").readFileSync(process.argv[3], "utf8"));
-const at = (data) => h("div", "", {}, [h("section", "", { id: "qcompleted" }, [h("div", "qdone", data.dpast, [])]),
-  h("div", "qcards", data.past, [])]);
-const root = h("div", "", {}, []);
 const past = h("div", "qcards", { id: "qcards", "data-past": t.stubs }, []);
 const lines = h("section", "", { id: "qcompleted" }, [h("div", "qdone", { "data-dpast": t.lines }, [])]);
 const all = h("div", "", {}, [lines, past]);
