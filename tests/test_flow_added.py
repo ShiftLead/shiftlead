@@ -85,7 +85,7 @@ def test_the_check_passes_a_repo_that_adds_an_audit(repo: Path) -> None:
         ("friction-audit", {"brief": "../x.md"}, "`brief: ../x.md` is absolute or leaves the repo"),
         ("friction-audit", {"brief": "docs/none.md"}, "`brief: docs/none.md` is not a file of the repo"),
         ("friction-audit", {"brief": "friction"}, "`brief: friction` is no standard brief and no path"),
-        ("friction-audit", {"brief": "design"}, "`brief: design` is the standard design brief, not a audit one"),
+        ("friction-audit", {"brief": "design"}, "`brief: design` is the standard design brief, not an audit one"),
         ("friction-audit", {"model": "gpt"}, "Friction audit: model must be one of"),
     ],
 )

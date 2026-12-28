@@ -145,11 +145,12 @@ def _brief_problem(name: Any, kind: str, place: str, flow_dir: Path | None, read
     """Why `brief: name` cannot serve a stage or audit of `kind` from a flow in `place` (rule 10), or None."""
     if not isinstance(name, str) or not BRIEF_NAME.fullmatch(name):
         return f"`brief: {name}` is not a brief's name"
+    a_kind = f"an {kind}" if kind == "audit" else f"a {kind}"
     if name in STANDARD:
         return (
             None
             if STANDARD[name] == kind
-            else f"`brief: {name}` is the standard {STANDARD[name]} brief, not a {kind} one"
+            else f"`brief: {name}` is the standard {STANDARD[name]} brief, not {a_kind} one"
         )
     text = read(flow_dir / "briefs" / f"{name}.md") if flow_dir is not None and place != "package" else None
     if text is None and place == "repo":
@@ -163,7 +164,7 @@ def _brief_problem(name: Any, kind: str, place: str, flow_dir: Path | None, read
     got = brief_kind(text)
     if got is None:
         return f"`brief: {name}` writes no `kind:` in its front matter"
-    return None if got == kind else f"`brief: {name}` is a {got} brief, not a {kind} one"
+    return None if got == kind else f"`brief: {name}` is a {got} brief, not {a_kind} one"
 
 
 def check(
