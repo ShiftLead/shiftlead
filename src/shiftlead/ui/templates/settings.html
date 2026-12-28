@@ -218,6 +218,7 @@
         <div class="setcell" role="cell"><span class="setcol">Promote auto</span>
           {%- if r.promote %}<input type="checkbox" class="setauto"{% if r.auto %} checked{% endif %} aria-label="promote {{ r.name }} auto">
           <span class="note setword">{{ "on" if r.auto else "off: by hand" }}</span>
+          {%- if r.promoter %}<span class="note setword">{{ r.promoter }} promotes this repo</span>{% endif %}
           {%- else %}<span class="note setword">by hand — {{ "main's head's promote: block cannot be used — " ~ r.promote_error if r.promote_error else ".shiftlead.yml at main's head carries no promote: block" }}</span>{% endif %}</div>
         {%- if r.error %}
         <div class="setcell setrepoerr" role="cell"><span class="note warn">{{ r.error }}</span></div>
