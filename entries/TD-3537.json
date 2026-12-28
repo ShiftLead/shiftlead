@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-3537",
+ "holder": null,
  "branch": "design-td-3537",
  "pr": 7125,
  "entered_at": "2026-12-28T00:19:03Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T00:19:03Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #7125 at 5b79f34af. Re-checked against the home: the settings table matches settings history (21 reserve changes), the test-queue figures recompute from the suite log (1,085 runs; 352 of documents alone at 14% of run time; full suites 69%; wait 3.6 median and over 15 for one in ten, then 4.5), and the memory limit reads 28 GB. No behaviour changes; merges with main cleanly. Six minor findings, none blocking. The earlier reads' three still stand: (1) the synopsis says the usage reserve was put back, but it went from 10 to 5, only in part; (2) step 7 of Next time sets design and the reads to 2, which lowers a team already higher (gd-grind design is at 5 now); say raise to 2 where lower; (3) the Done when asks that Paul has read it and nothing shows that, as the archive line says. Three new: (4) the record says the two resets of 2026-11-11 were pressed at a time of Paul's choosing, but that file is a plan and nothing found records a press; (5) the synopsis says three builds at once was right, but the record shows only that builds stayed at 3; (6) the synopsis says sessions are pointed to the checklist when a window comes up, but the MEMORY.md line they load still says only never defer to save it, so add the checklist to that line.",
+   "by": "ao-shiftlead-fact-check-td-3537",
+   "to": "merge",
+   "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-3537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:20:49Z",
+    "ended": "2026-12-28T00:23:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 631390,
+      "cache_write": 74951,
+      "input": 18,
+      "output": 4754,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4105
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:23:38Z"
   }
  ],
  "intent": null,
@@ -289,5 +335,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
