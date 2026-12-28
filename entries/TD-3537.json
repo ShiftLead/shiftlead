@@ -2,18 +2,19 @@
  "id": "TD-3537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3537",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3537",
  "pr": 7125,
- "entered_at": "2026-12-28T00:12:53Z",
+ "entered_at": "2026-12-28T00:19:03Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T00:12:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7125 at 5b79f34af. Checked against the home and the repo: every row of the settings table matches settings history (the reserve's 21 changes too); the test-queue figures recompute from the suite log (1,085 runs, 352 of documents alone at 14% of run time, full suites 69%, median wait 3.6 minutes and one in ten over 15, then about 4.5 after); each command in the checklist exists and prints what the step says; the memory limit reads 28 GB; the entries and records it cites say what it says of them; the three Worth keeping answers are there and can be looked up. No work is given to a model and no behaviour changes. Three minor findings, the first read's, still standing at this head. (1) The synopsis says the usage reserve was put back: it went from 10 to 5, so only in part, as the record's own table says. (2) Step 7 of Next time sets design and the read stages to 2 whatever they stand at, which would lower a team already higher; say raise to 2 where lower. (3) The Done when asks that Paul has read the recommendation and nothing shows it; it is archived Resolved on a lapsed steer, and the archive line and the record's Status say so plainly.",
+   "by": "ao-shiftlead-second-read-td-3537",
+   "to": "fact-check",
+   "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:14:06Z",
+    "ended": "2026-12-28T00:19:03Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 922197,
+      "cache_write": 64330,
+      "input": 26,
+      "output": 4326,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.387
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:19:03Z"
   }
  ],
  "intent": null,
