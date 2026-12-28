@@ -2,20 +2,20 @@
  "id": "TD-4482",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4482",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4482",
  "pr": 7271,
- "entered_at": "2026-12-28T20:13:30Z",
+ "entered_at": "2026-12-28T20:17:10Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 1,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "4187330ea216f9f0803b404b03e25524261497f4",
+   "head": "eddc99f8570b3043009ce492ee3b26a35261f961",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -402,6 +402,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T20:13:30Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at eddc99f85. The design's claims hold against the code: card_index reads exactly the six parts named and no prefix; the Queue's reader keeps unmoved parts by identity; pr_entries and with_the_person read only prs, ledger, boards and the repo's name, prefixes and held ids; one_run, UNNUMBERED_NOTE, spelled, the deepcopy in stagerecord and the rglob in the adapter's spend are as said; the five thread sites and keptwork.save's pool exist; the figures add up; the synopsis keeps its shape and says nothing the design does not; Worth keeping has three answers a reader can look up. One finding, minor: TD-4487 asks for an index of held ids by number with entryid.spelled's answer (the first held spelling) and does not name entryid._by_number, which is already such an index but keeps the last spelling; the build should reuse or replace it, not write a second with another tie rule.",
+   "by": "ao-shiftlead-second-read-td-4482",
+   "to": "fact-check",
+   "head": "eddc99f8570b3043009ce492ee3b26a35261f961",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4482",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T20:14:05Z",
+    "ended": "2026-12-28T20:17:10Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1415837,
+      "cache_write": 99558,
+      "input": 32,
+      "output": 7586,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.1798
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 40,
+      "output": 11111,
+      "cache_read": 1970089,
+      "cache_write": 115072,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6799
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T20:17:10Z"
   }
  ],
  "intent": null,
