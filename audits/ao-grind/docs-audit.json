@@ -7,10 +7,12 @@
   "reason": "TD-4459"
  },
  "filing": 7236,
- "filing_head": "ca587c1979ba5271256f39321587561538449d08",
- "filing_merge": {
-  "since": "2026-12-28T10:07:47Z"
+ "filing_gate": {
+  "at": "2026-12-28T10:07:09Z",
+  "outcome": "merged",
+  "reason": "merged at ca587c1979ba"
  },
+ "filing_head": "ca587c1979ba5271256f39321587561538449d08",
  "fix_pr": 7235,
  "handed": [
   {
