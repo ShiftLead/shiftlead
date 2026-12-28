@@ -68,6 +68,7 @@ REASONS = {
     ("builtins.html", "{{ b.delete_why }}"): "the note beside it",
     ("card.html", "not ready to close"): WORDS,
     ("inbox_row.html", "a promote is in flight"): WORDS,
+    ("inbox_row.html", "press it on {{ e.press_on }}"): "the note beside it",
     ("new.html", "{{ o.why }}"): "the option's own words",
     ("repo_facet.html", "the ledger's history could not be read"): WORDS,
     ("settings.html", "{{ p.cannot }}"): WORDS,

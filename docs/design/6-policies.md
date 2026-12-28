@@ -2060,8 +2060,7 @@ is agent code and needs no grant; a session doing the same work does.
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
      - **With several homes on one repo** (§4.4c *Stuck work another home has*; the record of a team another home lists is
-       built, TD-3956, and a claim or a branch of another home, TD-3959, the rest of this paragraph *designed, not built*,
-       TD-2033) a
+       built, TD-3956, what no record carries TD-3958, and a claim's and a branch's TD-3959) a
        decided line or a pull request that another home has is not read here: one carried by a record of a team
        another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
        another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
@@ -2822,8 +2821,8 @@ is agent code and needs no grant; a session doing the same work does.
   in no branch list or PR base picker, and a branch protection rule never refuses it; it must not be
   matched by a tag protection rule. It says which commit is live, so on a public repo that is public
   too. It assumes one home per origin: a second home that promotes the same repo reads the first's tag
-  as someone else's, below. (*Designed, not built*, TD-3958: with several homes on one repo, only the one that does its
-  shared work pushes the tag, §4.4c *Work that belongs to no team*; and it alone promotes a repo whose live copy is one for
+  as someone else's, below. (TD-3958: with several homes on one repo, only the one that does its
+  shared work pushes the tag, §4.4c *Work that belongs to no team*; and, *designed, not built*, it alone promotes a repo whose live copy is one for
   all homes, TD-3971.)
   **The home tags only a commit a run finished at** (TD-1554; Fable's F132 form, Paul's Hold on TD-1437). A
   run **finishes** when it concludes — `check` reads its commit, the run has ended, and its smoke, where the

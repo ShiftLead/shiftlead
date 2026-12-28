@@ -187,6 +187,14 @@ def test_one_claim_on_each_home_is_ended_on_the_second_to_write_and_stops_no_tea
     assert b.start("bo") is None
 
 
+def test_a_start_keeps_the_claims_and_branches_its_home_lists(two):  # noqa: F811
+    a, _b = two
+    pushed(a, "work")
+    step(a, [live("s", "work", "TD-190")])
+    a.start("ao")
+    assert set(a.file()["claims"]) == {"TD-190"} and set(a.file()["branches"]) == {"work"}
+
+
 def test_a_forced_claim_is_not_ended_by_the_step(two):  # noqa: F811
     a, b = two
     step(a, [live("s", "main", "TD-190")])
@@ -364,10 +372,19 @@ def test_rule_13_reads_a_line_claimed_elsewhere_as_elsewhere():
     f = SimpleNamespace(started=(), docs={})
     held = Elsewhere((Claim(f"board:{LINE}", "alpha", z(NOW)),))
     got = stage_job_tick.board_waits({}, orders, f, local="here", cannot=lambda: None, there=held, repo="repo")
-    assert got == {LINE: {"why": "elsewhere", "claim": True}}
+    assert got == {LINE: {"why": "elsewhere", "unheld": True}}
     job = {f"board-{LINE}": {"seat": "board-answers", "team": "t"}}
     theirs = stage_job_tick.board_waits(job, orders, f, local="here", cannot=lambda: None, elsewhere=lambda _t: True)
     assert theirs == {LINE: {"why": "elsewhere"}}, "a job record of another home is read before a holder here"
+    mine = stage_job_tick.board_waits(
+        {}, orders, f, local="here", cannot=lambda: None, there=held, repo="repo", begins=lambda **_kw: True
+    )
+    assert mine == {LINE: {"why": "elsewhere", "unheld": True}}, "a claim comes before the home that would begin it"
+    teamless = {f"board-{LINE}": {"seat": "board-answers"}}
+    got = stage_job_tick.board_waits(teamless, orders, f, local="here", cannot=lambda: None, there=held, repo="repo")
+    assert got == {LINE: {"why": "elsewhere", "unheld": True}}, "a job naming no team leaves the line to the claim"
+    ours = stage_job_tick.board_waits(job, orders, f, local="here", cannot=lambda: None, there=held, repo="repo")
+    assert ours[LINE]["why"] != "elsewhere", "a record of a team this home lists is read before another's claim"
     assert stage_job.order_key(orders[0]) == f"board-{LINE}"
 
 
@@ -378,7 +395,7 @@ def test_a_line_claimed_elsewhere_is_elsewhere_in_a_repo_no_team_names(two):  # 
     got = stage_tick.unteamed_waits(
         b.root, [{"id": f"board:{LINE}"}], local="h", now=NOW, branch_of_homes=homes.read(b.store), home=b.me.id
     )
-    assert got == {LINE: {"why": "elsewhere", "claim": True}}
+    assert got == {LINE: {"why": "elsewhere", "unheld": True}}
 
 
 async def test_a_pull_request_or_its_entry_claimed_elsewhere_has_no_stuck_entry_until_that_lapses(home, monkeypatch):  # noqa: F811
@@ -481,7 +498,7 @@ def test_a_holder_here_is_told_of_a_pull_request_held_elsewhere_too_and_it_is_no
     assert orders == [] and notes == [], "told once, and no order while the other home holds it"
 
 
-@pytest.mark.parametrize("waits", [{"why": "elsewhere", "claim": True}, {"why": "elsewhere"}])
+@pytest.mark.parametrize("waits", [{"why": "elsewhere", "unheld": True}, {"why": "elsewhere"}])
 async def test_a_line_held_here_is_read_here_whatever_another_home_claims(home, monkeypatch, waits):  # noqa: F811
     """A claim of another home comes after a session here that holds the line; its job record comes before."""
     held = Elsewhere((Claim(KEY, "alpha", z(NOW)),))
@@ -491,7 +508,7 @@ async def test_a_line_held_here_is_read_here_whatever_another_home_claims(home, 
     home._board_waits = {"fx": {KEY.removeprefix("board:"): waits}}
     await read(home)
     got = await read(home, STUCK_NOW + OWAIT + timedelta(hours=1))
-    assert (got.get(KEY, {}).get("actor", {}).get("id") == "ao-w") is bool(waits.get("claim"))
+    assert (got.get(KEY, {}).get("actor", {}).get("id") == "ao-w") is bool(waits.get("unheld"))
 
 
 def test_a_session_of_another_repo_adds_its_claim_and_no_branch(agent, tmp_path):

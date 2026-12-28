@@ -3,12 +3,14 @@
 A board's, a ledger's or the rank's write (`board._land`) pushes a branch of the home's own, opens a pull request
 and squash-merges it at once. A home stopped between the push and the merge leaves the branch and the open pull
 request, and nothing else removes them: left open, one could be merged by hand weeks later, landing a write the page
-said to look at again. At its start and each hour, in a task of its own, the home runs `sweep` over its registered
-repos: for each, the open pull requests whose head is a branch a write-back names and whose body is a write-back's,
-older than a write's bound (`board.BOUND`, read off the time in the branch's name), on a tree whose lock is free when
-tried without waiting, are closed with a comment saying why and their branches deleted; such a branch with no open
-pull request is deleted the same way. Each is said in the home's log. A repo whose forge cannot be asked is skipped
-and tried the next hour."""
+said to look at again. At its start and each hour, in a task of its own, the home looks at its registered repos twice,
+`APART` seconds apart by its own monotonic clock (§4.4c *What a cut-short write leaves is swept by every home*): the
+open pull requests whose head is a branch a write-back names and whose body is a write-back's, on a tree whose lock is
+free when tried without waiting, that stood at both looks, are closed with a comment saying why and their branches
+deleted; such a branch with no open pull request is deleted the same way. A write is bounded at 40 seconds, so one that
+stood that long is nobody's, whichever home made it; the time in its branch's name, which that machine's clock gave, is
+matched as part of the name and compared with nothing. One gone or closed by the close is no failure. Each is said in
+the home's log. A repo whose forge cannot be asked is skipped and tried the next hour."""
 
 from __future__ import annotations
 
@@ -17,7 +19,7 @@ import logging
 import re
 import shutil
 import subprocess
-from collections.abc import Iterable
+from collections.abc import Callable, Collection, Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TypeGuard
@@ -30,6 +32,7 @@ log = logging.getLogger(__name__)
 _Ran = subprocess.CompletedProcess[str] | subprocess.TimeoutExpired | OSError  # what `_run` gives back
 
 EVERY = 3600.0  # seconds between the home's passes; the first is at its start
+APART = 120.0  # seconds between a pass's two looks
 TIMEOUT = board_mod.GIT_TIMEOUT
 PREFIXES = ("board", "queue")  # `_land`'s `prefix`: a board's and a ledger's writes, and the rank's flush
 LIST_LIMIT = "1000"
@@ -151,25 +154,36 @@ def _delete(root: Path, branch: str) -> str:
     return "" if gone else _why(cp, "git push --delete")
 
 
-def _repo(root: Path, gh: str, now: datetime, bound: float) -> list[dict[str, Any]]:
+Left = tuple[str, str, "int | None"]  # what one look finds left: the repo, the branch, and its open pull request
+
+
+def _left(root: Path, gh: str) -> list[tuple[str, dict[str, Any] | None]]:
+    """The write-backs' pull requests (with the branch) and branches with none, as this look finds them."""
     repo = root.name
     branches = _branches(root, repo)
     prs = _open_prs(root, gh)
-    done: list[dict[str, Any]] = []
-
-    def old(branch: str) -> bool:
-        at = branch_time(branch, repo)
-        return at is not None and (now - at).total_seconds() > bound
-
     by_head: dict[str, list[dict[str, Any]]] = {}
     for pr in prs:
         by_head.setdefault(str(pr.get("headRefName") or ""), []).append(pr)
     todo: list[tuple[str, dict[str, Any] | None]] = []
     for head, its in by_head.items():
         for pr in its:
-            if branch_time(head, repo) is not None and write_back_body(str(pr.get("body") or "")) and old(head):
+            if branch_time(head, repo) is not None and write_back_body(str(pr.get("body") or "")):
                 todo.append((head, pr))
-    todo += [(b, None) for b in branches if b not in by_head and old(b)]
+    todo += [(b, None) for b in branches if b not in by_head]
+    return todo
+
+
+def _closed_elsewhere(root: Path, gh: str, n: str) -> bool:
+    """Whether pull request `n` is no longer open, as where another home's sweep closed it first."""
+    cp = _run(root, gh, "pr", "view", n, "--json", "state", "-q", ".state")
+    return _ok(cp) and cp.stdout.strip() in ("CLOSED", "MERGED")
+
+
+def _repo(root: Path, gh: str, stood: Collection[Left]) -> list[dict[str, Any]]:
+    repo = root.name
+    done: list[dict[str, Any]] = []
+    todo = [(b, pr) for b, pr in _left(root, gh) if (repo, b, pr and pr["number"]) in stood]
     for branch, pr in todo:
         lock = board_mod.tree_lock(root)
         if not lock.acquire(blocking=False):
@@ -181,7 +195,7 @@ def _repo(root: Path, gh: str, now: datetime, bound: float) -> list[dict[str, An
             if pr is not None:
                 n = str(pr["number"])
                 cp = _run(root, gh, "pr", "close", n, "--comment", COMMENT)
-                if not _ok(cp):
+                if not _ok(cp) and not _closed_elsewhere(root, gh, n):
                     log.warning("cut-short write: pull request #%s of %s not closed (%s)", n, repo, _why(cp, "close"))
                     done.append({"repo": repo, "branch": branch, "pr": pr["number"], "action": "failed"})
                     continue
@@ -210,15 +224,12 @@ def _repo(root: Path, gh: str, now: datetime, bound: float) -> list[dict[str, An
     return done
 
 
-def sweep(roots: Iterable[str | Path], now: datetime | None = None, bound: float = board_mod.BOUND) -> list[dict]:
-    """One pass over the registered checkouts `roots` (design §4.4 *What a cut-short write leaves*): each repo once,
-    by the name its write-backs' branches and tree carry (`tree_dir`'s `<repo>`), the first checkout of that name
-    asked. Returns what it did, one `{repo, branch, pr, action}` a branch it acted on or left alone for its lock,
-    `action` one of `closed`, `deleted`, `busy`, `failed`, and `{repo, action: "skipped", why}` a repo it could not
-    ask. Never raises."""
-    now = now or datetime.now(UTC)
+def _each(roots: Iterable[str | Path], act: Callable[[Path, str], list[Any]]) -> list[Any]:
+    """`act` on each repo once, by the name its write-backs' branches and tree carry (`tree_dir`'s `<repo>`), the first
+    checkout of that name asked: what it gave, in the repos' order, one `{repo, action: "skipped", why}` for a repo not
+    asked."""
     gh = shutil.which("gh")
-    out: list[dict[str, Any]] = []
+    out: list[Any] = []
     seen: set[str] = set()
     for r in roots:
         root = Path(r)
@@ -230,7 +241,7 @@ def sweep(roots: Iterable[str | Path], now: datetime | None = None, bound: float
             out.append({"repo": root.name, "action": "skipped", "why": "gh is not installed"})
             continue
         try:
-            out += _repo(root, gh, now, bound)
+            out += act(root, gh)
         except _Unasked as e:
             log.info("cut-short write: %s skipped until the next pass (%s)", root.name, e)
             out.append({"repo": root.name, "action": "skipped", "why": str(e)})
@@ -240,4 +251,19 @@ def sweep(roots: Iterable[str | Path], now: datetime | None = None, bound: float
     return out
 
 
-SWEEP = sweep  # the real function, which the test suite's guard replaces (tests/conftest.py)
+def look(roots: Iterable[str | Path]) -> set[Left]:
+    """The first look of a pass: what is left now in the registered checkouts `roots`. Writes nothing; never raises."""
+    got = _each(roots, lambda root, gh: [(root.name, b, pr and pr["number"]) for b, pr in _left(root, gh)])
+    return {row for row in got if isinstance(row, tuple)}
+
+
+def sweep(roots: Iterable[str | Path], stood: Collection[Left]) -> list[dict]:
+    """The second look (design §4.4 *What a cut-short write leaves*): act on what `stood` since the first (`look`).
+    Returns what it did, one `{repo, branch, pr, action}` a branch it acted on or left alone for its lock, `action`
+    one of `closed`, `deleted`, `busy`, `failed`, and one `skipped` a repo it could not ask. Never raises."""
+    return _each(roots, lambda root, gh: _repo(root, gh, stood))
+
+
+# the real functions, which the test suite's guard replaces (tests/conftest.py)
+LOOK = look
+SWEEP = sweep

@@ -5,6 +5,7 @@ seats sharing a controller, and closes a seat that has run and sits idle with no
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -498,6 +499,15 @@ def _needs(agent, tmp_path, ids: list[str], declared=("db", "compliance")) -> No
     agent._repos[str(tmp_path)] = {"ledger": {"declared_teams": list(declared), "needs_team": list(ids)}}
 
 
+async def _keep_running_asked(agent, now) -> None:
+    """A pass, and where its fill asked whose the work is (a tag's hand, the sweeper: §4.4c) the one that reads the
+    answer: the tick never waits on origin."""
+    await agent._keep_running(now)
+    if asks := list(agent.__dict__.get("_shared_asks", {}).values()):
+        await asyncio.gather(*asks)
+        await agent._keep_running(now)
+
+
 async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agent, tmp_path):
     await park_ticks(agent)
     now = datetime.now(UTC)
@@ -513,7 +523,7 @@ async def test_the_first_declared_live_teams_seat_is_filled_once_per_id_set(agen
         assert first.seat_due == {"at": first.seat_due["at"], "by": "tag", "ids": ["TD-801", "TD-802"]}
         assert agent.sessions[comp].seat_due is None, "db is declared first: compliance's seat is not the one"
         del agent._profile_gated
-        await agent._keep_running(now)
+        await _keep_running_asked(agent, now)
         new = agent.sessions[db]
         assert new is not first, "filled for the tag"
         assert [{k: v for k, v in e.items() if k != "at"} for e in new.seat_filled] == [
@@ -608,7 +618,7 @@ async def test_an_idle_tagging_seat_with_a_tag_due_is_closed_and_filled_an_asks_
         _needs(agent, tmp_path, ["TD-801"])
         await agent._keep_running(now)
         assert rec.state == "closed" and rec.seat_due["by"] == "tag", "a tag due is the next fill's"
-        await agent._keep_running(now)
+        await _keep_running_asked(agent, now)
         new = agent.sessions[sid]
         assert new is not rec and [e["ids"] for e in new.seat_filled] == [["TD-801"]]
         for s in (sid, crew):
@@ -720,7 +730,7 @@ async def test_a_built_in_seats_fills_are_counted_alone_a_tech_leads_to_25(agent
             {"at": _iso(now - timedelta(minutes=2 * (i + 1))), "why": "fill"} for i in range(fills)
         ]
         rec = agent.sessions[sid]
-        await agent._keep_running(now)
+        await _keep_running_asked(agent, now)
         assert (agent.sessions[sid] is not rec) is filled
         if not filled:
             assert rec.restart_ceiling and rec.restart_ceiling["why"] == "fill"

@@ -110,7 +110,7 @@ def block_at(tree: str | Path) -> dict[str, str] | None:
     return _parse_block(text, str(f))
 
 
-def _parse_block(text: str, where: str) -> dict[str, str] | None:
+def _parse_block(text: str, where: str) -> dict[str, Any] | None:
     try:
         doc = yamltext.load(text)
     except yaml.YAMLError as e:
@@ -120,7 +120,13 @@ def _parse_block(text: str, where: str) -> dict[str, str] | None:
     value = doc["promote"]
     if not isinstance(value, dict):
         raise ValueError(f"{where}: promote must be a mapping (run, check)")
-    out = {k: value.get(k).strip() for k in KEYS + OPTIONAL if isinstance(value.get(k), str) and value.get(k).strip()}
+    out: dict[str, Any] = {
+        k: value.get(k).strip() for k in KEYS + OPTIONAL if isinstance(value.get(k), str) and value.get(k).strip()
+    }
+    if "each_home" in value:  # `true`: each home promotes a copy of its own (§4.4c); acted on from TD-3971
+        if not isinstance(value["each_home"], bool):
+            raise ValueError(f"{where}: promote.each_home must be true or false (design §5)")
+        out["each_home"] = value["each_home"]
     missing = [k for k in KEYS if k not in out]
     if missing:
         raise ValueError(f"{where}: promote needs {' and '.join(missing)} (design §5)")
@@ -1602,16 +1608,33 @@ def read_live_refs(root: str | Path) -> dict[str, str] | None:
     return refs
 
 
-def keep_live_ref(root: str | Path, repo: str, live: str) -> tuple[list[str], bool]:
+def _take_given(repo: str, given: str, tag: str | None) -> None:
+    """The home just given the shared work (`given`, `shared.json`'s `at`) takes the tag where it stands as its lease,
+    once (§4.4c *What is open when the shared work moves*), so no note calls the last home's push someone else's."""
+    mark = repo_dir(repo) / "live_ref_given"
+    try:
+        if mark.read_text(encoding="utf-8").strip() == given:
+            return
+    except OSError:
+        pass
+    _set_live_ref(repo, tag)
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text(given + "\n", encoding="utf-8")
+
+
+def keep_live_ref(root: str | Path, repo: str, live: str, given: str | None = None) -> tuple[list[str], bool]:
     """Keep `promote/live` on `root`'s origin at `live`, a commit a run finished at (§6 *The live ref*):
     read the tag and a branch of its name, then act by what is found — `(notes, moved)`, `notes` the
     person's `system` notes, each once per ref and sha it was found at, and `moved` whether a push landed
     or an adoption changed the lease, which makes the repo's gates due for a sweep. A failed read keeps
     the lease and the noted lines; a push refused for its lease, or failing, changes nothing and is
-    retried on the next full pass. Called in the pass's thread, under the promote lock."""
+    retried on the next full pass. Called in the pass's thread, under the promote lock, on the home that does the
+    repo's shared work alone (§4.4c); `given` is when another gave it that work (`_take_given`)."""
     refs = read_live_refs(root)
     if refs is None:
         return [], False
+    if given:
+        _take_given(repo, given, refs.get(LIVE_TAG))
     lease, noted = live_ref(repo), live_ref_noted(repo)
     was = dict(noted)
     notes: list[str] = []
@@ -1669,6 +1692,7 @@ def survey(
     fetched: dict[str, str] | None = None,
     emit: Callable[[str, str, str, datetime], None] | None = None,
     press: bool = False,
+    live_ref_leave: Callable[[str], tuple[bool, str | None]] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]], dict[str, str], list[str], list[str]]:
     """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314) carries
     `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes all three
@@ -1684,7 +1708,9 @@ def survey(
     *The live ref*); `moved` names each root whose push landed or whose adoption changed the lease, which the caller
     makes due for a gate sweep. `stale_told` names each repo whose standing wait was told this pass (§6 *A wait that
     stands is told*, TD-2314), whose row's snooze the caller drops; `press` is a press's survey, which writes
-    nothing to `stale.json` and tells nothing. A pass that reads the checks keeps `green.json` (§6 *The newest green
+    nothing to `stale.json` and tells nothing. `live_ref_leave` is asked of a root before its live ref is kept:
+    whether this home does the repo's shared work (no: the tag is another home's to push), and when it was given it
+    (§4.4c); None asks nobody, a home alone. A pass that reads the checks keeps `green.json` (§6 *The newest green
     commit*, TD-2405), and every pass derives the reading's `green` from it."""
     readings: dict[str, dict[str, Any]] = {}
     stale_told: list[str] = []
@@ -1761,8 +1787,9 @@ def survey(
             and finished(repo, live)
             and _on_main(root, live, r.get("main"))
         ):
+            ours, given = live_ref_leave(root) if live_ref_leave is not None else (True, None)
             try:
-                told, landed = keep_live_ref(root, repo, live)
+                told, landed = keep_live_ref(root, repo, live, given) if ours else ([], False)
             except OSError:  # one repo's files, never the pass: the next full pass reads again
                 log.exception("promote/live on %s: the lease could not be kept", repo)
                 told, landed = [], False

@@ -40,6 +40,47 @@ def listed(hid: str, doc: Mapping[str, Any], shared: Mapping[str, Any] | None, n
     return seen is not None and now - seen < QUIET
 
 
+NIGHT = timedelta(hours=24)  # a home whose teams stopped within this keeps the shared work (§4.4c)
+
+
+def does_shared(shared: Mapping[str, Any] | None, me: str) -> bool:
+    """Whether `shared.json` gives this home the repo's shared work: it names it, or there is no such file."""
+    return shared is None or not shared.get("home") or shared.get("home") == me
+
+
+def _ran_lately(doc: Mapping[str, Any], now: datetime) -> bool:
+    """Whether a home's file lists a team that is started, or one stopped within the last 24 hours."""
+    for entry in teams_of(doc).values():
+        if not isinstance(entry, Mapping):
+            continue
+        if "started" in entry:
+            return True
+        stopped = instant(entry.get("stopped"))
+        if stopped is not None and now - stopped < NIGHT:
+            return True
+    return False
+
+
+def shared_taker(
+    files: Mapping[str, Mapping[str, Any]],
+    shared: Mapping[str, Any] | None,
+    me: str,
+    mine: Mapping[str, Any],
+    now: datetime,
+) -> str | None:
+    """How this home, whose teams are `mine` (its file's `teams`), takes `shared.json` (§4.4c *Work that belongs to
+    no team*): `first` where the branch has no such file and it lists a team, started or stopped; `pass` where it has
+    a started team and the home named has no file (or a taken one), or lists no started team and none stopped within
+    24 hours; else None."""
+    if shared is None or not shared.get("home"):
+        return "first" if mine else None
+    named = str(shared["home"])
+    if named == me or not any(isinstance(e, Mapping) and "started" in e for e in mine.values()):
+        return None
+    doc = files.get(named)
+    return "pass" if not doc or doc.get("taken") or not _ran_lately(doc, now) else None
+
+
 def others_listed(
     files: Mapping[str, Mapping[str, Any]], shared: Mapping[str, Any] | None, me: str, now: datetime
 ) -> dict[str, Mapping[str, Any]]:

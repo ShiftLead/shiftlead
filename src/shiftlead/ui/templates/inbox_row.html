@@ -1887,8 +1887,9 @@ data-act="board_notright" data-id="person" data-answers='{{ e.answers|tojson }}'
 <div class="body">{{ e.text }}</div>
 {%- set link %}{% if e.url %}<a class="btn sm ghost" href="{{ e.url }}" target="_blank" rel="noopener">Open</a>{% endif %}{% endset %}
 {%- set press %}
-{%- if e.job %}<button class="btn sm{{ '' if card_whole(mode, e) else ' primary' }}" data-act="notice_offer" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}"{{ help_attr('notice-offer') }}>Offer it again</button>{% endif %}
-<button class="btn sm ghost" data-act="notice_dismiss" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}" data-reason="{{ e.reason }}"{{ help_attr('notice-dismiss') }}>Dismiss</button>
+{%- if e.job %}<button class="btn sm{{ '' if card_whole(mode, e) else ' primary' }}" data-act="notice_offer" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}"{% if e.press_on %} disabled title="press it on {{ e.press_on }}"{% else %}{{ help_attr('notice-offer') }}{% endif %}>Offer it again</button>{% endif %}
+<button class="btn sm ghost" data-act="notice_dismiss" data-id="person" data-root="{{ e.root }}" data-key="{{ e.key }}" data-reason="{{ e.reason }}"{% if e.press_on %} disabled title="press it on {{ e.press_on }}"{% else %}{{ help_attr('notice-dismiss') }}{% endif %}>Dismiss</button>
+{%- if e.press_on %} <span class="st">press it on {{ e.press_on }}</span>{% endif %}
 {%- endset %}
 {%- if card_whole(mode, e) %}
 {#- on a card its controls are its answer bar, which a card's sheet does not hide as it does `.mfoot` -#}
