@@ -2,17 +2,17 @@
  "id": "TD-4438",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4438",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4438",
  "pr": 7220,
- "entered_at": "2026-12-28T08:37:15Z",
+ "entered_at": "2026-12-28T08:42:22Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ff8a8f91cc89e70843fbad4d3c37058e0a9f3818",
+   "head": "d2ad52914a82846ac139607cbc89040c7a72ea79",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T08:37:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7220 at d2ad52914. Two findings, both build-changing. 1. build-changing: the new machine-node test catches the sandbox node wrongly. \u00a74.6 *Which node is a machine node* says a `container:` entry means a container node, whose terminal is only ever `docker exec`'s; TD-4447 closes such a session 4503 when it has no `reach.container`, and TD-4448 refuses it. A sandbox node is also written `container: {runtime: sbx, ...}` (\u00a74.4a *A sandbox node*, so it is in `containers.container_nodes()`), its reach carries `runtime: sbx` and the node, not `container`, and its terminal is `sbx exec -it -u agent` (\u00a74.4a *Reach*; TD-3878, open, builds it). As written, a sandbox session's terminal waits for ever with \"the home has not found box1's container yet\". Cure: say in \u00a74.6, TD-4447 and TD-4448 that the road is whatever the reach gives (`docker exec`, or the sandbox's `sbx exec`), and that \"no reach\" means no reach at all, not no `reach.container`. 2. build-changing: an abandoned open leaves a helper on the node that nothing ends. \u00a74.6 treats a `term_open` unanswered in ten seconds as a failed open (4503, or another try), but never says the home sends `term_end` for that `term`; the same holds when the client's connection closes before the node answers. A node that answers late has a helper attached: the home drops its messages (a terminal it did not open), so no `ack` comes, the helper stops at 64 KiB and stays until the link drops. It holds one of the node's eight terminals, and each retry can add another, until the ninth is refused as if the person had eight open. Cure: one sentence in \u00a74.6 (the home sends `term_end` whenever it gives up an open or its client has gone, and the node ends a helper whose `term_end` came before its open finished), and a test in TD-4447. The three findings of the previous read are answered: watching counts as use, a first `ao focus` on a down link exits 1, and a container node is told by its entry (finding 1 is about that last rule's reach over the sandbox).",
+   "by": "ao-shiftlead-first-read-td-4438",
+   "to": "design",
+   "head": "d2ad52914a82846ac139607cbc89040c7a72ea79",
+   "findings": {
+    "all": 2,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4438",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T08:38:50Z",
+    "ended": "2026-12-28T08:42:22Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2353365,
+      "cache_write": 176953,
+      "input": 34,
+      "output": 18274,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1259
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 52,
+      "output": 38390,
+      "cache_read": 3275549,
+      "cache_write": 335849,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.055
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T08:42:22Z"
   }
  ],
  "intent": null,
