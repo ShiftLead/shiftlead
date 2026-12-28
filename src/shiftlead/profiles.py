@@ -203,7 +203,7 @@ def load(path: Path | None = None, *, with_logins: bool = True) -> tuple[dict[st
     a reader of `profiles.yml` itself (the switch-over's, the Settings page's profile cards), `with_logins=False`.
 
     Inside `reading.one_reading()` the files are read once per reading (TD-3125): the `gate` RPC asks every adapter
-    about every profile, and each question would otherwise parse `logins.yml` again and resolve every login's folder.
+    about every profile, and each question would otherwise parse `logins.yml` again and compare every login's folder.
     A load that raised raises again from the memo."""
     path = path or profiles_file()
     memo = reading.memo()
