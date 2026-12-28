@@ -20,7 +20,7 @@ from sessionorc import entryid, mail
 from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant
 from sessionorc.models import is_ended
-from shiftlead.stage_audit_filing import lines_of, section
+from shiftlead.stage_audit_filing import kept, lines_of, section
 
 RULE = "§4.9c *A later run adds to an open entry in place of filing another*"
 CURE = "put those lines in a new entry, under an id `ao td reserve` gives, and give the entry back its lines"
@@ -129,12 +129,19 @@ def begun_refusal(
     pr: Any, facts: Any, ledger: str, store: Any, claimed: Callable[[], Collection[str]], repo: str = ""
 ) -> str | None:
     """Why the filing pull request `pr` is not to be merged, or ended, as it stands: an entry it lengthens can no longer
-    be added to. A read that fails raises."""
+    be added to, or an old line of an open entry is changed or taken out. A read that fails raises."""
     lists = lists_of(pr, facts, ledger)
-    for tid in grown(lists):
-        text = facts.text_at(f"{ledger.rstrip('/')}/{tid}.md", pr.base)
-        if why := cannot_add(tid, text, store.entry(tid), claimed(), repo):
-            return f"#{pr.number} adds findings to an entry that can no longer take them: {why}; {CURE} ({RULE})"
+    longer = grown(lists)
+    for tid, (was, now) in lists.items():
+        if tid in longer:
+            text = facts.text_at(f"{ledger.rstrip('/')}/{tid}.md", pr.base)
+            if why := cannot_add(tid, text, store.entry(tid), claimed(), repo):
+                return f"#{pr.number} adds findings to an entry that can no longer take them: {why}; {CURE} ({RULE})"
+        if not kept(was, now):
+            return (
+                f"#{pr.number} changes or takes out a line {tid} already had: give the entry back its lines, word for "
+                f"word and in order ({RULE})"
+            )
     return None
 
 

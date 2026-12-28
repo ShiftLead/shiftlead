@@ -7,10 +7,22 @@ from __future__ import annotations
 import copy
 import threading
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from shiftlead import findings, flow3, stage_audit, stage_audit_add, stage_audit_pass, stage_end, stage_job
+from shiftlead import (
+    findings,
+    flow3,
+    stage_audit,
+    stage_audit_add,
+    stage_audit_pass,
+    stage_end,
+    stage_job,
+    stage_job_end,
+    stage_tick,
+)
 from shiftlead.stage_audit_add import cannot_add, claimed_refs
 from shiftlead.stage_audit_end import end_audit
 from shiftlead.stage_audit_start import _batched
@@ -437,3 +449,51 @@ def test_a_run_is_told_to_look_for_an_open_entry_first_and_what_to_do_at_each_re
     said = _batched(CAP, "file each")
     assert "Before you file a new entry, look for an open one" in said
     assert "cannot be added to, or was not named" in said and "would fit in one" in said
+
+
+@pytest.mark.parametrize("now", [[OLD[0]], [OLD[0], line(9)], [line(1), "- reworded", line(3)]])
+def test_a_filing_jobs_end_and_merge_refuse_an_old_line_changed_or_taken_out(root, now):
+    forge = adds(head=entry("TD-1", now))
+    for records in ({}, {"TD-1": {"closed_at": None}}):
+        why = stage_audit_add.merge_check(Store(merging(), entries=records), root, lambda: (), forge)(7)
+        assert why is not None and "TD-1" in why
+
+
+def test_lines_a_filing_job_adds_to_an_open_entry_count_as_filed(monkeypatch, tmp_path):
+    forge = adds()
+    (tmp_path / LEDGER).mkdir(parents=True)
+    monkeypatch.setattr(stage_end, "_open_entries", forge.open_texts)
+    store = Store()
+    store.jobs = lambda: {"pr-7": job(object="7")}
+    wheres, _goals, _body = stage_end._read_findings(forge, str(tmp_path), store, [], None, None)
+    assert "src/x.py:3" in wheres
+
+
+def claiming(ref: str) -> dict:
+    held = {"ref": ref, "status": "claimed", "source": "declared", "at": datetime.now(UTC).isoformat()}
+    return {"id": "s-1", "state": "working", "repo": None, "progress": [held]}
+
+
+@pytest.mark.parametrize("where", ["here", "another home"])
+def test_the_ticks_merge_check_reads_this_homes_claims_and_other_homes(monkeypatch, root, where):
+    monkeypatch.setattr(stage_end, "ForgeFacts", lambda _root: adds())
+    there = SimpleNamespace(claims=[SimpleNamespace(ref="TD-1")] if where == "another home" else [])
+    sessions = [claiming("TD-1")] if where == "here" else []
+    check = stage_tick._begun(lambda _method: sessions, Store(merging()), Path(root), there)
+    assert "TD-1 is claimed by a live session" in check(7)
+
+
+def test_an_end_hands_a_filing_jobs_check_the_claims_of_this_home_and_others(monkeypatch, root):
+    store = Store(merging())
+    monkeypatch.setattr(stage_end, "StageStore", lambda _root: store)
+    monkeypatch.setattr(stage_end, "ForgeFacts", lambda *_a: adds())
+    monkeypatch.setattr(stage_end, "_not_this_homes", lambda *_a: None)
+    monkeypatch.setattr(stage_end.homes, "read", lambda _store: None)
+    theirs = SimpleNamespace(claims=[SimpleNamespace(ref="TD-1")])
+    monkeypatch.setattr(stage_end.homes, "elsewhere", lambda *_a: theirs)
+    monkeypatch.setattr(stage_job_end, "end_job", lambda *_a, begun, **_k: {"refused": begun(7)})
+    store.flow = lambda _team: "format: 3\nname: t\nstages: []\n"
+    got = stage_end.call(
+        root=root, directory=root, team="core", tid="pr:7", caller=ME, outcome="work-pushed", reason="", home="h"
+    )
+    assert "TD-1 is claimed by a live session" in got["refused"]

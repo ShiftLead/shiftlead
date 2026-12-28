@@ -1309,9 +1309,9 @@ def _read_findings(
 ) -> tuple[list[str], set[str], str | None]:
     """What the coverage check reads (§4.9c *Coverage*, TD-3040): the findings' `<where>`s of the entries the run
     names (at its filing pull request's head), of those open at the default branch's head, and of those a `filing`
-    job's pull request adds; the tools a `coverage goal` entry of Priority Medium names, of the entries the run names
-    and those open at the default branch's head alone (a `filing` job's entries count for uncovered lines, never a
-    goal); the filing pull request's body."""
+    job's pull request adds or adds lines to; the tools a `coverage goal` entry of Priority Medium names, of the
+    entries the run names and those open at the default branch's head alone (a `filing` job's entries count for
+    uncovered lines, never a goal); the filing pull request's body."""
     from shiftlead import stage_audit_filing as sf
 
     ledger_dir = Records.of(root).ledger
@@ -1330,8 +1330,9 @@ def _read_findings(
         pr = facts.pull_request(None, number)
         if pr is None or pr.state != "OPEN":
             continue
-        for tid in sf.added_entries(pr.files, ledger_dir, lambda f, b=pr.base: facts.text_at(f, b) is not None):
-            texts.append(facts.text_at(f"{ledger_dir}/{tid}.md", pr.head))
+        added = sf.added_entries(pr.files, ledger_dir, lambda f, b=pr.base: facts.text_at(f, b) is not None)
+        longer = stage_audit_add.grown(stage_audit_add.lists_of(pr, facts, ledger_dir))
+        texts += [facts.text_at(f"{ledger_dir}/{tid}.md", pr.head) for tid in (*added, *longer)]
     wheres: list[str] = []
     goals: set[str] = set()
     for i, t in enumerate(texts):

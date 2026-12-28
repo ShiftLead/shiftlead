@@ -104,6 +104,11 @@ def lines_of(text: str | None) -> list[str]:
     return [x for x in out if x and x.strip("-")]
 
 
+def kept(was: Sequence[str], now: Sequence[str]) -> bool:
+    """Whether the old lines `was` stand word for word and in order at the head of `now`."""
+    return list(now[: len(was)]) == list(was)
+
+
 def merged_in(subjects: Sequence[str]) -> set[int]:
     """The pull requests a run's range merged, from its first-parent commits' subjects (`... (#<n>)`)."""
     return {int(m.group(1)) for s in subjects if (m := MERGED_SUBJECT.search(s))}
@@ -230,7 +235,7 @@ def _added_to_problem(tid: str, lists: tuple[Sequence[str], Sequence[str]], clos
     was, now = lists
     if closed:
         return f"{closed}: file its new lines in a new entry and give it back its own ({ADDS})"
-    if list(now[: len(was)]) != list(was) or len(now) <= len(was):
+    if not kept(was, now) or len(now) <= len(was):
         return (
             f"{tid}: its old lines stand word for word and in order, with your new ones after them: none is changed "
             f"or taken out ({ADDS})"
