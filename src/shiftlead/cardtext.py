@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from sessionorc import entryid
 from sessionorc.instants import instant
 
 MAIL_WORDS_CUT = "its words are the person's to read"
@@ -56,12 +57,12 @@ def _card_item_lines(x: Mapping[str, Any], cut: bool) -> list[str]:
     if mail and row.get("at"):
         head.append(_card_time(row["at"]))
     if x.get("on_row"):
-        head.append(f"on {x['on_row']}")
+        head.append(f"on {entryid.show(str(x['on_row']))}")
     if which == "board":
         head.append(f"board of {row.get('repo_name') or x.get('repo') or ''}".rstrip())
     tied = x.get("tied") if isinstance(x.get("tied"), Mapping) else None
     if tied:
-        head.append(f"tied by {tied.get('by')}: {tied.get('ref')}")
+        head.append(f"tied by {tied.get('by')}: {entryid.show(str(tied.get('ref')))}")
     if which == "board" and row.get("due"):
         head.append(f"due {row['due']}")
     if mail and cut:
@@ -118,10 +119,10 @@ def _card_row_line(r: Mapping[str, Any]) -> str:
         rest.append(name)
     if r.get("pr") and not r.get("archived"):
         rest.append(f"PR #{r['pr']}")
-    rest += [f"after {a}" for a in r.get("after") or ()]
+    rest += [f"after {entryid.show(str(a))}" for a in r.get("after") or ()]
     if r.get("archived") and r.get("resolved"):
         rest.append(str(r["resolved"]))
-    first = "  ".join(str(v) for v in (r.get("qid"), r.get("priority"), r.get("page")) if v)
+    first = "  ".join(str(v) for v in (entryid.show(str(r.get("qid") or "")), r.get("priority"), r.get("page")) if v)
     return "  " * (1 + int(r.get("depth") or 0)) + first + ("  " + " · ".join(rest) if rest else "")
 
 
@@ -155,8 +156,8 @@ def card_text(got: Mapping[str, Any], cut: bool | None = None) -> list[str]:
         where.append(str(card["status"]))
     where.append(f"{card.get('done') or 0}/{card.get('of') or 0} done")
     if card.get("start"):
-        where.append(f"start {card['start']}")
-    lines = [f"{card.get('id')} — {top.get('title') or ''}", " · ".join(where), "rows"]
+        where.append(f"start {entryid.show(str(card['start']))}")
+    lines = [f"{entryid.show(str(card.get('id') or ''))} — {top.get('title') or ''}", " · ".join(where), "rows"]
     lines += [_card_row_line(r) for r in [top, *(card.get("rows") or ())] if isinstance(r, Mapping)]
     wants = got.get("wants") or {}
     groups: list[tuple[str, list[Any]]] = [("decide", wants.get("decide") or []), ("do", wants.get("do") or [])]
@@ -173,7 +174,7 @@ def card_text(got: Mapping[str, Any], cut: bool | None = None) -> list[str]:
     if mentioned:
         lines.append("mentioned")
         for qid, items in mentioned.items():
-            lines.append(f"  {qid}")
+            lines.append(f"  {entryid.show(str(qid))}")
             for m in items:
                 words = " ".join(str(m.get("words") or "").split())
                 words = words if len(words) <= 100 else words[:99] + "…"

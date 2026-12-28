@@ -283,6 +283,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     said_text,  # noqa: F401
     shaped,  # noqa: F401
     short_date,  # noqa: F401
+    shown_id,  # noqa: F401
     stalled_title,  # noqa: F401
     start_fields,  # noqa: F401
     state_words,  # noqa: F401
@@ -4143,7 +4144,9 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 else ledger_lists(r, motion, lanes, now, names)
             )
         # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
-        opened = [k for k in str(request.query_params.get("open") or "").split(",") if k]
+        # an entry's id is opened as the ledger spells it, whatever prefix of the repo was typed
+        opened = [entryid.as_held(k, name) if entryid.is_id(k) else k
+                  for k in str(request.query_params.get("open") or "").split(",") if k]  # fmt: skip
         with timing.step("columns"):  # the board's columns and Doing
             cards = debt_cards(queue, name, lists) if (r.get("ledger") or {}).get("entries") is not None else None
             drows = repo_doing(serving)

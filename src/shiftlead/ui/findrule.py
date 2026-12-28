@@ -8,8 +8,6 @@ import re
 from collections.abc import Collection
 
 from sessionorc import entryid
-from sessionorc.queue import TD_REF
-from sessionorc.queue import refs as _refs
 
 # the punctuation a word loses at its edges, a `#` never, and a `!` not before a digit (`!12`, a merge request)
 EDGE = ",.;:!?()[]{}\"'“”‘’<>"
@@ -24,10 +22,17 @@ def trim(word: str) -> str:
     return word
 
 
+def typed_refs(text: str) -> tuple[str, ...]:
+    """The entries a typed box names, in any case and under any prefix a known repo has (§4.4 *An id typed as an
+    id*), each with its number as the ledger writes it."""
+    names = entryid.all_prefixes()
+    return entryid.read(entryid.upper(text, names), names)
+
+
 def find_word(w: str) -> str:
     """A find word as the finds write it: lower-cased, an entry's id with its number as the ledger writes it."""
-    w = entryid.upper(w)
-    refs = _refs(w) if TD_REF.fullmatch(w) else []
+    names = entryid.all_prefixes()
+    refs = typed_refs(w) if entryid.prose_re(names).fullmatch(entryid.upper(w, names)) else ()
     return (refs[0] if refs else w).lower()
 
 
@@ -58,7 +63,9 @@ def in_refs(w: str, refs: Collection[str]) -> bool:
     w = entryid.unpad(w)
     bare = w.startswith(("#", "!")) or ("#" not in w and "!" not in w and not is_message(w))
     tail = w if w.startswith(("#", "!")) else f"#{w}"
-    return any((r := entryid.unpad(ref)) == w or (bare and r.endswith(tail)) for ref in refs)
+    return any(
+        (r := entryid.unpad(ref)) == w or (bare and r.endswith(tail)) or entryid.same_word(w, ref) for ref in refs
+    )
 
 
 def in_tokens(w: str, text: str) -> bool:
@@ -69,4 +76,7 @@ def in_tokens(w: str, text: str) -> bool:
     if w[len(w.rstrip("0123456789")) :] not in text:
         return False
     entry = bool(entryid.is_find_id(w)) and "#" not in w
-    return any((t := entryid.unpad(trim(x))) == w or (entry and t.endswith(f"#{w}")) for x in text.split())
+    return any(
+        (t := entryid.unpad(trim(x))) == w or (entry and t.endswith(f"#{w}")) or entryid.same_word(w, t)
+        for x in text.split()
+    )

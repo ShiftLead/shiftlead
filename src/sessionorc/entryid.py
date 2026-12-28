@@ -44,12 +44,17 @@ LIVE_GATE = r"live(?:-\d+|-[a-z]{2,6}\d+)?"
 REF_RE = re.compile(rf"(?:(?P<repo>[^#\s]+)#)?(?P<id>{ID})", re.IGNORECASE)
 
 
-def linked_id(prefixes: Sequence[str] = PREFIXES) -> str:
-    """The id part of a reference the UI's renderer draws as a link (§4.10 *A reference is drawn as a link*, TD-2428),
-    its digits captured as `n`: the prefix in any case, ASCII digits (compile with `re.ASCII`), and no edges of its
-    own — the renderer's, wider than prose's, stand around it (`ui.render.REFERENCE`)."""
-    alt = "|".join(re.escape(p) for p in prefixes)
-    return rf"(?i:{alt})-(?P<n>\d+)"
+# The id part of a reference the UI's renderer draws as a link (§4.10 *A reference is drawn as a link*, TD-2428): its
+# prefix captured as `pre`, its digits as `n`, ASCII (compile with `re.ASCII`), no edges of its own — the renderer's,
+# wider than prose's, stand around it (`ui.render.REFERENCE`). Any prefix is matched; `linked` says which are ids
+LINKED_ID = r"(?P<pre>[A-Za-z]{2,6})-(?P<n>\d+)"
+
+
+def linked(pre: str, repo: str | None, qualified: bool) -> bool:
+    """Whether `pre`, matched by `LINKED_ID` in a text, is a prefix of the entry's repo: the text's own for a bare id,
+    the one named for `<repo>#`. Bare, `TD` is read in any case and every other prefix in capitals, as prose is."""
+    name = pre.upper()
+    return name in prefixes_of(repo) and (qualified or name == PREFIX or pre == name)
 
 
 # -- the spelling and the compare --------------------------------------------------------------------------------
@@ -132,6 +137,8 @@ def upper(text: str, prefixes: Sequence[str] = PREFIXES) -> str:
 
 _REPO_PREFIXES: dict[str, tuple[str, ...]] = {}  # by repo name, from the last repo facts this process read
 _REPO_IDS: dict[str, tuple[str, ...]] = {}  # the ids such a repo's ledger holds, open and archived
+_SPELLED: dict[str, str] = {}  # each repo's name as it is written, by its key
+_SEEN: set[str] = set()  # the key of every repo read, with a name of its own or not
 
 
 def learn(repos: Mapping[Any, Any]) -> None:
@@ -141,6 +148,8 @@ def learn(repos: Mapping[Any, Any]) -> None:
         if not isinstance(reading, Mapping):
             continue
         name = str(reading.get("name") or "") or str(root).rstrip("/").rpartition("/")[2]
+        _SEEN.add(name.casefold())
+        _SPELLED[name.casefold()] = name
         led = reading.get("ledger") or {}
         got = tuple(led.get("prefixes") or ())
         if len(got) > 1:
@@ -196,6 +205,47 @@ def as_held(tid: str, repo: str | None) -> str:
     if not held or not is_id(tid) or prefix_of(tid) not in prefixes_of(repo):
         return tid
     return _by_number(held).get(number(tid)) or norm(tid)
+
+
+def prefix_map() -> dict[str, list[str]]:
+    """`{repo: prefixes}` of each known repo with a name of its own, the repo as it is named: what a page carries for
+    its script's reader (§4.4 *On a screen the repo is shown only where it is needed*)."""
+    return {_SPELLED.get(n, n): list(p) for n, p in _REPO_PREFIXES.items()}
+
+
+def only_repo() -> str:
+    """The one repo the readings this process took name, as it is written, or "" where they name none or several: a
+    page of that repo writes its ids bare."""
+    return _SPELLED.get(key := next(iter(_SEEN)), key) if len(_SEEN) == 1 else ""
+
+
+def show(ref: str, *, one_repo: bool = False, own: str | None = None) -> str:
+    """`ref`, a `<repo>#<id>`, as a page or a listing writes it (§4.4 *On a screen the repo is shown only where it is
+    needed*): bare on a page or line of one repo (`one_repo`, or `own` naming the ref's), and on a mixed one where its
+    prefix is not `TD`, the ref's own repo is known to list it and no other known repo does; else as it is, so a process
+    that has read no repo names every one. What is no qualified ref is unchanged."""
+    s = str(ref or "")
+    repo, hash_, tid = s.rpartition("#")
+    if not hash_:
+        return s
+    if one_repo or (own and _key(own) == _key(repo)):
+        return tid
+    if not is_id(tid) or (name := prefix_of(tid)) == PREFIX or name not in prefixes_of(repo):
+        return s
+    return s if any(n != _key(repo) and name in p for n, p in _REPO_PREFIXES.items()) else tid
+
+
+def shown(ref: str, repo: str | None = None) -> str:
+    """`ref` as a page that draws refs from anywhere writes it (§4.4 *On a screen the repo is shown only where it is
+    needed*): an entry's id qualified by a repo that was read, written as `show` writes it; anything else (a PR's
+    number, a repo not read) as it is. `repo` is the text's own repo, whose entry a bare id is."""
+    s = str(ref or "")
+    if repo and "#" not in s and is_id(s):
+        s = f"{repo}#{as_held(s, repo)}"
+    named, hash_, tid = s.rpartition("#")
+    if not hash_ or not is_id(tid) or _key(named) not in _SEEN:
+        return s
+    return show(s, one_repo=bool(only_repo()))
 
 
 def all_prefixes() -> tuple[str, ...]:
@@ -290,9 +340,19 @@ def named_id(name: str, prefixes: Sequence[str] = PREFIXES) -> str:
 
 
 def is_find_id(word: str) -> bool:
-    """Whether a lower-cased find word is an id, `<repo>#` or not. The find box reads `TD` alone, the page's half and
-    this one, until TD-3605."""
-    return re.fullmatch(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?{_LOW}-\d+", word) is not None
+    """Whether a lower-cased find word is an id, `<repo>#` or not, under any prefix a known repo has."""
+    return re.fullmatch(rf"(?:[\w.-]+(?:/[\w.-]+)*#)?(?:{_alt(all_prefixes()).lower()})-\d+", word) is not None
+
+
+def same_word(word: str, ref: str) -> bool:
+    """A typed `[<repo>#]<id>` names the entry of `ref`, a `<repo>#<id>`: one number, and both prefixes ones `ref`'s
+    repo lists, so `TD-4` is its `SL-004` (§4.4 *An id with the wrong prefix of the same repo still finds its
+    entry*)."""
+    w, r = REF_RE.fullmatch(word), REF_RE.fullmatch(ref)
+    if not (w and r and r["repo"]) or (w["repo"] and _key(w["repo"]) != _key(r["repo"])):
+        return False
+    names = prefixes_of(r["repo"])
+    return prefix_of(w["id"]) in names and prefix_of(r["id"]) in names and number(w["id"]) == number(r["id"])
 
 
 def unpad(text: str) -> str:
@@ -300,12 +360,13 @@ def unpad(text: str) -> str:
     *Find*)."""
     if "-0" not in text:  # nothing to strip: the Queue's find asks this of every token and ref
         return text
-    return re.sub(rf"(?<![a-z])({_LOW}-)0+(?=\d)", r"\1", text)
+    return re.sub(rf"(?<![a-z])((?:{_alt(all_prefixes()).lower()})-)0+(?=\d)", r"\1", text)
 
 
 def find_source(word: str) -> str:
     """`word`, a lower-cased find word, as a pattern of itself in a text: an id's number at any padding."""
-    return re.sub(rf"({_LOW}\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
+    alt = _alt(all_prefixes()).lower()
+    return re.sub(rf"((?:{alt})\\\-)(\d+)", lambda m: f"{m.group(1)}0*{int(m.group(2))}", re.escape(word))
 
 
 def name_forms(tid: str) -> tuple[str, str]:

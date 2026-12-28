@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from datetime import datetime, timedelta
 from typing import Any
 
-from sessionorc import intake
+from sessionorc import entryid, intake
 from sessionorc.agent_sorter import NO_LOGIN
 from sessionorc.instants import instant
 
@@ -249,8 +249,7 @@ def _part(
 def _asks_seen(r: dict[str, Any], p: Mapping[str, Any], titles: Mapping[str, str]) -> None:
     """*Is this TD-214?*, asked by the home before the part's own question."""
     seen = str(p["seen"])
-    repo, _, tid = seen.rpartition("#")
-    shown = tid if repo and repo == p.get("place") else seen
+    shown = entryid.show(seen, own=p.get("place"))
     title = titles.get(seen)
     r["question"] = {
         "text": "Is this ",

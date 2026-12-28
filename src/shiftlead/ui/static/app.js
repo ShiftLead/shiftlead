@@ -11,8 +11,18 @@
 
   // The page's one reader of an entry's id (design §4.4 *One place knows the form*, TD-3603), held equal to
   // `sessionorc.entryid` by shared cases, and the only place in this file that knows the form.
-  AO.entryIds = (prefixes = ["TD"]) => {
-    const alt = `(?:${prefixes.join("|")})`, id = `${alt}-\\d+`;
+  AO.entryIds = (prefixes) => {
+    // the page carries the prefixes by repo (`<body data-prefixes>`, `entryid.prefix_map`): a box, an address and a
+    // drawn id are read for any of them
+    const carried = typeof document !== "undefined" && document.body?.dataset?.prefixes;
+    const byRepo = carried ? JSON.parse(carried) : {};
+    const names = [...new Set(prefixes || ["TD", ...Object.values(byRepo).flat()])].sort((a, b) => b.length - a.length);
+    const alt = `(?:${names.join("|")})`, id = `${alt}-\\d+`;
+    const key = (repo) => String(repo || "").replace(/^.*\//, "").toLowerCase();
+    const prefixesOf = (repo) => byRepo[Object.keys(byRepo).find((r) => key(r) === key(repo))] || ["TD"];
+    const whole = new RegExp(`^(?:([^#\\s]+)#)?(${alt})-(\\d+)$`, "i");  // made once: a find asks it of every word
+    const parts = (ref) => whole.exec(String(ref));
+    const padding = new RegExp(`(?<![a-z])(${alt.toLowerCase()})-0*(?=\\d)`, "g");
     const path = "[\\w.-]+(?:/[\\w.-]+)*";  // a checkout's name or its origin's path
     return {
       // the entries a text names, in order, each once, numbered as the ledger writes them: `entryid.read`
@@ -44,7 +54,56 @@
       },
       isMessage: (w) => /^m-[0-9a-f]{12}$/.test(w),
       isIdWord(w) { return this.isFindRef(w) || this.isMessage(w) || new RegExp(`^(?:${path})?[#!]\\d+$`).test(w); },
-      unpad: (text) => String(text).replace(new RegExp(`(${alt.toLowerCase()})-0*(?=\\d)`, "g"), "$1-"),
+      // nothing to strip in a word with no `-0`: a find asks this of every word of every card
+      unpad(text) {
+        const s = String(text);
+        return s.includes("-0") ? s.replace(padding, "$1-") : s;
+      },
+      // a typed `[<repo>#]<id>` names the entry of `ref`, a `<repo>#<id>`: one number, and both prefixes ones `ref`'s
+      // repo lists (`entryid.same_word`)
+      sameWord(word, ref) {
+        const w = parts(word);
+        // the number first: most of a card's words cannot end in it, and are not read further
+        if (!w || !String(ref).endsWith(String(+w[3]))) return false;
+        const r = parts(ref);
+        if (!r || !r[1] || (w[1] && key(w[1]) !== key(r[1]))) return false;
+        const listed = prefixesOf(r[1]);
+        return listed.includes(w[2].toUpperCase()) && listed.includes(r[2].toUpperCase()) && +w[3] === +r[3];
+      },
+      // the repo a ref names, or "", and whether its prefix is `TD`
+      repoOf: (ref) => (parts(ref) || [])[1] || "",
+      isTd: (ref) => ((parts(ref) || [])[2] || "").toUpperCase() === "TD",
+      // `ref`, a `<repo>#<id>`, as a line of this page writes it (`entryid.show`): bare for the one repo the home reads
+      // and on its own Repo page, else only where its prefix is not `TD`, its repo lists it and no other repo does
+      show(ref) {
+        const r = parts(ref);
+        if (!r || !r[1]) return String(ref);
+        const tail = String(ref).slice(r[1].length + 1), pre = r[2].toUpperCase();
+        const data = typeof document !== "undefined" ? document.body?.dataset : null;
+        const page = typeof location !== "undefined" ? /^\/repo\/([^/]+)/.exec(location.pathname || "") : null;
+        if ((data && data.oneRepo && key(data.oneRepo) === key(r[1])) || (page && key(decodeURIComponent(page[1])) === key(r[1]))) return tail;
+        const others = Object.keys(byRepo).some((o) => key(o) !== key(r[1]) && byRepo[o].includes(pre));
+        return pre !== "TD" && prefixesOf(r[1]).includes(pre) && !others ? tail : String(ref);
+      },
+      // what an address `/queue#<id>` names among the entries `qids` of the page (§4.5 screen 12 *Addresses*): `id` as
+      // the entry is spelled; or, for a bare id of a prefix other than `TD` that two repos list, `repos`, naming them
+      address(asked, qids) {
+        const a = parts(asked);
+        if (!a) return { id: asked };
+        const pre = a[2].toUpperCase(), tail = `${pre}-${a[3].padStart(3, "0")}`;
+        let want = a[1] ? `${a[1]}#${tail}` : tail;
+        if (!a[1] && pre !== "TD") {
+          const listing = Object.keys(byRepo).filter((r) => byRepo[r].includes(pre)).sort();
+          if (listing.length > 1) return { id: asked, repos: listing };
+          if (listing.length) want = `${listing[0]}#${tail}`;
+        }
+        const exact = (q) => q === want || q === asked || (!want.includes("#") && q.replace(/^.*#/, "") === want);
+        if (qids.some(exact)) return { id: qids.find((q) => q === want) || want };
+        // by number under another prefix only within one repo, the one the address names or its prefix says: a
+        // typed `TD` id reaches no further than it did (§4.4)
+        const near = want.includes("#") ? [...new Set(qids.filter((q) => this.sameWord(want, q)))] : [];
+        return { id: near.length === 1 ? near[0] : want.includes("#") ? want : asked };
+      },
       // the word as a pattern of itself, an id's number at any padding
       source: (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
         .replace(new RegExp(`(${alt.toLowerCase()}-)(\\d+)`, "g"), (m, pre, n) => `${pre}0*${parseInt(n, 10)}`),
@@ -60,7 +119,10 @@
         w = this.unpad(w);
         const marked = /^[#!]/.test(w), bare = marked || (!/[#!]/.test(w) && !this.isMessage(w));
         const tail = marked ? w : `#${w}`;
-        return refs.some((ref) => { const r = this.unpad(ref); return r === w || (bare && r.endsWith(tail)); });
+        return refs.some((ref) => {
+          const r = this.unpad(ref);
+          return r === w || (bare && r.endsWith(tail)) || this.sameWord(w, ref);
+        });
       },
       any: /^[A-Za-z]+-\d+$/,  // any prefix, as a ledger row's own id is read
     };
@@ -3196,7 +3258,7 @@
     } else AO.drawAnswer(rec);
     if (res.handed) AO.toast(res.handed.words, res.handed.ok);
     else if (res.note) AO.toast(res.note, true);
-    else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${res.lifted.split("#").pop()}`, true);
+    else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${AO.entryIds().show(res.lifted)}`, true);
     if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
   // **Not sent**: the home refused it, it failed while it was written, or it never arrived
@@ -3965,7 +4027,7 @@
       else if (action === "message" || action === "reply") say(`mailed to ${(res.delivered || []).join(", ")} — lands in the inbox, nothing typed`, true);
       if (action === "answer" && !orphanNote) say(`answered ${(res.delivered || []).join(", ")} — the reply is the answer you pressed`, true);
       // a lifting answer to an `ask --lift` (§4.10 *An `ask` that lifts the person's gate*, TD-1833)
-      const liftedRef = (r) => String(r || "").split("#").pop();
+      const liftedRef = (r) => AO.entryIds().show(r || "");
       if (["answer", "reply"].includes(action) && res.lifted) say(`hold lifted on ${liftedRef(res.lifted)}`, true);
       else if (["answer", "reply"].includes(action) && res.lifted_before) say(`${liftedRef(res.lifted_before)} was no longer held`, true);
       if (action === "unmail") {
@@ -8334,7 +8396,7 @@
       const why = $("#qwhy", box); if (why) why.hidden = true;
       // neither drawn neighbour is in the latest reading's Up next: nothing is sent, the card stays (TD-1761)
       if (m.refused) {
-        if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${m.refused}`; why.hidden = false; }
+        if (why) { why.textContent = `${AO.entryIds().show(card.dataset.card)} stays where it was: ${m.refused}`; why.hidden = false; }
         return;
       }
       // the move is drawn in the press's frame and its answer is the refusal's put-back, or none: timed to the frame
@@ -8365,7 +8427,7 @@
         mark();
         if (mates) slide(at);  // the card goes back, the page stays where it is
         if (latest) still.refused(latest);  // that one card back, in both copies
-        if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${err.message}`; why.hidden = false; }
+        if (why) { why.textContent = `${AO.entryIds().show(card.dataset.card)} stays where it was: ${err.message}`; why.hidden = false; }
       }
       });
     }
@@ -8779,7 +8841,7 @@
       const goneOn = (u, k, word) => {
         const to = now[k];
         if (!to) { AO.qGone(u, true, word); return; }
-        AO.qGone(u, true, `gone — now on ${to.replace(/^.*#/, "")} ›`, `/card/${encodeURIComponent(to)}`);
+        AO.qGone(u, true, `gone — now on ${AO.entryIds().show(to)} ›`, `/card/${encodeURIComponent(to)}`);
       };
       // a page drawn as a completed line whose card reopened (or a card drawn now as a line): one change, for Refresh
       if (!c) { drawBar(isFound && !!rc ? { left: false, items: 0, asks: 0, moved: "", done: false, changed: 1 } : null); return; }
@@ -9040,8 +9102,24 @@
     const word = ids.unpad(w), entry = ids.isFindRef(w) && !w.includes("#");  // `findrule.in_tokens`
     return String(text).split(/\s+/).some((x) => {
       const t = ids.unpad(ids.trim(x));
-      return t === word || (entry && t.endsWith("#" + word));
+      return t === word || (entry && t.endsWith("#" + word)) || ids.sameWord(word, t);
     });
+  };
+  // whether `ids`, the text of a card's ids, holds the entry a find's `ref` names: `apply_picks`'s rule, held to it
+  // by shared cases. A typed `TD` id reaches no further than it did (§4.4): another prefix's entry of its number is it
+  // only in a repo the picks name (`repos`, `qPickedRepos`)
+  AO.qHolds = (ids, ref, repos) => {
+    const e = AO.entryIds(), typed = !e.repoOf(ref) && e.isTd(ref);
+    return AO.qRefs(ids).some((r) => r === ref || r.replace(/^.*#/, "") === ref
+      || ((!typed || !!(repos && repos.has(e.repoOf(r)))) && e.sameWord(ref, r)));
+  };
+  // the repos the picked chips name, or null where none is picked: a team's repo (`teams`: name → repo), and a name
+  // no team holds is a repo
+  AO.qPickedRepos = (picks, teams) => {
+    if (!picks.team.length) return null;
+    const own = (t) => Object.prototype.hasOwnProperty.call(teams || {}, t);
+    const repos = new Set(picks.team.filter((t) => t !== "@director").map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
+    return repos.size ? repos : new Set(["\0"]);
   };
   AO.qPicks = (search) => {
     const p = new URLSearchParams(search || "");
@@ -9167,13 +9245,8 @@
   // the Director chip (`@director`, §4.9b *The Director filter*, TD-1935) adds to the team chips: an item passes it
   // while it carries the director's open mail (`item.director`, a card's `data-director`)
   AO.qPass = (item, picks, teams) => {
-    let repos = null;
+    const repos = AO.qPickedRepos(picks, teams);
     const byDirector = picks.team.includes("@director");
-    if (picks.team.length) {
-      const own = (t) => Object.prototype.hasOwnProperty.call(teams || {}, t);
-      repos = new Set(picks.team.filter((t) => t !== "@director").map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
-      if (!repos.size) repos = new Set(["\0"]);
-    }
     const words = picks.find.split(/\s+/).filter(Boolean).map(AO.qWord);
     const statusPick = !!picks.filter;
     if (item.kind === "other") return !(statusPick || !!repos || words.length > 0);
@@ -10286,8 +10359,7 @@
     }
     // an id the find names that no open card holds is asked of the server once, for the archive's line
     function held(ref) {
-      return $$(".qgroup .qcard:not(.qstand)", lists).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
-        .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
+      return heldIn(lists, ref, ".qgroup .qcard:not(.qstand)");
     }
     // the window of Recently completed's lines the page holds, and the wider one picked, if any (TD-882)
     const loaded = () => ($("#qcompleted", lists) || { dataset: {} }).dataset.loaded || "day";
@@ -10404,31 +10476,55 @@
     function hashMiss(note) { const old = $("#qhashmiss", box); if (old) old.remove(); if (note) lists.before(note); }
     const asked = new Set();  // the addresses read with `find=`, once each: never again on a re-read
     const notes = new Map();  // each address's note, drawn again when the person comes back to it
-    async function findHash(id) {
-      if (notes.has(id)) { hashMiss(notes.get(id).cloneNode(true)); return; }
-      if (asked.has(id)) return;
-      asked.add(id);
+    // the qualified ids of the entries `root` holds, drawn or named by a stub: what an address is matched against
+    const pageIds = (root) => {
+      const out = $$("[data-qid]", root).map((e) => e.dataset.qid);
+      $$(".qcard[data-ids], .qdline[data-ids]", root).forEach((e) => out.push(...e.dataset.ids.split(" ")));
+      $$(".qcard[data-entries]", root).forEach((c) => out.push(...(AO.qEntries(c) || []).map((e) => e.q)));
+      if (root === lists && stubbed()) [...pastOf(), ...linesPast()].forEach((st) => out.push(...(st.ids || [])));
+      return out.filter(Boolean);
+    };
+    // the address as typed (`raw`) and the entry it names (`id`), which is what is looked for
+    async function findHash(id, raw) {
+      if (notes.has(raw)) { hashMiss(notes.get(raw).cloneNode(true)); return; }
+      if (asked.has(raw)) return;
+      asked.add(raw);
       try {
         const res = await fetch(`/queue?${new URLSearchParams({ part: "1", win: "month", find: id })}`);
         const fresh = res.ok ? parse(await res.text()) : null;
-        if (!fresh || !$("#qcounts", fresh)) { asked.delete(id); return; }
-        if (AO.hashId(location.hash) !== id) { asked.delete(id); return; }  // gone on to another address: unread
-        if (lineFor(fresh, id)) {
+        if (!fresh || !$("#qcounts", fresh)) { asked.delete(raw); return; }
+        if (AO.hashId(location.hash) !== raw) { asked.delete(raw); return; }  // gone on to another address: unread
+        const named = AO.entryIds().address(id, pageIds(fresh)).id;
+        if (lineFor(fresh, named)) {
           drawWindow(fresh);
           apply();  // the picks' marks on the lines drawn in, never the find's
-          const ln = lineFor(lists, id); if (ln) showLine(ln);
+          const ln = lineFor(lists, named); if (ln) showLine(ln);
           return;
         }
         const m = $("#qfindmiss", fresh); if (!m) return;
         const n = m.cloneNode(true); n.id = "qhashmiss"; delete n.dataset.for;
-        notes.set(id, n.cloneNode(true));
+        notes.set(raw, n.cloneNode(true));
         hashMiss(n); reveal(n, true);
-      } catch (err) { asked.delete(id); }
+      } catch (err) { asked.delete(raw); }
     }
     function showHash() {
-      const id = AO.hashId(location.hash);
+      const raw = AO.hashId(location.hash);
+      let id = raw;
       hashMiss(null);
       if (!id) return;
+      if (!id.startsWith("loose:")) {
+        const got = AO.entryIds().address(id, pageIds(lists));
+        if (got.repos) {  // a bare id two repos share opens nothing, and says so (§4.5 screen 12 *Addresses*)
+          const n = document.createElement("div"); n.className = "qnote qfindmiss"; n.id = "qhashmiss";
+          const typed = raw.toUpperCase(), pre = typed.split("-")[0];
+          const named = `${got.repos.slice(0, -1).join(", ")} and ${got.repos.at(-1)}`;
+          n.textContent = `${typed} is not opened: ${named} ${got.repos.length > 2 ? "all" : "both"} use ${pre}. `
+            + `Name the repo too, as in /queue#${got.repos[0]}%23${typed}.`;
+          hashMiss(n); reveal(n, true);
+          return;
+        }
+        id = got.id;
+      }
       if (id.startsWith("loose:")) {
         const sel = `.qgroup .qcard[data-card="${CSS.escape(id)}"]`, c = $(sel, lists);
         if (!c) { history.replaceState(restMark(history.state), "", location.pathname + location.search); return; }
@@ -10440,17 +10536,17 @@
       // a card, an open member or a mail item a stub names: Up next's rest first, then the address again (TD-3246); a
       // failed read drops it, the line saying why
       if (stubbed() && stubNames(id, true)) {
-        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === raw) showHash(); });
         return;
       }
       const ln = lineFor(lists, id);
       if (ln) { showLine(ln); return; }
       // an entry a line stub names: the rest first, then the completed line's road (TD-3331)
       if (stubbed() && lineStubNames(id)) {
-        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === raw) showHash(); });
         return;
       }
-      findHash(id);
+      findHash(id, raw);
     }
     box.addEventListener("click", (e) => {
       // a board line's *holds* link (§4.5 screen 12 *Three verbs*, TD-1380): its row's anchor, unless a pick hides
@@ -11184,9 +11280,9 @@
       gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true })
         .then(() => { if (findOwed && !document.hidden) askFind(); });
     });
-    function heldIn(root, ref) {
-      return $$(".qgroup .qcard", root).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
-        .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
+    function heldIn(root, ref, sel = ".qgroup .qcard") {
+      const repos = AO.qPickedRepos(picks, teams);
+      return $$(sel, root).some((el) => AO.qHolds(el.dataset.ids || "", ref, repos));
     }
     // ---- Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
     // a stand-in: a stub whose card the rest holds as no open card — one quiet line, its id and *done — refresh*, no
@@ -11499,7 +11595,11 @@
     // have folded, and a hidden row cannot be scrolled to: unfold that list, then go to the row. On the
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     function showHash() {
-      const id = AO.hashId(location.hash), row = id && document.getElementById(id);
+      const id = AO.hashId(location.hash);
+      // the row that has the id, or the one it names by another of the repo's prefixes (`TD-4` for `SL-004`)
+      const own = (x) => (x.includes("#") ? x : `${repo}#${x}`);
+      const row = id && (document.getElementById(id)
+        || [...box.querySelectorAll("[id]")].find((el) => AO.entryIds().sameWord(own(id), own(el.id))));
       // the kind bar's `#debt-<kind>` (§4.5 screen 11 *The facet's segments land here*, TD-3488)
       const kind = /^debt-([a-z-]+)$/.exec(id);
       if (kind) return landKind(id, kind[1]);

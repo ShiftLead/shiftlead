@@ -464,8 +464,7 @@ not mix:
   ledger (design §4.4 *An entry's id carries its repo's short name*). A repo that names none uses `TD`, and older entries
   keep the letters they were filed with. It labels a number and identifies no repo: two repos may have the same one.
   In the ledger's file and the code it is the *prefix*. *Not:* project key, code. — **decided** 2026-12-21 (Paul,
-  TD-3506; the home and `ao` built by TD-3604, the screens, TD-3605, designed,
-  not built).
+  TD-3506; the home and `ao` built by TD-3604, the screens by TD-3605).
 - **step (`step (<person>)`)** — a gate on a ledger entry: something the person has to do before the entry goes on, or,
   as its **last step**, before it is finished (design §4.4b). *Yours* on a screen.
   *Not:* a stage, or a question, which is `decision (<person>)`. — *proposed* 2026-12-22.
