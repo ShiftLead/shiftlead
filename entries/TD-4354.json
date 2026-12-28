@@ -2,18 +2,19 @@
  "id": "TD-4354",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4354",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4354",
  "pr": 7194,
- "entered_at": "2026-12-28T01:21:10Z",
+ "entered_at": "2026-12-28T01:28:16Z",
  "counts": {
   "design:work-pushed": 3,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +314,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T01:21:10Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 45e4e90ca. Ship; four minor findings, none blocking. (1) minor, as the first read had it and checked again: design 4.4b 'A blocker added after the move' says the adding pull request is red 'only where' the pin predates agent-cadence#TD-455 and the machine reads the moved ledger; agent-cadence#TD-421 is not in 4fbb6ad or e5793be (samscrape, contractmatch, pneuma-ops), so those pins are also red where the machine lacks the moved repo, as the bullet two lines below implies. It errs on the blocked side. (2) minor, as the first read had it: docs/ledger/TD-4334.md Context says shiftlead#7143 shows what the second pull request looks like, but #7143 changed docs/cadence.toml too; say without the pin bump. (3) minor: docs/synopses/TD-4354.md What it assumes leaves out that tools which read a newer format also read the older one. The design checked that for 4 (0e619ff reads 2 and 4) and then says the order 'holds for every newer format'; for a later format it is taken as true, and if it were false the pin could not go first. The synopsis gives it as a fact under the key choices. (4) minor: the synopsis's What it rules out says 'Moving every project at the same moment', which design 4.4b nowhere says. Checked and held: the home's merge tree is detached at the base branch (director_merge.py), so the merge check runs at the default branch's pin; migrate-body at 0e619ff with no --moved-from on a ledger below 4 only rewrites bodies; agent-cadence#561 and #563 merged, and agent-cadence#TD-457 waits on this pull request's merge and holds the older-pin test; samscrape, contractmatch and pneuma-ops declare 2, the other roster ledgers 4; no open entry in contractmatch or pneuma-ops is blocked by a samscrape entry; samscrape#1378 is open and its merge is asked on samscrape#TD-615; the three Worth keeping lines are there and the third can be counted; the synopsis is 29 lines in the README's shape; no control, model work or primer statement is changed; precheck green on the head.",
+   "by": "ao-shiftlead-second-read-td-4354",
+   "to": "fact-check",
+   "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4354",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T01:23:51Z",
+    "ended": "2026-12-28T01:28:16Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1792974,
+      "cache_write": 93790,
+      "input": 42,
+      "output": 10975,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2986
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T01:28:16Z"
   }
  ],
  "intent": null,
