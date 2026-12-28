@@ -34,6 +34,7 @@ from _harness import (
 )
 
 from sessionorc import adapters
+from sessionorc.instants import instant
 from sessionorc.screen import painted_text
 
 pytestmark = pytest.mark.unit
@@ -342,6 +343,22 @@ def test_conversations_list_the_directorys_files_oldest_first(name, tmp_path, mo
         assert [c.to_dict() for c in got] == entry["conversations"]
         assert ad.conversations(tmp_path / "nowhere", profile) == []
         assert ad.conversations(cwd, "no-such-profile") is None
+
+
+@pytest.mark.parametrize("name", AGENTS)
+def test_said_gives_the_assistants_own_lines_and_no_others(name, tmp_path, monkeypatch):
+    """The `said` read (design §4.3 `said`, TD-4123) on a captured conversation holding the word in a prompt, a
+    thought, a tool call and its result, a subagent's text and the assistant's own: its own lines alone come back,
+    those in the window; None for an unknown profile."""
+    harness = HARNESSES[name]
+    ad = adapters.get(name)
+    profile = harness.profile(tmp_path, monkeypatch)
+    for entry in _need(name, "said", "said"):
+        harness.place_said(tmp_path, entry, name)
+        since, until = instant(entry["from"]), instant(entry["to"])
+        got = ad.said("FRICTION:", since, until, profile)
+        assert [{"conversation": s.conversation, "at": s.at, "text": s.text} for s in got] == entry["lines"]
+        assert ad.said("FRICTION:", since, until, "no-such-profile") is None
 
 
 @pytest.mark.parametrize("name", AGENTS)

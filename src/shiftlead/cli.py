@@ -2335,6 +2335,48 @@ def cmd_feedback_digest(args: argparse.Namespace) -> int:
     return 1 if any(r.get("error") for r in index["records"]) else 0
 
 
+def cmd_feedback_friction(args: argparse.Namespace) -> int:
+    """`ao feedback friction --since <when> [--until <when>]` and `--check <file>…` (design §4.7 *What misled a
+    session, in its own words*, TD-4123). Exit 0; 1 where a host or an adapter failed, or the check flags a
+    line; 2 where a name source, the pinned tree or the check cannot be read, with nothing printed. The rules
+    are `shiftlead.friction`'s."""
+    from shiftlead import feedback_report as fr
+    from shiftlead import friction
+
+    def refused(e: Exception) -> int:
+        return fail(args, str(e), 2, prose=f"ao feedback friction: {e}")
+
+    if args.check:
+        if args.since or args.until:
+            return fail(args, "--check takes neither --since nor --until", 2)
+        try:
+            code, lines = friction.check(args.check, checkout=fr.install_checkout(fr.direct_url()))
+        except fr.Refused as e:
+            return refused(e)
+        emit(args, {"exit": code, "lines": lines}, lambda: print("\n".join(lines) or "the publish check passed"))
+        return code
+    if not args.since:
+        return fail(args, "--since <when> is needed, but with --check", 2)
+    zone = feedback.local_zone()
+    tz = feedback.zone_of(zone)
+    try:
+        since = feedback.resolve_when(args.since, tz)
+        until = feedback.resolve_when(args.until, tz) if args.until else datetime.now(UTC)
+        names = friction.gather_names(build_parser(), checkout=fr.install_checkout(fr.direct_url()))
+    except (ValueError, fr.Refused) as e:
+        return refused(e)
+    own = feedback.own_conversation(call_sync, os.environ.get("SHIFTLEAD_SESSION") or None)
+    home = hosts.home_name() if hosts.is_node() else hosts.local_host().name
+    try:
+        got = friction.run(call_sync, since=since, until=until, zone=tz, names=names, own=own, home=home)
+    except AgentError as e:
+        if "unknown method" not in str(e):
+            raise
+        raise AgentError(f"{e}: the running host agent predates `ao feedback friction`") from e
+    emit(args, got, lambda: print("\n".join(friction.prose(got))))
+    return 1 if any(u["failed"] for u in got["unread"]) else 0
+
+
 def cmd_feedback_report(args: argparse.Namespace) -> int:
     """`ao feedback report --findings <file> --out <file.md>`, and its `--build` read (design §4.7 *Feedback*,
     *Reports from other installs*, TD-1794): the findings scrubbed of the install's names the scrub knows, written
@@ -8246,6 +8288,12 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--out", help="the report's Markdown file")
     q.add_argument("--build", action="store_true", help="read the build this install runs, and write nothing")
     q.set_defaults(fn=cmd_feedback_report)
+    q = fsub.add_parser("friction", help="the FRICTION: lines sessions wrote over a window, scrubbed and grouped")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
+    q.add_argument("--since", help="a local day (YYYY-MM-DD, its midnight) or an RFC 3339 instant")
+    q.add_argument("--until", help="a local day or an RFC 3339 instant (default: now)")
+    q.add_argument("--check", nargs="+", metavar="file", help="run the publish check over each file instead")
+    q.set_defaults(fn=cmd_feedback_friction)
     q = fsub.add_parser("intake", help="the open feedback reports' saved list, parsed into their fixed fields")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
     q.add_argument("--issues", required=True, help="gh issue list's saved JSON (number,title,body,author,createdAt)")

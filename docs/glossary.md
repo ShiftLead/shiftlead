@@ -563,8 +563,9 @@ not mix:
 
 ## Collisions with the tools' own words
 
-- **agent / subagent** — a *subagent* is always Claude Code's, inside one shiftlead session; an
-  shiftlead session is never called a subagent. The daemon is always *host agent*.
+- **agent / subagent** — a *subagent* is a helper a tool starts inside one shiftlead session, by the tool's own means:
+  Claude Code, Gemini CLI and Grok Build each have them. A shiftlead session is never called a subagent. The *reader a
+  session starts itself* is one (design §4.9c). The daemon is always *host agent*.
 - **team / teammate** — Claude Code has its own agent teams and *teammates*. Write "Claude Code
   team" if that feature is meant; never call an shiftlead member a *teammate*.
 - **session** — bare *session* is the shiftlead record. Say *tmux session* and *the tool's session

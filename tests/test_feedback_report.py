@@ -476,16 +476,19 @@ def test_the_accept_lines_take_the_three_and_the_fixed_words_whole_in_any_case()
 def test_the_check_runs_with_the_accept_file_and_removes_it(tmp_path):
     out = str(tmp_path / "r.md")
     seen = {}
+    Path(out + ".accept").write_text("the person's own\n", encoding="utf-8")
 
     def run(cmd, **_kw):
         seen["cmd"] = cmd
+        seen["file"] = Path(cmd[cmd.index("--accept") + 1])
         seen["accept"] = Path(cmd[cmd.index("--accept") + 1]).read_text(encoding="utf-8")
         return subprocess.CompletedProcess(cmd, 1, f"{out}:4: a name (acme)\nnote: x\n2 lines to look at\n", "")
 
     assert fr.publish_check("/c", out, run) == (1, [f"{out}:4: a name (acme)"])
     assert seen["cmd"][:5] == ["agent-cadence", "-C", "/c", "run", "cadence_layer.py"]
     assert seen["cmd"][-1] == out and "* * ([Ss][Hh][Ii][Ff][Tt][Ll][Ee][Aa][Dd])" in seen["accept"]
-    assert not Path(out + ".accept").exists()
+    assert not seen["file"].exists()  # a temporary file, gone after the check
+    assert Path(out + ".accept").read_text(encoding="utf-8") == "the person's own\n"  # never written beside `out`
 
     def missing(cmd, **_kw):
         raise FileNotFoundError("agent-cadence")

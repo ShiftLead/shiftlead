@@ -64,6 +64,7 @@ READS = frozenset(
         "name_check",
         "disk",
         "disk_dry_run",
+        "said",
         "recent_dirs",
         "last_login",
         "usage",

@@ -228,6 +228,7 @@ class GrokAdapter:
     # what it leaves out, and why (design §4.3 *What an adapter leaves out says why*, TD-3522)
     gaps = {
         "mail": Gap(entry="TD-2598"),
+        "said": Gap(entry="TD-3908"),
         "permission_channel": Gap(never="a hook can deny or force a prompt, not answer one"),
         "start_context": Gap(never="no hook hands the model text at the start"),
         "start_context_system": Gap(never="no hook hands the model text at the start"),

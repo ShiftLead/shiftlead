@@ -360,6 +360,7 @@ class GeminiAdapter:
     gaps = {
         "usage": Gap(without="TD-959"),
         "prompts": Gap(entry="TD-3851"),
+        "said": Gap(entry="TD-3908"),
         "permission_channel": Gap(never="no hook answers a confirmation"),
         "external_sessions": Gap(never="the tool keeps no list of its live sessions"),
         "usage_report": Gap(never="it has no status-line command"),

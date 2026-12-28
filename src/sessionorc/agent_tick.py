@@ -11,6 +11,7 @@ import copy
 import dataclasses
 import functools
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -8311,18 +8312,23 @@ class TickMixin:
             "branches": branches,
         }
 
-    async def _disk_everywhere(self, method: str, here: Callable[[], dict[str, Any]]) -> dict[str, Any]:
-        """`method` asked of this host (`here`, in a thread) and of every node (`hosts.nodes()`, each through
-        `_route_act` with `host` set) under one `asyncio.gather`: `{host: entry}`, each entry the host's reading or
-        `{"error": "<why>"}` — a node's refusal, its link down (*unreachable since …*), its silence past
-        `DIGEST_TIMEOUT` — so one host never fails the call (§4.7 `ao disk`)."""
+    async def _disk_everywhere(
+        self, method: str, here: Callable[[], Any], params: Mapping[str, Any] | None = None
+    ) -> dict[str, Any]:
+        """`method` asked of this host (`here`: run in a thread, or awaited where async) and of every node
+        (`hosts.nodes()`, each through `_route_act` with `host` and `params` set) under one `asyncio.gather`:
+        `{host: entry}`, each entry the host's reading or `{"error": "<why>"}` — a node's refusal, its link down
+        (*unreachable since …*), its silence past `DIGEST_TIMEOUT` — so one host never fails the call (§4.7
+        `ao disk`)."""
         names = [n for n in hosts.nodes() if n != self.host]
 
         async def one(h: str) -> dict[str, Any]:
             try:
                 if h == self.host:
+                    if inspect.iscoroutinefunction(here):
+                        return await here()
                     return await asyncio.to_thread(here)
-                got = await self._route_act(method, {"host": h}, None, h)
+                got = await self._route_act(method, {**(params or {}), "host": h}, None, h)
             except RpcError as e:
                 return {"error": str(e)}
             except Exception as e:  # noqa: BLE001 — one host's failure is that host's entry

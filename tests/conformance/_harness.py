@@ -499,6 +499,10 @@ class ClaudeCodeHarness:
         (d / f"{session_id}.jsonl").write_bytes(src.read_bytes())
         return cwd
 
+    def place_said(self, tmp_path: Path, entry: dict, name: str) -> None:
+        """Put the manifest's `said` directory, its subagent files with it, as one project of the profile's home."""
+        shutil.copytree(fixture(name, entry["dir"]), tmp_path / "cc" / "projects" / "-said")
+
     def place_conversations(self, tmp_path: Path, entry: dict, name: str) -> Path:
         """Put the manifest's `conversations` directory where the adapter looks for the cwd's conversations,
         each file under its own name; the cwd."""
