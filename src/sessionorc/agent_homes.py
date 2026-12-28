@@ -16,7 +16,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import agent_common, hosts, naming, paths, reports, teamstore
+from sessionorc import agent_common, hosts, naming, paths, reports, stall, teamstore
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
 from sessionorc import work as work_mod
@@ -318,7 +318,8 @@ class HomesMixin:
         for root in map(str, roots):
             if PurePath(root).name in passed or root in running:
                 continue
-            running[root] = asyncio.create_task(self._homes_alone(root), name=f"homes-{PurePath(root).name}")
+            step = stall.timed("task · stage", self._homes_alone(root))
+            running[root] = asyncio.create_task(step, name=f"homes-{PurePath(root).name}")
 
     def _homes_predicate(self, repo: str) -> tuple[Any, str]:
         """`(branch, home id)` as the last homes' step read them for `repo`; `(None, "")` before one has."""

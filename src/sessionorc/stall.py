@@ -12,7 +12,9 @@ alone, at most once every `SAMPLE_EVERY` (a stall may be preceded by its own slo
 first, and is never followed by one); and `spent` keeps the loop's account over the last hour, each section's count, the
 seconds the loop thread spent running its own steps (`timed`: never the awaits in which other work ran, and never a
 section timed inside it) and its longest, beside the late beats; work a timed section starts as tasks of its own is in
-no section, and there is no total. `beat` writes the account to the log once an hour (the host agent's logging takes it)
+no section, and there is no total. Beside them `beat` reads what the loop's thread and the process's other threads
+computed (TD-4436). What is told of the account is `pick`'s: the busiest calls and tick steps, the others added
+together. `beat` writes the account to the log once an hour (the host agent's logging takes it)
 and the host agent serves it as its `host` reading's `loop` (design §4.4 *A loop that is late says what it spends*).
 Nothing else is changed."""
 
@@ -39,6 +41,9 @@ SAMPLE_EVERY = 300.0  # seconds between two writes of the loop thread's stack fo
 WINDOW = 3600.0  # seconds of the loop's account kept and told
 BUCKET = 60.0  # seconds per bucket of the account
 TELL_EVERY = 3600.0  # seconds between two writes of the account to the log
+LOOP_KEPT = 10.0  # seconds the `host` reading's `loop` is kept before it is made again (TD-4436)
+KINDS = ("call", "tick")  # the sections told by the `PICKED` busiest, `<kind> · <name>` (TD-4436)
+PICKED = 5
 
 # who a push is made for (TD-3102): `hook` in a hook's call, `tick` in the tick, else `call`
 BY: contextvars.ContextVar[str] = contextvars.ContextVar("stall_by", default="call")
@@ -136,6 +141,7 @@ class Spent:
         self.since = clock()
         self._buckets: dict[int, dict[str, list[float]]] = {}  # bucket -> section -> [count, busy, longest]
         self._passes: dict[int, list[float]] = {}  # bucket -> the Queue reader's passes, the seconds each took
+        self._cpu: dict[int, list[float]] = {}  # bucket -> [the loop thread's processor seconds, the others']
 
     def _bucket(self) -> dict[str, list[float]]:
         now = int(self._clock() // BUCKET)
@@ -143,6 +149,8 @@ class Spent:
             del self._buckets[k]
         for k in [k for k in self._passes if k <= now - WINDOW / BUCKET]:
             del self._passes[k]
+        for k in [k for k in self._cpu if k <= now - WINDOW / BUCKET]:
+            del self._cpu[k]
         return self._buckets.setdefault(now, {})
 
     def add(self, section: str, busy: float) -> None:
@@ -157,6 +165,14 @@ class Spent:
         self._bucket()
         self._passes.setdefault(int(self._clock() // BUCKET), []).append(took)
 
+    def computed(self, loop: float, others: float) -> None:
+        """The processor seconds the loop's thread and all the process's other threads took since the last beat
+        (§4.4 *What the threads computed is told beside the sections*, TD-4436)."""
+        self._bucket()
+        row = self._cpu.setdefault(int(self._clock() // BUCKET), [0.0, 0.0])
+        row[0] += loop
+        row[1] += max(0.0, others)
+
     def late(self, late: float) -> None:
         """A beat `late` seconds late: counted as the section `late`, its seconds how late."""
         self.add("late", late)
@@ -164,7 +180,9 @@ class Spent:
     def view(self) -> dict[str, Any]:
         """`{window, late: {n, total, longest}, sections: {name: {n, busy, longest, share}}}`, the window in seconds
         (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window; and, where the
-        Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds."""
+        Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds; and, once two beats have
+        read the clocks, `computed: {loop: {busy, share}, others: {busy, share}}`, `share` over the window, so
+        `others` can pass 1. Every section is here; `pick` chooses what is told."""
         self._bucket()
         window = min(WINDOW, max(self._clock() - self.since, 1e-9))
         rows: dict[str, list[float]] = {}
@@ -180,18 +198,45 @@ class Spent:
             name: {"n": int(n), "busy": round(busy, 4), "longest": round(longest, 4), "share": busy / window}
             for name, (n, busy, longest) in sorted(rows.items())
         }
-        return {
+        view = {
             "window": round(window, 1),
             "late": {"n": int(late[0]), "total": round(late[1], 2), "longest": round(late[2], 2)},
             "sections": out,
-        } | (
-            {"reader": {"n": len(passes), "median": round(median(passes), 4), "longest": round(max(passes), 4)}}
-            if passes
-            else {}
-        )
+        }
+        if passes:
+            view["reader"] = {"n": len(passes), "median": round(median(passes), 4), "longest": round(max(passes), 4)}
+        if self._cpu:
+            view["computed"] = {
+                who: {"busy": round(busy, 4), "share": busy / window}
+                for who, busy in zip(("loop", "others"), map(sum, zip(*self._cpu.values(), strict=True)), strict=True)
+            }
+        return view
 
 
 spent = Spent()
+
+
+def pick(view: dict[str, Any]) -> dict[str, Any]:
+    """`view` with the sections that are told (TD-4436): those that are neither a call nor a tick's step, then of each
+    of `KINDS` the `PICKED` with the most busy seconds, most first, and the rest of that kind added together as
+    `<kind> · the rest`. A `the rest` row already there is left as it is, so a picked view picks to itself."""
+    sections = view.get("sections") or {}
+    out = {n: r for n, r in sections.items() if not n.startswith(tuple(f"{k} · " for k in KINDS))}
+    for kind in KINDS:
+        rest = f"{kind} · the rest"
+        named = [(n, r) for n, r in sections.items() if n.startswith(f"{kind} · ") and n != rest]
+        named.sort(key=lambda row: -float(row[1]["busy"]))
+        out |= dict(named[:PICKED])
+        if folded := [r for _, r in named[PICKED:]]:
+            out[rest] = {
+                "n": sum(r["n"] for r in folded),
+                "busy": round(sum(r["busy"] for r in folded), 4),
+                "longest": max(r["longest"] for r in folded),
+                "share": sum(r["share"] for r in folded),
+            }
+        elif rest in sections:
+            out[rest] = sections[rest]
+    return view | {"sections": out}
 
 
 def words(view: dict[str, Any]) -> str:
@@ -204,7 +249,12 @@ def words(view: dict[str, Any]) -> str:
         if n:
             head += f", longest {float(late.get('longest') or 0):.1f} s"
         parts = [head]
-        for name, r in (view.get("sections") or {}).items():
+        if computed := view.get("computed"):
+            parts.append(
+                f"computed: loop {100 * float(computed['loop']['share']):.1f}%, "
+                f"other threads {100 * float(computed['others']['share']):.1f}%"
+            )
+        for name, r in pick(view)["sections"].items():
             parts.append(
                 f"{name} {float(r['busy']):.1f} s ({100 * float(r['share']):.1f}%, "
                 f"longest {float(r['longest']):.2f} s, ×{int(r['n'])})"
@@ -269,6 +319,14 @@ class _Timed:
             spent.add(self._section, max(0.0, self._busy - self._inner))
 
 
+def unwrapped(obj: Any) -> Coroutine[Any, Any, Any] | None:
+    """The coroutine a `_Timed.__await__` generator drives, None for anything else: it drives by `send` with a bare
+    `yield`, so what awaits it is not on the generator's `gi_yieldfrom` (TD-4436)."""
+    if getattr(obj, "gi_code", None) is not _Timed.__await__.__code__ or obj.gi_frame is None:
+        return None
+    return obj.gi_frame.f_locals.get("coro")
+
+
 async def timed(section: str, coro: Coroutine[Any, Any, Any]) -> Any:
     """`await timed("tick", self.tick())`: `coro` awaited, its loop time counted as `section` in `spent`; a coroutine
     itself, so a task can run it."""
@@ -280,8 +338,14 @@ async def beat(watch: Watch) -> None:
     busy by many short steps never goes `LATE` seconds without one."""
     loop = asyncio.get_running_loop()
     told = loop.time()
+    marks: tuple[float, float] | None = None  # the thread's and the process's processor seconds at the last beat
     while True:
         watch.stamp()
+        now = time.thread_time(), time.process_time()
+        if marks is not None:  # the first beat after a start only sets the marks
+            mine = now[0] - marks[0]
+            spent.computed(mine, now[1] - marks[1] - mine)
+        marks = now
         due = loop.time() + BEAT
         await asyncio.sleep(BEAT)
         if (late := loop.time() - due) >= SLOW:

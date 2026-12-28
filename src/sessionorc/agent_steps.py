@@ -11,7 +11,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any
 
-from sessionorc import agent_common, link
+from sessionorc import agent_common, link, stall
 from sessionorc.agent_common import log
 from sessionorc.models import PERSON, now_iso
 
@@ -144,10 +144,14 @@ class StepsMixin:
         self._steps_held.discard(name)
         said = _Said()
         token = _SAID.set(said)
-        try:
+
+        async def run() -> None:
             got = fn(*args)
             if inspect.isawaitable(got):
                 await got
+
+        try:
+            await stall.timed(f"tick · {name}", run())  # what `fn` does before it first waits too (TD-4436)
         except Exception as e:  # noqa: BLE001 — one step's fault is never the tick's
             self._step_failed(name, e)
             self._steps_off.add(name)
