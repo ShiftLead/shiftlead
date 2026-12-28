@@ -2,22 +2,29 @@
  "id": "TD-4446",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4446",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4446",
  "pr": 7281,
- "entered_at": "2026-12-28T20:58:36Z",
+ "entered_at": "2026-12-28T21:05:29Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ce18c9d863a45676f92bbc6bbd347941cf80921c",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T20:58:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read #7281 at ce18c9d86 against TD-4446's Done when and design \u00a74.6. The move keeps the route's behaviour but for the differences the pull request names; the three words, the prefix and environment, the caller's bounds and the blocked import are each held by a test I saw fail when that code was broken (four mutations). 226 terminal and UI tests pass on the head, and its precheck is green. The screenshot matches its line; no template, style or script changed, so page_widths.py had no changed page to read. A container node's install brings ptyprocess, since its first pip install takes the package's dependencies. One finding, minor: two open entries still name the removed file. docs/ledger/TD-3687.md (Fix) says PtySession is defined in ui/pty_bridge.py, and docs/ledger/TD-3721.md (Location and Fix) lists src/shiftlead/ui/pty_bridge.py; both should say src/sessionorc/terminal.py.",
+   "by": "ao-shiftlead-review-td-4446",
+   "to": "protected-read",
+   "head": "ce18c9d863a45676f92bbc6bbd347941cf80921c",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4446",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T21:00:33Z",
+    "ended": "2026-12-28T21:05:29Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 398606,
+      "cache_write": 94471,
+      "input": 12,
+      "output": 6110,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9577
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T21:05:29Z"
   }
  ],
  "intent": null,
