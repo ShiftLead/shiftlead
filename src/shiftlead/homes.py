@@ -1006,6 +1006,16 @@ def shared_name(branch: Branch, me: str) -> str:
     return name_of(named, branch.files) if named and named != me else ""
 
 
+def press_on(team: str, me: str, branch: Branch, now: datetime | None = None) -> str:
+    """The home a press that writes a record of `team` ("" a job with no team) is to be made on, "" where it is this
+    one: another listed home's team is its own, and one no home lists, or none, is the shared-work home's (§4.4c *An
+    answer may be given on either page*)."""
+    at = now or datetime.now(UTC)
+    if team and (got := whose(team, me, branch, at)).kind != NOBODY:
+        return got.name
+    return "" if does_shared(branch.shared, me) else shared_name(branch, me)
+
+
 def services(branch: Branch, me: str, now: datetime | None = None) -> bool | None:
     """Whether a started team of any listed home services the repo, one on another account apart, which works none of
     this home's pull requests; None with no other home listed, where this home's own records answer as they did

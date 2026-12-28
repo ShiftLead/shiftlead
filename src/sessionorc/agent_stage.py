@@ -299,8 +299,11 @@ class StageMixin:
     async def _notice_press(self, root: str, key: str, action: str, reason: str) -> dict[str, Any]:
         """The press's write on the record, on the state branch, as an operation (§4.4 *A press is an operation*)."""
         root, key = str(root), str(key)
-        if not any(n.get("key") == key for n in (self.__dict__.get("_notices") or {}).get(root, ())):
+        notice = next((n for n in (self.__dict__.get("_notices") or {}).get(root, ()) if n.get("key") == key), None)
+        if notice is None:
             raise RpcError(f"no notice {key!r}: it has left")
+        if on := notice.get("press_on"):  # another home holds its record (§4.4c)
+            raise RpcError(f"press it on {on}")
         if words := await self._homes_held_why(PurePath(root).name):  # type: ignore[attr-defined]
             raise RpcError(words)  # a home held back writes nothing (§4.4c)
         calls = home_call(TICK)
@@ -648,9 +651,11 @@ class StageMixin:
         orders, boards = board_orders(reading), reading.get("boards")
         if read is None or orders is None:
             return
+        branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
+        seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
         try:
             prs = copy.deepcopy(reading.get("prs"))
-            got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs)
+            got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs, **seen)
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
             log.exception("the notices of %s could not be read", root)
             return
@@ -711,6 +716,7 @@ class StageMixin:
             return
         # this home's id whatever was read: a shared duty asks `shared.json` in its own write's span (§4.4c)
         args = {**args, "home": self._homes_id()}  # type: ignore[attr-defined]
+        args["live_commit"] = self._live_commits().get(repo, "") if self._promotes_read else ""  # type: ignore[attr-defined]
         if branch_of_homes is not None:
             elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)
             args = {

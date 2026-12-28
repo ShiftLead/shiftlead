@@ -1014,6 +1014,7 @@ def notice_rows(repos: Mapping[str, Any] | None, now: datetime | None = None) ->
                     "entry": n.get("entry"),
                     "url": str(n.get("url") or ""),
                     "reason": str(n.get("reason") or ""),
+                    "press_on": str(n.get("press_on") or ""),
                     "subject": kind_subject("Seat stopped" if job else "Audit stopped", f"{repo} · {obj}"),
                     "team": "",
                     "at": since,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -55,6 +56,7 @@ class PromoteMixin:
                     datetime.now(UTC),
                     fetched,
                     emit=self._witness_precheck_soon,
+                    live_ref_leave=self._live_ref_leave(),
                 )
             if full:
                 self._promote_read_at = time.monotonic()  # after the read: one that raised is retried next tick
@@ -101,6 +103,24 @@ class PromoteMixin:
             if self._install_bad != repr(e):
                 log.warning("the live copy's install could not be read: %r", e)
             self._install_bad = repr(e)
+
+    def _live_ref_leave(self) -> Callable[[str], tuple[bool, str | None]]:
+        """What the survey's thread asks before it keeps a root's `promote/live` (§4.4c *Work that belongs to no
+        team*): whether this home does the shared work, asked of the home's loop, and when another gave it that work."""
+        loop = asyncio.get_running_loop()
+
+        async def ask(root: str) -> tuple[bool, str | None]:
+            if await self._does_shared_work(root) is not True:  # type: ignore[attr-defined]
+                return False, None
+            branch, me = self._homes_predicate(Path(root).name)  # type: ignore[attr-defined]
+            shared = (branch.shared if branch is not None else None) or {}
+            moved = shared.get("home") == me and shared.get("by") != "start"
+            return True, str(shared["at"]) if moved and shared.get("at") else None
+
+        def leave(root: str) -> tuple[bool, str | None]:
+            return asyncio.run_coroutine_threadsafe(ask(root), loop).result(30)
+
+        return leave
 
     def _note_install(self) -> None:
         """The person's one note while the install reads *not as built*, per `url` and reading: what was told is kept
@@ -220,7 +240,14 @@ class PromoteMixin:
         `auto`, `acts`, `stale` and `green` set from it, and kept as the held one, so the Inbox row a refusal leaves
         standing reads what was just read."""
         readings, notes, bad, moved, _ = await asyncio.to_thread(
-            promote_mod.survey, [root], {}, True, {}, datetime.now(UTC), press=True
+            promote_mod.survey,
+            [root],
+            {},
+            True,
+            {},
+            datetime.now(UTC),
+            press=True,
+            live_ref_leave=self._live_ref_leave(),
         )
         self._live_ref_moved(moved)
         # a run that reached its commit just now is concluded by this reading: its note is filed
@@ -346,7 +373,14 @@ class PromoteMixin:
         name = Path(root).name
         async with self._promote_lock:
             readings, notes, bad, moved, _ = await asyncio.to_thread(
-                promote_mod.survey, [root], {}, True, {}, datetime.now(UTC), press=True
+                promote_mod.survey,
+                [root],
+                {},
+                True,
+                {},
+                datetime.now(UTC),
+                press=True,
+                live_ref_leave=self._live_ref_leave(),
             )
             self._live_ref_moved(moved)
             for text, key in notes:

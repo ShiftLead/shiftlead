@@ -293,7 +293,9 @@ def seat_pass(
     for key in [*rest, *queued]:
         record = opened.get(key) or records.get(key)
         mine = record is not None and key in opened and busy(record, f)
-        got = step(store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=running and not mine, ours=ours)
+        got = step(
+            store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=running and not mine, ours=ours
+        )
         running = running or _started_one(got)
         steps.append(got)
     return tuple(steps)

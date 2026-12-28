@@ -114,7 +114,9 @@ class SyncMixin:
         if row is None:
             raise RpcError(f"{key} is not among the open pull requests the home last read")
         root = self._homes_root(name)  # type: ignore[attr-defined]
-        if root is not None and str(n) in (((self._repos.get(root) or {}).get("homes") or {}).get("elsewhere_prs") or {}):
+        if root is not None and str(n) in (
+            ((self._repos.get(root) or {}).get("homes") or {}).get("elsewhere_prs") or {}
+        ):
             raise RpcError(await self._homes_press_on(name, str(n)))  # type: ignore[attr-defined]
         if not row.get("handed"):
             if row.get("outside") == reports.LOGIN_UNREAD:

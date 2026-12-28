@@ -26,13 +26,15 @@ from __future__ import annotations
 import dataclasses
 import functools
 import logging
+import re
+import subprocess
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import board, builtinstore, gitinfo, ledger, paths, reports, teamstore, workorders
+from sessionorc import board, builtinstore, gitinfo, ledger, paths, promote, reports, teamstore, workorders
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
@@ -316,6 +318,7 @@ def run(
     branch_of_homes: homes.Branch | None = None,
     home: str = "",
     home_teams: Collection[str] = (),
+    live_commit: str = "",
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
@@ -329,7 +332,9 @@ def run(
     (§4.6, §4.9c act 4, TD-3461). `branch_of_homes` is the homes' files as the homes' step read them and `home` this
     home's id (§4.4c): the jobs' records of another home's team, or of one nobody lists, are left as they are; `teams`
     holds this home's alone, which the caller has seen to. A `Team:` line is then read against this home's teams
-    (`home_teams`) and every listed home's, and against the ledger's declared names where no homes' files were read."""
+    (`home_teams`) and every listed home's, and against the ledger's declared names where no homes' files were read.
+    `live_commit` is this home's live commit of the repo, "" unknown, which a live check is offered against where
+    another home is listed and each has a copy of its own (§4.4c)."""
     root = Path(root)
     elsewhere = homes.not_mine(home, branch_of_homes, now)
 
@@ -363,6 +368,9 @@ def run(
         log.exception("the stage pass of %s could not read the repo", root)
         return None
     sessions = sessions_read(graph, snapshotted)
+    not_live: frozenset[str] = frozenset()
+    if branch_of_homes is not None and homes.services(branch_of_homes, home, now) is not None:
+        not_live = _not_live_checks(root, ref, entries, live_commit)
     flows = {
         team: flow_now(root, entry.get("flow"), ref=ref, team=team, node=_node_of(entry, local))
         for team, entry in teams.items()
@@ -415,6 +423,7 @@ def run(
             jobs=jobs,
             disk_full=disk_full,
             moves_to=moves_to,
+            not_live=not_live,
         )
 
     held: list[orgmod.Org | None] = []
@@ -526,7 +535,7 @@ def run(
         got = dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
     got = dataclasses.replace(got, **accounts(got, jobs, audits, visited))
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
-        got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs))
+        got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs, branch_of_homes, home))
     got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local))
     fresh = now or datetime.now(UTC)
     refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
@@ -554,6 +563,50 @@ def run(
         branch_of_homes=branch_of_homes,
     )
     return dataclasses.replace(got, pr_waits=waits_on)
+
+
+EVENT_LIVE = re.compile(r"^\*\*(Event \(live[^)]*\)):\*\*", re.M | re.I)
+
+
+def _show(root: Path, spec: str) -> str | None:
+    cp = subprocess.run(
+        [*gitinfo.GIT, "-C", str(root), "show", spec], capture_output=True, text=True, timeout=30, check=False
+    )
+    return cp.stdout if cp.returncode == 0 else None
+
+
+def _not_live_checks(root: Path, ref: str, entries: Collection[Mapping[str, Any]], live: str) -> frozenset[str]:
+    """The `Kind: live-check` entries this home leaves (§4.4c *Its own copy each*): in a repo with `each_home`, each
+    whose file on main has an `event (live…)` section that is not in that file at this home's live commit, or whose live
+    commit is unknown. One with no such section, and any in a repo whose live copy is one for all, is offered as any
+    other is. A block that cannot be read says each home has its own, the safe side: the entry waits."""
+    try:
+        block = promote.block(root, ref)
+    except ValueError:
+        log.warning("the promote block of %s could not be read for its live checks", root, exc_info=True)
+        block = {"each_home": True}
+    if not (block or {}).get("each_home"):
+        return frozenset()
+    where = str(ledger.ledger_path(root).relative_to(root)).removesuffix(".md")
+    out: set[str] = set()
+    for e in entries:
+        if e.get("kind") != "live-check":
+            continue
+        tid = str(e.get("id"))
+        try:
+            text = _show(root, f"{ref}:{where}/{tid}.md")
+            sections = EVENT_LIVE.findall(text or "")
+            if not sections:
+                continue
+            built = _show(root, f"{live}:{where}/{tid}.md") if live else None
+        except (OSError, subprocess.TimeoutExpired):
+            log.warning("whether the build %s waits on is live in %s could not be read", tid, root, exc_info=True)
+            out.add(tid)
+            continue
+        have = {s.casefold() for s in EVENT_LIVE.findall(built or "")}
+        if any(s.casefold() not in have for s in sections):
+            out.add(tid)
+    return frozenset(out)
 
 
 def _taken(
@@ -645,16 +698,24 @@ def _notices(
     flows: Mapping[str, tuple[str | None, tuple[str, ...]]],
     orders: Collection[Mapping[str, Any]],
     prs: Mapping[str, Any] | None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> list[dict[str, Any]] | None:
-    """The repo's `notices` (`stage_notices.notices`, §4.4b). None where the records or the pull requests cannot be
-    read: the home keeps its last reading."""
+    """The repo's `notices` (`stage_notices.notices`, §4.4b), each to be pressed on another home saying which
+    (`press_on`, §4.4c). None where the records or the pull requests cannot be read: the home keeps its last
+    reading."""
     try:
         _records_, jobs, audits = _records(store)
         rows = rows_of(prs, stage_notices.pr_numbers(jobs), lambda n: _notice_row(root, n))
         if rows is None:
             return None
         docs, _copies = _docs(store, flows)
-        return stage_notices.notices(jobs, audits, rows=rows, orders=orders, docs=docs)
+        got = stage_notices.notices(jobs, audits, rows=rows, orders=orders, docs=docs)
+        if branch_of_homes is not None:
+            for n in got:
+                if on := homes.press_on(n["team"], home, branch_of_homes):
+                    n["press_on"] = on
+        return got
     except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
         log.exception("the notices of %s could not be read", root)
         return None
@@ -665,12 +726,14 @@ def unteamed_notices(
     orders: Collection[Mapping[str, Any]],
     boards: Mapping[str, Any] | None,
     prs: Mapping[str, Any] | None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> list[dict[str, Any]] | None:
     """A registered repo no team names: the home's old lines there retired, and its `notices` read, its audits' flows
     unread (§4.4b holds in every repo)."""
     store = StageStore(root)
     _retire_lines(store, Path(root), boards)
-    return _notices(store, Path(root), {}, orders, prs)
+    return _notices(store, Path(root), {}, orders, prs, branch_of_homes, home)
 
 
 def notice_press(root: str | Path, key: str, action: str, reason: str = "") -> dict[str, Any]:
@@ -992,7 +1055,9 @@ def unteamed_waits(
         local=local,
         cannot=lambda: None,
         elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
-        begins=None if branch_of_homes is None else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
+        begins=None
+        if branch_of_homes is None
+        else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
     )
 
 
@@ -1028,7 +1093,9 @@ def unteamed_pr_waits(
         cannot=lambda: None,
         team_cannot=lambda _team: None,
         elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
-        begins=None if branch_of_homes is None else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
+        begins=None
+        if branch_of_homes is None
+        else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
         logins=_logins(branch_of_homes),
     )
 

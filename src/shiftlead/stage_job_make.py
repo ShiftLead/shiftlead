@@ -26,10 +26,8 @@ from shiftlead.stagerecord import StageStore, StateMoved
 LOST_TWICE = "two job sessions in a row were lost or went silent"
 NOT_OURS = "another home does the repo's shared work"
 PR_CLOSED = "its pull request was closed unmerged, and its line is still decided"
-ANSWER_NOT_OURS = "another home does the repo's shared work"
-PR_CLOSED = "its pull request was closed unmerged, and its answer still stands"
-CARRY_NOT_OURS = "another home does the repo's shared work"
-PR_CLOSED = "its pull request was closed unmerged, and what it was to carry is on no branch"
+ANSWER_PR_CLOSED = "its pull request was closed unmerged, and its answer still stands"
+CARRY_PR_CLOSED = "its pull request was closed unmerged, and what it was to carry is on no branch"
 
 
 @dataclass(frozen=True)

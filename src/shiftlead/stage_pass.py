@@ -346,13 +346,19 @@ def open_targets(records: Mapping[str, Mapping[str, Any]], team: str) -> list[st
     return [k for k, r in records.items() if TD_ID.fullmatch(k) and r.get("team") == team and not r.get("closed_at")]
 
 
-def new_targets(records: Mapping[str, Mapping[str, Any]], entries: Iterable[Mapping[str, Any]], team: str) -> list[str]:
-    """Each entry `team`'s lane may take that no open record names, in the rank's order: the second sweep's targets."""
+def new_targets(
+    records: Mapping[str, Mapping[str, Any]],
+    entries: Iterable[Mapping[str, Any]],
+    team: str,
+    not_live: Collection[str] = (),
+) -> list[str]:
+    """Each entry `team`'s lane may take that no open record names, in the rank's order: the second sweep's targets.
+    A live check of `not_live` is left for a home whose own copy has its build (§4.4c)."""
     keys = {ledgerboard._num(k): k for k in records if TD_ID.fullmatch(k)}
     out: list[str] = []
     for e in sorted(entries, key=_rank_order):
         tid = str(e.get("id"))
-        if not TD_ID.fullmatch(tid) or not pickable_on(dict(e), team):
+        if not TD_ID.fullmatch(tid) or tid in not_live or not pickable_on(dict(e), team):
             continue
         key = keys.get(ledgerboard._num(tid))
         if key is None or records[key].get("closed_at"):
@@ -559,7 +565,7 @@ def new_sweep(
         return TeamPass(read=False)
     skip = first.turned | first.waiting
     steps = []
-    for tid in new_targets(records, repo.entries, repo.team):
+    for tid in new_targets(records, repo.entries, repo.team, repo.not_live):
         if ledgerboard._num(tid) in skip:
             continue
         steps.append(_entry_step(store, repo, reach, tid, records.get(tid), room, first.left, tries))
@@ -638,6 +644,7 @@ def repo_facts(
     merging: Collection[str] = (),
     started: bool = False,
     within_size: bool = False,
+    not_live: Collection[str] = (),
     named: Callable[[str], Mapping[str, Any] | None] | None = None,
     limits: stage_size.Limits | None = None,
     gates: bool = True,
@@ -697,6 +704,7 @@ def repo_facts(
         limits=limits,
         gates=gates,
         disk_full=disk_full,
+        not_live=frozenset(not_live),
     )
 
 

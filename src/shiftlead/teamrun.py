@@ -1877,9 +1877,7 @@ def in_repo(sessions: Collection[Mapping[str, Any]], root: str | Path) -> list[M
     return list(reading_mod.once_of("teamrun.in_repo", (sessions,), index).get(reading_mod.resolved(root), ()))
 
 
-def serviced(
-    root: str | Path, sessions: Collection[Mapping[str, Any]], homes: Mapping[str, Any] | None = None
-) -> bool:
+def serviced(root: str | Path, sessions: Collection[Mapping[str, Any]], homes: Mapping[str, Any] | None = None) -> bool:
     """Whether a team services the repo: one of its records here carries a team (§4.4 *In a team's
     lanes*, `repo_lanes`' teams). A repo none does has no lane for a red PR's order, which is then an
     Inbox row (§4.5a *Inbox row: red PR*, TD-613)."""
