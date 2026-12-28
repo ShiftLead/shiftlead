@@ -85,6 +85,15 @@ def _no_node_holds(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_kept_home_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Design §4.4 *A home call's module is found once*: the modules a process keeps would answer past a test's own
+    `entry_points`. Every test starts with none kept and leaves none."""
+    from sessionorc import agent_stage
+
+    monkeypatch.setattr(agent_stage, "_found", {})
+
+
+@pytest.fixture(autouse=True)
 def _no_known_prefixes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Design §4.4 *An entry's id carries its repo's short name*: what a process learned of repos (`entryid.learn`)
     says how a page writes an id. Every test starts knowing none, so no test's repos change another's pages."""
