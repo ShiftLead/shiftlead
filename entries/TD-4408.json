@@ -2,18 +2,18 @@
  "id": "TD-4408",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4408",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4408",
  "pr": 7267,
- "entered_at": "2026-12-28T20:41:18Z",
+ "entered_at": "2026-12-28T20:46:51Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:refused": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
+   "head": "2c8f6f0a6da37977c97de979b3770574d69088d1",
    "stage": "review",
    "outcome": "ship"
   },
@@ -208,6 +208,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T20:41:18Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 2c8f6f0a6da37977c97de979b3770574d69088d1. Every Done-when line has a test, and the 429 tests of the seven related files pass. The two earlier reviews' findings are fixed: the wiring of the merge check and of other homes' claims is tested, a filing job's lines added to an open entry count as filed, an old line dropped is refused at that job's end and merge, the design says which pull requests the check covers, and the auditors' brief reads clearly and waits for the run's own part. The live copy's commit holds TD-4407's build, as turning the tests audit on again asks. No new findings.",
+   "by": "ao-shiftlead-review-td-4408",
+   "to": "protected-read",
+   "head": "2c8f6f0a6da37977c97de979b3770574d69088d1",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4408",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T20:41:50Z",
+    "ended": "2026-12-28T20:46:51Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 200582,
+      "cache_write": 93100,
+      "input": 8,
+      "output": 4016,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8653
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 24,
+      "output": 13438,
+      "cache_read": 1393390,
+      "cache_write": 149258,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7416
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T20:46:51Z"
   }
  ],
  "intent": null,
