@@ -58,10 +58,13 @@ stays on the built-in flow and gets its later changes. If two stages that check 
 says which. Until then, press **Copy** on a flow and change the models in the copy.
 
 - **Some work still asks for a Claude reader, on every flow** (TD-4348). A few sessions start a second reader of their own,
-  on a Claude model unless your repo names another, and on another tool they cannot. These are the builder on `build`, each
-  audit's check of what it found on `design-wise`, a check of the live copy that has to wait, and two built-in seats, the
-  director and the tech lead. `build-review` avoids the first two. On `design-wise`, you can turn an audit off with
-  `every: never` under its name in the repo's `.shiftlead.yml`.
+  on a Claude model unless your repo names another, and on another tool they cannot. These are:
+  - on `build`, the builder, and the built-in jobs that act on your answers and pick up pull requests nobody holds;
+  - on `design-wise`, each audit's check of what it found. You can turn an audit off with `every: never` under its name in
+    the repo's `.shiftlead.yml`;
+  - on every flow, `build-review` too: a check of the live copy that has to wait, the job that picks up a pull request
+    nobody holds (one that only files work, updates the cadence, or came from the daily gate sweep), the director, the
+    tech lead, and the weekly sweep for stranded work.
 - **The built-in seats** (the tech lead, the sweep and the others) have a model pick each, on the Built-in seats page, and
   you can change them today. One of them, which sorts what you add with **+ Entry**, runs only on Claude Code: without it,
   you place what you add yourself.
