@@ -1384,6 +1384,7 @@ class HostAgent(
         self._uploads: dict[str, dict[str, Any]] = {}
         # the home's own install (§6 *The live copy is read as installed*, TD-3346): None where it is not read
         self._install: dict[str, Any] | None = None
+        self._loop_kept: tuple[float, dict[str, Any]] | None = None  # the `host` reading's `loop`, when made
         self._install_bad = ""  # the last read's failure, logged once
         self._install_read_at = float("-inf")
         self._promote_read_at = float("-inf")  # monotonic: the first tick reads
@@ -1959,7 +1960,10 @@ class HostAgent(
         subject and text name and its envelope's `repo` — computed here, never stored, and never the text)."""
         out = {"host": self.host, "home": self.home, "mode": self.mode, "home_reachable": self.home_reachable()}
         out["built_from"], out["started_at"] = dict(self.build), self.started_at
-        out["loop"] = stall.spent.view()  # the loop's account over the last hour (§4.4, TD-3102)
+        # the loop's account over the last hour (§4.4, TD-3102), made at most once in `LOOP_KEPT` (TD-4436)
+        if self._loop_kept is None or time.monotonic() - self._loop_kept[0] >= stall.LOOP_KEPT:
+            self._loop_kept = time.monotonic(), stall.pick(stall.spent.view())
+        out["loop"] = self._loop_kept[1]
         if self.mode == "home":
             out["links"] = {h: dict(v) for h, v in sorted(self.links.items())}
             out["promotes"] = self._promotes_view()
