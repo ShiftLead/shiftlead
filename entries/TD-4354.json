@@ -2,17 +2,18 @@
  "id": "TD-4354",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4354",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4354",
  "pr": 7194,
- "entered_at": "2026-12-28T01:15:52Z",
+ "entered_at": "2026-12-28T01:21:10Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "23dd4ebf7aeee6e1e65148d08bf5abc93d38f018",
+   "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T01:15:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 45e4e90ca. Ship; two minor findings. (1) minor: design 4.4b 'A blocker added after the move' says the pull request adding the blocker is red 'only where' the pin predates agent-cadence#TD-455 AND its precheck reads the moved repo's new ledger. A pin from before agent-cadence#TD-421 (samscrape 4fbb6ad, contractmatch and pneuma-ops e5793be) is also red where the machine does not have the moved repo, as docs/history/TD-4354.md itself records for 4fbb6ad. It errs on the blocked side and the cure is the same. (2) minor: docs/ledger/TD-4334.md Context says shiftlead#7143 'shows what the second one looks like', but #7143 also moved the pin in docs/cadence.toml (c16e3378 to 0e619ff), which the second pull request is not to do; say to copy it without the pin bump. Checked and held: the old-pin merge check's ledger row does not count cross-repo errors, so the pin bump can merge; agent-cadence#TD-455 and TD-457 read as described; three repos still declare Ledgerboard 2; no open roster entry is blocked by a samscrape entry.",
+   "by": "ao-shiftlead-first-read-td-4354",
+   "to": "second-read",
+   "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4354",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T01:17:59Z",
+    "ended": "2026-12-28T01:21:10Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 908688,
+      "cache_write": 100038,
+      "input": 22,
+      "output": 9933,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5904
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 40,
+      "output": 24463,
+      "cache_read": 1651181,
+      "cache_write": 182585,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1402
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T01:21:10Z"
   }
  ],
  "intent": null,
