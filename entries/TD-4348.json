@@ -2,17 +2,18 @@
  "id": "TD-4348",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4348",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
- "entered_at": "2026-12-28T17:17:34Z",
+ "entered_at": "2026-12-28T17:21:53Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ca3fad7f3ac94ab1831b5e49d05de1e3306b8447",
+   "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -573,6 +574,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T17:17:34Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "First read of #7226 at d2d469a05: ready. The fifth read's three fixes hold; on the pinned cadence_config.py, one bad key leaves get of the others answering while --json exits 2, and your-own-model passes the reader keys' checks. Two minor findings. 1. minor. docs/synopses/TD-4348.md, What you will see: a mistyped reader setting is said to leave sessions as today 'for that one reader', but by \u00a74.9c a bad review-model with fact-check-model unset leaves both readers as today. 2. minor. TD-4454 Done when has no test for \u00a74.9c's case of a fact-check-model with its own value while review-model cannot be read ('that value alone is tried before step 2'): a build that leaves both readers unset there would pass every listed test.",
+   "by": "ao-shiftlead-first-read-td-4348",
+   "to": "second-read",
+   "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:18:29Z",
+    "ended": "2026-12-28T17:21:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2013019,
+      "cache_write": 118950,
+      "input": 40,
+      "output": 16936,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8466
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 172,
+      "output": 107990,
+      "cache_read": 10549535,
+      "cache_write": 737459,
+      "turns": 85,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 5.085
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:21:53Z"
   }
  ],
  "intent": null,
