@@ -2,17 +2,17 @@
  "id": "TD-4466",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4466",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
- "entered_at": "2026-12-28T17:42:04Z",
+ "entered_at": "2026-12-28T17:47:03Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "49a9c37b59bdfc2eedce06ac39a05b3ad579c971",
+   "head": "b052ee31eb1c4a739b9cfbadf15edd71a7a23145",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -650,6 +650,81 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T17:42:04Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head b052ee31e (design, builds, synopsis; call sites checked in src/). The module, the merge table, the head-and-files rule and the brief slots hold against the code. Two findings. 1. build-changing, blocking: readers that find a merged pull request by a squash subject ending (#n) stay GitHub-only, and no build changes them. A GitLab squash ends (!n), as the design's own step table says. TD-4472 item 5 moves only reports._ledger_rows_on_main. Left out: (a) sessionorc/ledger.py:52 SQUASH. LiveReader (ledger.py:308-334, used at agent_tick.py:7362 and 7577) finds no commit for any PR on GitLab, so ledger.py:1043 reads every \"Kind: live-check #n\" as not live: a GitLab team with a promote never gets its live checks, with nothing said. The same pattern gives the Repo page's Merged column its PR (ledger.py:1675) and the promote line its number (ui/common.py:1295). (b) shiftlead/stage_audit_filing.py:49 MERGED_SUBJECT, used by stage_end.py:1367. On GitLab the run's merged set is always empty, so an audit's end refuses every \"Cause: #n\" as \"was not merged in the run's range\", which is false. Change: the design says these read GitLab's forms too and names the build (TD-4472 or TD-4476), with a test in its Done when. Where the project uses the \"Merge commit\" method (which \u00a74.9c offers an older GitLab), first-parent subjects carry no number at all; 4.5f-what-changed.md and \u00a74.9c \"A merge is read from git\" already read the \"See merge request ...!n\" line, so the same rule serves. 2. minor: docs/synopses/TD-4466.md says every kind of session runs \"on any of your machines\" and leaves out that for a container node the person must put a GitLab token of their own account (GITLAB_TOKEN, and GITLAB_HOST off gitlab.com) in the node's env file (\u00a74.4a \"A repo on GitLab\"). That is a step of theirs.",
+   "by": "ao-shiftlead-first-read-td-4466",
+   "to": "design",
+   "head": "b052ee31eb1c4a739b9cfbadf15edd71a7a23145",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:42:59Z",
+    "ended": "2026-12-28T17:47:03Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 1654913,
+      "cache_write": 155323,
+      "input": 28,
+      "output": 16844,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9553
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 10,
+      "output": 7059,
+      "cache_read": 30547,
+      "cache_write": 65995,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.017
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 154,
+      "output": 87080,
+      "cache_read": 9138292,
+      "cache_write": 757700,
+      "turns": 76,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.8157
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:47:03Z"
   }
  ],
  "intent": null,
