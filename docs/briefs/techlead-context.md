@@ -207,7 +207,10 @@ The cadence rules: `agent-cadence path cadence.md` prints the pinned file (this 
 in `docs/cadence.toml`). Every change goes branch → PR → squash merge; the pre-push hook blocks `main`.
 Every PR gets an **independent review** by the repo's `review-model` (code: round one's reviewer,
 `agent-cadence run cadence_config.py get review-model --first`, the rounds as cadence §4.8 sizes them)
-or a **fact-check** by its `fact-check-model` (docs: `get fact-check-model`), recorded
+or a **fact-check** by its `fact-check-model` (docs: `get fact-check-model`). A review stage's read is on its stage's
+model instead, and a session whose own tool cannot run the setting's model, or runs on it itself, is given another at
+launch (design §4.9c *The reader a session starts itself runs on a model its own tool has*; designed, not built,
+TD-4454). The read is recorded
 as a PR comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <model> · <code|docs> ·
 <n> findings` and which is never edited; merge only when `agent-cadence run check_cadence.py --pr
 N` exits 0. GitHub will refuse a merge too where the head carries no passing `cadence/precheck` status, on this repo,
