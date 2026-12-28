@@ -2,21 +2,21 @@
  "id": "TD-4348",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-4348",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
- "entered_at": "2026-12-28T15:57:57Z",
+ "entered_at": "2026-12-28T16:45:25Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 5
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "One more design pass \u2014 a design session says where the new note goes in a session's opening message and fixes the minor points, then the first reader reads it again.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "7a523383050a9abaf1a769ab534ad79e7ec7a7ad",
@@ -421,6 +421,55 @@
    "to": "design",
    "head": null,
    "at": "2026-12-28T15:57:57Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "",
+   "by": "ao-shiftlead-design-td-4348",
+   "to": "first-read",
+   "head": "ca3fad7f3ac94ab1831b5e49d05de1e3306b8447",
+   "run": {
+    "session": "ao-shiftlead-design-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T16:05:26Z",
+    "ended": "2026-12-28T16:45:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 2363083,
+      "cache_write": 129816,
+      "input": 48,
+      "output": 16275,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8368
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 174,
+      "output": 78405,
+      "cache_read": 10810110,
+      "cache_write": 605408,
+      "turns": 80,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 8.5741
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T16:45:25Z"
   }
  ],
  "intent": null,
