@@ -2,16 +2,17 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4319",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T16:34:23Z",
+ "entered_at": "2026-12-28T16:37:32Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e33732526de4a6bbf141e1dad0e4d735203988be",
+   "head": "9200ce7344f2e0911bf74448dbc828fc21fddff0",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T16:34:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7215 at 9200ce734. 7 findings, 1 build-changing. The fourth read's ten are answered in the text; Worth keeping has its three answers. Build-changing 1. When a running session on an own login moves is said two ways. 4.9d (A login on the person's own server): a refused key, a model no longer listed and a gone sign-in do not by themselves move or hold a running session; a session moves only when its own turn fails because the server was unreachable. 4.9e (A session moves down the list): a session moves when its login is not usable, an expired sign-in first among the causes, and excepts only 'does not answer' and 'full'; 4.2b makes a refused key or a missing model 'not usable' with answers true. TD-4440 item 5 carves out only the server being down, so next_login would move a working session for a refused key. Say one rule in 4.9d, 4.9e and item 5, with a test; if such a session stays, say what becomes of it, since a 401 is not server_down and it goes silent. Minor 2. 4.2b 'It moves where it can' against next_login, which moves nothing once the current login reads usable: a server that lists its models but drops requests reads answering again within a minute, so whether a held session with a second login moves is a race. Say whether the server mark makes its own login unusable to it. 3. 4.3 (A real model is tried first) and TD-4483 give the trial the launch and fence settings but not an environment of its own: opencode run --auto with no plugin and no guards, started from a builder's session, inherits its SHIFTLEAD_SESSION, its real ao, and the person's XDG folders. Say the script scrubs these, puts only the stand-in on PATH and points the XDG names into the scratch. 4. 4.3 gives server.json mode 0600 and no mode for the second file that holds the key. 5. 4.3 says the tool makes three tries at a header timeout (45 minutes) and, under the state feed, ten more tries of a failed request in about a minute and a half; say which failures get which count. 6. TD-4440 item 5's list of readers of the gated mark leaves out src/sessionorc/unanswered.py, which writes 'profile X is paused by the usage gate' for a seat that cannot answer; 4.2b says that text names the server. 7. TD-4440 item 2 has create skip the at_once test for a replay and also says no change to rpc_restart, but rpc_create has no argument that says replay: a restart of a named start reaches it like a first start. Say how create knows (the record it supersedes is on the account).",
+   "by": "ao-shiftlead-first-read-td-4319",
+   "to": "design",
+   "head": "9200ce7344f2e0911bf74448dbc828fc21fddff0",
+   "findings": {
+    "all": 7,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T16:34:38Z",
+    "ended": "2026-12-28T16:37:32Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1278999,
+      "cache_write": 158250,
+      "input": 22,
+      "output": 14150,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9025
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 122,
+      "output": 72031,
+      "cache_read": 7112545,
+      "cache_write": 581760,
+      "turns": 61,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.7588
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T16:37:32Z"
   }
  ],
  "intent": null,
