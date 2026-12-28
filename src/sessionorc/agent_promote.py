@@ -159,21 +159,20 @@ class PromoteMixin:
             repo=repo, branch=branch, held=held,
         )  # fmt: skip
 
-    def _promoter(self) -> Callable[[str, bool], tuple[str | None, bool] | None]:
+    def _promoter(self) -> Callable[[str, bool], tuple[str | None, str, bool] | None]:
         """The survey's `promoter`, asked from its thread: by the last reading, or with `ask` of the home's loop over
         origin's tip."""
         loop = asyncio.get_running_loop()
 
-        def whose(root: str, ask: bool) -> tuple[str | None, bool] | None:
+        def whose(root: str, ask: bool) -> tuple[str | None, str, bool] | None:
             if not ask:
-                elsewhere, _, named = self._promoter_last(root)
-                return elsewhere, named
+                return self._promoter_last(root)
             try:
                 got = asyncio.run_coroutine_threadsafe(self._promoter_asked(root), loop).result(LIVE_ASK_WAIT)
             except Exception:  # noqa: BLE001 — a slow origin is no leave to start, and never the survey's failure
                 log.warning("who promotes %s was not answered: nothing is started", root, exc_info=True)
                 return None
-            return None if got is None else (got["elsewhere"], got["named"])
+            return None if got is None else (got["elsewhere"], got["refused"], got["named"])
 
         return whose
 

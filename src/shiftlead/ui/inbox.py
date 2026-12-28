@@ -882,7 +882,7 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
         stale = r.get("stale") if isinstance(r.get("stale"), dict) and r.get("auto") else None
         stale = stale if not (held or flight or pre or (failed and blocks == r.get("main"))) else None
         # `auto` waits for one press here after the shared work moved (§4.4c): under *Needs you*, never over a hold
-        move = r.get("move_wait") if r.get("auto") and not (held or flight) else None
+        move = promote_mod.move_standing(r)
         auto_row = bool(r.get("auto")) and (behind or bool(stale)) and not (held or flight or pre)
         auto_row = auto_row and (not failed or bool(stale) or bool(move))
         by_hand = bool(r.get("by_hand")) and not (failed or held or flight or pre)

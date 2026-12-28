@@ -262,4 +262,7 @@ def test_main_ahead_on_the_chip_links_to_the_inbox_row_and_the_hover_says_when_a
     assert "auto on" not in build_chip({**info, "promotes": {"shiftlead": {**reading, "acts": None}}})["title"]
     for r in ({**reading, "ahead": 0, "main": built}, {**reading, "inflight": {"sha": "9" * 40}}):
         assert "href" not in build_chip({**info, "promotes": {"shiftlead": r}})
+    for elsewhere in ("alpha", ""):  # another home promotes it, or this one is held back: no row to link to (§4.4c)
+        got = build_chip({**info, "promotes": {"shiftlead": {**reading, "elsewhere": elsewhere}}})
+        assert "href" not in got and got["text"].endswith(" · main +3"), elsewhere
     assert "href" not in build_chip({**info, "promotes": {}})

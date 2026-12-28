@@ -26,7 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -529,6 +529,12 @@ def move_wait(repo: str, named: bool, at_main: bool, now: datetime) -> dict[str,
         end_move(repo, now)
         return None
     return got
+
+
+def move_standing(r: Mapping[str, Any]) -> Any:
+    """A reading's `move_wait` where it is what `auto` waits on, as the Inbox row and `ao promote status` say it: under
+    `auto`, with no hold and nothing in flight; else None."""
+    return r.get("move_wait") if r.get("auto") and not (r.get("held") or r.get("inflight")) else None
 
 
 def move_words(wait: Any, repo: str, now: datetime) -> str:
@@ -1752,7 +1758,7 @@ def survey(
     emit: Callable[[str, str, str, datetime], None] | None = None,
     press: bool = False,
     live_ref_leave: Callable[[str], tuple[bool, str | None]] | None = None,
-    promoter: Callable[[str, bool], tuple[str | None, bool] | None] | None = None,
+    promoter: Callable[[str, bool], tuple[str | None, str, bool] | None] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]], dict[str, str], list[str], list[str]]:
     """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314) carries
     `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes all three
@@ -1773,8 +1779,9 @@ def survey(
     (§4.4c); None asks nobody, a home alone. A pass that reads the checks keeps `green.json` (§6 *The newest green
     commit*, TD-2405), and every pass derives the reading's `green` from it. `promoter(root, ask)` is asked of a
     repo with no `each_home` whether this home promotes it (§4.4c *Work that belongs to no team*): `(elsewhere,
-    named)` as `shiftlead.homes.promoter` gives them, by the last reading, or with `ask` over origin's tip now, before
-    `auto` starts; None where it could not be asked, and then nothing is started. No `promoter`: a home alone."""
+    refusal, named)` as `shiftlead.homes.promoter` gives them, by the last reading, or with `ask` over origin's tip
+    now, before `auto` starts; None where it could not be asked, and then nothing is started. No `promoter`: a home
+    alone."""
     readings: dict[str, dict[str, Any]] = {}
     stale_told: list[str] = []
     notes: list[tuple[str, str]] = []
@@ -1801,9 +1808,9 @@ def survey(
         ask_whose = None if r["each_home"] else promoter
         named = False
         if ask_whose is None:
-            r["elsewhere"] = None
+            r["elsewhere"], r["refused"] = None, ""
         elif (got := ask_whose(str(root), False)) is not None:
-            r["elsewhere"], named = got
+            r["elsewhere"], r["refused"], named = got
         r["inflight"], r["failed"] = inflight(repo), failed(repo)
         if r["inflight"] and r["failed"] and kept_beside(r["inflight"], r["failed"]) is None:
             clear(repo, "failed")  # a home that died between a start's intent and its clear (TD-1554)
@@ -1885,7 +1892,7 @@ def survey(
         if go and ask_whose is not None:  # asked as the run is about to begin (§4.4c)
             got = ask_whose(str(root), True)
             if got is not None:
-                r["elsewhere"], named = got
+                r["elsewhere"], r["refused"], named = got
             go = got is not None and r["elsewhere"] is None
             if go:
                 r["move_wait"] = move_wait(repo, named, False, now)

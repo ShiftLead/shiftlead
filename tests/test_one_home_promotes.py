@@ -27,6 +27,7 @@ from sessionorc.agent_homes import HomesMixin
 from sessionorc.agent_promote import PromoteMixin
 from sessionorc.store import HostStore
 from shiftlead import homes
+from shiftlead.cli import _promote_line
 from shiftlead.stagerecord import StageStore
 from shiftlead.ui.common import live_divider
 from shiftlead.ui.inbox import promote_rows
@@ -390,12 +391,15 @@ def test_each_home_promotes_its_own_copy_held_back_or_not(repo, tmp_path, monkey
     asyncio.run(go())
 
 
-@pytest.mark.parametrize("team", ["bo", ""])
-def test_a_home_that_never_promoted_waits_for_one_press_once(world, team):
+@pytest.mark.parametrize("restarted", [False, True])  # True: named by an earlier build, before this one first reads
+def test_a_home_that_never_promoted_waits_for_one_press_once(world, restarted):
     async def go() -> None:
         w = world
-        w.a.team = "ao"
         await w.a.start()
+        if restarted:  # shared.json names it already, and this host agent has read nothing of the branch
+            w.a.on()
+            w.a.agent = _Agent(w.a.state)
+        assert promote.moved("repo") is None
         w.merge()
         r = await w.a.passed()
         assert not r["inflight"] and r["move_wait"]["name"] is None
@@ -462,6 +466,55 @@ def test_a_rollback_with_origin_away_goes_by_the_last_reading(world):
         await w.a.press(back=True)
         await w.a.finish()
         assert w.live_at() != head
+
+    asyncio.run(go())
+
+
+def test_the_status_line_says_the_wait_only_where_the_row_does(world):
+    async def go() -> None:
+        w = world
+        await w.a.start()
+        w.merge()
+        r = await w.a.passed()
+        wait = "auto waits for one press here: this home has not promoted repo before"
+        assert wait in _promote_line("repo", r)
+        for other in ({"auto": False}, {"held": {"sha": "0" * 40}}, {"inflight": {"sha": "0" * 40}}):
+            assert "waits for one press" not in _promote_line("repo", {**r, **other}), other
+        await w.a.press()
+        flying = await w.a.passed(later=timedelta())
+        assert flying["inflight"] or not flying["move_wait"]
+        assert "waits for one press" not in _promote_line("repo", flying)
+        await w.a.finish()
+
+    asyncio.run(go())
+
+
+def test_the_status_line_says_why_another_home_or_a_held_back_one_is_refused(world):
+    async def go() -> None:
+        w = world
+        await _two_teams(w)
+        w.merge()
+        assert f"\n  {ELSEWHERE}" in _promote_line("repo", await w.b.passed())
+        w.a.on()._homes_rec().setdefault("repos", {}).setdefault("repo", {})["aside"] = {"since": "x"}
+        assert f"\n  {homes.copy_words('repo')}" in _promote_line("repo", await w.a.passed())
+        del w.a.agent._homes_rec()["repos"]["repo"]["aside"]
+        assert homes.copy_words("repo") not in _promote_line("repo", await w.a.passed(later=timedelta()))
+        await w.a.finish()
+
+    asyncio.run(go())
+
+
+def test_a_press_asks_the_code_host_for_no_account(world, monkeypatch):
+    async def go() -> None:
+        w = world
+        await _two_teams(w)
+        asked: list[tuple] = []
+        monkeypatch.setattr(sync_mod, "home_login", lambda *a: asked.append(a))
+        w.a.on()
+        w.a.agent._logins.clear()
+        w.a.agent.__dict__.pop("_login_asked", None)
+        assert await w.a.agent._promoter_asked(str(w.a.root))
+        assert asked == []
 
     asyncio.run(go())
 
