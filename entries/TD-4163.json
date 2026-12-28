@@ -2,65 +2,21 @@
  "id": "TD-4163",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "second-read",
  "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
- "entered_at": "2026-12-28T02:19:52Z",
+ "entered_at": "2026-12-28T02:59:40Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix and read again": {
-   "blocked": true
-  },
-  "Fix, then second reader": "second-read",
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "87073bfd6b48-6fe615cf1d3599ae",
-  "ask": "The first reader has sent the plan for several people on one repo back three times; should a session fix it again?",
-  "context": "Read #7193 at ee1738bb9. Six findings, three blocking. 1. build-changing, \u00a74.4d \"Whose pull request it is\" (and TD-4412 Fix): in the order for a pull request nobody holds, step 2 is \"the home that does the shared work\", with no need for a started team. Two people on one account (which the section says is served): Ann's home has the shared work and its teams are wound down, Sam's has a started team. The order picks Ann's, which cannot run a job (\u00a74.4c: a job needs a started team); no home draws the red PR row, since the account has a started team; and TD-4414 stops the shared work passing to Sam's by itself. Sam's home could begin it and never does. Fix: step 2 only where that home has a started team. 2. build-changing, TD-4412 Done when against \u00a74.4d: the test asks that \"an account unread on either side leads to no job, no row and no merge\". The design says a listed home whose file has no login \"claims none\", and that a pull request whose author is no listed home's account is a collaborator's, with an \"another login's PR\" row and Hand over. So while Ann's account is unread, Sam's home draws that row for Ann's pull request by the design, and none by the test. Say which. 3. build-changing, docs/synopses/TD-4163.md \"The key choices\": \"so a newcomer cannot answer your questions by accident\" is false. \u00a74.4d \"Whose home it is\" says that with no other home listed nothing can tell and the newcomer goes by the worked-out name; and a newcomer who came to the name by git takes it from a person who came to it by the line, who is then not known. The person reads this to say Go, so state both cases. 4. minor, TD-4413 against \u00a74.4d and \u00a74.5a: TD-4413 has the Settings Sweep card's \"swept <age> ago\" become this home's own, and the Team page's route line for an each_home audit say \"on each machine\" (and never \"run by <name>\"). \u00a74.4d says none of this and neither \u00a74.5a row is changed, though the Sweep card row still says \"its board's stamp's age\". 5. minor, TD-4411 Blocked by: its Fix asks a departed person's question again by \"the shared-work home's\" pass, which is TD-3958 (open). TD-4411 waits only for TD-4410 and the decision. 6. minor, synopsis \"What it rules out\": \"a work order for each person\" means, in the design's \"What can wait\", a rank for each person; a work order here is a job on a stuck pull request.",
-  "answers": {
-   "Fix and read again \u2014 A session fixes the newest findings, and the first read's count starts again.": {
-    "blocked": true
-   },
-   "Fix, then second reader \u2014 A session takes the newest findings to the second reader instead, so another reader looks at the whole plan.": "second-read",
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A plan letting several people, each with their own machine and code-host account, work one repo. It says whose pull requests and questions are whose, and who does the shared chores. Nothing is built.",
-   "rounds": [
-    "First read, 27 December: A colleague's new machine could answer your questions, an unknown person read as yourself, and one person with two accounts was wrongly told nothing changes.",
-    "First read, 28 December: A second machine's transcripts were never scanned, and an entry someone kept for themselves would be offered to a colleague's sessions.",
-    "First read, 28 December: An entry moved to a colleague left its pull request stuck, and a repo naming no people could no longer start a team.",
-    "First read, 28 December: A stuck pull request can go to a machine that cannot work it, the design and a test disagree, and the summary overstates that newcomers cannot answer your questions."
-   ],
-   "open": "Three blocking points from the newest read, and three small ones. Each has a stated fix in the review.",
-   "links": [
-    "[Pull request #7193](https://github.com/ShiftLead/shiftlead/pull/7193)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/ee1738bb965cb56be004dcd531ec09ccf2931d4a/docs/synopses/TD-4163.md)"
-   ],
-   "full": "Read #7193 at ee1738bb9. Six findings, three blocking. 1. build-changing, \u00a74.4d \"Whose pull request it is\" (and TD-4412 Fix): in the order for a pull request nobody holds, step 2 is \"the home that does the shared work\", with no need for a started team. Two people on one account (which the section says is served): Ann's home has the shared work and its teams are wound down, Sam's has a started team. The order picks Ann's, which cannot run a job (\u00a74.4c: a job needs a started team); no home draws the red PR row, since the account has a started team; and TD-4414 stops the shared work passing to Sam's by itself. Sam's home could begin it and never does. Fix: step 2 only where that home has a started team. 2. build-changing, TD-4412 Done when against \u00a74.4d: the test asks that \"an account unread on either side leads to no job, no row and no merge\". The design says a listed home whose file has no login \"claims none\", and that a pull request whose author is no listed home's account is a collaborator's, with an \"another login's PR\" row and Hand over. So while Ann's account is unread, Sam's home draws that row for Ann's pull request by the design, and none by the test. Say which. 3. build-changing, docs/synopses/TD-4163.md \"The key choices\": \"so a newcomer cannot answer your questions by accident\" is false. \u00a74.4d \"Whose home it is\" says that with no other home listed nothing can tell and the newcomer goes by the worked-out name; and a newcomer who came to the name by git takes it from a person who came to it by the line, who is then not known. The person reads this to say Go, so state both cases. 4. minor, TD-4413 against \u00a74.4d and \u00a74.5a: TD-4413 has the Settings Sweep card's \"swept <age> ago\" become this home's own, and the Team page's route line for an each_home audit say \"on each machine\" (and never \"run by <name>\"). \u00a74.4d says none of this and neither \u00a74.5a row is changed, though the Sweep card row still says \"its board's stamp's age\". 5. minor, TD-4411 Blocked by: its Fix asks a departed person's question again by \"the shared-work home's\" pass, which is TD-3958 (open). TD-4411 waits only for TD-4410 and the decision. 6. minor, synopsis \"What it rules out\": \"a work order for each person\" means, in the design's \"What can wait\", a rank for each person; a work order here is a job on a stuck pull request.",
-   "recommend": "Fix and read again",
-   "because": "The three things still blocking are narrow fixes of a rule, a test and a sentence, and leave the plan's choices as they are.",
-   "by": "ao-shiftlead-first-read-td-4163"
-  },
-  "at": "2026-12-28T02:24:00Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix, then second reader \u2014 A session takes the newest findings to the second reader instead, so another reader looks at the whole plan.",
  "verdicts": {
   "first-read": {
    "head": "ee1738bb965cb56be004dcd531ec09ccf2931d4a",
@@ -456,6 +412,15 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T02:24:00Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix, then second reader \u2014 A session takes the newest findings to the second reader instead, so another reader looks at the whole plan.",
+   "by": "paul",
+   "to": "second-read",
+   "head": null,
+   "at": "2026-12-28T02:59:40Z"
   }
  ],
  "intent": null,
@@ -493,5 +458,7 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
