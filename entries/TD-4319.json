@@ -2,20 +2,20 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4319",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T19:52:16Z",
+ "entered_at": "2026-12-28T19:58:16Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "404449380ae0599018ab70a0e51fcf68cf4fa361",
+   "head": "20fd4dd29185d1c80a3bf1cadeece14d39ebcfb0",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
@@ -881,6 +881,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:52:16Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 20fd4dd29. Ready to merge. The three findings at 404449380 are answered, and what they claim about the code holds (no restart at home picks from a list; Brief me is the one pick there; the walk's last step knows only a metered login, which TD-4440 item 7 covers). One minor finding: the synopsis says a model on your own server is 'named own: and the server's name'; design 4.2b names it own: and the server's exact name for the model (own:qwen3-coder:30b), so a reader would take it for the machine's name.",
+   "by": "ao-shiftlead-first-read-td-4319",
+   "to": "second-read",
+   "head": "20fd4dd29185d1c80a3bf1cadeece14d39ebcfb0",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:55:36Z",
+    "ended": "2026-12-28T19:58:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1146417,
+      "cache_write": 138314,
+      "input": 24,
+      "output": 10974,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7777
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 234,
+      "output": 133941,
+      "cache_read": 14811121,
+      "cache_write": 1128127,
+      "turns": 115,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.3335
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:58:16Z"
   }
  ],
  "intent": null,
