@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4438",
+ "holder": null,
  "branch": "design-td-4438",
  "pr": 7220,
  "entered_at": "2026-12-28T16:13:14Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "e0d89199fb090aa693e8d7665b1be6245f71a73f",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e0d89199fb090aa693e8d7665b1be6245f71a73f",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -571,6 +576,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T16:13:14Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at e0d89199f. Claims checked against the code hold: REPORT_WRITE and which pushes close the link, a task per link frame, container_nodes(), the attach lines in cli.py, ptyprocess in the ui extra, the pty queue's 1 MiB and 256 KiB; on tmux 3.5a, tried on a private server, a detach and a killed session exit 0 and a server that went exits 1, as left and dead need. Worth keeping has its three answers. Four findings, all minor, none build-changing: (1) no words are given for term_open refused at a node or forwarded from one, though TD-4447's Done when asks for the design's words; (2) the terminal's new seen message shares its name with the existing seen call (rpc_seen, session/seen) and the design does not say they differ; (3) TD-4446 moves the pty bridge to sessionorc and does not name AGENTS.md:77 and README.md:50, which place it in shiftlead; (4) the synopsis's What it assumes leaves out that the three endings rest on tmux's exit codes as tried on 3.5a, while a node may run another tmux.",
+   "by": "ao-shiftlead-fact-check-td-4438",
+   "to": "merge",
+   "head": "e0d89199fb090aa693e8d7665b1be6245f71a73f",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4438",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T16:14:01Z",
+    "ended": "2026-12-28T16:16:29Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 859367,
+      "cache_write": 112772,
+      "input": 20,
+      "output": 9260,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6297
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T16:16:29Z"
   }
  ],
  "intent": null,
@@ -611,6 +657,10 @@
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e0d89199fb090aa693e8d7665b1be6245f71a73f",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
