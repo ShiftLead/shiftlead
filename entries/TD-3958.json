@@ -2,22 +2,29 @@
  "id": "TD-3958",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3958",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3958",
  "pr": 7218,
- "entered_at": "2026-12-28T04:20:01Z",
+ "entered_at": "2026-12-28T04:24:53Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "8070e9c34ac7395d7d42a9749be714224c9dc94e",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T04:20:01Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 8070e9c34. Nine findings, six blocking. The core (who takes shared.json, the ask, the cut-short sweep, an audit's last run) reads right. The screenshots match their lines, and cadence/precheck is now green on this head. Blocking: 1. build-changing: a collaborator's pull request gets its row on a second home as soon as a team takes it. In `stage_job_tick.pr_waits`, one carried by another home's job or stage record is written `{why: elsewhere}` with no `stranger`, and the new loop skips it as `carried`. `_homes_stamp` keeps only `stranger` ones in `elsewhere_prs`, so `login_pr_rows` draws the row here and `pr_hand` accepts the press. I ran it: uncarried gives `elsewhere, stranger: True`; carried by team bo's job, or by its stage record, gives `elsewhere` alone. So handing it over on beta makes the row appear on alpha. Design 4.4c: the row is drawn by \"the home of the record that carries it\", and on no other. 2. build-changing: work a session here holds is read as elsewhere. (a) `board_waits` marks a decided line with no job `elsewhere` without looking at who holds it, and `agent_tick.py` (`if waits.get(\"why\") == \"elsewhere\" or ...`) then mutes it even where `held` is not empty. (b) `unteamed_pr_waits` passes no `held_prs`, so in a repo with no team here a pull request held by a session here reads elsewhere, and `_stuck_pr` leaves it whatever `mine` says. The Done when asks \"that one a session here holds is read by this home whoever does the shared work\" (4.4c Stuck work, 2 before 4). 3. build-changing: a decided line is read stuck on two homes where their accounts differ. `board_waits` calls `begins()`, whose `mine_pr` defaults to True, so the exception for this home's own pull requests applies to board lines. I ran it with home b (no team, its own account) and a doing the shared work: b gets `no_team`, not `elsewhere`; with one account it gets `elsewhere`. The design gives a decided line to the shared-work home alone. Pass `mine_pr=False` there. 4. build-changing: a slow origin breaks the whole promote survey, a person's rollback included. `_live_ref_leave.leave` waits `.result(30)`, but the ask runs `git ls-remote` with a 60 s limit and first waits for the repo's homes lock. The TimeoutError is raised in `promote.survey` outside the `try` below it, which guards `keep_live_ref` alone. The pass then loses every repo's reading and the notes already concluded, and `_rollback` and `_fresh_reading` fail the press. Before this change `read_live_refs` answered None and the pass went on. A timeout is to read as \"not begun\". 5. build-changing: a refused hand-over names no home, or the wrong one. `_homes_press_on` takes `pr` and never uses it: it always names the shared-work home. Where this home does the shared work and the pull request's entry names beta's team, the refusal is \"press it on the other machine\"; with three homes it can name the wrong one. The design and the entry say \"press it on <name>\", the home the order gives it to. 6. build-changing: the named home loses a day's gate sweep if it is held back when the sweep comes due. `_does_shared_work` answers False both for \"another home's\" and for a home in its ten minutes' wait (and for CHECK). `_sweep_root` turns that False into None, and `_sweep_pass` keeps `_swept_on` for the day. A home that was reset sweeps at its start, inside the wait, so it does no sweep, event check or record pass until the next UTC day, and no other home does them. A home that takes the work over during the day has the same gap. Only a real \"another home's\" should count as done, and a move should make the sweep due. Minor: 7. minor: `homes.audits_left` counts an audit the other home's flow sets to `every: never`. If that home does the shared work, the audit is left to it and runs on neither. 8. minor: some asks come before there is something to do, against \"a pass with nothing to do asks nothing more\". `_fill` asks origin before `_builtin_login`, so a due sweeper with no usable login asks on every tick (2 s). On a home without the shared work, `_rank_flush` records a join it may not land as missed, so the flush, its ask and a `queue` broadcast repeat each minute for as long as the join stands. 9. minor: the entry is archived though Done-when lines have no test, among them the ones 1, 2, 3 and 5 break: a collaborator's row where a record carries it, a line or pull request held here, the refused hand-over. `test_a_pull_request_another_home_would_begin_reads_elsewhere_and_a_held_one_does_not` passes `held_prs` in by hand, so it cannot see 2(b). Add a test with each fix, through the function that is really called.",
+   "by": "ao-shiftlead-review-td-3958",
+   "to": "build",
+   "head": "8070e9c34ac7395d7d42a9749be714224c9dc94e",
+   "findings": {
+    "all": 9,
+    "blocking": 6
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3958",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T04:21:20Z",
+    "ended": "2026-12-28T04:24:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1017896,
+      "cache_write": 193397,
+      "input": 18,
+      "output": 14329,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0374
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T04:24:53Z"
   }
  ],
  "intent": null,
