@@ -2,17 +2,17 @@
  "id": "TD-3959",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3959",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3959",
  "pr": 7221,
- "entered_at": "2026-12-28T07:25:56Z",
+ "entered_at": "2026-12-28T07:33:32Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "09c5f3e4437e233799a8d32d7955e6f778a48774",
+   "head": "3f59e6b6e43da813dbb0c2b88f8845d5bef3b38e",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T07:25:56Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3f59e6b6e. The five findings of the last review are fixed, and the tests I ran pass (claims, homes, agent_homes, stuck, stage_read, first_shape_stuck, stage_tick, cli). Two findings to fix, both reproduced by running the code at the head, and one minor. 1. build-changing: a decided line claimed on another home is still reported stuck in a repo no team here names. `stage_tick.unteamed_waits` calls `board_waits` without `there` or `repo`, so the line reads `{why: no_team}`. `agent_tick`'s fallback to the other home's claim runs only where `waits` is empty, so it is skipped. Run with a line claimed on alpha: `unteamed_waits` on the other home gave `no_team` and the line had its `stuck` entry; with no waits reading it had none. Design 4.4c *Stuck work another home has*, 3, makes it elsewhere, and says the reading is made in `board_waits`, `pr_waits` and the two for a repo no team names; the entry's *Done when* asks for no stuck entry. Give `unteamed_waits` the other homes' claims (`homes.elsewhere` of the branch it is already passed) and test it through that function. Pull requests are right here, since `agent_tick` reads their claims after `pr_waits`. 2. build-changing: a claim made just after this home was taken over erases the `taken` mark before the homes' step has seen it. `homes.claim` writes a fresh file where `doc` has `taken`. Run: beta takes over alpha, then alpha claims TD-500, then alpha's step. Without the claim the step gives `end: [ao]` and the *was taken over by beta* note; with it, `end: []` and the *teams are beta's* note. So alpha's stage, job and audit sessions of that team are not ended and go on working entries whose records beta now has. Design 4.4c *A home that is gone*: the home that comes back finds `taken` before any act and ends those sessions. Where the file is `taken` and the step has not handled it, write nothing: leave the claim here as untold, for the step to write. Add a test of take-over, claim, step. 3. minor: a pull request whose entry is claimed on another home, with neither its number claimed nor its branch listed there, reads elsewhere for rule 13 but can still be a red-PR order and be given a job here: `red_prs` and `_drop_held_elsewhere` ask `holds_pr` alone. That is where its entry is one no session can take now, since a pickable entry's pull request is left out of the seat. Design: a home never begins what it reads as another's. Read from the code, not run. TD-3958 has the seat ask rule 13's function, so either read the entry's claim here or say on TD-3958 that it is left to it.",
+   "by": "ao-shiftlead-review-td-3959",
+   "to": "build",
+   "head": "3f59e6b6e43da813dbb0c2b88f8845d5bef3b38e",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3959",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T07:26:41Z",
+    "ended": "2026-12-28T07:33:32Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 685906,
+      "cache_write": 148716,
+      "input": 16,
+      "output": 7708,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4811
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 14727,
+      "cache_read": 1290581,
+      "cache_write": 164081,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8654
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T07:33:32Z"
   }
  ],
  "intent": null,
