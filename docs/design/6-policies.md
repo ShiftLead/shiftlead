@@ -1893,7 +1893,9 @@ is agent code and needs no grant; a session doing the same work does.
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
              wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763), or
              behind an entry that still blocks it (*designed, not built*, TD-3768): not
-             read, whether its team is started or not, since nothing is to act until the wait ends;
+             read, whether its team is started or not, since nothing is to act until the wait ends. The same holds while
+             its record waits for another pull request (`gate` with `on: pr`, *TD-465 waits for #437*; §4.9c *A finished
+             pull request that waits for another*; *designed, not built*, TD-4432): the one waited for is read by itself;
            - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
              (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
              (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
