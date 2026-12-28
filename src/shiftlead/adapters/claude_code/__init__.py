@@ -35,6 +35,7 @@ from sessionorc.adapters import (
     LaunchSpec,
     Link,
     Prompt,
+    Said,
     Transcript,
     account_match,
     handoff_turns,
@@ -715,7 +716,7 @@ class ClaudeCodeAdapter:
         {
             *("background", "composer", "context", "conversations", "links", "prompts", "spend", "title"),
             *("usage_report", "find", "home_env", "install_command", "signin_command", "is_home", "identity"),
-            *("models", "model_family", "new_home", "make_home", "handoff", "credentials_ok"),
+            *("models", "model_family", "new_home", "make_home", "handoff", "credentials_ok", "said"),
         }
     )
     marks_errors = True  # a tool result's `is_error` (design §4.3 `read_transcript`, TD-1491)
@@ -1012,6 +1013,34 @@ class ClaudeCodeAdapter:
         except OSError:
             return []
         return oldest_first([c for p in files if (c := transcript_mod.conversation(p)) is not None])
+
+    def said(self, needle: str, since: datetime, until: datetime, profile: str = "") -> list[Said] | None:
+        """Every line of the assistant's own top-level text that holds `needle`, written in `[since, until)`, in
+        every directory the profile's home has (design §4.3 `said`, TD-4123), oldest first. A file not written
+        since `since` is passed over unread; a subagent's file is not read. None when the profile is unknown. A
+        directory or file that cannot be read raises, so it never reads as no lines."""
+        try:
+            prof = profiles_mod.get(profile or None)
+        except (KeyError, ValueError):
+            return None
+        root = config_dir(prof) / "projects"
+        out: list[Said] = []
+        try:
+            projects = [d for d in root.iterdir() if d.is_dir()]
+        except FileNotFoundError:
+            return []  # this home has held no conversation
+        for directory in projects:
+            for p in directory.iterdir():
+                if p.suffix != ".jsonl":
+                    continue
+                try:
+                    if p.stat().st_mtime < since.timestamp():
+                        continue
+                    found = transcript_mod.said(p, needle, since, until)
+                except FileNotFoundError:
+                    continue  # the tool removed it under us
+                out.extend(Said(p.stem, at, text) for at, text in found)
+        return sorted(out, key=lambda s: (instant(s.at) or since, s.conversation))
 
     def links(self, session_id: str, cwd: Path, profile: str = "", *, cursor: int = 0) -> tuple[list[Link], int] | None:
         """The http/https URLs the session printed past byte `cursor` — its text and its tool results,
