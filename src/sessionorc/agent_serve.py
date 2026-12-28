@@ -82,6 +82,7 @@ def _await_chain(task: asyncio.Future[Any]) -> str:
     out: list[str] = []
     obj: Any = task.get_coro() if isinstance(task, asyncio.Task) else task
     while obj is not None and len(out) < 40:
+        obj = stall.unwrapped(obj) or obj  # through a timed section to what it drives (TD-4436)
         frame = getattr(obj, "cr_frame", None) or getattr(obj, "gi_frame", None)
         if frame is None:
             out.append(type(obj).__name__)
@@ -89,6 +90,15 @@ def _await_chain(task: asyncio.Future[Any]) -> str:
         out.append(f"{frame.f_code.co_qualname} ({Path(frame.f_code.co_filename).name}:{frame.f_lineno})")
         obj = getattr(obj, "cr_await", None) or getattr(obj, "gi_yieldfrom", None)
     return " → ".join(out) or "nothing"
+
+
+def _reply_text(req: dict[str, Any], resp: dict[str, Any]) -> bytes:
+    """`_reply_line` for this host's own socket, the loop's time making it counted as `replies` (§4.4 *What the calls
+    and the tick's steps spend is named too*, TD-4436); no caller of it is inside a timed section."""
+    start = time.perf_counter()
+    line = _reply_line(req, resp)
+    stall.spent.add("replies", time.perf_counter() - start)
+    return line
 
 
 def _said(word: Any) -> str:
@@ -543,7 +553,7 @@ class ServeMixin:
         if slow:
             age = time.monotonic() - start
             log.info("rpc %s from %s answered after %.0fs", _said(req.get("method")), _said(req.get("caller")), age)
-        writer.write(_reply_line(req, task.result()))
+        writer.write(_reply_text(req, task.result()))
         await writer.drain()
         return True
 
@@ -616,7 +626,7 @@ class ServeMixin:
                     line.cancel()
                     with contextlib.suppress(asyncio.CancelledError, ConnectionError):
                         await line
-                    writer.write(_reply_line(req, task.result()))
+                    writer.write(_reply_text(req, task.result()))
                     await writer.drain()
                     return
                 try:
@@ -667,7 +677,26 @@ class ServeMixin:
         peer_uid: int | None = None,
         conn: Any = None,
     ) -> dict[str, Any]:
-        """`link_host`: the request came over that node's link (step 5), so its caller is that
+        """One call, answered, its loop time counted as the section `call · <method>`, `call · other` for a method
+        there is none of, so a caller's words never name a section (§4.4, TD-4436). A call that blocks by design
+        (`modes.BLOCKING`) is in none: a section is counted when it ends, hours after such a call's steps ran."""
+        answer = self._dispatch_call(req, link_host=link_host, peer=peer, peer_uid=peer_uid, conn=conn)
+        name = str(req.get("method") or "")
+        if name in modes.BLOCKING:
+            return await answer
+        known = name if hasattr(self, f"rpc_{name}") else "other"
+        return await stall.timed(f"call · {known}", answer)
+
+    async def _dispatch_call(
+        self,
+        req: dict[str, Any],
+        *,
+        link_host: str | None,
+        peer: int | None,
+        peer_uid: int | None,
+        conn: Any,
+    ) -> dict[str, Any]:
+        """`_dispatch`'s work. `link_host`: the request came over that node's link (step 5), so its caller is that
         host's session — `id@host` here — and never this socket's. `peer`: the pid at the other end
         of this host's own socket, from its credentials — what design §4.8a judges the envelope's
         `caller` against; None for a link (identified by its key, never classified) and for a call

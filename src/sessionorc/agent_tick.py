@@ -720,7 +720,7 @@ class TickMixin:
         if self._derive_task is None or self._derive_task.done():
             # detached for the same reason the usage refresh is: `gh` talks to the network, and the
             # tick and its push must not wait on it (review 2026-09-11)
-            self._derive_task = asyncio.create_task(self._derive_reports(now))
+            self._derive_task = asyncio.create_task(stall.timed("task · reports", self._derive_reports(now)))
 
     def _due_sweep(self, snapshot_at: datetime) -> None:
         # the hourly sweep is a detached pass (§4.6 *The disk sweep*, TD-1945): a tick that finds the last pass still
@@ -802,7 +802,7 @@ class TickMixin:
     def _due_repos(self) -> None:
         if self._repos_task is None or self._repos_task.done():
             # detached as the usage refresh is: `gh` talks to the network (§4.4 *Repo facts*)
-            self._repos_task = asyncio.create_task(self._refresh_repos())
+            self._repos_task = asyncio.create_task(stall.timed("task · repos", self._refresh_repos()))
 
     async def _due_queue(self, now: datetime) -> None:
         if self._queue_due(now):  # at ten seconds, or sooner on what it reads (§4.4 *One owner*)

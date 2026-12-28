@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 from homes_stub import NoHomes
 
-from sessionorc import agent_stage, hosts, roomwait
+from sessionorc import agent_stage, hosts, roomwait, stall
 from sessionorc.agent_stage import STAGE_EVERY, StageMixin, refused_words, rested_words, stage_teams, told
 from sessionorc.client import AgentError, HomeStopping
 
@@ -123,6 +123,41 @@ def body(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
     monkeypatch.setattr(hosts, "local_host", lambda: SimpleNamespace(repos=lambda: ["/c/r", "/c/s"]))
     monkeypatch.setattr(hosts, "nodes", lambda: {"n": {}})
     return calls
+
+
+def test_the_pass_and_each_repos_part_are_the_stage_tasks_section(
+    monkeypatch: pytest.MonkeyPatch, body: list[dict[str, Any]]
+) -> None:
+    """TD-4436, design §4.4 *What the calls and the tick's steps spend is named too*: one section between the pass,
+    which copies the graph on the loop before any repo's part, and the parts it hands out."""
+    spent = stall.Spent()
+    monkeypatch.setattr(stall, "spent", spent)
+    graph = _Agent()._graph()
+
+    def slow_graph() -> Any:
+        end = time.thread_time() + 0.1
+        while time.thread_time() < end:
+            pass
+        return graph
+
+    def one_pass(agent: _Agent) -> None:
+        async def go() -> None:
+            agent._first_shape_off = True
+            agent._stage_due()
+            assert agent._stage_task is not None
+            await agent._stage_task
+            await asyncio.gather(*agent._stage_running().values())
+
+        asyncio.run(go())
+
+    agent = _Agent()
+    agent._graph = slow_graph  # type: ignore[method-assign]
+    agent._repos = {}
+    one_pass(agent)
+    got = spent.view()["sections"]["task · stage"]
+    assert got["n"] == 1 and got["busy"] >= 0.1 and not body
+    one_pass(_Agent())
+    assert spent.view()["sections"]["task · stage"]["n"] == 3 and len(body) == 1
 
 
 def test_a_repo_read_is_passed_with_what_only_the_home_holds(body: list[dict[str, Any]]) -> None:
