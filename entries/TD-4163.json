@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4163",
+ "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
  "entered_at": "2026-12-28T04:03:18Z",
@@ -15,7 +15,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -625,6 +630,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T04:03:18Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 12040c3ce: the seven minor findings of the read before stand, and I found no other; none blocks. For the builds: (1) TD-4413: before the each_home line is pushed, every listed home must be past the build, not only promote/live, since an older copy refuses the key. (2) \u00a74.4d What one person sees and the synopsis's Alone leave out the per-machine transcript audit; the synopsis also leaves out the earlier begin of a stuck pull request. (3) TD-4163 Worth keeping: three new notes, not four. (4) TD-4415's test 'whichever build' fails for a home before TD-4410 whose person is not the line's first name. (5) \u00a74.4d: an answer goes to the shared-work home of the asked person with no started team asked for. (6) A colleague's branch with no pull request is run with no Hand over. (7) A second person also waits on the Friction audit going live (TD-4413, then TD-4125), which the question's Caveats do not say.",
+   "by": "ao-shiftlead-fact-check-td-4163",
+   "to": "merge",
+   "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4163",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T04:03:27Z",
+    "ended": "2026-12-28T04:05:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 19135,
+      "cache_write": 35279,
+      "input": 2,
+      "output": 146,
+      "turns": 1,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.1445
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T04:05:13Z"
   }
  ],
  "intent": null,
@@ -677,6 +723,10 @@
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
