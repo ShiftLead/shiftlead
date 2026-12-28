@@ -6507,9 +6507,10 @@ class HostAgent(
                 return {"session": o.id, "at": at}
         return None
 
-    def _claim_repo(self, s: Session) -> str:
-        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`)."""
-        return mail.claim_repo(s, queue_mod.repo_roots(self._repos))
+    def _claim_repo(self, s: Session, names: Mapping[str, str] | None = None) -> str:
+        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`). `names` is the
+        readings' `queue.repo_roots`, from a caller that asks for many records and so makes it once."""
+        return mail.claim_repo(s, queue_mod.repo_roots(self._repos) if names is None else names)
 
     def _live_claims(self, ref: str | None = None, repo: str = "") -> Iterator[tuple[Session, str, str]]:
         """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given and
@@ -6518,10 +6519,11 @@ class HostAgent(
         counted apart*). Two ids of one repo are one entry by their number (`mail.same_claim`)."""
         now = datetime.now(UTC)
         want = mail.claim_key(ref, repo) if ref is not None else None
+        names = queue_mod.repo_roots(self._repos)
         for o in self._graph().values():
             if is_ended(o):
                 continue
-            theirs = self._claim_repo(o)
+            theirs = self._claim_repo(o, names)
             for e in o.progress:
                 if e.status != "claimed" or e.source != "declared":
                     continue
