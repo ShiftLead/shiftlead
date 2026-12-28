@@ -6,7 +6,11 @@ Under `batch: {findings: <n>, files: <m>}` an audit's `findings-filed` names its
 fork's; it adds the file of every entry the end names and of no other; each entry, read at its head, has a one-line
 `**Group:**` of one of the four kinds (`KINDS`) and a `**Findings:**` of one to `n` lines in at most `m` different
 files, each `- <where> — <what> (Cause: <cause>)` with its own cause in one of the two forms (`cause_problem`), one
-line alone where the kind is `behaviour` or the entry `design-first`; and no two entries would fit in one. An entry
+line alone where the kind is `behaviour` or the entry `design-first`; and no two entries would fit in one. It may
+also name an open entry
+whose list the pull request lengthens (*A later run adds to an open entry in place of filing another*, TD-4408;
+`stage_audit_add`): one that can still be added to, its old lines word for word and in order, its kind unchanged,
+checked as a new one for its new lines' causes; a list lengthened and not named is refused. An entry
 with `**Cause:** coverage goal` or `coverage waivers` is no group: its lines cite that cause, *Coverage*'s rules bound
 them, and one entry holds each. The home checks a form and its words, never that the findings truly belong together.
 
@@ -22,7 +26,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 
 from sessionorc import entryid
@@ -36,6 +40,7 @@ ALONE = "behaviour"  # the kind whose entry holds one finding
 GROUP = re.compile(r"(?P<kind>\S+) — \S.*")
 LINES_NO = re.compile(r":\d+(?:-\d+)?$")  # a `<where>`'s line or range, after its path
 RULE = "§4.9c *Findings worked together share an entry*"
+ADDS = "§4.9c *A later run adds to an open entry in place of filing another*"
 NEW_FORM = (
     "a `**Group:**` line, `<kind> — <what the findings share>` (" + ", ".join(f"`{k}`" for k in KINDS) + "), and "
     "`**Findings:**`, one `- <where> — <what> (Cause: <cause>)` a finding, each with its own cause"
@@ -60,6 +65,8 @@ class Filing:
     fork: bool
     added: tuple[str, ...]
     theirs: str | None = None  # why it is not the org's own (`stage_end.not_ours`, TD-3150)
+    # `{tid: (the default branch's findings lines, the head's)}` of each open entry whose list it changes (TD-4408)
+    lists: Mapping[str, tuple[Sequence[str], Sequence[str]]] = field(default_factory=dict)
 
 
 def _flat(text: str) -> str:
@@ -95,6 +102,11 @@ def lines_of(text: str | None) -> list[str]:
             break
         out.append(line.strip())
     return [x for x in out if x and x.strip("-")]
+
+
+def kept(was: Sequence[str], now: Sequence[str]) -> bool:
+    """Whether the old lines `was` stand word for word and in order at the head of `now`."""
+    return list(now[: len(was)]) == list(was)
 
 
 def merged_in(subjects: Sequence[str]) -> set[int]:
@@ -143,7 +155,7 @@ def _pr_problem(named: Sequence[str], pr: Filing | None, number: int, key: str) 
         )
     if pr.state != "OPEN":
         return f"#{number} is not open: the filing pull request stays open until the home merges it after the end"
-    if missing := [t for t in named if t not in pr.added]:
+    if missing := [t for t in named if t not in pr.added and t not in pr.lists]:
         return f"{', '.join(missing)}: #{number} does not add {'its' if len(missing) == 1 else 'their'} file"
     if extra := [t for t in pr.added if t not in named]:
         return f"#{number} adds {', '.join(extra)}, which the end does not name: name each entry it files"
@@ -160,6 +172,7 @@ class _Read:
     lines: int
     files: frozenset[str]
     apart: bool = False
+    stood: bool = False  # open on the default branch before the run: two such are never refused together
 
 
 def refusal(
@@ -170,39 +183,97 @@ def refusal(
     entry_at: Callable[[str], str | None],
     file_at: Callable[[str], str | None],
     merged: Callable[[], Collection[int] | None],
+    mine: Collection[str] | None = None,
+    closed: Callable[[str], str | None] = lambda _tid: None,
+    standing: Callable[[], Sequence[tuple[str, str]]] = lambda: (),
+    kinds_of: Callable[[str], str | None] = lambda _tid: None,
 ) -> str | None:
     """Why the end that names `named` and the filing pull request `number` (`pr` as read, None: not read) is refused
     under the limit `cap`, or None. `entry_at(tid)` and `file_at(path)` read a file at the pull request's head (None:
-    absent); `merged()` the pull requests merged in the run's range (None: not read)."""
+    absent); `merged()` the pull requests merged in the run's range (None: not read). `mine` are the named ids handed
+    out in the run (None: all of them), `closed(tid)` why the open entry `tid` can no longer be added to, and
+    `standing()` the `(id, text)` of each open entry that can be, read on the default branch; `kinds_of(tid)` the
+    `Group:` kind it has there, which stands (None: the pull request files it)."""
+    lists = pr.lists if pr is not None else {}
+    mine = named if mine is None else mine
+    if stray := [t for t in named if t not in mine and t not in lists]:
+        return (
+            f"{', '.join(stray)} {'was' if len(stray) == 1 else 'were'} not filed in this run and #{number} adds no "
+            "finding to " + ("it" if len(stray) == 1 else "them") + ": name the entries you filed, with ids `ao td "
+            "reserve` gave you since the run started, and those you added findings to"
+        )
     if why := _pr_problem(named, pr, number, "batch"):
         return why
+    if unnamed := [t for t in lists if t not in named]:
+        return (
+            f"#{number} changes the findings of {', '.join(unnamed)}, which the end does not name: name each entry "
+            f"you add to, or give it back its lines ({ADDS})"
+        )
     read: list[_Read] = []
     for tid in named:
         text = entry_at(tid)
         if text is None:
             return f"{tid}: its file could not be read at #{number}'s head"
-        got = _entry_problem(tid, text, cap, file_at, merged)
+        old = 0
+        if tid in lists:
+            if why := _added_to_problem(tid, lists[tid], closed(tid)):
+                return why
+            old = len(lists[tid][0])
+        got = _entry_problem(tid, text, cap, file_at, merged, old)
         if isinstance(got, str):
             return got
-        read.append(got)
+        if (was := kinds_of(tid)) and was != got.kind:
+            return f"{tid}: its `**Group:**` kind stands: it was `{was}`, not `{got.kind}` ({ADDS})"
+        read.append(replace(got, stood=tid in lists))
+    if any(not r.stood for r in read):
+        read += [r for tid, text in standing() if tid not in named and (r := _standing(tid, text)) is not None]
     return _together_problem(read, cap)
+
+
+def _added_to_problem(tid: str, lists: tuple[Sequence[str], Sequence[str]], closed: str | None) -> str | None:
+    """Why the open entry `tid`, whose findings went from the first list to the second, is refused, or None."""
+    was, now = lists
+    if closed:
+        return f"{closed}: file its new lines in a new entry and give it back its own ({ADDS})"
+    if not kept(was, now) or len(now) <= len(was):
+        return (
+            f"{tid}: its old lines stand word for word and in order, with your new ones after them: none is changed "
+            f"or taken out ({ADDS})"
+        )
+    return None
+
+
+def _standing(tid: str, text: str) -> _Read | None:
+    """An open entry that can be added to, as the refusal of two that would fit in one reads it: no cause is checked.
+    None where it has no kind of the four or no finding's line."""
+    group = section(text, "Group")
+    kind = group[0].split()[0] if group and group[0].split() else ""
+    found = [m for line in lines_of(text) if (m := FINDING.fullmatch(line.strip()))]
+    if kind not in KINDS or not found:
+        return None
+    files = frozenset(LINES_NO.sub("", m.group("where")) for m in found)
+    return _Read(tid, kind, len(found), files, kind == ALONE, stood=True)
 
 
 def _together_problem(read: Sequence[_Read], cap: flow3.Batch) -> str | None:
     """Why the entries, each in form, are refused together, or None: two of one coverage cause, or two that would fit
     in one."""
     for a, b in combinations(read, 2):
-        if a.kind != b.kind:
+        if a.kind != b.kind or (a.stood and b.stood):
             continue
         if a.kind in COVERAGE:
             return f"{a.tid}, {b.tid} share the cause `{a.kind}`: one entry holds it"
         together, files = a.lines + b.lines, a.files | b.files
         if a.apart or b.apart or not a.files & b.files or together > cap.findings or len(files) > cap.files:
             continue
+        old = a if a.stood else b if b.stood else None
+        cure = "file them as one"
+        if old is not None:
+            cure = f"add your lines to {old.tid}, which is open and can be added to, and name it"
         return (
             f"{a.tid} and {b.tid} would fit in one entry: both `{a.kind}`, with `{sorted(a.files & b.files)[0]}` in "
             f"common, and together {together} findings in {len(files)} files, inside {cap.findings} in {cap.files}: "
-            f"file them as one ({RULE})"
+            f"{cure} ({RULE})"
         )
     return None
 
@@ -269,8 +340,10 @@ def _entry_problem(
     cap: flow3.Batch,
     file_at: Callable[[str], str | None],
     merged: Callable[[], Collection[int] | None],
+    old: int = 0,
 ) -> str | _Read:
-    """Why the entry is refused, or what was read of it."""
+    """Why the entry is refused, or what was read of it. The causes of its first `old` lines, which stood before the
+    run, are not checked again."""
     said = section(text, "Cause")
     cause = _flat(said[0]) if said else ""
     if cause in COVERAGE:
@@ -288,11 +361,14 @@ def _entry_problem(
     if not lines:
         return f"{tid} has no `**Findings:**` (write it with `ledger.py edit --section Findings`)"
     files = set()
-    for line in lines:
+    for i, line in enumerate(lines):
         got = _finding_line(tid, line)
         if isinstance(got, str):
             return got
         where, own = got
+        if i < old:
+            files.add(LINES_NO.sub("", where))
+            continue
         if own in COVERAGE:
             return f"{tid}: `{line}`: `{own}` is a `**Cause:**` entry's, never a finding's in a group ({RULE})"
         if why := cause_problem(own, file_at, merged):

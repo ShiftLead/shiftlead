@@ -73,10 +73,7 @@ flows:
       # path once pytest has ended: the suite refuses every write under the runner's home (tests/conftest.py, TD-2446),
       # where the home's path lies (TD-3203). Vendored code is tested at its source, so `ignore:` names the paths the
       # code audit's `size:` leaves out below (*Code a repo copies in from another is not counted*, TD-4184).
-      # Off since 2026-12-27, at Paul's word, until audits group what is worked together (TD-4357): one run filed 97
-      # entries. TD-4408's build takes `every: never` out; the next run then counts from this audit's last start.
       tests-audit:
-        every: never
         touching: [src/**, tests/**]
         coverage:
           tools:

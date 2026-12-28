@@ -9,8 +9,8 @@ import subprocess
 import pytest
 from conftest import kill_private_server, private_socket_name, wait_for_sync
 
+from sessionorc.terminal import run_jump
 from sessionorc.tmux import Tmux
-from shiftlead.ui.pty_bridge import run_jump
 
 pytestmark = pytest.mark.integration
 

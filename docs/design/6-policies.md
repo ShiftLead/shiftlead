@@ -2679,7 +2679,7 @@ is agent code and needs no grant; a session doing the same work does.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
   never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*; *designed, not built*, TD-2363: today an unread main drops the repo from the readings, so no such wait is counted or told), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
-  `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
+  `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no other home's promote or this home held back, no wait for one press after the shared work moved here (§4.4c), no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*; for (2) main's reading's own
@@ -2688,8 +2688,8 @@ is agent code and needs no grant; a session doing the same work does.
   and `stale.json`'s **`waiting`**, the first `auto` pass that found the policy not starting with none of
   the exclusions above standing — main ahead with a precondition unmet, or live or main unread (no
   `ahead_since`, so `waiting` alone) — written then, and cleared when the wait ends (a run starts, live
-  catches up) and on any pass where an exclusion stands (something in flight, a hold, a failed precheck
-  on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends; a readings'
+  catches up) and on any pass where an exclusion stands (something in flight, another home's promote or this home held back,
+  the wait for one press after the shared work moved here, a hold, a failed precheck on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends; a readings'
   pass with `auto` off clears it too (a write only when the file holds it), so a stretch with `auto` off
   carries no count over: so turning `auto` on, ending a hold or
   clearing a failure while main is days ahead stands only two hours of `auto`'s own waiting later, never
@@ -3224,6 +3224,26 @@ is agent code and needs no grant; a session doing the same work does.
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
+    - **It tells of a Queue that keeps the browser busy** (TD-4492; designed, built by TD-4496): last of all, the
+      browser half reads the main thread's tasks of `/queue` and `/queue?filter=needs-you` as §4.5 *Responsiveness*
+      rule 4 (*How the figure is read*) says, three reads of each, the two pages in turn, each after a load that is
+      not read. A read is a trace of one load up to five seconds after its first paint, not ten: no unasked re-read is
+      sent before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws
+      whole, does not change it. A page that says its rows are still loading is not read. The log has a line a page,
+      its median by processor time and by the clock, the size of its largest task and the load: *tasks Queue /queue ·
+      176 ms of processor time (427 by the clock), largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule
+      judges at, the promote's note has a line, *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the
+      first paint — load 30.1 on 24 CPUs* (*Queue, needs you* for the other); past that load the log's line ends *not
+      judged* and the note has none. It fails nothing. It takes some 45 seconds, starts no read that could end past
+      `DEADLINE`, saying which pages it left out in the log, and is counted in the child's uncut timeout; the reading
+      before the install skips it, and a browser that gives no trace, or one with no processor times, is said in the
+      log and judges nothing. The two reads by hand are the same function: `scripts/smoke.py --tasks` reads the
+      installed UI's two pages and exits, `--reads` (nine) reads of each over `--window` (ten) seconds, printing each
+      read and the medians; over ten seconds a re-read can land, and a hidden document would draw it whole, so there
+      the document stays seen and the two places it says so to the home are changed in the page before they are sent:
+      its stream's `visible` is sent false, and its count read goes without `watching` (never by Playwright's routing
+      of requests, which turns the browser's cache off). Every request but a GET is answered in the page and never
+      sent. It says for each read whether a re-read's answer landed in it and whether that had a body.
     - **A slow load is not yet a broken one** (TD-2513, TD-2919; the browser half judged
       like against like by TD-3096, TD-3099). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that

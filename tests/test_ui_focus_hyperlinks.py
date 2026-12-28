@@ -13,15 +13,15 @@ import select
 import shutil
 import subprocess
 import time
+from pathlib import Path
 
 import pytest
 from conftest import kill_private_server, private_socket_name, scratch_dir
 
-from sessionorc import containers
+from sessionorc import containers, terminal
 from sessionorc.tmux import Tmux
 from sessionorc.tmux import attach_argv as tmux_attach_argv
 from shiftlead.ui import help as helpmod
-from shiftlead.ui import pty_bridge
 
 UI = pathlib.Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui"
 TARGET = "https://claude.ai/code/artifact/td847"
@@ -38,9 +38,9 @@ def test_only_the_bridge_asks_for_hyperlinks():
     assert tmux_attach_argv("ao-x", socket_name="s", features=("hyperlinks",)) == [
         "tmux", "-L", "s", "-T", "hyperlinks", "attach", "-t", "=ao-x:"
     ]  # fmt: skip
-    assert pty_bridge.attach_argv("ao-x", features=("hyperlinks",))[:3] == ["tmux", "-T", "hyperlinks"]
+    assert terminal.attach_argv("ao-x", features=("hyperlinks",))[:3] == ["tmux", "-T", "hyperlinks"]
     # without features, no `-T`: `ao focus` and every other caller keep their argv
-    assert "-T" not in tmux_attach_argv("ao-x") and "-T" not in pty_bridge.attach_argv("ao-x", socket_name="s")
+    assert "-T" not in tmux_attach_argv("ao-x") and "-T" not in terminal.attach_argv("ao-x", socket_name="s")
     assert "-T" not in containers.attach_argv_in("c", "u", "ao-x")
     inside = containers.attach_argv_in("c", "u", "ao-x", features=("hyperlinks",))
     # the flag goes after the binary, so the websocket's `inside` still splits at "tmux"
@@ -50,9 +50,9 @@ def test_only_the_bridge_asks_for_hyperlinks():
 
 @pytest.mark.unit
 def test_the_terminal_websocket_attaches_with_hyperlinks():
-    src = (UI / "app.py").read_text()
-    assert 'attach_argv(sid, socket_name=sock, features=("hyperlinks",))' in src
-    assert 'sid, features=("hyperlinks",))' in src[src.index("attach_argv_in(reach") :][:200]
+    # the one attach, a container node's included, is `serve`'s: the route gives it only what goes before `tmux`
+    src = Path(terminal.__file__).read_text()
+    assert '[*inside, *attach_argv(session_id, socket_name=socket_name, features=("hyperlinks",))]' in src
 
 
 @pytest.mark.integration
@@ -73,7 +73,7 @@ def test_an_osc8_run_reaches_the_bridges_attach_with_its_target(tmp_path):
     proc = None
     try:
         time.sleep(0.5)  # the printf has run before the client attaches
-        argv = pty_bridge.attach_argv("ao-link", socket_name=sock, features=("hyperlinks",))
+        argv = terminal.attach_argv("ao-link", socket_name=sock, features=("hyperlinks",))
         proc = subprocess.Popen(argv, stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
         got, end = b"", time.monotonic() + 5
         while time.monotonic() < end and TARGET.encode() not in got:

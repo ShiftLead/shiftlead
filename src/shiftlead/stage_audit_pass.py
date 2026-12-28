@@ -117,6 +117,7 @@ class AuditReach:
     close_fix: Callable[[str, str], Any] | None = None
     size: Callable[[str, str | None, code_size.Config], Mapping[str, Any]] | None = None
     nudge: Nudge | None = None  # a line to a holder at rest (§4.9c act 4, TD-3459); None: none
+    begun: Callable[[int], str | None] | None = None  # why a filing is not to be merged (`stage_audit_add`, TD-4408)
     born: Callable[[], datetime | None] | None = None
     entry_open: Callable[[str], bool | None] | None = None
 
@@ -529,6 +530,13 @@ def land_filing(
         return refused(f"the merge gate failed on {rows}")
     if verdict != "pass":
         return unread("the merge gate gave no reading")
+    if r.begun is not None:  # just before the merge: a build may have begun an entry the run added findings to
+        try:
+            taken_up = r.begun(pr)
+        except Exception as e:  # noqa: BLE001 — a ledger or a forge not read is no reading, whatever it raised
+            return unread(f"whether its entries can still be added to could not be read: {e}")
+        if taken_up:
+            return refused(taken_up)
     try:
         why = r.land(pr, head)
     except Exception as e:  # noqa: BLE001 — a merge that cannot run is tried again

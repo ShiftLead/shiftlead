@@ -206,7 +206,7 @@ def end(
         facts=forge if forge is not None else Forge(fix_pr()),
         filing=filing,
         cap=lambda _team, _key: batch,
-        check_filing=(lambda named, n, run, cap: filed) if filed is not None else None,
+        check_filing=(lambda named, n, run, cap, _mine: filed) if filed is not None else None,
     )
 
 

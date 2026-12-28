@@ -5,7 +5,7 @@
 groups = ["default", "dev", "ui"]
 strategy = ["inherit_metadata"]
 lock_version = "4.5.0"
-content_hash = "sha256:2db2b096fa6050f909c05a5959a8cf8ca0bd26d23d071958f59b3231c1f8f186"
+content_hash = "sha256:befbd00c185a708049c759e9a2ad824a5452d78503bb3a745779b7e8a0a91b71"
 
 [[metadata.targets]]
 requires_python = ">=3.12"
@@ -1336,7 +1336,7 @@ files = [
 name = "ptyprocess"
 version = "0.7.0"
 summary = "Run a subprocess in a pseudo terminal"
-groups = ["ui"]
+groups = ["default"]
 files = [
     {file = "ptyprocess-0.7.0-py2.py3-none-any.whl", hash = "sha256:4b41f3967fce3af57cc7e94b888626c18bf37a083e3651ca8feeb66d492fef35"},
     {file = "ptyprocess-0.7.0.tar.gz", hash = "sha256:5c5d0a3b48ceee0b48485e0c26037c0acd7d29765ca3fbb5cb3831d347423220"},
