@@ -224,6 +224,11 @@ def test_the_judge_finds_a_login_on_a_home_with_no_profiles_yml(monkeypatch, tmp
     (tmp_path / "logins.yml").write_text(json.dumps(data), encoding="utf-8")
     monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
     monkeypatch.delenv("CI", raising=False)
+    # `judge` imports the script by name, which in the whole suite would answer with the `tests/conformance` package
+    spec = importlib.util.spec_from_file_location("conformance", ROOT / "scripts" / "conformance.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    monkeypatch.setitem(sys.modules, "conformance", script)
     ran = []
     monkeypatch.setattr(jd, "run", lambda args, entry: ran.append((args.adapter, entry)) or 0)
     assert jd.main(["fact-checker", "--profile", "cand"]) == 0
