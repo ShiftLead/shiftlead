@@ -2,22 +2,29 @@
  "id": "TD-4488",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4488",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4488",
  "pr": 7286,
- "entered_at": "2026-12-28T23:10:36Z",
+ "entered_at": "2026-12-28T23:25:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "4a67bcce7b285cd6e48537dec70fe1abd8cef075",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-28T23:10:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4a67bcce7. The code does what TD-4488 asks: the walk gave the same list, in the same order, as sorted(rglob) on 12,310 live transcripts, and the full precheck passed at this head. Three findings, two blocking. 1. build-changing: the design now contradicts itself. docs/design/4.9c-flows.md:2810 (*The records are read once*) still says \"A file is kept parsed by its content's id for as long as the held tip has it, each caller handed a copy of its own\". This change keeps only the text and parses it at each call, as \u00a74.4 now says. Reword that sentence in this pull request: the file's text is kept by its content's id, and each caller's copy is parsed from it. 2. build-changing: tests/test_transcript_walk.py:78 patches glob._StringGlobber, which Python 3.12 does not have (it is in CPython's Lib/glob.py on the 3.13 branch and not on 3.12). pyproject.toml has requires-python >=3.12 and .github/workflows/ci.yml runs 3.12 and 3.13, so test_a_folder_removed_during_the_walk_is_passed_over stops with AttributeError on 3.12, and CI is red there for every fork's pull request. The precheck runs 3.13 only, so it cannot show this. Test _transcripts on every version, and compare with rglob only where that class exists. Found by reading the two sources, not by a run on 3.12. 3. minor: there is no docs/history/TD-4488.md. AGENTS.md sends the dated fact there, and the sibling builds TD-4486 and TD-4487 each have one. The before and after times (316 to 141 ms, 851 to 394 ms) and the finding that rglob passes over an unreadable folder, so the adapter's \"unreadable:\" reason could not fire, stand only in the pull request's body. Put them under a ## \u00a74.4 heading. Not counted as a finding: the branch conflicts with main in docs/design/4.4-host-agent.md, since TD-4487's bullet beside this one has merged. Merge main in with the fixes, keeping main's TD-4487 bullet and this branch's TD-4488 one.",
+   "by": "ao-shiftlead-review-td-4488",
+   "to": "build",
+   "head": "4a67bcce7b285cd6e48537dec70fe1abd8cef075",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4488",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T23:10:55Z",
+    "ended": "2026-12-28T23:25:24Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 396368,
+      "cache_write": 81269,
+      "input": 12,
+      "output": 5956,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8486
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-28T23:25:24Z"
   }
  ],
  "intent": null,
