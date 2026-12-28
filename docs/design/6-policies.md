@@ -4328,6 +4328,11 @@ teams:
   the week goes**, so a team paused on a Wednesday at 60% resumes on the Thursday when the line
   moves to 70%, and one paused on the last day resumes at the reset, when the window empties. A
   window with no reserve has no line and pauses nothing; the tool's own 100% shows `limited`.
+  An account billed `own` has no line at all. The gate holds a session on it only after a turn of its own failed because
+  the server did not answer or refused it, reason `server`, with nothing typed at the hold and a line of its own at the resume (§4.2b
+  *A server that does not answer*; TD-4319, *designed, not built*, TD-4440). The pass over the windows, below, neither
+  writes, ends nor resumes such a mark: finding no line crossed, it would drop it. Only a move to
+  another login, the person taking the session over, or its end clears it early.
   **A pause is a send, not a kill** (the PAUSE flag of this section's last bullet): the host agent
   submits the record's `pause_prompt` once — *pause: finish the step in hand, commit and push what
   you have, then stop and wait for a resume* — which a working session takes as its next prompt
