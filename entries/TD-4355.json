@@ -2,22 +2,29 @@
  "id": "TD-4355",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4355",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4355",
  "pr": 7202,
- "entered_at": "2026-12-28T00:47:43Z",
+ "entered_at": "2026-12-28T00:51:52Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "3c354680e6393cad0275a7f441c1d648e67000e7",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T00:47:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 3c354680e. The wait, its ends and the cycle rule hold against the code I checked. Build-changing (3), then minor (2). 1. build-changing. docs/design/4.5a-controls.md, row \"after #437\": the link's title is \"finished; waits for #437 to merge, close, or a day to pass\". \u00a74.9c gives a third end, the default branch passing again (the filed case, where #440 cured it and #437 stayed open). TD-4433 builds the title from this row, so the page would tell the person less than what ends the wait. Name the third end. 2. build-changing. docs/design/4.4-host-agent.md, \"Where it is read\": \"`on` one of `person`, `decision`, `until`, `event` and `entry`\". The paragraph just above now adds `on: pr` (and TD-4432/4433 build it), so the list is false. Add `pr`. 3. build-changing. docs/synopses/TD-4355.md, first key choice: \"The same tests must fail on the main branch as on the build's own change.\" Where a failure names no test, \u00a74.9c step 3 asks only that neither names one, so the home checks no more than that both are red. That is the filed case (a ledger check), and in guardians-devenv the whole `precheck` is scripts and unittest, whose output precheck.py's `failed_names` reads no name from: any red base then covers any red head, the build's own broken test included. Say so in the synopsis, and in \u00a74.9c \"What is not checked\". 4. minor. \u00a74.9c \"Three times\": \"the count kept on the record\", but no field is named. `pr_waits` is {for, base, since} plus `over`, the end is no move and \"its other counts stand\", and `pr_waits` is cleared by the next end, so the count cannot live there. TD-4432 and the entry's \"Worth keeping: Stores or adds\" name none either. Name the field and say what resets it. 5. minor. \u00a74.9c \"A session never waits in its pane\" is told on every design and build stage with an end for each case, but for work that needs another entry's it gives `build-waits` or filing the rest, and `build-waits` is a build stage's alone. Say what a design stage does (or that it ends `other`).",
+   "by": "ao-shiftlead-first-read-td-4355",
+   "to": "design",
+   "head": "3c354680e6393cad0275a7f441c1d648e67000e7",
+   "findings": {
+    "all": 5,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4355",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:49:15Z",
+    "ended": "2026-12-28T00:51:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 489037,
+      "cache_write": 111820,
+      "input": 14,
+      "output": 9017,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5864
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:51:52Z"
   }
  ],
  "intent": null,
