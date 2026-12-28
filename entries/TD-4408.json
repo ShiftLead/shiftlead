@@ -2,22 +2,29 @@
  "id": "TD-4408",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4408",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4408",
  "pr": 7267,
- "entered_at": "2026-12-28T18:28:02Z",
+ "entered_at": "2026-12-28T18:39:09Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T18:28:02Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at ae1e64e9; five minor findings, none blocking. (1) No test holds the live wiring: with stage_tick._begun, begun= in stage_end._call and other homes' claims in stage_end.call all disconnected, the 446 tests run in seven related files still pass; tests/test_audit_add.py builds the check by hand. The wiring reads correct. (2) stage_end._read_findings (stage_end.py:1333) counts only entries a filing job's pull request adds, not lines it adds to an open entry (reproduced), so after a lost run the next one files those lines again. (3) That the merge and job checks cover only a pull request an audit run handed on is in docs/history/TD-4408.md alone, not in design 4.9c. (4) docs/briefs/auditor.md: 'file first nowhere else' does not parse, and 'Its Group: line' after it has lost its subject. (5) The branch conflicts with main in docs/ledger/TD-3890.md, one Log line on each side: keep both before the merge.",
+   "by": "ao-shiftlead-review-td-4408",
+   "to": "protected-read",
+   "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4408",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T18:28:14Z",
+    "ended": "2026-12-28T18:39:09Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1226150,
+      "cache_write": 148221,
+      "input": 22,
+      "output": 13247,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.696
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T18:39:09Z"
   }
  ],
  "intent": null,
