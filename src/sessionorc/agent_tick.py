@@ -6124,12 +6124,12 @@ class TickMixin:
                 await self._push_changes()
             return
         # a hand of untagged entries to a tech lead, and the built-in sweeper's fill, are the shared-work home's alone
-        # (§4.4c), asked before the fill, once there is a login to fill it on
+        # (§4.4c), asked before the fill, once there is a login to fill it on, and never waited for here
         shared = s.builtin == "sweeper" or (s.seat_due or {}).get("by") == "tag"
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
-        if shared and await self._does_shared_work(str(s.repo or "")) is not True:  # type: ignore[attr-defined]
+        if shared and self._shared_asked(s.id, str(s.repo or "")) is not True:  # type: ignore[attr-defined]
             return
         if await self._start_refused(s, _started_on(on_login), on_login):
             return  # left closed and due, no fill counted: filled once the server is the unit's (§4.1, TD-2514)

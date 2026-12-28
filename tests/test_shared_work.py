@@ -9,6 +9,7 @@ import functools
 import json
 import subprocess
 import threading
+import time
 from datetime import timedelta
 
 import pytest
@@ -17,6 +18,7 @@ from test_homes import NOW, Home, two  # noqa: F401 — the fixture
 from test_stage_job_pass import World, facts
 from test_stagerecord import repo  # noqa: F401 — the fixture
 
+from sessionorc import agent_homes, yamltext
 from shiftlead import (
     homes,
     stage_audit,
@@ -27,6 +29,7 @@ from shiftlead import (
     stage_pass,
     stage_tick,
     statebranch,
+    team_show,
 )
 from shiftlead.stagerecord import StageStore
 
@@ -280,6 +283,46 @@ def test_one_home_runs_an_audit_both_declare(two):
     assert homes.audits_left(b.store, b.me.id, homes.read(b.store), ["docs"], NOW) == {"docs": "alpha"}
 
 
+def test_the_team_page_says_which_home_runs_an_audit_and_whose_run_it_waits_for(two, tmp_path):
+    a, b = two
+    a.start("ao")
+    _write(a, b.me.id, _file("bo"))
+    for team in ("ao", "bo"):
+        a.store.write({f"flows/{team}.yml": FLOW_WITH}, "a team's flow")
+    flow = yamltext.load(FLOW_WITH)
+
+    def page(home: Home, team: str) -> dict:
+        read = (homes.read(home.store), home.me.id)
+        return team_show.audit_rounds(team, flow, home.store, tmp_path, NOW, homes_read=read)
+
+    assert page(b, "bo") == {"docs": "run by alpha"}
+    a.store.put_audit("bo", "docs", _run("2026-12-26T12:00:00Z", holder="w"))
+    assert page(a, "ao") == {"docs": "waits for bo's run"}
+
+
+def test_a_job_offered_from_a_tip_older_than_the_first_start_is_refused_by_its_lease(two):
+    a, b = two
+    old = b.store.tip()  # the tip `b` holds from before the Start, in which there is no `shared.json`
+    a.start("ao")
+    # one process shares one held tip between the stores of an origin, as two machines do not: `b`'s is put back
+    held = b.store._shared
+    held.held, held.tip, held.given = True, old, time.monotonic()
+    w = World()
+    objects = {"board-1a2b3c4d": "2026-11-24"}
+    f = facts(live=set(objects), started=("ao",))
+    asked: list[bool] = []
+
+    def ours() -> bool:
+        asked.append(homes.ours(b.store, b.me.id))
+        return asked[-1]
+
+    stage_job_pass.seat_pass(b.store, "board-answers", objects, f, w.reach(), ours=ours)
+    assert asked and all(asked), "the home's own reading of the old tip said the work was its to begin"
+    assert w.ended == ["s-1"], "the session started on it is ended"
+    b.store._drop()
+    assert b.store.job("board-1a2b3c4d") is None
+
+
 def _run(started: str, **more) -> dict:
     return {"started_at": started, "base": f"base-{started[11:13]}", "holder": None, **more}
 
@@ -364,6 +407,56 @@ def test_an_ask_that_fails_begins_nothing_and_is_not_kept(host, monkeypatch):  #
 
     monkeypatch.setattr(StageStore, "ask", away)
     assert asyncio.run(h._does_shared_work(root)) is None
+    assert not h.__dict__.get("_shared_refused"), "no answer is no *no*"
+
+
+def test_a_failed_ask_is_not_made_again_for_a_minute(host, monkeypatch):  # noqa: F811
+    a, make, root = host
+    a.start("ao")
+    h, asked, now = make(), [], [1000.0]
+
+    def away(self) -> str:
+        asked.append(1)
+        raise homes.StateError("origin is away")
+
+    monkeypatch.setattr(StageStore, "ask", away)
+    monkeypatch.setattr(agent_homes.time, "monotonic", lambda: now[0])
+    for wait, asks in ((0, 1), (1, 1), (agent_homes.NOT_OURS_FOR, 2)):
+        now[0] += wait
+        assert asyncio.run(h._does_shared_work(root)) is None
+        assert len(asked) == asks, wait
+
+
+def test_a_duty_on_the_tick_does_not_wait_for_origin(monkeypatch):
+    now = [1000.0]
+    monkeypatch.setattr(agent_homes.time, "monotonic", lambda: now[0])
+
+    async def run() -> None:
+        answered = asyncio.Event()
+
+        class Slow:
+            asked = 0
+            _shared_asked = agent_homes.HomesMixin._shared_asked
+
+            async def _does_shared_work(self, root: str) -> bool:
+                Slow.asked += 1
+                await answered.wait()
+                return True
+
+        home = Slow()
+        for _ in range(3):
+            assert home._shared_asked("s", "/r") is None
+            await asyncio.sleep(0)
+        assert Slow.asked == 1, "one ask, however many ticks it takes"
+        answered.set()
+        await asyncio.sleep(0)
+        assert home._shared_asked("s", "/r") is True
+        assert home._shared_asked("s", "/r") is None, "a yes is read once, then asked afresh"
+        await asyncio.sleep(0)
+        now[0] += agent_homes.SHARED_YES_FOR + 1
+        assert home._shared_asked("s", "/r") is None, "an old yes begins nothing"
+
+    asyncio.run(run())
 
 
 def test_the_tag_is_taken_as_the_lease_of_the_home_just_given_the_work(tmp_path, monkeypatch):
@@ -403,6 +496,8 @@ class _Asks:
     async def _does_shared_work(self, root: str) -> bool | None:
         self.asked.append(root)
         return self.answer
+
+    _shared_asked = agent_homes.HomesMixin._shared_asked
 
 
 @pytest.mark.parametrize(("answer", "kept"), [(False, {}), (None, {"/r": 1})])
@@ -448,8 +543,14 @@ def test_the_sweeper_and_the_untagged_hand_are_not_filled_elsewhere(fields, usab
         unfillable={},
     )
     seat = SimpleNamespace(repo="/r", id="s", seat=True, superseded_by=None, scale=None, restarts=[], **fields)
-    # anything past the gate is not there to call, so reaching it fails
-    asyncio.run(agent_tick.TickMixin._fill(home, seat, datetime.now(UTC), [seat]))
+
+    async def ticks() -> None:
+        # anything past the gate is not there to call, so reaching it fails: one tick asks, the next reads the answer
+        for _ in range(2):
+            await agent_tick.TickMixin._fill(home, seat, datetime.now(UTC), [seat])
+            await asyncio.sleep(0)
+
+    asyncio.run(ticks())
     assert home.asked == asks, "origin is asked only once there is a login to fill the seat on"
 
 

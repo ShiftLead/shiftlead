@@ -26,7 +26,10 @@ from sessionorc.mail import PERSON
 from sessionorc.models import now_iso
 
 HOMES = "homes"  # the `shiftlead.home_calls` entry point, and the `host` record's section
-NOT_OURS_FOR = 60.0  # seconds a *no* to `_does_shared_work` stands: a duty left due would ask origin every tick
+NOT_OURS_FOR = (
+    60.0  # seconds a *no* or a failed ask of `_does_shared_work` stands: a duty left due would ask every tick
+)
+SHARED_YES_FOR = 30.0  # seconds a *yes* asked in a task of its own waits for the tick that reads it (`_shared_asked`)
 LOGIN_EVERY = 3600.0  # seconds after it last asked that the homes' step asks the code host's account again
 UNREAD = "the homes' files have not been read since the host agent started"
 
@@ -246,11 +249,15 @@ class HomesMixin:
             return False
         refused: dict[str, float] = self.__dict__.setdefault("_shared_refused", {})
         if time.monotonic() - refused.get(root, float("-inf")) < NOT_OURS_FOR:
-            return False  # a *no* alone is kept: a yes is asked afresh, so no duty begins on an old one
+            return False  # a *no* is kept, a *yes* never: it is asked afresh, so no duty begins on an old one
+        failed: dict[str, float] = self.__dict__.setdefault("_shared_failed", {})
+        if time.monotonic() - failed.get(root, float("-inf")) < NOT_OURS_FOR:
+            return None  # an origin that did not answer is not asked again at once
         try:
             got = await self._homes(root, "shared", repo=repo)
         except Exception:  # noqa: BLE001 — a branch not read is no leave to begin; said and tried again
             log.warning("who does the shared work of %s could not be read", root, exc_info=True)
+            failed[root] = time.monotonic()
             return None
         if got == home_call(HOMES).CHECK:
             left.add(root)
@@ -261,6 +268,26 @@ class HomesMixin:
             refused[root] = time.monotonic()
             return False
         return True
+
+    def _shared_asked(self, key: str, root: str) -> bool | None:
+        """`_does_shared_work` for a duty begun on the tick, which never waits on origin: the ask runs in a task of its
+        own and a later tick reads its answer. `key` is the duty's own, so each reads the answer it asked for. None
+        while the ask runs, and where it could not be asked."""
+        asks: dict[str, asyncio.Task[tuple[float, bool | None]]] = self.__dict__.setdefault("_shared_asks", {})
+
+        async def ask() -> tuple[float, bool | None]:
+            got = await self._does_shared_work(root)
+            return time.monotonic(), got
+
+        if (task := asks.get(key)) is not None:
+            if not task.done():
+                return None
+            del asks[key]
+            at, got = task.result()
+            if got is not True or time.monotonic() - at <= SHARED_YES_FOR:
+                return got
+        asks[key] = asyncio.create_task(ask(), name=f"shared-{PurePath(root).name}")
+        return None
 
     def _homes_due_again(self, repo: str, branch: Any) -> None:
         """A duty of `repo`'s that is done once, the day's gate sweep or a rank join, is due again where it was
