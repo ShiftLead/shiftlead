@@ -23,9 +23,10 @@ from test_ask_lift import _worker
 from test_ledger_lift_reply import _stopped
 
 from sessionorc import agent_ops, board, intake, prefs_groom
+from sessionorc import settings as settings_mod
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.tmux import ARG_LIMIT
-from shiftlead import stage_job, stage_tick
+from shiftlead import homes, stage_job, stage_tick
 from shiftlead.stagerecord import StageStore
 
 pytestmark = pytest.mark.integration
@@ -165,6 +166,25 @@ async def _prefs_interview(agent, tmp_path, monkeypatch, forge, me) -> dict[str,
     return {"prompt": "interview", "adapter": "claude-code"}
 
 
+async def _team(agent, tmp_path, monkeypatch, forge) -> str:
+    """A switched team, stopped, on a registered checkout with a bare origin: its homes' files are written and read
+    through `shiftlead.homes.call`, the code host's half of a Start and a Delete."""
+    repo = test_board.make_repo(tmp_path, forge)
+    await test_board._registered(agent, repo, tmp_path, monkeypatch)
+    team = {"repo": repo.name, "flow": "build", "logins": ["claude:a"]}
+    settings_mod.save({**settings_mod.load(), "cut_over": "2026-12-01", "teams": {"db": team}})
+    return "db"
+
+
+async def _team_mark(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    return {"team": await _team(agent, tmp_path, monkeypatch, forge), "started": True}
+
+
+async def _team_delete(agent, tmp_path, monkeypatch, forge, me) -> dict[str, Any]:
+    team = await _team(agent, tmp_path, monkeypatch, forge)
+    return {"team": team, "version": (await me.call("team_show", team=team))["version"]}
+
+
 # an intake's press waits in its write of the note
 INTAKE = ("intake_add", "intake_act", "intake_approve")
 
@@ -182,6 +202,8 @@ def _held(agent, kind: str) -> tuple[tuple[Any, str], ...]:
         return ((prefs_groom, "commit_to_layer"),)
     if kind in NOTICES:
         return ((stage_tick, "notice_press"),)
+    if kind in ("team_mark", "team_delete"):  # the state branch's reads and writes, in a worker thread
+        return ((homes, "call"),)
     if kind not in HOLDS:
         return ()
     obj, _, name = HOLDS[kind].rpartition(".")
@@ -204,6 +226,8 @@ CASES: dict[str, Case] = {
     "intake_approve": _intake_approve,
     "prefs_accept": _prefs_accept,
     "prefs_interview": _prefs_interview,
+    "team_mark": _team_mark,
+    "team_delete": _team_delete,
 }
 
 
@@ -255,6 +279,16 @@ async def test_a_press_answers_before_its_write_and_the_home_reads_meanwhile(age
             await asyncio.sleep(0.01)
         end = [o for o in heard if o["id"] == oid][-1]
         assert end["state"] == "done", end
+
+
+async def test_a_wind_down_and_a_start_of_a_started_team_open_no_operation(agent, tmp_path, monkeypatch, forge):
+    """Only the Start that lists the team on the branch waits on the code host (§4.4 *A press is an operation*)."""
+    async with LocalClient() as me:
+        team = await _team(agent, tmp_path, monkeypatch, forge)
+        for oid, started in (("op-start", True), ("op-again", True), ("op-stop", False)):
+            got = await me.call("team_mark", team=team, started=started, op=oid, wait=5)
+            assert got["team"] == team, got
+        assert [o["id"] for o in (await me.call("ops"))["ops"]] == ["op-start"]
 
 
 @pytest.mark.parametrize("kind", ["create", "close"])

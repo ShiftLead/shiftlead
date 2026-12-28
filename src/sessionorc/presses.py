@@ -110,4 +110,6 @@ def target_of(kind: str, params: dict[str, Any]) -> str:
         return f"intake:{params.get('part') or ''}"
     if kind == "intake_approve":
         return "intake:all"
+    if kind in ("team_mark", "team_delete"):
+        return f"team:{params.get('team') or ''}"
     return f"session:{params.get('id') or params.get('name') or 'new'}"

@@ -101,10 +101,12 @@ AO.onDraw(function teamPage() {
       said.hidden = true;
       del.disabled = true;
       try {
-        const r = await post(`/api/teams/${encodeURIComponent(del.dataset.team)}/delete`, { version: del.dataset.version }, "team_delete");
-        if (r.ok) { location.href = "/teams"; return; }
-        shout(said, r.why);
-      } catch (e) { shout(said, AWAY); }
+        // sent as an operation (§4.4 *A press is an operation*, TD-4309): it may wait on the code host
+        await timed("team_delete", (clock) => AO.teamPost(`/api/teams/${encodeURIComponent(del.dataset.team)}/delete`,
+          { version: del.dataset.version }, { clock, op: true, running: () => { del.textContent = "deleting…"; } }));
+        location.href = "/teams";
+        return;
+      } catch (e) { shout(said, e instanceof TypeError ? AWAY : e.message); }
       del.disabled = false;
       del.dataset.armed = "";
       del.textContent = `Delete ${del.dataset.team}`;

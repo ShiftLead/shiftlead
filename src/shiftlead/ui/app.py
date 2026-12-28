@@ -17,7 +17,7 @@ import mimetypes
 import os
 import re
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -1727,6 +1727,13 @@ def _still_running(got: Any) -> dict[str, Any] | None:
 # the Start session presses under way by entry (`qid`), each `(operation, the running answer)`: the one-press-per-entry
 # lock is let go at the *running* answer, so a second press meets the start here and waits on the same operation
 _STARTING: dict[str, tuple[str, dict[str, Any]]] = {}
+
+
+async def _marks_after_ops(home_waiting: Callable[..., Awaitable[Any]], ops: list[dict[str, Any]]) -> None:
+    """A team's Start that has ended (§4.4 *A press is an operation*, TD-4309): the started marks are read again
+    before any page hears of it, since the pressing page reads its team again on the end."""
+    if any(o.get("kind") == "team_mark" and o.get("state") in ("done", "failed") for o in ops):
+        await home_waiting(fresh=True)
 
 
 def _press_args(body: Mapping[str, Any]) -> dict[str, Any]:
@@ -3548,6 +3555,8 @@ def create_app() -> FastAPI:
         starts under way (TD-3523). A start's carries `starting` either way (`ops.told`)."""
         want = [i for i in (x.strip() for x in ids.split(",")) if i][:50]
         got = await (call("ops") if running else call("ops", ids=want))
+        if not running:
+            await _marks_after_ops(home_waiting, got["ops"])
         ops = [opsmod.told(o) for o in got["ops"] if not running or o.get("state") == "running"]
         return {**got, "ops": ops}
 
@@ -6593,10 +6602,12 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
         return done
 
-    async def _team_mark(name: str, started: bool) -> JSONResponse:
+    async def _team_mark(name: str, started: bool, body: Mapping[str, Any]) -> JSONResponse:
         """Start and Wind down after the cut-over (§4.9d *Start and Wind down*, TD-2065): the team's started mark set
         or cleared at the home (`team_mark`), as `ao team start|stop` does; no session is started or ended here."""
-        got = await call("team_mark", team=name, started=started)
+        got = await call("team_mark", team=name, started=started, **_press_args(body))
+        if running := _still_running(got):  # the marks are read again as its end is told (`_team_op_ended`)
+            return JSONResponse(running)
         await h.home_waiting(fresh=True)  # the marks the next delta's headers are drawn by
         return JSONResponse({"ok": True, "team": name, "sessions": [], "text": got.get("change") or ""})
 
@@ -6635,7 +6646,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if hosts.is_node():
             raise HTTPException(409, node_org_note())  # the strip's note, as the toast (§4.4a)
         if await asyncio.to_thread(teamstore.first_shape_off):
-            return await _team_mark(name, True)
+            return await _team_mark(name, True, body)
         org, _notes = org_here()
         if not body.get("anyway"):
             # every lane empty is the dialog's to ask (§4.5a, TD-265); a press that reaches here
@@ -6754,7 +6765,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if await asyncio.to_thread(teamstore.first_shape_off):
             if now:
                 raise HTTPException(409, teamrun.NO_STOP_NOW)
-            return await _team_mark(name, False)
+            return await _team_mark(name, False, body)
         org, _notes = org_here()
         try:
             st = await asyncio.to_thread(teamrun.stop_members, rpc, org, name, now=now)
@@ -7915,9 +7926,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     @app.post("/api/teams/{name}/delete")
     async def team_delete(name: str, request: Request):
-        """§4.5a *Team page: Delete* (TD-2063): the person's own act, at the version the page was drawn at."""
+        """§4.5a *Team page: Delete* (TD-2063): the person's own act, at the version the page was drawn at, sent as an
+        operation (§4.4 *A press is an operation*, TD-4309)."""
         body = await body_of(request)
-        return await call("team_delete", team=name, version=body.get("version"))
+        got = await call("team_delete", team=name, version=body.get("version"), **_press_args(body))
+        return _still_running(got) or got
 
     @app.post("/api/builtins/new")
     async def builtins_new(request: Request):
@@ -9808,6 +9821,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
         elif ev.get("event") == "op":
             # a press's operation moved (§4.4 *A press is an operation*, TD-3193): passed to every page as it comes,
             # the page that waits on it ending its press by it, and the rows build reading a failed one
+            await _marks_after_ops(h.home_waiting, [ev.get("op") or {}])
             run.to_all(run.live, {**ev, "op": opsmod.told(ev.get("op") or {})})
         elif ev.get("event") == "queue":
             # the Queue's reading moved (§4.4 *Each reading has one owner*, TD-769): a page drawing cards

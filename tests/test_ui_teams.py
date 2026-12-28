@@ -1884,6 +1884,32 @@ def test_a_switched_teams_head_presses_start_and_wind_down_after_the_cut_over(wo
     assert client.get("/api/teams/solo/lanes").json() == {"line": "", "empty": False, "roles": {}}
 
 
+def test_a_start_and_a_delete_sent_as_operations_are_passed_on_and_answered_running(world, client, monkeypatch):
+    """§4.4 *A press is an operation* (TD-4309): the page's `op` and `wait` go to `team_mark` and `team_delete`, and a
+    home that answers *running* is answered to the page as that."""
+    _tmp_path, fleet = world
+    plain = fleet.handle
+    running = {"op": "op-1", "state": "running", "started": "2026-12-28T00:00:00Z"}
+
+    def handle(method, params):
+        if method in ("team_mark", "team_delete"):
+            fleet.calls.append((method, params))
+            return dict(running)
+        return plain(method, params)
+
+    monkeypatch.setattr(fleet, "handle", handle)
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
+    press = {"op": "op-1", "wait": 0.15}
+    got = client.post("/api/teams/solo/start", json=press)
+    assert got.status_code == 200 and got.json() == running
+    got = client.post("/api/teams/solo/delete", json={"version": "v1", **press})
+    assert got.status_code == 200 and got.json() == running
+    assert [(m, p["op"], p["wait"]) for m, p in fleet.calls if m.startswith("team_")] == [
+        ("team_mark", "op-1", 0.15),
+        ("team_delete", "op-1", 0.15),
+    ]
+
+
 def test_the_page_says_a_repo_that_sets_no_precheck_on_its_flow_band(world, client, monkeypatch):
     """§4.9d *A team whose repo sets no precheck says so* (TD-2421): the words and the cure, drawn as a warning."""
     _tmp_path, fleet = world

@@ -15,6 +15,7 @@ from sessionorc import hosts
 from sessionorc import settings as settings_mod
 from sessionorc import teamstore as ts
 from sessionorc.agent_common import RpcError
+from sessionorc.agent_ops import OpsMixin
 from sessionorc.agent_settings import SettingsMixin
 
 
@@ -176,7 +177,7 @@ def test_cannot_run_names_the_model_and_a_mere_wait_is_not_it():
     assert ts.cannot_run("g", "wise", ["opus"], [], rows) == "g cannot run wise: its login list is empty"
 
 
-class _Agent(NoHomes, SettingsMixin):
+class _Agent(NoHomes, OpsMixin, SettingsMixin):
     """The mixin's write, with its push, commit and caller graph stubbed."""
 
     def __init__(self):
