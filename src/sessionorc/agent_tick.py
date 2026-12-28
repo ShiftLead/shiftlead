@@ -3076,7 +3076,7 @@ class TickMixin:
         the reading is logged, never stored. A root is marked swept for the day whatever its run said, so a
         failing one is tried again tomorrow, not every tick; why a root is not swept is logged once while it
         lasts (`_sweep_quiet`)."""
-        by = re.sub(r"[^A-Za-z0-9_.@/-]", "-", self.host) or "host"  # who lifts, in the Log: a token
+        by = gatesweep_mod.by_token(self.host)  # who lifts, in the Log
         try:
             roots = list(self._repos)
             for root in roots:
@@ -3103,7 +3103,9 @@ class TickMixin:
         self, root: str, roots: list[str], today: date, by: str, *, again: bool = False
     ) -> bool | None:
         """One root's run of the event runner (`_sweep_pass`), or the one that writes a closed lifts PR again
-        (`again`, §4.4 *What stops it*)."""
+        (`again`, §4.4 *What stops it*). A home that does not do the repo's shared work reads its own log's
+        `host-log` gates and no more (§4.4c *A wait each home answers from its own log*, TD-4141). False: nothing
+        was read, so the day is not done."""
         ok, why = await asyncio.to_thread(gatesweep_mod.eligible, root)
         if not ok:
             if (root, str(why)) not in self._sweep_quiet:
@@ -3111,8 +3113,10 @@ class TickMixin:
                 log.info("%s: no gate sweep — %s", root, why)
             return None
         ours = await self._does_shared_work(root)  # type: ignore[attr-defined] — §4.4c: the event checks and record pass too
-        if ours is not True:
-            return False if ours is None else None
+        if ours is None:
+            return False
+        if ours is not True and await self._homes_held_why(Path(root).name):  # type: ignore[attr-defined]
+            return False  # a home held back reads nothing, and reads its log once it is held back no more
         self._sweep_quiet = {(r, w) for r, w in self._sweep_quiet if r != root}
         others = [r for r in roots if r != root and Path(r).is_dir()]
         try:
@@ -3122,25 +3126,41 @@ class TickMixin:
             host = {"repo": None, "visibility": "public", "host_file": witness.host_file()}
         followed = self._lift_closed(root)
         lifts = await self._lift_sweep_args(root, again)
-        reserve = self._numbers_reserve(root)  # the ids of a moved repo's build entries (§4.4b, TD-3600)
-        got, why = await asyncio.to_thread(
-            lambda r=root, o=others, h=host: gatesweep_mod.sweep(
-                r,
-                o,
+        if ours:
+            reserve = self._numbers_reserve(root)  # the ids of a moved repo's build entries (§4.4b, TD-3600)
+            run = functools.partial(
+                gatesweep_mod.sweep,
+                root,
+                others,
                 today_utc=today,
                 today_local=date.today(),  # noqa: DTZ011 — a board's date is the person's
                 by=by,
-                host=h,
+                host=host,
                 reserve=reserve,
                 **lifts,
             )
-        )
+        else:
+            run = functools.partial(gatesweep_mod.host_log_sweep, root, today_utc=today, by=by, host=host, **lifts)
+        got, why = await asyncio.to_thread(run)
         await self._lift_pass_ended(root, followed if got is not None else set())
         if got is None:
             log.warning("%s: the gate sweep gave no reading — %s", root, why)
             return None
+        if not ours:
+            self.__dict__.setdefault("_swept_half", {})[root] = today
+        await self._keep_stuck(root, got.get("stuck") or [])
         log.info("%s: gate sweep — %s", root, gatesweep_mod.summary(got))
         return None
+
+    async def _keep_stuck(self, root: str, stuck: list[dict[str, str]]) -> None:
+        """What this home's log answered and it could not lift, kept with the repo's reading until a later reading is
+        clear of it (§4.4c), for `ao repo homes`; a full sweep leaves none, filing its own."""
+        if (cur := self._repos.get(root)) is None or stuck == (cur.get("host_log_stuck") or []):
+            return
+        self._repos[root] = {**cur, "host_log_stuck": stuck}
+        if hasattr(self._repos, "bump"):
+            self._repos.bump(root)
+        self.repos_store.save(self._repos)
 
     async def _host_log_args(self, root: str) -> dict[str, Any]:
         """What the event runner hands `hostlog.py check` for `root`'s host-log gates (§4.4 *The check*, TD-1388):
@@ -6520,6 +6540,8 @@ class TickMixin:
                 # and the lifts PRs' entries are the sweep's and the lifts pass's (§4.4, TD-3632)
                 if (lf := (self._repos.get(r) or {}).get("lifts")) is not None:
                     v.setdefault("lifts", lf)
+                if (hs := (self._repos.get(r) or {}).get("host_log_stuck")) is not None:
+                    v.setdefault("host_log_stuck", hs)
                 # and the numbers PR's entry is the numbers pass's (§4.4b, TD-3600)
                 if (nm := (self._repos.get(r) or {}).get("numbers")) is not None:
                     v.setdefault("numbers", nm)

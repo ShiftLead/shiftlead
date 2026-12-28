@@ -510,15 +510,19 @@ def test_the_sync_merges_nothing_where_the_work_is_another_homes(answer, kept):
     assert home.asked == ["/r"] and home._sync_ran == kept
 
 
-@pytest.mark.parametrize(("answer", "got"), [(False, None), (None, False)])
-def test_the_gate_sweep_is_left_and_asked_again_only_where_the_ask_failed(monkeypatch, answer, got):
+@pytest.mark.parametrize("answer", [False, None], ids=["held back", "not asked"])
+def test_the_gate_sweep_is_left_and_asked_again_where_it_is_held_or_could_not_be_asked(monkeypatch, answer):
     from datetime import date
 
     from sessionorc import agent_tick
 
     monkeypatch.setattr(agent_tick.gatesweep_mod, "eligible", lambda _root: (True, ""))
-    home = _Asks(answer)
-    assert asyncio.run(agent_tick.TickMixin._sweep_root(home, "/r", ["/r"], date(2026, 12, 26), "tick")) is got
+
+    async def held(_repo: str) -> str:
+        return "another machine runs as this home"
+
+    home = _Asks(answer, _homes_held_why=held)
+    assert asyncio.run(agent_tick.TickMixin._sweep_root(home, "/r", ["/r"], date(2026, 12, 26), "tick")) is False
     assert home.asked == ["/r"]
 
 

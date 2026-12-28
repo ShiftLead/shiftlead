@@ -10,7 +10,6 @@ mixin `HostAgent` inherits; the state it reads is the agent's."""
 from __future__ import annotations
 
 import asyncio
-import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,6 +48,13 @@ class LiftsMixin:
         await self._lifts_set(root, {**(cur.get("lifts") or {}), branch: entry})
         return True
 
+    async def _lift_drop(self, root: str, branch: str) -> bool:
+        """The entry of a branch name the push gave up to another home's (§4.4c): never this home's to land."""
+        if (cur := self._repos.get(root)) is None:
+            return False
+        await self._lifts_set(root, {b: e for b, e in (cur.get("lifts") or {}).items() if b != branch})
+        return True
+
     async def _lifts_set(self, root: str, lifts: dict[str, Any]) -> None:
         if (cur := self._repos.get(root)) is None or lifts == (cur.get("lifts") or {}):
             return
@@ -56,16 +62,18 @@ class LiftsMixin:
         self.repos_store.save(self._repos)
         await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
 
-    def _lift_saver(self, root: str, again: bool) -> Callable[[str, dict[str, Any]], None]:
+    def _lift_saver(self, root: str, again: bool) -> Callable[[str, dict[str, Any] | None], None]:
         """What the sweep's thread is handed to save a head's entry before its push (§4.4 *The home keeps an entry
         for each one it writes*): the save is the loop's, and is waited on; one that fails raises, so nothing is
         pushed that the home would not know."""
         loop = asyncio.get_running_loop()
 
-        def save(branch: str, entry: dict[str, Any]) -> None:
-            if again:
-                entry = {**entry, "again": True}
-            done = asyncio.run_coroutine_threadsafe(self._lift_new(root, branch, entry), loop)
+        def save(branch: str, entry: dict[str, Any] | None) -> None:
+            if entry is None:
+                call = self._lift_drop(root, branch)
+            else:
+                call = self._lift_new(root, branch, {**entry, "again": True} if again else entry)
+            done = asyncio.run_coroutine_threadsafe(call, loop)
             if not done.result(SAVE_TIMEOUT):
                 raise gatesweep.SweepError("the repo left the registry: its lifts were not saved")
 
@@ -331,7 +339,7 @@ class LiftsMixin:
     async def _lift_resweep(self, root: str) -> None:
         if root in self._sweeping:
             return
-        by = re.sub(r"[^A-Za-z0-9_.@/-]", "-", self.host) or "host"
+        by = gatesweep.by_token(self.host)
         self._sweeping.add(root)
         try:
             await self._sweep_root(root, hosts.local_host().repos(), datetime.now(UTC).date(), by, again=True)

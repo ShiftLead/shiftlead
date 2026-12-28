@@ -12,6 +12,7 @@ the next one needs. Nothing calls this yet.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -89,14 +90,18 @@ def reach_for(
     head: stage_merge.Head | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
     forge: ForgeFacts | None = None,
+    pressed_on: Mapping[str, str] | None = None,
     **where: Any,
 ) -> Reach:
     """A `Reach` through the host agent's `call`. `where` is `stage_start.launch`'s placing of the session (`host`,
     `here`, `place`, `flow_dir`, `files`); `head` reads a merge's pull request again by its number (TD-2772). The
     team's started mark is read at each start. `room_out` is the repo pass's hosts that refused a start for room
-    (§4.9 *Room on a host*, TD-2512), shared by every start of the pass."""
+    (§4.9 *Room on a host*, TD-2512), shared by every start of the pass. `pressed_on` names, by entry, the home whose
+    log holds the press a live check waited on where this one's does not, which its session is told (§4.4c)."""
 
     def start(key: str, work: Work) -> str | None:
+        if name := (pressed_on or {}).get(work.entry):
+            work = dataclasses.replace(work, pressed_on=name)
         got = stage_start.launch(org, team, doc, key, work, **where)
         made = stage_start.start(call, org, team, got, room_out=room_out)
         return stage_start.holder_of(got, made) if made else None
@@ -351,15 +356,16 @@ def new_targets(
     records: Mapping[str, Mapping[str, Any]],
     entries: Iterable[Mapping[str, Any]],
     team: str,
-    not_live: Collection[str] = (),
+    held_off: Collection[str] = (),
 ) -> list[str]:
     """Each entry `team`'s lane may take that no open record names, in the rank's order: the second sweep's targets.
-    A live check of `not_live` is left for a home whose own copy has its build (§4.4c)."""
+    A live check of `held_off` is left for another home: one whose own copy has its build, or the one that saw the
+    press it waited on (§4.4c)."""
     keys = {ledgerboard._num(k): k for k in records if TD_ID.fullmatch(k)}
     out: list[str] = []
     for e in sorted(entries, key=_rank_order):
         tid = str(e.get("id"))
-        if not TD_ID.fullmatch(tid) or tid in not_live or not pickable_on(dict(e), team):
+        if not TD_ID.fullmatch(tid) or tid in held_off or not pickable_on(dict(e), team):
             continue
         key = keys.get(ledgerboard._num(tid))
         if key is None or records[key].get("closed_at"):
@@ -566,7 +572,7 @@ def new_sweep(
         return TeamPass(read=False)
     skip = first.turned | first.waiting
     steps = []
-    for tid in new_targets(records, repo.entries, repo.team, repo.not_live):
+    for tid in new_targets(records, repo.entries, repo.team, repo.held_off):
         if ledgerboard._num(tid) in skip:
             continue
         steps.append(_entry_step(store, repo, reach, tid, records.get(tid), room, first.left, tries))
@@ -645,7 +651,7 @@ def repo_facts(
     merging: Collection[str] = (),
     started: bool = False,
     within_size: bool = False,
-    not_live: Collection[str] = (),
+    held_off: Collection[str] = (),
     named: Callable[[str], Mapping[str, Any] | None] | None = None,
     limits: stage_size.Limits | None = None,
     gates: bool = True,
@@ -707,7 +713,7 @@ def repo_facts(
         gates=gates,
         disk_full=disk_full,
         there=there,
-        not_live=frozenset(not_live),
+        held_off=frozenset(held_off),
     )
 
 

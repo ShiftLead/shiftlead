@@ -136,6 +136,14 @@ def test_a_live_checks_session_is_told_the_checks_rules_whatever_brief_the_stage
     assert ("BUILD THE THING" in text) is own
 
 
+def test_a_live_check_run_away_from_the_press_it_waited_on_is_told_the_home(world):
+    work = stage_start.Work("TD-7", live_check=True, pressed_on="beta box")
+    text = made(world, builtin("build-review"), "build", work).launch.prompt
+    assert "The press this check waited on was made on beta box, which you cannot read" in text
+    plain = made(world, builtin("build-review"), "build", stage_start.Work("TD-7", live_check=True)).launch.prompt
+    assert "which you cannot read" not in plain
+
+
 def test_a_build_entrys_session_is_told_nothing_of_a_live_check(world):
     text = made(world, builtin("build-review"), "build").launch.prompt
     assert CHECK not in text and "check-waits" not in text

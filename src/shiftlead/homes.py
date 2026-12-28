@@ -17,13 +17,14 @@ import subprocess
 import sys
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from sessionorc import gitinfo, yamltext
+from sessionorc import gatesweep, gitinfo, yamltext
+from sessionorc import ledgerboard as lb
 from sessionorc.instants import instant
 from shiftlead import flow3, stage_job
 from shiftlead.stage_audit import lease_ref
@@ -1337,6 +1338,69 @@ def page_reading(branch: Branch, me: str, repo: str, now: datetime | None = None
         for t in teams_of(d)
     }
     return {"teams": listed_teams(branch, now), "taken": taken}
+
+
+# -- which home a live check is offered by (§4.4c *A wait each home answers from its own log*) --------------
+
+PRESS_FIRST = timedelta(days=7)  # how long after its lift a check is left to the home that saw the press
+_EVENT = "event ("
+
+
+@dataclass(frozen=True)
+class PressOffer:
+    """Whether this home may offer a live check, and `made_on`: the home whose log holds the press it waited on,
+    "" where this home's does or no press is in question."""
+
+    may: bool = True
+    made_on: str = ""
+
+
+def press_offer(
+    text: str, *, me: str, held: Collection[str], others: Mapping[str, Mapping[str, Any]], today: date
+) -> PressOffer:
+    """A first offer of the `Kind: live-check` entry `text` on the home named `me`, whose log holds the record ids
+    `held`; `others` the other listed homes' files by name, `today` UTC. An entry with a `Team:` line is its team's
+    home's, decided elsewhere. The gate looked at is the newest `event` gate the Log says was lifted whose section
+    has a `host-log` check; only a `kind press` one orders anything."""
+    sections = {x["name"]: x["check"] for x in lb.event_sections(text) if not x["problem"] and x["check"]}
+    for line in reversed(lb.log_lines(text)):
+        if line.get("kind") != "gate-lifted" or not str(line.get("gate")).startswith(_EVENT):
+            continue
+        check = sections.get(line["gate"][len(_EVENT) : -1])
+        if check and check.get("type") == "host-log":
+            break
+    else:
+        return PressOffer()
+    if check.get("kind") != "press" or line.get("via") != "check":
+        return PressOffer()
+    if str(line.get("evidence")).removeprefix(f"{check['source']}/") in held:
+        return PressOffer()
+    by = str(line["by"])
+    named = {gatesweep.by_token(name): (name, doc) for name, doc in others.items()}
+    made_on = named[by][0] if by in named else ("" if by == gatesweep.by_token(me) else by)
+    fields = (lb.entries(text) or [{"fields": {}}])[0]["fields"]
+    if fields.get("team") or by not in named or not _started(named[by][1]):
+        return PressOffer(made_on=made_on)
+    try:
+        lifted = date.fromisoformat(str(line["date"]))
+    except ValueError:
+        return PressOffer(made_on=made_on)
+    return PressOffer(may=today - lifted > PRESS_FIRST, made_on=made_on)
+
+
+def _started(doc: Mapping[str, Any]) -> bool:
+    return any(isinstance(e, Mapping) and "started" in e for e in teams_of(doc).values())
+
+
+def press_names(branch: Branch, me: str, now: datetime) -> tuple[str, dict[str, Mapping[str, Any]]]:
+    """This home's name and each other listed home's file by name, as `press_offer` takes them; where two share a
+    name, one with a started team stands for it."""
+    theirs: dict[str, Mapping[str, Any]] = {}
+    for hid, doc in sorted(others(branch, me, now).items()):
+        name = name_of(hid, branch.files)
+        if name not in theirs or _started(doc):
+            theirs[name] = doc
+    return name_of(me, branch.files), theirs
 
 
 # -- the host agent's one way in (`shiftlead.home_calls` `homes`) ------------------------------------------

@@ -3056,6 +3056,9 @@ def _home_lines(got: Mapping[str, Any]) -> list[str]:
             f"  {h['name']}: {who}; teams {teams or 'none'}; {h['entries']} entries"
             + ("".join(f"; {x}" for x in extra))
         )
+    for x in got.get("stuck") or ():  # this home's log answered these, and it could not lift them (TD-4141)
+        why = x["why"] or "no reason given"
+        lines.append(f"  {x['id']} waits on something this machine saw, and could not be lifted: {why}")
     if got.get("unlisted"):
         lines.append(f"  unlisted: open records of {', '.join(got['unlisted'])}, a home that has not said it is there")
     if held := got.get("held"):

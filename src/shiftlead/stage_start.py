@@ -69,6 +69,11 @@ LIVE_CHECK = (
     "a new branch, its name holding the entry's id and not already on origin, and reads the entry's Log first."
 )
 
+PRESSED_ON = (  # §4.4c *A wait each home answers from its own log*: the check is run on a home without the record
+    "\nThe press this check waited on was made on {name}, which you cannot read: read what you can here, and ask the "
+    "person for the rest."
+)
+
 DESIGN_PR = (
     "\n**A design's pull request is recorded on its entry and carries its synopsis**, whatever the brief below says "
     "(design §4.9c *The designer records its PR* and *The designer writes the synopsis*):\n"
@@ -285,6 +290,7 @@ class Work:
     rebuilt: bool = False
     design_read: bool = False  # the entry's latest `work-pushed` row is a design stage's: a review here reads a design
     job: bool = False  # a built-in seat's job's review, whose `entry` may be a moved repo's `TD-n` (§4.4b)
+    pressed_on: str = ""  # a live check: the home whose log holds the press it waited on, where this one's does not
 
 
 @dataclass(frozen=True)
@@ -422,6 +428,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     if check:
         lines.append(f"- `{CHECK_WAITS}`: {CHECK_WAITS_FACT}")
         lines.append(LIVE_CHECK)
+        if work.pressed_on:
+            lines.append(PRESSED_ON.format(name=work.pressed_on))
     elif kind == "build":
         lines[-1] += LAST_STEP  # nothing in a repo that has not moved (§4.4b *What finishes an entry's work …*)
     elif kind == "design":
