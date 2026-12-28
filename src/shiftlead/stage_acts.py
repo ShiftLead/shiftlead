@@ -149,6 +149,7 @@ class Reading:
     renumbered_to: str | None = None
     design: bool = False
     live_check: bool = False  # the entry's `Kind:` is `live-check` (§4.9c *A live check under a flow*)
+    group: str | None = None  # the kind of the entry's `Group:` (§4.9c *A build ends each finding, …*)
     open_parts: int = 0
     had_parts: bool = False
     archive_open: bool = False  # the home's own pull request archiving this entry is open
