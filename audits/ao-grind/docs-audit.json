@@ -7,10 +7,12 @@
   "reason": "TD-4497, TD-4498, TD-4499"
  },
  "filing": 7283,
- "filing_head": "d46ce29fae8bc22b6c5c892cd58e758086d7c0f0",
- "filing_merge": {
-  "since": "2026-12-28T20:45:17Z"
+ "filing_gate": {
+  "at": "2026-12-28T21:47:07Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "d46ce29fae8bc22b6c5c892cd58e758086d7c0f0",
  "fix_pr": 7280,
  "handed": [
   {
