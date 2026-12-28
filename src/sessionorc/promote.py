@@ -516,7 +516,8 @@ def end_move(repo: str, now: datetime) -> None:
 def move_wait(repo: str, named: bool, at_main: bool, now: datetime) -> dict[str, Any] | None:
     """The standing wait of a repo this home promotes for all homes, or None. A home `shared.json` names (`named`)
     with no mark and no `last.json` of the repo writes one with no name, once: a home with no team, listed nowhere,
-    may have been promoting until then. `at_main`, live read as main's head, ends the wait."""
+    may have been promoting until then. `at_main`, live and main's head both read on this pass and equal, ends the
+    wait."""
     got = moved(repo)
     if got is None:
         if not named or last(repo):
@@ -1879,7 +1880,10 @@ def survey(
             precheck_pr_bound(root, repo, now)
             green_head(root, repo, r, now)
         r["auto"] = bool(auto.get(repo))
-        at_main = bool(r.get("main")) and r.get("live") == r.get("main") and not r.get("live_why")
+        # a watch pass carries both over from the last full one, and another home may have rolled back since: the
+        # wait ends only on what this pass read, main by a fetch that went through (§4.4c)
+        fresh = main is not None and not main.get("fetch_why")
+        at_main = fresh and bool(r.get("main")) and r.get("live") == r.get("main") and not r.get("live_why")
         ours = not r["each_home"] and r.get("elsewhere") is None
         r["move_wait"] = move_wait(repo, named, at_main, now) if ours else None
         behind = bool(r.get("main")) and r.get("live") != r["main"]

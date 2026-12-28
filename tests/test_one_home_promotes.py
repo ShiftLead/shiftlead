@@ -71,8 +71,9 @@ class Box:
         self.on()._shared_refused = {}
         await self.agent._homes_step(str(self.root))
 
-    async def passed(self, later: timedelta = timedelta(hours=1)) -> dict[str, Any]:
-        """One full pass of the promote's readings, as `_refresh_promotes` runs it."""
+    async def passed(self, later: timedelta = timedelta(hours=1), full: bool = True) -> dict[str, Any]:
+        """One pass of the promote's readings, as `_refresh_promotes` runs it: the full one, or with `full` off the
+        watch pass, which reads `check` for a repo with a run in flight alone."""
         a = self.on()
         subprocess.run(
             ["git", "-C", str(self.root), "fetch", "-q", "origin"], capture_output=True
@@ -81,7 +82,7 @@ class Box:
             promote.survey,
             [str(self.root)],
             self.prev,
-            True,
+            full,
             {"repo": self.auto},
             datetime.now(UTC) + later,
             promoter=a._promoter(),
@@ -144,8 +145,8 @@ class World:
     runs: Path
     seed: Path
 
-    def merge(self, name: str = "more") -> str:
-        """A commit on main, pushed to origin."""
+    def merge(self, name: str = "more", pulled: tuple[Box, ...] | None = None) -> str:
+        """A commit on main, pushed to origin and pulled by `pulled` (None: both homes)."""
         git(self.seed, "fetch", "-q", "origin")
         git(self.seed, "reset", "-q", "--hard", "origin/main")
         with (self.seed / name).open("a") as f:
@@ -153,7 +154,7 @@ class World:
         git(self.seed, "add", "-A")
         git(self.seed, "commit", "-q", "-m", name)
         git(self.seed, "push", "-q", "origin", "HEAD:main")
-        for box in (self.a, self.b):
+        for box in (self.a, self.b) if pulled is None else pulled:
             git(box.root, "pull", "-q", "--ff-only", "origin", "main")
         return git(self.seed, "rev-parse", "HEAD")
 
@@ -168,13 +169,14 @@ class World:
             git(box.root, "remote", "set-url", "origin", str(self.origin) + ".gone")
 
 
-def _world(repo: Path, tmp_path: Path, monkeypatch, *, each_home: bool = False) -> World:
+def _world(repo: Path, tmp_path: Path, monkeypatch, *, each_home: bool = False, smoke: str = "") -> World:
     monkeypatch.setattr(promote, "read_checks", lambda root, sha, keep=True, rule=False: ("green", "", None, None))
     monkeypatch.setattr(promote, "precheck_on_main", lambda *a, **k: None)
     monkeypatch.setattr(sync_mod, "home_login", lambda *_a: "paul")
     monkeypatch.setattr(sync_mod, "login_host", lambda _remote: ("github", "github.com"))
     live, runs = tmp_path / "live", tmp_path / "runs"
     block = f"promote:\n  run: git rev-parse HEAD > {live}; git rev-parse HEAD >> {runs}\n  check: cat {live}\n"
+    block += f"  smoke: {smoke}\n" if smoke else ""
     (repo / ".shiftlead.yml").write_text(block + ("  each_home: true\n" if each_home else ""))
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "promote")
@@ -334,15 +336,64 @@ def test_live_at_mains_head_ends_the_wait(world):
     asyncio.run(go())
 
 
-def test_a_run_in_flight_at_the_move_is_finished_by_the_home_that_began_it(world):
+@pytest.mark.parametrize("smoke", [False, True])
+def test_a_run_in_flight_at_the_move_is_finished_by_the_home_that_began_it(repo, tmp_path, monkeypatch, smoke):
+    fails = tmp_path / "smoke_fails"  # the smoke fails while it is there, once: the rollback's own smoke passes
+    check = f"test ! -e {fails} || {{ rm {fails}; false; }}" if smoke else ""
+    w = _world(repo, tmp_path, monkeypatch, smoke=check)
+
     async def go() -> None:
-        w = world
         await _two_teams(w)
+        was = w.live_at()
         head = w.merge()
+        if smoke:
+            fails.touch()
         assert (await w.a.passed())["inflight"]
         await _move_by_pass(w)
         r = await w.a.finish()
-        assert r["elsewhere"] == "beta" and w.live_at() == head and promote.last("repo")["done"]
+        assert r["elsewhere"] == "beta"
+        if smoke:
+            assert w.ran() == [head, was] and w.live_at() == was, "alpha's smoke failed, and alpha put live back"
+            assert r["held"]["by"] == "smoke" and r["held"]["from"] == head
+            assert not (await w.b.passed())["inflight"] and w.ran() == [head, was]
+        else:
+            assert w.ran() == [head] and w.live_at() == head and promote.last("repo")["done"]
+
+    asyncio.run(go())
+
+
+@pytest.mark.parametrize("stale", ["watch pass", "fetch failed"])
+def test_an_old_reading_of_main_never_ends_the_wait(world, stale):
+    """beta read live at main's head, then alpha rolled a commit back to what beta read: only a pass that reads main
+    and live again may say live is at main's head."""
+
+    async def go() -> None:
+        w = world
+        await _two_teams(w)
+        first = w.merge()
+        await w.a.passed()
+        await w.a.finish()
+        assert (await w.b.passed())["live"] == first
+        if stale == "watch pass":
+            back = git(w.a.root, "rev-parse", f"{first}~1")
+        else:  # a commit beta has not fetched, promoted and rolled back: live is its old main again
+            w.merge("unfetched", pulled=(w.a,))
+            await w.a.passed()
+            await w.a.finish()
+            back = first
+        await w.a.press(sha=back)
+        await w.a.finish()
+        await _move_by_pass(w)
+        ran = w.ran()
+        if stale == "watch pass":
+            assert (await w.b.passed(full=False))["move_wait"], "neither reading is this pass's"
+        else:
+            git(w.b.root, "remote", "set-url", "origin", str(w.origin) + ".gone")
+            r = await w.b.passed()
+            assert r["live"] == r["main"] == first and r["move_wait"], "main is the last fetch's"
+            git(w.b.root, "remote", "set-url", "origin", str(w.origin))
+        r = await w.b.passed()
+        assert r["move_wait"] and not r["inflight"] and w.ran() == ran
 
     asyncio.run(go())
 
