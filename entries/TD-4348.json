@@ -2,18 +2,19 @@
  "id": "TD-4348",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4348",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
- "entered_at": "2026-12-28T17:21:53Z",
+ "entered_at": "2026-12-28T17:26:15Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -627,6 +633,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T17:21:53Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Second read of #7226 at d2d469a05: ready. Checked against the pinned cadence_config.py (run on scratch files), agent.py's create, the three adapters and Grok Build 1.0.116's guide: the variables win over every file, each get answers alone where another key is bad, your-own-model and the marked model pass the checks, LaunchSpec.model is the pin alone, and the three Worth keeping answers are there and can be looked up. Four minor findings. 1. minor. TD-4454 Done when has no test for a fact-check-model with its own value while review-model cannot be read; run on the pinned script, get fact-check-model answers there and get review-model exits 2, so a build that left both readers unset would pass every listed test. 2. minor. docs/synopses/TD-4348.md, What you will see: a mistyped reader setting is said to leave sessions as now 'for that one reader', but a bad review-model with fact-check-model unset leaves both. 3. minor. \u00a74.9c Not followed names a model changed in a running session but not a setting changed: where a variable is set, as it is for every session whose model is not known, an edit to the repo's review-model after the launch is not read until a restart, which it is today. 4. minor. TD-4454 step 2 does not say the launch's own get runs without the three variables: a host agent started from inside such a session (a scratch home) would read its parent's choice as the repo's setting; step 5 drops them for the test suites alone.",
+   "by": "ao-shiftlead-second-read-td-4348",
+   "to": "fact-check",
+   "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:22:54Z",
+    "ended": "2026-12-28T17:26:15Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1854937,
+      "cache_write": 119454,
+      "input": 38,
+      "output": 13045,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8044
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:26:15Z"
   }
  ],
  "intent": null,
