@@ -2,22 +2,29 @@
  "id": "TD-4466",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4466",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
- "entered_at": "2026-12-28T13:24:03Z",
+ "entered_at": "2026-12-28T13:27:18Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "6735f701c94bbd48aa57a9a5643f673e1b7c0d0b",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T13:24:03Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6735f701c. The design is sound in outline; two things must be mended, four are minor. 1. build-changing: a GitLab merge request reading not_run would tell nobody. \u00a74.9c \"What makes the precheck count on GitLab\" and TD-4472 step 3 add not_run and call it \"the person's to cure as an Actions job that never started is\". But workorders.ci_not_run keys each row by reports.github_owner(url), which matches github.com alone, so a GitLab row is dropped: no Inbox row and no Telegram line, while the work waits on the person. \u00a74.4 \"CI that never started\" still says it holds only for GitHub, and \u00a74.5a \"Inbox row: CI not starting\" (GitHub Actions words, GitHub billing page, Re-run by gh) is unchanged. Say what tells the person on GitLab (the row's words, Open, Re-run, its key), or that GitLab gets no not_run. 2. build-changing: \u00a74.4 \"What stays outside\" (only reports.pr_reading and the calls about github.com; the scan test fails on any other gh or glab run) and TD-4471's Done-when cannot hold. director_merge's gh calls move only in TD-4477. No build moves or lists sync.gh_login and home_login (gh and glab \"api user\", any host), adopt.py's \"gh pr list/create\", or reports.run_status, run_rerun and job_verdict's gh api (Actions, GitHub Enterprise too). None of the operations forge.py offers covers most of them. Name each: in the module, or on the list with its reason. 3. minor: reports.pr_state_row already reads GitLab by glab (TD-2051, tests/test_pr_wait.py). TD-4470 moves it \"for GitHub alone\" with \"no change in what anything does\"; say where its GitLab half lives until TD-4472. 4. minor: board_moved.py refuses \"gh is not installed\" in three places (presses and questions in a moved repo). It is in no build's Location, and the scan test catches runs, not shutil.which; add it to TD-4471, or a GitLab-only home refuses every question and answer. 5. minor: \u00a74.9d says merge_settings is read \"in one call\", and Worth keeping says the same. Whether the pipeline file is on the default branch (third refusal, TD-4474 step 2) takes a second call. 6. minor: the first refusal line's \"or on an older GitLab choose ... Merge commit\" is never shown. It needs automatic_rebase_enabled false, a field GitLab shows from 19.4; an older one refuses nothing, so the team starts and each behind-branch merge goes to the person. Also \u00a74.5a says these settings \"would stop every merge\"; this one stops only a branch behind main.",
+   "by": "ao-shiftlead-first-read-td-4466",
+   "to": "design",
+   "head": "6735f701c94bbd48aa57a9a5643f673e1b7c0d0b",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T13:24:32Z",
+    "ended": "2026-12-28T13:27:18Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 664342,
+      "cache_write": 124765,
+      "input": 16,
+      "output": 8022,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6457
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T13:27:18Z"
   }
  ],
  "intent": null,
