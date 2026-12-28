@@ -6,22 +6,22 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7195",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261227T224016Z",
  "pr": 7195,
- "entered_at": "2026-12-28T00:38:31Z",
+ "entered_at": "2026-12-28T00:42:34Z",
  "counts": {
   "fact-check:changes-wanted": 2,
   "build:work-pushed": 2
  },
  "moves": 4,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "verdicts": {
   "fact-check": {
-   "head": "1dfb50da6231c5fb6680f70885f1c9c07a33ef47",
+   "head": "1bbaea6fe57701373342c8e187c9faa674992ffe",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -60,6 +60,15 @@
    "to": "fact-check",
    "head": "1bbaea6fe57701373342c8e187c9faa674992ffe",
    "at": "2026-12-28T00:38:31Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 1bbaea6fe: each changed sentence matches the code; none changes what the code should do. Minor: docs/design/9-invariants.md invariant 15 \u2014 '...keeping it to the home that does the shared work *designed, not built*, TD-3958, and a person's take-over' runs the marker into the second exception, so the built take-over can read as unbuilt too; parenthesise the tidy's clause or put the take-over first.",
+   "by": "ao-shiftlead-fact-check-job-pr-7195",
+   "to": "merge",
+   "head": "1bbaea6fe57701373342c8e187c9faa674992ffe",
+   "at": "2026-12-28T00:42:34Z"
   }
  ],
  "closed_at": null,
@@ -69,5 +78,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-27T23:48:19Z"
+ "opened_at": "2026-12-27T23:48:19Z",
+ "merging": {
+  "head": "1bbaea6fe57701373342c8e187c9faa674992ffe",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
