@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4319",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
  "entered_at": "2026-12-28T17:20:04Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -674,6 +679,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T17:20:04Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check read at 5e2107775; ready to merge. 1 new finding, minor, for TD-4440: item 5's list of readers of the gated mark that must name the server is short by two. src/sessionorc/agent_wake.py:157 answers 'paused by the usage gate' as why the doorbell will not ring, and src/sessionorc/mail.py:1658-1660 tells a sender 'lands and waits: it is paused for usage'. Both would say so for a session held for its server, against design 4.2b (each reader names the server, none the usage gate). The second read's four minor findings are not counted again.",
+   "by": "ao-shiftlead-fact-check-td-4319",
+   "to": "merge",
+   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:20:40Z",
+    "ended": "2026-12-28T17:22:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1235847,
+      "cache_write": 142778,
+      "input": 24,
+      "output": 11267,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8074
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:22:52Z"
   }
  ],
  "intent": null,
@@ -714,6 +760,10 @@
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
