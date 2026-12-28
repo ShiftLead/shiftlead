@@ -2,22 +2,29 @@
  "id": "TD-4487",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4487",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4487",
  "pr": 7288,
- "entered_at": "2026-12-28T22:30:34Z",
+ "entered_at": "2026-12-28T22:40:33Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "36370f46502666cae05c944e2ae0f8312e9ff509",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T22:30:34Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 36370f465. The three changes do what the entry's Done when asks. On this repo's ledger (811 open, 3,210 archived; without the history) I measured 13.2 s of processor time before and 6.3 s after, with the same hash of the whole reading and archive. Undoing each change in turn (the run, the early return, first-spelling-wins) fails a test in tests/test_ledger_parsed_once.py. 465 tests in the ledger, entry and repo-facts files pass. 1. minor: src/sessionorc/entryid.py `_by_number` now goes through `by_number`, so `as_held` answers the first held spelling of a number where it answered the last (held SL-004 and TD-004: TD-004 before, SL-004 now). The design says no two entries of one repo share a number, so nothing should reach it, and it now agrees with `spelled`; but the pull request and the history do not say it. 2. minor: docs/design/4.4-host-agent.md:4001, *One reading of this repo's ledger computes for 15.6 s*, still says in the present tense that a reading parses the archived entries several times and works out what waits on the person twice. That is the dated account of 2026-12-28 and is no longer so; *A ledger is parsed once a reading* below it says the built state. Past tense would do.",
+   "by": "ao-shiftlead-review-td-4487",
+   "to": "protected-read",
+   "head": "36370f46502666cae05c944e2ae0f8312e9ff509",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4487",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T22:31:11Z",
+    "ended": "2026-12-28T22:40:33Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 385363,
+      "cache_write": 86562,
+      "input": 12,
+      "output": 5270,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.875
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-28T22:40:33Z"
   }
  ],
  "intent": null,
