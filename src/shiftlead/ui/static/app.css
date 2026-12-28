@@ -2069,6 +2069,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .flkeys .mono { color: var(--fg); }  /* an audit's batch:, fixes: and coverage: line, TD-3089 */
 .flkeys, .flrepo { overflow-wrap: anywhere; }  /* a repo's long touching: or a problem wraps in its card, TD-3178 */
 .flrepo { margin: 0 0 6px; font-size: var(--t-small); }
+.flset.flrepo { margin-top: 6px; }  /* the line of an audit a repo adds, under the audits' card, TD-4124 */
 .flpad { padding: 0 12px; }
 .flouts { padding: 0 12px 6px; border-top: 1px solid var(--line2); }
 .flhrow, .flerow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 250px; gap: 12px; align-items: baseline; }
