@@ -7,10 +7,12 @@
   "reason": "TD-4418, TD-4419, TD-4420, TD-4421, TD-4422, TD-4423, TD-4424, TD-4425, TD-4426, TD-4427, TD-4428, TD-4429, TD-4430, TD-4431"
  },
  "filing": 7201,
- "filing_head": "a8972ba8ebf9a73113aebf975ffe452f4010597d",
- "filing_merge": {
-  "since": "2026-12-28T00:35:55Z"
+ "filing_gate": {
+  "at": "2026-12-28T01:37:32Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "a8972ba8ebf9a73113aebf975ffe452f4010597d",
  "handed": [
   {
    "pr": 7201,
