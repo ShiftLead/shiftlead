@@ -2,17 +2,17 @@
  "id": "TD-4347",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4347",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4347",
  "pr": 7222,
- "entered_at": "2026-12-28T07:34:13Z",
+ "entered_at": "2026-12-28T07:37:27Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b61b0716c6ffc5d0dc9e98517dc4c38376b45228",
+   "head": "97618f521b0220c3f465d8d58c27ea908b725d07",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T07:34:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 97618f521b0220c3f465d8d58c27ea908b725d07. The setting, where it is laid and the review comment's model check out against the code. One thing to fix, two minor. 1. build-changing. The design, docs/flows.md and the synopsis name too few places that still need a Claude model. \u00a74.9d \"The review a session starts itself is not covered\" names only the build flow's builder, and says that until TD-4348 a team with no Claude login runs a flow with a review stage. That does not avoid it: design-wise's audits have the audit session itself post the fact-check of its filing pull request (docs/briefs/auditor.md, \"How the filing pull request lands\": by a reader on the repo's fact-check-model; stage_audit_start.py says \"post its fact-check\" under batch, which all but the Waste audit set, and the Waste audit's part of the brief keeps the fact-check too). TD-4348 lists these: the audit's filing fact-check, the Waste audit's reader, the director's check. So on a Grok team, design-wise's audits are told to use a Claude reader they cannot start, while docs/flows.md \"Pick a flow with a review stage\" and the synopsis \"Three limits remain\" tell the person that a review-stage flow is enough. Say in the section, in flows.md and in the synopsis that audits (and the other readers TD-4348 lists) still name a Claude reader, whatever the flow. 2. minor. \u00a74.5a's new row lists the pick as \"as the flow says\" then each model the list's logins offer. \u00a74.9d The page also has the model held now where no login offers it, and every adapter's family where no login of the list has been read. Put both in the row. 3. minor. flow3._reach already warns that a review stage is on the model its writer writes on (info, \"reviews on X, the model Y writes on\"), by another test (stages reachable from a writing stage) than the new route-line one. Say whether the new line replaces it, reuses it or stands beside it, so it is not one rule written twice.",
+   "by": "ao-shiftlead-first-read-td-4347",
+   "to": "design",
+   "head": "97618f521b0220c3f465d8d58c27ea908b725d07",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4347",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T07:34:54Z",
+    "ended": "2026-12-28T07:37:27Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1369322,
+      "cache_write": 140824,
+      "input": 26,
+      "output": 11593,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8162
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 17217,
+      "cache_read": 1760983,
+      "cache_write": 142518,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9184
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T07:37:27Z"
   }
  ],
  "intent": null,
