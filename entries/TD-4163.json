@@ -2,17 +2,17 @@
  "id": "TD-4163",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4163",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
- "entered_at": "2026-12-28T01:20:49Z",
+ "entered_at": "2026-12-28T01:26:00Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "cb67035fd3c7ec1387ded10ef04e204bd8e1acc7",
+   "head": "da87d2b2a5f0ed1ef6e6583462226f1ebc139559",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T01:20:49Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at da87d2b2a. Two findings to fix before this ships, two minor. 1. build-changing: a `Team:` line that moves an entry with an open pull request to a colleague's team leaves it stuck. \u00a74.4c (*An entry that names a team is that team's*) and \u00a74.9c carry the branch and pull request onto the new team's record, with no look at the author. \u00a74.4d *Whose pull request it is* then says both that it is worked by the homes of its author's account \"and by no other\" and that \"One a record carries is its record's home's\". The new record's sessions may not touch it (`outside`), it has no row and no Hand over there (\"a colleague's\"), and the author's home leaves another team's record alone. \u00a74.4d *What can wait* recommends exactly this `Team:` line as the way to give work to a colleague. Say what happens to the pull request (stays with its author and the entry waits, waits for a hand-over, or the move is refused), for two accounts of one person too, and give it to TD-4412 with a test. 2. build-changing: a repo with no `People:` line can no longer be started. In \u00a74.4d *Whose home it is* none of `typed`, `git` or `line` gives a name without the line, a typed one included (\"where the line does not list it\"), so the home is not known, is refused a Start and answers nothing, with \"<repo>'s people are <names>\" and no names to list; typing cures nothing. Such repos run today (only a stage's question is refused, `stage_end._person_of`), \u00a74.4 allows a board with no `People:` line, and \u00a74.4d itself says what `Owner:` does in one. Say what the home's person is there, and hold it in TD-4410's tests. 3. minor: TD-4412 is not `Blocked by: TD-4410` (only TD-3960, which does not wait on TD-4410 either), yet it names the other home's person on the Repo page and on the waiting entry, so it can be offered before the field it reads exists. 4. minor: TD-4410 has the Team page's tally name `theirs` entries \"a colleague's\" under *blocked*; no design section says so (\u00a74.4d, \u00a74.4's table, \u00a74.5a).",
+   "by": "ao-shiftlead-first-read-td-4163",
+   "to": "design",
+   "head": "da87d2b2a5f0ed1ef6e6583462226f1ebc139559",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4163",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T01:23:06Z",
+    "ended": "2026-12-28T01:26:00Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1012326,
+      "cache_write": 175581,
+      "input": 18,
+      "output": 13659,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9402
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 46124,
+      "cache_read": 4114026,
+      "cache_write": 333036,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2049
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T01:26:00Z"
   }
  ],
  "intent": null,
