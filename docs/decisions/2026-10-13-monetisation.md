@@ -31,8 +31,9 @@ we can do better (because of the deep knowledge and time spent) than someone can
 something better than a small company could do then we don't offer it."* We are open to push back.
 
 So each hosted option has to say what we would do better than the person could on their own machine, and one that cannot
-say it is not offered. Applied to options 3, 5 and 7 below, as the recording session reads it: none has made that case
-yet.
+say it is not offered. As the recording session reads it, of the options that have us host something (1, 3, 5
+and 7), only option 1 has the start of a case: a native app's push needs credentials that a self-hoster cannot hold for
+an app they did not publish. Self-hosted Web Push weakens even that. Options 3, 5 and 7 have not made theirs yet.
 
 ## The options
 
@@ -84,7 +85,8 @@ They are ordered by the session's view of their promise. *Size* is a guess, as i
   [free, with a licence bought elsewhere, or by the hour](https://docs.aws.amazon.com/marketplace/latest/userguide/pricing-ami-products.html).
   [Azure](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/marketplace-virtual-machines),
   [Google Cloud](https://docs.cloud.google.com/marketplace/docs/partners/vm) and
-  [DigitalOcean](https://github.com/digitalocean/marketplace-partners) list virtual machine images too. The recording
+  [DigitalOcean](https://github.com/digitalocean/marketplace-partners) (its tools for partners who build images) have
+  marketplaces for virtual machine images too. The recording
   session's reading: the trust fit is better than a machine of ours, since the machine and the login are the person's
   and we run nothing. **Open:** how such an image is kept updated once started, how the person reaches it (§4.5b), and
   what each marketplace asks of a seller.
