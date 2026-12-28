@@ -27,6 +27,8 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
+from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -183,6 +185,44 @@ def _last_at(path: Path, size: int) -> str | None:
     except OSError:
         return None
     return None
+
+
+def _lines_holding(data: bytes, raw: bytes) -> Iterator[bytes]:
+    """The lines of `data` that hold `raw`, each once, found by search: a long transcript is not split whole."""
+    at = data.find(raw)
+    while at >= 0:
+        end = data.find(b"\n", at)
+        end = len(data) if end < 0 else end
+        yield data[data.rfind(b"\n", 0, at) + 1 : end]
+        at = data.find(raw, end)
+
+
+def said(path: Path, needle: str, since: datetime, until: datetime) -> list[tuple[str, str]]:
+    """`(at, line)` for each line of the file's top-level assistant text that holds `needle` and was written in
+    `[since, until)` (design §4.3 `said`): never a prompt, a tool's call or result, a thought or a subagent's
+    text. The file's bytes are searched before any line of it is parsed. An `OSError` is the caller's."""
+    raw = json.dumps(needle, ensure_ascii=False)[1:-1].encode()
+    out: list[tuple[str, str]] = []
+    for line in _lines_holding(path.read_bytes(), raw):
+        if b'"assistant"' not in line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:  # a line still being written, or a torn one
+            continue
+        if not isinstance(d, dict) or d.get("type") != "assistant" or d.get("isSidechain"):
+            continue
+        at = d.get("timestamp")
+        when = instant(at)
+        if not isinstance(at, str) or when is None or not since <= when < until:
+            continue
+        content = (d.get("message") or {}).get("content")
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        for block in content if isinstance(content, list) else []:
+            if isinstance(block, dict) and block.get("type") == "text":
+                out.extend((at, t) for t in str(block.get("text") or "").split("\n") if needle in t)
+    return out
 
 
 def conversation(path: Path) -> Conversation | None:

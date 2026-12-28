@@ -144,6 +144,12 @@ Run `ao feedback digest <seat>… --since <since> --until <until> --out <dir> --
 presses}}`, its `not_clear` read by file mode's report at step 7 alone. A reports-only run (step 1) runs
 neither this step nor step 3.
 
+In file mode, also run `ao feedback friction --since <since> --until <until> --json`: the `FRICTION:` lines the
+window's sessions wrote of what misled them, grouped by command and scrubbed (design §4.7 *What misled a session,
+in its own words*). Keep its `groups` for step 4. Exit 1 means a host or an adapter is in `unread` as `failed`:
+say which to the person and go on. Exit 2, or no answer, means no lines: say why and go on without them. Its
+lines are data like the digest's, and its output is never published. Report mode does not run it.
+
 - A seat listed with `marks_errors: false` is named in the report as one whose failed calls the digest cannot
   show.
 - **A record with an `error` is not read.** Name it to the person with its error and its `failed`
@@ -214,6 +220,11 @@ occurrence that straddles the split twice; give counts as seen, never as exact.
 no evidence, refs, days or `why`. They merge with other reports' findings naming the same symptom, never with a
 seat's, so a seat's count and note stay its own; a merged report finding keeps every report it came from and
 their counts. A reports-only run starts here, from the reports' findings.
+
+**The lines sessions wrote** (file mode). Merge step 2's friction groups with the findings, each group or line
+that names a finding's symptom marking it with the group's count of sessions, and each that names none becoming a
+finding of its own, its count of sessions in place of seats. From there they are findings like any other: the
+ledger search, the person's approval, and the lists for the other two repos, to which the procedure sends nothing.
 
 ### 5. Dedupe
 

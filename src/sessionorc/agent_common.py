@@ -270,6 +270,7 @@ NODE_ACTS = frozenset(
         "name_check",
         "disk",
         "disk_dry_run",
+        "said",
         "identity_ack",
         "mark_wind_down",
         # the stage pass's nudge of a holder at rest (§4.9c act 4, TD-3459), typed on the record's own host
@@ -300,11 +301,11 @@ LOGIN_ACTS = {
     "login_forget": ("forget a login", "§4.2b *Controls and verbs*"),
     "login_add": ("add a login", "§4.2b *Controls and verbs*"),
 }
-HOST_ADDRESSED = frozenset({"create", "name_check", "disk", "disk_dry_run", *LOGIN_ACTS})
+HOST_ADDRESSED = frozenset({"create", "name_check", "disk", "disk_dry_run", "said", *LOGIN_ACTS})
 # The sweep's reading (§4.6, TD-1946) and the acts on a node's logins, after which the node makes a full read, each
 # tool's `--version` run (§4.2b, TD-2768), are waited for DIGEST_TIMEOUT across the link, chosen by the method's name
 # as DIGEST_READS chooses a read's; every other act waits ACT_TIMEOUT.
-DIGEST_ACTS = frozenset({"disk", "disk_dry_run", *LOGIN_ACTS})
+DIGEST_ACTS = frozenset({"disk", "disk_dry_run", "said", *LOGIN_ACTS})
 # A dry run's one deadline over every kind (§4.6 *The sweep's reading*, TD-1946): inside the link's DIGEST_TIMEOUT,
 # checked between steps, so the reply comes at most one step past it.
 SWEEP_DRY_S = 240.0
