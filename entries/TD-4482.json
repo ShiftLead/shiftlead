@@ -2,19 +2,20 @@
  "id": "TD-4482",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4482",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4482",
  "pr": 7271,
- "entered_at": "2026-12-28T19:47:40Z",
+ "entered_at": "2026-12-28T19:52:04Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "4187330ea216f9f0803b404b03e25524261497f4",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "4187330ea216f9f0803b404b03e25524261497f4",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -253,6 +259,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:47:40Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4187330ea. The design's mechanism claims I checked hold (card_index reads just the six parts; the two per-repo readings depend on what is listed; the tick shares and times agree). One false figure must be corrected; two minors from the earlier reads are still open. (1) build-changing, as a false statement (\u00a74.8.10), though no build changes: docs/ledger/TD-4487.md **Why** says this repo's ledger holds 'some 4,700 archived' entries. At this head docs/ledger/archive/ holds 3,200 entry files with 3,200 '## TD-' headings, and ledgerboard's load() + entries() over it gives 3,203; the highest archived id is TD-4456. Say 'some 3,200 archived' (ledger.py edit --section Why). The 15.6 s timing is not re-run by me and need not change. (2) minor: docs/synopses/TD-4482.md says reading each archived entry once brings the reading from fifteen seconds to seven; docs/history/TD-4482.md gives that step as 10.7 to 7.0 s, with 15.6 to 10.9 from dropping the second look for unnumbered entries. Say the three changes together bring it to seven. (3) minor: \u00a74.4 'threads' and TD-4489 count a job by its own thread's clock, but the git-work saves of the sweep and reclaim run in a pool of their own (src/sessionorc/keptwork.py:549, WORK_SAVE_JOBS), so their processor time lands in 'the rest', not 'sweep'. Count those workers under 'sweep' in TD-4489, or say they are in 'the rest'.",
+   "by": "ao-shiftlead-fact-check-td-4482",
+   "to": "design",
+   "head": "4187330ea216f9f0803b404b03e25524261497f4",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4482",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:49:28Z",
+    "ended": "2026-12-28T19:52:04Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 698998,
+      "cache_write": 107622,
+      "input": 18,
+      "output": 5092,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5513
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:52:04Z"
   }
  ],
  "intent": null,
