@@ -9,19 +9,23 @@
  "holder": null,
  "branch": "lifts/2026-12-28T1014Z",
  "pr": 7240,
- "entered_at": "2026-12-28T11:49:00Z",
+ "entered_at": "2026-12-28T11:50:08Z",
  "counts": {
   "build:work-pushed": 1,
   "review:ship": 1
  },
  "moves": 2,
  "offers": 0,
- "waits": null,
+ "waits": "merging",
  "verdicts": {
   "review": {
    "head": "6571f1e14dd8340057cf8595db4e76a39dfc19b3",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "6571f1e14dd8340057cf8595db4e76a39dfc19b3",
+   "passed": true
   }
  },
  "history": [
@@ -42,7 +46,21 @@
    "to": "protected-read",
    "head": "6571f1e14dd8340057cf8595db4e76a39dfc19b3",
    "at": "2026-12-28T11:49:00Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "passed: nothing for this stage to read",
+   "by": "home",
+   "to": "merge",
+   "head": "6571f1e14dd8340057cf8595db4e76a39dfc19b3",
+   "at": "2026-12-28T11:50:08Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "merging": {
+  "head": "6571f1e14dd8340057cf8595db4e76a39dfc19b3",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
