@@ -169,7 +169,7 @@ not mix:
   2026-12-25 (TD-3963; *designed, not built*, TD-4132 and TD-4133). *Not:* escape, although the field is `Escaped from:`.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
   its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
-  where to look, it files the problems it finds in entries, those one session would fix together in one entry where its flow batches them (a **group**; *designed, not built*, TD-4407: today those of one cause),
+  where to look, it files the problems it finds in entries, those one session would fix together in one entry where its flow batches them (a **group**),
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
   A repo may add one of its own to a built-in flow. *Not:* what a

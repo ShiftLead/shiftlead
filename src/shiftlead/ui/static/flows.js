@@ -35,10 +35,15 @@
   // an audit's `batch:`, `fixes:`, `coverage:`, `size:` and `list:`, set in the flow's file, as one read-only line under its row, each part
   // only where its key is set (§4.5a *Flows page: Audits*, §4.9c, TD-3089); every save keeps the keys as they are
   const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  // the older `{by: cause, max}` is read as 3 files (`flow3.OLD_BATCH_FILES`), and said in the same words
+  const batchWords = (b) => {
+    const n = isObj(b) ? (b.findings !== undefined ? b.findings : b.max) : undefined;
+    const files = isObj(b) && b.findings === undefined && b.max !== undefined ? 3 : isObj(b) ? b.files : undefined;
+    return n !== undefined && files !== undefined ? esc(`up to ${count(n, "finding")} in ${count(files, "file")} an entry`) : "batches";
+  };
   const keyParts = (a) => {
     const parts = [];
-    if (isObj(a.batch)) parts.push(`batches by ${esc(a.batch.by || "cause")}${a.batch.max !== undefined ? `, at most ${esc(a.batch.max)}` : ""}`);
-    else if (a.batch !== undefined) parts.push("batches");
+    if (a.batch !== undefined) parts.push(batchWords(a.batch));
     if (isObj(a.fixes)) parts.push(`fixes${Array.isArray(a.fixes.paths) && a.fixes.paths.length ? ` <span class="mono">${esc(a.fixes.paths.join(", "))}</span>` : ""}`);
     else if (a.fixes !== undefined) parts.push("fixes");
     if (isObj(a.coverage)) parts.push(`coverage: ${Array.isArray(a.coverage.tools) ? count(a.coverage.tools.length, "tool") : "set"}`);
@@ -65,7 +70,7 @@
   const repoLinesOf = (f, a) => repoSetsOf(f).map((r) => {
     const set = isObj(r.sets) ? r.sets[keyOf(a.name)] : null;
     if (!isObj(set)) return "";
-    const parts = ["every", "touching", "fixes", "coverage", "size"].filter((k) => set[k] !== undefined).map((k) => {
+    const parts = ["every", "touching", "batch", "fixes", "coverage", "size"].filter((k) => set[k] !== undefined).map((k) => {
       if (set[k] === null) return `${k} taken off`;
       if (k === "every") {
         const m = clockOf(set[k]);

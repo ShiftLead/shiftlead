@@ -231,5 +231,5 @@ def test_the_flows_page_draws_a_line_for_an_added_audit(tmp_path: Path) -> None:
     [line] = got["added"]
     assert line == (
         "one adds, in its .shiftlead.yml: Friction audit · Sonnet · every 7 days · docs/briefs/friction-audit.md · "
-        "batches by cause, at most 5 · its permission prompts: ask what the tool's mode asks"
+        "up to 5 findings in 3 files an entry · its permission prompts: ask what the tool's mode asks"
     )

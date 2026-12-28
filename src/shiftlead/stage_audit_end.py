@@ -82,9 +82,9 @@ def filed_in_run(given: Iterable[Mapping[str, Any]], holder: str, started_at: An
 
 
 def filing_refusal(
-    outcome: str, filed: Sequence[str], filing: int | None, cap: int | None, listed: int | None = None
+    outcome: str, filed: Sequence[str], filing: int | None, cap: flow3.Batch | None, listed: int | None = None
 ) -> str | None:
-    """Why `--filing` does not go with the end (§4.9c *Findings that share a cause share an entry*, TD-3038), or None:
+    """Why `--filing` does not go with the end (§4.9c *Findings worked together share an entry*, TD-3038), or None:
     it is `findings-filed`'s alone, under `batch:` or `list:` alone (`listed`, the audit's `list:`), and there it goes
     with an entry named, and an entry named with it; under `list:` always, its list being the one entry (TD-3645)."""
     if filing is not None and outcome != "findings-filed":
@@ -262,8 +262,8 @@ def end_audit(
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
     leased: bool = False,
     filing: int | None = None,
-    cap: Callable[[str, str], int | None] = lambda _team, _key: None,
-    check_filing: Callable[[Sequence[str], int, Mapping[str, Any], int], tuple[str | None, str]] | None = None,
+    cap: Callable[[str, str], flow3.Batch | None] = lambda _team, _key: None,
+    check_filing: Callable[[Sequence[str], int, Mapping[str, Any], flow3.Batch], tuple[str | None, str]] | None = None,
     listed: Callable[[str, str], int | None] = lambda _team, _key: None,
     check_list: Callable[[Sequence[str], int, int], tuple[str | None, str]] | None = None,
     waive: str | None = None,
@@ -278,7 +278,7 @@ def end_audit(
     lease, or `Refused` with nothing written. `team` is the calling session's; `given()` the home's handed-out ids of
     the repo (`ids.json`'s `given`).
 
-    `filing` is `--filing <n>`; `cap(team, key)` the audit's `batch:` cap (None: no `batch:`); `check_filing(named,
+    `filing` is `--filing <n>`; `cap(team, key)` the audit's `batch:` limit (None: no `batch:`); `check_filing(named,
     n, run, cap)` reads the filing pull request and returns `(why it is refused or None, the head it read)`
     (`stage_audit_filing.refusal`, TD-3038). `listed(team, key)` is the audit's `list:` (None: none) and
     `check_list(named, n, cap)` its check, as `check_filing`'s (`stage_audit_filing.list_refusal`, TD-3645); an accepted

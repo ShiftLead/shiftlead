@@ -1097,7 +1097,7 @@ def call(
     rows carry none. `findings` and `blocking` are a review's counts (§4.9c *A review counts its findings*), checked
     here before any route, so an entry's, a job's and an audit's call refuse them alike. `leased`: the caller holds a
     live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
-    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038), `waive`
+    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings worked together share an entry*, TD-3038), `waive`
     the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040), and `fix_pr` its `--fix-pr` (§4.9c *An audit may fix
     the docs itself*, TD-3039); each is refused on any other session's end. `whose` is the home's word on whose a
     pull request is (`reports.outside` by its own login and hand-overs, TD-3150), a node session's read here too.
@@ -1160,8 +1160,8 @@ def _not_this_homes(store: StageStore, home: str, tid: str) -> str | None:
     return f"{tid} is {team}'s on {where} now"
 
 
-def _audit_cap(store: StageStore, team: str, key: str) -> int | None:
-    """The `batch:` cap of `team`'s audit `key` in the team's flow on the state branch (TD-3038), None where it has
+def _audit_cap(store: StageStore, team: str, key: str) -> flow3.Batch | None:
+    """The `batch:` limit of `team`'s audit `key` in the team's flow on the state branch (TD-3038), None where it has
     none or the flow cannot be read."""
     from shiftlead import stage_audit_filing
 
@@ -1230,7 +1230,7 @@ def _findings_of(text: str | None) -> tuple[list[str], list[str]]:
     if not text:
         return [], []
     wheres = []
-    for line in sf.section(text, "Findings") or []:
+    for line in sf.lines_of(text):
         if m := sf.FINDING.fullmatch(line.strip()):
             wheres.append(m.group("where"))
     cause = " ".join((sf.section(text, "Cause") or [""])[0].split())
@@ -1334,7 +1334,7 @@ def _read_findings(
 
 
 def _check_filing(
-    facts: Facts, root: str, named: list[str] | tuple[str, ...], number: int, run: Mapping[str, Any], cap: int
+    facts: Facts, root: str, named: list[str] | tuple[str, ...], number: int, run: Mapping[str, Any], cap: flow3.Batch
 ) -> tuple[str | None, str]:
     """The filing pull request `number` read on the forge and checked (`stage_audit_filing.refusal`, TD-3038): `(why
     the end is refused or None, the head it read)`. Each file is read at that head; a `#<n>` cause against the run's
