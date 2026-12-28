@@ -676,7 +676,7 @@ def test_this_repos_block_is_the_promote_pair_read_from_the_checkout():
     TD-229 slice 2's (`tests/test_org.py`)."""
     root = Path(__file__).resolve().parent.parent
     doc = yaml.safe_load((root / ".shiftlead.yml").read_text())
-    assert "promote" in doc and set(doc["promote"]) == {"run", "check", "smoke"}  # `auto` is settings.yml's
+    assert "promote" in doc and set(doc["promote"]) == {"each_home", "run", "check", "smoke"}  # `auto`: settings.yml
     b = promote.block(root)
     assert "/shiftlead-venv/bin" in b["run"] and '"$(pwd -P)[ui]"' in b["run"] and b["run"].endswith("service install")
     assert "/home/kmaster" not in b["run"] + b["check"] + b["smoke"]  # never a hard-coded checkout or home

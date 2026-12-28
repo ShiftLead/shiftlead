@@ -313,7 +313,7 @@ def _survey_moves(monkeypatch, root: str, raise_after: bool) -> None:
     """A survey that reports `root` moved; with `raise_after` it also names the root bad, so a press stops on
     the refusal just after the call that marks the gates due (TD-1587)."""
 
-    def survey(roots, prev, full, auto, now, fetched=None, emit=None, press=False, live_ref_leave=None):
+    def survey(roots, prev, full, auto, now, fetched=None, emit=None, press=False, live_ref_leave=None, promoter=None):
         return {}, [], ({root: "stubbed survey"} if raise_after else {}), [root], []
 
     monkeypatch.setattr(promote, "survey", survey)
