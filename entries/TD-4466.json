@@ -2,18 +2,19 @@
  "id": "TD-4466",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4466",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
- "entered_at": "2026-12-28T19:20:23Z",
+ "entered_at": "2026-12-28T19:29:46Z",
  "counts": {
   "design:work-pushed": 7,
   "first-read:changes-wanted": 2,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "e78964c15ffba4148190101d4e5b9437a0180081",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e78964c15ffba4148190101d4e5b9437a0180081",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -850,6 +856,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:20:23Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7246 at e78964c15: ready. The design's lists were checked against the code and hold: every gh call site is moved by a build or named in 4.4's table, the five readers of a landed number, the six starts that set a node's venv, every gh command in a built-in text has a slot, and glab 1.123.0 has each flag the slots use. Three minor findings, none blocking. (1) minor: 4.4 says !n is taken for a mail's --pr, but 'ao msg --pr' is type=int (src/shiftlead/cli.py:8712) and TD-4491's Fix step 4 does not list it, so '!12' would still be refused there: the TD-4491 build should take it. (2) minor: 4.9c What another code host would need holds a dated note ('Read from their published API descriptions on 2026-12-28 and not run'); by AGENTS.md the date belongs in docs/history/TD-4466.md, which already has it. (3) minor: Worth keeping's Replaces says the gh calls are 'spread over sixteen modules' replaced by one; sixteen modules run gh, but by 4.4's own table ui/inbox.py and containers.py stay outside, and director_merge.py until TD-4477, so thirteen are replaced, fourteen after TD-4477.",
+   "by": "ao-shiftlead-second-read-td-4466",
+   "to": "fact-check",
+   "head": "e78964c15ffba4148190101d4e5b9437a0180081",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:21:56Z",
+    "ended": "2026-12-28T19:29:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 3731589,
+      "cache_write": 143534,
+      "input": 62,
+      "output": 20894,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8791
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:29:46Z"
   }
  ],
  "intent": null,
