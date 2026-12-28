@@ -1014,6 +1014,7 @@ def notice_rows(repos: Mapping[str, Any] | None, now: datetime | None = None) ->
                     "entry": n.get("entry"),
                     "url": str(n.get("url") or ""),
                     "reason": str(n.get("reason") or ""),
+                    "press_on": str(n.get("press_on") or ""),
                     "subject": kind_subject("Seat stopped" if job else "Audit stopped", f"{repo} · {obj}"),
                     "team": "",
                     "at": since,
@@ -1056,7 +1057,7 @@ def red_pr_rows(
             continue
         if seams_mod.unserved(r):
             orders = teamrun.person_pr_orders(r)  # the gate sweep's PRs are the person's there (TD-1854)
-        elif teamrun.serviced(str(r.get("root") or root), records):
+        elif teamrun.serviced(str(r.get("root") or root), records, r.get("homes")):
             if not cut_over:
                 continue
             # after the cut-over a fork's sync is the person's, since no job takes it (TD-2165)
@@ -1246,11 +1247,13 @@ def login_pr_rows(
             continue
         repo = str(r.get("name") or Path(str(root)).name)
         where = str(r.get("root") or root)
-        team = teamrun.serviced(where, records)
+        team = teamrun.serviced(where, records, r.get("homes"))
         for p in ((r.get("prs") or {}).get("open")) or []:
             if not isinstance(p, dict) or not reports_mod.another_login(p) or p.get("draft"):
                 continue
             n = p["number"]
+            if str(n) in ((r.get("homes") or {}).get("elsewhere_prs") or {}):
+                continue  # one home asks about a collaborator's (§4.4c *A collaborator's pull request*)
             since = str(p.get("created") or "")
             whose, state = f"{p.get('author') or '(unknown)'}'s", login_pr_said(p, at)
             parts = clauses(f"{repo} #{n}", whose, state)

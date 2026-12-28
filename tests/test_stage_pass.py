@@ -944,7 +944,7 @@ def test_each_teams_sightings_are_kept_for_its_next_pass_and_a_gone_team_forgott
 
 def test_the_closed_records_are_swept_once_for_the_repo(store, monkeypatch):
     calls: list[Any] = []
-    monkeypatch.setattr(stage_pass.stage_make, "sweep_closed", lambda s, now: (calls.append(now), ["TD-1"])[1])
+    monkeypatch.setattr(stage_pass.stage_make, "sweep_closed", lambda s, now, *_: (calls.append(now), ["TD-1"])[1])
     teams = Teams(store)
     flows = {"a": (None, []), "b": (None, [])}
     got = stage_pass.repo_pass(
@@ -966,7 +966,7 @@ def test_a_sweep_that_fails_never_fails_the_pass(store, monkeypatch):
 @pytest.mark.parametrize("where", ["facts", "reach"])
 def test_one_teams_failure_never_stops_the_other_teams_or_the_sweep(store, read_as_given, monkeypatch, where):
     swept: list[Any] = []
-    monkeypatch.setattr(stage_pass.stage_make, "sweep_closed", lambda _s, now: (swept.append(now), [])[1])
+    monkeypatch.setattr(stage_pass.stage_make, "sweep_closed", lambda _s, now, *_: (swept.append(now), [])[1])
     teams = Teams(store)
 
     def facts(team: str, flow: stage_fetch.TeamFlow, records: Any) -> RepoFacts | None:

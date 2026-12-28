@@ -102,6 +102,9 @@ async def _held_seat(
 async def _fill(agent, sid: str) -> None:
     s = agent.sessions[sid]
     await agent._fill(s, datetime.now(UTC), list(agent.sessions.values()))
+    if task := agent.__dict__.get("_shared_asks", {}).get(sid):
+        await task  # the sweeper's fill asks whose the work is in a task of its own (§4.4c): the next tick fills
+        await agent._fill(s, datetime.now(UTC), list(agent.sessions.values()))
 
 
 @pytest.mark.parametrize(("builtin", "model"), [("techlead", "opus"), ("sweeper", "haiku"), ("prompts", "sonnet")])

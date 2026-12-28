@@ -257,6 +257,28 @@ async def test_the_stuck_pass_reports_a_line_nobody_holds_from_the_stage_pass_re
     assert row["reason"] == {"state": "job", "why": "no_team", "repo": "fx"} and row["repo"] == "fx"
 
 
+@pytest.mark.parametrize(
+    ("why", "holders", "muted"),
+    [
+        ({"why": "elsewhere", "unheld": True}, ["s"], False),  # a session here holds it, and no record says whose
+        ({"why": "elsewhere", "unheld": True}, [], True),
+        ({"why": "elsewhere"}, ["s"], True),  # another home's record carries it, which comes first
+    ],
+)
+async def test_a_line_read_elsewhere_is_read_here_where_a_session_here_holds_it(home, monkeypatch, why, holders, muted):  # noqa: F811
+    """§4.4c *Stuck work another home has*, 1, 2 and 4, through the tick's own pass."""
+    _mark()
+    home._read_cut_over()
+    (root,) = home._repos
+    put(home, Session(id="s", name="s", kind="claude", adapter="claude-code", dir=root, state="idle", repo=root))
+    monkeypatch.setattr(stuck, "holders", lambda *_a: holders)
+    monkeypatch.setattr(stuck, "claim_at", lambda *_a: None)
+    monkeypatch.setattr(home, "_stuck_order", lambda *_a, **_kw: None)
+    home._board_waits = {"fx": {SKEY.removeprefix("board:"): why}}
+    await home._stuck_pass(SNOW)
+    assert bool(home._host_rec["stuck_open"][SKEY].get("asked")) is muted
+
+
 async def test_an_answered_entry_nobody_holds_is_reported_as_a_line_is(home):  # noqa: F811
     """§4.4b: in a moved repo the order is the entry, keyed `board:<repo>#TD-n`, its job's wait read by the `TD-n`."""
     _mark()

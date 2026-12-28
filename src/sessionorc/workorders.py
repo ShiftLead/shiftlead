@@ -917,9 +917,14 @@ def holds_pr(record: Any, pr: dict[str, Any]) -> bool:
     return bool(branch) and branch == pr.get("branch")
 
 
-def serviced(root: str | Path, records: Iterable[Any]) -> bool:
+def serviced(root: str | Path, records: Iterable[Any], homes: Mapping[str, Any] | None = None) -> bool:
     """Whether a team services the repo at `root` (design §4.4 *In a team's lanes*): one of its records, live or
-    ended and never one resumed as another, carries a team. `records` are the home's `Session`s or a page's mappings."""
+    ended and never one resumed as another, carries a team. `records` are the home's `Session`s or a page's mappings.
+    Where another home is listed (`homes`, the repo reading's `homes`, `{services: bool}`), a started team of any
+    listed home not on another account services it instead (§4.4c *Work that belongs to no team*)."""
+
+    if homes and "services" in homes:
+        return bool(homes["services"])
 
     def got(r: Any, key: str) -> Any:
         return r.get(key) if isinstance(r, Mapping) else getattr(r, key, None)
@@ -944,7 +949,7 @@ def red_row_orders(reading: Mapping[str, Any] | None, root: str | Path, records:
         for e in (got if isinstance(got, list) else ())
         if isinstance(e, dict) and e.get("id") and isinstance(e.get("pr"), int) and not e.get("filing")
     ]
-    return [] if not orders or serviced(root, records) else orders
+    return [] if not orders or serviced(root, records, (reading or {}).get("homes")) else orders
 
 
 def red_holders(
