@@ -243,14 +243,14 @@ def _norm(tid: str) -> str:
     return entryid.norm(tid)
 
 
-def blocked_ids(raw: str | None, held: Collection[str] = ()) -> list[str]:
+def blocked_ids(raw: str | None, held: Mapping[int, str] | None = None) -> list[str]:
     """An entry's whole `Blocked by:` ids, in order (§4.5 screen 11 *Its builds*, TD-693): the local
     `TD-NNN` items alone, no `<repo>#` item, no decision, each written `TD-NNN` as the archive's are,
     archived ones kept — unlike `blocked_by`, which is what still blocks. `held` is the ledger's ids, open and
-    archived: an item is that entry by its number, spelled as its heading does."""
+    archived, by number (`entryid.by_number`): an item is that entry by its number, spelled as its heading does."""
     out: list[str] = []
     for item in lb.parse_blocked(raw)[0] if raw else []:
-        if "#" not in item and (tid := entryid.spelled(item, held)) not in out:
+        if "#" not in item and (tid := entryid.spelled_in(item, held or {})) not in out:
             out.append(tid)
     return out
 
@@ -1012,7 +1012,7 @@ def entries(
             held.add(r["id"])
         ranked.setdefault(r["id"], {"key": r["key"], "card_key": r["card_key"], "order": n, "part_of": r["part_of"]})
     lined = {entryid.number(tid) for tid in lb.rank(rank_text or "")[0]}
-    held_ids = {m.group(1) for m in heads} | ids_in(archive)
+    held_ids = entryid.by_number({m.group(1) for m in heads} | ids_in(archive))  # once, for every entry's blockers
     out: list[dict[str, Any]] = []
     for m, read in zip(heads, lb.entries(t), strict=True):
         nxt = lb.SECTION_RE.search(t, m.end())
@@ -1125,6 +1125,8 @@ def unnumbered(text: str, archive: str | None, today: date | None = None) -> lis
     if not is_moved(text):
         return []
     notes = list(UNNUMBERED_NOTE.finditer(text))
+    if not notes:
+        return []  # `person_needs` reads both texts whole: not for nothing to find
     found: dict[str, dict[str, Any]] = {}
     for i, m in enumerate(notes):
         # these entries end the ledger text, so each runs to the next one's heading
@@ -2012,6 +2014,7 @@ def archived(io: Io, rel: str) -> list[dict[str, Any]]:
     return archived_entries(read_pair(rel, io)[2])
 
 
+@lb.one_run()  # each text parsed once a reading, and forgotten at its end (§4.4 *A ledger is parsed once a reading*)
 def read(
     root: Path | str,
     now: datetime,
