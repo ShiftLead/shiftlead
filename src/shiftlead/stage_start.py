@@ -141,6 +141,56 @@ REVIEW_LINE = (
 )
 
 
+# An entry with a `Group:` is a list its build ends line by line (§4.9c *A build ends each finding, and may leave the
+# rest*); its review reads each end
+WHEN_TO_STOP = (
+    "\n**This entry is a list of findings that are worked together.** Work down it, with a commit for each finding or "
+    "for a few alike, and write each one's end on its line. You need not finish it. Stop after a finding, never inside "
+    "one, once the pull request changes about 500 lines, once your conversation has been summarised or you are told it "
+    "is long, or once one finding took most of your run. Then file the rest as one new entry, end those lines `left "
+    "to` it, and end `work-pushed` as usual."
+)
+FINDING_ENDS = (
+    "\n**Each finding gets its end on its own line**, after the closing bracket:\n\n"
+    "| The line ends | When |\n"
+    "|---|---|\n"
+    "| ` → tested — <the test>` | a test now holds it; one test may be named by several lines |\n"
+    "| ` → removed — <why that is safe>` | the check or the code is taken out |\n"
+    "| ` → excused — <why no test can reach it>` | only the live system runs it |\n"
+    "| ` → fixed` | the wording, the code or a weak test is put right |\n"
+    "| ` → gone — <why>` | it no longer holds on the default branch |\n"
+    "| ` → filed as TD-n` | it is another kind of work: it changes behaviour, needs a design, has to wait, or is far "
+    "larger than its line said |\n"
+    "| ` → left to TD-n` | you stopped before it |\n\n"
+    "Write the ends with `agent-cadence run ledger.py edit {id} --section Findings --from <file>` before you archive "
+    "{id}: the archive closes the entry to edits. `work-pushed` is refused for a line with no end, and for a line the "
+    "default branch has that yours lacks or has reworded."
+)
+LEFT_FILED = (
+    "\n**What is left goes on one new entry**, filed in this pull request: the same `Group:`, Priority and header "
+    "fields, the lines left copied word for word without an end, and in its Why the entry it came from. Take its id "
+    "with `ao td reserve`, file it with `agent-cadence run ledger.py new --id TD-n`, and write its `Group:` and "
+    "`Findings:` with `agent-cadence run ledger.py edit TD-n --section Group --from <file>` and `--section Findings`. "
+    "At least one line is ended otherwise than `left to`. An entry that waits for {id} and needs what is left is made "
+    "to wait for the new one."
+)
+READ_THE_ENDS = (
+    "\n**This entry is a list.** Read each line's end against the change. A line `left to` another entry is not a "
+    "fault. A line ended `removed`, `excused` or `gone` is a claim: check it as it was made. The *Done when* is "
+    "judged on the lines that are not left or filed apart."
+)
+THREE_WAYS = (
+    "\n**A line no test runs ends in one of three ways**: **tested**, where the line protects something (one test may "
+    "cover a group of like refusals); **removed**, where nothing can reach it, or another check already covers it, and "
+    "the line says why that is safe: every caller searched and what keeps the case from arising, or the other check by "
+    "its path and line (the reviewer makes the same search and refuses a claim it cannot repeat, since a check can "
+    "look pointless until it is needed); **excused**, only where no test can reach the line and the live system does, "
+    "its reason on the line. **A check on what comes from outside is never removed as unreachable**: what a person "
+    "typed, a file, the network, another process or tool, a record an older version wrote. Our own callers say nothing "
+    "about those."
+)
+
+
 # what the sessions around a build set aside are told (design §4.9c *A design begun after a build starts clean*)
 BEFORE_CHANGING = (
     "\n**Before `design-needs-changing`**, push what is worth keeping to an open pull request, its branch named with "
@@ -228,6 +278,7 @@ class Work:
     came: str | None = None
     answer: str | None = None
     live_check: bool = False  # the entry's `Kind:` is `live-check`, as the offer read it from the ledger
+    group: str | None = None  # the kind of the entry's `Group:`, as the offer read it (§4.9c *A build ends each …*)
     # the record's `set_aside` list, and whether an earlier build stage of the entry is in its history (§4.9c *A design
     # begun after a build starts clean*)
     set_aside: tuple[Mapping[str, Any], ...] = ()
@@ -332,6 +383,15 @@ def _worth_keeping() -> str:
     return WORTH_KEEPING.read_text(encoding="utf-8").strip()
 
 
+def _group_lines(kind: str, work: Work) -> list[str]:
+    """What the build and the review of an entry with a `Group:` are told; no other session is told it."""
+    if not work.group or work.job or kind not in ("build", "review"):
+        return []
+    out = [WHEN_TO_STOP, FINDING_ENDS, LEFT_FILED] if kind == "build" else [READ_THE_ENDS]
+    out = [x.format(id=work.entry) if x in (FINDING_ENDS, LEFT_FILED) else x for x in out]
+    return [*out, THREE_WAYS] if work.group == "tests" else out
+
+
 def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:
     """How this stage is taken and ended: the `{flow}` of its session's prompt."""
     kind = stage["does"]
@@ -369,6 +429,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
         lines.append(ANSWER_WORTH.format(words=_worth_keeping()))
     elif kind == "review" and work.design_read and not work.live_check:
         lines.append(CHECK_WORTH.format(words=_worth_keeping()))
+    if not work.live_check:
+        lines += _group_lines(kind, work)
     lines += _set_aside_lines(kind, work, aside, check)
     if entryid.is_id(work.entry) and not work.job:  # a job's end to the person is a notice, and takes no question
         lines.append(TO_PERSON)

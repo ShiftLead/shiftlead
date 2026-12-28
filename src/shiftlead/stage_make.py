@@ -1121,7 +1121,7 @@ def offer(
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
     try:
         work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt,
-                    design_read=design_read)  # fmt: skip
+                    design_read=design_read, group=s.group)  # fmt: skip
         holder = start(key, work)
     except NoRoom as e:  # held for room: nothing more written, no refusal counted (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
