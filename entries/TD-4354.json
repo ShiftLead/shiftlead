@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4354",
+ "holder": null,
  "branch": "design-td-4354",
  "pr": 7194,
  "entered_at": "2026-12-28T01:28:16Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -355,6 +360,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T01:28:16Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at 45e4e90ca. Ship; 4 minor, none blocking, the same four the second read raised, each holding on my check. (1) design 4.4b 'A blocker added after the move': red 'only where' the pin predates agent-cadence#TD-455 and the machine reads the moved ledger; a pin also without agent-cadence#TD-421 (4fbb6ad, e5793be) is red where the machine lacks the moved repo. (2) docs/ledger/TD-4334.md: #7143 is given as what the second pull request looks like, but it also moved the pin (c16e337 to 0e619ff); say without the pin bump. (3) synopsis 'What it assumes' leaves out that tools reading a later format still read the older one. (4) synopsis 'What it rules out' names 'moving every project at the same moment', which design 4.4b does not say. Checked: roster ledger versions and pins, no contractmatch or pneuma-ops entry waits on samscrape, samscrape#1378 open, agent-cadence#TD-457 waits on this merge, migrate-body absent at e5793be, merge with main clean, precheck green.",
+   "by": "ao-shiftlead-fact-check-td-4354",
+   "to": "merge",
+   "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4354",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T01:29:42Z",
+    "ended": "2026-12-28T01:31:48Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 299235,
+      "cache_write": 74940,
+      "input": 10,
+      "output": 3281,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3625
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T01:31:48Z"
   }
  ],
  "intent": null,
@@ -394,5 +440,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "45e4e90ca6b574dfb0afd55e619ef739777ab311",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
