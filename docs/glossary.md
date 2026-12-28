@@ -323,10 +323,16 @@ not mix:
   origin (design §4.4c, TD-2033; each home's file and a team belonging to one home are built, TD-3956, and two
   writers on one branch, TD-3957; the rest designed, not built).
 - **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
-  sweeper, sync merges, the daily gate sweep (but for waits another home's own log answers), a rank place for an entry
-  that has none, untagged entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one
-  live copy serves all, and whatever no rule gives to a home. With several homes on a repo, one of them does it (design
-  §4.4c *Work that belongs to no team*). — *proposed* 2026-12-24 (TD-2033).
+  sweeper (until TD-4413, from which each home fills its own, design §4.4d *The chores, one by one*), sync merges, the
+  daily gate sweep (but for waits another home's own log answers), a rank place for an entry that has none, untagged
+  entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one live copy serves all,
+  and whatever no rule gives to a home. With several homes on a repo, one of them does it (design §4.4c *Work that
+  belongs to no team*). With several people on the repo it passes to another person's home by that person's press alone
+  (design §4.4d, TD-4163). — *proposed* 2026-12-24 (TD-2033).
+- **the home's person** — the name on a repo's `People:` line that a home's pages, answers and questions go by; with
+  several people on one repo, each home has its own (design §4.4d *Whose home it is*; *designed, not built*, TD-4410).
+  *Not:* the account, which is the code host's sign-in and decides whose pull request it is. — *proposed* 2026-12-27
+  (TD-4163).
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **sandbox node** — a node in a microVM the home makes with Docker Sandboxes, where agents hold placeholders and not
