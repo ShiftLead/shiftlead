@@ -6,16 +6,32 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7235",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261228T093212Z",
  "pr": 7235,
- "entered_at": "2026-12-28T10:07:47Z",
+ "entered_at": "2026-12-28T10:10:08Z",
  "counts": {},
  "moves": 0,
- "offers": 1,
- "waits": null,
- "verdicts": {},
- "history": [],
+ "offers": 0,
+ "waits": "merging",
+ "verdicts": {
+  "fact-check": {
+   "head": "641e3f0db29cf0a4fe0b8932f9e08ca34d0c5270",
+   "stage": "fact-check",
+   "outcome": "ship"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 641e3f0db: every changed sentence matches the code. 1 minor finding, docs/design/4.10-messages.md 'One pattern reads every form': the rewrite drops the case rule. A bare TD-n is read in any case, another listed prefix only in capitals (entryid.linked), so a bare sl-4 is no link though its repo lists SL.",
+   "by": "ao-shiftlead-fact-check-job-pr-7235",
+   "to": "merge",
+   "head": "641e3f0db29cf0a4fe0b8932f9e08ca34d0c5270",
+   "at": "2026-12-28T10:10:08Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
@@ -23,5 +39,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-28T10:07:47Z"
+ "opened_at": "2026-12-28T10:07:47Z",
+ "merging": {
+  "head": "641e3f0db29cf0a4fe0b8932f9e08ca34d0c5270",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
