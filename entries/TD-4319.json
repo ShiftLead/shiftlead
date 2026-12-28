@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4319",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
  "entered_at": "2026-12-28T20:03:06Z",
@@ -16,7 +16,7 @@
  },
  "moves": 11,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,7 +33,7 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "head": "20fd4dd29185d1c80a3bf1cadeece14d39ebcfb0",
    "stage": "fact-check",
    "outcome": "ship"
   }
@@ -987,6 +987,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T20:03:06Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 20fd4dd29. Ready: four minor findings, none blocking. The claims checked against the code hold (the gate pass dropping a mark, the move down the list, the create and restart path, the built-in model check, the known-tools row; Haiku 5.5's 1M window against its vendor page). 1. Synopsis: 'Yours are named own: and the server's name' reads as the machine's name; design 4.2b says own: and the server's exact name for the model. 2. Synopsis, What it assumes: leaves out that 100k is the right floor, which design 4.8 says is not measured on such a model. 3. TD-4443 is still blocked by TD-3748 and its Log says the walk finds no login until it lands, but TD-3748 was resolved on 2026-12-28 and is in this branch; TD-4440 item 7 and design 4.3 'is TD-3748's' are stale the same way. 4. The held line's words differ: 4.2b writes 'held \u00b7 the model server at <host> does not answer', 4.5a writes 'held \u2014 \u2026', so a builder would have to pick one.",
+   "by": "ao-shiftlead-fact-check-td-4319",
+   "to": "merge",
+   "head": "20fd4dd29185d1c80a3bf1cadeece14d39ebcfb0",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T20:03:32Z",
+    "ended": "2026-12-28T20:06:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2300686,
+      "cache_write": 184775,
+      "input": 36,
+      "output": 15340,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1226
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 12405,
+      "cache_read": 1562995,
+      "cache_write": 147011,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8685
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T20:06:44Z"
   }
  ],
  "intent": null,
@@ -1051,6 +1104,10 @@
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "20fd4dd29185d1c80a3bf1cadeece14d39ebcfb0",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
