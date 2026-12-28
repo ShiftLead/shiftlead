@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4408",
+ "holder": null,
  "branch": "build-td-4408",
  "pr": 7267,
  "entered_at": "2026-12-28T20:46:51Z",
@@ -14,7 +14,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -26,7 +26,7 @@
    "outcome": "ship"
   },
   "protected-read": {
-   "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
+   "head": "2c8f6f0a6da37977c97de979b3770574d69088d1",
    "stage": "protected-read",
    "outcome": "ship"
   }
@@ -261,6 +261,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T20:46:51Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 2c8f6f0a6da37977c97de979b3770574d69088d1. Every Done-when line does what the entry says, by reading and by test; the audit, job, stage-end and tick test files I ran pass, and the precheck is green. The earlier reviews' findings are fixed. One minor finding: no test holds the last link of the check at a filing job's merge. With begun left out of the call to merges in stage_job_tick.run (stage_job_tick.py:652), the test files that call that function, and test_audit_add.py and test_room_wiring.py, still pass, and the home would then merge a filing job's pull request without asking whether a build has begun the entry. The code is right as written; a test that runs stage_job_tick.run with a job waiting to merge and a begun that refuses would hold it.",
+   "by": "ao-shiftlead-protected-read-td-4408",
+   "to": "merge",
+   "head": "2c8f6f0a6da37977c97de979b3770574d69088d1",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4408",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T20:48:06Z",
+    "ended": "2026-12-28T21:10:38Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1242390,
+      "cache_write": 125198,
+      "input": 26,
+      "output": 9219,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4346
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 38,
+      "output": 9892,
+      "cache_read": 2234383,
+      "cache_write": 152783,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8671
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T21:10:38Z"
   }
  ],
  "intent": null,
@@ -312,5 +365,9 @@
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
  "check_waits": null,
- "merging": null
+ "merging": {
+  "head": "2c8f6f0a6da37977c97de979b3770574d69088d1",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
