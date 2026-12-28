@@ -2,22 +2,29 @@
  "id": "TD-4342",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4342",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4342",
  "pr": 7206,
- "entered_at": "2026-12-28T03:11:48Z",
+ "entered_at": "2026-12-28T03:30:25Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "59446152098829225566c59eab33ebabf52e1d6a",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:11:48Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 59446152098829225566c59eab33ebabf52e1d6a. The code does what design \u00a74.5 *A ticket sends what it shows* says. In a browser on the seeded home I checked a boxed question's \u22ef by press, Enter and arrow, a \u22ef whose names are all gone, and a boxed \u22ef opened and closed on a card's page: all correct. The size drop is confirmed: 422,285 to 355,632 bytes for /queue in my own longer temp path. What must change is the evidence. 1. build-changing: the UI check's screenshot does not show what its line claims. The line says a question's \u22ef opened lists \"Not clear, Answer in your own words\u2026, Open, Done, Open board\" and cites docs/mockups/reviews/2026-12-27-td4342-question-menu.png. That picture shows two question boxes with both menus closed; no name is visible. Take it again with the menu open, uncropped enough to show the list. 2. build-changing: browser tests the entry's *Done when* names are missing, while the entry is archived as Resolved. tests/test_ticket_sends_browser.py opens only a header \u22ef (its probe selects `.qask:not(.boxed)`). No test covers: - a box of a card with two questions, opened by a press, by Enter and by the arrows, each name pressing its own control (test_ui_reread_browser's second_question calls AO.fillMenu directly, with no press or key); - a \u22ef whose item has no names left being hidden after a patch; - a question's \u22ef opened and closed on a card's page being no change to its re-read, which is the new `.qproxy` line in drawnClone (test_ui_menu_fill_browser opens a row's or the header's card-level \u22ef, and nothing asserts on built names); - Undo and Change answer on typed words for a question with a real *Something else* form. This PR deletes the hidden Answer\u2026 beside that form; the seeded Queue has no such item, and test_held_answers_browser's form case injects a fake button beside a row that still has its Answer\u2026. Add them; the behaviour I could check already passes, so they should be green as written. 3. minor: the page_widths.py line covers /queue alone. The card's page changed too (its \u22ef is now built in the browser and its app.css rules were edited), so read it with `--page /card/<id>` and say what was found. 4. minor: app.css keeps two comments whose rules went: \"a line's one button is its own **Done**\" now stands above `.qsteps-rest`, and \"the item's sentence alone: the rest of its words are on its entry's page\" above a padding rule. Remove them, or say that ticket.py makes the cut. 5. minor: tests/test_ticket_card.py's test_every_kind_of_item_keeps_its_controls\u2026 now renders with page=True only, so no test checks, for every kind of item, that the Queue's ticket loses no control. Run it for page=False too, leaving out what the folds, kind line and foot held.",
+   "by": "ao-shiftlead-review-td-4342",
+   "to": "build",
+   "head": "59446152098829225566c59eab33ebabf52e1d6a",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4342",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:12:13Z",
+    "ended": "2026-12-28T03:30:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1123667,
+      "cache_write": 148891,
+      "input": 22,
+      "output": 14358,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7031
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:30:25Z"
   }
  ],
  "intent": null,
