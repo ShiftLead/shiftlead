@@ -2,17 +2,18 @@
  "id": "TD-4355",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4355",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4355",
  "pr": 7202,
- "entered_at": "2026-12-28T03:23:43Z",
+ "entered_at": "2026-12-28T03:28:14Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "163e6770b0763be49e241b0c9b47b140d99cacdd",
+   "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:23:43Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "TD-4355, #7202 read at 7df770340. The third read's two findings are answered: the home runs no failed commit again (sessionorc/promote.py starts a run only where the head has no status), and `over` is now written by the pass. The checks match what precheck.py records. TD-4432 tests the filed case. 4 findings, all minor. 1. minor: TD-4355 \"Worth keeping: Stores or adds\" leaves out a step the design adds. A session whose precheck fails runs the whole precheck on the base commit (`precheck.py --commit`, which takes a suite slot), even over a recorded pass, and whoever mends the branch with no merge runs it again. Name it. 2. minor: \u00a74.9c \"A session takes it up\" says \"After an answer there is no such line\", but Carry on is an answer that keeps the wait. It does not say whether that session is told how the wait ended or only the words \"Carry on\". Nor does it say that the pr-waits end clears an earlier `answer` on the record, as other ends do (stage_end._apply), so stale words of the person's could be given to the fresh session. Say both, and test them in TD-4432. 3. minor: \u00a74.9c \"What the session does first\" has a session re-run a recorded pass on the base, which is often main's head. A flaky failure there records `failure` as the newest verdict. In a repo with `promote:` that holds the automatic promote until the next merge or a person's press, and the home never re-runs it (\u00a76 The precheck on main). Name this cost. 4. minor: TD-4432 builds \"in the place TD-3763 has for a gate\" and \"as TD-3763 has it\" for rule 13. TD-3763 is Open, and TD-4432 has neither a Blocked by nor a \"whichever lands second\" line for it, as it has for TD-4337.",
+   "by": "ao-shiftlead-first-read-td-4355",
+   "to": "second-read",
+   "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4355",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:24:59Z",
+    "ended": "2026-12-28T03:28:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1870193,
+      "cache_write": 142154,
+      "input": 34,
+      "output": 15979,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9155
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 60,
+      "output": 46451,
+      "cache_read": 2793564,
+      "cache_write": 383459,
+      "turns": 30,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2778
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:28:14Z"
   }
  ],
  "intent": null,
