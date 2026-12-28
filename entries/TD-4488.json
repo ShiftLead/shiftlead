@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-4488",
  "branch": "build-td-4488",
  "pr": 7286,
  "entered_at": "2026-12-28T23:10:36Z",
@@ -11,7 +11,7 @@
   "build:work-pushed": 1
  },
  "moves": 1,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -63,7 +63,8 @@
  "live_check": false,
  "design_first": false,
  "spent_before": {
-  "ao-shiftlead-build-td-4488": {}
+  "ao-shiftlead-build-td-4488": {},
+  "ao-shiftlead-review-td-4488": {}
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
