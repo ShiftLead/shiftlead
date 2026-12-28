@@ -21,15 +21,14 @@ The plan, re-baselined against what runs. Each phase states what is built and wh
    **Built:** home and node modes, the link, a container node on the home's machine
    (§4.4a *A container node*), and the phone's route in (§4.5b: the route port and `ao connect`,
    Tailscale first, TD-647 and TD-648); the code for a machine node (TD-057, whose live check ran on a
-   scratch home and node over a link socket, so a machine node's ssh link has not run live). **Not built,
-   and untracked:** the terminal over the link, so no terminal reaches a machine node's session (§4.4a
-   *What is not built is refused by name*); an attachment copied to any node's session (drag and drop,
-   picker, paste), which the host agent refuses (*runs on <host>: this call does not cross the link*). **Not done, and untracked:** a
-   machine node in use — a VPS or laptop added as a node and a session started there from the UI, mail
-   from a laptop worker to its kmaster manager through a laptop sleep, the laptop closed for an hour with
-   the session still there. It is the person's to start, by adding a machine node (§4.4a), and no entry
-   waits on it; a machine node in use (the devenv host, §4.9) wants the terminal over the link (§4.5b),
-   which is when that is worth an entry. The attachment copy is refused today on a container node's
+   scratch home and node over a link socket, and whose ssh link has run live since 2026-12-27, on host1). **Not built:** the terminal over the
+   link, so no terminal reaches a machine node's session (§4.4a *What is not built is refused by name*; TD-4438).
+   **Not built, and untracked:** an attachment copied to any node's session (drag and drop,
+   picker, paste), which the host agent refuses (*runs on <host>: this call does not cross the link*). **A machine node is in use**, host1:
+   a session started there from the home, mail both ways, and the session and the link there after the node's agent
+   restarted. **Not done, and untracked:** the same through a sleep — mail from a laptop worker to its kmaster
+   manager, the laptop closed for an hour with the session still there. It is the person's to start, by adding a
+   laptop as a node (§4.4a), and no entry waits on it. The attachment copy is refused today on a container node's
    session too (contractmatch's), and stays untracked until the person wants files in such a session.
    **Designed, not built:** a sandbox node, a repo's agents in a microVM that holds placeholders for its secrets
    (§4.4a *A sandbox node*, TD-3270).
