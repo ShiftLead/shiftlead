@@ -2,17 +2,17 @@
  "id": "TD-4355",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4355",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4355",
  "pr": 7202,
- "entered_at": "2026-12-28T01:43:53Z",
+ "entered_at": "2026-12-28T01:46:55Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "3c354680e6393cad0275a7f441c1d648e67000e7",
+   "head": "dfea3f7d368ef8dfdeea0dfc779c1466f4b3601f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T01:43:53Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4355, #7202 read at dfea3f7d. 3 findings, 1 to fix. The end, the checks and the filed case hold up against the code. 1. build-changing: \u00a74.9c \"A finished pull request that waits for another\" never says that a person's answer ends the record's wait. The wait ends only on merge or close of the named pull request, a passing default head, or a day; `pr_waits` is cleared only by the next design or build end, and `over` is written only by an offer. While it stands the record takes neither Offer nor Pass. So at the fourth wait, an answer in the person's own words (\"go back to the stage that asked\") or one that moves the entry to another stage starts no session for up to a day. The same happens to an answer after a gate is put on a waiting entry. TD-4432's \"own words reach a fresh session\" and its Fix do not say to clear it, so builders would differ. Say which answers end the wait (clear `pr_waits` or write `over`); all but Carry on, presumably. Add it to TD-4432's Done when. 2. minor: `pr_waits` already names something else: the pass's per-pull-request row from `stage_job_tick.pr_waits` (\u00a74.4, \u00a76 rule 13). The design gives the same name to the new record field. \u00a74.4's \"the record's `pr_waits` row\" and TD-4433's \"`workorders.entry_wait` returns the record's `pr_waits` row with `on: pr`\" can be read as either. Rename the record field (e.g. `waits_for_pr`). 3. minor: a fault can arrive from outside the commit (a test that fails by date, or another repo's ledger format, as in TD-4354) after the base already has a passing `cadence/precheck`. The session is told to run `precheck.py --commit <base>` only where there is no verdict, so `pr-waits` is refused though a cure is open. Either have it run again where the recorded pass no longer holds, or name the limit beside the `[precheck-paths]` one and in the synopsis's limits or assumptions.",
+   "by": "ao-shiftlead-first-read-td-4355",
+   "to": "design",
+   "head": "dfea3f7d368ef8dfdeea0dfc779c1466f4b3601f",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4355",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T01:44:13Z",
+    "ended": "2026-12-28T01:46:55Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 496155,
+      "cache_write": 94917,
+      "input": 14,
+      "output": 8237,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5117
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 16638,
+      "cache_read": 763330,
+      "cache_write": 131839,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7701
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T01:46:55Z"
   }
  ],
  "intent": null,
