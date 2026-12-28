@@ -2,17 +2,18 @@
  "id": "TD-4349",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4349",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4349",
  "pr": 7244,
- "entered_at": "2026-12-28T11:27:14Z",
+ "entered_at": "2026-12-28T11:29:53Z",
  "counts": {
   "design:work-pushed": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -22,6 +23,11 @@
   "first-read": {
    "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +109,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T11:27:14Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at e7ca2a4b84. Ready; five minor findings, none blocking. The Worth keeping answers hold against the repo: repos.<repo>.explain is a new key (settings.REPO_KEYS has no such member), nothing is stored twice, and its third answer can be looked up in settings.yml. The design gives a model no new work. I confirm the first read's four: 1. \u00a74.9i The session and the \u00a74.5a row's off text say questions read as their askers wrote them with explanations off, while Turning it off keeps written words on the card. 2. The synopsis says a repo that is off does not change the two-in-three measure and that its card is today's; per \u00a74.9i, questions already explained (and one whose explainer was running and finishes) still count and keep their words, and Tell me more stands where Start session did. 3. \u00a75's list of the keys set_settings writes for repos.<repo> (promote, pull, sync, sweep, director) is not given explain. 4. TD-4467 is blocked by TD-4167 alone, yet two of its Done when tests need words drawn on a card, which TD-4168 builds. One more: 5. docs/history/TD-4349.md has lines under \u00a74.9i, \u00a74.5a and \u00a75 but none under \u00a74.7, where ao settings gains explanations off, nor \u00a74.9d and \u00a74.5, which the diff also changes.",
+   "by": "ao-shiftlead-second-read-td-4349",
+   "to": "fact-check",
+   "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4349",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T11:28:17Z",
+    "ended": "2026-12-28T11:29:53Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 197986,
+      "cache_write": 61281,
+      "input": 8,
+      "output": 1707,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0884
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T11:29:53Z"
   }
  ],
  "intent": null,
