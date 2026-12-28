@@ -2,17 +2,17 @@
  "id": "TD-4466",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4466",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
- "entered_at": "2026-12-28T13:55:11Z",
+ "entered_at": "2026-12-28T13:59:11Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "6735f701c94bbd48aa57a9a5643f673e1b7c0d0b",
+   "head": "d37b742dec5ee7af26eee1c94194ebf017af00db",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,70 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T13:55:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at d37b742dec5ee7af26eee1c94194ebf017af00db. The first read's six findings are answered. The answer to the first one leaves one thing to mend; three findings are minor. 1. build-changing: the GitLab test for a pipeline that never started (failed, no jobs, no yaml_errors, no failed status) does not catch two of the causes it is for. GitLab creates the job in both: with compute minutes exhausted it is dropped at once as ci_quota_exceeded, and with no runner it sits pending and is then failed after an hour or a day (docs.gitlab.com/development/cicd/). So both have a job and a failed status, read red, raise a work order for a session with nothing to mend, and tell the person nothing. The claim is in \u00a74.9c (What makes the precheck count), \u00a74.4 On GitLab (\"GitLab gave it no runner\"; \"minutes bought ... one row\"), \u00a74.4 What stays outside (\"a pipeline that never started has no job\"), the Inbox row's words, the synopsis and TD-4478. Either read the failed jobs' failure_reason (ci_quota_exceeded, runner and stuck reasons; all jobs that may not fail, as GitHub's every-failing-item rule) as well as the no-jobs case, with TD-4478's Done-when to match, or say the row covers only a pipeline with no jobs and what happens to the other two. 2. minor: reports.precheck_statuses runs gh api for the witness log's precheck-fail; no build's Fix moves it and the What stays outside table does not list it, so TD-4471's \"the list is the design's table and no more\" depends on a builder finding it. Name it. 3. minor: \u00a74.9c The order says TD-4474 \"waits for those five and for nothing else\"; it is also Blocked by TD-4465 (and TD-4470 by TD-4464). 4. minor: the same paragraph's list of what a team lacks without TD-4475 to TD-4477 leaves out what TD-4476 brings besides prs:: a claim is not read done by its merge, a landed branch is not swept, and main's checks are not read (so a GitLab repo with promote: has no green from them).",
+   "by": "ao-shiftlead-first-read-td-4466",
+   "to": "design",
+   "head": "d37b742dec5ee7af26eee1c94194ebf017af00db",
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T13:56:35Z",
+    "ended": "2026-12-28T13:59:11Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 4068,
+      "cache_write": 26081,
+      "input": 4,
+      "output": 1480,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.006
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 829868,
+      "cache_write": 103855,
+      "input": 22,
+      "output": 4742,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5458
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 28,
+      "output": 16868,
+      "cache_read": 1659855,
+      "cache_write": 159084,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9711
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T13:59:11Z"
   }
  ],
  "intent": null,
