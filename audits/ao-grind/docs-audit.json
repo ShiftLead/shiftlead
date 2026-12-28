@@ -1,20 +1,14 @@
 {
- "base": "e8f3eaf9d96bb4a110eef4352042e028625eac8b",
- "ended": {
-  "at": "2026-12-27T23:48:19Z",
-  "by": "ao-shiftlead-audit-ao-grind-docs-audit",
-  "outcome": "findings-filed",
-  "reason": "Docs wording fixes only, in #7195; no code fault found, so no entry filed"
- },
- "fix_pr": 7195,
+ "base": "7ff5ce07768430ba98b9ea4e082b6cbd608a6d9e",
+ "ended": null,
  "handed": [
   {
    "pr": 5909,
    "read_from": "4cbf26f0f5e48d773cfa59d0e22073aea03292f1"
   }
  ],
- "holder": null,
+ "holder": "ao-shiftlead-audit-ao-grind-docs-audit",
  "offers": 1,
  "read_from": "e8f3eaf9d96bb4a110eef4352042e028625eac8b",
- "started_at": "2026-12-27T22:40:16Z"
+ "started_at": "2026-12-28T09:32:12Z"
 }
