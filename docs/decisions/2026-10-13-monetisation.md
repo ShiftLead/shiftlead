@@ -24,6 +24,17 @@ Four things already settled constrain every option:
 - **What leaves the machine is minimal**: the Telegram note carries no pending text, question
   words or `doing` line (§4.10 *Told on Telegram*). Any hosted piece inherits that rule.
 
+## What is worth offering at all
+
+Paul, 2026-12-28, a rule for every option below that has us host something: *"we only pffer hosting for items we believe
+we can do better (because of the deep knowledge and time spent) than someone can on their own machines. If we cannot do
+something better than a small company could do then we don't offer it."* We are open to push back.
+
+So each hosted option has to say what we would do better than the person could on their own machine, and one that cannot
+say it is not offered. As the recording session reads it, of the options that have us host something (1, 3, 5
+and 7), only option 1 has the start of a case: a native app's push needs credentials that a self-hoster cannot hold for
+an app they did not publish. Self-hosted Web Push weakens even that. Options 3, 5 and 7 have not made theirs yet.
+
 ## The options
 
 They are ordered by the session's view of their promise. *Size* is a guess, as in the lessons ADR.
@@ -69,6 +80,16 @@ They are ordered by the session's view of their promise. *Size* is a guess, as i
   cloud VM are thin, so the value is operations. Before offering it, check that the tool vendors'
   terms allow a subscription login on a machine a third party runs (Claude's consumer terms
   especially). This session did not check them.
+- **A ready-made server image, to look into** (Paul, 2026-12-28): shiftlead set up on an image that the person starts in
+  **their own** cloud account. On AWS this is an Amazon Machine Image (AMI), which can be listed in AWS Marketplace
+  [free, with a licence bought elsewhere, or by the hour](https://docs.aws.amazon.com/marketplace/latest/userguide/pricing-ami-products.html).
+  [Azure](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/marketplace-virtual-machines),
+  [Google Cloud](https://docs.cloud.google.com/marketplace/docs/partners/vm) and
+  [DigitalOcean](https://github.com/digitalocean/marketplace-partners) (its tools for partners who build images) have
+  marketplaces for virtual machine images too. The recording
+  session's reading: the trust fit is better than a machine of ours, since the machine and the login are the person's
+  and we run nothing. **Open:** how such an image is kept updated once started, how the person reaches it (§4.5b), and
+  what each marketplace asks of a seller.
 
 ### 4. Cost and throughput reporting
 
@@ -92,6 +113,18 @@ They are ordered by the session's view of their promise. *Size* is a guess, as i
 
 - **What:** GitHub Sponsors, paid support or setup help. **Size:** small. **Open:** small income;
   worth it only once there are users.
+
+### 7. A hosted decision index
+
+- **What:** a record of the decisions a person has made, with the reasons and how far each one reaches, that any agent
+  on any tool can ask. TD-4490 holds the idea itself. The format and the local tool would be open source, like the rest.
+  Paul's idea (2026-12-28) is that the upkeep and the access could be what is paid for.
+- **Trust fit:** good only in the shape of §4.5b: labelling and search run on the person's machine, and what is hosted
+  is encrypted copies we cannot read, for a second machine, a backup, or sharing some of it with a team.
+- **What we would do better than the person's own machine:** not shown yet. A survey on 2026-12-28 found small free tools
+  that do much of it, and AI vendors building memory into their own products. It found no evidence that people pay for a
+  record of their own decisions, though hosted memory services for developers do charge.
+- **Size:** small to host, medium to build. **Open:** whether decisions can be labelled reliably at all (TD-4490).
 
 ## Prices
 
