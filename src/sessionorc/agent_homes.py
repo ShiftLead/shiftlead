@@ -344,6 +344,8 @@ class HomesMixin:
         duty has something to do, over a tip asked of origin now. None: origin or the branch could not be asked, so
         the duty is not begun and the next pass tries again. A reading that finds a foreign mark or a higher `format`
         runs the homes' step, which begins the wait or the standing aside, and the duty is not begun."""
+        if not root:  # a record with no repo has no other home: never read whatever repo this process stands in
+            return True
         repo = PurePath(root).name
         left: set[str] = self.__dict__.setdefault("_shared_left", set())  # refused a duty: see `_homes_due_again`
         if self._homes_held_now(repo):

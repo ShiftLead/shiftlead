@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from test_agent_homes import host  # noqa: F401 — the fixture
@@ -709,3 +710,16 @@ class _Ranks:
 
     def save(self, state: dict) -> None:
         self.state = state
+
+
+async def test_a_record_with_no_repo_asks_nothing_of_the_directory_the_agent_stands_in():
+    """`""` as a root read whatever repo the process stood in, and left that repo's answer on the duty (TD-3959)."""
+    asked: list[str] = []
+
+    async def homes_call(root: str, op: str, **_kw) -> str:
+        asked.append(root)
+        return "no"
+
+    stub = SimpleNamespace(_homes=homes_call, _homes_held_now=lambda _repo: None)
+    assert await agent_homes.HomesMixin._does_shared_work(stub, "") is True
+    assert asked == []
