@@ -1200,11 +1200,14 @@ def _spent_at_offer(spent: Callable[[str], Any] | None, holder: str, tid: str) -
     return got if isinstance(got, Mapping) else None
 
 
-def sweep_closed(store: StageStore, now: datetime | None = None) -> list[str]:
+def sweep_closed(store: StageStore, now: datetime | None = None, ours: Callable[[], bool] | None = None) -> list[str]:
     """Move the closed records kept their thirty days to their closed copies, bytes unchanged, in one commit (§4.9c *A
-    closed record is kept thirty days*)."""
+    closed record is kept thirty days*). Every team's, a deleted team's among them, by the home that does the repo's
+    shared work alone: `ours` is read in this write's span (§4.4c *Work that belongs to no team*)."""
     with store.locked():
         gone = sorted(tid for tid, r in store.entries().items() if closed_expired(r, now))
+        if gone and ours is not None and not ours():
+            return []
         if gone:
             store.keep_closed(gone, f"kept {len(gone)} closed record(s) past thirty days as closed copies")
     return gone

@@ -1241,23 +1241,30 @@ def _mapping(value: Any, where: str) -> dict[str, Any]:
 
 PROMOTE_KEYS = ("run", "check")
 PROMOTE_OPTIONAL = ("smoke",)  # run once `check` reads the commit (§6 *The smoke*, TD-804)
+EACH_HOME = "each_home"  # `true`: `run` installs a copy of the home it runs on (§4.4c, TD-3958)
 
 
-def _promote(value: Any, where: str) -> dict[str, str] | None:
-    """`promote: {run, check[, smoke]}` (design §5): `run` and `check` both, `smoke` optional, each a
-    command, a non-empty string. `auto` is not this file's: it is the person's switch, in
+def _promote(value: Any, where: str) -> dict[str, Any] | None:
+    """`promote: {run, check[, smoke, each_home]}` (design §5): `run` and `check` both, `smoke` optional, each a
+    command, a non-empty string; `each_home` `true` or `false`. `auto` is not this file's: it is the person's switch, in
     `settings.yml` (§5, the Settings page)."""
     if value is None:
         return None
     if not isinstance(value, dict):
         raise ValueError(f"{where} must be a mapping ({', '.join(PROMOTE_KEYS)})")
-    out: dict[str, str] = {}
+    out: dict[str, Any] = {}
     for k, v in value.items():
         k = str(k)
+        if k == EACH_HOME:
+            if not isinstance(v, bool):
+                raise ValueError(f"{where}.{k} must be true or false")
+            out[k] = v
+            continue
         if k == "auto":
             raise ValueError(f"{where}.auto is not this file's: it is `repos.<repo>.promote.auto` in settings.yml")
         if k not in PROMOTE_KEYS + PROMOTE_OPTIONAL:
-            raise ValueError(f"{where}.{k} is not a promote key ({', '.join(PROMOTE_KEYS + PROMOTE_OPTIONAL)})")
+            keys = (*PROMOTE_KEYS, *PROMOTE_OPTIONAL, EACH_HOME)
+            raise ValueError(f"{where}.{k} is not a promote key ({', '.join(keys)})")
         if not isinstance(v, str) or not v.strip():
             raise ValueError(f"{where}.{k} must be a command, a non-empty string")
         out[k] = v.strip()

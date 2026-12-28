@@ -309,8 +309,11 @@ class StageMixin:
     async def _notice_press(self, root: str, key: str, action: str, reason: str) -> dict[str, Any]:
         """The press's write on the record, on the state branch, as an operation (§4.4 *A press is an operation*)."""
         root, key = str(root), str(key)
-        if not any(n.get("key") == key for n in (self.__dict__.get("_notices") or {}).get(root, ())):
+        notice = next((n for n in (self.__dict__.get("_notices") or {}).get(root, ()) if n.get("key") == key), None)
+        if notice is None:
             raise RpcError(f"no notice {key!r}: it has left")
+        if on := notice.get("press_on"):  # another home holds its record (§4.4c)
+            raise RpcError(f"press it on {on}")
         if words := await self._homes_held_why(PurePath(root).name):  # type: ignore[attr-defined]
             raise RpcError(words)  # a home held back writes nothing (§4.4c)
         calls = home_call(TICK)
@@ -635,6 +638,8 @@ class StageMixin:
                 continue
             branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
             seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
+            if seen and field == "_pr_waits":  # what a session here holds is read here (§4.4c *Stuck work*, 2)
+                seen["held_prs"] = self._held_prs(root)
             try:
                 got = await asyncio.to_thread(call, root, *args, local=self.host, **seen)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
@@ -643,6 +648,17 @@ class StageMixin:
             if isinstance(got, Mapping):
                 waits: dict[str, Any] = self.__dict__.setdefault(field, {})
                 waits[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
+
+    def _held_prs(self, root: str) -> frozenset[int]:
+        """The open pull requests of `root` that a session this home knows of holds."""
+        rows = (((self._repos.get(root) or {}).get("prs") or {}).get("open")) or []  # type: ignore[attr-defined]
+        records = [r for r in self._graph().values() if r.repo == root]  # type: ignore[attr-defined]
+        return frozenset(
+            row["number"]
+            for row in rows
+            if isinstance(row, dict) and isinstance(row.get("number"), int)
+            if any(workorders.holds_pr(r, row) for r in records)
+        )
 
     async def _unteamed_notices(self, calls: Any, names: Mapping[str, str], named: set[str]) -> None:
         """The notices of each registered repo no team names, its records' and the old lines' (§4.4b holds in every
@@ -658,9 +674,11 @@ class StageMixin:
         orders, boards = board_orders(reading), reading.get("boards")
         if read is None or orders is None:
             return
+        branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
+        seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
         try:
             prs = copy.deepcopy(reading.get("prs"))
-            got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs)
+            got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs, **seen)
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
             log.exception("the notices of %s could not be read", root)
             return
@@ -719,6 +737,9 @@ class StageMixin:
         branch_of_homes, home = self._homes_predicate(repo)  # type: ignore[attr-defined]
         if homes is not None and homes.held:  # no pass at all: rule 13 keeps reading it, as held back
             return
+        # this home's id whatever was read: a shared duty asks `shared.json` in its own write's span (§4.4c)
+        args = {**args, "home": self._homes_id()}  # type: ignore[attr-defined]
+        args["live_commit"] = self._live_commits().get(repo, "") if getattr(self, "_promotes_read", False) else ""  # type: ignore[attr-defined]
         if branch_of_homes is not None:
             elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)
             args = {
@@ -727,7 +748,6 @@ class StageMixin:
                 # this home's teams, a switching one's among them, which a `Team:` line is read against (§4.4c)
                 "home_teams": tuple(sorted(t for t, r in (self._stage_teams or {}).items() if r == repo)),
                 "branch_of_homes": branch_of_homes,
-                "home": home,
             }
             if not args[
                 "teams"
