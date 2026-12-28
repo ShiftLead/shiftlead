@@ -2,17 +2,17 @@
  "id": "TD-4163",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4163",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
- "entered_at": "2026-12-28T00:41:36Z",
+ "entered_at": "2026-12-28T00:45:44Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5c54048469c844e1216bb9f0c6c5f366c26d7445",
+   "head": "cb67035fd3c7ec1387ded10ef04e204bd8e1acc7",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T00:41:36Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7193 at cb67035fd: changes wanted. 5 findings, 2 blocking. 1. build-changing: the second machine's transcripts are never scanned. The sweeper chooses deep or quick from the `Swept-deep:` line (src/shiftlead/briefs/sweeper.md, \"Quick or deep\"; \u00a74.9b), and only a deep run reads transcripts (procedures/stranded-work.md). That line is one per repo and carries no host: `Swept-deep: YYYY-MM-DD`. \u00a74.4d *The chores, one by one*, \u00a74.9b and TD-4413 give each home its own due time from `Swept:` alone. So after home A's deep run, home B's sweeper reads a fresh `Swept-deep:` and runs quick, every time A gets there first. Say how a home knows its own last deep run, and put it in TD-4413 with a test. 2. build-changing: another person's `Owner:` entry becomes work for your sessions. \u00a74.4d and TD-4410 replace the fixed word `paul` with the home's person, and keep `person`. Then on Sam's home `ledger.is_person_owner` is false for `Owner: ann` (and for this repo's own `Owner: paul`). `ledger.classify`'s `person` row is what holds an ungated `Owner:` entry (\u00a74.4: *yours to start*), and `stage_read.pickable_on` reads only `classify` and the team. So an unheld build or design-first step of Ann's is offered to Sam's build or design stage. Say what an `Owner:` naming another listed person does on a home (held for every name on `People:`, and drawn as theirs), and whose a bare `Owner: person` is. 3. minor: \u00a74.4d *An answer is carried out* sends a decided board line \"by the name in its `Decided:`\". That name is who answered (`board.answerer`, cadence \u00a73.5.1), so under `Answered by: any` it is not the person who was asked, which the same sentence's rule and TD-4414's title case require. Name the gate's person. 4. minor: \u00a74.4d *What one person sees* says \"Nothing new on one machine\". One person on a repo whose `People:` lists two names, with a git `user.name` matching neither, is today asked as the first name and answers; under *Whose home it is* that home is not known and a Start is refused until a name is typed. State the condition there and in the synopsis's \"Alone: nothing to set\". 5. minor: `person.name` is one setting for the whole home, and \"once it is set it alone decides\" on every repo. A person listed under different names on two repos, who must type one (two accounts), is then not known on the other. A per-repo name, or a fall-through where the line does not list the typed one, or say it is not served.",
+   "by": "ao-shiftlead-first-read-td-4163",
+   "to": "design",
+   "head": "cb67035fd3c7ec1387ded10ef04e204bd8e1acc7",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4163",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:42:41Z",
+    "ended": "2026-12-28T00:45:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 879893,
+      "cache_write": 145453,
+      "input": 18,
+      "output": 11518,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7851
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 36,
+      "output": 25813,
+      "cache_read": 2320369,
+      "cache_write": 170002,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1702
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:45:44Z"
   }
  ],
  "intent": null,
