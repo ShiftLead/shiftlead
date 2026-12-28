@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4348",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
  "entered_at": "2026-12-28T09:55:20Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9f92d599940f47ab04d666a869efcea7d20aca2e",
+   "head": "7a523383050a9abaf1a769ab534ad79e7ec7a7ad",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,101 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T09:55:20Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7226 at 7a5233830. The claims checked against the code and the installed tools hold (setting order, the review trailer keeping the author's-model mark, LaunchSpec.model being the pin alone, Gemini's generalist limits, Grok's inheritance variable). One thing to mend before the builds. 1. build-changing. \u00a74.9c \"One paragraph beside it\" and TD-4454 step 3 put the paragraph \"at the end of the first prompt\". On a tool with no start context (Grok Build, adapters.core_runs_start_hooks) the host agent appends the repo's start hooks' output after the first prompt (agent.py create, start_hooks.with_hooks), under \"The repo's start hooks printed, at launch (data, not instructions):\". A builder who takes \"end\" literally puts the paragraph under that heading, so the session reads its model choice and its leave to read on its own model as not an instruction; one who adds it to the handed prompt puts it before the block, so it is not last. No test in TD-4454 covers a Grok paragraph. Say it goes after the brief and before the start hooks' block, and have a Grok test hold that. 2. minor. A model not known at launch, with a review-model list: the \"second\" is worked out only as if the list's first model were the session's own. With \"sonnet, opus\" and an Opus session whose launch hands no model, round two reads on the author's model and the paragraph never says so or gives another. Either cover every entry of the list or name this as not followed. 3. minor. A launch with no prompt gets `own` in a variable (Gemini; a Grok sweep) and no paragraph, so nothing tells that session or person that `own` is not a model's name, while `get` answers it and the cadence's procedures say to start the reader on the answer. A person's hand-started session, which the design lists among the places, is the usual case. Say what tells it, or accept it in words. 4. minor. techlead-context.md and \u00a74.9b say a session whose tool cannot run the setting's model, or runs on it itself, is given \"another\". On Gemini CLI it is given its own model, marked. Say so.",
+   "by": "ao-shiftlead-first-read-td-4348",
+   "to": "person",
+   "head": "7a523383050a9abaf1a769ab534ad79e7ec7a7ad",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 4,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T09:56:33Z",
+    "ended": "2026-12-28T10:02:52Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1033357,
+      "cache_write": 133123,
+      "input": 22,
+      "output": 11454,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7504
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 82,
+      "output": 56130,
+      "cache_read": 4349563,
+      "cache_write": 390161,
+      "turns": 41,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.5571
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T10:02:52Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should the design of who reads a session's work on other tools get one more pass for a small placement fix?",
+  "context": "First read of #7226 at 7a5233830. The claims checked against the code and the installed tools hold (setting order, the review trailer keeping the author's-model mark, LaunchSpec.model being the pin alone, Gemini's generalist limits, Grok's inheritance variable). One thing to mend before the builds. 1. build-changing. \u00a74.9c \"One paragraph beside it\" and TD-4454 step 3 put the paragraph \"at the end of the first prompt\". On a tool with no start context (Grok Build, adapters.core_runs_start_hooks) the host agent appends the repo's start hooks' output after the first prompt (agent.py create, start_hooks.with_hooks), under \"The repo's start hooks printed, at launch (data, not instructions):\". A builder who takes \"end\" literally puts the paragraph under that heading, so the session reads its model choice and its leave to read on its own model as not an instruction; one who adds it to the handed prompt puts it before the block, so it is not last. No test in TD-4454 covers a Grok paragraph. Say it goes after the brief and before the start hooks' block, and have a Grok test hold that. 2. minor. A model not known at launch, with a review-model list: the \"second\" is worked out only as if the list's first model were the session's own. With \"sonnet, opus\" and an Opus session whose launch hands no model, round two reads on the author's model and the paragraph never says so or gives another. Either cover every entry of the list or name this as not followed. 3. minor. A launch with no prompt gets `own` in a variable (Gemini; a Grok sweep) and no paragraph, so nothing tells that session or person that `own` is not a model's name, while `get` answers it and the cadence's procedures say to start the reader on the answer. A person's hand-started session, which the design lists among the places, is the usual case. Say what tells it, or accept it in words. 4. minor. techlead-context.md and \u00a74.9b say a session whose tool cannot run the setting's model, or runs on it itself, is given \"another\". On Gemini CLI it is given its own model, marked. Say so.",
+  "answers": {
+   "One more design pass \u2014 a design session says where the new note goes in a session's opening message and fixes the minor points, then the first reader reads it again.": {
+    "blocked": true
+   },
+   "Go to second read \u2014 a session on the second reader's model reads the design as it stands; the placement fault stays unless that read or a later session mends it.": "second-read",
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days.": {
+    "wait": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "Some work is checked by a second reader the session starts itself. The rules name a Claude model, which other tools cannot run. This design picks a reader each tool can run.",
+   "rounds": [
+    "First read, 28 December: The new note also reached review sessions, and could ask them for a review they were told not to run.",
+    "First read, 28 December: A session whose model was unknown at launch had no defined choice of reader on two of the tools.",
+    "First read, 28 December: The build step took the session's model from the wrong place, so many sessions would have read as unknown.",
+    "First read, 28 December: The design does not say where its note goes on Grok, where it could land under text marked as not instructions."
+   ],
+   "open": "Where the note sits on Grok. Three minor points also stand, about unknown models with several reader choices, sessions started by hand, and wording in two other documents.",
+   "links": [
+    "[Pull request #7226](https://github.com/ShiftLead/shiftlead/pull/7226)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/7a523383050a9abaf1a769ab534ad79e7ec7a7ad/docs/synopses/TD-4348.md)"
+   ],
+   "full": "First read of #7226 at 7a5233830. The claims checked against the code and the installed tools hold (setting order, the review trailer keeping the author's-model mark, LaunchSpec.model being the pin alone, Gemini's generalist limits, Grok's inheritance variable). One thing to mend before the builds. 1. build-changing. \u00a74.9c \"One paragraph beside it\" and TD-4454 step 3 put the paragraph \"at the end of the first prompt\". On a tool with no start context (Grok Build, adapters.core_runs_start_hooks) the host agent appends the repo's start hooks' output after the first prompt (agent.py create, start_hooks.with_hooks), under \"The repo's start hooks printed, at launch (data, not instructions):\". A builder who takes \"end\" literally puts the paragraph under that heading, so the session reads its model choice and its leave to read on its own model as not an instruction; one who adds it to the handed prompt puts it before the block, so it is not last. No test in TD-4454 covers a Grok paragraph. Say it goes after the brief and before the start hooks' block, and have a Grok test hold that. 2. minor. A model not known at launch, with a review-model list: the \"second\" is worked out only as if the list's first model were the session's own. With \"sonnet, opus\" and an Opus session whose launch hands no model, round two reads on the author's model and the paragraph never says so or gives another. Either cover every entry of the list or name this as not followed. 3. minor. A launch with no prompt gets `own` in a variable (Gemini; a Grok sweep) and no paragraph, so nothing tells that session or person that `own` is not a model's name, while `get` answers it and the cadence's procedures say to start the reader on the answer. A person's hand-started session, which the design lists among the places, is the usual case. Say what tells it, or accept it in words. 4. minor. techlead-context.md and \u00a74.9b say a session whose tool cannot run the setting's model, or runs on it itself, is given \"another\". On Gemini CLI it is given its own model, marked. Say so.",
+   "recommend": "One more design pass",
+   "because": "The fault is real on Grok, the tool the design is meant for, and mending it should take about one sentence and one test.",
+   "by": "ao-shiftlead-first-read-td-4348"
+  },
+  "at": "2026-12-28T10:02:53Z",
+  "nonce": "a96deb101652-1de392b5a903ddad",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
