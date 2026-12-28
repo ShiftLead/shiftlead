@@ -2,20 +2,20 @@
  "id": "TD-4417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4417",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
- "entered_at": "2026-12-28T05:03:40Z",
+ "entered_at": "2026-12-28T05:07:16Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 2,
+  "first-read:changes-wanted": 3,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 9,
- "offers": 1,
+ "moves": 10,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,7 +23,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4fa3e0e2a9466752f82ce51915aedec2dd32d1f4",
+   "head": "059623deba5372f6e434666ed204526dc10bec24",
    "stage": "first-read",
    "outcome": "changes-wanted"
   },
@@ -451,6 +451,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:03:40Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7207 at 059623deb: one thing to fix, two minors. The code claims I checked and the other figures I recounted hold. 1. build-changing: two counts of the 19 slow-beat stacks since TD-4314 are wrong. From `journalctl --user -u shiftlead-agent`, 20:13 to 21:50 local on 2026-12-27 (19 `Slow:` blocks): 7 are in `entry_points` below `home_call` (6 from `rpc_host`/`_homes_readings`, 1 from `rpc_team_show`), not 5; 2 are in `realpath` (both `_live_claims` -> `repo_named`), not 4. The sum of 9 holds, as do 32 of 72, 11 of 72 and 71 of 130 (28/21/19). Correct it in \u00a74.4 *Two lookups are made over and over* (both bullets), TD-4445's Why (\"Of the 19 ... 4 are\") and docs/history/TD-4417.md (\"4 of the 19 since TD-4314\"). 2. minor: \u00a74.4 *The budget stays at two seconds*, last arm: \"Where neither thread's figure is a tenth, the home is not what a build waits for\" does not follow. Processor time leaves out a loop blocked in a synchronous call, or waiting for a core (load was 11 to 78 on 24 cores). Such holds in no section, or spread over many small ones, would move the budget with the home still held. Say what else is read before the budget moves (late beats, or how long `ops` takes), or name this in the synopsis's *What it assumes*. 3. minor: TD-4436 Fix has both `stall.words` and the served `loop` apply the pick, but `ao status -v` runs `words` on the already-picked `loop` (src/shiftlead/cli.py:284). A second pick sees `call \u00b7 the rest` as a `call \u00b7 ` section: it can rank it among the five and fold a real one into a new \"the rest\" of the same name. Say the pick leaves the two \"the rest\" rows alone, and have the Done-when test run `words` on a picked view.",
+   "by": "ao-shiftlead-first-read-td-4417",
+   "to": "design",
+   "head": "059623deba5372f6e434666ed204526dc10bec24",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:04:41Z",
+    "ended": "2026-12-28T05:07:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 659530,
+      "cache_write": 108777,
+      "input": 16,
+      "output": 11190,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.613
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 92,
+      "output": 50072,
+      "cache_read": 4596173,
+      "cache_write": 361045,
+      "turns": 46,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.4047
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:07:16Z"
   }
  ],
  "intent": null,
