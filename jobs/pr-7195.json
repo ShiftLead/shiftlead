@@ -5,21 +5,21 @@
  "object": "7195",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7195",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261227T224016Z",
  "pr": 7195,
- "entered_at": "2026-12-28T00:08:08Z",
+ "entered_at": "2026-12-28T00:14:25Z",
  "counts": {
-  "fact-check:changes-wanted": 1,
+  "fact-check:changes-wanted": 2,
   "build:work-pushed": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "verdicts": {
   "fact-check": {
-   "head": "de31b6d21983363e7e5bd05312ce2291242966e7",
+   "head": "1dfb50da6231c5fb6680f70885f1c9c07a33ef47",
    "stage": "fact-check",
    "outcome": "changes-wanted"
   }
@@ -42,6 +42,15 @@
    "to": "fact-check",
    "head": "1dfb50da6231c5fb6680f70885f1c9c07a33ef47",
    "at": "2026-12-28T00:08:08Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 1dfb50da6. One finding, build-changing, in docs/design/4.4-host-agent.md, in two changed sentences: 1. \"(v2: docs/ledger/, a README.md preamble carrying `Ledgerboard: 2` or higher, \u2026)\" and \"so its README.md must declare `Ledgerboard: 2` or higher.\" The code does not take any higher number: ledgerboard.version_problem() refuses 3 (\"a ledger is 1, 2 or 4\") and 5 or above (newer than FORMAT_MAJOR = 4), and seams.ledger() then reads the ledger as *newer*. Say `Ledgerboard: 2` or `4` in both places (4 is a moved repo's). The next sentence's change (\"declares no version, or 1\" is the fault) matches v2_faults. I found no other changed sentence that says other than the code does, and none that changes what the code should do.",
+   "by": "ao-shiftlead-fact-check-job-pr-7195",
+   "to": "build",
+   "head": "1dfb50da6231c5fb6680f70885f1c9c07a33ef47",
+   "at": "2026-12-28T00:14:25Z"
   }
  ],
  "closed_at": null,
