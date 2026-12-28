@@ -2,17 +2,18 @@
  "id": "TD-4163",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4163",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
- "entered_at": "2026-12-28T03:52:11Z",
+ "entered_at": "2026-12-28T03:57:44Z",
  "counts": {
   "design:work-pushed": 5,
-  "second-read:changes-wanted": 1
+  "second-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 2,
- "offers": 1,
+ "moves": 3,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "ee1738bb965cb56be004dcd531ec09ccf2931d4a",
+   "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "ee1738bb965cb56be004dcd531ec09ccf2931d4a",
@@ -517,6 +518,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:52:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 12040c3ce. Five findings, all minor; none changes what the plan does. For the builds: 1. minor, TD-4415 Done when against its own Fix: \"one person's second home on one account started whichever build the other is on\" does not hold where the People: line lists several names and the person is not first. A file with no `person` reads as the first name, so the older home is not known to be this person's and the Start is refused (TD-4410's transitional refusal does the same). The refusal and its cure (promote that machine) are right; the test sentence, and \u00a74.4d What one person sees (\"nothing new\"), want that case excepted. 2. minor, \u00a74.4d The chores (and TD-4414): an answer goes first to the asked person's shared-work home with no \"has a started team\" condition, the condition step 2 of the pull-request order gained because a job needs one. With that home wound down and the person's other home started, the answer waits until the work passes (a day) or that home starts. 3. minor, \u00a74.4d Whose pull request it is: a colleague's branch with no pull request goes with a Team: line or a take-over and is run with no press, though the press exists so a colleague's code is not run unasked. The stated reason (the code host names no account) is thin, since the record's old home names its login. The synopsis speaks of the pull request alone. 4. minor, TD-4413 Blocked by: it waits for TD-4125 (itself waiting on two events), and TD-4415 waits for TD-4413, so letting a second person in waits on the Friction audit. The Caveats on TD-4163's question name only the two-machine builds. Splitting the audit line from the sweeper part, or saying so, would do. 5. minor, synopsis What you will see, \"Alone\": it names each machine's own sweep, but not the second change \u00a74.4d names for one person's two machines, that the one with started teams begins a stuck pull request at once where the other's are stopped.",
+   "by": "ao-shiftlead-first-read-td-4163",
+   "to": "second-read",
+   "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4163",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:53:15Z",
+    "ended": "2026-12-28T03:57:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1472811,
+      "cache_write": 138225,
+      "input": 30,
+      "output": 28209,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9823
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 124,
+      "output": 87948,
+      "cache_read": 8062558,
+      "cache_write": 665746,
+      "turns": 62,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.349
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:57:44Z"
   }
  ],
  "intent": null,
