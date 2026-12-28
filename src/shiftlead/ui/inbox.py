@@ -850,6 +850,10 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
     (`precheck_failed`) is drawn under *Needs you*, counted, whatever `auto` says, *checks failed on
     `<sha7>`* with the log's last lines, until main's head moves.
 
+    **Another home's** (§4.4c *Work that belongs to no team*): a reading with `elsewhere` set draws no row. **The
+    wait after a move** (`move_wait`, under `auto`, no hold and nothing in flight) is *Needs you*, counted, reading
+    *· auto waits for one press here: …*.
+
     **A wait that stands** (§6 *A wait that stands is told*, TD-2314): under `auto`, a reading carrying
     `stale` moves the row under *Needs you*, counted (`stale` on the row, `fyi` off), reading *· auto has
     not promoted for <age> — <why>*, with **Promote now**; it wins over the FYI retry row of a failure at
@@ -862,7 +866,8 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
     at = now or datetime.now(UTC)
     out: list[dict[str, Any]] = []
     for repo, r in sorted((promotes or {}).items()):
-        if not isinstance(r, dict):
+        # another home promotes it, or this one is held back: no row (§4.4c *One for all*)
+        if not isinstance(r, dict) or r.get("elsewhere") is not None:
             continue
         failed = r.get("failed") if isinstance(r.get("failed"), dict) else None
         flight = r.get("inflight") if isinstance(r.get("inflight"), dict) else None
@@ -876,13 +881,15 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
         # in flight, a failed precheck on main's head or a failure at main's head (the policy writes none then)
         stale = r.get("stale") if isinstance(r.get("stale"), dict) and r.get("auto") else None
         stale = stale if not (held or flight or pre or (failed and blocks == r.get("main"))) else None
+        # `auto` waits for one press here after the shared work moved (§4.4c): under *Needs you*, never over a hold
+        move = r.get("move_wait") if r.get("auto") and not (held or flight) else None
         auto_row = bool(r.get("auto")) and (behind or bool(stale)) and not (held or flight or pre)
-        auto_row = auto_row and (not failed or bool(stale))
+        auto_row = auto_row and (not failed or bool(stale) or bool(move))
         by_hand = bool(r.get("by_hand")) and not (failed or held or flight or pre)
         # a failure main's head has moved past, under `auto` and no hold: the policy's own to retry (TD-1554)
         # a precheck failed on main's head stays under *Needs you* whatever else stands (§4.5a)
         retry = bool(failed) and bool(r.get("auto")) and not held and not pre and blocks != r.get("main")
-        retry = retry and not stale
+        retry = retry and not stale and not move
         # the newest commit the home's precheck passed (§6 *The newest green commit*, TD-2406): on every form of the
         # row that draws Promote or Promote now, none that `green` cannot be read beside (in flight, held, by hand)
         g = r.get("green") if isinstance(r.get("green"), dict) else None
@@ -931,6 +938,8 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 said += [" · ", *green_said(green)]
         if held:
             said.append(f" · auto {'on' if r.get('auto') else 'off'} · held")
+        elif move:
+            said.append(f" · {promote_mod.move_words(move, repo, at)}")
         elif stale:
             said.append(f" · {promote_mod.stale_words(stale, at)}")
         elif auto_row or retry:
@@ -969,12 +978,14 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 "by_hand": by_hand,
                 "retry": retry,
                 "stale": stale,
+                "move_wait": move,
                 "failed": failed,
                 "held": held,
                 "precheck_failed": pre,
                 "inflight": flight,
                 "green": green,
-                "fyi": not stale and ((bool(flight) and not failed and not pre) or auto_row or by_hand or retry),
+                "fyi": not (stale or move)
+                and ((bool(flight) and not failed and not pre) or auto_row or by_hand or retry),
                 "find": " ".join(x for x in (repo, "promote", text, (failed or {}).get("why") or "") if x),
             }
         )

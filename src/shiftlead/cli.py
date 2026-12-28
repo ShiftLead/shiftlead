@@ -2924,6 +2924,10 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
         line += "\n  installed by hand — `ao promote` runs it again to tag it"
     elif u := r.get("unmet"):
         line += f"\n  not now: {u.get('text')}"
+    if r.get("elsewhere"):  # §4.4c *One for all*: a press here is refused
+        line += f"\n  {r['elsewhere']} promotes {name}: press it there"
+    elif words := promote.move_words(r.get("move_wait"), name, datetime.now(UTC)):
+        line += f"\n  {words}"
     if r.get("held") and not r.get("inflight"):
         line += "\n  held: nothing is promoted by itself; `ao promote` once main holds the cure ends it"
     return line

@@ -18,6 +18,8 @@ from sessionorc import promote as promote_mod
 from sessionorc import seams as seams_mod
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
+from sessionorc.agent_homes import HOMES
+from sessionorc.agent_stage import home_call
 from sessionorc.models import PERSON
 
 LIVE_ASK_WAIT = 30.0  # seconds the survey's thread waits to hear who does the shared work (§4.4c)
@@ -59,6 +61,7 @@ class PromoteMixin:
                     fetched,
                     emit=self._witness_precheck_soon,
                     live_ref_leave=self._live_ref_leave(),
+                    promoter=self._promoter(),
                 )
             if full:
                 self._promote_read_at = time.monotonic()  # after the read: one that raised is retried next tick
@@ -129,6 +132,61 @@ class PromoteMixin:
                 return False, None
 
         return leave
+
+    async def _promoter_asked(self, root: str) -> dict[str, Any] | None:
+        """Whether this home promotes `root`, over a tip asked of origin now (§4.4c): `homes.promoter_asked`'s answer,
+        None where origin or the branch could not be asked. A foreign mark or a higher `format` found by the ask runs
+        the homes' step, which begins the wait or the standing aside."""
+        repo = Path(root).name
+        try:
+            got = await self._homes(root, "promoter", repo=repo)  # type: ignore[attr-defined]
+        except Exception:  # noqa: BLE001 — a branch not read is no leave to start; a press goes by the last reading
+            log.warning("who promotes %s could not be asked", root, exc_info=True)
+            return None
+        if got["check"]:
+            await self._homes_step(root)  # type: ignore[attr-defined]
+        return got
+
+    def _promoter_last(self, root: str) -> tuple[str | None, str, bool]:
+        """`homes.promoter` by the last homes' step's reading, asking origin nothing: `(elsewhere, refusal, named)`."""
+        repo = Path(root).name
+        branch, me = self._homes_predicate(repo)  # type: ignore[attr-defined]
+        held = self._homes_held_now(repo)  # type: ignore[attr-defined]
+        if branch is None and not held:
+            return None, "", False
+        return home_call(HOMES).call(
+            "promoter_last", root=root, me={"id": me, "name": ""}, state={}, save=None,
+            repo=repo, branch=branch, held=held,
+        )  # fmt: skip
+
+    def _promoter(self) -> Callable[[str, bool], tuple[str | None, bool] | None]:
+        """The survey's `promoter`, asked from its thread: by the last reading, or with `ask` of the home's loop over
+        origin's tip."""
+        loop = asyncio.get_running_loop()
+
+        def whose(root: str, ask: bool) -> tuple[str | None, bool] | None:
+            if not ask:
+                elsewhere, _, named = self._promoter_last(root)
+                return elsewhere, named
+            try:
+                got = asyncio.run_coroutine_threadsafe(self._promoter_asked(root), loop).result(LIVE_ASK_WAIT)
+            except Exception:  # noqa: BLE001 — a slow origin is no leave to start, and never the survey's failure
+                log.warning("who promotes %s was not answered: nothing is started", root, exc_info=True)
+                return None
+            return None if got is None else (got["elsewhere"], got["named"])
+
+        return whose
+
+    async def _promote_ours(self, root: str, r: dict[str, Any]) -> None:
+        """A press's refusal where another home promotes the repo, or this one is held back (§4.4c *One for all*):
+        asked of origin, and where that cannot be asked, the last reading, since a rollback may be wanted while the
+        code host is down."""
+        if r.get("each_home"):
+            return
+        got = await self._promoter_asked(root)
+        refused = got["refused"] if got is not None else self._promoter_last(root)[1]
+        if refused:
+            raise RpcError(refused)
 
     def _note_install(self) -> None:
         """The person's one note while the install reads *not as built*, per `url` and reading: what was told is kept
@@ -241,6 +299,7 @@ class PromoteMixin:
             return await self._rollback(repo, sha, back, by)
         async with self._promote_lock:
             r = await self._fresh_reading(root, name)
+            await self._promote_ours(root, r)
             return await self._press_main(root, name, r, by)
 
     async def _fresh_reading(self, root: str, name: str) -> dict[str, Any]:
@@ -256,6 +315,7 @@ class PromoteMixin:
             datetime.now(UTC),
             press=True,
             live_ref_leave=self._live_ref_leave(),
+            promoter=self._promoter(),
         )
         self._live_ref_moved(moved)
         # a run that reached its commit just now is concluded by this reading: its note is filed
@@ -322,6 +382,7 @@ class PromoteMixin:
         again by the precheck rule, not passed; a start that raises. The start keeps a failure at another commit."""
         async with self._promote_lock:
             r = await self._fresh_reading(root, name)
+            await self._promote_ours(root, r)
             if sha and sha == r.get("main"):  # never the page's: the plain press, with all its tests
                 return await self._press_main(root, name, r, by)
             if (u := promote_mod.unmet(r, press=True)) is not None:
@@ -389,6 +450,7 @@ class PromoteMixin:
                 datetime.now(UTC),
                 press=True,
                 live_ref_leave=self._live_ref_leave(),
+                promoter=self._promoter(),
             )
             self._live_ref_moved(moved)
             for text, key in notes:
@@ -402,6 +464,7 @@ class PromoteMixin:
             r["auto"] = self._promotes.get(name, {}).get("auto", False)
             r["stale"] = await asyncio.to_thread(self._promote_stale, name, r)  # a refusal keeps it (TD-2314)
             self._promotes[name] = r
+            await self._promote_ours(root, r)
             if back:
                 if r.get("held"):
                     raise RpcError(

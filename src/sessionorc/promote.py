@@ -123,7 +123,7 @@ def _parse_block(text: str, where: str) -> dict[str, Any] | None:
     out: dict[str, Any] = {
         k: value.get(k).strip() for k in KEYS + OPTIONAL if isinstance(value.get(k), str) and value.get(k).strip()
     }
-    if "each_home" in value:  # `true`: each home promotes a copy of its own (§4.4c); acted on from TD-3971
+    if "each_home" in value:  # `true`: each home promotes a copy of its own (§4.4c *Work that belongs to no team*)
         if not isinstance(value["each_home"], bool):
             raise ValueError(f"{where}: promote.each_home must be true or false (design §5)")
         out["each_home"] = value["each_home"]
@@ -491,6 +491,59 @@ def held(repo: str) -> dict[str, Any] | None:
     """`held.json` `{sha, from, main, at}`, with `by` and `why` when a failed smoke started the rollback:
     a rollback concluded, and the policy waits for the person."""
     return _read(repo_dir(repo) / "held.json")
+
+
+# -- the wait after the shared work moves here (§4.4c *`auto` waits for one press after a move*) ----------
+
+
+def moved(repo: str) -> dict[str, Any] | None:
+    """`moved.json` `{name, at, ended}`: the repo's shared work came here from `name` (None: from nobody named, to a
+    home that has no promote of its own of it) at `at`. `ended` null: `auto` waits for the person's press."""
+    return _read(repo_dir(repo) / "moved.json")
+
+
+def note_move(repo: str, name: str | None, now: datetime) -> None:
+    _write(repo_dir(repo) / "moved.json", {"name": name, "at": now.isoformat(), "ended": None})
+
+
+def end_move(repo: str, now: datetime) -> None:
+    """A promote the person pressed finished, or live reads as main's head: the mark is kept as ended."""
+    got = moved(repo)
+    if got and not got.get("ended"):
+        _write(repo_dir(repo) / "moved.json", {**got, "ended": now.isoformat()})
+
+
+def move_wait(repo: str, named: bool, at_main: bool, now: datetime) -> dict[str, Any] | None:
+    """The standing wait of a repo this home promotes for all homes, or None. A home `shared.json` names (`named`)
+    with no mark and no `last.json` of the repo writes one with no name, once: a home with no team, listed nowhere,
+    may have been promoting until then. `at_main`, live read as main's head, ends the wait."""
+    got = moved(repo)
+    if got is None:
+        if not named or last(repo):
+            return None
+        note_move(repo, None, now)
+        got = moved(repo) or {}
+    if got.get("ended"):
+        return None
+    if at_main:
+        end_move(repo, now)
+        return None
+    return got
+
+
+def move_words(wait: Any, repo: str, now: datetime) -> str:
+    """The row's and `ao promote status`'s words for `move_wait`, "" for none."""
+    if not isinstance(wait, dict):
+        return ""
+    head = "auto waits for one press here: "
+    if not wait.get("name"):
+        return f"{head}this home has not promoted {repo} before, and another may have held it back"
+    t = instant(wait.get("at"))
+    if t is None:
+        return f"{head}{wait['name']} promoted {repo} until the shared work moved, and may have held it back"
+    here = t.astimezone()
+    when = here.strftime("%H:%M" if here.date() == now.astimezone().date() else "%m-%d %H:%M")
+    return f"{head}{wait['name']} promoted {repo} until {when}, and may have held it back"
 
 
 def drop_tree(root: str | Path, repo: str) -> None:
@@ -1177,6 +1230,8 @@ def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:
     a failure at an older commit leaves the clock read (TD-1554)."""
     if not r.get("auto") or not r.get("main") or r.get("live") == r.get("main") or r.get("inflight"):
         return None
+    if r.get("elsewhere") is not None or r.get("move_wait"):  # another home's, or waiting for one press (§4.4c)
+        return None
     if not r.get("live") or r.get("live_why"):
         return {"waiting": "live"}
     if r.get("held"):  # the policy promotes nothing while a hold stands, checks or not
@@ -1205,13 +1260,15 @@ def acts(r: dict[str, Any], now: datetime) -> dict[str, Any] | None:
 
 
 def _excluded(r: dict[str, Any]) -> bool:
-    """One of *A wait that stands is told*'s exclusions stands (§6, TD-2314): a run in flight, a hold, a
-    failed precheck on main's head, or a failure whose `blocks` is main's head — each drawn under *Needs
-    you* already. A failure at an older commit stops nothing and is not one."""
+    """One of *A wait that stands is told*'s exclusions stands (§6, TD-2314): a run in flight, another home's promote
+    or the wait after a move (§4.4c), a hold, a failed precheck on main's head, or a failure whose `blocks` is main's
+    head. A failure at an older commit stops nothing and is not one."""
     main = r.get("main")
     pre = r.get("precheck_failed")
     return bool(
         r.get("inflight")
+        or r.get("elsewhere") is not None  # another home promotes it, or this one is held back (§4.4c)
+        or r.get("move_wait")  # the row already says it, under *Needs you*
         or r.get("held")
         or (main and isinstance(pre, dict) and pre.get("sha") == main)
         or (main and blocks_of(r.get("failed")) == main)
@@ -1400,6 +1457,8 @@ def _passed(
         _write(repo_dir(repo) / "last.json", {**got, "done": (now or datetime.now(UTC)).isoformat()})
     if intent.get("kind") != "rollback":
         clear(repo, "held")
+    if intent.get("by") not in ("auto", "smoke"):  # the person's press finished: the wait after a move ends
+        end_move(repo, now or datetime.now(UTC))
     clear(repo, "inflight")
     clear(repo, "smoke")
     past = intent.get("kind") == "rollback" or intent.get("green")  # main's commits past it (TD-2405)
@@ -1693,6 +1752,7 @@ def survey(
     emit: Callable[[str, str, str, datetime], None] | None = None,
     press: bool = False,
     live_ref_leave: Callable[[str], tuple[bool, str | None]] | None = None,
+    promoter: Callable[[str, bool], tuple[str | None, bool] | None] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]], dict[str, str], list[str], list[str]]:
     """One pass, in a thread: every registered checkout whose `.shiftlead.yml` at main's head (TD-2314) carries
     `promote:`, keyed by the repo's name — `(readings, notes, bad, moved, stale_told)`. `full` takes all three
@@ -1711,7 +1771,10 @@ def survey(
     nothing to `stale.json` and tells nothing. `live_ref_leave` is asked of a root before its live ref is kept:
     whether this home does the repo's shared work (no: the tag is another home's to push), and when it was given it
     (§4.4c); None asks nobody, a home alone. A pass that reads the checks keeps `green.json` (§6 *The newest green
-    commit*, TD-2405), and every pass derives the reading's `green` from it."""
+    commit*, TD-2405), and every pass derives the reading's `green` from it. `promoter(root, ask)` is asked of a
+    repo with no `each_home` whether this home promotes it (§4.4c *Work that belongs to no team*): `(elsewhere,
+    named)` as `shiftlead.homes.promoter` gives them, by the last reading, or with `ask` over origin's tip now, before
+    `auto` starts; None where it could not be asked, and then nothing is started. No `promoter`: a home alone."""
     readings: dict[str, dict[str, Any]] = {}
     stale_told: list[str] = []
     notes: list[tuple[str, str]] = []
@@ -1734,6 +1797,13 @@ def survey(
             continue
         r: dict[str, Any] = {k: v for k, v in old.items() if k not in ("inflight", "failed", "unmet")}
         r["root"] = str(root)
+        r["each_home"] = bool(b.get("each_home"))
+        ask_whose = None if r["each_home"] else promoter
+        named = False
+        if ask_whose is None:
+            r["elsewhere"] = None
+        elif (got := ask_whose(str(root), False)) is not None:
+            r["elsewhere"], named = got
         r["inflight"], r["failed"] = inflight(repo), failed(repo)
         if r["inflight"] and r["failed"] and kept_beside(r["inflight"], r["failed"]) is None:
             clear(repo, "failed")  # a home that died between a start's intent and its clear (TD-1554)
@@ -1802,13 +1872,24 @@ def survey(
             precheck_pr_bound(root, repo, now)
             green_head(root, repo, r, now)
         r["auto"] = bool(auto.get(repo))
+        at_main = bool(r.get("main")) and r.get("live") == r.get("main") and not r.get("live_why")
+        ours = not r["each_home"] and r.get("elsewhere") is None
+        r["move_wait"] = move_wait(repo, named, at_main, now) if ours else None
         behind = bool(r.get("main")) and r.get("live") != r["main"]
         # `auto` acts only on a live it has read (§6, Paul 2026-09-28): a `check` that is not
         # answering is *unknown*, not behind — even with a last good reading kept beside its why —
         # and the row still offers the person's press
         read = bool(r.get("live")) and not r.get("live_why")
         clock = settled(r.get("moved"), now) or waited(r.get("ahead_since"), now)
-        if r["auto"] and behind and read and unmet(r) is None and clock:
+        go = r["auto"] and behind and read and unmet(r) is None and clock and r.get("elsewhere") is None
+        if go and ask_whose is not None:  # asked as the run is about to begin (§4.4c)
+            got = ask_whose(str(root), True)
+            if got is not None:
+                r["elsewhere"], named = got
+            go = got is not None and r["elsewhere"] is None
+            if go:
+                r["move_wait"] = move_wait(repo, named, False, now)
+        if go and not r["move_wait"]:
             try:
                 r["inflight"] = start(root, repo, r["main"], None, "auto", r.get("ahead"), frm=r.get("live"))
                 r["failed"] = None  # the start cleared it (TD-1554)
