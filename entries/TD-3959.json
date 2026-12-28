@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3959",
+ "holder": null,
  "branch": "build-td-3959",
  "pr": 7221,
  "entered_at": "2026-12-28T09:10:21Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "85802c70d7eaa14e2dfb19698dfc2ac50ce834bd",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "85802c70d7eaa14e2dfb19698dfc2ac50ce834bd",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T09:10:21Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 85802c70d. The homes' step, the claim's push, the refusals, a forced claim, a lost claim and the take-over mark do what design 4.4c says, and the design, its history and the ledger are in the same pull request. Run at this head: the claims, homes, stage, stuck, work-order, agent and cli tests (2673 passed) and lint. Two findings, both minor. 1. minor: the pull request conflicts with main since #7218 (TD-3958) merged, in six source files and three design files. Three places need more than a text merge. In homes.start, main's write of the file also names the shared work, and must keep this branch's _kept(doc), or a Start drops the home's claims and branches until the next step. In homes._settle, `wanted` needs both main's `named` and this branch's claims and branches. In agent_tick._stuck_orders and board_waits, main's `unheld` mark and this branch's `claim` mark both say that a session here comes first: keep one, with the order of 4.4c Stuck work another home has. 2. minor: two readers of who holds a pull request still see this home's sessions alone. agent_sync._sync_held_by would let the home that does the shared work merge a green sync pull request that a session of another home stands on, and queue._state_word calls an entry's red pull request stalled while another home's session is mending it. The design's sentence, held as by a live session here, cites only the red-PR orders and Ways in, so this can be an entry of its own.",
+   "by": "ao-shiftlead-protected-read-td-3959",
+   "to": "merge",
+   "head": "85802c70d7eaa14e2dfb19698dfc2ac50ce834bd",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3959",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T09:10:38Z",
+    "ended": "2026-12-28T09:17:19Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 756054,
+      "cache_write": 163265,
+      "input": 16,
+      "output": 9103,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6395
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T09:17:19Z"
   }
  ],
  "intent": null,
@@ -346,5 +392,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "85802c70d7eaa14e2dfb19698dfc2ac50ce834bd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
