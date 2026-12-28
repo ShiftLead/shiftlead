@@ -2,17 +2,18 @@
  "id": "TD-4466",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4466",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
- "entered_at": "2026-12-28T19:15:52Z",
+ "entered_at": "2026-12-28T19:20:23Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 2,
+  "first-read:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "b052ee31eb1c4a739b9cfbadf15edd71a7a23145",
+   "head": "e78964c15ffba4148190101d4e5b9437a0180081",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -774,6 +775,81 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:15:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7246 at e78964c15: ready. Two minor findings, neither blocking. (1) minor: the design says !n is taken for a mail's --pr (4.4 A pull request's number is read in the repo's own form), but 'ao msg --pr' is type=int (src/shiftlead/cli.py:8712), so '!12' is refused, and TD-4491's Fix step 4 and its Done when do not name it: the TD-4491 build should take it. (2) minor: 4.9c What another code host would need carries a dated note in the design ('Read from their published API descriptions on 2026-12-28 and not run'); by AGENTS.md the date belongs in docs/history/TD-4466.md.",
+   "by": "ao-shiftlead-first-read-td-4466",
+   "to": "second-read",
+   "head": "e78964c15ffba4148190101d4e5b9437a0180081",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:17:07Z",
+    "ended": "2026-12-28T19:20:23Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 2454916,
+      "cache_write": 173691,
+      "input": 36,
+      "output": 15670,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.097
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 10,
+      "output": 7059,
+      "cache_read": 30547,
+      "cache_write": 65995,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.017
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 198,
+      "output": 110697,
+      "cache_read": 12417195,
+      "cache_write": 946049,
+      "turns": 98,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.1333
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:20:23Z"
   }
  ],
  "intent": null,
