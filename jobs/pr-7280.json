@@ -5,17 +5,35 @@
  "object": "7280",
  "team": "ao-grind",
  "flow": null,
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7280",
+ "stage": "build",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261228T202254Z",
  "pr": 7280,
- "entered_at": "2026-12-28T20:45:17Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "entered_at": "2026-12-28T20:47:31Z",
+ "counts": {
+  "fact-check:changes-wanted": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
- "history": [],
+ "verdicts": {
+  "fact-check": {
+   "head": "24ddc548b421dd750f79ef2c0a3af6c3f72d805d",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
+  }
+ },
+ "history": [
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 24ddc548b. Two findings; every other changed sentence matches the code. 1. build-changing, docs/glossary.md, *home*: \"one home promotes a live copy that is one for all, TD-3971; a press lifts the wait on it from a home without the chores, TD-4141\". As written, \"it\" is the live copy, so this says a press on a home without the chores lifts the promote's wait. It does not: a promote press there is refused (_promote_ours, src/sessionorc/agent_promote.py), and the wait for one press is the promoting home's (\u00a74.4c). TD-4141 is about an entry that waits on a press: the home where the press was made lifts that gate from its own log, though another home does the chores. Say that, for example: \"an entry waiting on a press is freed by the home the press was made on, TD-4141\". 2. minor, docs/design/6-policies.md, *A wait that stands is told*: the first list of exclusions says \"no other home's promote\" and leaves out this home being held back. _excluded (src/sessionorc/promote.py) excludes it too (elsewhere is not None, which is \"\" when held back), and the list two sentences on already says \"another home's promote or this home held back\". Add it to the first list. Neither sentence would change what the code should do.",
+   "by": "ao-shiftlead-fact-check-job-pr-7280",
+   "to": "build",
+   "head": "24ddc548b421dd750f79ef2c0a3af6c3f72d805d",
+   "at": "2026-12-28T20:47:31Z"
+  }
+ ],
  "closed_at": null,
  "audit": "audit:ao-grind/docs-audit",
  "paths": [
