@@ -2,17 +2,17 @@
  "id": "TD-4347",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "design",
- "holder": "ao-shiftlead-design-td-4347",
+ "stage": "first-read",
+ "holder": null,
  "branch": "design-td-4347",
  "pr": 7222,
- "entered_at": "2026-12-28T08:38:05Z",
+ "entered_at": "2026-12-28T15:12:53Z",
  "counts": {
-  "design:work-pushed": 3,
+  "design:work-pushed": 4,
   "first-read:changes-wanted": 3
  },
- "moves": 6,
- "offers": 1,
+ "moves": 7,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -307,6 +307,55 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T08:38:05Z"
+  },
+  {
+   "from": "design",
+   "outcome": "work-pushed",
+   "reason": "Both findings of the first read are answered. The jobs of the two built-in seats, the weekly sweep and sessions started by hand are on the list of places still told to start a Claude reader, in design 4.9d, and all but the last in docs/flows.md and the synopsis. Worth keeping names the stored key stood-in: and why it must be stored. Main is merged in and the precheck is green at 646f3c5.",
+   "by": "ao-shiftlead-design-td-4347",
+   "to": "first-read",
+   "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
+   "run": {
+    "session": "ao-shiftlead-design-td-4347",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T08:38:34Z",
+    "ended": "2026-12-28T15:12:53Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 13192808,
+      "cache_write": 403210,
+      "input": 178,
+      "output": 38092,
+      "turns": 75,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.6268
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 154,
+      "output": 54824,
+      "cache_read": 11195857,
+      "cache_write": 505550,
+      "turns": 70,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 7.3807
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T15:12:53Z"
   }
  ],
  "intent": null,
