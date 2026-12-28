@@ -2,20 +2,20 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4319",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T18:26:23Z",
+ "entered_at": "2026-12-28T18:30:23Z",
  "counts": {
   "design:work-pushed": 7,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:refused": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "head": "404449380ae0599018ab70a0e51fcf68cf4fa361",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
@@ -779,6 +779,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T18:26:23Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 404449380. One build-changing, two minor. 1. (build-changing) The design never says what a launch on an `own` login does when it names no model and the login has no pin: `ao new --login opencode:<name>` or the New session form with no model, and the walk or smoke on a profile with none. \u00a74.3 *The launch* puts \"the one model\" in the settings and \u00a74.3 *The fence* refuses a launch whose model is not in `server.json`. \u00a74.8 says such a launch \"takes the login's default (\u00a74.2b `models`), and with none is None\", but no default is defined for an opencode home: \u00a74.2b's `default` is what the home's settings name, and server.json holds none. One builder would refuse the launch, another would take the first model chosen at sign-in, another would leave opencode to pick. Fix: say which, in \u00a74.3, and in TD-4442 item 5 and its Done when. 2. (minor) TD-4440 item 2 says a restart that picks from a list does so through `_pick_here` \"at home\", has `create` move its holder-of-the-name lookup before it, and Done when tests \"a restart of it ... by a pick from its list\". No restart at home takes that road: a launch record keeps the login that was picked (`launch_params` reads `create`'s locals after the pick), so a replay names it; a built-in seat's or director's fill picks in `_builtin_login` (agent_tick.py), not `_pick_here`; a list with no login reaches `create` from a node's launches, where `own` is refused. The reorder and the mask there are for a road nobody takes: drop them, or name the road. 3. (minor) The synopsis leaves out a choice the person would weigh: such a model is written `own:<id>` in a flow, and the built-in flows name Claude's models, so a team on such a login alone needs stand-ins (TD-4451) or a flow of its own. It says only \"a team can then list it like any other\".",
+   "by": "ao-shiftlead-first-read-td-4319",
+   "to": "design",
+   "head": "404449380ae0599018ab70a0e51fcf68cf4fa361",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T18:27:05Z",
+    "ended": "2026-12-28T18:30:23Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2262443,
+      "cache_write": 169062,
+      "input": 34,
+      "output": 13918,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0418
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 194,
+      "output": 112925,
+      "cache_read": 11966464,
+      "cache_write": 945432,
+      "turns": 95,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 6.108
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T18:30:23Z"
   }
  ],
  "intent": null,
