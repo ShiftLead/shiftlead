@@ -346,7 +346,7 @@ def test_a_run_under_list_is_told_the_last_start_its_ends_and_the_cap_and_no_ran
     assert "at most 5 findings" in text and "`Lifts:`" not in text and "**Lifts:**" in text
     assert "started on 2026-10-10" in text and "the list `TD-9`" in text
     assert "no range of pull requests" in text and "git log" not in text and "a" * 40 not in text
-    assert "group the findings by cause" not in text and "--filing <n>" in text
+    assert "group the findings by" not in text and "--filing <n>" in text
     first = stage_audit_start.told(audit, team="core", base="b" * 40, listed={"last": None, "ends": []})
     assert "No run of this audit here came before" in first and "It has no last ends." in first
 

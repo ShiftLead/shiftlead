@@ -85,10 +85,16 @@ def test_an_audit_is_told_once_which_of_the_persons_and_the_repos_rules_wins(wor
     assert_told_which_wins(made(world).launch.prompt, person)
 
 
-def test_a_batched_audit_groups_by_cause_and_ends_with_its_filing_pull_request(world):
-    """§4.9c *Findings that share a cause share an entry* (TD-3038): `design-wise` batches by cause, at most 5."""
+@pytest.mark.parametrize("name", ["Docs audit", "Tests audit", "Code audit"])
+def test_each_of_the_three_audits_is_told_its_flows_numbers(world, name):
+    p = made(world, name=name, base="c" * 40).launch.prompt
+    assert "at most 15 findings in 3 different files" in p
+
+
+def test_a_batched_audit_groups_by_file_and_kind_and_ends_with_its_filing_pull_request(world):
+    """§4.9c *Findings worked together share an entry* (TD-4407): `design-wise` at 15 findings in 3 files."""
     p = made(world, base="c" * 40).launch.prompt
-    assert "group the findings by cause, at most 5 an entry" in p and "- `findings-filed --filing <n>`:" in p
+    assert "group the findings by file and kind" in p and "- `findings-filed --filing <n>`:" in p
     assert "file each problem you find as an entry of its own (its id" not in p
     doc = wise()
     del doc["audits"][0]["batch"]
@@ -98,7 +104,7 @@ def test_a_batched_audit_groups_by_cause_and_ends_with_its_filing_pull_request(w
 
 def test_told_under_coverage_names_the_figures_the_result_and_waive():
     tool = {"name": "pytest", "paths": ["src/**"], "run": "make cov", "format": "cobertura"}
-    audit = {"name": "Tests", "every": "1 days", "batch": {"by": "cause", "max": 5}}
+    audit = {"name": "Tests", "every": "1 days", "batch": {"findings": 15, "files": 3}}
     audit["coverage"] = {"tools": [tool], "waive-max": 3}
     measured = {
         "figures": {"changed": 50.0, "whole": 80.0},
@@ -111,6 +117,7 @@ def test_told_under_coverage_names_the_figures_the_result_and_waive():
     assert "/home/x/.shiftlead/audits/core/tests/coverage.json" in text
     assert "--waive <file>" in text and "at most 3 lines" in text and "refused with `--waive`" in text
     assert "coverage goal" in text
+    assert "one of three ways, never *add tests*" in text
     assert "--waive" not in stage_audit_start.told({**audit, "coverage": None}, team="core", base="b" * 40)
     # `other` writes no board line (§4.4b): the session is told what the person sees
     assert "the person is shown a notice naming the audit, with your reason" in text
@@ -137,7 +144,7 @@ def test_an_audit_with_fixes_is_told_its_runs_fix_branch_and_paths_and_fix_pr(wo
 def test_a_batched_audit_with_fixes_is_told_both_pull_requests_and_that_wording_alone_needs_no_entry(world):
     """TD-3038 and TD-3039 together: under `batch:` a wording-only run ends with its fix pull request alone."""
     p = made(world, doc=fixing(batch=True), base="c" * 40, started_at="2026-12-09T10:00:00Z").launch.prompt
-    assert "group the findings by cause, at most 5 an entry, and change nothing but the wording" in p
+    assert "group the findings by file and kind, and change nothing but the wording" in p
     assert "- `findings-filed [--filing <n>] [--fix-pr <n>]`:" in p
     assert "names its fix pull request alone, with no entry and no filing pull request" in p
 
