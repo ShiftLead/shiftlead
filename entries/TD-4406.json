@@ -2,17 +2,17 @@
  "id": "TD-4406",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4406",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4406",
  "pr": 7211,
- "entered_at": "2026-12-28T03:40:49Z",
+ "entered_at": "2026-12-28T03:45:30Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "262693b4f1e5c1d75065b7dd1941d0e8470ed03c",
+   "head": "0f123e869858fe900e261a3959c6b137fe7d7cd9",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:40:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 0f123e869. One finding to fix, two minor. The rest holds: the ends, the arrow readings, the default branch read live by name, the one-file ledger and the words each session is told. The tests of this change and its neighbours pass (396), and 34 of the 53 in tests/test_findings.py fail with the check and the told words taken out. 1. build-changing: findings after a blank line in the list are dropped, and the end is taken. `findings.lines_of` (src/shiftlead/findings.py:81) reads through `stage_audit_filing.section`, which stops at the first blank line (stage_audit_filing.py:69). `edit_entry` (\"edit\", section Findings), the package function behind the helper, keeps a blank line between items as given. I ran it: `- src/a.py:4 \u2026 \u2192 fixed`, a blank line, `- src/b.py \u2026` with no end. `lines_of` returns the first line alone and `refusal` returns None, both where the pull request files the entry and where the default branch's copy has the same blank line. So the entry archives with a finding nobody ended, which is the loss this check exists to stop; design \u00a74.9c says every line of the list is checked, and the Done when says a line with no end is refused. Fix: read the Findings section to its next bold header, skipping blank lines (or refuse a list with a blank line inside it, naming it), for the head, the default branch's copy and the `left to` entry alike, with a test for a blank line on both sides and one with no default-branch copy. 2. minor: `_end_problem` takes `fixed \u2014 <words>` (findings.py, \"`fixed` stands alone, or before `\u2014 <words>`\"), but the design's table and the words the build is told give ` \u2192 fixed` alone. Write the form in the design or refuse it. 3. minor: the Done when says tests hold that the new entry a list is `left to` \"is offered as any new entry is\". No test in the pull request offers one: the only offer test is of the grouped entry itself. Add one.",
+   "by": "ao-shiftlead-review-td-4406",
+   "to": "build",
+   "head": "0f123e869858fe900e261a3959c6b137fe7d7cd9",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4406",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:41:48Z",
+    "ended": "2026-12-28T03:45:30Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 500696,
+      "cache_write": 86096,
+      "input": 14,
+      "output": 6417,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9173
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 8034,
+      "cache_read": 657368,
+      "cache_write": 96065,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0607
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:45:30Z"
   }
  ],
  "intent": null,
