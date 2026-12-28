@@ -2,18 +2,19 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4319",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T17:13:57Z",
+ "entered_at": "2026-12-28T17:20:04Z",
  "counts": {
   "design:work-pushed": 6,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -627,6 +633,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T17:13:57Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 5e2107775, precheck green. Ready to merge: I found nothing that would make two builders build different things. Checked against the code: every function TD-4440 and TD-4441 name exists and does what the entry says of it today (next_login moves on any unusable row, builtinstore._MODEL refuses a colon, CONTEXT_WINDOWS has no row for the newest haiku, a gated record reads held and so neither lost nor silent in stage_read, the doorbell and the seat send pass a gated record over); the figures hold (three quarters of 200k is 150k and of 128k is 96k; four waits of 15 minutes are an hour); the trial says where it runs and a tool stands between; the primer names no tool or billing, so it is not left behind; the synopsis keeps its shape. Four minor findings, for the builds, beside the first read's five. 1. minor. The tools read's settings (design 4.2b, The read) still lists billing, prices, extra_args, unattended_args and permission_wait alone, while 4.5a's Settings row fills the form's sessions at once from that read: at_once is missing from the list, and TD-4440 does not name it. 2. minor. The design calls reach and model_window optional members and does not say which of the contract's lists each joins, a fact or an offer (4.3, What an adapter leaves out says why; a test fails on a member in neither). As offers, Claude Code, Gemini CLI and Grok Build each owe a reason in gaps for reach; TD-4441 says so for model_window, and TD-4440 item 4 says nothing for reach. 3. minor. The synopsis says a session whose server fails moves to a login elsewhere in its list. A move keeps the session's model (4.9d; next_login asks offers(row, model)), and a model on one's own server is named own:<id>, so it moves only to another server that serves the same model name, never to a Claude login in the same list. A person would read it as a fall back to their plan. 4. minor. The synopsis gives as facts that a machine that is off is noticed in about four minutes and a hung server in about an hour. Both were read from the tool's source and never run (4.3, The launch; TD-4442 item 2 confirms them), and What it assumes does not say so.",
+   "by": "ao-shiftlead-second-read-td-4319",
+   "to": "fact-check",
+   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:15:33Z",
+    "ended": "2026-12-28T17:20:04Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2721391,
+      "cache_write": 164819,
+      "input": 40,
+      "output": 16891,
+      "turns": 20,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8573
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:20:04Z"
   }
  ],
  "intent": null,
