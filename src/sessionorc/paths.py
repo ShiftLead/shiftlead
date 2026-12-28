@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from pathlib import Path
 
 DEFAULT_HOME = Path("~/.shiftlead")
@@ -14,6 +15,38 @@ REPO_FILE = ".shiftlead.yml"
 def repo_file(root: Path | str) -> Path:
     """`<root>/.shiftlead.yml`."""
     return Path(root).expanduser() / REPO_FILE
+
+
+# How long a path's real one is kept (design §4.4 *Where a path really is, is kept for a minute*).
+REAL_KEPT = 60.0
+# Each absolute path as written: its real one, and the monotonic time the disk was asked.
+_real: dict[str, tuple[str, float]] = {}
+_clock = time.monotonic
+
+
+def real(path: str | os.PathLike[str]) -> str:
+    """`os.path.realpath(path)`, kept by the path as written for `REAL_KEPT` from when the disk was asked, so a link
+    pointed elsewhere reads as it was for up to that long: never for a guard of a folder or a write of a login's
+    files. A relative path, which hangs on the working directory, and one whose resolving raised are never kept, and
+    what is past its time is dropped as a new path is kept. Safe on any thread: two that ask at once both ask the
+    disk."""
+    key = os.fspath(path)
+    now = _clock()
+    got = _real.get(key)
+    if got is not None and now - got[1] < REAL_KEPT:
+        return got[0]
+    found = os.path.realpath(key)
+    if os.path.isabs(key):
+        for k, (_, at) in list(_real.items()):  # a copy: another thread may be writing
+            if now - at >= REAL_KEPT:
+                _real.pop(k, None)
+        _real[key] = (found, now)
+    return found
+
+
+def forget_real() -> None:
+    """Drop every kept path."""
+    _real.clear()
 
 
 def home() -> Path:
