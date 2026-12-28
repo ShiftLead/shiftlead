@@ -2,17 +2,18 @@
  "id": "TD-4116",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4116",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4116",
  "pr": 7242,
- "entered_at": "2026-12-28T12:15:48Z",
+ "entered_at": "2026-12-28T12:21:33Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "52811d194e35b07406d6201c1fc5e665dcd3da1f",
+   "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T12:15:48Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7242 at 7bd0ad17c. Done-when is met; five minor findings, to carry into the text or the builds. 1. (minor) A `forge = \"none\"` set in agent-cadence's machine file (\u00a74.10's setting order) now stops the reading and refuses every team Start in each repo that sets none of its own, github.com ones included. The words say \"this repo sets forge = none\" (\u00a74.4) and \"<repo> sets forge = none\" (\u00a74.9d), which is then false and sends the person to the wrong file. \u00a74.10 states the machine-wide cost for gitea only. 2. (minor) TD-4463 step 7 says the ready fields and `ao pr show` \"answer as today\". Not for an ssh alias origin (git@github.com-work:o/r): today forge_of calls it \"other\" and `_gh_repo` refuses it; with the Host reading github.com it passes, then director_merge.slug builds `-R github.com-work/o/r` from the raw origin and gh fails. TD-4464 step 3 mends it; until then the step's claim is wrong. 3. (minor) A repo that turns unread (setting set to none, or a GitHub Enterprise with no setting, read today) keeps its stored stuck and open pull request rows for good: agent_tick's stuck pass keeps the old entries while the reading has `error`, and an `unasked` reading always has one. Neither \u00a74.4 nor TD-4463 drops them. 4. (minor) TD-4465's Location names only src/shiftlead files. Its stage pass, schedule, sweep and tag, and note changes are in src/sessionorc (agent_stage.py, agent_tick.py), so the one function has to live in sessionorc, which never imports shiftlead. 5. (minor) \u00a74.10 *A reference is drawn as a link* now says, unmarked and in the present tense, that the link goes by the code host's kind, while the built code still goes by reports.forge_of (TD-4114 unbuilt).",
+   "by": "ao-shiftlead-first-read-td-4116",
+   "to": "second-read",
+   "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4116",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T12:17:43Z",
+    "ended": "2026-12-28T12:21:33Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2052828,
+      "cache_write": 157470,
+      "input": 34,
+      "output": 19916,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0344
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 20,
+      "output": 17751,
+      "cache_read": 907468,
+      "cache_write": 128171,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.781
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T12:21:33Z"
   }
  ],
  "intent": null,
