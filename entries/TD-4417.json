@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4417",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
  "entered_at": "2026-12-28T05:57:22Z",
@@ -16,7 +16,7 @@
  },
  "moves": 13,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -33,9 +33,9 @@
    "outcome": "ship"
   },
   "fact-check": {
-   "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
+   "head": "0a8a91dc0d7912cacf7194a22442c4b29a090d33",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -659,6 +659,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:57:22Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at 0a8a91dc0: ready, six minors. Code claims checked hold (home_call searches at each use and once per homes' repo; repo_named and _default_home as described; TD-4149's crossed line quoted right). (1) design \u00a74.4 says same_home's other callers write a login's files; some only read (agent_logins.py:67, tools.py:132). (2) 'for every record it draws' is only a record with a claimed entry (agent_serve.py:127). (3) the design says what a minute-old login answer decides but not a minute-old repo answer (claim refusal, the director's merge records via agent_tick._merge_records), while the synopsis states the claims case alone. (4) TD-4417's Done when asks for what brings the wait to two seconds or a moved budget; the design gives neither outright, so reword the line. (5) synopsis What you will see says changes show somewhat sooner once TD-4435 and TD-4445 are live; the design forecasts nothing and says a share of stacks is not a share of the wait. (6) Worth keeping's Stores or adds leaves out the loop field kept for ten seconds (TD-4436, LOOP_KEPT).",
+   "by": "ao-shiftlead-fact-check-td-4417",
+   "to": "merge",
+   "head": "0a8a91dc0d7912cacf7194a22442c4b29a090d33",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:57:37Z",
+    "ended": "2026-12-28T05:59:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1016206,
+      "cache_write": 103204,
+      "input": 24,
+      "output": 10901,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6235
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 18,
+      "output": 10591,
+      "cache_read": 707141,
+      "cache_write": 99583,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.575
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:59:39Z"
   }
  ],
  "intent": null,
@@ -722,5 +775,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "0a8a91dc0d7912cacf7194a22442c4b29a090d33",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
