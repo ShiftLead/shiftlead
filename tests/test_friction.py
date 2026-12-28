@@ -106,6 +106,7 @@ def test_lines_group_by_command_the_keyless_last_and_a_quotation_counts_once(tmp
         ("c6", "2026-12-25T03:00:00Z", said_line("agent-cadence run ledger.py set", "two", "ledger.py")),
         ("c7", "2026-12-25T04:00:00Z", said_line("ao msg")),
         ("c8", "2026-12-25T05:00:00Z", said_line("ao msg")),  # the same words: a quotation, counted once
+        ("c10", "2026-12-25T05:00:00Z", f"`{said_line('ao msg')}`"),  # and wrapped in backticks
         ("me", AT, said_line("ao own")),
         ("c9", AT, "FRICTION: ao | ao two bars | only"),
         ("c9", AT, "FRICTION: <tool> | <command> | <what it said> | <what you needed to know>"),

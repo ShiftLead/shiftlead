@@ -184,10 +184,13 @@ def run(
     for line in got:
         text = friction.opening(str(line.get("text") or ""))
         conversation = str(line.get("conversation") or "")
-        if text is None or conversation == own or text in seen:
+        if text is None or conversation == own:
             continue
-        seen.add(text)
         parts = fields(text)
+        read = tuple(parts) if parts else text  # the fields, so a wrapped copy is the same line
+        if read in seen:
+            continue
+        seen.add(read)
         if parts is False:
             continue
         if parts is None:

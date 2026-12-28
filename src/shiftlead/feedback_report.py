@@ -615,8 +615,8 @@ def accept_lines() -> list[str]:
 
 
 def publish_check(checkout: str, out: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run):
-    """`agent-cadence -C <checkout> run cadence_layer.py --publish-check --accept <out>.accept <out>`: (exit, its
-    `path:line: finding` lines). An exit other than 0 or 1, or no `agent-cadence`, is `Refused`."""
+    """`agent-cadence -C <checkout> run cadence_layer.py --publish-check --accept <temporary file> <out>`: (exit,
+    its `path:line: finding` lines). An exit other than 0 or 1, or no `agent-cadence`, is `Refused`."""
     fd, accept = tempfile.mkstemp(suffix=".accept")  # never beside `out`, whose folder may hold a file so named
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write("\n".join(accept_lines()) + "\n")
