@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4348",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
  "entered_at": "2026-12-28T17:26:15Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -674,6 +679,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T17:26:15Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check of #7226 at d2d469a05: ready, all seven findings minor. Checked against the code, the pinned cadence scripts and Grok Build's guide. New: (1) \u00a74.3 says only a machine's pinned requirements outrank GROK_SUBAGENT_MODEL_INHERITANCE=0, but \u00a74.3 itself says a project's env block wins over the launch for a GROK_* name. (2) By Grok's guide that variable also outranks the person's own config.toml and makes the /settings toggle refused; neither the design nor the synopsis says the launch overrides the person's choice. (3) docs/history/TD-4348.md has no heading for \u00a74.9d or \u00a78, both changed. Confirmed from the second read: (4) TD-4454 has no test for fact-check-model set while review-model cannot be read; (5) the synopsis says a mistyped reader setting affects one reader, though a bad review-model with fact-check-model unset affects both; (6) Not followed omits a reader setting edited after launch; (7) TD-4454 step 2 does not drop the three variables from the launch's own get.",
+   "by": "ao-shiftlead-fact-check-td-4348",
+   "to": "merge",
+   "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:27:07Z",
+    "ended": "2026-12-28T17:30:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 2115066,
+      "cache_write": 163692,
+      "input": 34,
+      "output": 18958,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0559
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:30:38Z"
   }
  ],
  "intent": null,
@@ -714,6 +760,10 @@
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "d2d469a050c8e392865f4c63957f562fe6410d04",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
