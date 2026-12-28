@@ -421,6 +421,10 @@ def claim(
                 if holder is not None and (holder.kind == "record" or not force):
                     return {"refused": holder.words}
                 doc = branch.files.get(me.id)
+                taken = (doc or {}).get("taken")
+                if isinstance(taken, Mapping) and state.get("told_taken") != _taken_key(taken):
+                    # a write now would take `taken` off before the step has ended what it must (*A home that is gone*)
+                    return {"untold": taken_words(repo, name_of(str(taken.get("by") or ""), branch.files))}
                 confirm_writing(doc, state)
                 holds = _holds(
                     store, me.id, branch, doc, live,

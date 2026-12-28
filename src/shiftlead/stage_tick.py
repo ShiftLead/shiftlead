@@ -974,6 +974,8 @@ def unteamed_waits(
         local=local,
         cannot=lambda: None,
         elsewhere=homes.listed_elsewhere(home, branch_of_homes, now),
+        there=homes.elsewhere(home, branch_of_homes, now),
+        repo=Path(root).name,
     )
 
 

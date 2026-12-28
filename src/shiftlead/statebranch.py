@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sessionorc import mail
+from sessionorc import entryid, mail, stuck
 from sessionorc.instants import instant
 
 DIR = "homes"
@@ -94,11 +94,24 @@ class Elsewhere:
         return self.claim(ref, repo) is not None
 
     def holds_pr(self, row: Mapping[str, Any], repo: str) -> bool:
-        """Whether an open pull request is held there: claimed, or on a branch a session there stands on. A fork's
-        branch is no branch of this repo, whatever its name."""
-        if isinstance(n := row.get("number"), int) and self.claimed(f"pr:{n}", repo):
-            return True
+        """Whether an open pull request is held there: claimed, on a branch a session there stands on, or for an entry
+        claimed there. A fork's branch is no branch of this repo, whatever its name."""
+        if isinstance(n := row.get("number"), int):
+            if self.claimed(f"pr:{n}", repo):
+                return True
+            if self.claims and any(self.claimed(e, repo) for e in _entries_of(row, n, repo)):
+                return True
         return not row.get("fork") and row.get("branch") in self.branches
+
+
+def _entries_of(row: Mapping[str, Any], number: int, repo: str) -> set[str]:
+    """The entries an open pull request is for: the one id its branch holds, wherever in the name, as an offer matches
+    it (`stage_work.named_ids`), and the one rule 13 reads it by, from the branch's start or else the title."""
+    ids = set(entryid.branch_ids(str(row.get("branch") or ""), entryid.prefixes_of(repo)))
+    out = ids if len(ids) == 1 else set()
+    if named := stuck.pr_entries(repo, {"open": [row]}).get(number):
+        out = out | {named}
+    return out
 
 
 NOWHERE = Elsewhere()  # a home alone, or one whose branch was not read

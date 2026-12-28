@@ -34,7 +34,7 @@ from sessionorc import agent_homes, hosts, workorders
 from sessionorc import models as sessions
 from sessionorc import sync as sync_mod
 from sessionorc.client import AgentError, LocalClient
-from shiftlead import homes, stage_job, stage_job_tick, stagerecord, statebranch
+from shiftlead import homes, stage_job, stage_job_tick, stage_tick, stagerecord, statebranch
 from shiftlead.stage_fetch import SessionsRead, held_read
 from shiftlead.stage_read import reading_on
 from shiftlead.stagerecord import StageStore, new_record
@@ -290,6 +290,23 @@ def test_a_claim_its_record_says_already_is_pushed_nowhere(both):
     assert claim(b, "TD-190", [live("t", "main", "TD-190")]) == {} and commits(b) == had
 
 
+def test_a_claim_made_before_the_step_has_seen_a_take_over_leaves_the_mark_for_it(two):  # noqa: F811
+    a, b = two
+    a.start("ao")
+    b.set_up, b.marks = ["ao"], {"ao": {"stopped": {"at": "x"}}}
+    got = homes.take_over(b.store, b.me, b.state, b.save, name="alpha", repo="repo", set_up=b.set_up, now=NOW)
+    assert got["teams"] == ["ao"]
+    a.set_up = ["ao"]
+    a.store.ask()
+    at = NOW + timedelta(minutes=1)
+    got = claim(a, "TD-500", [live("s", "main", "TD-500", at=at)], at=at)
+    assert "was taken over by beta" in got["untold"]
+    assert a.file()["taken"]["by"] == b.me.id
+    out = step(a, [live("s", "main", "TD-500", at=at)], at=at)
+    assert out.end == ["ao"] and out.stop == ["ao"] and "taken over by beta" in out.notes[0][1]
+    assert set(a.file()["claims"]) == {"TD-500"} and "taken" not in a.file(), "the step writes it"
+
+
 # -- what the other home does with them ------------------------------------------------------------------------------
 
 
@@ -302,6 +319,25 @@ def test_a_red_pull_request_held_elsewhere_is_no_order_and_no_note():
         [row], [], NOW, {}, timedelta(hours=1), elsewhere=lambda p: got.holds_pr(p, "repo")
     )
     assert orders == [] and notes == []
+
+
+def test_a_pull_request_of_an_entry_claimed_elsewhere_is_no_order_and_no_job():
+    """An entry no session can take now leaves its pull request to the orders and the seat, which hold it too."""
+    got = Elsewhere((Claim("TD-3959", "alpha", z(NOW)),))
+    red = {"checks": "failed", "red_since": z(NOW - timedelta(hours=5)), "state": "open"}
+    rows = [
+        {"number": 4, "branch": "build-td-3959", **red},
+        {"number": 5, "branch": "a-fix", "title": "TD-3959: the rest", **red},
+        {"number": 7, "branch": "td-3959-more", **red},
+        {"number": 6, "branch": "build-td-3960", **red},
+    ]
+    orders, _, _ = workorders.red_prs(
+        rows, [], NOW, {}, timedelta(hours=1), elsewhere=lambda p: got.holds_pr(p, "repo")
+    )
+    assert [o["pr"] for o in orders] == [6]
+    objects = {"unheld-pull-requests": {f"pr-{r['number']}": "x" for r in rows}}
+    stage_job_tick._drop_held_elsewhere(objects, {}, rows, got, "repo")
+    assert list(objects["unheld-pull-requests"]) == ["pr-6"]
 
 
 def test_a_pull_request_held_elsewhere_is_held_on_the_offers_reading():
@@ -333,6 +369,16 @@ def test_rule_13_reads_a_line_claimed_elsewhere_as_elsewhere():
     theirs = stage_job_tick.board_waits(job, orders, f, local="here", cannot=lambda: None, elsewhere=lambda _t: True)
     assert theirs == {LINE: {"why": "elsewhere"}}, "a job record of another home is read before a holder here"
     assert stage_job.order_key(orders[0]) == f"board-{LINE}"
+
+
+def test_a_line_claimed_elsewhere_is_elsewhere_in_a_repo_no_team_names(two):  # noqa: F811
+    a, b = two
+    step(a, [live("s", "main", f"board:{LINE}")])
+    b.store.ask()
+    got = stage_tick.unteamed_waits(
+        b.root, [{"id": f"board:{LINE}"}], local="h", now=NOW, branch_of_homes=homes.read(b.store), home=b.me.id
+    )
+    assert got == {LINE: {"why": "elsewhere", "claim": True}}
 
 
 async def test_a_pull_request_or_its_entry_claimed_elsewhere_has_no_stuck_entry_until_that_lapses(home, monkeypatch):  # noqa: F811
