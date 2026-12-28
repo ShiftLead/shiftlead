@@ -2,18 +2,19 @@
  "id": "TD-4347",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4347",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4347",
  "pr": 7222,
- "entered_at": "2026-12-28T15:17:51Z",
+ "entered_at": "2026-12-28T15:24:07Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T15:17:51Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 646f3c5: ready. Checked against the code: the three built-in flows' models and design-wise's eleven stages and audits; each adapter's families; that only Claude Code sets no_tools_args; that the review comment takes the stage's model today and seat_model is on the session record and unchanged by a move down the list; the team store's merged at_once and version; the route lines and the check's same-model warning; that every audit is told to post its own fact-check; that Gemini is the tool needing an OK; the synopsis's shape (37 lines); and the Worth keeping answers. 1. minor: docs/flows.md's list under 'Some work still asks for a Claude reader' and the synopsis leave out a session the person starts by hand, which section 4.9d lists and the entry's Log says both add. 2. minor (the first read's, still open): docs/flows.md line 48 says design-wise and hands-on need a login that offers Fable, which a stand-in makes false; TD-4452's Fix removes only the Coming mark and the Until then line, so its build should reword that sentence too.",
+   "by": "ao-shiftlead-second-read-td-4347",
+   "to": "fact-check",
+   "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4347",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T15:19:42Z",
+    "ended": "2026-12-28T15:24:07Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2203339,
+      "cache_write": 124599,
+      "input": 42,
+      "output": 11618,
+      "turns": 21,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8993
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T15:24:07Z"
   }
  ],
  "intent": null,
