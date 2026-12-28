@@ -2,17 +2,17 @@
  "id": "TD-4438",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4438",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4438",
  "pr": 7220,
- "entered_at": "2026-12-28T07:02:26Z",
+ "entered_at": "2026-12-28T07:06:17Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "76d10df4ddd153fbb8ac3bac39d5513bee5ed49a",
+   "head": "ff8a8f91cc89e70843fbad4d3c37058e0a9f3818",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T07:02:26Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7220 at ff8a8f91c (TD-4438). The bridge-on-the-node shape, the person-only call, the 64 KiB window and its byte figures, and the retry codes hold against the code as far as I checked. Three findings, 2 build-changing. 1. build-changing. `terminal_days` does not count what Worth keeping says it counts. A day is added only at a scroll, a jump, or a first `b` from the person that does not begin with ESC (\u00a74.6 *Whether it is used is kept*; TD-4447 tests \"none for an attach alone\"). An unattended session's attach is read-only and the page sends no key at all (app.js `term.onData`: `if (readOnly) return`), so opening such a session from the phone and reading it adds no day. Nor does a day of arrows, Esc or a bracketed paste (all begin with ESC), or of Fit to window. So *Not worth keeping if* (\"fewer than ten days ... which says the person does not open those sessions from the home\") is false, and could drop a feature in daily use for watching. Count viewing too (for example an open made by the person's own page load rather than a retry), and leave out only xterm's replies by their shape (`AO.TERM_REPLY`) rather than every ESC; or make the criterion and the synopsis say it counts only typing and scrolling, with a reason that holds. 2. build-changing. A first `ao focus` while the node's link is already down is not said. \u00a74.6 gives the Focus page's case (4503, retried), `ao focus`'s case when an open terminal's link drops (waits), and the first attach with the home agent down (exit 3). One builder would wait with *Ctrl+C to leave*, another would refuse; TD-4448 tests neither. Say which, with the words and exit code. 3. minor. The test TD-4447 and TD-4448 give for \"machine node\", a linked node with no `reach.container`, is also true of a container node whose link is down (the down entry in `links` carries no reach) and of one just after `hello`, before `_note_reach`'s docker look lands. The page dials exactly then (\"dials at once when the record leaves unreachable\"), so a container node's terminal would be relayed over the link, against \"A container node's is reached by docker exec\". Say the home tells the two by its `containers.container_nodes()` entry, and what a container node with no reach yet gets.",
+   "by": "ao-shiftlead-first-read-td-4438",
+   "to": "design",
+   "head": "ff8a8f91cc89e70843fbad4d3c37058e0a9f3818",
+   "findings": {
+    "all": 3,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4438",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T07:03:33Z",
+    "ended": "2026-12-28T07:06:17Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 592918,
+      "cache_write": 142251,
+      "input": 14,
+      "output": 10272,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7311
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 19333,
+      "cache_read": 1985595,
+      "cache_write": 169841,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0713
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T07:06:17Z"
   }
  ],
  "intent": null,
