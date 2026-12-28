@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-td-4445",
  "branch": "build-td-4445",
  "pr": 7230,
  "entered_at": "2026-12-28T10:16:09Z",
@@ -12,7 +12,7 @@
   "review:ship": 1
  },
  "moves": 2,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -112,7 +112,8 @@
  "design_first": false,
  "spent_before": {
   "ao-shiftlead-build-td-4445": {},
-  "ao-shiftlead-review-td-4445": {}
+  "ao-shiftlead-review-td-4445": {},
+  "ao-shiftlead-protected-read-td-4445": {}
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
