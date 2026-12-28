@@ -1032,6 +1032,8 @@ class TickMixin:
                 waits = waits if waits is not None else {}
             settled = stuck_mod.board_read(reading) == "good" and stuck_mod.ledger_read(reading)
             facts = self._pr_facts(graph, root, reading, roots, now) if settled and waits is not None else None
+            dirname = PurePath(root).name
+            there = self._homes_elsewhere(dirname)  # type: ignore[attr-defined] — §4.4c *A claim no team made*
             for row in prs["open"]:
                 n = row.get("number") if isinstance(row, dict) else None
                 if not isinstance(n, int) or row.get("draft") or row.get("fork"):
@@ -1043,6 +1045,14 @@ class TickMixin:
                     wait = {} if mine else {"why": "elsewhere"}
                 if wait.get("why") == "board":
                     continue
+                # no record carries it and no session here holds it, and one of another home does, or claims its
+                # entry: elsewhere for as long as that counts (§4.4c *Stuck work another home has*, 3)
+                if facts is not None and not wait.get("by"):
+                    mine = any(workorders.holds_pr(r, row) for r in facts["peers"].values())
+                    entry = str(wait.get("offer") or facts["names"].get(n) or "")
+                    theirs = there.holds_pr(row, dirname) or (bool(entry) and there.claimed(entry, dirname))
+                    if theirs and not mine and not (entry and stuck_mod.holders(entry, facts["peers"], now)):
+                        wait = {"why": "elsewhere"}
                 stored = {m: d[key] for m, d in kept.items() if key in d}
                 unread = row.get("outside") == reports.LOGIN_UNREAD or stuck_mod.pr_open_at(row.get("updated")) is None
                 if unread or not settled:
@@ -1226,6 +1236,9 @@ class TickMixin:
                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
                 muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
                 waits = (self._board_waits.get(name) or {}).get(key.removeprefix(workorders.PREFIX)) or {}
+                if not waits and not held:  # no job pass read it: another home's claim holds it (§4.4c, 3)
+                    there = self._homes_elsewhere(name)  # type: ignore[attr-defined]
+                    waits = {"why": "elsewhere"} if there.claimed(ref, name) else waits
                 if waits.get("why") == "elsewhere" or (name in self.__dict__.get("_homes_held", {}) and not held):
                     muted = True  # another home's (§4.4c *Stuck work another home has*): its clock kept, `asked` set
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
@@ -6752,10 +6765,13 @@ class TickMixin:
                 entries = (r.get("ledger") or {}).get("entries") or []
                 prio = {e["id"]: e.get("priority") or "" for e in entries if isinstance(e, dict) and e.get("id")}
                 told_was = old.get("told") or {}
+                dirname = PurePath(root).name
+                # what another home's live session holds is no order here (§4.4c *A claim no team made*)
+                theirs = functools.partial(self._homes_elsewhere(dirname).holds_pr, repo=dirname)  # type: ignore[attr-defined]
                 person: list[dict[str, Any]] = []
                 if unserved:  # no order in an unserved repo but the gate sweep's, the person's (§5, TD-1011, TD-1854)
                     got, got_told, got_notes = workorders.red_prs(
-                        prs, mine, now, told_was, ORPHAN_AFTER, prio, key=key, reads=pr_reads
+                        prs, mine, now, told_was, ORPHAN_AFTER, prio, key=key, reads=pr_reads, elsewhere=theirs
                     )
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
@@ -6767,8 +6783,9 @@ class TickMixin:
                     orders = []
                 else:
                     orders, told, notes = workorders.red_prs(
-                        prs, mine, now, told_was, ORPHAN_AFTER, prio, filing_after=filing_after, key=key, reads=pr_reads
-                    )
+                        prs, mine, now, told_was, ORPHAN_AFTER, prio,
+                        filing_after=filing_after, key=key, reads=pr_reads, elsewhere=theirs,
+                    )  # fmt: skip
                 by_id = {x.id: x for x in mine}
                 for sid, pr in notes:
                     rec = by_id[sid]  # addressed as mail is: a node's record as `<id>@<host>`

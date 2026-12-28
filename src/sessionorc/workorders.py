@@ -25,7 +25,7 @@ import re
 import signal
 import subprocess
 import threading
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import cache
@@ -1313,6 +1313,7 @@ def red_prs(
     filing_after: timedelta | None = None,
     key: list[str] | None = None,
     reads: dict[str, list[dict[str, Any]]] | None = None,
+    elsewhere: Callable[[dict[str, Any]], bool] = lambda _pr: False,
 ) -> tuple[list[dict[str, Any]], dict[str, dict[str, str]], list[tuple[str, dict[str, Any]]]]:
     """A repo's red PRs read against its live records: the `pr:<n>` orders, the memory of whom was
     told (`{n: {red_since, at}}`, one per red spell), and the notes to send now `(record id, pr)`.
@@ -1334,6 +1335,9 @@ def red_prs(
     A draft (the reading's `draft`) that `is_sync_order` does not order is no order and no note, however
     long it is red (design §4.4 *A draft is no work order*, TD-745); its spell's memory is kept, so a PR
     marked ready red past `after` is an order at once and a holder told before the draft is not told again.
+
+    One `elsewhere` names, which a live session of another home holds (§4.4c *A claim no team made*), is no order and
+    no note of any kind: that home's session is at work on it. Its spell's memory is kept.
 
     A fork's PR (the reading's `fork`) is no order and no note either (design §4.4 *A fork's PR is no work
     order*, TD-1285): its fix is its author's, and running its code here is the person's call. Nor is another login's
@@ -1373,6 +1377,8 @@ def red_prs(
         was = told.get(num) if (told.get(num) or {}).get("red_since") == since else None
         if was:
             kept[num] = was  # this red spell's memory stays while it lasts
+        if elsewhere(pr):
+            continue  # held by a session of another home (§4.4c): no order, and no session here to tell
         if pr.get("draft") and not sync:
             continue  # a draft is no order and no note, its memory kept for when it is ready (TD-745)
         if theirs(pr) and not sync:
