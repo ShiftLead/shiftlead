@@ -2,20 +2,20 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4319",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T19:58:16Z",
+ "entered_at": "2026-12-28T20:03:06Z",
  "counts": {
   "design:work-pushed": 8,
   "first-read:changes-wanted": 2,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:refused": 1
  },
- "moves": 10,
- "offers": 1,
+ "moves": 11,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "head": "20fd4dd29185d1c80a3bf1cadeece14d39ebcfb0",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -934,6 +934,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:58:16Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 20fd4dd29. Ready to merge: three minor findings, none blocking. The design's claims about the code hold (the contract's lists, the billing words, the gate's pass that drops a mark, the move down the list, and that at home only Brief me picks from a list: a team's director is held and its fill picks before create). Worth keeping names each store and step, and its test can be looked up. Minor 1: the synopsis says your models are 'named own: and the server's name'; design 4.2b names one own: and the server's exact name for the model, so a reader takes it for the machine's name. Minor 2: the synopsis's What it assumes leaves out that the 100k floor is a judgement nobody measured (design 4.8: what each kind of session needs is not measured on such a model), which bounds unattended work on every tool if wrong. Minor 3: TD-4443 is blocked by TD-3748 and its Log says the walk finds no login until it lands, but TD-3748 was resolved and archived on 2026-12-28, so that blocker and line are stale.",
+   "by": "ao-shiftlead-second-read-td-4319",
+   "to": "fact-check",
+   "head": "20fd4dd29185d1c80a3bf1cadeece14d39ebcfb0",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:59:25Z",
+    "ended": "2026-12-28T20:03:06Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2175581,
+      "cache_write": 135042,
+      "input": 38,
+      "output": 15216,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.2047
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 46,
+      "output": 20800,
+      "cache_read": 3276813,
+      "cache_write": 170172,
+      "turns": 23,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.2105
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T20:03:06Z"
   }
  ],
  "intent": null,
