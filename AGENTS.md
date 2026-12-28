@@ -73,8 +73,8 @@ change in behaviour is a change to the design first, and the dated fact goes to 
 - **ruff** at line length 120 for lint and format.
 - One distribution, `shiftlead`, with an `[ui]` extra; two import packages: `sessionorc`
   (the host agent: tmux, hosts, ssh, run logs, the `shell` adapter, the tick's policies, the board's
-  reader and writer) and `shiftlead` (the `ao` command, hook adapters, profiles, the stage pass, the
-  web pages with their pty bridge, Ready to close). `sessionorc` never imports `shiftlead`.
+  reader and writer, the terminal's pty bridge) and `shiftlead` (the `ao` command, hook adapters, profiles, the stage pass, the
+  web pages, Ready to close). `sessionorc` never imports `shiftlead`.
 - Adapters live under `shiftlead/adapters/<tool>/`; core never imports tool-specific names
   outside the adapter (design §4.3).
 - `pdm run test` (private tmux sockets, temp `SHIFTLEAD_HOME`; never the user's server),

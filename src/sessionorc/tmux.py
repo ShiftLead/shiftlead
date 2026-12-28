@@ -40,7 +40,7 @@ def attach_argv(
     what `ao focus` execs. Attaching writes nothing to the session's pane (design §9 invariant 1),
     and sets no option on the session: **the mouse is the browser's** (design §4.6, TD-164, built by
     TD-174), so tmux asks for no mouse tracking and a plain drag selects in xterm.js. The wheel
-    reaches tmux's history as a scroll message instead (`scroll_argv` in the UI's pty bridge).
+    reaches tmux's history as a scroll message instead (`scroll_argv` in `terminal.py`, the pty bridge).
     `features` are the client's terminal features (`-T`): the bridge asks for `hyperlinks`, so an
     OSC 8 run in the pane reaches xterm.js with its target (design §4.6, TD-847); `ao focus` asks
     for none, and the person's own terminal says what it supports."""

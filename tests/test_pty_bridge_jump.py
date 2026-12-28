@@ -8,8 +8,8 @@ import asyncio
 
 import pytest
 
-from shiftlead.ui import pty_bridge
-from shiftlead.ui.pty_bridge import jump_openings, jump_read, jump_walk, land_argv, leave_argv, pump, run_jump
+from sessionorc import terminal
+from sessionorc.terminal import jump_openings, jump_read, jump_walk, land_argv, leave_argv, pump, run_jump
 
 pytestmark = pytest.mark.unit
 
@@ -86,7 +86,7 @@ def test_the_read_and_the_argvs():
     assert jump_read("0 0\n") == (0, 0, [])
     assert jump_read("") is None and jump_read("can't find pane\n") is None
     assert jump_read("282\nrow 0\n") is None, "the cursor's row is read beside the history's size"
-    argv = pty_bridge.jump_argv("ao-x", socket_name="s")
+    argv = terminal.jump_argv("ao-x", socket_name="s")
     assert argv[:3] == ["tmux", "-L", "s"]
     assert " ".join(argv[3:]) == (
         "copy-mode -q -t =ao-x: ; copy-mode -e -t =ao-x: ; display-message -p -t =ao-x: #{history_size} #{cursor_y} ; "

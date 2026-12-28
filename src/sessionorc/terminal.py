@@ -1,24 +1,28 @@
-"""The terminal bridge (design §4.6): one pty per open Focus terminal, wrapping `tmux attach`
-(local transport) or `ssh -tt host tmux attach` (phase 2), pumped to a websocket.
+"""The terminal bridge (design §4.6): one pty per open terminal, wrapping `tmux attach` (or the command that
+goes before it, `docker exec` for a container node's session), pumped both ways through `serve`, the one entry.
 
-`ptyprocess` owns the child pty (controlling tty, SIGWINCH, teardown); this module adds only the
-asyncio read loop and the websocket framing. Resize is `setwinsize` on the local pty.
+It is `sessionorc`'s so that it runs wherever the pty does (design §4.6 *One bridge, two places*): the web pages
+call it in their own process, and a machine node's agent is to run it on the node. `ptyprocess` owns the child
+pty (controlling tty, SIGWINCH, teardown); this module adds the asyncio read loop, the tmux commands run against
+the session and the framing's messages. Resize is `setwinsize` on the local pty.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import functools
 import json
 import logging
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any, Literal, NamedTuple
 
 import ptyprocess
 
-from sessionorc.models import RECENT_PROMPTS
-from sessionorc.settings import TERMINAL_GRID
-from sessionorc.tmux import attach_argv as tmux_attach_argv
+from .models import RECENT_PROMPTS
+from .settings import TERMINAL_GRID
+from .tmux import attach_argv
 
 # The bridge's queue is bounded in bytes (TD-611 slice 5): past `QUEUE_HIGH` unsent the pty is no
 # longer read — tmux holds the output, as it does for any slow client — and from `QUEUE_LOW` it is
@@ -32,14 +36,29 @@ log = logging.getLogger(__name__)
 
 
 class PtySession:
-    def __init__(self, argv: list[str], *, cols: int = 120, rows: int = 32, env: dict[str, str] | None = None):
+    def __init__(
+        self,
+        argv: list[str],
+        *,
+        cols: int = 120,
+        rows: int = 32,
+        env: Mapping[str, str] | None = None,
+        queue_high: int | None = None,
+        queue_low: int | None = None,
+    ):
+        """`env` is the environment the child runs in, the caller's own when None. `queue_high` and `queue_low`
+        bound the queue in bytes, `QUEUE_HIGH` and `QUEUE_LOW` when None."""
         self.proc = ptyprocess.PtyProcess.spawn(
-            argv, dimensions=(rows, cols), env={**os.environ, "TERM": "xterm-256color", **(env or {})}
+            argv,
+            dimensions=(rows, cols),
+            env={**(os.environ if env is None else env), "TERM": "xterm-256color"},
         )
+        self._high = QUEUE_HIGH if queue_high is None else queue_high
+        self._low = QUEUE_LOW if queue_low is None else queue_low
         self._loop = asyncio.get_running_loop()
         self._queue: asyncio.Queue[bytes | None] = asyncio.Queue()
         self._queued = 0  # bytes in the queue, not yet handed to `read`
-        self._paused = False  # the pty's reader is off while the queue is past `QUEUE_HIGH`
+        self._paused = False  # the pty's reader is off while the queue is past its high bound
         self._ended = False  # the end was taken out of the queue
         self._closed = False
         self._loop.add_reader(self.proc.fd, self._on_readable)
@@ -59,7 +78,7 @@ class PtySession:
             return
         self._queue.put_nowait(data)
         self._queued += len(data)
-        if self._queued > QUEUE_HIGH and not self._paused:
+        if self._queued > self._high and not self._paused:
             self._paused = True
             with contextlib.suppress(Exception):
                 self._loop.remove_reader(self.proc.fd)
@@ -84,7 +103,7 @@ class PtySession:
             size += len(more)
         got = b"".join(parts)
         self._queued -= len(got)
-        if self._paused and not self._closed and self._queued <= QUEUE_LOW:
+        if self._paused and not self._closed and self._queued <= self._low:
             self._paused = False
             with contextlib.suppress(Exception):
                 self._loop.add_reader(self.proc.fd, self._on_readable)
@@ -115,10 +134,6 @@ class PtySession:
             self._loop.remove_reader(self.proc.fd)
         with contextlib.suppress(Exception):
             self.proc.terminate(force=True)
-
-
-def attach_argv(session_id: str, *, socket_name: str | None = None, features: tuple[str, ...] = ()) -> list[str]:
-    return tmux_attach_argv(session_id, socket_name=socket_name, features=features)
 
 
 def scroll_argv(
@@ -512,3 +527,180 @@ async def pump(
         for t in (d, u):
             t.cancel()
         pty.close()
+
+
+Word = Literal["left", "dead", "lost"]
+
+
+class Ending(NamedTuple):
+    """How a terminal ended (design §4.6 *How a terminal ended is one of three words*) and why."""
+
+    word: Word
+    why: str
+
+
+def how_it_ended(status: int | None, drew: bool) -> Ending:
+    """The word for an attach that is over, from its exit code (None: no code, a signal ended it) and whether
+    it drew: `dead` for another code than 0 or an attach that never painted, since trying again does not help
+    (TD-029); `left` for exit 0 after it drew, a detach or a session that ended while watched; `lost` for one a
+    signal ended."""
+    if status not in (0, None):
+        return Ending("dead", f"the attach exited {status}")
+    if not drew:
+        return Ending("dead", "the attach ended without drawing")
+    if status == 0:
+        return Ending("left", "the attach exited 0")
+    return Ending("lost", "the attach was ended by a signal")
+
+
+class _Commands:
+    """The tmux commands one terminal runs against its session, behind the same prefix and in the same
+    environment as the attach: `run` one to its end, or `read` one's output. A command that outlives its bound
+    is killed and reaped in the background (`reapers`)."""
+
+    def __init__(self, inside: Sequence[str], env: Mapping[str, str] | None):
+        # `-it` is the attach's: a command beside it has no terminal to give `docker exec`
+        self.prefix = [a for a in inside if a != "-it"]
+        self.env = env
+        self.reapers: set[asyncio.Future[int]] = set()
+
+    def _reap(self, proc: asyncio.subprocess.Process) -> None:
+        if proc.returncode is None:
+            with contextlib.suppress(ProcessLookupError):
+                proc.kill()
+            self.reapers.add(asyncio.ensure_future(proc.wait()))
+
+    async def run(self, argv: list[str]) -> None:
+        # Awaited to its end so the next frame's command never overtakes it (design §4.6 *In order*, TD-667);
+        # bounded, so a stuck container's `docker exec` holds the key pump no longer than a leave's bound
+        devnull = asyncio.subprocess.DEVNULL
+        proc = await asyncio.create_subprocess_exec(*self.prefix, *argv, stdout=devnull, stderr=devnull, env=self.env)
+        try:
+            await asyncio.wait_for(proc.wait(), timeout=LEAVE_WITHIN)
+        finally:
+            self._reap(proc)
+
+    async def read(self, argv: list[str], within: float) -> str | None:
+        # a read slower than `within`, or failed, is no reading
+        pipe, devnull = asyncio.subprocess.PIPE, asyncio.subprocess.DEVNULL
+        try:
+            proc = await asyncio.create_subprocess_exec(*self.prefix, *argv, stdout=pipe, stderr=devnull, env=self.env)
+        except OSError:  # no `tmux` or no `docker` to run: the attach says so in the client's own words
+            return None
+        try:
+            out, _ = await asyncio.wait_for(proc.communicate(), timeout=within)
+        except TimeoutError:
+            return None
+        finally:
+            # timed out, or cancelled when the pump ended: a hung read is never left running
+            self._reap(proc)
+        return out.decode(errors="replace") if proc.returncode == 0 else None
+
+
+async def serve(
+    session_id: str,
+    send_bytes: Callable[[bytes], Awaitable[object]],
+    send_text: Callable[[str], Awaitable[object]],
+    recv: Callable[[], Awaitable[object]],
+    *,
+    grid: tuple[int, int],
+    socket_name: str | None = None,
+    inside: Sequence[str] = (),
+    env: Mapping[str, str] | None = None,
+    read_only: bool = False,
+    queue_high: int | None = None,
+    queue_low: int | None = None,
+) -> Ending:
+    """Serve one terminal on `session_id` until either side ends (design §4.6 *One bridge, two places*), and
+    say how it ended.
+
+    `send_bytes` takes pane output, `send_text` the bridge's own messages (`read_only`, `grid`, `jumped`), and
+    `recv` yields what `pump` takes, None when the client is gone. `socket_name` is the tmux server's; `inside`
+    is the command that goes before `tmux` (`docker exec …`), with `env` the environment it and the attach run
+    in, the caller's own when None. `grid` is what the pty opens at when the window cannot be read.
+
+    The session's refusals (no record, another machine, a pane already gone) are the caller's, before this."""
+    commands = _Commands(inside, env)
+
+    async def read_window() -> str | None:
+        # the window's size, the pty's grid and the page's (design §4.6, TD-1919)
+        return await commands.read(grid_argv(session_id, socket_name=socket_name), GRID_READ_WITHIN)
+
+    # The attach's pty opens at the window's grid, so tmux draws this client as the window (design §4.6
+    # *Attach behaviour with another client present*, TD-1919); a failed reading opens it at the fallback,
+    # and the five-second reading resizes it at its first good one that differs
+    size = grid_read(await read_window()) or grid
+    # OSC 8 targets reach xterm.js only when the client says it takes them (§4.6, TD-847)
+    argv = [*inside, *attach_argv(session_id, socket_name=socket_name, features=("hyperlinks",))]
+    bounds = {k: v for k, v in (("env", env), ("queue_high", queue_high), ("queue_low", queue_low)) if v is not None}
+    try:
+        pty = PtySession(argv, cols=size[0], rows=size[1], **bounds)
+    except Exception as e:  # noqa: BLE001 — no silent failure path (design §4.5)
+        why = f"could not attach a terminal: {type(e).__name__}: {e}"
+        await send_bytes(f"\r\n[shiftlead] {why}\r\n".encode())
+        return Ending("lost", why)
+
+    drew = False
+
+    async def send(data: bytes) -> None:
+        nonlocal drew
+        drew = True
+        await send_bytes(data)
+
+    keeper = GridKeeper(pty, read_window, send_text, size)
+
+    async def scroll(direction: str, lines: int | None = None) -> None:
+        # A tmux command against the session, not keys into the pane: there is no escape sequence that
+        # enters copy mode (TD-022). The wheel's `lines` scroll lines, their absence a page (TD-174). A bad
+        # direction or count is the client's bug; ignore.
+        try:
+            argv = scroll_argv(session_id, direction, lines, socket_name=socket_name)
+        except ValueError:
+            return
+        with contextlib.suppress(TimeoutError):  # a slow scroll is no reason to end the attach
+            await commands.run(argv)
+
+    async def leave() -> None:
+        # Back to the live screen before a typed key (design §4.6, TD-667): the pump bounds it
+        # and logs a failure
+        await commands.run(leave_argv(session_id, socket_name=socket_name))
+
+    async def resize_window(g: tuple[int, int]) -> None:
+        await commands.run(resize_window_argv(session_id, g[0], g[1], socket_name=socket_name))
+
+    async def fit(g: tuple[int, int]) -> None:
+        # The person's Fit to window (design §4.6 *Fit to window*, TD-1919): the window, read again, the
+        # pty, and the `grid` message
+        await keeper.fit(g, resize_window)
+
+    async def jump(openings: list[dict]) -> tuple[int, int] | None:
+        # A press on a Prompts row (design §4.6 *A jump to a prompt*, TD-975): the read bounded at
+        # `JUMP_WITHIN`, the walk and the landing, then the answer — its own word, as `grid` is, never pane
+        # output — with the landed row and the cursor's
+        read = functools.partial(commands.read, within=JUMP_WITHIN)
+        landed = await run_jump(openings, read, commands.run, session_id, socket_name=socket_name)
+        answer: dict[str, Any] = {"jumped": landed is not None}
+        if landed is not None:
+            answer["row"], answer["cursor"] = landed
+        with contextlib.suppress(Exception):
+            await send_text(json.dumps(answer))
+        return landed
+
+    watcher = None
+    try:
+        # the attach's own words, before the first pane byte: text messages, the client's to read and not
+        # pane output, so they neither count as a painted screen nor reset the page's backoff
+        if read_only:
+            await send_text(json.dumps({"read_only": True}))
+        await send_text(json.dumps({"grid": list(size)}))
+        watcher = asyncio.ensure_future(keeper.watch())
+        await pump(pty, send, recv, scroll, leave=leave, jump=jump, fit=fit, read_only=read_only, name=session_id)
+    finally:
+        pty.close()  # `pump` closes it too; this is for a client gone before it ran
+        if watcher is not None:
+            watcher.cancel()
+        for f in commands.reapers:
+            f.cancel()
+    # `pump` has closed the pty, so the child is reaped and its status is final: a `tmux attach` that exited
+    # on its own carries its code, and one a signal ended (the teardown's among them) carries None
+    return how_it_ended(pty.exit_status(), drew)

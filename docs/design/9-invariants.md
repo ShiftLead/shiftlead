@@ -1,7 +1,7 @@
 ## 9. Invariants
 
 1. Only the host agent creates, kills, or sends keys to an `ao-*` tmux session. The one other process that
-   runs anything against one is the terminal's (the UI's pty bridge, and `ao focus`'s attach), and only what
+   runs anything against one is the terminal's (the pty bridge, which the UI runs, and `ao focus`'s attach), and only what
    §4.6 *What the terminal runs against a session* lists: the `tmux attach` that carries the person's own keys,
    copy mode and its moves for scrollback and a jump, reads of the window and the pane, and `resize-window`
    for **Fit to window**. It creates and kills nothing, and sets no option. For a machine node's session that process is
