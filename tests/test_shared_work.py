@@ -5,8 +5,10 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import subprocess
+import threading
 from datetime import timedelta
 
 import pytest
@@ -241,7 +243,7 @@ def test_a_pull_request_another_home_would_begin_reads_elsewhere_and_a_held_one_
         )
 
     assert read("a") == {}
-    assert read("b") == {"4": {"why": "elsewhere"}, "6": {"why": "elsewhere", "stranger": True}}
+    assert read("b") == {"4": {"why": "elsewhere"}, "6": {"why": "elsewhere", "stranger": True, "on": ""}}
 
 
 def test_a_listed_homes_started_team_services_the_repo():
@@ -427,20 +429,182 @@ def test_the_gate_sweep_is_left_and_asked_again_only_where_the_ask_failed(monkey
 @pytest.mark.parametrize(
     "fields", [{"builtin": "sweeper", "seat_due": None}, {"builtin": "", "seat_due": {"by": "tag"}}]
 )
-def test_the_sweeper_and_the_untagged_hand_are_not_filled_elsewhere(fields):
+@pytest.mark.parametrize(("usable", "asks"), [({}, ["/r"]), (None, [])])
+def test_the_sweeper_and_the_untagged_hand_are_not_filled_elsewhere(fields, usable, asks):
     from datetime import UTC, datetime
     from types import SimpleNamespace
 
     from sessionorc import agent_tick
+
+    async def login(_s):
+        return usable
 
     home = _Asks(
         False,
         _unfillable_word=lambda _s, _now: None,
         _ctl=lambda _s: [],
         _fills_in_window=lambda *_a: [],
+        _builtin_login=login,
         unfillable={},
     )
     seat = SimpleNamespace(repo="/r", id="s", seat=True, superseded_by=None, scale=None, restarts=[], **fields)
     # anything past the gate is not there to call, so reaching it fails
     asyncio.run(agent_tick.TickMixin._fill(home, seat, datetime.now(UTC), [seat]))
-    assert home.asked == ["/r"]
+    assert home.asked == asks, "origin is asked only once there is a login to fill the seat on"
+
+
+# -- what the functions the home really calls read (the review of #7218) ----------------------------------------
+
+EVE = {"number": 6, "state": "open", "branch": "z", "outside": "eve's, not handed over", "author": "eve"}
+
+
+def _pr_waits(home: str, branch: homes.Branch, records: dict, jobs: dict, held: set[int] = frozenset()) -> dict:
+    return stage_job_tick.pr_waits(
+        records,
+        jobs,
+        {},
+        stage_job_pass.JobFacts(now=NOW, live=(), rows=[EVE]),
+        local="h",
+        cannot=lambda: None,
+        team_cannot=lambda _team: None,
+        elsewhere=homes.record_elsewhere(home, branch, NOW),
+        begins=functools.partial(homes.begins_here, home, branch, now=NOW),
+        given=functools.partial(homes.given_to, home, branch, now=NOW),
+        held_prs=held,
+        logins=("paul",),
+    )
+
+
+def _named() -> homes.Branch:
+    branch = _branch("a", a=_file("ao"), b=_file("bo"))
+    branch.files["a"]["name"], branch.files["b"]["name"] = "alpha", "beta"
+    return branch
+
+
+@pytest.mark.parametrize(
+    ("records", "jobs"),
+    [
+        ({}, {"pr-6": {"team": "bo", "seat": "unheld-pull-requests", "object": "6"}}),
+        ({"TD-1": {"team": "bo", "pr": 6, "stage": "build"}}, {}),
+    ],
+    ids=["job", "stage record"],
+)
+def test_a_collaborators_pull_request_a_record_carries_has_its_row_on_that_records_home_alone(records, jobs):
+    assert _pr_waits("a", _named(), records, jobs)["6"] == {"why": "elsewhere", "stranger": True, "on": "beta"}
+    assert not _pr_waits("b", _named(), records, jobs).get("6", {}).get("stranger")
+
+
+def test_a_hand_over_is_refused_naming_the_home_the_order_gives_it_to():
+    assert _pr_waits("b", _named(), {}, {})["6"] == {"why": "elsewhere", "stranger": True, "on": "alpha"}
+    entries = [{"id": "TD-1", "team": "bo", "pickable": "yes"}]
+    assert homes.given_to("a", _named(), team="bo", takes=True, now=NOW) == "beta", entries
+    assert homes.given_to("a", _named(), team="gone", takes=True, now=NOW) == "alpha"
+
+
+def test_a_job_naming_no_team_leaves_a_pull_request_held_here_to_be_read_here():
+    jobs = {"pr-6": {"team": "", "seat": "unheld-pull-requests", "object": "6"}}
+    assert _pr_waits("b", _named(), {}, jobs, held={6})["6"]["why"] == "no_team", "read by its record, as today"
+    assert _pr_waits("b", _named(), {}, jobs)["6"]["why"] == "elsewhere"
+
+
+def _lines(home: str, branch: homes.Branch, jobs: dict) -> dict:
+    return stage_job_tick.board_waits(
+        jobs,
+        [{"id": "board:1a2b3c4d", "ref": "1a2b3c4d"}],
+        stage_job_pass.JobFacts(now=NOW, live=()),
+        local="h",
+        cannot=lambda: None,
+        elsewhere=homes.record_elsewhere(home, branch, NOW),
+        begins=functools.partial(homes.begins_here, home, branch, now=NOW),
+    )
+
+
+def test_a_decided_line_is_the_shared_work_homes_whatever_account_the_others_are_on():
+    apart = _branch("a", a=_file("ao"), b=_file(login="heather"))
+    assert _lines("b", apart, {})["1a2b3c4d"] == {"why": "elsewhere", "unheld": True}
+    assert _lines("a", apart, {})["1a2b3c4d"]["why"] == "no_team"
+
+
+def test_the_reading_of_a_repo_with_no_team_here_leaves_what_a_session_here_holds(two, monkeypatch):
+    a, b = two
+    a.start("ao")
+    monkeypatch.setattr(stage_tick, "rows_of", lambda *_a: [{"number": 4, "state": "open", "branch": "x"}])
+
+    def read(held: set[int]) -> dict | None:
+        return stage_tick.unteamed_pr_waits(
+            b.root, {}, [], local="h", now=NOW, branch_of_homes=homes.read(b.store), home=b.me.id, held_prs=held
+        )
+
+    assert read(set()) == {"4": {"why": "elsewhere"}} and read({4}) == {}
+
+
+def test_the_host_agent_reads_which_pull_requests_its_sessions_hold():
+    from types import SimpleNamespace
+
+    from sessionorc.agent_stage import StageMixin
+
+    held = SimpleNamespace(
+        repo="/r", state="idle", superseded_by=None, out_of_work=None, progress=[], git={"branch": "x"}
+    )
+    rows = [{"number": 4, "branch": "x"}, {"number": 5, "branch": "y"}]
+    home = SimpleNamespace(_repos={"/r": {"prs": {"open": rows}}}, _graph=lambda: {"s": held})
+    assert StageMixin._held_prs(home, "/r") == {4}
+
+
+def test_an_audit_the_other_homes_flow_turns_off_is_not_left_to_it(two):
+    a, b = two
+    a.start("ao")
+    _write(a, b.me.id, _file("bo"))
+    a.store.write({"flows/ao.yml": "audits:\n  - name: docs\n    every: never\n"}, "turned off")
+    assert homes.audits_left(b.store, b.me.id, homes.read(b.store), ["docs"], NOW) == {}
+
+
+def test_a_live_ref_ask_that_is_not_answered_leaves_the_tag_and_never_fails_the_survey(monkeypatch):
+    from sessionorc import agent_promote
+
+    monkeypatch.setattr(agent_promote, "LIVE_ASK_WAIT", 0.05)
+
+    async def survey() -> tuple[bool, str | None]:
+        release = asyncio.Event()
+
+        class Slow(_Asks):
+            async def _does_shared_work(self, root: str) -> bool:
+                await release.wait()
+                return True
+
+        leave = agent_promote.PromoteMixin._live_ref_leave(Slow(True))
+        got = await asyncio.to_thread(leave, "/r")
+        release.set()
+        return got
+
+    assert asyncio.run(survey()) == (False, None)
+
+
+@pytest.mark.parametrize("state", [None, {"wait": {"since": "2999-01-01T00:00:00Z"}}], ids=["another's", "held back"])
+def test_a_sweep_this_home_was_refused_is_due_again_once_the_work_is_its_own(host, state):  # noqa: F811
+    a, make, root = host
+    a.start("ao")
+    name = root.rsplit("/", 1)[-1]
+    h = make()
+    h._swept_on, h.rank_store = {}, _Ranks()
+    if state:
+        h._homes_rec().update(id=a.me.id, repos={name: state})
+    assert asyncio.run(h._does_shared_work(root)) is False
+    h._swept_on[root] = NOW.date()
+    branch = homes.read(a.store)
+    h._homes_due_again(name, branch)
+    assert h._swept_on == {root: NOW.date()}, "still not its to do"
+    h._homes_rec().update(id=a.me.id, repos={})
+    h._homes_due_again(name, branch)
+    assert h._swept_on == {} and h.rank_store.state["flushed"] == []
+
+
+class _Ranks:
+    def __init__(self) -> None:
+        self.lock, self.state = threading.Lock(), {"flushed": [["r#TD-1", "0|1"]]}
+
+    def load(self) -> dict:
+        return dict(self.state)
+
+    def save(self, state: dict) -> None:
+        self.state = state

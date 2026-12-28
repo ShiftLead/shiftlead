@@ -158,7 +158,8 @@ def board_waits(
     *cannot run board answers* words, or None), `{why: busy, holder}` (the seat's one running job session) and
     `{why: next}`. A holder is the graph's address: the home's own bare, a node's `id@<node>`. A line whose job is
     another listed home's team's is `{why: elsewhere}` (§4.4c *Stuck work another home has*, 1), and so is one with no
-    job that this home would not begin (`begins`, 4)."""
+    job that this home would not begin (`begins`, 4), with `unheld: true`: a session here that holds the line has it
+    read here all the same (2), which the reader of this knows and these records do not."""
 
     seat = {str(k): r for k, r in records.items() if r.get("seat") == "board-answers" and not r.get("closed_at")}
     said: list[str | None] = []
@@ -170,8 +171,11 @@ def board_waits(
             continue
         line = oid.removeprefix(workorders.PREFIX)
         r = seat.get(key) or {}
-        if (r and elsewhere(r.get("team"))) or (not r and begins is not None and not begins()):
-            out[line] = {"why": "elsewhere"}
+        if r and elsewhere(r.get("team")):
+            # a job naming no team is read as work no record carries: a session here holding it comes first
+            out[line] = {"why": "elsewhere", **({} if r.get("team") else {"unheld": True})}
+        elif not r and begins is not None and not begins(mine_pr=False):  # a line is the shared-work home's alone
+            out[line] = {"why": "elsewhere", "unheld": True}
         elif r.get("waits") in ("person", "merging"):
             out[line] = {"why": r["waits"]}
         elif r.get("holder"):
@@ -215,6 +219,7 @@ def pr_waits(
     begins: Begins | None = None,
     held_prs: Collection[int] = (),
     logins: Collection[str] = (),
+    given: Callable[..., str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """What each open pull request's work waits on, for rule 13 after the cut-over (design §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), by its number as text. Read once every sweep of the pass is done: `records`,
@@ -235,7 +240,8 @@ def pr_waits(
     One no record carries, no session here holds (`held_prs`) and this home would not begin (`begins`) is
     `{why: elsewhere}` (§4.4c *Stuck work another home has*, 4). So is a stranger's pull request, one whose author is
     no listed home's account (`logins`), with `stranger: true`: its *Inbox row: another login's PR* is drawn on no
-    other home than the one this order gives it to.
+    other home than the one this order gives it to, a carried one's included, and `on` names that home (`given`,
+    `homes.given_to` bound), where a hand-over is to be pressed.
 
     `cannot` is the seat's set's *cannot run* words and `team_cannot` a team's, each asked once and only where needed.
     A holder is the graph's address, as `board_waits` gives it."""
@@ -253,14 +259,16 @@ def pr_waits(
 
     seat = _Seat(jobs, f, refused, local, cannot)
     out: dict[str, dict[str, Any]] = {}
+    carriers: dict[str, str] = {}  # each pull request another home's record carries, with the record's team
     for r in jobs.values():
         if r.get("closed_at"):
             continue
         if elsewhere(r.get("team")):
             # a job of the seat for pull requests nobody holds names its pull request as its object, having none yet
             for num in (r.get("pr"), r.get("object") if r.get("seat") == PR_SEAT else None):
-                if (n := _number(num)) is not None:
+                if (n := _number(num)) is not None and (r.get("team") or n not in held_prs):
                     out[str(n)] = {"why": "elsewhere"}
+                    carriers[str(n)] = str(r.get("team") or "")
             continue
         if _number(r.get("pr")) is None:
             continue
@@ -273,6 +281,7 @@ def pr_waits(
         if elsewhere(r.get("team")):  # the pull request it names, or the one reconcile would write on it
             for num in stage_job.carried_prs([r], f.rows):
                 out.setdefault(str(num), {"why": "elsewhere"})
+                carriers.setdefault(str(num), str(r.get("team") or ""))
             continue
         n = _number(r.get("pr"))
         if n is None or str(n) in out:
@@ -307,6 +316,7 @@ def pr_waits(
             for num in (n, *fixes):
                 if num is not None:
                     out.setdefault(str(num), {"why": "elsewhere"})
+                    carriers.setdefault(str(num), str(team or ""))
             continue
         if n is not None and str(n) not in out:
             since = (run.get(stage_audit.FILING_MERGE) or {}).get("since")
@@ -339,17 +349,24 @@ def pr_waits(
     carried = {n for n, got in out.items() if "by" in got or got.get("why") in ("board", "elsewhere")}
     for row in f.rows:
         number = _number(row.get("number"))
-        if number is None or row.get("state") != "open" or str(number) in carried or number in held_prs:
+        if number is None or row.get("state") != "open":
             continue
         stranger = bool(row.get("outside")) and str(row.get("author") or "").casefold() not in theirs
+        team, takes = teams.get(number, ("", False))
+        if (by := carriers.get(str(number))) is not None and out.get(str(number)) == {"why": "elsewhere"}:
+            if stranger:  # its row is the record's home's (§4.4c *A collaborator's pull request*)
+                on = given(team=by, carried=True) if given else ""
+                out[str(number)] = {"why": "elsewhere", "stranger": True, "on": on}
+            continue
+        if str(number) in carried or number in held_prs:
+            continue
         # a stranger's is read by the home that would begin it, whatever account the homes are on
-        here = (
-            begins(team=teams.get(number, ("", False))[0], takes=teams.get(number, ("", False))[1], mine_pr=False)
-            if stranger
-            else begins_pr(number, begins, teams, f.rows)
-        )
+        here = begins(team=team, takes=takes, mine_pr=False) if stranger else begins_pr(number, begins, teams, f.rows)
         if not here:
-            out[str(number)] = {"why": "elsewhere", **({"stranger": True} if stranger else {})}
+            got = {"why": "elsewhere"}
+            if stranger:
+                got |= {"stranger": True, "on": given(team=team, takes=takes) if given else ""}
+            out[str(number)] = got
     return out
 
 

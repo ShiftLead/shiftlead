@@ -628,6 +628,8 @@ class StageMixin:
                 continue
             branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
             seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
+            if seen and field == "_pr_waits":  # what a session here holds is read here (§4.4c *Stuck work*, 2)
+                seen["held_prs"] = self._held_prs(root)
             try:
                 got = await asyncio.to_thread(call, root, *args, local=self.host, **seen)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
@@ -636,6 +638,17 @@ class StageMixin:
             if isinstance(got, Mapping):
                 waits: dict[str, Any] = self.__dict__.setdefault(field, {})
                 waits[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
+
+    def _held_prs(self, root: str) -> frozenset[int]:
+        """The open pull requests of `root` that a session this home knows of holds."""
+        rows = (((self._repos.get(root) or {}).get("prs") or {}).get("open")) or []  # type: ignore[attr-defined]
+        records = [r for r in self._graph().values() if r.repo == root]  # type: ignore[attr-defined]
+        return frozenset(
+            row["number"]
+            for row in rows
+            if isinstance(row, dict) and isinstance(row.get("number"), int)
+            if any(workorders.holds_pr(r, row) for r in records)
+        )
 
     async def _unteamed_notices(self, calls: Any, names: Mapping[str, str], named: set[str]) -> None:
         """The notices of each registered repo no team names, its records' and the old lines' (§4.4b holds in every

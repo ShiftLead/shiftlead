@@ -212,11 +212,11 @@ class RankMixin:
         landed: set[str] = set()
         try:
             # a join is the shared-work home's alone (§4.4c), asked once there is one to land; the moves land from any
-            others: set[str] = set()
+            others: dict[str, bool | None] = {}  # not this home's to join: False, or None where it could not be asked
             for repo in rank_mod.by_repo(rank_mod.joins(cards)):
-                if repo in repos and await self._does_shared_work(repos[repo][0]) is not True:  # type: ignore[attr-defined]
-                    others.add(repo)
-            landed = await asyncio.to_thread(self._rank_flush, cards, repos, frozenset(others))
+                if repo in repos and (ours := await self._does_shared_work(repos[repo][0])) is not True:  # type: ignore[attr-defined]
+                    others[repo] = ours
+            landed = await asyncio.to_thread(self._rank_flush, cards, repos, others)
         except Exception:  # noqa: BLE001 — the intents stay for the next flush
             log.exception("the rank flush failed")
         for root in sorted(landed or ()):
@@ -230,7 +230,7 @@ class RankMixin:
         self,
         cards: list[dict[str, Any]],
         repos: Mapping[str, tuple[str, str, Any]],
-        not_joined: frozenset[str] = frozenset(),
+        not_joined: Mapping[str, bool | None] | None = None,
     ) -> set[str]:
         """One flush (§4.4 *A move lands*): every intent re-derived against `cards` in the order made, its
         lines landed as one `queue: rank` PR per repo; then the joins, a PR per repo. Each PR takes out,
@@ -261,6 +261,7 @@ class RankMixin:
             lines.update({q: key for q in card.get("order") or ()})
             made.append((it, card))
         failed: dict[str, str] = {}
+        not_joined = not_joined or {}
         missed = False  # a join that did not land: found again at the next tick
         batches = (("rank", lines), ("join", rank_mod.joins(cards, keys)))
         done = rank_mod.by_repo(rank_mod.prunes(cards, self._rank_lined(repos)))  # go with a write, never alone
@@ -269,7 +270,7 @@ class RankMixin:
                 if repo not in repos:
                     continue  # a repo the home no longer reads: nothing to write
                 if kind == "join" and repo in not_joined:
-                    missed = True
+                    missed = missed or not_joined[repo] is None  # another home's is done with, not missed
                     continue
                 root, rel, _ = repos[repo]
                 try:

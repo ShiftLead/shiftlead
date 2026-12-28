@@ -1232,7 +1232,11 @@ class TickMixin:
                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
                 muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
                 waits = (self._board_waits.get(name) or {}).get(key.removeprefix(workorders.PREFIX)) or {}
-                if waits.get("why") == "elsewhere" or (name in self.__dict__.get("_homes_held", {}) and not held):
+                if name in self.__dict__.get("_homes_held", {}):
+                    away = not held  # a home held back reads what a session here holds alone
+                else:  # `unheld`: no record says whose it is, so a session here holding it comes first
+                    away = waits.get("why") == "elsewhere" and not (held and waits.get("unheld"))
+                if away:
                     muted = True  # another home's (§4.4c *Stuck work another home has*): its clock kept, `asked` set
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
@@ -6120,13 +6124,13 @@ class TickMixin:
                 await self._push_changes()
             return
         # a hand of untagged entries to a tech lead, and the built-in sweeper's fill, are the shared-work home's alone
-        # (§4.4c), asked before the fill
+        # (§4.4c), asked before the fill, once there is a login to fill it on
         shared = s.builtin == "sweeper" or (s.seat_due or {}).get("by") == "tag"
-        if shared and await self._does_shared_work(str(s.repo or "")) is not True:  # type: ignore[attr-defined]
-            return
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
+        if shared and await self._does_shared_work(str(s.repo or "")) is not True:  # type: ignore[attr-defined]
+            return
         if await self._start_refused(s, _started_on(on_login), on_login):
             return  # left closed and due, no fill counted: filled once the server is the unit's (§4.1, TD-2514)
         log.info("%s: the seat is due (%s) — filling it", s.id, (s.seat_due or {}).get("by"))

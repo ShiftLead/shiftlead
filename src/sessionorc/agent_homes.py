@@ -158,6 +158,7 @@ class HomesMixin:
             refused.pop(team, None)
         refused.update(got.refused)
         if got.branch is not None:
+            self._homes_due_again(repo, got.branch)
             await self._homes_stamp(root, got.branch)
         await self._homes_stop(repo, got.stop)
         await self._homes_end(repo, got.end)
@@ -170,14 +171,15 @@ class HomesMixin:
 
     async def _homes_stamp(self, root: str, branch: Any) -> None:
         """What the pages read of the homes on the repo's reading (`homes`): `services`, where another home is listed,
-        and `elsewhere_prs`, the stranger's pull requests another home asks about (rule 13's reading, TD-3958)."""
+        and `elsewhere_prs`, the stranger's pull requests another home asks about, each with that home's name (rule 13's
+        reading, TD-3958)."""
         repos = getattr(self, "_repos", None)
         if repos is None or root not in repos:
             return
         repo = PurePath(root).name
         services = home_call(HOMES).services(branch, self._homes_id())
         waits = self.__dict__.get("_pr_waits", {}).get(repo) or {}
-        elsewhere = {n: True for n, w in waits.items() if w.get("stranger")}
+        elsewhere = {n: str(w.get("on") or "") for n, w in waits.items() if w.get("stranger")}
         got = {**({"services": services} if services is not None else {}), "elsewhere_prs": elsewhere}
         had = repos[root].get("homes")
         if got == (had or {"elsewhere_prs": {}}):
@@ -186,13 +188,6 @@ class HomesMixin:
         if hasattr(repos, "bump"):
             repos.bump(root)
         await self._push_changes()  # type: ignore[attr-defined]
-
-    async def _homes_press_on(self, repo: str, pr: str = "") -> str:
-        """The words a press is refused with where another home has the thing (§4.4c): *press it on <name>*, the name
-        that of the shared-work home where no home is known by it."""
-        branch, me = self._homes_predicate(repo)
-        name = home_call(HOMES).shared_name(branch, me) if branch is not None else ""
-        return f"press it on {name or 'the other machine'}"
 
     def _homes_held_now(self, repo: str) -> str | None:
         """Why this home does nothing on `repo`, without asking the branch: the wait or standing aside on the `host`
@@ -245,7 +240,9 @@ class HomesMixin:
         the duty is not begun and the next pass tries again. A reading that finds a foreign mark or a higher `format`
         runs the homes' step, which begins the wait or the standing aside, and the duty is not begun."""
         repo = PurePath(root).name
+        left: set[str] = self.__dict__.setdefault("_shared_left", set())  # refused a duty: see `_homes_due_again`
         if self._homes_held_now(repo):
+            left.add(root)
             return False
         refused: dict[str, float] = self.__dict__.setdefault("_shared_refused", {})
         if time.monotonic() - refused.get(root, float("-inf")) < NOT_OURS_FOR:
@@ -256,12 +253,31 @@ class HomesMixin:
             log.warning("who does the shared work of %s could not be read", root, exc_info=True)
             return None
         if got == home_call(HOMES).CHECK:
+            left.add(root)
             await self._homes_step(root)
             return False
         if got != home_call(HOMES).YES:
+            left.add(root)
             refused[root] = time.monotonic()
             return False
         return True
+
+    def _homes_due_again(self, repo: str, branch: Any) -> None:
+        """A duty of `repo`'s that is done once, the day's gate sweep or a rank join, is due again where it was
+        refused (another home's work, or this home held back) and this home now does the work (§4.4c *A duty asks
+        whose the work is as it begins*)."""
+        left: set[str] = self.__dict__.get("_shared_left", set())
+        roots = [r for r in left if PurePath(r).name == repo]
+        if not roots or self._homes_held_now(repo) or not home_call(HOMES).does_shared(branch.shared, self._homes_id()):
+            return
+        for root in roots:
+            left.discard(root)
+            self.__dict__.get("_shared_refused", {}).pop(root, None)
+            self._swept_on.pop(root, None)  # type: ignore[attr-defined]
+        with self.rank_store.lock:  # type: ignore[attr-defined]
+            state = self.rank_store.load()  # type: ignore[attr-defined]
+            state["flushed"] = []  # the joins left unflushed are found again
+            self.rank_store.save(state)  # type: ignore[attr-defined]
 
     async def _homes_alone(self, root: str) -> None:
         """The homes' step of a repo no pass is taken on, in a task of its own."""

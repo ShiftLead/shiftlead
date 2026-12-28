@@ -20,6 +20,8 @@ from sessionorc import settings as settings_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.models import PERSON
 
+LIVE_ASK_WAIT = 30.0  # seconds the survey's thread waits to hear who does the shared work (§4.4c)
+
 
 class PromoteMixin:
     async def _refresh_promotes(self) -> None:
@@ -118,7 +120,13 @@ class PromoteMixin:
             return True, str(shared["at"]) if moved and shared.get("at") else None
 
         def leave(root: str) -> tuple[bool, str | None]:
-            return asyncio.run_coroutine_threadsafe(ask(root), loop).result(30)
+            try:
+                return asyncio.run_coroutine_threadsafe(ask(root), loop).result(LIVE_ASK_WAIT)
+            except Exception:  # noqa: BLE001 — a slow origin is no leave to begin, and never the survey's failure
+                log.warning(
+                    "who does the shared work of %s was not answered: its live ref is left", root, exc_info=True
+                )
+                return False, None
 
         return leave
 

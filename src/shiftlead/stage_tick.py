@@ -563,6 +563,7 @@ def run(
         begins=begins,
         checkouts=checkouts,
         branch_of_homes=branch_of_homes,
+        given=_given(home, branch_of_homes, now),
     )
     return dataclasses.replace(got, pr_waits=waits_on)
 
@@ -752,6 +753,11 @@ def notice_press(root: str | Path, key: str, action: str, reason: str = "") -> d
     return {"key": key}
 
 
+def _given(home: str, branch: homes.Branch | None, now: datetime | None) -> Callable[..., str] | None:
+    """`homes.given_to` with this home and its reading bound, or None with no homes' files read."""
+    return None if branch is None else functools.partial(homes.given_to, home, branch, now=now)
+
+
 def _logins(branch: homes.Branch | None) -> tuple[str, ...]:
     """Every home's account on the code host, as its file says."""
     files = branch.files.values() if branch is not None else ()
@@ -777,6 +783,7 @@ def _pr_waits(
     begins: stage_job_tick.Begins | None = None,
     checkouts: Mapping[str, Collection[str]] | None = None,
     branch_of_homes: homes.Branch | None = None,
+    given: Callable[..., str] | None = None,
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on, for rule 13 (`stage_job_tick.pr_waits`, §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152): read once every sweep is done, over the records as they left them and the
@@ -817,6 +824,7 @@ def _pr_waits(
             begins=begins,
             held_prs=held_read(rows, sessions, checkouts or {}, local=local) or (),
             logins=_logins(branch_of_homes),
+            given=given,
         )
     except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
         log.exception("what the pull requests of %s wait on could not be read for rule 13", root)
@@ -1076,10 +1084,13 @@ def unteamed_pr_waits(
     now: datetime | None = None,
     branch_of_homes: homes.Branch | None = None,
     home: str = "",
+    held_prs: Collection[int] = (),
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on in a repo no team of `settings.yml` names (§6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), as `unteamed_waits` reads its decided lines: its records read with no team
-    started. None where the records or the pull requests cannot be read: the home keeps its last reading."""
+    started. `held_prs` are those a session here holds, which this home reads whoever does the shared work (§4.4c
+    *Stuck work another home has*, 2). None where the records or the pull requests cannot be read: the home keeps its
+    last reading."""
     rows = rows_of(prs, (), lambda _n: None)
     if rows is None:
         return None
@@ -1102,7 +1113,9 @@ def unteamed_pr_waits(
         begins=None
         if branch_of_homes is None
         else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
+        held_prs=held_prs,
         logins=_logins(branch_of_homes),
+        given=_given(home, branch_of_homes, now),
     )
 
 

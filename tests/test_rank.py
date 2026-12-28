@@ -351,6 +351,32 @@ async def test_a_join_lands_rank_flush_after_it_is_found_and_takes_the_done_line
     assert agent.rank_store.load()["found_at"] is None and agent._rank_task is None
 
 
+@pytest.mark.parametrize(("asked", "again"), [(False, False), (None, True)], ids=["another's", "not asked"])
+async def test_a_join_that_is_another_homes_is_not_found_again_and_one_not_asked_is(
+    agent, tmp_path, monkeypatch, asked, again
+):
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    root, r = _join_and_prune(tmp_path)
+    agent._repos = {root: r}
+    agent._archived = archives(agent._repos)
+    await agent._queue_pass(NOW)
+    landed: list[str] = []
+    monkeypatch.setattr(board, "land_rank", lambda *a: landed.append(a[3]) or {"pr": 4})
+
+    async def ask(_root):
+        return asked
+
+    monkeypatch.setattr(agent, "_does_shared_work", ask)
+    await agent._rank_pass(NOW)
+    _age_found(agent)
+    await agent._rank_pass(NOW)
+    await agent._rank_task
+    assert landed == []
+    assert (agent.rank_store.load()["flushed"] == []) is again
+
+
 async def test_a_join_that_did_not_land_is_found_again(agent, tmp_path, monkeypatch):
     from conftest import park_ticks
 

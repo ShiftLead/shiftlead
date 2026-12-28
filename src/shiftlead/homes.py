@@ -252,20 +252,39 @@ def begins_here(
     leaves out the homes on another account, and is begun here where that leaves none."""
     if branch is None or not branch.shared or not branch.shared.get("home"):
         return True
-    at = now or datetime.now(UTC)
-    mine_doc = branch.files.get(me)
-    homes_listed = {me: mine_doc or {}, **others(branch, me, at)}
-    chosen = None
-    if takes and team:
-        want = team.casefold()
-        chosen = next(
-            (h for h, d in homes_listed.items() if not d.get("taken") and want in {t.casefold() for t in teams_of(d)}),
-            None,
-        )
-    chosen = chosen or str(branch.shared["home"])
+    chosen = _beginner(me, branch, team, takes, now or datetime.now(UTC))
     if chosen == me:
         return True
-    return mine_pr and another_account(mine_doc, branch.files.get(chosen))
+    return mine_pr and another_account(branch.files.get(me), branch.files.get(chosen))
+
+
+def _beginner(me: str, branch: Branch, team: str, takes: bool, now: datetime) -> str:
+    """The id of the home rule 13's order gives work no record carries to, `shared.json` naming one."""
+    if takes and team:
+        want = team.casefold()
+        listed_here = {me: branch.files.get(me) or {}, **others(branch, me, now)}
+        for hid, doc in listed_here.items():
+            if not doc.get("taken") and want in {t.casefold() for t in teams_of(doc)}:
+                return hid
+    return str((branch.shared or {}).get("home") or "")
+
+
+def given_to(
+    me: str,
+    branch: Branch,
+    *,
+    team: str = "",
+    takes: bool = False,
+    carried: bool = False,
+    now: datetime | None = None,
+) -> str:
+    """The name of the other home rule 13's order gives a pull request to, for the words a press on it is refused
+    with: the home of the record that carries it (`carried`, `team` its record's), else the one that would begin the
+    work (`team` its entry's, `takes` as `begins_here`)."""
+    at = now or datetime.now(UTC)
+    if carried:
+        return press_on(team, me, branch, at)
+    return name_of(_beginner(me, branch, team, takes, at), branch.files)
 
 
 def another_account(a: Mapping[str, Any] | None, b: Mapping[str, Any] | None) -> bool:
@@ -1039,7 +1058,7 @@ def audits_left(
                     log.warning("the flow copy of %s, another home's team, could not be read", team, exc_info=True)
                     continue
                 for audit in (flow or {}).get("audits") or [] if isinstance(flow, Mapping) else []:
-                    if isinstance(audit, Mapping) and audit.get("name"):
+                    if isinstance(audit, Mapping) and audit.get("name") and audit.get("every") != flow3.NEVER:
                         declared.setdefault(flow3.key_of(audit["name"]), set()).add(hid)
     shared = str((branch.shared or {}).get("home") or "")
     out: dict[str, str] = {}

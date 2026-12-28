@@ -269,6 +269,14 @@ async def test_a_red_one_nobody_services_has_this_row_alone_then_the_red_row_onc
     assert await drawn() == ([], [901]), "and the row leaves again"
 
 
+async def test_a_hand_over_another_home_is_to_take_is_refused_naming_it(home, monkeypatch):
+    monkeypatch.setattr(home, "_homes_root", lambda _repo: ROOT)
+    home._repos[ROOT]["homes"] = {"elsewhere_prs": {"901": "beta"}}
+    assert login_pr_rows(home._repos, []) == []
+    with pytest.raises(RpcError, match="press it on beta"):
+        await home.rpc_pr_hand("samscrape", 901, "h1")
+
+
 async def test_the_press_is_the_persons_and_another_logins_in_a_served_repo(home):
     with pytest.raises(RpcError, match="cannot hand a pull request over: a person's own act"):
         await home.rpc_pr_hand("samscrape", 901, "h1", caller="ao-samscrape-g1")
