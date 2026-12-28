@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 import yaml
@@ -140,7 +141,8 @@ def test_a_queue_cards_ledger_row_stands_under_the_switched_team(tmp_path, monke
     from test_queue_start import _q
 
     _r, c, _created = _switched_world(tmp_path, monkeypatch, queue=_q(), inbox=[])
-    html = c.get("/queue").text
+    # the badge is on the row's kind line, which the card's page is sent and the Queue is not (TD-4342)
+    html = c.get(f"/card/{quote(_q()['cards'][0]['id'], safe='')}").text
     badges = re.findall(r'<button class="badge team" data-team="([^"]*)"', html)
     assert badges and set(badges) == {"sam-grind"}, badges
 

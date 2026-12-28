@@ -5,6 +5,7 @@ keeps of the entries it does not draw, and the controls it draws or puts in a �
 from __future__ import annotations
 
 import re
+from collections import Counter
 
 import pytest
 from test_ui_queue import client, fake, mail, queue
@@ -150,10 +151,12 @@ def test_every_control_of_an_item_is_on_the_card_or_in_a_menu(tmp_path, monkeypa
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
     bar = card20[card20.index('data-msg="m1"') :]
     hidden = [x for x in bar.split("<button")[1:] if x.split(">")[0].count("qhid")]
-    assert hidden  # Not clear and Answer… wait in the ⋯
-    for n in range(len(hidden)):
-        assert f'data-px-msg="m1" data-px="{n}"' in card20
-    assert ">Answer in your own words…</button>" in card20 and 'data-act="answer"' in bar
+    assert hidden  # Not clear waits in the ⋯, which the browser builds from the row's controls (TD-4342)
+    mark = card20[: card20.index('data-msg="m1"')]
+    for x in hidden:
+        label = re.search(r'data-pxl="([^"]*)"', x.split(">")[0]).group(1)
+        assert re.search(rf'aria-label="more: [^"]*{label}', mark), label
+    assert 'class="qproxy"' not in card20 and 'data-act="answer"' in bar
 
 
 @pytest.mark.parametrize("word", ["blocked", "waiting"])
@@ -233,19 +236,17 @@ def _kinds(tmp_path, monkeypatch):
 
 
 def test_every_kind_of_item_keeps_its_controls_on_the_card_or_in_a_menu(tmp_path, monkeypatch):
-    """The card rewrites the renderer's HTML: of every kind, no control is lost, and each one hidden there is in a ⋯
-    under its name (an **Answer…** beside its item's **Something else** box is that button)."""
+    """The card rewrites the renderer's HTML: of every kind, no control is lost on the card's page, and each one hidden
+    there is in a ⋯ under its name. One goes: an **Answer…** beside its item's **Something else** box."""
     hid = 0
     for name, before, want in _kinds(tmp_path, monkeypatch):
-        got = ticket.item(before, want, "/card/x")
-        after = str(got["html"])
+        got = ticket.item(before, want, "/card/x", page=True)
+        after = str(got["html"]) + str(got["context"]) + str(got["full"])
         assert _labels(before), name
-        assert _labels(after.replace(">Details</a>", "></a>")) == sorted([*_labels(before), ""]), name
+        lost = Counter(_labels(before)) - Counter(_labels(after))
+        assert set(lost) <= ({"Answer…"} if "Something else" in after else set()), (name, lost)
         for tag in re.findall(r"<(?:button|a)\b[^>]*qhid[^>]*>", after):
             px = re.search(r'data-px="(\d+)"', tag)
-            if px is None:
-                assert "Something else" in after, (name, tag)
-                continue
+            assert px and len(got["more"]) > int(px.group(1)), (name, tag)
             hid += 1
-            assert any(x["n"] == px.group(1) and x["label"] for x in got["more"]), (name, tag)
     assert hid  # at least one kind has controls behind the ⋯

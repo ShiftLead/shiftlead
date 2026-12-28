@@ -497,7 +497,8 @@ def say_refused(pg):
     return got
 
 # every proxy of a card's ⋯ menus beside the control it presses
-PROXIES = '''(id) => [...T.card(id).querySelectorAll(".qproxy")].map((p) => {
+PROXIES = '''(id) => (T.card(id).querySelectorAll("details.qdots:not(.qhid)").forEach((d) => AO.fillMenu(d)),
+  [...T.card(id).querySelectorAll(".qproxy")]).map((p) => {
   const x = T.row(T.card(id), p.dataset.pxMsg).querySelector(`[data-px="${p.dataset.px}"]:not(.qproxy)`);
   return [p.textContent.trim(), x ? x.dataset.pxl : null]; })'''
 
@@ -516,6 +517,7 @@ def second_question(pg):
 @case
 def renumbered(pg):
     load(pg)
+    pg.evaluate(PROXIES, TWO)  # its ⋯ opened before the re-read: the patch keeps its names right (TD-4342)
     pg.evaluate('''async (id) => { T.put((d) => { const r = T.card(id, d).querySelector(".mailrow");
       const xs = [...r.querySelectorAll("[data-px]")]; xs.forEach((x) => { x.dataset.px = String(Number(x.dataset.px) + 1); });
       const b = d.createElement("button"); b.className = "btn sm qhid"; b.dataset.px = "0"; b.dataset.pxl = "Lift the hold"; b.textContent = "Lift the hold";

@@ -620,9 +620,12 @@ def test_the_ledger_rows_leave_later_for_their_cards(tmp_path, monkeypatch):
     html = c.get("/queue").text
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
     card30 = html[html.index('data-card="s#TD-30"') :]
-    assert "held until your decision" in card20 and ">Lift the hold</button>" in card20
+    assert ">Lift the hold</button>" in card20
     assert 'data-words="go ahead"' in card20
-    assert "yours to do" in card20 and 'data-words="done"' in card20 and ">Done</button>" in card20
+    assert 'data-words="done"' in card20 and ">Done</button>" in card20
+    # the kind line's words are the card's page's: the Queue is not sent the line (TD-4342)
+    page = c.get("/card/s%23TD-20").text
+    assert "held until your decision" in page and "yours to do" in page
     # no row draws Start session: it is the card's, once, in its header (TD-912, TD-914)
     assert card20.count('data-act="ledger_start"') == card20.count("qstart")
     assert "held (person)" not in card30 and "ledger_release" not in card30 and "Release" not in card30
@@ -640,9 +643,8 @@ def test_a_hold_reads_the_words_after_its_dash(tmp_path, monkeypatch):
     """§4.5a *Queue card: what needs the person* (TD-795): *held until <the words after the dash>*."""
     repos = ledger_repos()
     repos["/r/s"]["ledger"]["entries"][1]["until"] = "after the trial"
-    html = client(monkeypatch, tmp_path, fake(queue(), [], repos)).get("/queue").text
-    card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
-    assert "held until after the trial" in card20 and "held until your decision" not in card20
+    page = client(monkeypatch, tmp_path, fake(queue(), [], repos)).get("/card/s%23TD-20").text
+    assert "held until after the trial" in page and "held until your decision" not in page
 
 
 def test_the_ledger_kind_leaves_the_rail_once_every_row_is_on_a_card(tmp_path, monkeypatch):

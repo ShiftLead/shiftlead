@@ -1527,6 +1527,7 @@
   // (`aria-disabled`, `AO.qDotsOff`) fills its items turned off. A menu drawn whole has no `data-menu`.
   const MENU_ITEMS = { design: '[data-road="design"]', done: '[data-road="done"]', open: 'a[role="menuitem"]' };
   AO.fillMenu = function (d) {
+    AO.qTktNames(d);  // a ticket's names for its items' controls, above the card's own (TD-4342)
     const mark = d && d.querySelector && $("summary", d), m = d && $(".menu", d);
     if (!mark || !m || mark.dataset.menu === undefined) return false;
     const { menu, repo = "", ref = "", quote = "", moved = "" } = mark.dataset;
@@ -1571,6 +1572,9 @@
     // a mail row's first hover (`AO.askItem`, TD-3312): its mark, and each path run it linked back to the text it was
     [c, ...c.querySelectorAll("[data-paths-asked]")].filter((x) => x.matches("[data-paths-asked]")).forEach((x) => x.removeAttribute("data-paths-asked"));
     c.querySelectorAll("a.editor.tpath").forEach((a) => a.replaceWith(a.ownerDocument.createTextNode(a.textContent)));
+    // a ticket's names for its items' controls, built on a ⋯'s first open (`AO.qTktNames`, TD-4342): the server draws
+    // none, and no place for their menu
+    c.querySelectorAll(".qproxy").forEach((p) => { p.parentElement.removeAttribute("style"); p.remove(); });
     // a lazy fold the person opened (`AO.fillFold`, TD-3341): the server draws it closed, its summary alone, so its
     // fill's record, the body the fill put after its summary and its `open` are left out (`AO.reopenFolds` keeps
     // the person's open folds open on a copy a real change swaps in)
@@ -2644,37 +2648,59 @@
     if (menu) menu.open = false;
     x.click();
   });
-  // a ticket card's ⋯ menus after a patch (TD-3494): a patch swaps an item's row, or the header, from a reading whose
-  // card may hold other questions than the drawn one, so each menu's proxies are rebuilt from the rows it stands for.
-  // A boxed question's ⋯ is its row's; the header's is the unboxed one's. A *gone* row has none; a menu already
-  // right is left as it is
-  AO.qTktMenus = function (card) {
-    const want = (rows) => rows.filter((r) => !r.classList.contains("qgone")).flatMap((r) =>
-      [...r.querySelectorAll("[data-px]:not(.qproxy)")].map((x) =>
-        ({ msg: r.dataset.msg, n: x.dataset.px, label: x.dataset.pxl || "", title: x.getAttribute("title") || "" })));
+  // a ticket card's ⋯ names its item's other controls (§4.5 *Page loads*: *A ticket sends what it shows*, TD-4342):
+  // the page sends the mark alone, and the items are built from the rows the menu stands for, a boxed question's its
+  // own, the header's the unboxed one's. A *gone* row has none
+  const tktRows = (dots) => {
+    if (!dots || !dots.matches) return null;
+    const q = dots.parentElement;
+    if (q && q.matches(".qask.boxed")) return [...q.querySelectorAll(".mailrow[data-msg]")];
+    if (!dots.matches(".qcard.tkt > .qhead .qright > details.qdots")) return null;
+    return [...dots.closest(".qcard").querySelectorAll(".qask:not(.boxed) .mailrow[data-msg]")];
+  };
+  const tktWant = (rows) => rows.filter((r) => !r.classList.contains("qgone")).flatMap((r) =>
+    [...r.querySelectorAll("[data-px]:not(.qproxy)")].map((x) =>
+      ({ msg: r.dataset.msg, n: x.dataset.px, label: x.dataset.pxl || "", title: x.getAttribute("title") || "" })));
+  const tktBuilt = new WeakSet();  // the menus a road has opened: a patch keeps those right, and builds no other
+  const tktBuild = (menu, next) => {
     const key = (x) => [x.msg, x.n, x.label, x.title].join("\n");
     const drawn = (b) => ({ msg: b.dataset.pxMsg, n: b.dataset.px, label: b.textContent.trim(), title: b.getAttribute("title") || "" });
-    const set = (dots, rows) => {
-      const menu = dots && dots.querySelector(":scope > .menu"), mark = dots && dots.querySelector(":scope > summary");
+    const had = [...menu.querySelectorAll(":scope > .qproxy")];
+    if (JSON.stringify(next.map(key)) === JSON.stringify(had.map((b) => key(drawn(b))))) return;
+    had.forEach((b) => b.remove());
+    menu.prepend(...next.map((x) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "qproxy"; b.setAttribute("role", "menuitem");
+      b.dataset.pxMsg = x.msg; b.dataset.px = x.n; b.textContent = x.label;
+      if (x.title) b.title = x.title;
+      return b;
+    }));
+  };
+  // every road that fills a menu calls this first (`AO.fillMenu`)
+  AO.qTktNames = function (dots) {
+    const rows = tktRows(dots), menu = rows && dots.querySelector(":scope > .menu");
+    if (!menu) return;
+    tktBuilt.add(menu);
+    tktBuild(menu, tktWant(rows));
+  };
+  // a ticket card's ⋯ menus after a patch (TD-3494): a patch swaps an item's row, or the header, from a reading whose
+  // card may hold other questions than the drawn one, so each mark's words and whether it is drawn are put right, and
+  // the items of a menu already built
+  AO.qTktMenus = function (card) {
+    card.querySelectorAll("details.qdots").forEach((dots) => {
+      const rows = tktRows(dots);
+      const menu = rows && dots.querySelector(":scope > .menu"), mark = dots.querySelector(":scope > summary");
       if (!menu || !mark) return;
-      const next = want(rows), had = [...menu.querySelectorAll(":scope > .qproxy")];
-      if (JSON.stringify(next.map(key)) === JSON.stringify(had.map((b) => key(drawn(b))))) return;
-      had.forEach((b) => b.remove());
-      menu.prepend(...next.map((x) => {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "qproxy"; b.setAttribute("role", "menuitem");
-        b.dataset.pxMsg = x.msg; b.dataset.px = x.n; b.textContent = x.label;
-        if (x.title) b.title = x.title;
-        return b;
-      }));
+      const next = tktWant(rows);
+      if (tktBuilt.has(menu)) tktBuild(menu, next);
       let own = [];
       try { own = JSON.parse(mark.dataset.own || "[]"); } catch (e) { own = []; }
       const names = [...next.map((x) => x.label), ...own];
-      mark.title = names.join(" · "); mark.setAttribute("aria-label", `more: ${names.join(", ")}`);
+      const title = names.join(" · "), label = `more: ${names.join(", ")}`;
+      if (mark.getAttribute("title") !== title) mark.title = title;
+      if (mark.getAttribute("aria-label") !== label) mark.setAttribute("aria-label", label);
       dots.hidden = !names.length;
-    };
-    card.querySelectorAll(".qask.boxed").forEach((q) => set(q.querySelector(":scope > details.qdots"), [...q.querySelectorAll(".mailrow[data-msg]")]));
-    set(card.querySelector(":scope > .qhead .qright > details.qdots"), [...card.querySelectorAll(".qask:not(.boxed) .mailrow[data-msg]")]);
+    });
   };
   // **Go now**'s held builds as the button drew them (`data-builds`, §4.4 *Go now lifts the design and its builds*,
   // TD-2027): every lift press sends them, an empty list under a plain **Lift the hold**

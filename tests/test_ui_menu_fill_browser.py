@@ -126,7 +126,7 @@ with sync_playwright() as p:
     out["queue"] = pg.evaluate(LOADED)
     head = pg.evaluate('''() => { const s = [...document.querySelectorAll(".qhead details.qdots > summary[data-menu]")]
       .find((x) => x.dataset.menu.includes("design") && x.dataset.menu.includes("done")
-        && x.getBoundingClientRect().height > 0 && !x.parentElement.querySelector(".qproxy"));
+        && x.getBoundingClientRect().height > 0 && !x.closest(".qcard").querySelector(".qask:not(.boxed) [data-px]"));
       s.id = "probehead"; return s.dataset.ref; }''')
     # a card of several entries, whose page draws them as rows
     paged = pg.evaluate('''() => [...document.querySelectorAll(".qcard.tkt")]
@@ -152,7 +152,7 @@ with sync_playwright() as p:
 
     HEADMARK = '''() => { const s = [...document.querySelectorAll(".qhead details.qdots > summary[data-menu]")]
       .find((x) => x.dataset.menu.includes("done") && x.getBoundingClientRect().height > 0
-        && !x.parentElement.querySelector(".qproxy"));
+        && !x.closest(".qcard").querySelector(".qask:not(.boxed) [data-px]"));
       s.id = "probehead"; s.scrollIntoView({ block: "center" }); }'''
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("details.qdots > summary[data-menu]")
@@ -181,7 +181,7 @@ with sync_playwright() as p:
     pg.wait_for_selector("details.qdots > summary[data-menu]")
     pg.evaluate('''() => { const s = [...document.querySelectorAll(".qhead details.qdots > summary[data-menu]")]
       .find((x) => x.dataset.menu.includes("design") && x.getBoundingClientRect().height > 0
-        && !x.parentElement.querySelector(".qproxy")); s.id = "probehead"; }''')
+        && !x.closest(".qcard").querySelector(".qask:not(.boxed) [data-px]")); s.id = "probehead"; }''')
     out["design"] = press("#probehead", "Back to design…", "needs a design")
 
     # a re-read patches the mark to another entry, the items left: the next open refills, Done… acts on the new one

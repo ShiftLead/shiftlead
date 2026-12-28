@@ -2577,7 +2577,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qmini u, .tkt .qtrack u { display: block; height: 100%; background: var(--bar); }
 .tkt > .qtrack { grid-column: 2; height: 4px; background: var(--line2); border-radius: 0 0 11px 0; overflow: hidden; align-self: end; }
 .tkt .qsec { margin-top: 6px; }
-.tkt .qsech, .tkt .qmail .mailrow .mhead, .tkt .qmail details.fold, .tkt .qmail .mfoot, .tkt .qmail .qon { display: none; }
+.tkt .qsech, .tkt .qmail .mfoot, .tkt .qmail .qon { display: none; }
 .tkt .qmail .leads, .tkt .qmail .leads p { font-size: var(--t-small); margin: 2px 0; }
 .tkt .qmail { padding: 0; }
 .tkt .qmail .mailrow { padding: 0; border: 0; background: none; }
@@ -2593,7 +2593,6 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tkt .qabout a { color: inherit; }
 .tkt .qlead { margin: 4px 0; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
 .tkt .qhid { display: none !important; }
-.tkt .qanswers .alead { display: none; }
 .tkt .qabar .qrule { display: none; }
 .tkt .qanswers .qans { display: contents; }
 .tkt .qanswers .btn.answer { border-width: 1px; }
@@ -2637,10 +2636,7 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .tktpage .qask .sugg { position: relative; }
 .tktpage .qask .sugg > .qgonew { position: absolute; left: 0; top: 6px; white-space: nowrap; }
 .tktpage .qask .qabar > .btn, .tktpage .qask .qanswers .btn, .tktpage .qabar .qabarright > .btn { grid-column: 1; justify-self: stretch; }
-.tktpage .qanswers .alead { display: block; }
 .tktpage .qask .qanswers .alead, .tktpage .qask .qabar .qbwhat { grid-column: 2; font-size: var(--t-small); color: var(--muted); overflow-wrap: anywhere; }
-.tktpage .qmail .mailrow .mhead { display: flex; }
-.tktpage .qmail details.fold { display: block; }
 .tktpage .qread .qsech { display: flex; }
 .tktpage .qread > summary.qsech { display: list-item; padding-left: 0; font-size: var(--t-body); }
 .tktpage .qread .qsec .qsech, .tktpage .qread .qsec .qmail { padding-left: 0; }
@@ -2748,7 +2744,6 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qstep > .qhead:target { background: var(--alarm-bg); }
 .qstep .qsec { min-width: 0; }
 /* the item's sentence alone: the rest of its words are on its entry's page */
-.qstep .qsech, .qstep .qmail .mailrow .mhead, .qstep .qmail details.fold, .qstep .qmail .mfoot, .qstep .qmail .qon, .qstep .qlead, .qstep .qmail .leads { display: none; }
 .qstep .qmail { padding: 0; }
 .qstep { align-items: center; }
 /* the sentence, then **Done** at its right; a press's error line under both */
@@ -2758,7 +2753,6 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qstep .qmail .mailrow > .qabar { margin: 0 0 0 auto; }
 .qstep .qmail .mailrow > .rowerr, .qstep .qmail .mailrow > .qpress { flex: 1 0 100%; }
 /* a line's one button is its own **Done** */
-.qstep .qabar > :not(.qanswers), .qstep .qanswers > :not([data-board-act="done"], [data-words="done"], .notyetpair) { display: none; }
 .qsteps-rest:not(:has(.mailrow)) { display: none; }
 .qsteps-rest > summary { padding: 8px 14px; cursor: pointer; border-top: 1px solid var(--line2); }
 @media (max-width: 720px) {
