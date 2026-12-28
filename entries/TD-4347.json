@@ -2,22 +2,29 @@
  "id": "TD-4347",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4347",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4347",
  "pr": 7222,
- "entered_at": "2026-12-28T06:16:12Z",
+ "entered_at": "2026-12-28T06:20:05Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "b61b0716c6ffc5d0dc9e98517dc4c38376b45228",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T06:16:12Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at b61b0716c. The design's main claims about the code hold (built-in models, families, no_tools_args, the one flow reading, the node mark). One thing to fix, two minor. 1. build-changing: design \u00a74.9d says a review's comment reads the model that runs, and that a running session keeps its model. Both cannot hold through the copy. The comment takes `stage['model']` from the team's copy as it stands when the stage ENDS (stage_end.py: `store.flow(team)` -> `_stage_or_none` -> `_review_body`). Change a stand-in while a reviewer runs and the pass rewrites the copy; its `cadence-review:` line then names a model that did not read the change. A job's review stage takes the same doc. With a failing flow and a kept copy not rewritten, the reverse can happen. Say the comment names the model the session was launched on (its record's `seat_model`), add stage_end.py and a test to TD-4451, or withdraw the claim. 2. minor: TD-4451 words the one-model line as \"each model that takes the place of several there\"; the design says \"where stops the flow names different models for run on one\". With `opus: sonnet` on build-review, sonnet takes the place of one model only, yet Build and Review run on one. Use the design's words and test that case. 3. minor: the synopsis's What it assumes leaves out that a model from another tool can do a stage's work at all (design: not asked here, TD-2046). If it cannot, the pick lets a team run a flow it cannot carry.",
+   "by": "ao-shiftlead-first-read-td-4347",
+   "to": "design",
+   "head": "b61b0716c6ffc5d0dc9e98517dc4c38376b45228",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4347",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T06:17:13Z",
+    "ended": "2026-12-28T06:20:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1447867,
+      "cache_write": 135308,
+      "input": 28,
+      "output": 13919,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8253
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T06:20:05Z"
   }
  ],
  "intent": null,
