@@ -2,17 +2,18 @@
  "id": "TD-3537",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-3537",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-3537",
  "pr": 7125,
- "entered_at": "2026-12-28T00:07:55Z",
+ "entered_at": "2026-12-28T00:12:53Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "e830b66959d9754a42239ee0801f9b3ffe88a2b2",
+   "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85"
    },
    "at": "2026-12-28T00:07:55Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read #7125 at 5b79f34af. The four findings of the first read are fixed: the checklist writes every number down before the first change and puts each back, the 4.5-minute figure is right, and the synopsis names both test-run points. I recomputed the test-queue figures from use.jsonl and checked the settings history; they hold. Three minor findings. (1) docs/synopses/TD-3537.md says the usage reserve was put back: settings history shows 10 before the window's preparation and 5 after, so it was put back only in part. (2) Step 7 of Next time sets design and the read stages to 2 whatever they stand at, so a team already higher (gd-grind's design ended at 5 and was still raised) would be lowered; say raise to 2 where it is lower. (3) The entry's Done when asks that Paul has read the recommendation and nothing shows it, yet it is archived Resolved on a lapsed steer; the archive line and the record say so plainly.",
+   "by": "ao-shiftlead-first-read-td-3537",
+   "to": "second-read",
+   "head": "5b79f34af4343b40753277a71013b3a4af73c1c5",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-3537",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:10:23Z",
+    "ended": "2026-12-28T00:12:53Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 436958,
+      "cache_write": 64186,
+      "input": 14,
+      "output": 4785,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3483
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 24,
+      "output": 12739,
+      "cache_read": 980081,
+      "cache_write": 89808,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5847
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:12:53Z"
   }
  ],
  "intent": null,
