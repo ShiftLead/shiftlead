@@ -565,9 +565,16 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   works a merge request with `glab` where it works a pull request with `gh`, so no built-in text names either by itself. Each command is a slot, filled by the kind of code host
   the repo is on, and on GitHub it gives the command it gives today.
 
-  *The kind* is the `code_host` of the home's reading of the repo (§4.10 *Which code host a repo is on*), put on the config where a node's venv is, by each of the starts that
-  put that there: a stage's, an audit's, a job's and a seat's. Any other start asks `codehost.of` for a checkout on this host. `gitlab` takes the GitLab column. Any other kind, and none known, takes
-  GitHub's, as today: no team starts on those hosts (§4.9d). On a GitHub Enterprise host the `gh api` commands carry `--hostname <host>`, which `gh api` does not find by itself.
+  *The kind* is `codehost.of`'s answer (§4.10 *Which code host a repo is on*) for **the home's own checkout of the repo**, whatever host the session runs on and
+  however that host's files are read: the repo is the same one, and the home's checkout can be asked without the link. So no start reads the origin on a node, and none needs the home's reading handed to it; both come
+  from the same origin and setting. `gitlab` takes the GitLab column. Any other kind, and none known, takes GitHub's, as today: no team starts on those hosts (§4.9d). On a GitHub
+  Enterprise host the `gh api` commands carry `--hostname <host>`, which `gh api` does not find by itself.
+
+  *Every start has it, by one road.* `teams.placed(cfg, org, repo, host, here)` puts on the config both what a start on another host needs: the node's venv, and the home's checkout of the repo
+  (`org.checkout(repo, here)`). Six starts name a node's venv, and each goes through it: a stage's, an audit's, a job's, a built-in seat's, a team's (its manager, tech lead, members and seats, and a member added
+  later), and the New session form's on another host, which finds the repo by its directory there, as its Project block does (`teams.repo_here`). A test refuses a venv set on a config anywhere else, so a new start cannot have the one
+  without the other. `ao new --host` finds the home's checkout the same way. A start with none put on it (`ao new` and the form on this host, or a node's own `ao new`) asks about the checkout it reads on this disk. A repo
+  checked out on a node alone has no checkout to ask about, so its kind is not known; no flow works one, since the home ends and merges a stage's work from its own checkout.
 
   | slot | on GitHub | on GitLab |
   |---|---|---|
@@ -577,7 +584,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   | `{pr_merged}`, the last ten merged | `gh pr list --state merged --limit 10` | `glab mr list --merged --order merged_at --sort desc --per-page 10` |
   | `{pr_merged_since}` | `gh pr list --state merged --search "merged:>=<that time, UTC>"` | `glab api --paginate "projects/:fullpath/merge_requests?state=merged&merged_after=<that time, UTC>&per_page=100"` |
   | `{pr_merged_named}`, the merged ones whose title names an entry | `gh pr list --state merged --search "TD-n in:title"` | `glab api "projects/:fullpath/merge_requests?state=merged&in=title&search=TD-n"` |
-  | `{pr_diff}` | `gh pr diff <n>` | `git fetch origin && git fetch origin refs/merge-requests/<n>/head && git diff origin/<default>...FETCH_HEAD` |
+  | `{pr_diff}` | `gh pr diff <n>` | `git fetch origin && git fetch origin refs/merge-requests/<n>/head && git diff origin/<target>...FETCH_HEAD`, `<target>` the `target_branch` that `glab mr view <n> -F json` gives |
   | `{pr_conflict}`, how a conflict reads | `gh pr view <n> --json mergeable` must not say `CONFLICTING` | `glab mr view <n> -F json` must not say `"has_conflicts":true` |
   | `{pr_branch}` | `gh pr view <n> --json headRefName` | `glab mr view <n> -F json`, its `source_branch` |
   | `{pr_retarget}` | `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<default>` | `glab mr update <n> --target-branch <default>` |
@@ -589,7 +596,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
     still running, a job that may fail among them, and exits 0 with nothing merged. Two sentences follow the line: *It merged only where `glab mr view <n> -F json` then says `"state":"merged"`: `glab` can exit 0
     on one that did not.* And the old pin's cure, as on GitHub, its merge `glab mr merge {pr} --yes --auto-merge=false --squash`. The message goes on the command line, so one past
     128 KB fails there and merges nothing.
-  - *GitLab's diff is git's*, since GitLab cuts a long one short.
+  - *GitLab's diff is git's*, since GitLab cuts a long one short. It is taken against the merge request's own target branch, as `gh pr diff` takes the pull request's base, so one stacked on another branch shows its own
+    commits alone.
   - *Who has it.* Every built-in text that names a command of either tool: the seats' templates (the sweeper, the auditor, the hunter, the tech lead, the grinder, the designer, the manager in both its forms), the
     flows' own stage texts, the jobs' and the standard audits'. A repo's supplement may name the slots too, and what it writes out itself is its own. So **a GitLab team has every seat a GitHub team has**: its stages never merge, and the seats that land
     a pull request of their own, the sweeper's and the tech lead's entry among them, merge by `{merge}`.
