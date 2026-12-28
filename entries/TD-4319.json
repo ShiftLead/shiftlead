@@ -2,17 +2,18 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4319",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T17:09:59Z",
+ "entered_at": "2026-12-28T17:13:57Z",
  "counts": {
   "design:work-pushed": 6,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9200ce7344f2e0911bf74448dbc828fc21fddff0",
+   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -573,6 +574,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T17:09:59Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 5e2107775. Ready to merge: the seventh-round answers hold against the code I checked (a held record reads neither lost nor silent in stage_read; a picked or moved start carries its list; the haiku 1M figure matches the vendor page). Five minor findings, for the builds. 1. minor. \u00a74.2b resumes a session held for server_down only on a reach with ok true, and ok is false while ANY model the login offers is missing. A session on model A stays held after a brief outage because model B was removed, though \u00a74.2b says a missing model may be another session's. Test the session's own model (TD-4440 item 5). 2. minor. TD-4440 item 2 names _replay_picks and _pick_here as the restart's pick that takes the replaced record's account. _replay_picks only answers whether a pick follows (agent.py:3834), and at home _pick_here serves a list with no login (the director) and runs before the name's holder is looked up (agent.py:2444), so the builder must do that lookup first. 3. minor. Worth keeping's Stores line leaves out the held mark with reason server, the at_once setting and the once-per-outage note's memory; the design does not say where that last one (or a launch's ten-minute wait) is kept, so after a restart of the host agent the note can be sent twice. 4. minor. Worth keeping's second Not-worth-keeping test (\"no model a person can serve at home does the small work\") cannot be shown by a trial and a walk of the models tried. 5. minor. At the 100k floor the bound is 75k, about 8k above a designer's 67k first turn (\u00a74.8), so such a designer is told to finish almost at once; neither the design nor the synopsis says so.",
+   "by": "ao-shiftlead-first-read-td-4319",
+   "to": "second-read",
+   "head": "5e21077750e67b9a4877561b8c6234c1325961f5",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:10:27Z",
+    "ended": "2026-12-28T17:13:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1615178,
+      "cache_write": 171863,
+      "input": 26,
+      "output": 14992,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9989
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 150,
+      "output": 90974,
+      "cache_read": 8938218,
+      "cache_write": 750449,
+      "turns": 75,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.8057
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:13:57Z"
   }
  ],
  "intent": null,
