@@ -2,17 +2,18 @@
  "id": "TD-4405",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4405",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4405",
  "pr": 7188,
- "entered_at": "2026-12-28T00:06:30Z",
+ "entered_at": "2026-12-28T00:16:43Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "b4d6e0337a2c512e339713eaf6b592fe641df9ba",
+   "head": "f6c1e5155a75d5faa740b0b45c0e9ef74b13b010",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T00:06:30Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f6c1e5155. The five findings of the last round are fixed, and I read each fix in the code. All seven tests of tests/test_held_answers_browser.py pass at this head; cadence/precheck is green on it; it merges into main with no conflict. I did not re-run the new tests against the old app.js. 1. minor: a send that landed but whose response was cut off, a likely way for a phone's send at the lock to end, puts the question's buttons back for a moment. In AO.answerAsk an operation that is done calls forget(rec), which takes the line and the qholding class off, so the item reads as unanswered until the re-read lands, or for longer where that read fails. It also does not call AO.rowsAt(o.counts) first, as opEnded does, so the re-read may be drawn from rows without the press. The branch is older than this PR, but until now only a fresh load reached it. No test covers a cut-off send that the home reports done. Drawing it as AO.answerLanded does would close it. 2. minor: two texts are left behind. The app.js comment above AO.answers still says what was sent is kept, where the record is now written at the press. In design 4.5 An unsent answer is not lost with its page, the new clause on stub cards parts \"asks the home\" from its \"(GET /api/ops)\".",
+   "by": "ao-shiftlead-review-td-4405",
+   "to": "protected-read",
+   "head": "f6c1e5155a75d5faa740b0b45c0e9ef74b13b010",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4405",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:07:08Z",
+    "ended": "2026-12-28T00:16:43Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 684023,
+      "cache_write": 121588,
+      "input": 16,
+      "output": 11726,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3441
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 13650,
+      "cache_read": 952957,
+      "cache_write": 122584,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.4443
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:16:43Z"
   }
  ],
  "intent": null,
