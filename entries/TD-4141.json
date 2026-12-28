@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4141",
+ "holder": null,
  "branch": "build-td-4141",
  "pr": 7269,
  "entered_at": "2026-12-28T19:43:41Z",
@@ -14,7 +14,7 @@
  },
  "moves": 4,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "84c0cf281a0e6ff05f73e63c795b1af6d067bcd8",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "84c0cf281a0e6ff05f73e63c795b1af6d067bcd8",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +211,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:43:41Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 84c0cf281a0e6ff05f73e63c795b1af6d067bcd8. The log-only sweep, the retry of a held branch name, the landing by the home that wrote the lift, the once-a-day mark and the live check's offer order each do what design \u00a74.4c and the entry's Done when say. Precheck is green; the 269 tests of the six nearest files and lint pass in a clone. Two minor findings, both standing from the review stage and confirmed here, neither blocking. 1. minor: docs/design/4.7-cli.md, the ao repo homes paragraph, leaves out the new line for a wait this home's log answered and could not lift, and its stuck key in --json. 2. minor: rpc_repo_homes (src/sessionorc/agent_homes.py) adds stuck only after the branch is read, and _home_lines (src/shiftlead/cli.py) returns at unread, so while origin cannot be read the command hides what could not be lifted, though that is this home's own kept reading; \u00a74.4c says it stands until a later reading is clear of it.",
+   "by": "ao-shiftlead-protected-read-td-4141",
+   "to": "merge",
+   "head": "84c0cf281a0e6ff05f73e63c795b1af6d067bcd8",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4141",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:43:56Z",
+    "ended": "2026-12-28T19:51:51Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 466703,
+      "cache_write": 131453,
+      "input": 12,
+      "output": 8462,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3143
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:51:51Z"
   }
  ],
  "intent": null,
@@ -244,5 +290,10 @@
  },
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "84c0cf281a0e6ff05f73e63c795b1af6d067bcd8",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
