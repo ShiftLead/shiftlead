@@ -3409,9 +3409,9 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. Its decoded size is judged with the rest (TD-4341; *designed, not built*, TD-4345):
+      longest step; it fails nothing. Its decoded size is judged with the rest (TD-4341, built by TD-4345):
       past 850 KB on the Queue and 1 MB on any other page the line says it, *Queue over budget: 990 KB of HTML decoded over
-      850 KB*, so a page that grows with the home is told at the next promote. The Queue is loaded with no pick, as now; with
+      850 KB* (*over 1 MB* for another page), after its size on the wire where it is over both, so a page that grows with the home is told at the next promote. The Queue is loaded with no pick, as now; with
       its needs-you switch it is a few percent larger. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past two seconds is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
@@ -4120,6 +4120,11 @@ teams:
   field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,
   above. Window overrides with an expiry, calendar-shaped windows and one-off runs were dropped on the
   person's scope answer of 2026-09-25: none is designed or to be built.
+  **There is no preset for a known window of extra usage** (TD-3537): no named set of numbers that is applied together
+  and put back at an end time. The usage gate's reserve, a team's sessions at once, *suites at once* and the sessions'
+  unit's memory each stay a setting of their own that the person sets and puts back. The steps, in order, and why a
+  preset is not worth its upkeep are the checklist in
+  [ADR 2026-12-26](../decisions/2026-12-26-extra-usage-window.md) (*Next time*).
 - **Team stop time** (§5 `teams.<team>.until`; the Settings page and `ao team until`, §4.7): the
   team-wide form of a session's `run_until`. On every tick, each live session carrying the team's
   badge — members and seats — whose `run_until` is unset or later than the team's takes the team's
