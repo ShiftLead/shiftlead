@@ -2,17 +2,18 @@
  "id": "TD-4343",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4343",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4343",
  "pr": 7204,
- "entered_at": "2026-12-28T03:22:10Z",
+ "entered_at": "2026-12-28T03:42:13Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3c3727c27dcaf5860873f3fa48d3e62949cece71",
+   "head": "82508e1818195668f2c25eef4093db714f3f5649",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:22:10Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 82508e181. Both findings of the last read are fixed: design 4.5 now marks TD-4343 built in all its places and leaves only TD-4342 and TD-4344 as not built, and the unused test lines are gone; nothing else changed since. The server's usual values and the browser's agree for each shape, and every reader of the stubs in app.js goes through the three functions. Run here and passed: test_ui_queue_sent, test_ticket_card, test_ui_page_bytes, test_ui_queue, test_ui_queue_rest, test_ui_queue_rest_browser, test_ui_queue_picks, test_ui_part_etag, test_ui_reread_browser, test_ticket_card_browser, test_ui_menu_fill_browser, test_ui_part_304_browser, and ruff. The screenshot matches its claim.",
+   "by": "ao-shiftlead-review-td-4343",
+   "to": "protected-read",
+   "head": "82508e1818195668f2c25eef4093db714f3f5649",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4343",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:22:44Z",
+    "ended": "2026-12-28T03:42:13Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 608643,
+      "cache_write": 88727,
+      "input": 16,
+      "output": 4936,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9303
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 7632,
+      "cache_read": 842606,
+      "cache_write": 92645,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0624
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:42:13Z"
   }
  ],
  "intent": null,
