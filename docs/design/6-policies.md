@@ -3409,9 +3409,9 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. Its decoded size is judged with the rest (TD-4341; *designed, not built*, TD-4345):
+      longest step; it fails nothing. Its decoded size is judged with the rest (TD-4341, built by TD-4345):
       past 850 KB on the Queue and 1 MB on any other page the line says it, *Queue over budget: 990 KB of HTML decoded over
-      850 KB*, so a page that grows with the home is told at the next promote. The Queue is loaded with no pick, as now; with
+      850 KB* (*over 1 MB* for another page), after its size on the wire where it is over both, so a page that grows with the home is told at the next promote. The Queue is loaded with no pick, as now; with
       its needs-you switch it is a few percent larger. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past two seconds is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
