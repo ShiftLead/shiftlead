@@ -106,6 +106,7 @@ const read = () => {
     audits: h.split('class="flarow').slice(1).map((r) => [...r.matchAll(/<div class="flsub flkeys( flset)?">(.*?)<\/div>/g)].map((m) => text(m[2]))),
     set: [...h.matchAll(/<div class="flsub flkeys flset">(.*?)<\/div>/g)].map((m) => m[1]),
     markup: h.includes("<img"),
+    added: [...h.matchAll(/<div class="flsub flkeys flset flrepo">(.*?)<\/div>/g)].map((m) => text(m[1])),
   };
 };
 (async () => {
