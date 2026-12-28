@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-4314",
  "branch": "build-td-4314",
  "pr": 7156,
  "entered_at": "2026-12-28T00:33:27Z",
@@ -13,7 +13,7 @@
   "protected-read:changes-wanted": 1
  },
  "moves": 4,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -218,10 +218,22 @@
     }
    }
   },
-  "ao-shiftlead-review-td-4314": {},
+  "ao-shiftlead-review-td-4314": {
+   "claude-opus-5-6": {
+    "input": 40,
+    "output": 18338,
+    "cache_read": 2482787,
+    "cache_write": 344863,
+    "turns": 19,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 3.6224
+    }
+   }
+  },
   "ao-shiftlead-protected-read-td-4314": {}
  },
- "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85",
+ "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
  "check_waits": null
 }
