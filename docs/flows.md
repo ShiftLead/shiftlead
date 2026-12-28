@@ -47,6 +47,23 @@ reviews of a design had a median cost of about $5.87, at list price (TD-3842).
 
 **`design-wise` and `hands-on` need a login that offers the Fable model**, which does one of the design reviews.
 
+## If you have no Claude login
+
+The flows above name Claude's models: Opus and Sonnet in all of them but `build`, which names Opus alone, and Fable in
+`design-wise` and `hands-on`. A team whose logins offer none of them says it *cannot run*.
+
+*Coming (TD-4451, TD-4452):* on the team's page, under **Models**, you will say once for each of those models which of
+yours runs in its place. For example, on Grok: `grok` in place of Opus and Fable, `build-fast` in place of Sonnet. The team
+stays on the built-in flow and gets its later changes. If two stages that check each other end up on one model, the page
+says which. Until then, press **Copy** on a flow and change the models in the copy.
+
+- **Pick a flow with a review stage.** On `build`, the session that builds an entry starts its own reviewer, on a Claude
+  model unless your repo names another (TD-4348).
+- **The built-in seats** (the tech lead, the sweep and the others) have a model pick each, on the Built-in seats page, and
+  you can change them today. One of them, which sorts what you add with **+ Entry**, runs only on Claude Code: without it,
+  you place what you add yourself.
+- **Gemini CLI needs your OK** on the Tools page before anything runs on it unattended.
+
 ## `design-wise` with approval on, or `hands-on`?
 
 *Both are coming: the approval step (TD-4111) and `hands-on` (TD-4286) are designed and not built. This is how they will

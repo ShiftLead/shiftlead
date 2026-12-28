@@ -185,6 +185,8 @@ reach:                                        # §4.5b *The setting*: the person
   and `label` (what the person reads in place of the name), and `approvals` (which work comes to the person at an
   approval step, by stage key: `every`, `far-reaching` or `never`; absent, as the flow says; §4.9h *The team's setting*;
   *designed, not built*, TD-4109);
+  `stand_ins` maps a model a flow names to the model the team runs in its place (absent, the flow's own; §4.9d *A team may run
+  another model in place of one its flow names*; *designed, not built*, TD-4451);
   `flow` names the one format-3 flow the team runs, by its name (§4.9c has no flow id); `schedule` names a
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
