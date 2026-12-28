@@ -2,22 +2,29 @@
  "id": "TD-4438",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4438",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4438",
  "pr": 7220,
- "entered_at": "2026-12-28T05:02:18Z",
+ "entered_at": "2026-12-28T05:05:26Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "76d10df4ddd153fbb8ac3bac39d5513bee5ed49a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:02:18Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7220 at 76d10df4. The terminal design holds up against the link, bridge and route code. Two things must change before it ships; four are minor. 1. BLOCKING. docs/history/TD-4438.md was overwritten, not added to. All five records merged by #7208 are gone: \u00a74.4a, \u00a74.5b, \u00a74.6, \u00a75 and \u00a77 (the \u00a77 one is Paul's: host1 first in use, session, mail and restart checked). \u00a74.5b, \u00a75 and \u00a77 lose their headings altogether. Restore them and add the new lines under them. 2. BLOCKING. TD-4438 Worth keeping, \"Not worth keeping if\", cannot be looked up. It counts `term open` lines over 60 days in the home's log, but the agent logs only to the journal (agent.py basicConfig, no file), and kmaster's is capped at SystemMaxUse=1G: today its oldest entry is 2026-12-23 10:38, under five days back. A 60-day count would read short and say \"not worth keeping\" whatever the use was. Name something that lasts that long (and say so on the entry if the design must keep it). 3. minor. 4.6 \"half a megabyte at the worst\": 8 x 64 KiB is pane bytes, and `b` is base64, so about 700 KB crosses the link; say whether the 64 KiB and `ack` count raw or encoded bytes. At the synopsis's assumed 100 KB/s, eight busy terminals already delay an act about 7 s, though What it assumes says several seconds only on a \"much slower\" line. 4. minor. \"The home agent's own restart is handled the same way by both\" is not so for the page as the route stands: /term closes 4404 (final) on any HTTPException from `get`, the 503 \"host agent unreachable\" included (ui/app.py /term route, agent_call). A retry made during the restart ends the terminal. TD-4447's close codes and tests leave this case out; add it (4503). 5. minor. The synopsis leaves out a choice Paul would weigh: `ao focus` writes the other machine's bytes to their own terminal unfiltered, the trust an ssh to it takes. 6. minor. Two \"not built\" sentences name no build, so TD-4447's and TD-4448's \"take out the marks naming this entry\" leaves them stale: 4.6 \"Not built (\u00a77 phase 2, TD-4438) ... Its Focus pane writes no terminal reaches it from here\", and 4.4a \"until they move onto the link (not built, \u00a77 phase 2)\".",
+   "by": "ao-shiftlead-first-read-td-4438",
+   "to": "design",
+   "head": "76d10df4ddd153fbb8ac3bac39d5513bee5ed49a",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4438",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:02:30Z",
+    "ended": "2026-12-28T05:05:26Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 717960,
+      "cache_write": 147588,
+      "input": 16,
+      "output": 12301,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7852
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:05:26Z"
   }
  ],
  "intent": null,
