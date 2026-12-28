@@ -447,7 +447,8 @@ is agent code and needs no grant; a session doing the same work does.
      the seat's repo's default branch since the seat's record was created, read with `gh` on the
      reports' five-minute cadence, one read per repo, at the home in the seat's checkout (a
      node's is at the same absolute path, §4.4a; a path the home cannot see gives no reading), a
-     read that failed leaving the last reading rather than zero; for `every: <d>`, when `d` has
+     read that failed leaving the last reading rather than zero (on a code host that is not GitHub there is none, and the
+     trigger never comes due: §4.4 *Which code hosts are read*); for `every: <d>`, when `d` has
      passed since it was created; for `swept: <d>` (§4.9b *The sweep*, TD-1061), when the repo's
      board's `Swept:` stamp is older than `d` or absent, read with the board at the repo facts'
      cadence (§4.4), **and** `d` has passed since the seat's last `seat_filled` entry `by: swept`, so a
@@ -2060,7 +2061,7 @@ is agent code and needs no grant; a session doing the same work does.
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
      - **With several homes on one repo** (§4.4c *Stuck work another home has*; the record of a team another home lists is
-       built, TD-3956, what no record carries TD-3958, and a claim's and a branch's *designed, not built*, TD-3959) a
+       built, TD-3956, what no record carries TD-3958, and a claim's and a branch's TD-3959) a
        decided line or a pull request that another home has is not read here: one carried by a record of a team
        another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
        another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
