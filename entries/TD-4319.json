@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4319",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
  "entered_at": "2026-12-28T06:15:21Z",
@@ -14,13 +14,16 @@
  "moves": 7,
  "offers": 1,
  "waits": null,
- "blocked": null,
+ "blocked": {
+  "to": "design",
+  "count": "first-read:changes-wanted"
+ },
  "answers": null,
  "asked": null,
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "77ae9b2b9f5c0592c8027fafdc69afaf632f444b",
+   "head": "e33732526de4a6bbf141e1dad0e4d735203988be",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -356,9 +359,103 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T06:15:21Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7215 at e33732526. Changes wanted: 10 findings, 3 build-changing, all three about sessions at once. Build-changing 1. A full login counts the session already on it, so a held session is moved instead of resumed. \u00a74.9e and TD-4440 item 4 say full counts against a session marked server; 'full' is 'the account is at its number' (\u00a74.2a), and a held session keeps its place. At at_once 1, once the server answers again the login still reads full, so the tick moves the session to the next usable login (which may be metered) rather than typing the resume line. Say that a place a session holds never makes its own login unusable to it. 2. A restart keeps its place only at create's test, not at the pick before it. A replay with a login list picks first (_pick_here; _replay_picks), and \u00a74.2a's pick passes over a full login, counting the record being replaced. TD-4440 item 2 also skips _start_refused's test where a pick follows. So the restart at at_once 1 is refused or lands on a later login. Say the pick leaves out the place of the record it replaces. 3. The number is not held across hosts. \u00a74.2a says it is the most on the account together and every login on one server shares it, but create counts on the host the session starts on, with that host's records. Nothing refuses an opencode login on an ssh node: \u00a74.3's 'home's alone' is the Grok sentence about container provisioning. A home login and a node login on one server run two at 1. Either refuse own logins off the home, or say who counts across hosts. Minor 4. \u00a74.2a 'What each caller does with no-place' names stage, audit, job, move, ao new and Restart, not a seat's fill or a team start. \u00a74.9d counts every other failed create as a failed fill, and agent_tick reads only the 'no login usable' words, so a seat fill that loses the race spends the fill ceiling. 5. \u00a74.8 MIN_WINDOW is stated for the pick ('a login offers'). \u00a74.2a added a create test for at_once because a named-login start makes no pick; the window rule says nothing for ao new --unattended naming such a login, and TD-4441 has no test of it. 6. The pick, the Tools page words and the cannot-run line need each model's window, but \u00a74.2b's tools read gains no field for it (models stays {families, default, unconfirmed}), and TD-4441 names none. A node's login reaches the home only through that read. 7. An idle session holds its place, so at at_once 1 a stage's session waiting on an ask to a question seat on the same server blocks that seat's fill until the bound lapses, and an idle team lead blocks its members for good. Neither the design nor the synopsis says this. 8. \u00a74.5a gets no row change for the new drawn words 'waits for a place on <login>' and the cannot-run line '<login> offers <model>, which holds 32k'. 9. docs/history/TD-4319.md has no heading for \u00a74.5a, \u00a74.9, \u00a74.9c, \u00a74.9e or \u00a76, which the diff changes. 10. Worth keeping's Stores line omits that the key is written a second time, in the file the launch names with {file:...} beside server.json (\u00a74.3 The launch).",
+   "by": "ao-shiftlead-first-read-td-4319",
+   "to": "person",
+   "head": "e33732526de4a6bbf141e1dad0e4d735203988be",
+   "blocked": {
+    "to": "design",
+    "count": "first-read:changes-wanted"
+   },
+   "findings": {
+    "all": 10,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T06:16:07Z",
+    "ended": "2026-12-28T06:19:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1212245,
+      "cache_write": 155732,
+      "input": 22,
+      "output": 15280,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.897
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 94,
+      "output": 52083,
+      "cache_read": 5327911,
+      "cache_write": 411493,
+      "turns": 47,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.6998
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T06:19:13Z"
   }
  ],
- "intent": null,
+ "intent": {
+  "person": "paul",
+  "ask": "Should the design for running a model on your own machine get another round, after its fourth review still found three faults?",
+  "context": "First read of #7215 at e33732526. Changes wanted: 10 findings, 3 build-changing, all three about sessions at once. Build-changing 1. A full login counts the session already on it, so a held session is moved instead of resumed. \u00a74.9e and TD-4440 item 4 say full counts against a session marked server; 'full' is 'the account is at its number' (\u00a74.2a), and a held session keeps its place. At at_once 1, once the server answers again the login still reads full, so the tick moves the session to the next usable login (which may be metered) rather than typing the resume line. Say that a place a session holds never makes its own login unusable to it. 2. A restart keeps its place only at create's test, not at the pick before it. A replay with a login list picks first (_pick_here; _replay_picks), and \u00a74.2a's pick passes over a full login, counting the record being replaced. TD-4440 item 2 also skips _start_refused's test where a pick follows. So the restart at at_once 1 is refused or lands on a later login. Say the pick leaves out the place of the record it replaces. 3. The number is not held across hosts. \u00a74.2a says it is the most on the account together and every login on one server shares it, but create counts on the host the session starts on, with that host's records. Nothing refuses an opencode login on an ssh node: \u00a74.3's 'home's alone' is the Grok sentence about container provisioning. A home login and a node login on one server run two at 1. Either refuse own logins off the home, or say who counts across hosts. Minor 4. \u00a74.2a 'What each caller does with no-place' names stage, audit, job, move, ao new and Restart, not a seat's fill or a team start. \u00a74.9d counts every other failed create as a failed fill, and agent_tick reads only the 'no login usable' words, so a seat fill that loses the race spends the fill ceiling. 5. \u00a74.8 MIN_WINDOW is stated for the pick ('a login offers'). \u00a74.2a added a create test for at_once because a named-login start makes no pick; the window rule says nothing for ao new --unattended naming such a login, and TD-4441 has no test of it. 6. The pick, the Tools page words and the cannot-run line need each model's window, but \u00a74.2b's tools read gains no field for it (models stays {families, default, unconfirmed}), and TD-4441 names none. A node's login reaches the home only through that read. 7. An idle session holds its place, so at at_once 1 a stage's session waiting on an ask to a question seat on the same server blocks that seat's fill until the bound lapses, and an idle team lead blocks its members for good. Neither the design nor the synopsis says this. 8. \u00a74.5a gets no row change for the new drawn words 'waits for a place on <login>' and the cannot-run line '<login> offers <model>, which holds 32k'. 9. docs/history/TD-4319.md has no heading for \u00a74.5a, \u00a74.9, \u00a74.9c, \u00a74.9e or \u00a76, which the diff changes. 10. Worth keeping's Stores line omits that the key is written a second time, in the file the launch names with {file:...} beside server.json (\u00a74.3 The launch).",
+  "answers": {
+   "Another round \u2014 a session fixes the three faults and the smaller points, then the design is reviewed again": {
+    "blocked": true
+   },
+   "Not yet \u2014 nobody works on it, and you are asked again in 30 days": {
+    "wait": true
+   },
+   "Drop it \u2014 nobody builds it, the work is archived and its pull request is closed; its open pull request is closed too": {
+    "archive": true
+   },
+   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
+  },
+  "parts": {
+   "about": "A design for running ShiftLead's sessions on a model served by your own machine, using the tool opencode. Nothing is built yet, and no real model has been tried.",
+   "rounds": [
+    "First read, 28 December: Who counts toward the session limit, how a login gets its new billing type, and a permission line that asked for an approval nothing needs.",
+    "First read, 28 December: A flow could not name such a model, and a session waiting for its server might never resume.",
+    "First read, 28 December: Two logins on one server could not offer different models, and the session limit could be passed.",
+    "First read, 28 December: The session limit counts a session against itself on resume and restart, and is not shared between two machines."
+   ],
+   "open": "How the limit treats a session that already has a place, and whether it holds across two of your machines. Each round found new faults rather than repeating old ones.",
+   "links": [
+    "[Pull request #7215](https://github.com/ShiftLead/shiftlead/pull/7215)",
+    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/e33732526de4a6bbf141e1dad0e4d735203988be/docs/synopses/TD-4319.md)"
+   ],
+   "full": "First read of #7215 at e33732526. Changes wanted: 10 findings, 3 build-changing, all three about sessions at once. Build-changing 1. A full login counts the session already on it, so a held session is moved instead of resumed. \u00a74.9e and TD-4440 item 4 say full counts against a session marked server; 'full' is 'the account is at its number' (\u00a74.2a), and a held session keeps its place. At at_once 1, once the server answers again the login still reads full, so the tick moves the session to the next usable login (which may be metered) rather than typing the resume line. Say that a place a session holds never makes its own login unusable to it. 2. A restart keeps its place only at create's test, not at the pick before it. A replay with a login list picks first (_pick_here; _replay_picks), and \u00a74.2a's pick passes over a full login, counting the record being replaced. TD-4440 item 2 also skips _start_refused's test where a pick follows. So the restart at at_once 1 is refused or lands on a later login. Say the pick leaves out the place of the record it replaces. 3. The number is not held across hosts. \u00a74.2a says it is the most on the account together and every login on one server shares it, but create counts on the host the session starts on, with that host's records. Nothing refuses an opencode login on an ssh node: \u00a74.3's 'home's alone' is the Grok sentence about container provisioning. A home login and a node login on one server run two at 1. Either refuse own logins off the home, or say who counts across hosts. Minor 4. \u00a74.2a 'What each caller does with no-place' names stage, audit, job, move, ao new and Restart, not a seat's fill or a team start. \u00a74.9d counts every other failed create as a failed fill, and agent_tick reads only the 'no login usable' words, so a seat fill that loses the race spends the fill ceiling. 5. \u00a74.8 MIN_WINDOW is stated for the pick ('a login offers'). \u00a74.2a added a create test for at_once because a named-login start makes no pick; the window rule says nothing for ao new --unattended naming such a login, and TD-4441 has no test of it. 6. The pick, the Tools page words and the cannot-run line need each model's window, but \u00a74.2b's tools read gains no field for it (models stays {families, default, unconfirmed}), and TD-4441 names none. A node's login reaches the home only through that read. 7. An idle session holds its place, so at at_once 1 a stage's session waiting on an ask to a question seat on the same server blocks that seat's fill until the bound lapses, and an idle team lead blocks its members for good. Neither the design nor the synopsis says this. 8. \u00a74.5a gets no row change for the new drawn words 'waits for a place on <login>' and the cannot-run line '<login> offers <model>, which holds 32k'. 9. docs/history/TD-4319.md has no heading for \u00a74.5a, \u00a74.9, \u00a74.9c, \u00a74.9e or \u00a76, which the diff changes. 10. Worth keeping's Stores line omits that the key is written a second time, in the file the launch names with {file:...} beside server.json (\u00a74.3 The launch).",
+   "recommend": "Another round",
+   "because": "The three faults are all in the limit on sessions at once, and each has a narrow fix.",
+   "by": "ao-shiftlead-first-read-td-4319"
+  },
+  "at": "2026-12-28T06:19:13Z",
+  "nonce": "d949175e09dc-89c2307f6a3c9a70",
+  "after_merge": false
+ },
  "closed_at": null,
  "sent_back": 0,
  "live_check": false,
