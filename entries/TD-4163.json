@@ -2,25 +2,31 @@
  "id": "TD-4163",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4163",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
- "entered_at": "2026-12-28T02:59:40Z",
+ "entered_at": "2026-12-28T03:07:29Z",
  "counts": {
-  "design:work-pushed": 4
+  "design:work-pushed": 4,
+  "second-read:changes-wanted": 1
  },
- "moves": 0,
- "offers": 1,
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
- "answer": "Fix, then second reader \u2014 A session takes the newest findings to the second reader instead, so another reader looks at the whole plan.",
+ "answer": null,
  "verdicts": {
   "first-read": {
    "head": "ee1738bb965cb56be004dcd531ec09ccf2931d4a",
    "stage": "first-read",
+   "outcome": "changes-wanted"
+  },
+  "second-read": {
+   "head": "ee1738bb965cb56be004dcd531ec09ccf2931d4a",
+   "stage": "second-read",
    "outcome": "changes-wanted"
   }
  },
@@ -421,6 +427,47 @@
    "to": "second-read",
    "head": null,
    "at": "2026-12-28T02:59:40Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "changes-wanted",
+   "reason": "Second read of #7193 at ee1738bb9, the whole plan against \u00a74.4c, \u00a74.4, \u00a74.4b, \u00a74.5a, the code and the pinned cadence. The head is the one the first read saw, so its six findings are unfixed; I checked each and all six stand. Ten findings, four blocking. What I checked and found sound: every chore on \u00a74.4c's list has a row; the names the builds cite exist (PERSON_OWNER, is_person_owner, board.answerer, stage_end._person_of, ledgerboard's _answers_for and delegate_problem, workorders.swept, rpc_pr_hand); ledger.py has --person; an audit's record is kept by team, so each_home needs no new store; Worth keeping has its three answers and stores nothing twice; the primer is updated; the synopsis keeps its shape (38 lines). 1. build-changing, \u00a74.4d \"Whose pull request it is\" and TD-4412 Fix (the first read's 1, confirmed): step 2 of the order is the shared-work home with no started team asked. \u00a74.4c gets away with that because the shared work passes by itself after a day; \u00a74.4d stops that pass between people. Two people on one account, the shared-work home's teams wound down: the order names a home that cannot run a job, no red PR row is drawn, and the other home never begins it. Fix: step 2 only where that home has a started team. 2. build-changing, TD-4412 Done when against \u00a74.4d (the first read's 2, confirmed): the test wants no row while an account is unread on either side; the design makes a pull request of a listed home with no login a collaborator's, with a row and Hand over on one home. Say which. 3. build-changing, synopsis \"The key choices\" (the first read's 3, confirmed): \"a newcomer cannot answer your questions by accident\" is false where no other home is listed, and where the newcomer came to the name by git and you by the line. State both. 4. build-changing, new, \u00a74.4d \"Whose home it is\" against \"What one person sees\": \"an account this home has not read counts as another\", and TD-4410's test holds \"this home's account unread, not known\". \u00a74.4c \"One account on the code host\" keeps a home's account only until its host agent restarts. So one person's two machines on one account, each by git or the line, lose the name after every restart, a promote among them, until the code host answers: the questions are drawn as somebody else's, a Start is refused and a note is sent. That is not \"nothing new\". Fix: on a code host that has accounts an unread one settles nothing and the settled name is kept, as for the unread branch; only a host with no accounts counts as another. 5. minor (the first read's 4, confirmed at \u00a74.5a's Sweep card and audit rows): TD-4413 changes the Sweep card's age and the Team page's audit row, and neither \u00a74.4d nor those rows say so. 6. minor (the first read's 5): TD-4411 uses the shared-work home's pass and is not blocked by TD-3958. 7. minor (the first read's 6): synopsis \"a work order for each person\" should be a rank for each person. 8. minor, new: TD-4413 adds each_home to the Friction audit's block and edits its brief; both are made by TD-4125, which is open, and TD-4413 waits only for TD-3958 and TD-4124. 9. minor, new, \u00a74.4d \"Until it is built\": that every home is past TD-4415 before a second person starts is kept by a line in docs/promote.md alone. \u00a74.4c \"A home of a lower format stands aside\" would keep it if TD-4415 raised the file's format; else the synopsis's \"What it assumes\" should name it, since its \"kept out until all six builds are live\" holds only for machines on TD-4410 or later. 10. minor, new, synopsis: it leaves out two choices the person would weigh: each person's machine merges its own work with nobody else's agreement unless the code host asks for one, and a person is let in by a pull request to the list of people that someone already on it merges.",
+   "by": "ao-shiftlead-second-read-td-4163",
+   "to": "design",
+   "head": "ee1738bb965cb56be004dcd531ec09ccf2931d4a",
+   "findings": {
+    "all": 10,
+    "blocking": 4
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4163",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:00:42Z",
+    "ended": "2026-12-28T03:07:29Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 2011033,
+      "cache_write": 133053,
+      "input": 38,
+      "output": 21235,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.3808
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:07:29Z"
   }
  ],
  "intent": null,
