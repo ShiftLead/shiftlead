@@ -65,6 +65,7 @@ from sessionorc import (
     sessionbin,
     stall,
     start_hooks,
+    tickkept,
     witness,
     work,
 )
@@ -1292,6 +1293,8 @@ class HostAgent(
         # moved (TD-2589), from the repo readings, the claims and the archive (`_queue_pass`), served by `queue`, told
         # by a `queue` event when it changes
         self._queue: dict[str, Any] | None = None
+        # what the stuck pass and the devices' pass read of an unmoved repo or Queue (§4.4, TD-4486)
+        self._kept = tickkept.Kept()
         # the last Queue `reading` derived, which a hold lays the press marks over (`queue.lay_held`, TD-1518)
         self._queue_read: dict[str, Any] | None = None
         # what the last reading that succeeded was derived from (§4.4 *One owner*, TD-2589): its time, the repo
