@@ -6606,7 +6606,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         """Start and Wind down after the cut-over (§4.9d *Start and Wind down*, TD-2065): the team's started mark set
         or cleared at the home (`team_mark`), as `ao team start|stop` does; no session is started or ended here."""
         got = await call("team_mark", team=name, started=started, **_press_args(body))
-        if running := _still_running(got):  # the marks are read again as its end is told (`_team_op_ended`)
+        if running := _still_running(got):  # the marks are read again as its end is told (`_marks_after_ops`)
             return JSONResponse(running)
         await h.home_waiting(fresh=True)  # the marks the next delta's headers are drawn by
         return JSONResponse({"ok": True, "team": name, "sessions": [], "text": got.get("change") or ""})

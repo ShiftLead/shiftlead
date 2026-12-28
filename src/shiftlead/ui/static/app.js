@@ -5739,15 +5739,24 @@
       // a folded team's header is a stop in the ring in place of its cards (§4.5a *Sessions: keys*)
       if (head) { if (b) head.tabIndex = folded ? 0 : -1; else head.removeAttribute("tabindex"); }
     });
-    // a header re-rendered for a delta must not re-arm a request in flight
-    $$("#groups .ghead [data-team-act]").forEach((b) => {
-      b.disabled = pendingTeams.has(b.dataset.team);
-      if (b.dataset.teamAct === "start" && startingTeams.has(b.dataset.team)) b.textContent = TEAM_STARTING;
-    });
+    syncTeamPresses();
     $$("#groups .ghead [data-forget-all]").forEach((b) => (b.disabled = pendingTeams.has(b.dataset.forgetAll)));
     syncAnsweredMarks();  // …nor lose the answered-for-you mark the browser counted (§4.9b)
     syncSummaries();
     syncLineFacets();  // a fold or a swap may show or hide a card's Repo facet (TD-1189)
+  }
+  // Start, Wind down and Stop now as the presses under way leave them, on a card's header and the team page's head
+  // alike: one drawn again meanwhile must not re-arm a request in flight, and a Start's word goes on whichever button
+  // is on the page, and comes off it when the operation ends (§4.4 *A press is an operation*, TD-4309)
+  function syncTeamPresses() {
+    $$("#groups .ghead [data-team-act], #teamhead [data-team-act]").forEach((b) => {
+      b.disabled = pendingTeams.has(b.dataset.team);
+      if (b.dataset.teamAct === "start" && startingTeams.has(b.dataset.team)) {
+        if (b.textContent !== TEAM_STARTING) { b.dataset.startLabel = b.textContent; b.textContent = TEAM_STARTING; }
+      } else if (b.dataset.startLabel !== undefined) {
+        b.textContent = b.dataset.startLabel; delete b.dataset.startLabel;
+      }
+    });
   }
   // ---- a team's summary: its selectors (design §4.5a *team card: Repo facet*, *Answer needed /
   // Doing*, TD-176 slice 3). Every variant is in the markup; these pick which shows. The window
@@ -5937,14 +5946,13 @@
     const stop = what !== "start";
     const url = `/api/teams/${encodeURIComponent(name)}/${stop ? "stop" : "start"}`;
     btn.disabled = true;
-    const label = btn.textContent;
     // Start, Wind down and Stop now each timed as `team_<its data-team-act>` (§4.5 *Responsiveness*, TD-3191)
     await AO.timePress(`team_${what}`, async (clock) => {
     try {
       // a Start is sent as an operation (§4.4 *A press is an operation*, TD-4309): it may wait on the code host. A
       // refusal or a failure is thrown in the agent's words, and toasted below (design §4.5 "Errors")
       const o = await AO.teamPost(url, { now: what === "stopnow", anyway }, {
-        clock, op: !stop, running: () => { startingTeams.add(name); syncTeams(); btn.textContent = TEAM_STARTING; },
+        clock, op: !stop, running: () => { startingTeams.add(name); syncTeamPresses(); },
       });
       // a concluded team's Start closed its sessions first (TD-099): said, since the cards it drew are gone
       const shut = (o.closed || []).length ? ` (closed ${(o.closed || []).map((c) => c.name).join(", ")} first)` : "";
@@ -5971,7 +5979,7 @@
       AO.toast(`${name}: ${e.message}`);
     } finally {
       pendingTeams.delete(name);
-      if (startingTeams.delete(name)) btn.textContent = label;
+      startingTeams.delete(name);
       btn.disabled = false;
       syncTeams();  // the button on the page now may not be the one that was pressed
       if (AO.teamHeadMoved) AO.teamHeadMoved();  // the team page's head (§4.5a *Team page: the head*, TD-2059)
@@ -15709,7 +15717,7 @@
           if (!r.ok || mine !== reads) return;
           const got = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#teamhead");
           // compared as drawn (`AO.sameDrawn`): a Start or Wind down hovered once carries the `title` helps.js set
-          if (got && mine === reads && !AO.sameDrawn(teamHead, got)) teamHead.innerHTML = got.innerHTML;
+          if (got && mine === reads && !AO.sameDrawn(teamHead, got)) { teamHead.innerHTML = got.innerHTML; syncTeamPresses(); }
         } catch (e) {}  // the next read, or a reload, says it
       };
       AO.teamHeadMoved = () => [0, 3000, 10000, 30000].forEach((ms) => setTimeout(reread, ms));
