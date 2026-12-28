@@ -587,7 +587,7 @@ def finished(
     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
     `by` is the session that ended it (a repeat of its call is answered from it). A `findings-filed` under `batch:`
     keeps its `filing` pull request and the head the end read, `filing_head`, marks it for the merge gate
-    (`filing_merge`, *Findings that share a cause share an entry*, TD-3038) and hands it on with the run's `read_from`
+    (`filing_merge`, *Findings worked together share an entry*, TD-3038) and hands it on with the run's `read_from`
     (TD-3037). `person` is an `other`'s notice fields (`person_fields`), which a run that reads its range drops,
     `waived` the waivers an end under `coverage:` gave (TD-3040). A fix pull request it handed on (`fix_pr`) is kept,
     and added to `handed` with the run's own `read_from`, which a close unmerged gives back (TD-3039).
@@ -627,7 +627,7 @@ def finished(
 
 
 def filing_merging(run: Mapping[str, Any] | None) -> int | None:
-    """The filing pull request the home is to merge by the gate, while it is (§4.9c *Findings that share a cause share
+    """The filing pull request the home is to merge by the gate, while it is (§4.9c *Findings worked together share
     an entry*: the trigger for pull requests nobody holds skips it until the gate ends), or None."""
     if not run or not run.get(FILING_MERGE):
         return None

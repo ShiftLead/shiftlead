@@ -17,7 +17,7 @@ from typing import NamedTuple
 from sessionorc import entryid
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
-from shiftlead.stage_audit_filing import section
+from shiftlead.stage_audit_filing import lines_of, section
 
 ARROW = " → "
 NEEDS_WHY = ("tested", "removed", "excused", "gone")  # each takes `— <words>` after it
@@ -75,20 +75,6 @@ def group_kind(text: str | None) -> str | None:
     said = section(text or "", "Group")
     words = said[0].split() if said else []
     return words[0].lower() if words else None
-
-
-def lines_of(text: str | None) -> list[str]:
-    """Every line of the entry's `**Findings:**` list: its section up to the next bold header or `## ` heading. A blank
-    line does not end it, since `ledger.py edit` keeps one between items; a `---` rule is no line."""
-    lines = iter((text or "").splitlines())
-    head = "**Findings:**"
-    first = next((x[len(head) :] for x in lines if x.startswith(head)), "")
-    out = [first.strip()]
-    for line in lines:
-        if line.startswith(("**", "## ")):
-            break
-        out.append(line.strip())
-    return [x for x in out if x and x.strip("-")]
 
 
 def entry_text(read: Callable[[str], str | None], ledger: str, tid: str, *, archived: bool = True) -> str | None:

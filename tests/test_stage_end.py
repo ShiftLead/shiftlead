@@ -21,7 +21,7 @@ from homes_stub import NoHomes
 from sessionorc import agent_stage, identity, modes, reports
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_ids import IdsMixin
-from shiftlead import stage_end
+from shiftlead import flow3, stage_end
 from shiftlead.stage_end import PullRequest, Refused, end
 from shiftlead.stagerecord import new_record
 
@@ -1526,12 +1526,13 @@ def test_an_audits_filing_pull_request_is_read_on_the_forge_with_whose_it_is(tmp
 
     forge = Forge()
     forge.outside = "author m is not the home's"
-    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)
+    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, flow3.Batch(15, 3))
     assert (why, at) == ("#7 is not the org's own: author m is not the home's", head)
     forge.outside = reports.LOGIN_UNREAD
-    assert stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)[0] == f"{reports.LOGIN_UNREAD}: try again"
+    why = stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, flow3.Batch(15, 3))[0]
+    assert why == f"{reports.LOGIN_UNREAD}: try again"
     forge.outside = None
-    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1", "TD-2"], 7, {}, 5)
+    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1", "TD-2"], 7, {}, flow3.Batch(15, 3))
     assert why == "TD-2: #7 does not add its file" and at == head, "TD-2 is at the base: only TD-1 is added"
     assert ("docs/ledger/TD-2.md", "main") in reads
 

@@ -13,7 +13,7 @@ import re
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import yaml
 
@@ -53,7 +53,7 @@ AUDIT_KEYS = (
 )
 # the keys of a built-in flow's audits a repo sets in `.shiftlead.yml`'s `flows:`: how often each runs, and its
 # paths and tools (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160)
-REPO_KEYS = ("every", "touching", "fixes", "coverage", "size")
+REPO_KEYS = ("every", "touching", "batch", "fixes", "coverage", "size")
 # the last key of a built-in's text as a repo sets it: the keys it set, by audit. Not in `TOP_KEYS`: no flow file has it
 REPO_SET = "repo-set"
 # whether a stage's or an audit's session keeps its permission prompts (§4.9c, §4.2a, TD-2813), `skip` where left out
@@ -222,6 +222,7 @@ def check(
             info.append(f"{st['name']}: goes to the person on {', '.join(st['asks'])}")
     for name in audits.values():
         info.append(f"{name}: an audit on its clock; `other` goes to the person")
+    info.extend(_old_batches(doc.get("audits")))
     out.problems[:] = list(dict.fromkeys(bad))
     out.info[:] = list(dict.fromkeys(info))
     return out
@@ -287,23 +288,57 @@ def _audits(
     return audits
 
 
+class Batch(NamedTuple):
+    """An audit's `batch:` limit on one entry: its findings, and the different files their `<where>`s name."""
+
+    findings: int
+    files: int
+
+
+OLD_BATCH_FILES = 3  # what `{by: cause, max: <n>}`, written before TD-4407, reads as beside its `max`
+
+
 def _batch_problem(raw: Any) -> str | None:
-    """Why an audit's `batch:` is not `{by: cause, max: <n>}` with `n` from 1 (rule 10, TD-3038), or None."""
-    if not isinstance(raw, Mapping) or set(raw) != {"by", "max"}:
-        return "is `{by: cause, max: <n>}`"
-    if raw.get("by") != "cause":
-        return f"batches `by: cause`, not {raw.get('by')!r}"
-    n = raw.get("max")
-    if not isinstance(n, int) or isinstance(n, bool) or n < 1:
-        return f"`max` is a whole number from 1, not {n!r}"
+    """Why an audit's `batch:` is neither `{findings: <n>, files: <m>}`, each from 1, nor the older `{by: cause, max:
+    <n>}` (rule 10, TD-4407), or None."""
+    keys = set(raw) if isinstance(raw, Mapping) else set()
+    if keys == {"by", "max"}:
+        if raw.get("by") != "cause":
+            return f"batches `by: cause`, not {raw.get('by')!r}"
+        counted = ("max",)
+    elif keys == {"findings", "files"}:
+        counted = ("findings", "files")
+    else:
+        return "is `{findings: <n>, files: <m>}`, each from 1"
+    for k in counted:
+        n = raw.get(k)
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1:
+            return f"`{k}` is a whole number from 1, not {n!r}"
     return None
 
 
-def batch_of(audit: Mapping[str, Any]) -> int | None:
-    """An audit's `batch:` cap, the most findings one entry holds (§4.9c *Findings that share a cause share an
-    entry*, TD-3038), or None where the audit has no `batch:` or one the check refuses."""
+def batch_of(audit: Mapping[str, Any]) -> Batch | None:
+    """An audit's `batch:` limit on one entry (§4.9c *Findings worked together share an entry*, TD-4407), or None
+    where the audit has no `batch:` or one the check refuses."""
     raw = audit.get("batch")
-    return int(raw["max"]) if raw is not None and _batch_problem(raw) is None else None
+    if raw is None or _batch_problem(raw) is not None:
+        return None
+    return Batch(raw["max"], OLD_BATCH_FILES) if "max" in raw else Batch(raw["findings"], raw["files"])
+
+
+def _old_batches(audits: Any) -> list[str]:
+    """What the check warns of the audits of `audits` whose `batch:` is in the older form."""
+    out = []
+    for a in audits if isinstance(audits, list) else []:
+        if isinstance(a, Mapping) and isinstance(raw := a.get("batch"), Mapping) and set(raw) == {"by", "max"}:
+            got = batch_of(a)
+            if got is None:  # refused already, as a problem
+                continue
+            out.append(
+                f"warning: {a.get('name')}: `batch: {{by: cause, max: {got.findings}}}` is the older form, read "
+                f"as `{{findings: {got.findings}, files: {got.files}}}`"
+            )
+    return out
 
 
 def _list_problems(audit: Mapping[str, Any]) -> list[str]:

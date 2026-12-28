@@ -47,6 +47,29 @@ reviews of a design had a median cost of about $5.87, at list price (TD-3842).
 
 **`design-wise` and `hands-on` need a login that offers the Fable model**, which does one of the design reviews.
 
+## If you have no Claude login
+
+The flows above name Claude's models: Opus and Sonnet in all of them but `build`, which names Opus alone, and Fable in
+`design-wise` and `hands-on`. A team whose logins offer none of them says it *cannot run*.
+
+*Coming (TD-4451, TD-4452):* on the team's page, under **Models**, you will say once for each of those models which of
+yours runs in its place. For example, on Grok: `grok` in place of Opus and Fable, `build-fast` in place of Sonnet. The team
+stays on the built-in flow and gets its later changes. If two stages that check each other end up on one model, the page
+says which. Until then, press **Copy** on a flow and change the models in the copy.
+
+- **Some work still asks for a Claude reader, on every flow** (TD-4348). A few sessions start a second reader of their own,
+  on a Claude model unless your repo names another, and on another tool they cannot. These are:
+  - on `build`, the builder, and the built-in jobs that act on your answers and pick up pull requests nobody holds;
+  - on `design-wise`, each audit's check of what it found. You can turn an audit off with `every: never` under its name in
+    the repo's `.shiftlead.yml`;
+  - on every flow, `build-review` too: a check of the live copy that has to wait, the job that picks up a pull request
+    nobody holds (one that only files work, updates the cadence, or came from the daily gate sweep), the director, the
+    tech lead, and the weekly sweep for stranded work.
+- **The built-in seats** (the tech lead, the sweep and the others) have a model pick each, on the Built-in seats page, and
+  you can change them today. One of them, which sorts what you add with **+ Entry**, runs only on Claude Code: without it,
+  you place what you add yourself.
+- **Gemini CLI needs your OK** on the Tools page before anything runs on it unattended.
+
 ## `design-wise` with approval on, or `hands-on`?
 
 *Both are coming: the approval step (TD-4111) and `hands-on` (TD-4286) are designed and not built. This is how they will
