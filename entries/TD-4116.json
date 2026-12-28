@@ -2,22 +2,29 @@
  "id": "TD-4116",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4116",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4116",
  "pr": 7242,
- "entered_at": "2026-12-28T11:01:13Z",
+ "entered_at": "2026-12-28T11:04:56Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "52811d194e35b07406d6201c1fc5e665dcd3da1f",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T11:01:13Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read #7242 at 52811d19 (design only). The reading rule and the Worth keeping answers hold against the code. Two things would change what a builder builds; four are minor. 1. build-changing. docs/design/4.9d-teams.md \"A team whose code host no flow can merge on is not started\": a started team on such a repo \"is treated as one whose repo turns unserved, next\". That next paragraph also holds the built-in seats (stop_held by: unserved, \"<repo> is unserved: <lack>\" on the card, in send replies and in the system note), leaves the sweeper unfilled because the repo \"lacks\" the agent-cadence scripts, stops tagging and leaves a merging record ungated. The same new paragraph says the repo is not itself unserved. TD-4465's Fix and Done when ask only for no new offers and no audits. One builder holds the seats with words that are false here, another does not. Say which of those effects apply, and the words for any that do, in the design and in TD-4465. 2. build-changing. TD-4463 Fix 7 moves both director ready-field gates and agent_director._gh_repo to kind github, which lets GitHub Enterprise in. The design (4.4 \"The same choice serves the other reads\", 4.7 ao pr show) and TD-4464 Fix 4 give that to TD-4464. Built as written, TD-4463 turns the ready fields on for an Enterprise repo before gh_env exists: reports._ready_flags reads files and review comments by \"gh api repos/{owner}/{repo}/...\" (held.paged_files, director_merge.comment_bodies with no repo), which the design itself says asks github.com. So evidence and ready can come from a same-named github.com repo. Move that step to TD-4464, or keep those gates on github.com until it lands. 3. minor. TD-4465 is blocked by TD-4463 alone, yet lets a GitHub Enterprise team Start \"as one on github.com is\". That holds only after TD-4464: until then stage_end.ForgeFacts' gh api calls ask github.com. Block TD-4465 on TD-4464 too. 4. minor. 4.4's table says nothing is run for an unread host, but reports.merged_prs (the seat's prs: trigger, agent_tick count) still runs gh on GitLab, Gitea and unknown hosts. No build covers it and TD-4466's list of gh acts does not name it, so a GitLab seat's prs: trigger never counts. Name it in TD-4466 or in TD-4463. 5. minor. docs/design/4.10-messages.md, the \"#n on a GitHub repo\" and \"What stays characters\" bullets, still define a GitLab repo and a characters-only one by reports.forge_of, which this design removes. Say them by code_host's kind. 6. minor. docs/synopses/TD-4116.md leaves out that forge = \"none\" now also ends the pull request reading and refuses the team's Start (4.4, 4.10, 4.9d). Today it only turns links off, so the person would weigh it.",
+   "by": "ao-shiftlead-first-read-td-4116",
+   "to": "design",
+   "head": "52811d194e35b07406d6201c1fc5e665dcd3da1f",
+   "findings": {
+    "all": 6,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4116",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T11:01:55Z",
+    "ended": "2026-12-28T11:04:56Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 624683,
+      "cache_write": 119734,
+      "input": 16,
+      "output": 14117,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6826
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T11:04:56Z"
   }
  ],
  "intent": null,
