@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shiftlead.ui.pty_bridge import (
+from sessionorc.terminal import (
     attach_argv,
     grid_argv,
     jump_argv,

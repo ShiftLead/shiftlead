@@ -13,8 +13,8 @@ import subprocess
 import pytest
 from conftest import kill_private_server, private_socket_name
 
+from sessionorc.terminal import grid_argv, grid_read
 from sessionorc.tmux import Tmux
-from shiftlead.ui.pty_bridge import grid_argv, grid_read
 
 UI = pathlib.Path(__file__).resolve().parent.parent / "src" / "shiftlead" / "ui"
 APP = UI / "static" / "app.js"
