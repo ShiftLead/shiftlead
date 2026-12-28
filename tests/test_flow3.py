@@ -499,3 +499,13 @@ def test_ao_flow_check_passes_a_repo_that_turns_an_audit_off_or_slows_it(tmp_pat
     for every in ("180 days", "never"):
         (tmp_path / ".shiftlead.yml").write_text(yaml.safe_dump({"flows": docs_audit({"every": every})}))
         assert cli.main(["flow", "check", "design-wise", "--repo", str(tmp_path)]) == 0, capsys.readouterr().out
+
+
+def test_a_repo_sets_batch_and_null_is_refused_under_coverage():
+    """TD-4407: `batch:` is a key a repo sets; its value replaces the built-in's, and `coverage:` still needs it."""
+    got = laid(docs_audit({"batch": {"findings": 5, "files": 1}}))
+    assert got.problems == [] and flow3.batch_of(got.doc["audits"][0]) == flow3.Batch(5, 1)
+    assert flow3.batch_of(got.doc["audits"][1]) == flow3.Batch(15, 3)
+    assert laid(docs_audit({"batch": None})).problems == []
+    why = laid(docs_audit({"batch": None, "coverage": COVERAGE})).problems
+    assert any("`coverage:` stands only beside `batch:`" in p for p in why), why

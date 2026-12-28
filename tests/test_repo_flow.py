@@ -82,7 +82,7 @@ def test_the_docs_audit_counts_code_and_design_and_fixes_the_docs_read_by_fact_c
     a = audits()["Docs audit"]
     assert (a["every"], a["brief"]) == ("20 merged-pull-requests", "docs")
     assert a["touching"] == ["src/**", "docs/design/**"]
-    assert a["batch"] == {"by": "cause", "max": 5}
+    assert a["batch"] == {"findings": 15, "files": 3}
     assert a["fixes"] == {"paths": ["docs/design/**", "docs/glossary.md", "README.md"], "to": "fact-check"}
     assert "coverage" not in a
 
@@ -91,7 +91,7 @@ def test_the_tests_audit_counts_code_and_tests_and_measures_python_coverage():
     a = audits()["Tests audit"]
     assert (a["every"], a["brief"]) == ("never", "tests")  # off until TD-4357 is live
     assert a["touching"] == ["src/**", "tests/**"]
-    assert a["batch"] == {"by": "cause", "max": 5}
+    assert a["batch"] == {"findings": 15, "files": 3}
     assert "fixes" not in a
     c = cov.config_of(a)
     assert c is not None, cov.problem(a["coverage"])
@@ -169,7 +169,7 @@ def test_the_builtin_carries_the_code_audit_after_the_tests_audit_and_passes_ao_
         "model": "sonnet",
         "every": "40 merged-pull-requests",
         "touching": EXCLUDED,
-        "batch": {"by": "cause", "max": 5},
+        "batch": {"findings": 15, "files": 3},
         "brief": "code",
         "size": {
             "source": ["!docs/**", "!**/vendor/**", "!**/node_modules/**"],
@@ -183,7 +183,7 @@ def test_the_builtin_carries_the_code_audit_after_the_tests_audit_and_passes_ao_
 def test_this_repo_narrows_the_code_audit_to_its_source():
     a = audits()["Code audit"]
     assert a["touching"] == ["src/**"]
-    assert (a["every"], a["brief"], a["batch"]) == ("40 merged-pull-requests", "code", {"by": "cause", "max": 5})
+    assert (a["every"], a["brief"], a["batch"]) == ("40 merged-pull-requests", "code", {"findings": 15, "files": 3})
 
 
 def test_a_repo_turns_the_code_audit_off(tmp_path, capsys):
