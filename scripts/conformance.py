@@ -13,8 +13,8 @@ read; the exit is 0 only when every step held.
 **Two homes.** A scratch `SHIFTLEAD_HOME` under a short path (a unix socket's path is capped), where the
 walk starts its own host agent on a private tmux socket and stops it by the pid it holds, never by a
 name; and the *tool's* home, the named profile's `config_dir`, signed in, where the tool writes its
-chats. The profile is read from the live home's `profiles.yml` (read, never written) and declared in
-the scratch home with `permission_prompts: all`, so the unattended launch asks its permissions. The
+chats. The profile is a login of the live home's, else an entry of its `profiles.yml` (both read, never written),
+and is declared in the scratch home's `profiles.yml` with `permission_prompts: all`, so the unattended launch asks its permissions. The
 session runs in a scratch directory.
 
 It spends a few requests of the profile it names, so it refuses to run in CI (`CI` set), without
@@ -124,15 +124,14 @@ def refused_homes(env: dict[str, str]) -> set[Path]:
 def scratch_profile(
     adapter: str, name: str, live_profiles: Path, env: dict[str, str] | None = None, smoke: bool = False
 ) -> dict[str, Any]:
-    """The named profile's entry from the live home's `profiles.yml`, as the scratch home declares it.
-    For the walk, `permission_prompts: all`, so the adapter adds its asking arguments (§4.3 `asking_args`:
-    Claude Code's default, `auto`, allowed the walk's `touch` before any hook saw a permission, TD-784,
-    TD-823) and the walk sees a permission; for the seat smoke (`smoke`), the profile's own, as a seat runs it.
-    Refused when it is not there, names another adapter, has no `config_dir`, or its `config_dir` is a tool's
-    default home (`refused_homes(env)`, `env` the run's starting environment); the walk's alone also when
+    """The named profile as the scratch home declares it, from what the live home holds under that name: a login of
+    its `logins.yml`, else an entry of its `profiles.yml` (`profiles.load`, design §4.9e *A record's profile*), so a
+    switched home needs no `profiles.yml`. For the walk, `permission_prompts: all`, so the adapter adds its asking
+    arguments (§4.3 `asking_args`: Claude Code's default, `auto`, allowed the walk's `touch` before any hook saw a
+    permission, TD-784, TD-823) and the walk sees a permission; for the seat smoke (`smoke`), the profile's own, as
+    a seat runs it. Refused when it is not there, names another adapter, has no `config_dir`, or its `config_dir` is
+    a tool's default home (`refused_homes(env)`, `env` the run's starting environment); the walk's alone also when
     another profile names its `config_dir`."""
-    import yaml
-
     from shiftlead import profiles
 
     env = dict(os.environ) if env is None else env
@@ -140,10 +139,10 @@ def scratch_profile(
     try:
         known, _default = profiles.load(live_profiles)
     except (OSError, ValueError) as e:
-        raise Refused(f"{live_profiles}: {e}") from None
+        raise Refused(f"{live_profiles.parent}: {e}") from None
     prof = known.get(name)
-    if prof is None or not live_profiles.is_file():
-        raise Refused(f"no profile {name!r} in {live_profiles} (known: {sorted(known)})")
+    if prof is None:
+        raise Refused(f"no login or profile {name!r} in {live_profiles.parent} (known: {sorted(known)})")
     if prof.adapter != adapter:
         raise Refused(f"profile {name!r} runs {prof.adapter}, not {adapter}")
     if prof.config_dir is None:
@@ -162,10 +161,26 @@ def scratch_profile(
             f"profile {name!r}'s config_dir {prof.config_dir} shares it with {', '.join(shared)}: "
             "a walk takes a home of its own"
         )
-    raw = (yaml.safe_load(live_profiles.read_text(encoding="utf-8")) or {}).get("profiles", {})[name] or {}
-    if smoke:
-        return {**raw, "config_dir": str(prof.config_dir)}
-    return {**raw, "config_dir": str(prof.config_dir), "permission_prompts": "all"}
+    entry = profile_entry(prof)
+    return entry if smoke else {**entry, "permission_prompts": "all"}
+
+
+def profile_entry(prof: Any) -> dict[str, Any]:
+    """A `profiles.Profile` as the `profiles.yml` entry that loads back to it, a login's among them; a field with
+    nothing to say is left out, and `prices` is a metered profile's alone (the load refuses it elsewhere)."""
+    entry = {
+        "adapter": prof.adapter,
+        "account": prof.account,
+        "model": prof.model,
+        "config_dir": str(prof.config_dir),
+        "permission_wait": prof.permission_wait,
+        "extra_args": list(prof.extra_args),
+        "unattended_args": list(prof.unattended_args),
+        "permission_prompts": prof.permission_prompts,
+        "billing": prof.billing,
+        "prices": dict(prof.prices) if prof.metered else None,
+    }
+    return {k: v for k, v in entry.items() if v not in (None, "", [], {})}
 
 
 def write_profiles(home: Path, name: str, entry: dict[str, Any]) -> None:
