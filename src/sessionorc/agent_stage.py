@@ -19,7 +19,19 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import agent_common, entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import (
+    agent_common,
+    entryid,
+    gatesweep,
+    hosts,
+    naming,
+    roomwait,
+    seams,
+    seats,
+    stall,
+    teamstore,
+    workorders,
+)
 from sessionorc import queue as queue_mod
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
@@ -463,7 +475,7 @@ class StageMixin:
         if time.monotonic() - self._stage_at < STAGE_EVERY:
             return
         self._stage_at = time.monotonic()
-        self._stage_task = asyncio.create_task(self._stage_pass())
+        self._stage_task = asyncio.create_task(stall.timed("task · stage", self._stage_pass()))
 
     async def _stage_pass(self) -> None:
         """One pass over every repo with switched teams, each handed to a task of its own (`_stage_repo`) that runs
@@ -538,9 +550,8 @@ class StageMixin:
                 started = frozenset(t for t in teams if not lack and teamstore.started(host_teams, t))
                 jobs = args.get("orders") is not None and args.get("pr_orders") is not None
                 self.__dict__.setdefault("_stage_covers", {})[name] = roomwait.covers(teams, started, jobs)
-                running[name] = asyncio.create_task(
-                    self._stage_repo(calls, root, args, began, name=name), name=f"stage-pass-{name}"
-                )
+                repos_pass = self._stage_repo(calls, root, args, began, name=name)
+                running[name] = asyncio.create_task(stall.timed("task · stage", repos_pass), name=f"stage-pass-{name}")
             if renewed:
                 self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
