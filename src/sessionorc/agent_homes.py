@@ -120,14 +120,15 @@ class HomesMixin:
         """Every live session of the repo at `root`, the home's and its nodes' (§4.4c *A claim no team made*):
         `{id, branch, claims: [{ref, at, forced}]}`, the branch the one its checkout stands on."""
         repo = self._homes_claim_repo(root)
+        graph = self._graph()  # type: ignore[attr-defined]
+        addresses = {id(s): str(a) for a, s in graph.items()}
         out: dict[str, dict[str, Any]] = {}
 
         def row(s: Session) -> dict[str, Any]:
-            address = str(self._address(s))  # type: ignore[attr-defined]
-            branch = (s.git or {}).get("branch")
-            return out.setdefault(address, {"id": address, "branch": branch, "claims": []})
+            address = addresses[id(s)]
+            return out.setdefault(address, {"id": address, "branch": (s.git or {}).get("branch"), "claims": []})
 
-        for s in self._graph().values():  # type: ignore[attr-defined]
+        for s in graph.values():
             if not is_ended(s) and self._claim_repo(s).casefold() == repo.casefold():  # type: ignore[attr-defined]
                 row(s)
         for s, ref, at in self._live_claims(repo=repo):  # type: ignore[attr-defined]

@@ -82,11 +82,10 @@ Mutating — each one is a decision, so check the state first:
   reference**; a reference is a ledger id (`TD-027`), a PR number or a board line, never prose. On
   your own record (`--id`: another's), never overwritten by derivation (§9 invariant 10). A slice
   merged, the entry still yours: `ao progress done <ref> --pr <n> --slice`, before the next slice or a `restart`; the last is a plain `done`. Out of work? `ao progress none --why "<the search>"` **before** you exit (§4.9a).
-- A claim refused as held **on another machine** (*that home cannot be asked from here*): take another entry or ask your person, since no mail reaches that home.
 - **A stage's, an audit's or a job's session** ends its run with **`ao stage end <outcome> [--reason "…"]`** alone
   (§4.9c); a refusal names the failed fact: work on, end again. An entry's end that goes to the person is refused once, saying what the question they will read needs: write it to a file and end again with `--question <file>`. The home took its claim at the offer and the end
   releases it, so it takes no first claim and says no `done`, `none` (the out-of-work line above is a member's) or
-  `ao progress restart`, which is refused (*a stage's session ends its stage*, §4.9e). Working past half a day, it claims its own ref again (`ao progress claim <ref>`): that renews the lease, which lapses after 12h.
+  `ao progress restart`, which is refused (*a stage's session ends its stage*, §4.9e). Working past half a day, it claims its own ref again (`ao progress claim <ref>`): that renews the lease, which lapses after 12h. A claim refused as held on another machine (*that home cannot be asked from here*): take another entry or ask your person, since no mail reaches that home.
 - `ao doing "<one line>"` — what you are doing **now** (§4.8): your card shows it, with its age, in place of your terminal's last lines. Say it when you claim and whenever it changes.
 - `ao keys <id> Key…` — raw keys, not for dialogs, menus, or another agent's composer; `ao focus <id>` attaches a terminal: for people, not for you.
 

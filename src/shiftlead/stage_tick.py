@@ -72,7 +72,7 @@ from shiftlead.stage_fetch import (
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
 from shiftlead.stagerecord import ANY, StageStore, StateError, stage_words
-from shiftlead.statebranch import Elsewhere
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 log = logging.getLogger(__name__)
 
@@ -555,7 +555,7 @@ def _taken(
     sessions: Any,
     checkouts: Mapping[str, Collection[str]],
     local: str,
-    there: Elsewhere,
+    there: Elsewhere = NOWHERE,
 ) -> dict[str, dict[str, Any]] | None:
     """The entries whose work has begun, so no pass offers them afresh (design §4.4 *Work already begun is counted
     apart*): one mark for each open stage record of any team, else one for each entry whose open pull request the
