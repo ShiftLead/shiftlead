@@ -2,17 +2,18 @@
  "id": "TD-3958",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3958",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3958",
  "pr": 7218,
- "entered_at": "2026-12-28T08:22:23Z",
+ "entered_at": "2026-12-28T08:37:37Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "cfa33f0dfb40f6d8c3afb61fb270f0996ecb2a9c",
+   "head": "73e213b2d17fd553cb2ab980793359c6946f82fd",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T08:22:23Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 73e213b2d. The four findings of the last read are fixed: TD-4163's text is back in 4.5a, Not clear's refusal is on TD-3414 with its mark, the tick asks origin in a task of its own with a minute's pause after a failed ask, and the missing tests are there. cadence/precheck is green on this head; I ran 369 tests in the changed areas and all pass, and breaking seven of the rules in turn (the pause, the wait for another home's run, the audit left to another home, who begins work, the ask in a write's span, the name on a refused hand-over, the sweep due again) each failed a test. Both screenshots match their lines. Two findings, both minor. 1. minor: a due sweeper, or a hand of untagged entries, whose start is refused asks origin over and over. `_fill` (agent_tick.py) reads a yes from `_shared_asked`, then `_start_refused` returns and the seat stays due; the yes is used up, so the next tick asks again. I ran `_shared_asked` for 30 ticks that way: 15 asks, about a minute's worth. A start can stay refused for as long as an adapter is missing or the tool's OK for unattended work is not given, on a home alone too. Test `_start_refused` before the ask. 2. minor: with three homes on two accounts, a pull request can be read on two of them. `homes.begins_here` picks one home and, where that one is on another account, answers True here at once; 4.4c (Stuck work, 4) leaves such homes out of the order first and reads here only where none is left. I ran it with a and c on one account, b on another, c doing the shared work, and an entry a session of b's team could take: both a and c begin it, where c alone should. Two homes cannot meet it, and a second home with a team is refused until TD-3960, so it can go to TD-4412, which rewrites this order.",
+   "by": "ao-shiftlead-review-td-3958",
+   "to": "protected-read",
+   "head": "73e213b2d17fd553cb2ab980793359c6946f82fd",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3958",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T08:22:38Z",
+    "ended": "2026-12-28T08:37:37Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1565100,
+      "cache_write": 162452,
+      "input": 26,
+      "output": 13177,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8763
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 44,
+      "output": 33406,
+      "cache_read": 3045830,
+      "cache_write": 414983,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.5973
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T08:37:37Z"
   }
  ],
  "intent": null,
