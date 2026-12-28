@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4487",
+ "holder": null,
  "branch": "build-td-4487",
  "pr": 7288,
  "entered_at": "2026-12-28T22:40:33Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "36370f46502666cae05c944e2ae0f8312e9ff509",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "36370f46502666cae05c944e2ae0f8312e9ff509",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-28T22:40:33Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 36370f465. The three changes do what the Done when asks. On this repo's ledger, without the history, 14.2 s of processor time became 6.0 s with the same hash of the reading and archive; the ledger, entry-id and entry-reference tests (246) and lint pass; without the one_run wrapper texts are parsed up to 6 times. Both findings were raised at the review stage and still stand. 1. minor: src/sessionorc/entryid.py as_held now answers the first held spelling of a number where it answered the last, and neither the pull request nor the history says so; no two entries of a repo should share a number, so nothing should reach it. 2. minor: docs/design/4.4-host-agent.md, 'One reading of this repo's ledger computes for 15.6 s', still tells the repeated parsing in the present tense; 'A ledger is parsed once a reading' below it says the built state.",
+   "by": "ao-shiftlead-protected-read-td-4487",
+   "to": "merge",
+   "head": "36370f46502666cae05c944e2ae0f8312e9ff509",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4487",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T22:40:48Z",
+    "ended": "2026-12-28T22:45:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 221547,
+      "cache_write": 70120,
+      "input": 8,
+      "output": 3626,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6778
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-28T22:45:21Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "36370f46502666cae05c944e2ae0f8312e9ff509",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
