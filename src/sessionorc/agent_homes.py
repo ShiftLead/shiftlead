@@ -99,7 +99,7 @@ class HomesMixin:
         """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn.
         `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
         a **Delete** reads them as the Delete left them."""
-        me = await self._homes_me(root, login=op != "shared")
+        me = await self._homes_me(root, login=op not in ("shared", "promoter"))
         async with self._homes_lock(PurePath(root).name):
             if in_turn is not None:
                 kw.update(await in_turn())

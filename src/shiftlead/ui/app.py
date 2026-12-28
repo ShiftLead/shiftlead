@@ -8202,7 +8202,12 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 ),
                 # the promote block is read at main's head, a `git show` per checkout (TD-2339): off the loop
                 "repos": await asyncio.to_thread(
-                    setmod.repo_cards, local_files["repos"], got.get("repos"), (info or {}).get("pulls"), readings
+                    setmod.repo_cards,
+                    local_files["repos"],
+                    got.get("repos"),
+                    (info or {}).get("pulls"),
+                    readings,
+                    (info or {}).get("promotes"),
                 ),
                 # **Sweep** (§4.5a, §4.9b *The switch*, TD-1091): the switch and a line per registered checkout
                 "sweep": setmod.sweep_card(got.get("sweep"), local_files["repos"], fleet, readings, profiles),

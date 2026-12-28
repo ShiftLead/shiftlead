@@ -1992,6 +1992,8 @@ def promote_lines(promotes: Any, now: datetime) -> list[dict[str, Any]]:
     for repo, r in sorted((promotes or {}).items()) if isinstance(promotes, Mapping) else ():
         if not isinstance(r, Mapping) or not isinstance(r.get("green"), Mapping) or not r["green"].get("sha"):
             continue
+        if r.get("elsewhere") is not None:  # another home promotes it (§4.4c *One for all*)
+            continue
         g = r["green"]
         main7 = str(r.get("main") or "")[:7]
         green = {

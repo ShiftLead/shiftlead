@@ -1229,7 +1229,8 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     ]
     more["page"] = build.info()
     chip = build.chip(b, str(info.get("started_at") or ""), a, **more)
-    if repo and chip.get("cls") == "behind":
+    elsewhere = ((info.get("promotes") or {}).get(repo) or {}).get("elsewhere")  # no row to link to (§4.4c)
+    if repo and elsewhere is None and chip.get("cls") == "behind":
         # *main +n* links to the Inbox's promote row, the chip's one pressable part: the press is the row's (TD-581)
         chip["link"], chip["href"] = f"main +{a['ahead']}", f"/inbox#promote-{quote(str(repo))}"
     return chip
@@ -1305,6 +1306,7 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
         "text": " · ".join(w for w in words if w),
         "held": f"rolled back to {str(held.get('sha') or '')[:7]}" if held else "",
         "repo": name,
+        "press": p.get("elsewhere") is None,  # no **Promote** where another home promotes it (§4.4c)
     }
 
 

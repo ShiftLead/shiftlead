@@ -25,6 +25,7 @@ import yaml
 
 from sessionorc import gatesweep, gitinfo, yamltext
 from sessionorc import ledgerboard as lb
+from sessionorc import promote as promote_mod
 from sessionorc.instants import instant
 from shiftlead import flow3, stage_job
 from shiftlead.stage_audit import lease_ref
@@ -85,6 +86,15 @@ def stopped_words(repo: str, teams: Iterable[str], name: str) -> str:
         f"{repo}'s teams {', '.join(sorted(teams))} are {name}'s, so this home has stopped them. If {name} is this "
         "home's old machine, take its work over"
     )
+
+
+def elsewhere_words(name: str, repo: str) -> str:
+    return f"{name} promotes {repo}: press it there"
+
+
+def copy_words(repo: str) -> str:
+    """`aside_words` as a promote is refused with it (§4.4c *Work that belongs to no team*)."""
+    return f"another machine runs as this home on {repo}: run `ao repo homes --new-id` on the copy"
 
 
 def aside_words(repo: str) -> str:
@@ -582,6 +592,47 @@ def shared_word(state: Mapping[str, Any], branch: Branch, repo: str, me: str) ->
     return YES if not branch.present or does_shared(branch.shared, me) else NO
 
 
+def promoter(
+    *, each_home: bool, branch: Branch | None, repo: str, me: str, held: str | None
+) -> tuple[str | None, str, bool]:
+    """Whether this home promotes `repo` (§4.4c *The repo's file says whether each home has a live copy of its own*),
+    from one reading of the branch (None: none taken) and why it is `held` back (`held_back`): `(elsewhere, refusal,
+    named)`. `elsewhere` is None where this home promotes, else the other home's name ("" where it is held back),
+    `refusal` the words a press is refused with, `named` whether `shared.json` names this home."""
+    named = bool(branch and branch.present and (branch.shared or {}).get("home") == me)
+    if each_home:
+        return None, "", named
+    if held:
+        return "", copy_words(repo) if held == aside_words(repo) else held, named
+    if branch is None or not branch.present or does_shared(branch.shared, me):
+        return None, "", named
+    name = shared_name(branch, me)
+    return name, elsewhere_words(name, repo), named
+
+
+def promoter_asked(store: StageStore, me: Me, state: Mapping[str, Any], *, repo: str) -> dict[str, Any]:
+    """`promoter` over a tip asked of origin now, as a duty asks (§4.4c *A duty asks whose the work is as it begins*),
+    of a repo with no `each_home`: `{elsewhere, refused, named, check}`, `check` as `shared_word`'s. A repo with no
+    origin has one home. Raises `StateError` where origin cannot be asked."""
+    store.home = me.id
+    if not store.has_origin():
+        return {"elsewhere": None, "refused": "", "named": False, "check": False}
+    store.ask()
+    branch = read(store)
+    held = held_back(state, branch, repo, me.id)
+    elsewhere, refused, named = promoter(each_home=False, branch=branch, repo=repo, me=me.id, held=held)
+    check = shared_word(state, branch, repo, me.id) == CHECK
+    return {"elsewhere": elsewhere, "refused": refused, "named": named, "check": check}
+
+
+def _note_move(store: StageStore, me: str, branch: Branch, now: datetime) -> None:
+    """The wait after a move (§4.4c *`auto` waits for one press after a move*): the mark beside `last.json`, written
+    before `shared.json` is changed from another home's id to this one's. A change that writes the file does this."""
+    old = str((branch.shared or {}).get("home") or "")
+    if old and old != me:
+        promote_mod.note_move(store.root.name, name_of(old, branch.files), now)
+
+
 def ours(store: StageStore, me: str) -> bool:
     """Whether the shared work is this home's by the tip this read is over: a duty that begins with a write on the
     branch asks in that write's span, whose lease is on the tip read (§4.4c). `me` "" (no home known) is a home
@@ -952,6 +1003,8 @@ def _settle(
             # only the hourly `seen` rests on nothing the other homes hold; a change of the list, or of who does the
             # shared work, does
             also = {SHARED: shared_text(me.id, now, "start" if taking == "first" else "pass")} if taking else None
+            if taking:
+                _note_move(store, me.id, branch, now)
             again = not changed and not taking
             write_file(store, me.id, wanted, state, save, now, f"shiftlead: home {me.name}", also, again=again)
     except StateMoved:
@@ -1197,6 +1250,7 @@ def take_over(
         shared = branch.shared
         if source is not None:
             if shared and shared.get("home") == source:
+                _note_move(store, me.id, branch, now)
                 changes[SHARED] = shared_text(me.id, now, "take-over")
             gone = {"name": branch.files[source].get("name"), "taken": {"by": me.id, "at": _iso(now)}}
             changes[_path(source)] = json.dumps(gone, indent=1) + "\n"
@@ -1420,6 +1474,11 @@ def call(
     store, mine = StageStore(root), Me(str(me["id"]), str(me["name"]), me.get("login"))
     if op == "shared":
         return shared_work(store, mine, state, **kw)
+    if op == "promoter":
+        return promoter_asked(store, mine, state, **kw)
+    if op == "promoter_last":
+        branch, held = kw["branch"], kw["held"]
+        return promoter(each_home=False, branch=branch, repo=kw["repo"], me=mine.id, held=held)
     if op == "step":
         return step(store, mine, state, save, **kw)
     if op == "start":
