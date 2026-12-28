@@ -485,8 +485,8 @@ def give_back(store: StageStore, team: str, key: str, run: Mapping[str, Any] | N
 def land_filing(
     store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, r: AuditReach, now: datetime
 ) -> dict | None:
-    """Merge the run's accepted filing pull request by the merge gate's steps at `filing_head` (§4.9c *Findings that
-    share a cause share an entry*, TD-3038): the gate's script, then cadence step 5's merge (`stage_merge.
+    """Merge the run's accepted filing pull request by the merge gate's steps at `filing_head` (§4.9c *Findings worked
+    together share an entry*, TD-3038): the gate's script, then cadence step 5's merge (`stage_merge.
     gate_and_land`). It passes and merges: `merged`. A refusal of any cause (a row failed, a conflict, a head moved, the
     pull request no longer open): `refused`. No reading leaves the mark for the next pass; past an hour since the end
     marked it, `unread`. Each end but `merged` leaves the pull request to the seat for pull requests nobody holds, as a

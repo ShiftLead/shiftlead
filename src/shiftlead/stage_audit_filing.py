@@ -1,13 +1,14 @@
-"""An audit's filing pull request under `batch:`, checked at its end (design §4.9c *Findings that share a cause share an
-entry*, TD-3038).
+"""An audit's filing pull request under `batch:`, checked at its end (design §4.9c *Findings worked together share an
+entry*, TD-4407).
 
-Under `batch: {by: cause, max: <n>}` an audit's `findings-filed` names its one filing pull request (`--filing <n>`),
-and the home refuses the end, naming the entry and the fact, unless: the pull request is open and no fork's; it adds the
-file of every entry the end names and of no other; each entry, read at its head, has a one-line `**Cause:**` in one of
-the four forms (`cause_problem`) and a `**Findings:**` of one to `n` lines, each `- <where> — <what> (Cause: <cause>)`
-citing that cause (a `coverage goal` or `coverage waivers` entry's lines bounded by *Coverage*'s rules, never by `n`);
-and the entries that share a cause are as few as the cap allows, every one but the last holding `n` findings. The home
-checks a cause's form and its words, never that its findings truly share it.
+Under `batch: {findings: <n>, files: <m>}` an audit's `findings-filed` names its one filing pull request
+(`--filing <n>`), and the home refuses the end, naming the entry and the fact, unless: the pull request is open and no
+fork's; it adds the file of every entry the end names and of no other; each entry, read at its head, has a one-line
+`**Group:**` of one of the four kinds (`KINDS`) and a `**Findings:**` of one to `n` lines in at most `m` different
+files, each `- <where> — <what> (Cause: <cause>)` with its own cause in one of the two forms (`cause_problem`), one
+line alone where the kind is `behaviour` or the entry `design-first`; and no two entries would fit in one. An entry
+with `**Cause:** coverage goal` or `coverage waivers` is no group: its lines cite that cause, *Coverage*'s rules bound
+them, and one entry holds each. The home checks a form and its words, never that the findings truly belong together.
 
 Under `list: <n>` (§4.9c *An audit looks for work that earns too little*, TD-3645) the pull request adds **one**
 entry, the list, and `list_refusal` checks that entry instead: its decision gate, Ask, Answers, a `Lifts:` naming
@@ -22,14 +23,23 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import combinations
 
 from sessionorc import entryid
 from sessionorc import ledger as ledger_mod
 from sessionorc import ledgerboard as lb
 from shiftlead import flow3
 
-COVERAGE = ("coverage goal", "coverage waivers")  # *Coverage*'s own causes (TD-3040), bounded by its rules, not `max`
-RULE = "§4.9c *Findings that share a cause share an entry*"
+COVERAGE = ("coverage goal", "coverage waivers")  # *Coverage*'s own causes (TD-3040), not bounded by `batch:`
+KINDS = ("tests", "documents", "code", "behaviour")  # what an entry's fix changes: closed
+ALONE = "behaviour"  # the kind whose entry holds one finding
+GROUP = re.compile(r"(?P<kind>\S+) — \S.*")
+LINES_NO = re.compile(r":\d+(?:-\d+)?$")  # a `<where>`'s line or range, after its path
+RULE = "§4.9c *Findings worked together share an entry*"
+NEW_FORM = (
+    "a `**Group:**` line, `<kind> — <what the findings share>` (" + ", ".join(f"`{k}`" for k in KINDS) + "), and "
+    "`**Findings:**`, one `- <where> — <what> (Cause: <cause>)` a finding, each with its own cause"
+)
 LIST_RULE = "§4.9c *An audit looks for work that earns too little*"
 NUMBERED = re.compile(r"- (?P<n>\d+)\. .+")
 PR_CAUSE = re.compile(r"#([1-9]\d*)")
@@ -73,6 +83,20 @@ def section(text: str, name: str) -> list[str] | None:
     return None
 
 
+def lines_of(text: str | None) -> list[str]:
+    """Every line of the entry's `**Findings:**` list: its section up to the next bold header or `## ` heading. A blank
+    line does not end it, since `ledger.py edit` keeps one between items; a `---` rule is no line."""
+    lines = iter((text or "").splitlines())
+    head = "**Findings:**"
+    first = next((x[len(head) :] for x in lines if x.startswith(head)), "")
+    out = [first.strip()]
+    for line in lines:
+        if line.startswith(("**", "## ")):
+            break
+        out.append(line.strip())
+    return [x for x in out if x and x.strip("-")]
+
+
 def merged_in(subjects: Sequence[str]) -> set[int]:
     """The pull requests a run's range merged, from its first-parent commits' subjects (`... (#<n>)`)."""
     return {int(m.group(1)) for s in subjects if (m := MERGED_SUBJECT.search(s))}
@@ -93,10 +117,7 @@ def cause_problem(
         return None if int(m.group(1)) in got else f"`{cause}` was not merged in the run's range"
     path, _, words = cause.partition(" ")
     if not words.strip():
-        return (
-            f"`{cause}` is a bare path: a cause is a path followed by the words in it that the findings share, "
-            "`#<n>`, `coverage goal` or `coverage waivers`"
-        )
+        return f"`{cause}` is a bare path: a cause is a path followed by at least one word that is in it, or `#<n>`"
     text = file_at(path)
     if text is None:
         return f"`{path}` is no file at the filing pull request's head"
@@ -129,21 +150,33 @@ def _pr_problem(named: Sequence[str], pr: Filing | None, number: int, key: str) 
     return None
 
 
+@dataclass(frozen=True)
+class _Read:
+    """A filed entry as its check read it: `kind` its `**Group:**`'s, or a coverage cause; `apart` whether nothing
+    is ever added to it (`behaviour`, `design-first` or with a blocker)."""
+
+    tid: str
+    kind: str
+    lines: int
+    files: frozenset[str]
+    apart: bool = False
+
+
 def refusal(
     named: Sequence[str],
     pr: Filing | None,
     number: int,
-    cap: int,
+    cap: flow3.Batch,
     entry_at: Callable[[str], str | None],
     file_at: Callable[[str], str | None],
     merged: Callable[[], Collection[int] | None],
 ) -> str | None:
     """Why the end that names `named` and the filing pull request `number` (`pr` as read, None: not read) is refused
-    under a cap of `cap`, or None. `entry_at(tid)` and `file_at(path)` read a file at the pull request's head (None:
+    under the limit `cap`, or None. `entry_at(tid)` and `file_at(path)` read a file at the pull request's head (None:
     absent); `merged()` the pull requests merged in the run's range (None: not read)."""
     if why := _pr_problem(named, pr, number, "batch"):
         return why
-    causes: dict[str, list[tuple[str, int]]] = {}
+    read: list[_Read] = []
     for tid in named:
         text = entry_at(tid)
         if text is None:
@@ -151,18 +184,26 @@ def refusal(
         got = _entry_problem(tid, text, cap, file_at, merged)
         if isinstance(got, str):
             return got
-        causes.setdefault(got[0], []).append((tid, got[1]))
-    for cause, held in causes.items():
-        if len(held) < 2:
+        read.append(got)
+    return _together_problem(read, cap)
+
+
+def _together_problem(read: Sequence[_Read], cap: flow3.Batch) -> str | None:
+    """Why the entries, each in form, are refused together, or None: two of one coverage cause, or two that would fit
+    in one."""
+    for a, b in combinations(read, 2):
+        if a.kind != b.kind:
             continue
-        ids = ", ".join(t for t, _ in held)
-        if cause in COVERAGE:
-            return f"{ids} share the cause `{cause}`: one entry holds it"
-        if len(short := [t for t, n in held if n < cap]) > 1:
-            return (
-                f"{ids} share the cause `{cause}`, and {', '.join(short)} each hold fewer than {cap} findings: entries "
-                f"of one cause are as few as the cap allows, every one but the last holding {cap}"
-            )
+        if a.kind in COVERAGE:
+            return f"{a.tid}, {b.tid} share the cause `{a.kind}`: one entry holds it"
+        together, files = a.lines + b.lines, a.files | b.files
+        if a.apart or b.apart or not a.files & b.files or together > cap.findings or len(files) > cap.files:
+            continue
+        return (
+            f"{a.tid} and {b.tid} would fit in one entry: both `{a.kind}`, with `{sorted(a.files & b.files)[0]}` in "
+            f"common, and together {together} findings in {len(files)} files, inside {cap.findings} in {cap.files}: "
+            f"file them as one ({RULE})"
+        )
     return None
 
 
@@ -225,34 +266,75 @@ def _list_entry_problem(tid: str, text: str, cap: int) -> str | None:
 def _entry_problem(
     tid: str,
     text: str,
-    cap: int,
+    cap: flow3.Batch,
     file_at: Callable[[str], str | None],
     merged: Callable[[], Collection[int] | None],
-) -> str | tuple[str, int]:
-    """Why the entry's two sections are refused, or `(its cause, its findings' count)`."""
+) -> str | _Read:
+    """Why the entry is refused, or what was read of it."""
     said = section(text, "Cause")
-    if not said:
-        return f"{tid} has no `**Cause:**` (write it with `ledger.py edit --section Cause`)"
-    if len(said) > 1:
+    cause = _flat(said[0]) if said else ""
+    if cause in COVERAGE:
+        return _coverage_problem(tid, text, cause, len(said or []))
+    group = section(text, "Group")
+    if not group:
+        return f"{tid} has no `**Group:**`: an entry is {NEW_FORM}, written with `ledger.py edit` ({RULE})"
+    m = GROUP.fullmatch(group[0].strip()) if len(group) == 1 else None
+    if m is None:
+        return f"{tid}: its `**Group:**` is one line, `<kind> — <what the findings share>` ({RULE})"
+    kind = m.group("kind")
+    if kind not in KINDS:
+        return f"{tid}: its `**Group:**` has the kind `{kind}`, not one of {', '.join(f'`{k}`' for k in KINDS)}"
+    lines = lines_of(text)
+    if not lines:
+        return f"{tid} has no `**Findings:**` (write it with `ledger.py edit --section Findings`)"
+    files = set()
+    for line in lines:
+        got = _finding_line(tid, line)
+        if isinstance(got, str):
+            return got
+        where, own = got
+        if own in COVERAGE:
+            return f"{tid}: `{line}`: `{own}` is a `**Cause:**` entry's, never a finding's in a group ({RULE})"
+        if why := cause_problem(own, file_at, merged):
+            return f"{tid}: {why}"
+        files.add(LINES_NO.sub("", where))
+    if len(lines) > cap.findings:
+        return f"{tid} holds {len(lines)} findings, past the limit of {cap.findings}: file the rest in another entry"
+    if len(files) > cap.files:
+        return f"{tid} names {len(files)} files, past the limit of {cap.files}: file the rest in another entry"
+    found = lb.entries(text)
+    fields = found[0]["fields"] if found else {}
+    design = fields.get("kind", "").strip().lower() == "design-first"
+    if len(lines) > 1 and (kind == ALONE or design):
+        what = f"is `{ALONE}`" if kind == ALONE else "is `design-first`"
+        return f"{tid} {what} and holds {len(lines)} findings: such an entry holds one ({RULE})"
+    blocked = fields.get("blocked by", "").strip() not in ("", "—", "-")
+    return _Read(tid, kind, len(lines), frozenset(files), kind == ALONE or design or blocked)
+
+
+def _finding_line(tid: str, line: str) -> str | tuple[str, str]:
+    """Why `line` is no finding's line, or `(its <where>, its cause)`."""
+    m = FINDING.fullmatch(line.strip())
+    if m is None or not WHERE.fullmatch(m.group("where")):
+        return f"{tid}: `{line.strip()}` is no finding's line, `- <where> — <what> (Cause: <cause>)`"
+    return m.group("where"), _flat(m.group("cause"))
+
+
+def _coverage_problem(tid: str, text: str, cause: str, said: int) -> str | _Read:
+    """A `coverage goal` or `coverage waivers` entry's check: its `**Cause:**` one line, and every finding's line
+    citing it. *Coverage*'s rules bound how many."""
+    if said > 1:
         return f"{tid}: its `**Cause:**` is one line"
-    cause = _flat(said[0])
-    if why := cause_problem(cause, file_at, merged):
-        return f"{tid}: {why}"
-    lines = section(text, "Findings")
+    lines = lines_of(text)
     if not lines:
         return f"{tid} has no `**Findings:**` (write it with `ledger.py edit --section Findings`)"
     for line in lines:
-        m = FINDING.fullmatch(line.strip())
-        if m is None or not WHERE.fullmatch(m.group("where")):
-            return f"{tid}: `{line.strip()}` is no finding's line, `- <where> — <what> (Cause: <cause>)`"
-        if _flat(m.group("cause")) != cause:
-            return (
-                f"{tid}: `{line.strip()}` cites `{_flat(m.group('cause'))}`, not the entry's cause `{cause}`: findings "
-                "with different causes are never batched, even in one file"
-            )
-    if cause not in COVERAGE and len(lines) > cap:
-        return f"{tid} holds {len(lines)} findings, past the cap of {cap}: file the rest of its cause in another entry"
-    return cause, len(lines)
+        got = _finding_line(tid, line)
+        if isinstance(got, str):
+            return got
+        if got[1] != cause:
+            return f"{tid}: `{line}` cites `{got[1]}`, not the entry's cause `{cause}`"
+    return _Read(tid, cause, len(lines), frozenset())
 
 
 def added_entries(files: Sequence[str], ledger: str, at_base: Callable[[str], bool]) -> tuple[str, ...]:
@@ -266,8 +348,8 @@ def added_entries(files: Sequence[str], ledger: str, at_base: Callable[[str], bo
     return tuple(dict.fromkeys(out))
 
 
-def cap_of(doc: Mapping[str, object] | None, key: str) -> int | None:
-    """The `batch:` cap of the audit `key` of a flow `doc`, or None where it has none."""
+def cap_of(doc: Mapping[str, object] | None, key: str) -> flow3.Batch | None:
+    """The `batch:` limit of the audit `key` of a flow `doc`, or None where it has none."""
     for a in (doc or {}).get("audits") or []:  # type: ignore[union-attr]
         if isinstance(a, Mapping) and flow3.key_of(a.get("name")) == key:
             return flow3.batch_of(a)

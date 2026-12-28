@@ -125,6 +125,10 @@ not mix:
   `build`, `design-build-review` (*designed, not built*, TD-4122) and `hands-on`, where the person approves each design
   and each finished build (*designed, not built*, TD-4286). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul;
   TD-307), reshaped 2026-11-21 (TD-1954).
+- **stand-in** — the model a team runs wherever its flow names another one, set once for each model on the team page, so
+  that a built-in flow runs on the logins the person has (*designed, not built*, design §4.9d *A team may run another model
+  in place of one its flow names*, TD-4347). *Not:* a fallback: it runs always, not when the named model is missing. —
+  *proposed* 2026-12-27.
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
@@ -165,7 +169,7 @@ not mix:
   2026-12-25 (TD-3963; *designed, not built*, TD-4132 and TD-4133). *Not:* escape, although the field is `Escaped from:`.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
   its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
-  where to look, it files the problems it finds in entries, those one session would fix together in one entry where its flow batches them (a **group**; *designed, not built*, TD-4407: today those of one cause),
+  where to look, it files the problems it finds in entries, those one session would fix together in one entry where its flow batches them (a **group**),
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
   A repo may add one of its own to a built-in flow (*designed, not built*, TD-4124). *Not:* what a
