@@ -2,22 +2,29 @@
  "id": "TD-4319",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4319",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4319",
  "pr": 7215,
- "entered_at": "2026-12-28T03:37:52Z",
+ "entered_at": "2026-12-28T03:42:05Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "377c0373aefb282b4bec5e6b3bb9df6e718e7142",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:37:52Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7215 at 377c0373a: changes wanted. Five findings need a fix and another read, two are minor. 1. [build-changing] Sessions at once (\u00a74.2a). `at_once` is \"the most unattended sessions\" on the account, then \"A person's own session counts and is never refused\". TD-4440 item 2 counts only unattended ones. Builders will differ on whether a person's open session stops every stage at the default of 1. Say which; the synopsis should say it too. 2. [build-changing] Nothing lets a new login be billed `own`. Only the Settings form and `ao login set` gain the value (\u00a74.5a, TD-4440 item 1). \"+ Add login\", its \u00a74.5a row, `ao login add --billing` (\u00a74.2b; cli.py offers logins.BILLINGS) and the add form in the tools template offer subscription or metered. \u00a74.3 says an opencode login billed any other way is refused, an unset billing is read as subscription (profiles.py `_login_profile`), and `identity`'s `own` is \"offered at Add, never applied\". Say how a new opencode login gets `own`, and update \u00a74.2b's text that billing is read as subscription or metered. 3. [build-changing] The Tools page will still ask for Allow. opencode's `usage` and `limited` are gaps, and \u00a74.2b *The page* and the \u00a74.5a Allow row draw \"Not run unattended ... \u00b7 Allow\" for any adapter that lacks either. The `own` exception changes only \u00a74.3 and TD-4440 item 5 (create, set_mode, needs_ok, pick). This contradicts \"it needs no OK\" and the synopsis's \"no Allow to give\". Carry the exception to that line and its row. 4. [build-changing] The walk, the smoke and the judge cannot run on an `own` login. scripts/conformance.py `scratch_profile` takes the entry from the live `profiles.yml` and `write_profiles` declares it in the scratch home's `profiles.yml`, where \u00a74.2a says `own` is refused. An opencode profile without it is subscription, which is refused too. TD-4443 items 2 and 3, and \u00a74.3 *Adding a tool* steps 5 and 6, depend on these runs, and no section or build changes them. 5. [build-changing] The window rule (\u00a74.8, TD-4441). (a) `model_window(home, family)` takes a family (fable, opus, sonnet, haiku), but Claude Code is to answer from CONTEXT_WINDOWS, keyed by model id prefix, where one family holds 200k and 1M models (sonnet-4-6 and sonnet-5; opus-4-6 and opus-5). Say which window a family gets. (b) \u00a74.3 says \"On other tools this changes nothing\", but three quarters of a 200k window (haiku-4-5) writes 150k where a role says 300k. Correct the sentence or the rule. 6. [minor] TD-4319 \"Worth keeping\", *Stores or adds*, leaves out the window check the design adds to every unattended launch and every written bound, on every tool. 7. [minor] \u00a74.5a: both appended passages in the Tools page rows follow the old last sentence with no full stop (\"no top-bar tab A login on ...\"), and \u00a74.3 gives the \"not tried\" line a link to the README that the \u00a74.5a row does not have.",
+   "by": "ao-shiftlead-first-read-td-4319",
+   "to": "design",
+   "head": "377c0373aefb282b4bec5e6b3bb9df6e718e7142",
+   "findings": {
+    "all": 7,
+    "blocking": 5
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4319",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:39:23Z",
+    "ended": "2026-12-28T03:42:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 983941,
+      "cache_write": 121833,
+      "input": 22,
+      "output": 7028,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.656
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:42:05Z"
   }
  ],
  "intent": null,
