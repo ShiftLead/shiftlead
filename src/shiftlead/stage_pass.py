@@ -43,6 +43,7 @@ from shiftlead.stage_make import Made
 from shiftlead.stage_read import EntryFacts, pickable_on, reading_on
 from shiftlead.stage_start import Work
 from shiftlead.stagerecord import ANY, StageStore, StateError, StateMoved, flow_version, session_fields
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 log = logging.getLogger(__name__)
 
@@ -651,6 +652,7 @@ def repo_facts(
     jobs: Collection[int] = (),
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     moves_to: Collection[str] | None = None,
+    there: Elsewhere = NOWHERE,
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -685,7 +687,7 @@ def repo_facts(
         entries=tuple(entries),
         teams=teams_on(read) if moves_to is None else tuple(moves_to),
         rows=rows,
-        held=held_read(rows, sessions, checkouts, local=local),
+        held=held_read(rows, sessions, checkouts, local=local, there=there, repo=Path(root).name),
         jobs=jobs,
         branches=branches,
         protected=protected,
@@ -704,6 +706,7 @@ def repo_facts(
         limits=limits,
         gates=gates,
         disk_full=disk_full,
+        there=there,
         not_live=frozenset(not_live),
     )
 

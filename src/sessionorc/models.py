@@ -385,6 +385,8 @@ class ProgressEntry:
     # rule 10's read at a head clears it; `unknown` when the home could not read them. Not `checks`,
     # which rule 10's record field and the PR reading already use.
     ci: str | None = None
+    # claimed with `--force`: the homes' step ends no such claim for what another home holds (§4.4c)
+    forced: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

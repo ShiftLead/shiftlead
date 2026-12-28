@@ -75,6 +75,7 @@ from shiftlead.stage_fetch import (
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
 from shiftlead.stagerecord import ANY, StageStore, StateError, stage_words
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 log = logging.getLogger(__name__)
 
@@ -337,6 +338,7 @@ def run(
     another home is listed and each has a copy of its own (§4.4c)."""
     root = Path(root)
     elsewhere = homes.not_mine(home, branch_of_homes, now)
+    there = homes.elsewhere(home, branch_of_homes, now)
 
     def ours() -> bool:  # asked in the span of the write a shared duty begins with (§4.4c)
         return homes.ours(store, home)
@@ -423,6 +425,7 @@ def run(
             jobs=jobs,
             disk_full=disk_full,
             moves_to=moves_to,
+            there=there,
             not_live=not_live,
         )
 
@@ -498,6 +501,7 @@ def run(
                 protected=protected,
                 disk_full=disk_full,
                 elsewhere=elsewhere,
+                there=there,
                 ours=ours,
                 begins=begins,
             )
@@ -538,7 +542,7 @@ def run(
     got = dataclasses.replace(got, **accounts(got, jobs, audits, visited))
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
         got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs, branch_of_homes, home))
-    got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local))
+    got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local, there))
     fresh = now or datetime.now(UTC)
     refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
     got = dataclasses.replace(got, start_refused=refused)
@@ -620,6 +624,7 @@ def _taken(
     sessions: Any,
     checkouts: Mapping[str, Collection[str]],
     local: str,
+    there: Elsewhere = NOWHERE,
 ) -> dict[str, dict[str, Any]] | None:
     """The entries whose work has begun, so no pass offers them afresh (design §4.4 *Work already begun is counted
     apart*): one mark for each open stage record of any team, else one for each entry whose open pull request the
@@ -636,7 +641,7 @@ def _taken(
         for tid, record in records.items():
             if not record.get("closed_at"):
                 out[tid] = _record_mark(record)
-        held = held_read(rows, sessions, checkouts, local=local) or ()
+        held = held_read(rows, sessions, checkouts, local=local, there=there, repo=root.name) or ()
         named = stage_job.named_prs(jobs)
         for entry in entries:
             tid = str(entry.get("id") or "")
@@ -952,6 +957,7 @@ def _jobs(
     protected: Collection[str] | None = None,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    there: Elsewhere | None = None,
     ours: Callable[[], bool] | None = None,
     begins: stage_job_tick.Begins | None = None,
 ) -> dict[str, Any]:
@@ -1009,6 +1015,7 @@ def _jobs(
         protected=protected,
         disk_full=disk_full,
         elsewhere=elsewhere,
+        there=there,
         ours=ours,
         begins=begins,
     )
@@ -1069,6 +1076,8 @@ def unteamed_waits(
         local=local,
         cannot=lambda: None,
         elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
+        there=homes.elsewhere(home, branch_of_homes, now),
+        repo=Path(root).name,
         begins=None
         if branch_of_homes is None
         else functools.partial(homes.begins_here, home, branch_of_homes, now=now),

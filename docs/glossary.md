@@ -325,14 +325,14 @@ not mix:
   (The *home* of an agent — its checkout — is a different, older sense; say *home host agent* when
   the context could mean either.) *Several homes on one repo*: each its own host agent, sharing only the repo's
   origin (design §4.4c, TD-2033; each home's file and a team belonging to one home are built, TD-3956, and two
-  writers on one branch, TD-3957; the rest designed, not built).
+  writers on one branch, TD-3957, and one home doing the shared work, TD-3958; the rest designed, not built).
 - **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
   sweeper (until TD-4413, from which each home fills its own, design §4.4d *The chores, one by one*), sync merges, the
   daily gate sweep (but for waits another home's own log answers), a rank place for an entry that has none, untagged
   entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one live copy serves all,
   and whatever no rule gives to a home. With several homes on a repo, one of them does it (design §4.4c *Work that
-  belongs to no team*). With several people on the repo it passes to another person's home by that person's press alone
-  (design §4.4d, TD-4163). — *proposed* 2026-12-24 (TD-2033).
+  belongs to no team*). With several people on the repo it is to pass to another person's home by that person's press alone
+  (design §4.4d, TD-4163; *designed, not built*, TD-4414). — *proposed* 2026-12-24 (TD-2033).
 - **the home's person** — the name on a repo's `People:` line that a home's pages, answers and questions go by; with
   several people on one repo, each home has its own (design §4.4d *Whose home it is*; *designed, not built*, TD-4410).
   *Not:* the account, which is the code host's sign-in and decides whose pull request it is. — *proposed* 2026-12-27
@@ -342,7 +342,7 @@ not mix:
 - **sandbox node** — a node in a microVM the home makes with Docker Sandboxes, where agents hold placeholders and not
   the secrets, and reach only allowed hosts (design §4.4a *A sandbox node*; *designed, not built*, TD-3270). *Not:* a
   container node, which shares the home's kernel and holds its tokens inside. — *proposed* 2026-12-24.
-- **code host** — the site a repo's pull requests live on: GitHub, GitLab, Bitbucket, Gitea; read from the origin's address and agent-cadence's `forge` setting (design §4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). *Not:* host (a machine ShiftLead runs on). *Also:* forge, its name in code and in the setting. — *proposed* 2026-12-25 (the designer).
+- **code host** — the site a repo's pull requests live on: GitHub, GitLab, Bitbucket, Gitea; read from the origin's address and agent-cadence's `forge` setting (design §4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). Pull requests are read on GitHub and GitLab alone (§4.4 *Which code hosts are read*). *Not:* host (a machine ShiftLead runs on). *Also:* forge, its name in code and in the setting. — *proposed* 2026-12-25 (the designer).
 - **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself, `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
