@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-3971",
+ "holder": null,
  "branch": "build-td-3971",
  "pr": 7245,
  "entered_at": "2026-12-28T18:11:07Z",
@@ -14,7 +14,7 @@
  },
  "moves": 6,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -23,6 +23,11 @@
   "review": {
    "head": "5f1ed54e8a87810455caab942139af118dbd9fcc",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "5f1ed54e8a87810455caab942139af118dbd9fcc",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -308,6 +313,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T18:11:07Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at 5f1ed54e8. Ready: who promotes, the ask before auto starts, the press's refusals in every form and the wait after a move do what \u00a74.4c and the Done-when say. The 70 tests I ran in four files pass, and test_one_home_promotes.py fails when I disable any of five parts: the move mark, the press's refusal, the wait, its ending, or the held-back rule. The three screenshots match their lines, promote/live carries TD-3958, `ao repo homes` lists one home for shiftlead, and the branch merges with main cleanly. Two minor findings, neither possible until a second home can start (TD-3960), so both want a line on TD-3960 or an entry of their own before then. 1. minor: after a host agent's restart with origin away, a home that does not promote the repo takes a rollback. The last reading of the branch is in memory alone (agent_homes.py _homes_predicate), so _promoter_last (agent_promote.py) finds none and refuses nothing. I ran it on the PR's two-home fixture: beta, restarted with origin away, accepted `ao promote --sha <old>` and moved the shared live copy, where before the restart it is refused with \"alpha promotes repo: press it there\". \u00a74.4c says a press then goes by the last reading, and does not say what holds when a restart has lost it. The clone's own copy of the state branch could answer. 2. minor, raised by the last read and still written on no entry: live at main's head ends the wait while the first home's smoke is still running, so a smoke that then fails and rolls back is undone by the new home's auto. I confirmed it by reading survey() and did not run it again.",
+   "by": "ao-shiftlead-protected-read-td-3971",
+   "to": "merge",
+   "head": "5f1ed54e8a87810455caab942139af118dbd9fcc",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-3971",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T18:11:29Z",
+    "ended": "2026-12-28T18:17:05Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 571132,
+      "cache_write": 130559,
+      "input": 14,
+      "output": 8034,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3194
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T18:17:05Z"
   }
  ],
  "intent": null,
@@ -346,5 +392,10 @@
  },
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "5f1ed54e8a87810455caab942139af118dbd9fcc",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
