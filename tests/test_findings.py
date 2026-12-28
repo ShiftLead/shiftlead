@@ -132,6 +132,30 @@ def test_a_finding_whose_own_words_hold_an_arrow_is_read_right(base):
     assert findings.split(f"{C} → tested — a → b", [C]) == (C, "tested — a → b")
 
 
+# a cause is words verbatim from a file, which may hold `) → ` itself, a word of an end after it too
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- d.md:1 — names the wrong next stage (Cause: d.md (takes `any`) → merge)",
+        "- d.md:2 — stops short (Cause: d.md (a walk) → fixed point)",
+    ],
+)
+def test_a_finding_whose_own_words_hold_a_bracket_then_an_arrow_is_read_whole(line):
+    base = entry(lines=(line, B))
+    for end in ("fixed", "tested — a → b"):
+        taken(forge(entry(lines=ended((line, end), (B, "fixed"))), base=base))
+        taken(forge(entry(lines=ended((line, end), (B, "fixed"))), base=None))
+    lines = ended((line, "left to TD-9"), (B, "fixed"))
+    rest = {("docs/ledger/TD-9.md", HEAD): entry("TD-9", (line,))}
+    taken(forge(entry(lines=lines), base=base, more=rest))
+    refused(forge(entry(lines=(line, f"{B} → fixed")), base=base), "has no end|none of the ends|stands alone")
+
+
+@pytest.mark.parametrize("end", ["filed as TD-7", "filed as TD-007", "left to TD-7"])
+def test_an_end_that_names_the_entry_itself_is_refused(end):
+    refused(forge(entry(lines=ended((A, "fixed"), (B, end)))), "itself")
+
+
 def left(head_lines, *, rest=TWO, more=None):
     at = {("docs/ledger/TD-9.md", HEAD): rest} if rest else {}
     return forge(entry(lines=head_lines), more={**at, **(more or {})})

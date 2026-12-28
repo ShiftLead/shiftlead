@@ -36,10 +36,23 @@ def _word(end: str) -> str | None:
     return next((w for w in ENDS if end == w or end.startswith(f"{w} ")), None)
 
 
+def _formed(end: str) -> bool:
+    """Whether `end` is one of the seven in its form."""
+    return not isinstance(_end_problem(end), str)
+
+
+def _finding(line: str) -> str:
+    """A line of the default branch's copy without its end. Only an end in one of the seven's forms is cut off: its own
+    words may hold `) → ` too, and the head's line is matched against what is left here."""
+    got = split(line)
+    return line.strip() if got.end and not _formed(got.end) else got.finding
+
+
 def split(line: str, known: Sequence[str] = ()) -> Line:
     """The finding and its end. `known` are the findings as the default branch holds them: a line that is one of them,
     with or without an end after it, is read as that one, whatever arrows its own words hold. Any other line's end is
-    the first ` → ` after its closing bracket that one of the seven follows, else the last."""
+    what follows the first ` → ` after a closing bracket that reads as one of the seven in its form, else the first that
+    one of the seven's words follows, else the last."""
     line = line.strip()
     for k in sorted(known, key=len, reverse=True):
         if line == k:
@@ -50,7 +63,9 @@ def split(line: str, known: Sequence[str] = ()) -> Line:
     found = list(_BRACKET.finditer(line, at))
     if not found:
         return Line(line, None)
-    m = next((m for m in found if _word(line[m.end() :].strip())), found[-1])
+    ends = [(m, line[m.end() :].strip()) for m in found]
+    m = next((m for m, end in ends if _formed(end)), None)
+    m = m or next((m for m, end in ends if _word(end)), found[-1])
     return Line(line[: m.start() + 1], line[m.end() :].strip())
 
 
@@ -118,7 +133,7 @@ def refusal(
         return None
     if head is None:
         return f"{tid}: its file could not be read at the pull request's head"
-    known = [split(x).finding for x in lines_of(base)]
+    known = [_finding(x) for x in lines_of(base)]
     lines = [(x, split(x, known)) for x in lines_of(head)]
     if missing := Counter(known) - Counter(got.finding for _, got in lines):
         return (
@@ -135,6 +150,8 @@ def refusal(
         if isinstance(read, str):
             return f"{tid}: `{text}` {read} ({RULE})"
         word, other = read
+        if other is not None and entryid.same(other, tid):
+            return f"{tid}: `{text}` names {tid} itself: `{word}` names another entry ({RULE})"
         if other is not None and held(other) is None:
             return f"{tid}: `{text}` names {other}, which the ledger at your head does not hold ({RULE})"
         if word == "left to" and other is not None:
