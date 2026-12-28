@@ -2,69 +2,21 @@
  "id": "TD-4438",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
+ "stage": "design",
  "holder": null,
  "branch": "design-td-4438",
  "pr": 7220,
- "entered_at": "2026-12-28T09:24:46Z",
+ "entered_at": "2026-12-28T15:34:03Z",
  "counts": {
-  "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "design:work-pushed": 4
  },
- "moves": 7,
- "offers": 1,
- "waits": "person",
- "blocked": {
-  "to": "design",
-  "count": "first-read:changes-wanted"
- },
- "answers": {
-  "Fix and read again": {
-   "blocked": true
-  },
-  "Drop it": {
-   "archive": true
-  },
-  "Something else: <what>": null
- },
- "asked": {
-  "nonce": "f29d32d43b2d-c98e460688b98b1e",
-  "ask": "Should the designer fix two more faults in the design for opening a second machine's terminal from home?",
-  "context": "Read at a593b8567. 4 findings, 2 blocking. 1. build-changing: the design's own worst case is past the link's write bound. \u00a74.6 \"A busy pane holds up an act only by what is on its way\" says about 700 KB may be queued, seven seconds at 100 KB/s. But a node's report, and the home's intent push, are written under REPORT_WRITE = 5 s (agent_common.py:239), and that time includes drain(): a timeout closes the whole link (agent_link.py:262-279 \"a report could not be written within 5 s\"; agent_remote.py:1188-1198 for intent, the keys' direction). Mux._write shares one writer, so with several busy terminals (or one on a line under about 18 KB/s) a report can drop the link, which ends every terminal; they reopen, refill and can drop it again. Neither the section nor TD-4447 says what happens to this bound, and TD-4447's test (an act within three seconds, one terminal) would not catch it. Say how the write bound and the windows fit (a smaller window or total per link, or a write bound that allows for terminal bytes) and add an eight-terminal slow-link test. 2. build-changing: a tmux detach cannot be told from a link drop. \u00a74.6 makes term_end's final \"the bridge's reading of a dead attach\" and says \"a terminal that was open says it by term_end's final, false where waiting helps\". A person's detach exits 0 after painting, so by that reading (ui/app.py, the /term route's finally) it is not final: a waiting ao focus would attach again, so detach would never leave. TD-4448 says \"a detach exits 0\" and the section says tmux's detach key works. Name how a detach is said (a value of why, or a third ending) and what ao focus and the route do with it; a dropped link's end is also not final. 3. minor: the same wrong command stays in the CLI. The design changes Copy tmux command because \"tmux attach\" of id@host names nothing here, but cli.py cmd_new (and so ao shell) with --host prints \"attach: tmux attach -t <id>@<host>\" (cli.py:1026 area). TD-4448 should print ao focus <id@host> there, and \u00a74.7 say so. 4. minor: docs/history/TD-4438.md has no line under \u00a74 (4-architecture.md), \u00a74.5 or \u00a74.7, all three changed by this pull request.",
-  "answers": {
-   "Fix and read again \u2014 A designer session fixes the two faults and the two small ones, and the design is read again.": {
-    "blocked": true
-   },
-   "Not yet \u2014 Nobody works on it, and you are asked again in 30 days.": {
-    "wait": true
-   },
-   "Drop it \u2014 The work is archived and its pull request closed; you keep reaching the second machine by ssh by hand; its open pull request is closed too": {
-    "archive": true
-   },
-   "Something else: <what> \u2014 a session takes your words back to the stage that asked": null
-  },
-  "parts": {
-   "about": "A session on your second machine cannot be opened in a terminal from the home machine. This design sends the terminal over the connection the two machines already share.",
-   "rounds": [
-    "First read, 28 December: Six faults: restored history, how use is counted, the size limit's figures, an unanswering home service, the plain-words page, and stale wording.",
-    "First read, 28 December: Three faults: watching was not counted as use, a command on a dropped connection waited, and container machines were wrongly identified.",
-    "First read, 28 December: Two faults: sandboxed machines would have waited for ever, and an abandoned attempt to open left things running on the second machine.",
-    "First read, 28 December: Two faults: a busy terminal can make the whole connection drop, and leaving a terminal on purpose looks like a lost connection, so it reopens."
-   ],
-   "open": "The connection gives up after 5 seconds of slow sending, but the design allows 7. The design also does not say how a deliberate exit differs from a dropped connection.",
-   "links": [
-    "[Pull request #7220](https://github.com/ShiftLead/shiftlead/pull/7220)",
-    "[Synopsis](https://github.com/ShiftLead/shiftlead/blob/a593b85670f98495d60b4a34cd2ead37cf2bc44d/docs/synopses/TD-4438.md)"
-   ],
-   "full": "Read at a593b8567. 4 findings, 2 blocking. 1. build-changing: the design's own worst case is past the link's write bound. \u00a74.6 \"A busy pane holds up an act only by what is on its way\" says about 700 KB may be queued, seven seconds at 100 KB/s. But a node's report, and the home's intent push, are written under REPORT_WRITE = 5 s (agent_common.py:239), and that time includes drain(): a timeout closes the whole link (agent_link.py:262-279 \"a report could not be written within 5 s\"; agent_remote.py:1188-1198 for intent, the keys' direction). Mux._write shares one writer, so with several busy terminals (or one on a line under about 18 KB/s) a report can drop the link, which ends every terminal; they reopen, refill and can drop it again. Neither the section nor TD-4447 says what happens to this bound, and TD-4447's test (an act within three seconds, one terminal) would not catch it. Say how the write bound and the windows fit (a smaller window or total per link, or a write bound that allows for terminal bytes) and add an eight-terminal slow-link test. 2. build-changing: a tmux detach cannot be told from a link drop. \u00a74.6 makes term_end's final \"the bridge's reading of a dead attach\" and says \"a terminal that was open says it by term_end's final, false where waiting helps\". A person's detach exits 0 after painting, so by that reading (ui/app.py, the /term route's finally) it is not final: a waiting ao focus would attach again, so detach would never leave. TD-4448 says \"a detach exits 0\" and the section says tmux's detach key works. Name how a detach is said (a value of why, or a third ending) and what ao focus and the route do with it; a dropped link's end is also not final. 3. minor: the same wrong command stays in the CLI. The design changes Copy tmux command because \"tmux attach\" of id@host names nothing here, but cli.py cmd_new (and so ao shell) with --host prints \"attach: tmux attach -t <id>@<host>\" (cli.py:1026 area). TD-4448 should print ao focus <id@host> there, and \u00a74.7 say so. 4. minor: docs/history/TD-4438.md has no line under \u00a74 (4-architecture.md), \u00a74.5 or \u00a74.7, all three changed by this pull request.",
-   "recommend": "Fix and read again",
-   "because": "Both faults are narrow, would break the built feature, and need a change to the design's text, not a new design.",
-   "by": "ao-shiftlead-first-read-td-4438"
-  },
-  "at": "2026-12-28T09:27:54Z",
-  "after_merge": false
- },
- "answer": null,
+ "moves": 0,
+ "offers": 0,
+ "waits": null,
+ "blocked": null,
+ "answers": null,
+ "asked": null,
+ "answer": "Fix and read again \u2014 A designer session fixes the two faults and the two small ones, and the design is read again.",
  "verdicts": {
   "first-read": {
    "head": "a593b85670f98495d60b4a34cd2ead37cf2bc44d",
@@ -460,6 +412,15 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T09:27:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "answer",
+   "reason": "Fix and read again \u2014 A designer session fixes the two faults and the two small ones, and the design is read again.",
+   "by": "paul",
+   "to": "design",
+   "head": null,
+   "at": "2026-12-28T15:34:03Z"
   }
  ],
  "intent": null,
@@ -497,5 +458,7 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": null,
+ "gate_after_merge": false
 }
