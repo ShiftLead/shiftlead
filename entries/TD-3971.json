@@ -2,17 +2,17 @@
  "id": "TD-3971",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3971",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-3971",
  "pr": 7245,
- "entered_at": "2026-12-28T16:36:49Z",
+ "entered_at": "2026-12-28T16:46:33Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "bf1106d82275d746c2b3b928e4e07f58b85bce82",
+   "head": "6570a0fa8a3319a53eef25fcd5813c5b137141ef",
    "stage": "review",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T16:36:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 6570a0fa8. All five findings of the last read are fixed. The PR's tests pass, and the wait and refusal tests fail when I take out the code behind them. One thing to fix, one minor. 1. build-changing: the wait after a move can end on an old reading, and auto then redeploys the commit another home rolled back. \u00a74.4c ends it when \"live reads as main's head\". survey() (sessionorc/promote.py, `at_main`) compares r[\"live\"] with r[\"main\"] on every pass, but a pass that is not full (every 15 s while any repo here has a run in flight) reads neither for a repo with no run of its own: both are carried over from the last full pass, up to 5 minutes old. So: this home last read the repo live at main's head X; the other home rolls X back; the shared work moves here; a promote of a second repo is in flight here. The next watch pass finds the old live == main and marks moved.json ended for good, and the next full pass's auto starts X again. I reproduced it on this PR's own two-home fixture: alpha promotes X, beta reads it, alpha presses --back, the work moves, beta runs survey(full=False), then a full pass. After the watch pass move_wait is None and `ended` is set; the full pass starts a run of X. The window is short, but it undoes a rollback, which is what this entry exists to stop. Fix: let live at main's head end the wait only on a pass that read both live and main (a fetch that failed leaves main old too), with that sequence as a test. 2. minor: the Done-when's \"a run in flight at the move is finished, its smoke's rollback included, by the home that began it\" is tested only without a smoke. I ran the smoke case by hand and it holds: beta named, alpha's smoke fails, live is put back and alpha keeps the hold. Add it to test_a_run_in_flight_at_the_move_is_finished_by_the_home_that_began_it.",
+   "by": "ao-shiftlead-review-td-3971",
+   "to": "build",
+   "head": "6570a0fa8a3319a53eef25fcd5813c5b137141ef",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3971",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T16:37:52Z",
+    "ended": "2026-12-28T16:46:33Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 433565,
+      "cache_write": 125792,
+      "input": 12,
+      "output": 10011,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2933
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 22,
+      "output": 15951,
+      "cache_read": 1271189,
+      "cache_write": 160201,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.855
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T16:46:33Z"
   }
  ],
  "intent": null,
