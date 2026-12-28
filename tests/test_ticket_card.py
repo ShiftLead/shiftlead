@@ -136,7 +136,7 @@ def _matched(entries, finds):
 def test_the_card_draws_no_rows_and_keeps_every_entry_as_data(tmp_path, monkeypatch):
     html = client(monkeypatch, tmp_path, fake(queue(), [mail("m1", "TD-21: which one?")])).get("/queue").text
     card20 = html[html.index('data-card="s#TD-20"') : html.index('data-card="s#TD-30"')]
-    assert 'class="qrows"' not in card20 and '"q": "s#TD-21"' in card20
+    assert 'class="qrows"' not in card20 and '"q":"s#TD-21"' in card20
     # the one question is about TD-21: that entry heads the card, the top named by *Part of* (§4.5 screen 12)
     assert 'data-lead="s#TD-21"' in card20 and "<span>Part of " in card20 and 'class="qabout"' not in card20
 
