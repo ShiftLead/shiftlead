@@ -68,14 +68,54 @@ def test_the_scratch_profile_is_the_named_ones_asking_its_permissions(tmp_path):
     assert got["permission_prompts"] == "all" and got["model"] == "sonnet" and got["account"] == "c"
     assert got["config_dir"] == str(Path("~/.claude-conformance").expanduser())
     assert "extra_args" not in got  # the adapter's `asking_args` come with `all` (§4.3, TD-823)
-    with pytest.raises(cw.Refused, match="no profile 'missing'"):
+    with pytest.raises(cw.Refused, match="no login or profile 'missing'"):
         cw.scratch_profile("claude-code", "missing", live)
     with pytest.raises(cw.Refused, match="runs gemini-cli"):
         cw.scratch_profile("claude-code", "other", live)
     with pytest.raises(cw.Refused, match="no config_dir"):
         cw.scratch_profile("claude-code", "grind", live)  # the person's own tool home is never walked
-    with pytest.raises(cw.Refused, match="no profile"):
-        cw.scratch_profile("claude-code", "default", tmp_path / "absent.yml")
+    with pytest.raises(cw.Refused, match="no config_dir"):
+        cw.scratch_profile("claude-code", "default", tmp_path / "absent" / "profiles.yml")
+
+
+def _logins(home: Path, folder: Path, **more) -> Path:
+    """A switched home: `logins.yml` alone, no `profiles.yml`; returns where `profiles.yml` would be."""
+    entry = {"folder": str(folder), "account": "claude-code:c", "pin": "sonnet", **more}
+    data = {"logins": {"claude-code:conformance": entry}, "accounts": {}, "forgotten": {}}
+    (home / "logins.yml").write_text(json.dumps(data), encoding="utf-8")
+    return home / "profiles.yml"
+
+
+def test_a_switched_home_with_no_profiles_yml_finds_the_login_by_name(tmp_path):
+    """TD-3748: the walk and the smoke take the entry from the login, which loads back from the scratch home."""
+    from shiftlead import profiles
+
+    cw = _load()
+    cfg = tmp_path / "claude-conformance"
+    live = _logins(tmp_path, cfg, unattended_args=["--x"])
+    for smoke, prompts in ((False, "all"), (True, "skip")):
+        entry = cw.scratch_profile("claude-code", "conformance", live, env={}, smoke=smoke)
+        home = tmp_path / f"scratch-{prompts}"
+        home.mkdir()
+        cw.write_profiles(home, "conformance", entry)
+        p = profiles.load(home / "profiles.yml")[0]["conformance"]
+        assert (p.adapter, p.account, p.model, p.config_dir) == ("claude-code", "c", "sonnet", cfg)
+        assert (p.permission_prompts, p.unattended_args) == (prompts, ["--x"])
+    assert not live.exists()  # the live home is read, never written
+    with pytest.raises(cw.Refused, match=r"no login or profile 'missing'.*conformance"):
+        cw.scratch_profile("claude-code", "missing", live)
+
+
+def test_a_metered_logins_prices_reach_the_scratch_home(tmp_path):
+    from shiftlead import profiles
+
+    cw = _load()
+    live = _logins(tmp_path, tmp_path / "api", billing="metered", prices={"input": 3, "output": 15})
+    home = tmp_path / "scratch"
+    home.mkdir()
+    cw.write_profiles(home, "conformance", cw.scratch_profile("claude-code", "conformance", live, env={}))
+    p = profiles.load(home / "profiles.yml")[0]["conformance"]
+    assert p.metered and p.prices == {"input": 3.0, "output": 15.0}
 
 
 def test_a_config_dir_shared_or_the_tools_default_is_refused(tmp_path, monkeypatch):
@@ -141,7 +181,7 @@ def test_the_seat_smoke_keeps_the_profiles_own_prompts_and_takes_a_shared_home(t
     )
     got = cw.scratch_profile("gemini", "a", live, env={}, smoke=True)
     assert got["permission_prompts"] == "skip" and got["config_dir"] == str(tmp_path / "x")
-    assert "permission_prompts" not in cw.scratch_profile("gemini", "b", live, env={}, smoke=True)
+    assert cw.scratch_profile("gemini", "b", live, env={}, smoke=True)["permission_prompts"] == "skip"  # the default
     with pytest.raises(cw.Refused, match="shares it with b"):
         cw.scratch_profile("gemini", "a", live, env={})
 

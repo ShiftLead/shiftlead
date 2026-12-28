@@ -35,7 +35,7 @@ BRIEF_PATHS = (".shiftlead.yml", "src/shiftlead/briefs/")
 
 
 class SeatRefused(Exception):
-    """The seat cannot be composed as asked: a role with no seat line and no `--brief`, a `--seat` naming
+    """The seat cannot be composed as asked: an unknown role, one that composes no brief, a `--seat` naming
     another role's line or none."""
 
 
@@ -85,7 +85,8 @@ def compose(
     `.shiftlead.yml` over the built-in roles with no org overlay: the line `seat` names, else the one whose
     `profile` is `profile`, else the role's first in file order — its `brief:` in `{repo}`, `{lane}` empty as a
     seat's is, no flow, `{techlead}`, `{manager}` and `{context}` empty. `brief_file` replaces the role's
-    template, composed with the same slots; it is the whole of a role with no seat line."""
+    template, composed with the same slots. A role with no seat line (a switched home's repo has none) runs on its
+    own template, `{repo}` filled from the repo's `roles.<role>.brief` or empty, the seat named `seat-smoke`."""
     from shiftlead import repoconfig, teams
 
     checkout = Path(checkout).resolve()
@@ -111,8 +112,6 @@ def compose(
             picked, how = mine[0], f"the role's first line (none on profile {profile or '-'}), its brief borrowed"
         else:
             picked, how = None, ""
-    if picked is None and brief_file is None:
-        raise SeatRefused(f"role {role.name!r} has no seat line in {checkout / repoconfig.FILE}: give --brief <file>")
     template = Path(brief_file).resolve() if brief_file is not None else None
     try:
         text, _from = teams._brief(role, picked, [], template_file=template)
