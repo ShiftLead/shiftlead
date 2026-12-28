@@ -77,6 +77,9 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   its git runs there with hooks off, the prechecks it starts run on the node, the repo has no promote, no unattended
   session of it starts on the home, and a container node of it is left alone until it is forgotten. A session in it starts and
   acts on that node's sessions alone, reads its own repo, and mails the person, its node and whoever wrote to it (TD-3943).
+- **Code hosts** (§4.4 *Which code hosts are read*, §4.9c *A flow on GitLab*; *designed, not built*, TD-4116 and TD-4466): GitHub and
+  GitLab, by the repo's `forge` setting. Everything the home does to a pull request is to go through one module with a side
+  for each host's own tool; until then it runs `gh`, and a team on GitLab is to be refused its Start. Gitea and Bitbucket are linked only.
 - **Several homes on one repo** (§4.4c, TD-2033): two homes that share only the repo's origin. Built (TD-3956): each
   home's file on `shiftlead/state`, a team belonging to one home, and `ao repo homes` with a take-over; until TD-3960 a
   second home that lists a team refuses every Start. Built (TD-3957): where another home is listed, a span asks origin,
