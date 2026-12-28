@@ -2,17 +2,17 @@
  "id": "TD-4347",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4347",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4347",
  "pr": 7222,
- "entered_at": "2026-12-28T08:34:39Z",
+ "entered_at": "2026-12-28T08:38:05Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "97618f521b0220c3f465d8d58c27ea908b725d07",
+   "head": "633a52535b8351219632c07e33d12c9b53f82afd",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T08:34:39Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4347 first read of #7222. The setting, the laying, the comment's model and the flow figures hold against the code. One finding to fix, one minor. 1. build-changing. The list of places a session is still told to start a Claude reader leaves out the job sessions of built-in seats. design 4.9d *The reader a session starts itself* says \"The places:\" and names, of the built-in seats, the director and the tech lead alone; docs/flows.md says \"two built-in seats\"; the synopsis and the PR body say the same. The code has more: (a) stage_job_start.told (line 207) appends stage_start.RUN_THE_REVIEW (\"a fresh subagent on the cadence's review model\") to a job's prompt where adds_review, so on the build flow the board-answers and pull-requests-nobody-holds jobs are told to start one; (b) the job kind briefs briefs/job/pr/record.md, sweep.md, lifts.md and filing.md tell the pull-requests-nobody-holds session to run the cadence's fact-check, on every flow (on a flow with a review stage the same prompt also says \"run none of your own\", but the brief still asks for it). So a team with no Claude login on build-review, the flow the section offers as avoiding these, still meets it. Add these places to the section, docs/flows.md and the synopsis (TD-4348 takes its list from the same code). 2. minor. TD-4347's Worth keeping section names the settings map and the laying, not the new stored key stood-in: that the team's flow copy on the state branch carries. Name it and why it must be stored (the kept copy is relaid while the flow's file cannot be read).",
+   "by": "ao-shiftlead-first-read-td-4347",
+   "to": "design",
+   "head": "633a52535b8351219632c07e33d12c9b53f82afd",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4347",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T08:34:56Z",
+    "ended": "2026-12-28T08:38:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1069307,
+      "cache_write": 134563,
+      "input": 22,
+      "output": 8905,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7343
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 34188,
+      "cache_read": 3627663,
+      "cache_write": 295243,
+      "turns": 32,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8857
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T08:38:05Z"
   }
  ],
  "intent": null,
