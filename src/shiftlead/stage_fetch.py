@@ -616,7 +616,7 @@ class RepoFacts:
     holds_new: bool = False
     named: Callable[[str], Mapping[str, Any] | None] | None = None  # another flow's doc by its name, for a switch
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3460)
-    not_live: frozenset[str] = frozenset()  # live checks whose build this home's own copy lacks (§4.4c, TD-3958)
+    held_off: frozenset[str] = frozenset()  # live checks left for another home to offer (§4.4c, TD-3958, TD-4141)
     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
     gates: bool = True
     seen_by: SessionsRead | None = None  # the sessions as read, one address each, with the repo's `checkouts` by node
