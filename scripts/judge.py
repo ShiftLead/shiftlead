@@ -487,19 +487,22 @@ def main(argv: list[str] | None = None) -> int:
         print(f"judge: refused — {why.replace('the walk', 'the run')}", file=sys.stderr)
         return 2
     from sessionorc import adapters, paths
+    from shiftlead import profiles
 
     adapters.load_all()
     live = paths.home() / "profiles.yml"
     try:
-        import yaml
-
-        prof = (yaml.safe_load(live.read_text(encoding="utf-8")) or {}).get("profiles", {}).get(args.profile) or {}
-    except OSError as e:
-        print(f"judge: refused — {e}", file=sys.stderr)
+        known, _default = profiles.load(live)  # a switched home's logins too (§4.9e *A record's profile*)
+    except (OSError, ValueError) as e:
+        print(f"judge: refused — {live.parent}: {e}", file=sys.stderr)
         return 2
-    args.adapter = prof.get("adapter") or ""
-    if not args.adapter or args.adapter not in adapters.names() or not adapters.has_agent(args.adapter):
-        print(f"judge: refused — profile {args.profile!r} names no agent adapter in {live}", file=sys.stderr)
+    prof = known.get(args.profile)
+    if prof is None:
+        print(f"judge: refused — no login or profile {args.profile!r} in {live.parent}", file=sys.stderr)
+        return 2
+    args.adapter = prof.adapter
+    if args.adapter not in adapters.names() or not adapters.has_agent(args.adapter):
+        print(f"judge: refused — profile {args.profile!r} names no agent adapter in {live.parent}", file=sys.stderr)
         return 2
     try:
         entry = conformance.scratch_profile(args.adapter, args.profile, live, env=start_env, smoke=True)
