@@ -198,22 +198,25 @@ def prune(now: datetime | None = None, root: Path | None = None) -> list[str]:
 
 
 def repo_named(dir: Any, roots: Iterable[str]) -> tuple[str, str] | None:
-    """`(root, name)` of the registered repo `dir` is in — its real path matched against each root's real
-    path — `root` the registered string as given (as the repo facts key it, never its real path) and `name`
-    its basename (the registry name, for a record's text); else None. An empty `dir` is in none."""
+    """`(root, name)` of the registered repo `dir` is in — its real path matched against each root's real path,
+    each as `paths.real` keeps it — `root` the registered string as given (as the repo facts key it, never its
+    real path) and `name` its basename (the registry name, for a record's text); else None. An empty `dir` is in
+    none."""
     if not isinstance(dir, str) or not dir.strip():
         return None
     try:
-        here = Path(os.path.realpath(dir))
+        here = paths.real(dir)
     except (OSError, ValueError):
         return None
-    best: tuple[Path, str] | None = None
+    best: tuple[str, str] | None = None
     for r in roots:
         try:
-            root = Path(os.path.realpath(r))
+            root = paths.real(r)
         except (OSError, ValueError):
             continue
-        if (here == root or here.is_relative_to(root)) and (best is None or len(root.parts) > len(best[0].parts)):
+        # As strings, since this is asked for every live record (TD-4456): `join` ends the root with one separator,
+        # `/` itself too. Every root that matches holds `here`, so the longest is the deepest.
+        if (here == root or here.startswith(os.path.join(root, ""))) and (best is None or len(root) > len(best[0])):
             best = (root, str(r))
     return (best[1], Path(best[1]).name) if best is not None else None
 

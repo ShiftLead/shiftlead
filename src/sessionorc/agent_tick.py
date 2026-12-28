@@ -720,7 +720,7 @@ class TickMixin:
         if self._derive_task is None or self._derive_task.done():
             # detached for the same reason the usage refresh is: `gh` talks to the network, and the
             # tick and its push must not wait on it (review 2026-09-11)
-            self._derive_task = asyncio.create_task(self._derive_reports(now))
+            self._derive_task = asyncio.create_task(stall.timed("task · reports", self._derive_reports(now)))
 
     def _due_sweep(self, snapshot_at: datetime) -> None:
         # the hourly sweep is a detached pass (§4.6 *The disk sweep*, TD-1945): a tick that finds the last pass still
@@ -791,12 +791,18 @@ class TickMixin:
             # what a write cut short by a stop left at the forge, at the start and each hour, in a task of its own
             # (§4.4 *What a cut-short write leaves*, TD-3205): `gh` and `git` over the network, never the tick's wait
             self._cutshort_at = time.monotonic()
-            self._cutshort_task = asyncio.create_task(asyncio.to_thread(cutshort.SWEEP, hosts.local_host().repos()))
+            self._cutshort_task = asyncio.create_task(self._cutshort_pass(hosts.local_host().repos()))
+
+    async def _cutshort_pass(self, roots: list[Any]) -> None:
+        """Two looks `cutshort.APART` apart, one wait and no thread held for it (§4.4c)."""
+        if stood := await asyncio.to_thread(cutshort.LOOK, roots):
+            await asyncio.sleep(cutshort.APART)
+            await asyncio.to_thread(cutshort.SWEEP, roots, stood)
 
     def _due_repos(self) -> None:
         if self._repos_task is None or self._repos_task.done():
             # detached as the usage refresh is: `gh` talks to the network (§4.4 *Repo facts*)
-            self._repos_task = asyncio.create_task(self._refresh_repos())
+            self._repos_task = asyncio.create_task(stall.timed("task · repos", self._refresh_repos()))
 
     async def _due_queue(self, now: datetime) -> None:
         if self._queue_due(now):  # at ten seconds, or sooner on what it reads (§4.4 *One owner*)
@@ -1032,6 +1038,8 @@ class TickMixin:
                 waits = waits if waits is not None else {}
             settled = stuck_mod.board_read(reading) == "good" and stuck_mod.ledger_read(reading)
             facts = self._pr_facts(graph, root, reading, roots, now) if settled and waits is not None else None
+            dirname = PurePath(root).name
+            there = self._homes_elsewhere(dirname)  # type: ignore[attr-defined] — §4.4c *A claim no team made*
             for row in prs["open"]:
                 n = row.get("number") if isinstance(row, dict) else None
                 if not isinstance(n, int) or row.get("draft") or row.get("fork"):
@@ -1043,6 +1051,14 @@ class TickMixin:
                     wait = {} if mine else {"why": "elsewhere"}
                 if wait.get("why") == "board":
                     continue
+                # no record carries it and no session here holds it, and one of another home does, or claims its
+                # entry: elsewhere for as long as that counts (§4.4c *Stuck work another home has*, 3)
+                if facts is not None and not wait.get("by"):
+                    mine = any(workorders.holds_pr(r, row) for r in facts["peers"].values())
+                    entry = str(wait.get("offer") or facts["names"].get(n) or "")
+                    theirs = there.holds_pr(row, dirname) or (bool(entry) and there.claimed(entry, dirname))
+                    if theirs and not mine and not (entry and stuck_mod.holders(entry, facts["peers"], now)):
+                        wait = {"why": "elsewhere"}
                 stored = {m: d[key] for m, d in kept.items() if key in d}
                 unread = row.get("outside") == reports.LOGIN_UNREAD or stuck_mod.pr_open_at(row.get("updated")) is None
                 if unread or not settled:
@@ -1226,7 +1242,14 @@ class TickMixin:
                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
                 muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
                 waits = (self._board_waits.get(name) or {}).get(key.removeprefix(workorders.PREFIX)) or {}
-                if waits.get("why") == "elsewhere" or (name in self.__dict__.get("_homes_held", {}) and not held):
+                if not waits and not held:  # no job pass read it: another home's claim holds it (§4.4c, 3)
+                    there = self._homes_elsewhere(name)  # type: ignore[attr-defined]
+                    waits = {"why": "elsewhere"} if there.claimed(ref, name) else waits
+                if name in self.__dict__.get("_homes_held", {}):
+                    away = not held  # a home held back reads what a session here holds alone
+                else:  # `unheld`: no record says whose it is, so a session here holding it comes first
+                    away = waits.get("why") == "elsewhere" and not (held and waits.get("unheld"))
+                if away:
                     muted = True  # another home's (§4.4c *Stuck work another home has*): its clock kept, `asked` set
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
@@ -3061,7 +3084,8 @@ class TickMixin:
                 self._swept_on[root] = today
                 self._sweeping.add(root)
                 try:
-                    await self._sweep_root(root, roots, today, by)
+                    if await self._sweep_root(root, roots, today, by) is False:
+                        self._swept_on.pop(root, None)  # who does the shared work could not be asked: asked again
                 finally:
                     self._sweep_done(root)
         except Exception:  # noqa: BLE001 — a detached task: log it, and tomorrow's pass tries again
@@ -3074,7 +3098,9 @@ class TickMixin:
             self._resweep.discard(root)
             self._swept_on.pop(root, None)
 
-    async def _sweep_root(self, root: str, roots: list[str], today: date, by: str, *, again: bool = False) -> None:
+    async def _sweep_root(
+        self, root: str, roots: list[str], today: date, by: str, *, again: bool = False
+    ) -> bool | None:
         """One root's run of the event runner (`_sweep_pass`), or the one that writes a closed lifts PR again
         (`again`, §4.4 *What stops it*)."""
         ok, why = await asyncio.to_thread(gatesweep_mod.eligible, root)
@@ -3082,7 +3108,10 @@ class TickMixin:
             if (root, str(why)) not in self._sweep_quiet:
                 self._sweep_quiet.add((root, str(why)))
                 log.info("%s: no gate sweep — %s", root, why)
-            return
+            return None
+        ours = await self._does_shared_work(root)  # type: ignore[attr-defined] — §4.4c: the event checks and record pass too
+        if ours is not True:
+            return False if ours is None else None
         self._sweep_quiet = {(r, w) for r, w in self._sweep_quiet if r != root}
         others = [r for r in roots if r != root and Path(r).is_dir()]
         try:
@@ -3108,8 +3137,9 @@ class TickMixin:
         await self._lift_pass_ended(root, followed if got is not None else set())
         if got is None:
             log.warning("%s: the gate sweep gave no reading — %s", root, why)
-            return
+            return None
         log.info("%s: gate sweep — %s", root, gatesweep_mod.summary(got))
+        return None
 
     async def _host_log_args(self, root: str) -> dict[str, Any]:
         """What the event runner hands `hostlog.py check` for `root`'s host-log gates (§4.4 *The check*, TD-1388):
@@ -6106,9 +6136,14 @@ class TickMixin:
                 self._save(s)
                 await self._push_changes()
             return
+        # a hand of untagged entries to a tech lead, and the built-in sweeper's fill, are the shared-work home's alone
+        # (§4.4c), asked before the fill, once there is a login to fill it on, and never waited for here
+        shared = s.builtin == "sweeper" or (s.seat_due or {}).get("by") == "tag"
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
+        if shared and self._shared_asked(s.id, str(s.repo or "")) is not True:  # type: ignore[attr-defined]
+            return
         if await self._start_refused(s, _started_on(on_login), on_login):
             return  # left closed and due, no fill counted: filled once the server is the unit's (§4.1, TD-2514)
         log.info("%s: the seat is due (%s) — filling it", s.id, (s.seat_due or {}).get("by"))
@@ -6487,6 +6522,9 @@ class TickMixin:
                 # and the numbers PR's entry is the numbers pass's (§4.4b, TD-3600)
                 if (nm := (self._repos.get(r) or {}).get("numbers")) is not None:
                     v.setdefault("numbers", nm)
+                # and what the homes' step stamps of the other homes (§4.4c, TD-3958)
+                if (hm := (self._repos.get(r) or {}).get("homes")) is not None:
+                    v.setdefault("homes", hm)
                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:
@@ -6752,10 +6790,13 @@ class TickMixin:
                 entries = (r.get("ledger") or {}).get("entries") or []
                 prio = {e["id"]: e.get("priority") or "" for e in entries if isinstance(e, dict) and e.get("id")}
                 told_was = old.get("told") or {}
+                dirname = PurePath(root).name
+                # what another home's live session holds is no order here (§4.4c *A claim no team made*)
+                theirs = functools.partial(self._homes_elsewhere(dirname).holds_pr, repo=dirname)  # type: ignore[attr-defined]
                 person: list[dict[str, Any]] = []
                 if unserved:  # no order in an unserved repo but the gate sweep's, the person's (§5, TD-1011, TD-1854)
                     got, got_told, got_notes = workorders.red_prs(
-                        prs, mine, now, told_was, ORPHAN_AFTER, prio, key=key, reads=pr_reads
+                        prs, mine, now, told_was, ORPHAN_AFTER, prio, key=key, reads=pr_reads, elsewhere=theirs
                     )
                     gates = {
                         str(p["number"]) for p in prs if isinstance(p, dict) and reports.gate_head(p.get("branch"))
@@ -6767,8 +6808,9 @@ class TickMixin:
                     orders = []
                 else:
                     orders, told, notes = workorders.red_prs(
-                        prs, mine, now, told_was, ORPHAN_AFTER, prio, filing_after=filing_after, key=key, reads=pr_reads
-                    )
+                        prs, mine, now, told_was, ORPHAN_AFTER, prio,
+                        filing_after=filing_after, key=key, reads=pr_reads, elsewhere=theirs,
+                    )  # fmt: skip
                 by_id = {x.id: x for x in mine}
                 for sid, pr in notes:
                     rec = by_id[sid]  # addressed as mail is: a node's record as `<id>@<host>`

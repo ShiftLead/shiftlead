@@ -38,6 +38,7 @@ from shiftlead.stage_read import (
     rows_for,
 )
 from shiftlead.stage_size import Limits
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 TD_ID = re.compile(entryid.ID_ASCII)
 
@@ -330,12 +331,20 @@ def _in_checkout(s: Session, node: str, paths: Collection[str]) -> bool:
 
 
 def held_read(
-    rows: Iterable[Mapping[str, Any]], read: SessionsRead, checkouts: Mapping[str, Collection[str]], *, local: str
+    rows: Iterable[Mapping[str, Any]],
+    read: SessionsRead,
+    checkouts: Mapping[str, Collection[str]],
+    *,
+    local: str,
+    there: Elsewhere = NOWHERE,
+    repo: str = "",
 ) -> frozenset[int] | None:
     """`RepoFacts.held`: the open pull requests a live session of this repo holds. `checkouts` are the repo's paths by
     node, the home's under `""` or its name `local`, since one path can be another repo on another machine. None: a
     node with a checkout of the repo was not read, so a session there may hold any of them and none can be offered as
-    nobody's."""
+    nobody's. One another home's live session holds (`there`, of the repo `repo`, §4.4c *A claim no team made*) is
+    held too."""
+    rows = tuple(rows)
     where: dict[str, list[str]] = {}
     for node, paths in checkouts.items():
         where.setdefault("" if node == local else node, []).extend(paths)
@@ -346,7 +355,8 @@ def held_read(
         for address, s in read.sessions.items()
         if _in_checkout(s, node := naming.qualify(address, local=local).partition("@")[2], where.get(node, ()))
     ]
-    return held_on([dict(r) for r in rows], records)
+    theirs = {r["number"] for r in rows if isinstance(r.get("number"), int) and there.holds_pr(r, repo)}
+    return held_on([dict(r) for r in rows], records) | theirs
 
 
 def looks_alone(s: Session) -> bool:
@@ -594,11 +604,13 @@ class RepoFacts:
     holds_new: bool = False
     named: Callable[[str], Mapping[str, Any] | None] | None = None  # another flow's doc by its name, for a switch
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3460)
+    not_live: frozenset[str] = frozenset()  # live checks whose build this home's own copy lacks (§4.4c, TD-3958)
     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
     gates: bool = True
     seen_by: SessionsRead | None = None  # the sessions as read, one address each, with the repo's `checkouts` by node
     checkouts: Mapping[str, Collection[str]] | None = None
     local: str = ""
+    there: Elsewhere = NOWHERE  # what the other homes' live sessions hold (§4.4c *A claim no team made*)
 
     @cached_property
     def index(self) -> LedgerIndex:
@@ -693,6 +705,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         gates=repo.gates,
         build_live=marked and build_live(repo, tid),
         holds=_holds(repo) if marked else None,
+        claimed_elsewhere=repo.there.claimed(tid, Path(repo.root).name),
     )
 
 
@@ -701,7 +714,7 @@ def _holds(repo: RepoFacts) -> Callable[[Iterable[Mapping[str, Any]]], frozenset
     read, checkouts, local = repo.seen_by, repo.checkouts, repo.local
     if read is None or checkouts is None:
         return None
-    return lambda rows: held_read(rows, read, checkouts, local=local)
+    return lambda rows: held_read(rows, read, checkouts, local=local, there=repo.there, repo=Path(repo.root).name)
 
 
 def build_live(repo: RepoFacts, tid: str) -> bool:

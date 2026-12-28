@@ -10,22 +10,28 @@ repo's state, and the copy is kept by the call's own `save` before anything else
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import agent_common, hosts, naming, paths, reports, teamstore
+from sessionorc import agent_common, hosts, mail, naming, paths, reports, stall, teamstore
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_stage import home_call
 from sessionorc.mail import PERSON
-from sessionorc.models import now_iso
+from sessionorc.models import ProgressEntry, Session, is_ended, now_iso
 
 HOMES = "homes"  # the `shiftlead.home_calls` entry point, and the `host` record's section
+NOT_OURS_FOR = (
+    60.0  # seconds a *no* or a failed ask of `_does_shared_work` stands: a duty left due would ask every tick
+)
+SHARED_YES_FOR = 30.0  # seconds a *yes* asked in a task of its own waits for the tick that reads it (`_shared_asked`)
 LOGIN_EVERY = 3600.0  # seconds after it last asked that the homes' step asks the code host's account again
 UNREAD = "the homes' files have not been read since the host agent started"
 
@@ -77,14 +83,15 @@ class HomesMixin:
             self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
         return hid
 
-    async def _homes_me(self, root: str) -> dict[str, Any]:
-        """This home for the repo at `root`: `{id, name, login}`."""
+    async def _homes_me(self, root: str, login: bool = True) -> dict[str, Any]:
+        """This home for the repo at `root`: `{id, name, login}`; `login` False leaves the account unread, for a call
+        that reads none, so it asks the code host nothing."""
         hid = self._homes_id()
         remote = str((self._repos.get(root) or {}).get("remote") or "")  # type: ignore[attr-defined]
         if not remote:
             remote = await asyncio.to_thread(reports.git_origin, root) or ""
-        login = await asyncio.to_thread(self._homes_login, remote) if remote else None
-        return {"id": hid, "name": hosts.local_host().name, "login": login}
+        account = await asyncio.to_thread(self._homes_login, remote) if remote and login else None
+        return {"id": hid, "name": hosts.local_host().name, "login": account}
 
     async def _homes(
         self, root: str, op: str, *, in_turn: Callable[[], Awaitable[dict[str, Any]]] | None = None, **kw: Any
@@ -92,19 +99,118 @@ class HomesMixin:
         """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn.
         `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
         a **Delete** reads them as the Delete left them."""
-        repo = PurePath(root).name
-        me = await self._homes_me(root)
-        async with self._homes_lock(repo):
-            me["id"] = self._homes_id()  # as `--new-id` left it, where this call waited behind one
+        me = await self._homes_me(root, login=op != "shared")
+        async with self._homes_lock(PurePath(root).name):
             if in_turn is not None:
                 kw.update(await in_turn())
-            loop = asyncio.get_running_loop()
-            state = copy.deepcopy((self._homes_rec().get("repos") or {}).get(repo) or {})
+            return await self._homes_in_turn(root, me, op, **kw)
 
-            def save() -> None:
-                asyncio.run_coroutine_threadsafe(self._homes_keep(repo, copy.deepcopy(state)), loop).result(30)
+    async def _homes_in_turn(self, root: str, me: dict[str, Any], op: str, **kw: Any) -> Any:
+        """`_homes`' call itself, the repo's turn already held."""
+        repo = PurePath(root).name
+        me = {**me, "id": self._homes_id()}  # as `--new-id` left it, where this call waited behind one
+        loop = asyncio.get_running_loop()
+        state = copy.deepcopy((self._homes_rec().get("repos") or {}).get(repo) or {})
 
-            return await asyncio.to_thread(home_call(HOMES).call, op, root=root, me=me, state=state, save=save, **kw)
+        def save() -> None:
+            asyncio.run_coroutine_threadsafe(self._homes_keep(repo, copy.deepcopy(state)), loop).result(30)
+
+        return await asyncio.to_thread(home_call(HOMES).call, op, root=root, me=me, state=state, save=save, **kw)
+
+    def _homes_claim_repo(self, root: str) -> str:
+        """The name the checkout at `root`'s claims are read under (`mail.claim_repo`)."""
+        return str((self._repos.get(root) or {}).get("name") or PurePath(root).name)  # type: ignore[attr-defined]
+
+    def _homes_live(self, root: str) -> list[dict[str, Any]]:
+        """Every live session of the repo at `root`, the home's and its nodes' (§4.4c *A claim no team made*):
+        `{id, branch, claims: [{ref, at, forced}]}`, the branch the one its checkout stands on."""
+        repo = self._homes_claim_repo(root)
+        graph = self._graph()  # type: ignore[attr-defined]
+        addresses = {id(s): str(a) for a, s in graph.items()}
+        out: dict[str, dict[str, Any]] = {}
+
+        def row(s: Session) -> dict[str, Any]:
+            address = addresses[id(s)]
+            # a session of another repo is here for its claim alone: its checkout's branch is not one of this repo
+            ours = self._claim_repo(s).casefold() == repo.casefold()  # type: ignore[attr-defined]
+            branch = (s.git or {}).get("branch") if ours else None
+            return out.setdefault(address, {"id": address, "branch": branch, "claims": []})
+
+        for s in graph.values():
+            if not is_ended(s) and self._claim_repo(s).casefold() == repo.casefold():  # type: ignore[attr-defined]
+                row(s)
+        for s, ref, at in self._live_claims(repo=repo):  # type: ignore[attr-defined]
+            forced = any(e.forced and e.status == "claimed" and e.at == at for e in s.progress)
+            row(s)["claims"].append({"ref": ref, "at": at, "forced": forced})
+        return list(out.values())
+
+    async def _homes_lost(self, repo: str, lost: tuple[tuple[str, str, str], ...]) -> None:
+        """A claim here that another home holds by the time it can be written (§4.4c *A claim no team made*): ended,
+        and its session sent one note with the refusal's words. `repo` is the claim repo `lost`'s references are in,
+        each given without it: a claim is found by both together, however its session wrote it."""
+        for address, ref, words in lost:
+            s = self._graph().get(address)  # type: ignore[attr-defined]
+            if s is None:
+                continue
+            want, theirs = mail.claim_key(ref, repo), self._claim_repo(s)  # type: ignore[attr-defined]
+            held = [
+                e.ref
+                for e in s.progress
+                if e.status == "claimed" and e.source == "declared" and mail.same_claim(want, e.ref, theirs)
+            ]
+            ended: list[str] = []
+            for written in held:  # one entry claimed in two spellings is two claims, and one note
+                entry = ProgressEntry(ref=written, status="dropped", why=words)
+                if s.report_progress(entry):
+                    await self._report(s, True, entry)  # type: ignore[attr-defined]
+                    ended.append(written)
+            if not ended:
+                continue
+            try:
+                self._system_note(address, f"your claim on {ended[0]} is ended: {words}")  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001 — the claim is ended either way; a note that fails is a log line
+                log.exception("%s could not be told that its claim on %s is ended", address, ended[0])
+
+    @contextlib.asynccontextmanager
+    async def _homes_claiming(self, s: Session, ref: str, force: bool) -> AsyncIterator[dict[str, Any]]:
+        """A new claim's part of the homes' files (§4.4c *A claim no team made*), around the write of the claim on
+        the record: `{refused}`, `{untold}` or `{}` with `overridden` (`homes.claim`). The repo's turn is held until
+        the body ends, so no step writes the file between the push and the record. With no other home listed by the
+        last step's reading nothing is asked or pushed."""
+        name, _ = mail.claim_key(ref, self._claim_repo(s))  # type: ignore[attr-defined]
+        root = next(
+            (str(r) for r in hosts.local_host().repos() if self._homes_claim_repo(str(r)).casefold() == name), None
+        )
+        dirname = PurePath(root).name if root else ""
+        branch, hid = self._homes_predicate(dirname)
+        if self.mode == "node" or root is None or branch is None:  # type: ignore[attr-defined]
+            yield {}
+            return
+        if not home_call(HOMES).others(branch, hid, datetime.now(UTC)):
+            yield {}
+            return
+        if held := self._homes_held_now(dirname):
+            yield {"untold": held}
+            return
+        me = await self._homes_me(root)
+        async with self._homes_lock(dirname):
+            live = self._homes_live(root)
+            address = str(self._address(s))  # type: ignore[attr-defined]
+            mine = next((r for r in live if r["id"] == address), None)
+            if mine is None:
+                live.append(mine := {"id": address, "branch": None, "claims": []})
+            mine["claims"].append({"ref": mail.claim_key(ref, name)[1], "at": now_iso(), "forced": force})
+            try:
+                got = await self._homes_in_turn(root, me, "claim", repo=name, ref=ref, live=live, force=force)
+            except Exception as e:  # noqa: BLE001 — a network's fault stops nobody: the claim stands here, and says so
+                log.warning("the claim on %s was not written to the homes' file of %s", ref, dirname, exc_info=True)
+                got = {"untold": str(e)}
+            yield got
+
+    def _homes_elsewhere(self, repo: str) -> Any:
+        """What the other homes' live sessions hold, as the last homes' step read it (`homes.elsewhere`)."""
+        branch, me = self._homes_predicate(repo)
+        return home_call(HOMES).elsewhere(me, branch)
 
     def _homes_set_up(self, repo: str, doc: Mapping[str, Any] | None) -> list[str] | None:
         """The teams this home's settings put on `repo`; None where the settings cannot be read."""
@@ -126,7 +232,7 @@ class HomesMixin:
             nonlocal doc
             doc = await asyncio.to_thread(settings_mod.read)
             marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            return {"marks": marks, "set_up": self._homes_set_up(repo, doc)}
+            return {"marks": marks, "set_up": self._homes_set_up(repo, doc), "live": self._homes_live(root)}
 
         try:
             got = await self._homes(root, "step", in_turn=own, repo=repo, first=first)
@@ -155,14 +261,38 @@ class HomesMixin:
         for team in self._homes_set_up(repo, doc) or ():
             refused.pop(team, None)
         refused.update(got.refused)
+        if got.branch is not None:
+            self._homes_due_again(repo, got.branch)
+            await self._homes_stamp(root, got.branch)
         await self._homes_stop(repo, got.stop)
         await self._homes_end(repo, got.end)
+        await self._homes_lost(self._homes_claim_repo(root), got.lost)
         for fold, text in got.notes:
             try:
                 self._system_note(PERSON, text, fold=fold)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — a note that cannot be written is a log line, never the step
                 log.exception("the homes' step of %s could not tell the person", repo)
         return got
+
+    async def _homes_stamp(self, root: str, branch: Any) -> None:
+        """What the pages read of the homes on the repo's reading (`homes`): `services`, where another home is listed,
+        and `elsewhere_prs`, the stranger's pull requests another home asks about, each with that home's name (rule 13's
+        reading, TD-3958)."""
+        repos = getattr(self, "_repos", None)
+        if repos is None or root not in repos:
+            return
+        repo = PurePath(root).name
+        services = home_call(HOMES).services(branch, self._homes_id())
+        waits = self.__dict__.get("_pr_waits", {}).get(repo) or {}
+        elsewhere = {n: str(w.get("on") or "") for n, w in waits.items() if w.get("stranger")}
+        got = {**({"services": services} if services is not None else {}), "elsewhere_prs": elsewhere}
+        had = repos[root].get("homes")
+        if got == (had or {"elsewhere_prs": {}}):
+            return
+        repos[root] = {**repos[root], "homes": got}
+        if hasattr(repos, "bump"):
+            repos.bump(root)
+        await self._push_changes()  # type: ignore[attr-defined]
 
     def _homes_held_now(self, repo: str) -> str | None:
         """Why this home does nothing on `repo`, without asking the branch: the wait or standing aside on the `host`
@@ -209,6 +339,77 @@ class HomesMixin:
             except RpcError:
                 log.warning("%s: the session %s of a team stopped here was not closed", repo, address, exc_info=True)
 
+    async def _does_shared_work(self, root: str) -> bool | None:
+        """Whether this home begins a duty of `root`'s shared work (§4.4c *Work that belongs to no team*), asked once
+        duty has something to do, over a tip asked of origin now. None: origin or the branch could not be asked, so
+        the duty is not begun and the next pass tries again. A reading that finds a foreign mark or a higher `format`
+        runs the homes' step, which begins the wait or the standing aside, and the duty is not begun."""
+        if not root:  # a record with no repo has no other home: never read whatever repo this process stands in
+            return True
+        repo = PurePath(root).name
+        left: set[str] = self.__dict__.setdefault("_shared_left", set())  # refused a duty: see `_homes_due_again`
+        if self._homes_held_now(repo):
+            left.add(root)
+            return False
+        refused: dict[str, float] = self.__dict__.setdefault("_shared_refused", {})
+        if time.monotonic() - refused.get(root, float("-inf")) < NOT_OURS_FOR:
+            return False  # a *no* is kept, a *yes* never: it is asked afresh, so no duty begins on an old one
+        failed: dict[str, float] = self.__dict__.setdefault("_shared_failed", {})
+        if time.monotonic() - failed.get(root, float("-inf")) < NOT_OURS_FOR:
+            return None  # an origin that did not answer is not asked again at once
+        try:
+            got = await self._homes(root, "shared", repo=repo)
+        except Exception:  # noqa: BLE001 — a branch not read is no leave to begin; said and tried again
+            log.warning("who does the shared work of %s could not be read", root, exc_info=True)
+            failed[root] = time.monotonic()
+            return None
+        if got == home_call(HOMES).CHECK:
+            left.add(root)
+            await self._homes_step(root)
+            return False
+        if got != home_call(HOMES).YES:
+            left.add(root)
+            refused[root] = time.monotonic()
+            return False
+        return True
+
+    def _shared_asked(self, key: str, root: str) -> bool | None:
+        """`_does_shared_work` for a duty begun on the tick, which never waits on origin: the ask runs in a task of its
+        own and a later tick reads its answer. `key` is the duty's own, so each reads the answer it asked for. None
+        while the ask runs, and where it could not be asked."""
+        asks: dict[str, asyncio.Task[tuple[float, bool | None]]] = self.__dict__.setdefault("_shared_asks", {})
+
+        async def ask() -> tuple[float, bool | None]:
+            got = await self._does_shared_work(root)
+            return time.monotonic(), got
+
+        if (task := asks.get(key)) is not None:
+            if not task.done():
+                return None
+            del asks[key]
+            at, got = task.result()
+            if got is not True or time.monotonic() - at <= SHARED_YES_FOR:
+                return got
+        asks[key] = asyncio.create_task(ask(), name=f"shared-{PurePath(root).name}")
+        return None
+
+    def _homes_due_again(self, repo: str, branch: Any) -> None:
+        """A duty of `repo`'s that is done once, the day's gate sweep or a rank join, is due again where it was
+        refused (another home's work, or this home held back) and this home now does the work (§4.4c *A duty asks
+        whose the work is as it begins*)."""
+        left: set[str] = self.__dict__.get("_shared_left", set())
+        roots = [r for r in left if PurePath(r).name == repo]
+        if not roots or self._homes_held_now(repo) or not home_call(HOMES).does_shared(branch.shared, self._homes_id()):
+            return
+        for root in roots:
+            left.discard(root)
+            self.__dict__.get("_shared_refused", {}).pop(root, None)
+            self._swept_on.pop(root, None)  # type: ignore[attr-defined]
+        with self.rank_store.lock:  # type: ignore[attr-defined]
+            state = self.rank_store.load()  # type: ignore[attr-defined]
+            state["flushed"] = []  # the joins left unflushed are found again
+            self.rank_store.save(state)  # type: ignore[attr-defined]
+
     async def _homes_alone(self, root: str) -> None:
         """The homes' step of a repo no pass is taken on, in a task of its own."""
         await self._homes_step(root)
@@ -221,7 +422,8 @@ class HomesMixin:
         for root in map(str, roots):
             if PurePath(root).name in passed or root in running:
                 continue
-            running[root] = asyncio.create_task(self._homes_alone(root), name=f"homes-{PurePath(root).name}")
+            step = stall.timed("task · stage", self._homes_alone(root))
+            running[root] = asyncio.create_task(step, name=f"homes-{PurePath(root).name}")
 
     def _homes_predicate(self, repo: str) -> tuple[Any, str]:
         """`(branch, home id)` as the last homes' step read them for `repo`; `(None, "")` before one has."""

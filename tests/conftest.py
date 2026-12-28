@@ -94,6 +94,13 @@ def _no_kept_home_calls(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_kept_real_paths() -> None:
+    """Design §4.4 *Where a path really is, is kept for a minute*: what the process keeps of one test's links would
+    answer for the next's. Every test starts with no path kept."""
+    paths.forget_real()
+
+
+@pytest.fixture(autouse=True)
 def _no_known_prefixes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Design §4.4 *An entry's id carries its repo's short name*: what a process learned of repos (`entryid.learn`)
     says how a page writes an id. Every test starts knowing none, so no test's repos change another's pages."""
@@ -142,6 +149,7 @@ def _no_real_cutshort_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     from sessionorc import cutshort
 
     monkeypatch.setattr(cutshort, "SWEEP", lambda *a, **k: [])
+    monkeypatch.setattr(cutshort, "LOOK", lambda *a, **k: set())
 
 
 @pytest.fixture(autouse=True)

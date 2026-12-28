@@ -49,7 +49,7 @@ audits:
     model: sonnet
     every: 20 merged-pull-requests
     touching: [src/**, docs/design/**]
-    batch: {by: cause, max: 5}
+    batch: {findings: 15, files: 3}
     fixes: {paths: [docs/design/**, docs/glossary.md, README.md], to: fact-check}
     brief: docs
   # Counts the merges that change the code or its tests, and measures coverage before its session starts
@@ -66,7 +66,7 @@ audits:
     model: sonnet
     every: 20 merged-pull-requests
     touching: [src/**, tests/**]
-    batch: {by: cause, max: 5}
+    batch: {findings: 15, files: 3}
     coverage:
       tools:
         - name: python

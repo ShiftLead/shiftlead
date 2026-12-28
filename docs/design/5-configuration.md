@@ -137,7 +137,7 @@ scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per 
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
 director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (how long after the director's last concluded groom pass the next is due, §6 rule 3 `groom`; printed by `ao prefs` and drawn by the Director card). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest; `answers: [scope, style]` (§4.9j; *designed, not built*, TD-4179) the kinds of question the director answers by itself, of scope | risk | spending | style | permissions, none by default
 repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
-  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
+  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on, explain: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent; `explain` (designed, not built, TD-4467), §4.9i *Turning it off*: off starts no explainer for the repo's questions, on when absent
 personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
 person:                                       # the person's own — nothing here reaches a policy, but `name`
@@ -185,6 +185,8 @@ reach:                                        # §4.5b *The setting*: the person
   and `label` (what the person reads in place of the name), and `approvals` (which work comes to the person at an
   approval step, by stage key: `every`, `far-reaching` or `never`; absent, as the flow says; §4.9h *The team's setting*;
   *designed, not built*, TD-4109);
+  `stand_ins` maps a model a flow names to the model the team runs in its place (absent, the flow's own; §4.9d *A team may run
+  another model in place of one its flow names*; *designed, not built*, TD-4451);
   `flow` names the one format-3 flow the team runs, by its name (§4.9c has no flow id); `schedule` names a
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
@@ -361,7 +363,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   paragraph stands in (§4.9f *The accounts*). A live copy older than TD-3634 does not know the key and refuses the whole
   file, so a repo writes it only once the live copy that serves it carries that build, on its node as well as on the home.
 
-  **`promote.each_home`** (*designed, not built*: read from TD-3958, acted on from TD-3971) is `true` or `false`, any other
+  **`promote.each_home`** (read from TD-3958; acted on from TD-3971, *designed, not built*) is `true` or `false`, any other
   value refused by name. `true` says that `run` installs a copy of the home it runs on, so with several homes on the repo
   each promotes its own; absent or `false`, the live copy is one for all of them and one home promotes it (§4.4c *Work that
   belongs to no team*). With one home it changes nothing. A live copy older than TD-3958 does not know the key and refuses
@@ -369,7 +371,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   registered carries that build. This repo's is to be `true`, set by TD-3971.
 
   **Which code host a repo is on** is no key of this file: it is agent-cadence's `forge`, in `docs/cadence.toml` or the
-  machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114).
+  machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). The same word picks how its pull requests are read (§4.4
+  *Which code hosts are read*; *designed, not built*, TD-4463), and the sign-in is the host's own tool's, never a key here.
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,

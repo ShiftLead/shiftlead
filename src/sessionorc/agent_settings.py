@@ -1787,6 +1787,7 @@ class SettingsMixin:
             home_call(TEAM).call,
             team=name,
             mine=mine,
+            homes_read=self._homes_predicate(repo),  # type: ignore[attr-defined] — which home runs an audit (§4.4c)
             doc=doc,
             rows=got.rows,
             node=got if node else None,
