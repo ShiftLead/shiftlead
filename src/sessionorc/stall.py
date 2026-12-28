@@ -13,9 +13,10 @@ first, and is never followed by one); and `spent` keeps the loop's account over 
 seconds the loop thread spent running its own steps (`timed`: never the awaits in which other work ran, and never a
 section timed inside it) and its longest, beside the late beats; work a timed section starts as tasks of its own is in
 no section, and there is no total. Beside them `beat` reads what the loop's thread and the process's other threads
-computed (TD-4436). What is told of the account is `pick`'s: the busiest calls and tick steps, the others added
-together. `beat` writes the account to the log once an hour (the host agent's logging takes it)
-and the host agent serves it as its `host` reading's `loop` (design §4.4 *A loop that is late says what it spends*).
+computed (TD-4436), and `threaded` says which of the host agent's jobs took the others' part (TD-4489). What is told
+of the account is `pick`'s: the busiest calls and tick steps, the others added together. `beat` writes the account to
+the log once an hour (the host agent's logging takes it) and the host agent serves it as its `host` reading's `loop`
+(design §4.4 *A loop that is late says what it spends*).
 Nothing else is changed."""
 
 from __future__ import annotations
@@ -23,12 +24,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import contextvars
+import functools
 import logging
 import sys
 import threading
 import time
 import traceback
-from collections.abc import Coroutine, Generator
+from collections.abc import Callable, Coroutine, Generator
 from statistics import median
 from typing import Any
 
@@ -44,6 +46,8 @@ TELL_EVERY = 3600.0  # seconds between two writes of the account to the log
 LOOP_KEPT = 10.0  # seconds the `host` reading's `loop` is kept before it is made again (TD-4436)
 KINDS = ("call", "tick")  # the sections told by the `PICKED` busiest, `<kind> · <name>` (TD-4436)
 PICKED = 5
+JOBS = ("stage", "repos", "transcripts", "seat file", "sweep")  # the threads' jobs told by name (TD-4489)
+REST = "the rest"  # what the other threads computed beside `JOBS`
 
 # who a push is made for (TD-3102): `hook` in a hook's call, `tick` in the tick, else `call`
 BY: contextvars.ContextVar[str] = contextvars.ContextVar("stall_by", default="call")
@@ -134,7 +138,7 @@ class Watch:
 class Spent:
     """The loop's account over the last `WINDOW` (TD-3102), in `BUCKET`-wide buckets: per section its count, the
     seconds the loop thread ran its code and its longest; and the late beats' count and latest. Written and read on
-    the loop's thread alone."""
+    the loop's thread alone, but for `job`, which any thread calls."""
 
     def __init__(self, clock: Any = time.monotonic) -> None:
         self._clock = clock
@@ -142,6 +146,8 @@ class Spent:
         self._buckets: dict[int, dict[str, list[float]]] = {}  # bucket -> section -> [count, busy, longest]
         self._passes: dict[int, list[float]] = {}  # bucket -> the Queue reader's passes, the seconds each took
         self._cpu: dict[int, list[float]] = {}  # bucket -> [the loop thread's processor seconds, the others']
+        self._jobs: dict[int, dict[str, float]] = {}  # bucket -> a name of `JOBS` -> its threads' processor seconds
+        self._jobs_lock = threading.Lock()
 
     def _bucket(self) -> dict[str, list[float]]:
         now = int(self._clock() // BUCKET)
@@ -173,6 +179,19 @@ class Spent:
         row[0] += loop
         row[1] += max(0.0, others)
 
+    def _jobs_now(self) -> dict[str, float]:
+        """The current bucket of the jobs, those past the window dropped. Under `_jobs_lock`."""
+        now = int(self._clock() // BUCKET)
+        for k in [k for k in self._jobs if k <= now - WINDOW / BUCKET]:
+            del self._jobs[k]
+        return self._jobs.setdefault(now, {})
+
+    def job(self, name: str, busy: float) -> None:
+        """`busy` processor seconds a job of `JOBS` took in a thread, counted as it ends; safe from any thread."""
+        with self._jobs_lock:
+            row = self._jobs_now()
+            row[name] = row.get(name, 0.0) + busy
+
     def late(self, late: float) -> None:
         """A beat `late` seconds late: counted as the section `late`, its seconds how late."""
         self.add("late", late)
@@ -182,7 +201,8 @@ class Spent:
         (the uptime while it is under `WINDOW`), `share` the section's busy seconds over the window; and, where the
         Queue's reader made a pass in it, `reader: {n, median, longest}`, its own seconds; and, once two beats have
         read the clocks, `computed: {loop: {busy, share}, others: {busy, share}}`, `share` over the window, so
-        `others` can pass 1. Every section is here; `pick` chooses what is told."""
+        `others` can pass 1; and with it `threads: {name: {busy, share}}`, the processor seconds of each of `JOBS`
+        and `REST`, `others` less those, never under zero. Every section is here; `pick` chooses what is told."""
         self._bucket()
         window = min(WINDOW, max(self._clock() - self.since, 1e-9))
         rows: dict[str, list[float]] = {}
@@ -210,10 +230,30 @@ class Spent:
                 who: {"busy": round(busy, 4), "share": busy / window}
                 for who, busy in zip(("loop", "others"), map(sum, zip(*self._cpu.values(), strict=True)), strict=True)
             }
+            with self._jobs_lock:
+                self._jobs_now()
+                jobs = {name: sum(b.get(name, 0.0) for b in self._jobs.values()) for name in JOBS}
+            jobs[REST] = max(0.0, view["computed"]["others"]["busy"] - sum(jobs.values()))
+            view["threads"] = {name: {"busy": round(busy, 4), "share": busy / window} for name, busy in jobs.items()}
         return view
 
 
 spent = Spent()
+
+
+def threaded[**P, R](name: str, fn: Callable[P, R]) -> Callable[P, R]:
+    """`fn`, to be handed to a thread, with that thread's own processor time in it added to `spent` under `name`, one
+    of `JOBS` (§4.4 *A loop that is late says what it spends*, TD-4489), whether it returns or raises."""
+
+    @functools.wraps(fn)
+    def run(*args: P.args, **kwargs: P.kwargs) -> R:
+        began = time.thread_time()
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            spent.job(name, time.thread_time() - began)
+
+    return run
 
 
 def pick(view: dict[str, Any]) -> dict[str, Any]:
@@ -254,6 +294,9 @@ def words(view: dict[str, Any]) -> str:
                 f"computed: loop {100 * float(computed['loop']['share']):.1f}%, "
                 f"other threads {100 * float(computed['others']['share']):.1f}%"
             )
+        if threads := view.get("threads"):
+            told = (f"{name} {100 * float(r['share']):.1f}%" for name, r in threads.items())
+            parts.append(f"threads: {', '.join(told)}")
         for name, r in pick(view)["sections"].items():
             parts.append(
                 f"{name} {float(r['busy']):.1f} s ({100 * float(r['share']):.1f}%, "

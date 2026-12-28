@@ -6504,7 +6504,9 @@ class TickMixin:
             boards = due or time.monotonic() - self._boards_read_at >= BOARD_EVERY
             roots = hosts.local_host().repos()
             # the stamp taken before the pass's fetch: a fetch that moves origin costs one more read next tick
-            mtimes, branches = await asyncio.to_thread(self._ledger_mtimes, roots, dict(self._ledger_branch))
+            mtimes, branches = await asyncio.to_thread(
+                stall.threaded("repos", self._ledger_mtimes), roots, dict(self._ledger_branch)
+            )
             self._ledger_branch.update(branches)
             ledgers = {r for r in roots if due or mtimes.get(r) != self._ledger_mtime.get(r) or r not in self._repos}
             todo = [r for r in roots if boards or r in ledgers]
@@ -6524,6 +6526,7 @@ class TickMixin:
             closed: list[tuple[str, dict[str, Any]]] = []  # the hand-overs whose PR the pass reads closed (TD-3150)
             side["stamp"] = self._outside_stamp(closed)
             if todo:
+                read = stall.threaded("repos", read)
                 got = await asyncio.to_thread(read, todo, prev, full, roots, live, ledgers, boards, keys, emit, side)
             self._drop_handed(closed)
             for r in side["moved"]:
@@ -7794,7 +7797,8 @@ class TickMixin:
             return True
 
         try:
-            if not await asyncio.to_thread(run) and before is not None and self._pruned_at == now:
+            swept = await asyncio.to_thread(stall.threaded("sweep", run))
+            if not swept and before is not None and self._pruned_at == now:
                 self._pruned_at = before  # a dry run took the lock first: `_pruned_at` as it was, the next tick tries
         except Exception:  # noqa: BLE001 — a detached task: log, and the next pass tries again
             log.exception("the hourly sweep failed")
@@ -7815,13 +7819,13 @@ class TickMixin:
         """One reading of the pool's share free, off the loop, and a reclaim where it is low (§4.6 *The pressure
         pass*, TD-2081); the records' snapshot is built here, on the loop. A detached task: a failure is logged."""
         try:
-            pool, reading = await asyncio.to_thread(self._pressure_read)
+            pool, reading = await asyncio.to_thread(stall.threaded("sweep", self._pressure_read))
             share = None if reading is None else reading.share
             ran = False
             if pool is not None and share is not None and self._pressure_backoff.due(share, time.time()):
                 named = _scratch_named(list(self.sessions.values()), self.host, at)
-                ran = await asyncio.to_thread(self._reclaim, pool, share, named)
-            await asyncio.to_thread(self._low_step, ran)
+                ran = await asyncio.to_thread(stall.threaded("sweep", self._reclaim), pool, share, named)
+            await asyncio.to_thread(stall.threaded("sweep", self._low_step), ran)
         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
             log.exception("the pressure pass failed")
 
