@@ -6,22 +6,22 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-job-pr-7280",
+ "holder": null,
  "branch": "audit-fix/ao-grind/docs-audit/20261228T202254Z",
  "pr": 7280,
- "entered_at": "2026-12-28T21:28:09Z",
+ "entered_at": "2026-12-28T21:30:38Z",
  "counts": {
   "fact-check:changes-wanted": 1,
   "build:work-pushed": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "merging",
  "verdicts": {
   "fact-check": {
-   "head": "24ddc548b421dd750f79ef2c0a3af6c3f72d805d",
+   "head": "8544d7b5db88e704a2ab276947393047b42b8cab",
    "stage": "fact-check",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -42,6 +42,15 @@
    "to": "fact-check",
    "head": "8544d7b5db88e704a2ab276947393047b42b8cab",
    "at": "2026-12-28T21:28:09Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read at 8544d7b5: every changed sentence matches the code. 1 minor: the \u00a74.5a build chip's 'or this one is held back' and \u00a76 'A wait that stands is told' ('this home held back', twice) hold only for a live copy that is one for all homes; with each_home a held-back home still promotes and links (homes.promoter; \u00a74.4c says so).",
+   "by": "ao-shiftlead-fact-check-job-pr-7280",
+   "to": "merge",
+   "head": "8544d7b5db88e704a2ab276947393047b42b8cab",
+   "at": "2026-12-28T21:30:38Z"
   }
  ],
  "closed_at": null,
@@ -51,5 +60,10 @@
   "docs/glossary.md",
   "README.md"
  ],
- "opened_at": "2026-12-28T20:45:17Z"
+ "opened_at": "2026-12-28T20:45:17Z",
+ "merging": {
+  "head": "8544d7b5db88e704a2ab276947393047b42b8cab",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
