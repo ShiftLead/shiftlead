@@ -20,6 +20,12 @@ read from it at capture.
 - `procs/grinder-two-tasks.json`: `/proc` as `identity.LinuxProc` read it under grinder-ao-2's pane
   process, with two background shell tasks running; each `cmdline` value cut to 160 characters.
 
+- `said/` (TD-4123, `said`): one conversation and a subagent's file beside it, each entry's shape captured
+  (a builder's own session of Claude Code 2.1.358 on kmaster, 2026-12-28, and a subagent's line from a walk on the
+  `conformance` profile), its ids zeroed and long strings shortened, and **its words set by hand**: the form in a
+  prompt, a thought, a tool call, a tool result, the assistant's own text, twice and after the window, and a
+  subagent's text, so the read is held to give the assistant's own text alone.
+
 - `captured/`: what the live walk's `--capture` recorded (`pdm run conformance claude-code --profile
   conformance --capture`, Claude Code 2.1.302, 2026-10-16, TD-784 slice 3), unshortened: `hooks.jsonl`,
   each hook payload the tool handed `shiftlead-hook` across the walk's seven steps, its bytes, one per line

@@ -15,6 +15,7 @@ import os
 import re
 import socket
 import subprocess
+import tempfile
 import unicodedata
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -64,14 +65,14 @@ def package_roles() -> frozenset[str]:
     return frozenset([*repoconfig.PRESETS, *repoconfig.KINDS, *ROLE_WORDS])
 
 
-def _key(name: str) -> str:
+def name_key(name: str) -> str:
     """A name as the names pass compares it: normalized, folded, its parts joined by one `-`."""
     return "-".join(p for p in re.split(r"[-_. ]+", normalize(name).casefold()) if p)
 
 
 def kept_words() -> frozenset[str]:
     """The fixed list the names pass never replaces (and the publish check is told to accept)."""
-    return frozenset(_key(w) for w in [*package_roles(), *ADAPTER_WORDS, *OTHER_WORDS, *AREAS, *PLACEHOLDERS])
+    return frozenset(name_key(w) for w in [*package_roles(), *ADAPTER_WORDS, *OTHER_WORDS, *AREAS, *PLACEHOLDERS])
 
 
 class Refused(ValueError):
@@ -263,7 +264,7 @@ class Names:
     """The names pass's alternation (§4.7 pass 2): every known name, longest first, and its placeholder."""
 
     pattern: re.Pattern[str] | None
-    kinds: dict[str, str]  # a name's `_key` -> its placeholder's word
+    kinds: dict[str, str]  # a name's `name_key` -> its placeholder's word
 
     @classmethod
     def of(cls, pairs: Iterable[tuple[str, str]]) -> Names:
@@ -274,7 +275,7 @@ class Names:
         for name, kind in pairs:
             if not isinstance(name, str):
                 continue
-            key = _key(name)
+            key = name_key(name)
             if len(key) < 3 or key in keep:
                 continue
             if key not in kinds or rank[kind] < rank[kinds[key]]:
@@ -304,7 +305,7 @@ class Names:
             a, b = m.span()
             if a == b or a not in first or b not in first:
                 continue  # a match that would split a character's folding is no match
-            kind = self.kinds.get(_key(m.group(0)))
+            kind = self.kinds.get(name_key(m.group(0)))
             if kind:
                 spans.append((owner[a], owner[b - 1] + 1, kind))
         for a, b, kind in reversed(spans):
@@ -451,15 +452,21 @@ def user_names(env: dict[str, str] | None = None, run: GitRun = git) -> list[str
 
 
 def gather_names(names: Sequence[str], ao: AoRun = run_ao, *, env: dict[str, str] | None = None) -> Names:
-    """The names pass for this install: `ao`'s three listings (a failure is `Refused`), the hostname and the
-    person's own names."""
+    """The names pass for this install, over `gather_pairs`."""
+    return Names.of(gather_pairs(names, ao, env=env))
+
+
+def gather_pairs(
+    names: Sequence[str], ao: AoRun = run_ao, *, env: dict[str, str] | None = None
+) -> list[tuple[str, str]]:
+    """Every name the names pass replaces on this install: `ao`'s three listings (a failure is `Refused`), the
+    hostname and the person's own names."""
     status = ao(["status"])
     org = ao(["org"])
     repos = ao(["repo", "--all"])
     if isinstance(repos, list):
         entryid.learn({str(r.get("root") or r.get("name")): r for r in repos if isinstance(r, dict)})
-    pairs = name_pairs(status, org, repos, names, hostname=socket.gethostname(), user=user_names(env))
-    return Names.of(pairs)
+    return name_pairs(status, org, repos, names, hostname=socket.gethostname(), user=user_names(env))
 
 
 # ── the build ────────────────────────────────────────────────────────────────────────────────
@@ -496,8 +503,8 @@ def direct_url() -> str | None:
         return None
 
 
-def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:
-    """`--build` (§4.7 *The build the install runs*): `{checkout, commit, build_day, local}`, or `Refused`."""
+def install_checkout(raw: str | None) -> str:
+    """The directory this `shiftlead` was installed from, by its `direct_url.json`, or `Refused`."""
     url = ""
     if raw:
         try:
@@ -510,6 +517,12 @@ def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:
     checkout = unquote(parts.path)
     if not Path(checkout).is_dir():
         raise Refused(f"no checkout: {checkout} is not a directory")
+    return checkout
+
+
+def read_build(raw: str | None, run: GitRun = git) -> dict[str, Any]:
+    """`--build` (§4.7 *The build the install runs*): `{checkout, commit, build_day, local}`, or `Refused`."""
+    checkout = install_checkout(raw)
 
     def call(*args: str) -> subprocess.CompletedProcess[str]:
         try:
@@ -604,8 +617,9 @@ def accept_lines() -> list[str]:
 def publish_check(checkout: str, out: str, run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run):
     """`agent-cadence -C <checkout> run cadence_layer.py --publish-check --accept <out>.accept <out>`: (exit, its
     `path:line: finding` lines). An exit other than 0 or 1, or no `agent-cadence`, is `Refused`."""
-    accept = out + ".accept"
-    Path(accept).write_text("\n".join(accept_lines()) + "\n", encoding="utf-8")
+    fd, accept = tempfile.mkstemp(suffix=".accept")  # never beside `out`, whose folder may hold a file so named
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write("\n".join(accept_lines()) + "\n")
     cmd = ["agent-cadence", "-C", checkout, "run", "cadence_layer.py", "--publish-check", "--accept", accept, out]
     try:
         cp = run(cmd, capture_output=True, text=True, timeout=CHECK_TIMEOUT)

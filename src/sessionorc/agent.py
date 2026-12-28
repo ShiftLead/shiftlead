@@ -305,6 +305,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
 from sessionorc.agent_director import DirectorMixin
 from sessionorc.agent_doctor import DoctorMixin
 from sessionorc.agent_forget import ForgetMixin
+from sessionorc.agent_friction import FrictionMixin
 from sessionorc.agent_homes import HomesMixin
 from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
@@ -733,6 +734,7 @@ class HostAgent(
     HomesMixin,
     PaneEndMixin,
     ForgetMixin,
+    FrictionMixin,
     DirectorMixin,
 ):
     # the repo readings by root (§4.4 *Repo facts*), each replacement counted (`readcount.Counted`, TD-3217):
