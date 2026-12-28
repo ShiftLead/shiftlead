@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4446",
+ "holder": null,
  "branch": "build-td-4446",
  "pr": 7281,
  "entered_at": "2026-12-28T21:05:29Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "ce18c9d863a45676f92bbc6bbd347941cf80921c",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ce18c9d863a45676f92bbc6bbd347941cf80921c",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T21:05:29Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read #7281 at ce18c9d86 against TD-4446's Done when and design \u00a74.6. The bridge moved whole; the route keeps the record, the reach, the refusals and today's close codes, and the behaviour differs only where the pull request says. On the head, 290 tests pass (terminal, bridge, UI, teams, containers), and the five real-tmux endings passed 17 runs in a row, so I saw no race between an attach's exit and the bridge's teardown. The screenshot matches its lines; page_widths.py was not run, which the UI check says, and no markup, style or script changed. It merges cleanly with main. Two findings, both minor. (1) TD-3687 (Fix) and TD-3721 (Location, Fix) still name ui/pty_bridge.py, which is gone; they should name src/sessionorc/terminal.py. (2) containers.attach_argv_in's features parameter has no caller left in src, since serve builds the attach itself; only tests/test_ui_focus_hyperlinks.py passes it, so it can go in a later change.",
+   "by": "ao-shiftlead-protected-read-td-4446",
+   "to": "merge",
+   "head": "ce18c9d863a45676f92bbc6bbd347941cf80921c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4446",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T21:14:43Z",
+    "ended": "2026-12-28T21:19:25Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 444100,
+      "cache_write": 105134,
+      "input": 12,
+      "output": 6577,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0615
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-28T21:19:25Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ce18c9d863a45676f92bbc6bbd347941cf80921c",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
