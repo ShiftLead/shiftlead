@@ -45,7 +45,8 @@ with sync_playwright() as p:
     # the node pressed is gone: the server's button stands in its place
     pg.evaluate("(s) => { window.PRESSED = document.querySelector(s); }", button)
     if redraw == "card":
-        pg.evaluate("(s) => { document.querySelector(s).parentElement.innerHTML = window.DRAWN; AO.orgLayout(); }", button)
+        DRAW = "(s) => { document.querySelector(s).parentElement.innerHTML = window.DRAWN; AO.orgLayout(); }"
+        pg.evaluate(DRAW, button)
     else:
         pg.evaluate("() => AO.teamHeadMoved()")
     pg.wait_for_function("(s) => document.querySelector(s) !== window.PRESSED", arg=button)
