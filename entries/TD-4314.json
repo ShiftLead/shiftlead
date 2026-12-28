@@ -2,18 +2,18 @@
  "id": "TD-4314",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4314",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4314",
  "pr": 7156,
- "entered_at": "2026-12-28T00:33:27Z",
+ "entered_at": "2026-12-28T00:38:59Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:ship": 1,
+  "review:ship": 2,
   "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -21,7 +21,7 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "2350fd277b8c75bb176e5c40e932ee2c3c0f5f9c",
+   "head": "7c719e059125011762a0da25828870a513d2d62e",
    "stage": "review",
    "outcome": "ship"
   },
@@ -199,6 +199,59 @@
     "flow_hash": "972cbce1f4d44bfaefa6b5de3aa1c09d92feec62bd6b6c72845acff70af17a85"
    },
    "at": "2026-12-28T00:33:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 7c719e059. The protected read's three findings are fixed. (a) _settle_ledger copies the entries before marking them, which covers the board-only pass, a failed ledger read and a press's re-read; the other markers (mark_taken, _retake) already work on copies. (b) _queue_stop cancels every pass not yet ended. (c) Reader failures are now tested through the home's own pass. I removed fixes (a) and (b) in a copy: the three tests that hold them fail without them. What is sent, the shared pass, the counts under a mark, kept parts, failure paths and the account match design 4.4 and the Done when. Main's newer #7132 changes nothing in queue.py, and the branch merges cleanly. Run here and passing: test_queue_reader (33), test_op_counts with test_press_ops (57), test_moved_presses (66, where four of the first precheck's five failures were); the rerun precheck on this head is green. The replayed timings in the pull request were not re-measured. One minor finding: docs/design/4.4-host-agent.md, \"The Queue's reader\" bullet, still says the child calls queue.reading inside one_reading \"as the loop does today\"; the loop no longer does, so drop those words.",
+   "by": "ao-shiftlead-review-td-4314",
+   "to": "protected-read",
+   "head": "7c719e059125011762a0da25828870a513d2d62e",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4314",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:34:27Z",
+    "ended": "2026-12-28T00:38:59Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 466145,
+      "cache_write": 125727,
+      "input": 12,
+      "output": 6094,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.221
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 40,
+      "output": 18338,
+      "cache_read": 2482787,
+      "cache_write": 344863,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.6224
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:38:59Z"
   }
  ],
  "intent": null,
