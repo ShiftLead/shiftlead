@@ -2,22 +2,29 @@
  "id": "TD-4407",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4407",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4407",
  "pr": 7241,
- "entered_at": "2026-12-28T12:36:07Z",
+ "entered_at": "2026-12-28T12:38:39Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "75ed99fe8acb4a9fa31bc56b82fd094445e3d2e1",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T12:36:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at 75ed99fe8. The code, the briefs, the tests and the two shots do what the entry's Done when asks, and cadence/precheck is green on this head. One statement in the documents is left false by the change. 1. build-changing: docs/glossary.md:168, the audit row, still says of a group \"*designed, not built*, TD-4407: today those of one cause\". This pull request builds it, so once merged the glossary states the old behaviour as today's; it is the last such mark naming this entry in the documents that describe today. Cure: take the mark and \"today those of one cause\" out, leaving \"(a **group**)\". 2. minor: docs/design/4.9c-flows.md:4103 (check rule 10): taking the mark's line out took the semicolon with it, so the text runs \"which it warns of `fixes:` has `paths`\". Cure: end that line \"which it warns of;\".",
+   "by": "ao-shiftlead-review-td-4407",
+   "to": "build",
+   "head": "75ed99fe8acb4a9fa31bc56b82fd094445e3d2e1",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4407",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T12:36:51Z",
+    "ended": "2026-12-28T12:38:39Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 432973,
+      "cache_write": 133004,
+      "input": 12,
+      "output": 5185,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2544
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T12:38:39Z"
   }
  ],
  "intent": null,
