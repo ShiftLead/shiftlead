@@ -189,6 +189,19 @@ def test_a_hold_says_so_and_offers_the_inbox_rows_promote(tmp_path, monkeypatch)
     assert "clear_promote" not in week and "Dismiss" not in week
 
 
+def test_a_hold_on_a_home_that_does_not_promote_offers_no_press(tmp_path, monkeypatch):
+    """§4.4c *One for all*: another home promotes the repo (`elsewhere`), so the held line draws no **Promote**."""
+    held = {"sha": "b" * 40, "from": "c" * 40, "at": NOW.isoformat()}
+    for elsewhere in ("alpha", ""):
+        week = page(
+            tmp_path,
+            monkeypatch,
+            lambda root, e=elsewhere: {"samscrape": promo(root, held=held, elsewhere=e)},
+            list(ROWS),
+        )
+        assert "held: rolled back to bbbbbbb" in week and 'data-act="promote"' not in week, elsewhere
+
+
 def test_an_unknown_live_or_no_block_draws_no_line(tmp_path, monkeypatch):
     week = page(tmp_path, monkeypatch, lambda root: {"samscrape": promo(root, live_why="check exited 1")}, list(ROWS))
     assert "live unknown — check exited 1" in week and "livediv" not in week and "livewords" not in week

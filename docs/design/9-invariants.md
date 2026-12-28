@@ -1,10 +1,12 @@
 ## 9. Invariants
 
 1. Only the host agent creates, kills, or sends keys to an `ao-*` tmux session. The one other process that
-   runs anything against one is the terminal's (the UI's pty bridge, and `ao focus`'s attach), and only what
+   runs anything against one is the terminal's (the pty bridge, which the UI runs, and `ao focus`'s attach), and only what
    §4.6 *What the terminal runs against a session* lists: the `tmux attach` that carries the person's own keys,
    copy mode and its moves for scrollback and a jump, reads of the window and the pane, and `resize-window`
-   for **Fit to window**. It creates and kills nothing, and sets no option.
+   for **Fit to window**. It creates and kills nothing, and sets no option. For a machine node's session that process is
+   a helper the node's agent starts on the node, held to the same list (§4.6 *The terminal to a machine node travels
+   over the node's link*; *designed, not built*, TD-4447).
 2. A directory has at most one agent session (`kind: interactive`, adapter other than `shell`;
    main checkout, worktree, or plain directory). Shells and command sessions are exempt. No seat runs in a main checkout (§4.9b *No anchor seat*): the one agent there is the person's own session, the anchor session.
 3. Every session has a run log. One shiftlead starts has it from its first byte; one the tick
@@ -126,8 +128,8 @@
 15. The org's **graph, intent and mail have one writer, the home host agent**; a session's
     **observed state has one writer, its node** (§4.4a). Where several homes work one repo, each is this for its own
     org, and a stage record on the repo's branch has one writer too, its team's home (but for the tidy
-    of closed records and a person's take-over; §4.4c, *designed, not built*,
-    TD-2033). `controllers`, grants, team,
+    of closed records, which the pass of the home that does the shared work runs over every team's, TD-3958,
+    and a person's take-over; §4.4c). `controllers`, grants, team,
     `unattended`, `supervised` and the supervision marks (§6), stop time, reports, inboxes, `sends`,
     tallies, wake budgets and `suspended` (§4.8a) change only at the home, and every gate reads them there; `state`, pane, exit code,
     usage and `wrapup_sent_at` change only on the node that owns the session's tmux

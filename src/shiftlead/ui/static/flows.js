@@ -35,10 +35,15 @@
   // an audit's `batch:`, `fixes:`, `coverage:`, `size:` and `list:`, set in the flow's file, as one read-only line under its row, each part
   // only where its key is set (§4.5a *Flows page: Audits*, §4.9c, TD-3089); every save keeps the keys as they are
   const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+  // the older `{by: cause, max}` is read as 3 files (`flow3.OLD_BATCH_FILES`), and said in the same words
+  const batchWords = (b) => {
+    const n = isObj(b) ? (b.findings !== undefined ? b.findings : b.max) : undefined;
+    const files = isObj(b) && b.findings === undefined && b.max !== undefined ? 3 : isObj(b) ? b.files : undefined;
+    return n !== undefined && files !== undefined ? esc(`up to ${count(n, "finding")} in ${count(files, "file")} an entry`) : "batches";
+  };
   const keyParts = (a) => {
     const parts = [];
-    if (isObj(a.batch)) parts.push(`batches by ${esc(a.batch.by || "cause")}${a.batch.max !== undefined ? `, at most ${esc(a.batch.max)}` : ""}`);
-    else if (a.batch !== undefined) parts.push("batches");
+    if (a.batch !== undefined) parts.push(batchWords(a.batch));
     if (isObj(a.fixes)) parts.push(`fixes${Array.isArray(a.fixes.paths) && a.fixes.paths.length ? ` <span class="mono">${esc(a.fixes.paths.join(", "))}</span>` : ""}`);
     else if (a.fixes !== undefined) parts.push("fixes");
     if (isObj(a.coverage)) parts.push(`coverage: ${Array.isArray(a.coverage.tools) ? count(a.coverage.tools.length, "tool") : "set"}`);
@@ -65,7 +70,7 @@
   const repoLinesOf = (f, a) => repoSetsOf(f).map((r) => {
     const set = isObj(r.sets) ? r.sets[keyOf(a.name)] : null;
     if (!isObj(set)) return "";
-    const parts = ["every", "touching", "fixes", "coverage", "size"].filter((k) => set[k] !== undefined).map((k) => {
+    const parts = ["every", "touching", "batch", "fixes", "coverage", "size"].filter((k) => set[k] !== undefined).map((k) => {
       if (set[k] === null) return `${k} taken off`;
       if (k === "every") {
         const m = clockOf(set[k]);
@@ -76,6 +81,22 @@
     });
     return `<div class="flsub flkeys flset"><b>${esc(r.repo)}</b> sets, in its ${REPO_FILE}: ${parts.join(" · ")}</div>`;
   }).join("");
+  // an audit a repo adds (TD-4124) is one the server sends with its `name`: the flow draws no row for it, so it has a
+  // line of its own, its model, clock and brief first and every other key it sends after them
+  const repoAddedOf = (f) => repoSetsOf(f).map((r) => Object.values(isObj(r.sets) ? r.sets : {}).map((set) => {
+    if (!isObj(set) || set.name === undefined) return "";
+    // a part the block lacks is left out (its problem is under the flow's head)
+    const { name, model, every, brief, ...rest } = set, m = clockOf(every);
+    const first = [`${esc(name)}`, model && esc(String(model).replace(/^./, (c) => c.toUpperCase())),
+      every && (m[2] === "never" ? "never starts" : `every ${esc(m[1])} ${esc(unitWord(m[2]))}`),
+      brief && `<span class="mono">${esc(brief)}</span>`].filter(Boolean);
+    const more = Object.entries(rest).map(([k, v]) => {
+      if (k === "touching") return `touching <span class="mono">${esc(touchingOf(rest))}</span>`;
+      if (k === "prompts") return `its permission prompts: ${esc((PROMPTS.find((p) => p[0] === v) || [0, v])[1])}`;
+      return keyParts({ [k]: v })[0];
+    });
+    return `<div class="flsub flkeys flset flrepo"><b>${esc(r.repo)}</b> adds, in its ${REPO_FILE}: ${[...first, ...more].join(" · ")}</div>`;
+  }).join("")).join("");
   const repoNotesOf = (f) => repoSetsOf(f).map((r) => {
     if (r.unread) return `<div class="flwarn flrepo">${esc(r.repo)}'s ${REPO_FILE} could not be read</div>`;
     const bad = (r.problems || []).map((p, i) => (i && p.startsWith(`${REPO_FILE}: `) ? p.slice(REPO_FILE.length + 2) : p));
@@ -422,6 +443,7 @@
     h += repoNotesOf(f);
     const rows = auditsOf(f).map((a, i) => auditRow(f, a, i)).join("");
     h += rows ? `<section class="flaudits k-audit" aria-label="Audits">${rows}</section>` : '<p class="note">None.</p>';
+    h += repoAddedOf(f);
     if (editable(f)) h += '<p><button type="button" class="btn sm" data-fl="addaudit">+ Add an audit</button></p>';
     return h;
   }

@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 from pathlib import Path
@@ -25,7 +25,7 @@ import yaml
 
 from sessionorc import agent_common, entryid, held, ledger, ledgerboard, mail, naming, reports, workorders
 from sessionorc.models import Session, is_live
-from shiftlead import flow3, repoconfig, stage_audit
+from shiftlead import flow3, flow_added, repoconfig, stage_audit
 from shiftlead.stage_read import (
     EntryFacts,
     EntryLedger,
@@ -38,6 +38,7 @@ from shiftlead.stage_read import (
     rows_for,
 )
 from shiftlead.stage_size import Limits
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 TD_ID = re.compile(entryid.ID_ASCII)
 
@@ -92,21 +93,33 @@ def entry_on(root: Path | str, ref: str, read: LedgerRead, tid: str, index: Ledg
     return EntryOn(standing, text=own if own is not None else entry_text(read.text, tid))
 
 
-def _repo_file_at(root: Path | str, ref: str) -> tuple[bool, str | None]:
-    """`.shiftlead.yml` at `ref`: whether git answered, and its text, None where the tree holds no such file."""
-    listed = ledger._git(root, "ls-tree", "--full-tree", "--name-only", ref, "--", repoconfig.FILE)
-    if listed is None or not listed.strip():
+def _repo_file_at(
+    root: Path | str, ref: str, path: str = repoconfig.FILE, *, regular: bool = False
+) -> tuple[bool, str | None]:
+    """The file `path`, `.shiftlead.yml` by default, at `ref`: whether git answered, and its text, None where the tree
+    holds no such file. With `regular`, for a brief, a directory and a link are none. `.shiftlead.yml` is read without
+    it: a link there reads as its target's name, which is no mapping, so `protected_at` keeps its review."""
+    listed = ledger._git(root, "ls-tree", "--full-tree", ref, "--", path)
+    if listed is None or not listed.strip() or (regular and not listed.startswith("100")):  # a link's mode is 120000
         return listed is not None, None
-    text = ledger._git(root, "show", f"{ref}:{repoconfig.FILE}")
+    text = ledger._git(root, "show", f"{ref}:{path}")
     return text is not None, text
 
 
 def repo_flows_at(root: Path | str, ref: str) -> flow3.RepoFlows | None:
     """What the repo sets of the built-in flows' audits at `ref`, `.shiftlead.yml`'s `flows:` (§4.9c *A repo sets a
     built-in flow's audits without copying it*, TD-3160). None: git could not read it, which is neither no settings (no
-    file there, or no key) nor wrong ones."""
+    file there, or no key) nor wrong ones. The briefs of the audits it adds are read with it (TD-4124)."""
     read, text = _repo_file_at(root, ref)
-    return flow3.repo_flows(text) if read else None
+    if not read:
+        return None
+    got = flow3.repo_flows(text)
+    texts: dict[str, str | None] = {}
+    for path in flow_added.wanted(got.value):
+        read, texts[path] = _repo_file_at(root, ref, path, regular=True)
+        if not read:
+            return None
+    return replace(got, briefs=texts)
 
 
 def protected_at(root: Path | str, ref: str) -> list[str] | None:
@@ -330,12 +343,20 @@ def _in_checkout(s: Session, node: str, paths: Collection[str]) -> bool:
 
 
 def held_read(
-    rows: Iterable[Mapping[str, Any]], read: SessionsRead, checkouts: Mapping[str, Collection[str]], *, local: str
+    rows: Iterable[Mapping[str, Any]],
+    read: SessionsRead,
+    checkouts: Mapping[str, Collection[str]],
+    *,
+    local: str,
+    there: Elsewhere = NOWHERE,
+    repo: str = "",
 ) -> frozenset[int] | None:
     """`RepoFacts.held`: the open pull requests a live session of this repo holds. `checkouts` are the repo's paths by
     node, the home's under `""` or its name `local`, since one path can be another repo on another machine. None: a
     node with a checkout of the repo was not read, so a session there may hold any of them and none can be offered as
-    nobody's."""
+    nobody's. One another home's live session holds (`there`, of the repo `repo`, §4.4c *A claim no team made*) is
+    held too."""
+    rows = tuple(rows)
     where: dict[str, list[str]] = {}
     for node, paths in checkouts.items():
         where.setdefault("" if node == local else node, []).extend(paths)
@@ -346,7 +367,8 @@ def held_read(
         for address, s in read.sessions.items()
         if _in_checkout(s, node := naming.qualify(address, local=local).partition("@")[2], where.get(node, ()))
     ]
-    return held_on([dict(r) for r in rows], records)
+    theirs = {r["number"] for r in rows if isinstance(r.get("number"), int) and there.holds_pr(r, repo)}
+    return held_on([dict(r) for r in rows], records) | theirs
 
 
 def looks_alone(s: Session) -> bool:
@@ -594,11 +616,13 @@ class RepoFacts:
     holds_new: bool = False
     named: Callable[[str], Mapping[str, Any] | None] | None = None  # another flow's doc by its name, for a switch
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3460)
+    held_off: frozenset[str] = frozenset()  # live checks left for another home to offer (§4.4c, TD-3958, TD-4141)
     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
     gates: bool = True
     seen_by: SessionsRead | None = None  # the sessions as read, one address each, with the repo's `checkouts` by node
     checkouts: Mapping[str, Collection[str]] | None = None
     local: str = ""
+    there: Elsewhere = NOWHERE  # what the other homes' live sessions hold (§4.4c *A claim no team made*)
 
     @cached_property
     def index(self) -> LedgerIndex:
@@ -693,6 +717,7 @@ def facts_on(repo: RepoFacts, tid: str, record: Mapping[str, Any] | None) -> Ent
         gates=repo.gates,
         build_live=marked and build_live(repo, tid),
         holds=_holds(repo) if marked else None,
+        claimed_elsewhere=repo.there.claimed(tid, Path(repo.root).name),
     )
 
 
@@ -701,7 +726,7 @@ def _holds(repo: RepoFacts) -> Callable[[Iterable[Mapping[str, Any]]], frozenset
     read, checkouts, local = repo.seen_by, repo.checkouts, repo.local
     if read is None or checkouts is None:
         return None
-    return lambda rows: held_read(rows, read, checkouts, local=local)
+    return lambda rows: held_read(rows, read, checkouts, local=local, there=repo.there, repo=Path(repo.root).name)
 
 
 def build_live(repo: RepoFacts, tid: str) -> bool:

@@ -17,7 +17,7 @@ import re
 import subprocess
 import tempfile
 import urllib.parse
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -27,7 +27,7 @@ import yaml
 
 from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
 from sessionorc.held import REST_FILES_CAP
-from shiftlead import flow3, homes, repoconfig, stage_question, stage_work
+from shiftlead import findings, flow3, homes, repoconfig, stage_audit_add, stage_question, stage_work
 from shiftlead.flow3 import sets_aside
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
@@ -509,9 +509,9 @@ def _check_pushed(
         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
     if stage["does"] == "build" and (where["to"] == "merge" or (after is not None and after["does"] == "review")):
         archived = f"docs/ledger/archive/{tid}.md"
-        if not any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files):
-            if _left_to_a_last_step(facts, records, tid, pr):
-                return pr, True
+        gone = any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files)
+        left = not gone and _left_to_a_last_step(facts, records, tid, pr)
+        if not gone and not left:
             instead = ""
             if _moved_readme(facts, records, pr.base) is not None:
                 instead = (
@@ -519,7 +519,32 @@ def _check_pushed(
                     "**Last step:** and nothing else in its `Blocked by`"
                 )
             raise Refused(f"pull request #{pr.number} does not archive {tid}: archive the entry on the branch{instead}")
+        _check_findings(facts, records, tid, pr)
+        return pr, left
     return pr, False
+
+
+def _check_findings(facts: Facts, records: Records, tid: str, pr: PullRequest) -> None:
+    """An entry with a `Group:` has an end on each finding (§4.9c *A build ends each finding, and may leave the
+    rest*): read at the pull request's head and on the default branch, asked of the forge for this check. A live check
+    is checked as before."""
+
+    def at(ref: str, other: str, *, archived: bool = True) -> str | None:
+        def read(path: str) -> str | None:
+            return facts.text_at(path, ref)
+
+        return findings.entry_text(read, records.ledger, other, archived=archived)
+
+    head, base = at(pr.head, tid), at(pr.base, tid)
+    found = ledgerboard.entries(head or base or "")
+    if found and ledgerboard.first_word(found[0]["fields"].get("kind")) == "live-check":
+        return
+
+    def added(other: str) -> str | None:
+        return None if at(pr.base, other) is not None else at(pr.head, other, archived=False)
+
+    if why := findings.refusal(tid, head, base, functools.partial(at, pr.head), added):
+        raise Refused(why)
 
 
 def _pushed_pr(record: dict[str, Any], facts: Facts, repo: str = "") -> PullRequest:
@@ -808,12 +833,12 @@ def _apply(
     if went == "merge":
         record["waits"] = "merging"
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
-        store.put_entry(record, f"{outcome}: merging")
+        store.put_entry(record, f"{outcome}: merging", again=True)
     elif went == "person":
         args = (store, record, doc, stage, key, outcome, reason, where, person, blocked)
         _to_person(*args, head or pushed, question, by, design=design, live_check=live_check)
     else:
-        store.put_entry(record, f"{outcome}: to {went}")
+        store.put_entry(record, f"{outcome}: to {went}", again=True)
     return went
 
 
@@ -1063,6 +1088,7 @@ def call(
     can_ask: bool = False,
     home: str = "",
     held: str | None = None,
+    claimed: Collection[str] = (),
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -1072,21 +1098,27 @@ def call(
     rows carry none. `findings` and `blocking` are a review's counts (§4.9c *A review counts its findings*), checked
     here before any route, so an entry's, a job's and an audit's call refuse them alike. `leased`: the caller holds a
     live lease on `tid`, as the host agent read its claims (`_lease_holder`'s reading), for *run it again* (§4.9c act
-    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings that share a cause share an entry*, TD-3038), `waive`
+    5). `filing` is an audit's `--filing <n>` (§4.9c *Findings worked together share an entry*, TD-3038), `waive`
     the text of its `--waive <file>` (§4.9c *Coverage*, TD-3040), and `fix_pr` its `--fix-pr` (§4.9c *An audit may fix
     the docs itself*, TD-3039); each is refused on any other session's end. `whose` is the home's word on whose a
     pull request is (`reports.outside` by its own login and hand-overs, TD-3150), a node session's read here too.
     `question` is the text of an entry's `--question <file>` and `can_ask` whether the client can send one (§4.9c *The
-    stage's question*, TD-3413); an audit's and a job's end refuse it. `home` is this home's id and `held` why it
+    stage's question*, TD-3413); an audit's and a job's end refuse it. `claimed` are the entry references the repo's
+    live sessions hold, which an audit's and a filing job's end read (§4.9c *A later run adds to an open entry in
+    place of filing another*). `home` is this home's id and `held` why it
     does nothing on the repo (§4.4c): an end is refused where the record is not this home's team's."""
 
     store = StageStore(root)
+    if home:
+        store.home = home  # an end may come before the homes' step has run (§4.4c)
     try:
         with store.locked():  # the flow's copy and the record read in the span of the end's write (§4.9c)
             if held:
                 raise Refused(held)
             if home and (words := _not_this_homes(store, home, tid)):
                 raise Refused(words)
+            if home:  # what other homes' live sessions claim counts as claimed (§4.4c)
+                claimed = (*claimed, *(c.ref for c in homes.elsewhere(home, homes.read(store)).claims))
             return _call(
                 store,
                 root,
@@ -1108,6 +1140,7 @@ def call(
                 whose,
                 question,
                 can_ask,
+                claimed,
             )
     except StateMoved as e:
         return {"refused": f"{e}: run `ao stage end` again"}
@@ -1133,8 +1166,8 @@ def _not_this_homes(store: StageStore, home: str, tid: str) -> str | None:
     return f"{tid} is {team}'s on {where} now"
 
 
-def _audit_cap(store: StageStore, team: str, key: str) -> int | None:
-    """The `batch:` cap of `team`'s audit `key` in the team's flow on the state branch (TD-3038), None where it has
+def _audit_cap(store: StageStore, team: str, key: str) -> flow3.Batch | None:
+    """The `batch:` limit of `team`'s audit `key` in the team's flow on the state branch (TD-3038), None where it has
     none or the flow cannot be read."""
     from shiftlead import stage_audit_filing
 
@@ -1169,14 +1202,20 @@ def _check_list(facts: Facts, root: str, named: Sequence[str], number: int, cap:
 
 def _filing_of(facts: Facts, root: str, number: int) -> tuple[str, Any]:
     """`(the ledger's directory, the filing pull request `number` as the forge gives it, or None)`."""
+    ledger_dir = Records.of(root).ledger
+    return ledger_dir, _filing(facts, ledger_dir, facts.pull_request(None, number))
+
+
+def _filing(facts: Facts, ledger_dir: str, pr: PullRequest | None, *, lists: bool = False) -> Any:
+    """The filing pull request `pr` as `stage_audit_filing` reads it, or None; with `lists`, the lists it changes of
+    entries already on the default branch."""
     from shiftlead import stage_audit_filing as sf
 
-    ledger_dir = Records.of(root).ledger
-    pr = facts.pull_request(None, number)
     if pr is None:
-        return ledger_dir, None
+        return None
     added = sf.added_entries(pr.files, ledger_dir, lambda f: facts.text_at(f, pr.base) is not None)
-    return ledger_dir, sf.Filing(pr.number, pr.state, pr.head, pr.fork, added, not_ours(pr))
+    changed = stage_audit_add.lists_of(pr, facts, ledger_dir) if lists else {}
+    return sf.Filing(pr.number, pr.state, pr.head, pr.fork, added, not_ours(pr), changed)
 
 
 def _audit_coverage(store: StageStore, team: str, key: str) -> tuple[bool, int]:
@@ -1203,7 +1242,7 @@ def _findings_of(text: str | None) -> tuple[list[str], list[str]]:
     if not text:
         return [], []
     wheres = []
-    for line in sf.section(text, "Findings") or []:
+    for line in sf.lines_of(text):
         if m := sf.FINDING.fullmatch(line.strip()):
             wheres.append(m.group("where"))
     cause = " ".join((sf.section(text, "Cause") or [""])[0].split())
@@ -1270,9 +1309,9 @@ def _read_findings(
 ) -> tuple[list[str], set[str], str | None]:
     """What the coverage check reads (§4.9c *Coverage*, TD-3040): the findings' `<where>`s of the entries the run
     names (at its filing pull request's head), of those open at the default branch's head, and of those a `filing`
-    job's pull request adds; the tools a `coverage goal` entry of Priority Medium names, of the entries the run names
-    and those open at the default branch's head alone (a `filing` job's entries count for uncovered lines, never a
-    goal); the filing pull request's body."""
+    job's pull request adds or adds lines to; the tools a `coverage goal` entry of Priority Medium names, of the
+    entries the run names and those open at the default branch's head alone (a `filing` job's entries count for
+    uncovered lines, never a goal); the filing pull request's body."""
     from shiftlead import stage_audit_filing as sf
 
     ledger_dir = Records.of(root).ledger
@@ -1291,8 +1330,9 @@ def _read_findings(
         pr = facts.pull_request(None, number)
         if pr is None or pr.state != "OPEN":
             continue
-        for tid in sf.added_entries(pr.files, ledger_dir, lambda f, b=pr.base: facts.text_at(f, b) is not None):
-            texts.append(facts.text_at(f"{ledger_dir}/{tid}.md", pr.head))
+        added = sf.added_entries(pr.files, ledger_dir, lambda f, b=pr.base: facts.text_at(f, b) is not None)
+        longer = stage_audit_add.grown(stage_audit_add.lists_of(pr, facts, ledger_dir))
+        texts += [facts.text_at(f"{ledger_dir}/{tid}.md", pr.head) for tid in (*added, *longer)]
     wheres: list[str] = []
     goals: set[str] = set()
     for i, t in enumerate(texts):
@@ -1307,15 +1347,26 @@ def _read_findings(
 
 
 def _check_filing(
-    facts: Facts, root: str, named: list[str] | tuple[str, ...], number: int, run: Mapping[str, Any], cap: int
+    facts: Facts,
+    root: str,
+    store: StageStore,
+    named: Sequence[str],
+    number: int,
+    run: Mapping[str, Any],
+    cap: flow3.Batch,
+    mine: Collection[str],
+    claimed: Collection[str],
 ) -> tuple[str | None, str]:
     """The filing pull request `number` read on the forge and checked (`stage_audit_filing.refusal`, TD-3038): `(why
     the end is refused or None, the head it read)`. Each file is read at that head; a `#<n>` cause against the run's
     range, `read_from` to its base, in the home's checkout."""
     from shiftlead import stage_audit_filing as sf
 
-    ledger_dir, got = _filing_of(facts, root, number)
+    ledger_dir = Records.of(root).ledger
+    pr = facts.pull_request(None, number)
+    got = _filing(facts, ledger_dir, pr, lists=True)
     head = got.head if got is not None else ""
+    repo = Path(root).name
     texts: dict[str, str | None] = {}
 
     def at(path: str) -> str | None:
@@ -1339,7 +1390,39 @@ def _check_filing(
             return None
         return sf.merged_in(cp.stdout.splitlines()) if cp.returncode == 0 else None
 
-    why = sf.refusal(named, got, number, cap, lambda tid: at(f"{ledger_dir}/{tid}.md"), at, merged)
+    def closed(tid: str) -> str | None:  # the entry as the default branch holds it, read afresh
+        text = facts.text_at(f"{ledger_dir}/{tid}.md", pr.base) if pr is not None else None
+        return stage_audit_add.cannot_add(tid, text, store.entry(tid), claimed, repo)
+
+    def standing() -> list[tuple[str, str]]:
+        records, out = store.entries(), []
+        for text in _open_entries(root, ledger_dir):
+            found = ledgerboard.entries(text)
+            if len(found) != 1:
+                continue
+            tid = found[0]["id"]
+            if not stage_audit_add.cannot_add(tid, text, records.get(tid), claimed, repo):
+                out.append((tid, text))
+        return out
+
+    def kind_of(tid: str) -> str | None:
+        if got is None or tid not in got.lists or pr is None:
+            return None
+        return findings.group_kind(facts.text_at(f"{ledger_dir}/{tid}.md", pr.base))
+
+    why = sf.refusal(
+        named,
+        got,
+        number,
+        cap,
+        lambda tid: at(f"{ledger_dir}/{tid}.md"),
+        at,
+        merged,
+        mine,
+        closed,
+        standing,
+        kind_of,
+    )
     return why, head
 
 
@@ -1364,6 +1447,7 @@ def _call(
     whose: Whose | None = None,
     question: str | None = None,
     can_ask: bool = False,
+    claimed: Collection[str] = (),
 ) -> dict:
     from shiftlead import stage_audit_end, stage_job_end  # each imports this module
 
@@ -1385,7 +1469,9 @@ def _call(
             leased=leased,
             filing=filing,
             cap=lambda owner, key: _audit_cap(store, owner, key),
-            check_filing=lambda named, n, run, cap: _check_filing(facts, root, named, n, run, cap),
+            check_filing=lambda named, n, run, cap, mine: _check_filing(
+                facts, root, store, named, n, run, cap, mine, claimed
+            ),
             listed=lambda owner, key: _audit_list(store, owner, key),
             check_list=lambda named, n, cap: _check_list(facts, root, named, n, cap),
             waive=waive,
@@ -1424,6 +1510,7 @@ def _call(
             given=lambda: _given(Path(root)),
             ledger_dir=Records.of(root).ledger,
             filing=workorders.filing_paths(root),
+            begun=stage_audit_add.merge_check(store, root, lambda: claimed, facts),
         )
     return end(
         store,

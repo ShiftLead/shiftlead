@@ -294,7 +294,7 @@ async def test_a_flush_is_due_rank_flush_after_the_last_move(agent, tmp_path, mo
     agent._archived = archives(agent._repos)  # what the ledger reads hand the Queue
     await agent._queue_pass(NOW)
     flushed: list[int] = []
-    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos: flushed.append(len(cards)))
+    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos, *_: flushed.append(len(cards)))
     await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", scope="r")
     await agent._rank_pass(NOW)
     assert flushed == []  # within RANK_FLUSH of the move
@@ -349,6 +349,32 @@ async def test_a_join_lands_rank_flush_after_it_is_found_and_takes_the_done_line
     agent._rank_task = None
     await agent._rank_pass(NOW)
     assert agent.rank_store.load()["found_at"] is None and agent._rank_task is None
+
+
+@pytest.mark.parametrize(("asked", "again"), [(False, False), (None, True)], ids=["another's", "not asked"])
+async def test_a_join_that_is_another_homes_is_not_found_again_and_one_not_asked_is(
+    agent, tmp_path, monkeypatch, asked, again
+):
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    root, r = _join_and_prune(tmp_path)
+    agent._repos = {root: r}
+    agent._archived = archives(agent._repos)
+    await agent._queue_pass(NOW)
+    landed: list[str] = []
+    monkeypatch.setattr(board, "land_rank", lambda *a: landed.append(a[3]) or {"pr": 4})
+
+    async def ask(_root):
+        return asked
+
+    monkeypatch.setattr(agent, "_does_shared_work", ask)
+    await agent._rank_pass(NOW)
+    _age_found(agent)
+    await agent._rank_pass(NOW)
+    await agent._rank_task
+    assert landed == []
+    assert (agent.rank_store.load()["flushed"] == []) is again
 
 
 async def test_a_join_that_did_not_land_is_found_again(agent, tmp_path, monkeypatch):
@@ -472,7 +498,7 @@ async def test_a_flush_rereads_each_repo_it_landed_in_at_once(agent, monkeypatch
         reread.append(str(root))
 
     monkeypatch.setattr(agent, "_reread_board", spy)
-    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos: {"/r/b", "/r/a"})
+    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos, *_: {"/r/b", "/r/a"})
     serial = agent._rank_serial
     await agent._rank_run([], {})
     assert reread == ["/r/a", "/r/b"]
@@ -601,3 +627,26 @@ def test_a_write_that_takes_a_done_line_out_passes_the_queue_row(repo, kind):
                          capture_output=True, text=True, check=True)  # fmt: skip
     got_row = json.loads(out.stdout)
     assert got_row and got_row["carve_out"] == "queue-edit", got_row
+
+
+async def test_a_repo_another_home_does_the_shared_work_of_gets_no_join(agent, tmp_path, monkeypatch):
+    """§4.4c *Work that belongs to no team* (TD-3958): the joins are the shared-work home's."""
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    root, r = _join_and_prune(tmp_path)
+    agent._repos = {root: r}
+    agent._archived = archives(agent._repos)
+    await agent._queue_pass(NOW)
+
+    async def elsewhere(_root: str) -> bool:
+        return False
+
+    monkeypatch.setattr(agent, "_does_shared_work", elsewhere)
+    landed = _spy_land(monkeypatch)
+    await agent._rank_pass(NOW)
+    _age_found(agent)
+    await agent._rank_pass(NOW)
+    if agent._rank_task is not None:
+        await agent._rank_task
+    assert not [lines for _, lines, _ in landed if "TD-006" in lines]

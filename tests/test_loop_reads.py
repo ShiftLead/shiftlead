@@ -1,7 +1,7 @@
 """Two tick steps that held the loop (TD-3125, found by TD-3121's live check of the loop account, design §4.4 *A loop
-that is late says what it spends*): one `gate` reading parses `logins.yml` once and resolves each login's folder once,
-however many profiles and adapters it asks (§6 *The profiles on an account*), and the seat ledger's save makes and
-compares its text off the loop, its writers waiting on the save (§4.4 *Spend per seat*)."""
+that is late says what it spends*): one `gate` reading parses `logins.yml` once and compares each login's folder with
+its default home once, however many profiles and adapters it asks (§6 *The profiles on an account*), and the seat
+ledger's save makes and compares its text off the loop, its writers waiting on the save (§4.4 *Spend per seat*)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from conftest import park_ticks
 
-from sessionorc import adapters, logins, paths, reading, seats, yamltext
+from sessionorc import logins, paths, reading, seats, yamltext
 from sessionorc import settings as settings_mod
 from shiftlead import profiles
 
@@ -28,22 +28,23 @@ def _six_logins(tmp_path: Path) -> None:
 
 
 def _count(monkeypatch) -> tuple[list[str], list[str]]:
-    """The parses of `logins.yml` and the folder comparisons (`same_home`, a `realpath` each) made from here on."""
+    """The parses of `logins.yml` and the folder comparisons with a default home (`profiles._default_home`) made from
+    here on."""
     parses: list[str] = []
     homes: list[str] = []
-    real_load, real_same = yamltext.load_file, adapters.same_home
+    real_load, real_default = yamltext.load_file, profiles._default_home
 
     def load_file(p, *a, **kw):
         if Path(p).name == logins.LOGINS_FILE:
             parses.append(str(p))
         return real_load(p, *a, **kw)
 
-    def same_home(a, b):
-        homes.append(str(a))
-        return real_same(a, b)
+    def default_home(tool, folder):
+        homes.append(str(folder))
+        return real_default(tool, folder)
 
     monkeypatch.setattr(yamltext, "load_file", load_file)
-    monkeypatch.setattr(adapters, "same_home", same_home)
+    monkeypatch.setattr(profiles, "_default_home", default_home)
     return parses, homes
 
 

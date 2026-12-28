@@ -8,8 +8,10 @@ about: A self-hosted web dashboard that runs and watches AI coding-agent session
 # the live venv from the tree it is started in and replaces the client and the host agent together,
 # which restarts the agent that started it (sessions live in tmux and survive it). `check` prints
 # the commit the live install was built from, or fails saying why. Whether the home promotes on
-# its own is `auto`, the Settings page's switch (`settings.yml`), never this file.
+# its own is `auto`, the Settings page's switch (`settings.yml`), never this file. `each_home`: `run`
+# installs on the machine it runs on, so each home that works this repo promotes its own copy (§4.4c).
 promote:
+  each_home: true
   # `run` starts with the reading before the install (`smoke.py --before`, TD-2513): against the copy still live, what
   # the smoke judges a slow page by, its HTTP loads and `ao` reads and then its browser half's `load` of each page
   # (TD-3096, where the smoke venv exists); joined by `;`, so nothing it reads stops the install.
@@ -69,7 +71,8 @@ flows:
       # 90.2%), rounded down to 5.
       # pytest-cov writes its report in the command's own temporary directory and the command copies it to the home's
       # path once pytest has ended: the suite refuses every write under the runner's home (tests/conftest.py, TD-2446),
-      # where the home's path lies (TD-3203).
+      # where the home's path lies (TD-3203). Vendored code is tested at its source, so `ignore:` names the paths the
+      # code audit's `size:` leaves out below (*Code a repo copies in from another is not counted*, TD-4184).
       tests-audit:
         touching: [src/**, tests/**]
         coverage:
@@ -86,7 +89,13 @@ flows:
                 --cov=src --cov-report= --cov-report=xml:"$T/report.xml";
                 test -s "$T/report.xml"; } &&
                 cp "$T/report.xml" "$SHIFTLEAD_COVERAGE_REPORT" && test -s "$SHIFTLEAD_COVERAGE_REPORT"
-          ignore: ["tests/**", "docs/**", "**/*.md"]
+          ignore:
+            - tests/**
+            - docs/**
+            - "**/*.md"
+            - src/shiftlead/ui/static/vendor/**
+            - src/sessionorc/ledgerboard/**
+            - src/sessionorc/agent_cadence.py
           unlisted: ignore
           goal: {changed: 80, whole: 90}
           waive-max: 20

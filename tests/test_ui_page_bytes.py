@@ -18,11 +18,8 @@ TD-3331 (design TD-3324): Recently completed's window is cut as well — its new
 the rest on the group's list (`data-dpast`), the day window's thirty-five lines a term of the page's judgement, and the
 lines sent whole on a whole reading and on a find, as stubs alone under the switch.
 
-TD-3332 (design TD-3324): the seed is at the live counts of 2026-12-16 (26 kept cards, 98 day lines; In progress and
-Waiting above the live 7 and 43), and the Queue has a bound of its own, 850 KB decoded, beside rule 4's 1 MB, so it
-has some 150 KB to grow between reads of it. There `/queue` sends 48 KB gzipped and 590 KB decoded, and its switch
-40 KB and 551 KB; with Waiting, the kept cards and the day's lines each at twice the live counts, 740 KB and 701 KB
-decoded, under the 1 MB."""
+TD-4344: the Queue's own bound, 850 KB decoded, is held in `test_ui_queue_live_bytes`, on a home at the live Queue's
+counts. The smaller seed here (`_groups`, `_app`) is for the tests of how the groups are cut and drawn."""
 
 from __future__ import annotations
 
@@ -58,7 +55,6 @@ pytestmark = pytest.mark.unit
 
 NOW = datetime.now(UTC)
 WIRE, DECODED = 150 * 1024, 1024 * 1024  # §4.5 *Page loads*' budget, and rule 4's decoded bound
-QUEUE_DECODED = 850 * 1024  # the Queue's own, at the live counts (*Page loads*: *Only what is shown*, TD-3332)
 TEAMS = ("grind", "design", "audit")
 
 
@@ -141,13 +137,9 @@ def _home(root: str) -> tuple[dict, list, dict]:
     return {root: reading}, fleet, doing
 
 
-# The live Queue's other groups on 2026-12-16 (TD-3332, design TD-3324; TD-3300 seeded 2026-12-15's): 7 In progress,
-# 43 Waiting cards, 26 kept cards on Recently completed each with a board Do item, and 98 completed lines in the day
-# window. The seed holds at least as many of each, the cards as heavy as the live ones.
+# The Queue's other groups beside the ledger's Up next, for the tests of how they are cut and drawn: counts past every
+# cut. The sizes are held on `test_ui_queue_live_bytes`' home, not here.
 IN_PROGRESS, WAITING, KEPT, COMPLETED_DAY, COMPLETED_WEEK = 10, 45, 26, 98, 27
-# the room the design counts on: Waiting, the kept cards and the day's lines each at twice the live counts, still
-# under rule 4's 1 MB (§4.5 *Page loads*: *Only what is shown*)
-WAITING_ROOM, KEPT_ROOM, DAY_ROOM = 2 * 43, 2 * 26, 2 * 98
 # Words the seeded titles and resolved lines are drawn from, so no two cards repeat one text and the page compresses
 # as the live one does (about 12:1, 2026-12-15), not as one text said three hundred times would.
 WORDS = (
@@ -334,6 +326,12 @@ def _app(
         for kind in ("ask", "note")
     ] + (_group_mail(waiting) if waiting is not None else [])
 
+    return _serve(tmp_path, monkeypatch, repos, fleet, doing, queue, mail)
+
+
+def _serve(tmp_path, monkeypatch, repos: dict, fleet: list, doing: dict, queue: dict, mail: list):
+    """The UI's app, its host agent a fake that answers with these."""
+
     class Fake:
         def __init__(self, *a, **k):
             pass
@@ -390,58 +388,12 @@ def test_each_page_on_the_seeded_home_is_within_both_sizes(tmp_path, monkeypatch
     assert wire < WIRE and decoded < DECODED, f"{path}: {wire} B gzipped, {decoded} B decoded"
 
 
-# ---- the Queue's other groups at the live counts (§4.5 *Page loads*: *Only what is shown*, *Each fixed text once a
-# page*; TD-3300, design TD-3294) ----
+# ---- the Queue's other groups beside Up next (§4.5 *Page loads*: *Only what is shown*); their sizes at the live counts
+# are `test_ui_queue_live_bytes`' ----
 
 
 def _groups_of(html: str) -> Counter:
     return Counter(re.findall(r'<div class="qcard [^"]*\bg-([a-z_]+)\b', html))
-
-
-def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch):
-    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING)).get("/queue").text
-    groups = _groups_of(html)
-    # Up next past its thirty and Waiting past its ten, stubbed (TD-3246, TD-3330)
-    assert groups == {"in_progress": IN_PROGRESS, "waiting": WAITING_SHOWN, "kept": KEPT, "up_next": UP_NEXT_SHOWN}
-    assert len(_past(html)) > UP_NEXT_SHOWN and len(_wpast(html)) == WAITING - WAITING_SHOWN
-    # the day's lines are what the group sends (the week's on the window's pick): its newest thirty, and a stub for
-    # each of the rest (TD-3331)
-    days = re.findall(r'<div class="qdline[^"]*"[^>]*data-w="([^"]*)"', html)
-    assert len(days) == COMPLETED_SHOWN and all("day" in w.split() for w in days)
-    assert len(_dpast(html)) == COMPLETED_DAY - COMPLETED_SHOWN
-    cards = re.split(r'(?=<div class="qcard )', html)[1:]
-    kept = [c for c in cards if " g-kept" in c[:200]]
-    assert all('data-kind="board" data-rkind="board" data-section="needs"' in c for c in kept)  # each its Do item
-    for group in ("in_progress", "waiting"):
-        drawn = [c for c in cards if f" g-{group}" in c[:200]]
-        # as heavy as the live ones: a big card, folds, synopsis links and Decide items about some
-        # a ticket draws no rows, folds or synopsis links (TD-3494): its entries are its data
-        assert max(c.split("data-entries=", 1)[1].split("'")[1].count('"q": ') for c in drawn) >= 20, group
-        assert sum('data-msg="m-group' in c for c in drawn) >= len(drawn) // 3, group
-
-
-@pytest.mark.parametrize("path", ["/queue", "/queue?filter=needs-you"])
-def test_the_queue_at_the_live_counts_is_within_its_850_kb(tmp_path, monkeypatch, path):
-    """At the live counts of 2026-12-16 the Queue is under 150 KB gzipped and its own 850 KB decoded, so it has some
-    150 KB to grow under rule 4's 1 MB between reads of it (§4.5 *Page loads*: *Only what is shown*, TD-3332)."""
-    html = TestClient(_app(tmp_path, monkeypatch, waiting=WAITING)).get(path).text
-    assert _groups_of(html)["waiting"] + len(_wpast(html)) == WAITING
-    wire, decoded = _sizes(html)
-    assert wire < WIRE and decoded < QUEUE_DECODED, f"{path}: {wire} B gzipped, {decoded} B decoded"
-
-
-@pytest.mark.parametrize("path", ["/queue", "/queue?filter=needs-you"])
-def test_the_queue_with_its_growing_groups_at_twice_the_live_counts_is_under_1_mb(tmp_path, monkeypatch, path):
-    """With Waiting, the kept cards and the day's lines each at twice the live counts, the decoded bound still holds:
-    the room the design counts on. Waiting and the lines are stubbed past their first n; the kept cards are whole."""
-    app = _app(tmp_path, monkeypatch, waiting=WAITING_ROOM, day=DAY_ROOM, kept=KEPT_ROOM)
-    html = TestClient(app).get(path).text
-    assert _groups_of(html)["waiting"] + len(_wpast(html)) == WAITING_ROOM
-    # under the switch the lines are stubs alone (TD-3331)
-    lines = DAY_ROOM if "filter" in path else DAY_ROOM - COMPLETED_SHOWN
-    assert _groups_of(html)["kept"] == KEPT_ROOM and len(_dpast(html)) == lines
-    wire, decoded = _sizes(html)
-    assert decoded < DECODED, f"{path}, at twice the live counts: {decoded} B decoded"
 
 
 def test_a_team_card_sends_its_newest_fifty_and_links_the_rest_to_the_repo_page(tmp_path, monkeypatch):
@@ -516,9 +468,19 @@ def test_the_repo_pages_doing_cuts_each_team_as_its_card_does():
 # ---- the Queue's Up next (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
 
 
+def _stubs(got: list) -> list:
+    """Card stubs with their usual values back, as `AO.qPast` puts them (`test_ui_queue_sent` holds the two to one
+    answer)."""
+    return [
+        {"ids": [s["id"]], "repos": [s["id"].partition("#")[0]], "status": "ready", "done": [], "msgs": [], "keys": [],
+         "director": False} | s
+        for s in got
+    ]  # fmt: skip
+
+
 def _past(html: str) -> list | None:
     got = re.search(r"data-past='([^']*)'", html)
-    return json.loads(unescape(got.group(1))) if got else None
+    return _stubs(json.loads(unescape(got.group(1)))) if got else None
 
 
 def _upnext(html: str) -> str:
@@ -531,7 +493,7 @@ def _waiting(html: str) -> str:
 
 def _wpast(html: str) -> list | None:
     got = re.search(r"data-wpast='([^']*)'", _waiting(html))
-    return json.loads(unescape(got.group(1))) if got else None
+    return _stubs(json.loads(unescape(got.group(1)))) if got else None
 
 
 def _worder(html: str) -> list:
@@ -777,12 +739,14 @@ def test_fifteen_waiting_beside_thirty_five_up_next_are_sent_whole(tmp_path, mon
 # ---- Recently completed's window cut as Up next is (§4.5 screen 12 *Recently completed*: *Only the window's newest
 # thirty lines are sent*, *Which rule sends the lines*; TD-3331, design TD-3324) ----
 
-LIVE_DAY = COMPLETED_DAY  # the live Queue's day lines on 2026-12-16
+LIVE_DAY = COMPLETED_DAY
 
 
 def _dpast(html: str) -> list | None:
     got = re.search(r"data-dpast='([^']*)'", html)
-    return json.loads(unescape(got.group(1))) if got else None
+    if not got:
+        return None
+    return [{"n": 1, "repos": [s["ids"][0].partition("#")[0]]} | s for s in json.loads(unescape(got.group(1)))]
 
 
 def _lines(html: str) -> list[str]:

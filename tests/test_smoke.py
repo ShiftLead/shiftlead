@@ -32,6 +32,7 @@ pytestmark = pytest.mark.unit
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "smoke.py"
 PAGE = b"<!doctype html><html><body>ok</body></html>\n"
 BIG = b"<!doctype html><html><body>" + b"<p>row</p>" * 20_000 + b"</body></html>\n"  # ~195 KB, ~1 KB gzipped
+HUGE = {kb: b"<!doctype html><html><body>" + b"x" * (kb * 1024) + b"</body></html>\n" for kb in (840, 900, 1100)}
 TIMING = "rpc_list;dur=12, inbox;dur=210.4, render;dur=250.5, total;dur=480"
 
 
@@ -83,7 +84,8 @@ def stub():
     short of its Content-Length, a float
     seconds of delay, `big` a page past the budget's
     150 KB sent plain, `gzip` the same page gzipped to a request that takes it, `badgzip` that gzip with its
-    deflate stream broken. `seen` is every route asked."""
+    deflate stream broken,
+    `bytes` a body of its own, gzipped to a request that takes it. `seen` is every route asked."""
     behave: dict[str, object] = {}
     seen: list[str] = []
 
@@ -96,7 +98,9 @@ def stub():
             if isinstance(b, float):
                 time.sleep(b)
             body = PAGE[:20] if b == "cut" else BIG if b in ("big", "gzip") else PAGE
-            zipped = b in ("gzip", "badgzip") and "gzip" in (self.headers.get("Accept-Encoding") or "")
+            body = b if isinstance(b, bytes) else body
+            takes = "gzip" in (self.headers.get("Accept-Encoding") or "")
+            zipped = (isinstance(b, bytes) or b in ("gzip", "badgzip")) and takes
             body = gzip.compress(body) if zipped else body
             body = body[:10] + b"\xff" * 8 + body[18:] if b == "badgzip" else body  # a deflate stream that breaks
             self.send_response(b if isinstance(b, int) else 200)
@@ -300,10 +304,34 @@ def test_a_page_over_its_budget_is_told_with_its_longest_step_and_fails_nothing(
     assert code == 0 and lines[-1] == f"smoke passed; {sm.SKIPPED}"  # every page under: nothing told
 
 
+def test_a_page_over_its_decoded_budget_is_told_though_it_holds_on_the_wire(tmp_path, stub, first_byte, capsys):
+    """§6 *This repo's smoke* (TD-4345): a page's size decoded, past 850 KB on the Queue and 1 MB elsewhere, is told
+    in the design's words and fails nothing. 900 KB is over on the Queue alone, 840 KB under on it."""
+    port, b, _ = stub
+    b.update({"/queue": HUGE[900], "/inbox": HUGE[1100], "/": HUGE[900]})
+    code, lines = _run(tmp_path, port, capsys)
+    step = " — longest step render 250 ms"
+    assert code == 0 and lines[-1].split("; ") == [
+        "smoke passed",
+        "Inbox over budget: 1100 KB of HTML decoded over 1 MB" + step,
+        "Queue over budget: 900 KB of HTML decoded over 850 KB" + step,
+        sm.SKIPPED,
+    ]
+    b.clear()
+    b["/queue"] = HUGE[840]
+    code, lines = _run(tmp_path, port, capsys)
+    assert code == 0 and lines[-1] == f"smoke passed; {sm.SKIPPED}"
+
+
+def test_a_page_over_both_sizes_says_both_on_its_one_line():
+    got = {"page": "Queue", "route": "/queue", "first": 0.1, "bytes": 200 * 1024, "decoded": 990 * 1024, "timing": ""}
+    assert sm.over_budget(got) == ("Queue over budget: 200 KB of HTML over 150 KB, 990 KB of HTML decoded over 850 KB")
+
+
 def test_a_page_over_budget_whose_longest_step_is_its_loops_lag_names_it():
     """`lag` is read as any step (§6 *The smoke*; §4.5 *The Inbox's own time*, TD-3261): beside the steps, never the
     total, and named when it is the longest."""
-    got = {"page": "Inbox", "route": "/inbox", "first": 1.4, "bytes": 1000}
+    got = {"page": "Inbox", "route": "/inbox", "first": 1.4, "bytes": 1000, "decoded": 1000}
     got["timing"] = "rpc_list;dur=40.0, sections;dur=120.0, render;dur=80.0, lag;dur=610.0, total;dur=1400.0"
     assert sm.over_budget(got).endswith("— longest step lag 610 ms")
     got["timing"] = "sections;dur=700.0, lag;dur=30.0, total;dur=1400.0"
@@ -334,6 +362,7 @@ def test_the_budget_is_the_designs():
     assert sm.BUDGET == {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/settings": 0.2}
     assert set(sm.BUDGET) == {r for _, r in sm.PAGES}
     assert sm.WIRE_BUDGET == 150 * 1024 and sm.DOM_BUDGET == 1.0
+    assert sm.DECODED_BUDGET == {"/queue": (850 * 1024, "850 KB")} and sm.DECODED_DEFAULT == (1024 * 1024, "1 MB")
     assert sm.steps_of("a;dur=1.5, b;desc=x, c;desc=y;dur=3") == [("a", 1.5), ("c", 3.0)]
 
 
@@ -1483,7 +1512,7 @@ def _loads(monkeypatch, clock, plan: dict, takes: dict | None = None) -> list[st
         clock.now += total
         why = f"{page} {route}: no answer within {bound:g} s" if slow else None
         got = {"page": page, "route": route, "status": None if slow else 200, "first": None if slow else 0.01}
-        return got | {"total": total, "bytes": 0, "timing": "", "why": why, "slow": slow}
+        return got | {"total": total, "bytes": 0, "decoded": 0, "timing": "", "why": why, "slow": slow}
 
     monkeypatch.setattr(sm, "timed_fetch", timed_fetch)
     return seen

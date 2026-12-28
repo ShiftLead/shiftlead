@@ -5,6 +5,7 @@ scratch repository."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -214,3 +215,23 @@ def test_a_case_repository_holds_no_history_and_the_same_sha_each_run(tmp_path):
     assert git("show", f"{sha}:docs/a.md") == "one\ntwo\nthree\n"
     assert git("diff", "--name-only", f"origin/main...{sha}").split() == ["docs/a.md"]
     assert jd.sizes_at(clone, sha) == {"docs/a.md": 3}
+
+
+def test_the_judge_finds_a_login_on_a_home_with_no_profiles_yml(monkeypatch, tmp_path, capsys):
+    """TD-3748: `pdm run judge --profile <login>` reads the login where the home has no `profiles.yml`."""
+    cfg = tmp_path / "claude-judge"
+    data = {"logins": {"claude-code:cand": {"folder": str(cfg), "account": "claude-code:c"}}}
+    (tmp_path / "logins.yml").write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setenv("SHIFTLEAD_HOME", str(tmp_path))
+    monkeypatch.delenv("CI", raising=False)
+    # `judge` imports the script by name, which in the whole suite would answer with the `tests/conformance` package
+    spec = importlib.util.spec_from_file_location("conformance", ROOT / "scripts" / "conformance.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    monkeypatch.setitem(sys.modules, "conformance", script)
+    ran = []
+    monkeypatch.setattr(jd, "run", lambda args, entry: ran.append((args.adapter, entry)) or 0)
+    assert jd.main(["fact-checker", "--profile", "cand"]) == 0
+    assert ran[0][0] == "claude-code" and ran[0][1]["config_dir"] == str(cfg)
+    assert jd.main(["fact-checker", "--profile", "nobody"]) == 2
+    assert "no login or profile 'nobody'" in capsys.readouterr().err

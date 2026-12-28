@@ -311,7 +311,8 @@ def test_delete_frees_the_name_and_lets_go_of_open_jobs(two):
     jobs = a.store.jobs()
     assert jobs["pr-7"]["team"] is None and jobs["pr-7"]["waits"] is None and jobs["pr-7"]["pr"] == 7
     assert "holder" not in jobs["pr-7"] and jobs["pr-8"]["waits"] == "person"
-    assert a.store.flow("ao") is None and a.file() is None
+    # named for the shared work, the home keeps its file though it lists no team (§4.4c *Work that belongs to no team*)
+    assert a.store.flow("ao") is None and a.file()["teams"] == {}
     assert b.start("ao") is None
 
 
@@ -455,7 +456,7 @@ def test_the_jobs_and_the_rule_13_readings_leave_another_homes_records_alone(two
         f,
         local="h",
         cannot=lambda: None,
-        elsewhere=homes.listed_elsewhere(b.me.id, homes.read(b.store), NOW),
+        elsewhere=homes.record_elsewhere(b.me.id, homes.read(b.store), NOW),
     )
     assert got == {"1234abcd": {"why": "elsewhere"}}
     a.store.put_job(job, "again")
@@ -501,7 +502,7 @@ def test_rule_13_reads_another_homes_audit_as_elsewhere(two, holder):
         local="h",
         cannot=lambda: None,
         team_cannot=lambda _team: None,
-        elsewhere=homes.listed_elsewhere(b.me.id, homes.read(b.store), NOW),
+        elsewhere=homes.record_elsewhere(b.me.id, homes.read(b.store), NOW),
     )
     assert got == {"3": {"why": "elsewhere"}, "4": {"why": "elsewhere"}}
 
@@ -509,7 +510,7 @@ def test_rule_13_reads_another_homes_audit_as_elsewhere(two, holder):
 def _fail_write_once(monkeypatch) -> None:
     real, failed = StageStore.write, []
 
-    def write(self, changes, message):
+    def write(self, changes, message, **_kw):
         if not failed:
             failed.append(message)
             raise StateMoved()
@@ -519,7 +520,7 @@ def _fail_write_once(monkeypatch) -> None:
 
 
 def _origin_away(monkeypatch) -> None:
-    def write(self, changes, message):
+    def write(self, changes, message, **_kw):
         raise StateError("origin is away")
 
     monkeypatch.setattr(StageStore, "write", write)
@@ -584,7 +585,7 @@ def test_a_wait_whose_every_write_failed_ends_and_begins_no_second(two, monkeypa
     a.state = {}
     real = StageStore.write
 
-    def refuse(self, changes, message):
+    def refuse(self, changes, message, **_kw):
         raise StateMoved()
 
     monkeypatch.setattr(StageStore, "write", refuse)

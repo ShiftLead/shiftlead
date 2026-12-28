@@ -26,6 +26,7 @@ likewise, its case `full-disk` and the run marked `full_disk: true` (TD-3461).
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -377,6 +378,28 @@ def newest(records: Iterable[Mapping[str, Any]]) -> Mapping[str, Any] | None:
     return max(got, key=lambda r: str(r.get("started_at") or ""), default=None)
 
 
+OTHERS_WAIT = timedelta(hours=24)  # how long another home's run under way holds an audit (§4.4c)
+
+
+def under_way(run: Mapping[str, Any], now: datetime) -> bool:
+    """Whether another team's last run of an audit is still to be waited for: not ended, and started within the last
+    24 hours. Past that it reads as lost, so its range, which nobody is known to have read, is the next run's."""
+    start = instant(run.get("started_at"))
+    return not run.get("ended") and start is not None and now - start < OTHERS_WAIT
+
+
+# what a team that takes an audit up reads of the run another made (§4.4c *An audit goes on from its last run*); the
+# filing's mark, the notice and the size figures stay its own record's
+CARRIED = ("started_at", "base", "read_from", "handed", "ended", GIVEN_BACK)
+
+
+def carried(own: Mapping[str, Any] | None, last: Mapping[str, Any]) -> dict[str, Any]:
+    """`own` record (None: none yet) as a start reads it where `last`, another team's, is the audit's last run."""
+    out = {k: v for k, v in (own or {}).items() if k not in CARRIED and k != "holder"}
+    out.update({k: deepcopy(last[k]) for k in CARRIED if k in last})
+    return out
+
+
 def with_ends(run: Mapping[str, Any], ends: Sequence[Mapping[str, Any]], last: Any) -> dict[str, Any]:
     """A `list:` run's record as it starts: the repo's `ends` carried on, and `last_start`, when the run before this
     one started under its key (None: none), which its session is told the day of (TD-3645)."""
@@ -564,7 +587,7 @@ def finished(
     """The run ended by its session's outcome: no holder; its start and base stand, so the next clock runs from them.
     `by` is the session that ended it (a repeat of its call is answered from it). A `findings-filed` under `batch:`
     keeps its `filing` pull request and the head the end read, `filing_head`, marks it for the merge gate
-    (`filing_merge`, *Findings that share a cause share an entry*, TD-3038) and hands it on with the run's `read_from`
+    (`filing_merge`, *Findings worked together share an entry*, TD-3038) and hands it on with the run's `read_from`
     (TD-3037). `person` is an `other`'s notice fields (`person_fields`), which a run that reads its range drops,
     `waived` the waivers an end under `coverage:` gave (TD-3040). A fix pull request it handed on (`fix_pr`) is kept,
     and added to `handed` with the run's own `read_from`, which a close unmerged gives back (TD-3039).
@@ -604,7 +627,7 @@ def finished(
 
 
 def filing_merging(run: Mapping[str, Any] | None) -> int | None:
-    """The filing pull request the home is to merge by the gate, while it is (§4.9c *Findings that share a cause share
+    """The filing pull request the home is to merge by the gate, while it is (§4.9c *Findings worked together share
     an entry*: the trigger for pull requests nobody holds skips it until the gate ends), or None."""
     if not run or not run.get(FILING_MERGE):
         return None

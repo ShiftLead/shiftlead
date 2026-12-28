@@ -24,14 +24,18 @@ teams, TD-2065), and a team is read only after the cut-over, when the caller pas
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
+import re
+import subprocess
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import board, builtinstore, gitinfo, ledger, paths, reports, teamstore, workorders
+from sessionorc import board, builtinstore, gitinfo, ledger, paths, promote, reports, teamstore, witness, workorders
+from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
@@ -39,6 +43,7 @@ from shiftlead import (
     coverage,
     flow3,
     homes,
+    stage_audit_add,
     stage_audit_measure,
     stage_audit_pass,
     stage_audit_start,
@@ -72,6 +77,7 @@ from shiftlead.stage_fetch import (
 )
 from shiftlead.stage_pass import Reach, RepoPass, RepoState
 from shiftlead.stagerecord import ANY, StageStore, StateError, stage_words
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 log = logging.getLogger(__name__)
 
@@ -115,9 +121,10 @@ def flow_now(
 
     With `ref`, origin's default branch, a built-in is the flow as the repo's `.shiftlead.yml` there sets its audits
     (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160), and `stage_pass.UNREAD` where git could
-    not read that file. Without one it is the flow as defined, for a caller that reads only stages or `prompts:`, which
-    no repo sets. `node` is the host of `team` where that is not the home: an audit with `coverage:` is then a problem
-    of a flow of any place, since the home measures on its own host."""
+    not read that file. Without one it is the flow as defined: for a caller that reads only stages, which no repo sets,
+    and for `login_prompts` where git cannot read the settings (an audit a repo adds may write `prompts:`). `node`
+    is the host of `team` where that is not the home: an audit with `coverage:` is then a problem of a flow of any
+    place, since the home measures on its own host."""
     if not isinstance(name, str) or not name.strip():
         return None, ("the team names no flow",)
     got = flow_file(root, name)
@@ -171,7 +178,11 @@ def login_prompts(login: str, doc: Mapping[str, Any] | None = None, roots: Itera
         if login not in (entry.get("logins") or ()):
             continue
         root = by_name.get(str(entry.get("repo")).strip(), Path("/nonexistent"))
-        flow = flow_doc_of(flow_now(root, entry.get("flow"))[0]) or {}
+        name = entry.get("flow")
+        # a built-in as the repo sets it, for an audit it adds may write `prompts:` (TD-4124); as it is defined where
+        # git cannot read the settings
+        now = flow_now(root, name, ref=f"origin/{gitinfo.default_branch(root)}") if root.is_dir() else stage_pass.UNREAD
+        flow = flow_doc_of((flow_now(root, name) if now == stage_pass.UNREAD else now)[0]) or {}
         for raw in (*(flow.get("stages") or ()), *(flow.get("audits") or ())):
             if isinstance(raw, Mapping) and (word := flow3.prompts_of(raw)):
                 words.add(word)
@@ -234,6 +245,7 @@ def _reach(
     look: Callable[[str | None], str | None] | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
     whose: stage_end.Whose | None = None,
+    pressed_on: Mapping[str, str] | None = None,
 ) -> Reach:
     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
@@ -277,6 +289,7 @@ def _reach(
         here=local,
         place=place,
         flow_dir=flow_dir,
+        pressed_on=pressed_on,
     )
     return dataclasses.replace(got, look=look) if look is not None else got
 
@@ -315,6 +328,7 @@ def run(
     branch_of_homes: homes.Branch | None = None,
     home: str = "",
     home_teams: Collection[str] = (),
+    live_commit: str = "",
 ) -> RepoPass | None:
     """One pass over the switched `teams` of the repo at `root` (`settings.yml`'s `teams.<team>` whose `repo` is it).
     None: the repo's ledger or its person could not be read, so no record of it is read this pass. A gate the pass
@@ -328,9 +342,19 @@ def run(
     (§4.6, §4.9c act 4, TD-3461). `branch_of_homes` is the homes' files as the homes' step read them and `home` this
     home's id (§4.4c): the jobs' records of another home's team, or of one nobody lists, are left as they are; `teams`
     holds this home's alone, which the caller has seen to. A `Team:` line is then read against this home's teams
-    (`home_teams`) and every listed home's, and against the ledger's declared names where no homes' files were read."""
+    (`home_teams`) and every listed home's, and against the ledger's declared names where no homes' files were read.
+    `live_commit` is this home's live commit of the repo, "" unknown, which a live check is offered against where
+    another home is listed and each has a copy of its own (§4.4c)."""
     root = Path(root)
     elsewhere = homes.not_mine(home, branch_of_homes, now)
+    there = homes.elsewhere(home, branch_of_homes, now)
+
+    def ours() -> bool:  # asked in the span of the write a shared duty begins with (§4.4c)
+        return homes.ours(store, home)
+
+    begins = None
+    if branch_of_homes is not None:
+        begins = functools.partial(homes.begins_here, home, branch_of_homes, now=now)
     moves_to = None
     if branch_of_homes is not None:
         moves_to = tuple(sorted({*teams, *home_teams, *homes.listed_teams(branch_of_homes, now)}))
@@ -355,6 +379,13 @@ def run(
         log.exception("the stage pass of %s could not read the repo", root)
         return None
     sessions = sessions_read(graph, snapshotted)
+    held_off: frozenset[str] = frozenset()  # live checks this home offers to no session this pass
+    pressed_on: Mapping[str, str] = {}  # those whose press another home's log holds, by that home's name
+    if branch_of_homes is not None:
+        away, pressed_on = _pressed_checks(root, ref, entries, branch_of_homes, home, now)
+        held_off = away
+        if homes.services(branch_of_homes, home, now) is not None:
+            held_off |= _not_live_checks(root, ref, entries, live_commit)
     flows = {
         team: flow_now(root, entry.get("flow"), ref=ref, team=team, node=_node_of(entry, local))
         for team, entry in teams.items()
@@ -407,6 +438,8 @@ def run(
             jobs=jobs,
             disk_full=disk_full,
             moves_to=moves_to,
+            there=there,
+            held_off=held_off,
         )
 
     held: list[orgmod.Org | None] = []
@@ -432,7 +465,7 @@ def run(
             if team in flows
             else None
         )
-        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out, whose)
+        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out, whose, pressed_on)
 
     store = StageStore(root)
     try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
@@ -481,11 +514,14 @@ def run(
                 protected=protected,
                 disk_full=disk_full,
                 elsewhere=elsewhere,
+                there=there,
+                ours=ours,
+                begins=begins,
             )
         except Exception:  # noqa: BLE001 — the jobs' pass failing is a log line and never the teams' pass
             log.exception("the job pass of %s failed", root)
     got = stage_pass.repo_pass(
-        store, kept.state, flows, facts, sessions, reach, local=local, now=now, which="new", carry=carry
+        store, kept.state, flows, facts, sessions, reach, local=local, now=now, which="new", carry=carry, ours=ours
     )
     audits: tuple[stage_audit_pass.AuditStep, ...] | None = None
     visited: list[str] = []
@@ -507,6 +543,8 @@ def run(
             visited=visited,
             gate_land=kept.gate_land or stage_merge.gate_and_land(root),
             disk_full=disk_full,
+            branch_of_homes=branch_of_homes,
+            home=home,
         )
         got = dataclasses.replace(got, audits=audits)
     except Exception:  # noqa: BLE001 — the audits' pass failing is a log line and never the teams' pass
@@ -516,8 +554,8 @@ def run(
         got = dataclasses.replace(got, jobs=jobs, board_waits=waits[0] if waits else None)
     got = dataclasses.replace(got, **accounts(got, jobs, audits, visited))
     if orders is not None:  # derived once every sweep is done, over the records as they left them (§4.4b)
-        got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs))
-    got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local))
+        got = dataclasses.replace(got, notices=_notices(store, root, flows, orders, prs, branch_of_homes, home))
+    got = dataclasses.replace(got, taken=_taken(store, root, entries, prs, sessions, checkouts, local, there))
     fresh = now or datetime.now(UTC)
     refused = {t: why for t, (at, why) in kept.state.refusals.items() if fresh - at < stage_pass.CLAIM_RETRY}
     got = dataclasses.replace(got, start_refused=refused)
@@ -538,9 +576,90 @@ def run(
         now,
         started=started,
         held=got.held,
-        elsewhere=homes.listed_elsewhere(home, branch_of_homes, now),
+        elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
+        begins=begins,
+        checkouts=checkouts,
+        branch_of_homes=branch_of_homes,
+        given=_given(home, branch_of_homes, now),
     )
     return dataclasses.replace(got, pr_waits=waits_on)
+
+
+EVENT_LIVE = re.compile(r"^\*\*(Event \(live[^)]*\)):\*\*", re.M | re.I)
+
+
+def _show(root: Path, spec: str) -> str | None:
+    cp = subprocess.run(
+        [*gitinfo.GIT, "-C", str(root), "show", spec], capture_output=True, text=True, timeout=30, check=False
+    )
+    return cp.stdout if cp.returncode == 0 else None
+
+
+def _pressed_checks(
+    root: Path, ref: str, entries: Collection[Mapping[str, Any]], branch: homes.Branch, home: str, now: datetime
+) -> tuple[frozenset[str], dict[str, str]]:
+    """Of the `Kind: live-check` entries, those this home leaves for now to the home that saw the press they waited
+    on, and each whose press this home's log does not hold, by the name of the home whose does (§4.4c *A wait each
+    home answers from its own log*). An entry or a log that cannot be read orders nothing."""
+    me, others = homes.press_names(branch, home, now)
+    where = ledger.ledger_path(root).removesuffix(".md")
+    today = now.astimezone(UTC).date()
+    held: set[str] | None = None
+    away: set[str] = set()
+    pressed: dict[str, str] = {}
+    for e in entries:
+        if e.get("kind") != "live-check":
+            continue
+        tid = str(e.get("id"))
+        try:
+            text = _show(root, f"{ref}:{where}/{tid}.md")
+            if not text:
+                continue
+            if held is None:
+                held = {str(r.get("id")) for r in witness.records()}
+            got = homes.press_offer(text, me=me, held=held, others=others, today=today)
+        except (OSError, ValueError, lb.Refused, subprocess.TimeoutExpired):
+            log.warning("which home saw the press %s waited on could not be read in %s", tid, root, exc_info=True)
+            continue
+        if got.made_on:
+            pressed[tid] = got.made_on
+        if not got.may:
+            away.add(tid)
+    return frozenset(away), pressed
+
+
+def _not_live_checks(root: Path, ref: str, entries: Collection[Mapping[str, Any]], live: str) -> frozenset[str]:
+    """The `Kind: live-check` entries this home leaves (§4.4c *Its own copy each*): in a repo with `each_home`, each
+    whose file on main has an `event (live…)` section that is not in that file at this home's live commit, or whose live
+    commit is unknown. One with no such section, and any in a repo whose live copy is one for all, is offered as any
+    other is. A block that cannot be read says each home has its own, the safe side: the entry waits."""
+    try:
+        block = promote.block(root, ref)
+    except ValueError:
+        log.warning("the promote block of %s could not be read for its live checks", root, exc_info=True)
+        block = {"each_home": True}
+    if not (block or {}).get("each_home"):
+        return frozenset()
+    where = ledger.ledger_path(root).removesuffix(".md")
+    out: set[str] = set()
+    for e in entries:
+        if e.get("kind") != "live-check":
+            continue
+        tid = str(e.get("id"))
+        try:
+            text = _show(root, f"{ref}:{where}/{tid}.md")
+            sections = EVENT_LIVE.findall(text or "")
+            if not sections:
+                continue
+            built = _show(root, f"{live}:{where}/{tid}.md") if live else None
+        except (OSError, subprocess.TimeoutExpired):
+            log.warning("whether the build %s waits on is live in %s could not be read", tid, root, exc_info=True)
+            out.add(tid)
+            continue
+        have = {s.casefold() for s in EVENT_LIVE.findall(built or "")}
+        if any(s.casefold() not in have for s in sections):
+            out.add(tid)
+    return frozenset(out)
 
 
 def _taken(
@@ -551,6 +670,7 @@ def _taken(
     sessions: Any,
     checkouts: Mapping[str, Collection[str]],
     local: str,
+    there: Elsewhere = NOWHERE,
 ) -> dict[str, dict[str, Any]] | None:
     """The entries whose work has begun, so no pass offers them afresh (design §4.4 *Work already begun is counted
     apart*): one mark for each open stage record of any team, else one for each entry whose open pull request the
@@ -567,7 +687,7 @@ def _taken(
         for tid, record in records.items():
             if not record.get("closed_at"):
                 out[tid] = _record_mark(record)
-        held = held_read(rows, sessions, checkouts, local=local) or ()
+        held = held_read(rows, sessions, checkouts, local=local, there=there, repo=root.name) or ()
         named = stage_job.named_prs(jobs)
         for entry in entries:
             tid = str(entry.get("id") or "")
@@ -632,16 +752,24 @@ def _notices(
     flows: Mapping[str, tuple[str | None, tuple[str, ...]]],
     orders: Collection[Mapping[str, Any]],
     prs: Mapping[str, Any] | None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> list[dict[str, Any]] | None:
-    """The repo's `notices` (`stage_notices.notices`, §4.4b). None where the records or the pull requests cannot be
-    read: the home keeps its last reading."""
+    """The repo's `notices` (`stage_notices.notices`, §4.4b), each to be pressed on another home saying which
+    (`press_on`, §4.4c). None where the records or the pull requests cannot be read: the home keeps its last
+    reading."""
     try:
         _records_, jobs, audits = _records(store)
         rows = rows_of(prs, stage_notices.pr_numbers(jobs), lambda n: _notice_row(root, n))
         if rows is None:
             return None
         docs, _copies = _docs(store, flows)
-        return stage_notices.notices(jobs, audits, rows=rows, orders=orders, docs=docs)
+        got = stage_notices.notices(jobs, audits, rows=rows, orders=orders, docs=docs)
+        if branch_of_homes is not None:
+            for n in got:
+                if on := homes.press_on(n["team"], home, branch_of_homes):
+                    n["press_on"] = on
+        return got
     except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
         log.exception("the notices of %s could not be read", root)
         return None
@@ -652,12 +780,14 @@ def unteamed_notices(
     orders: Collection[Mapping[str, Any]],
     boards: Mapping[str, Any] | None,
     prs: Mapping[str, Any] | None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> list[dict[str, Any]] | None:
     """A registered repo no team names: the home's old lines there retired, and its `notices` read, its audits' flows
     unread (§4.4b holds in every repo)."""
     store = StageStore(root)
     _retire_lines(store, Path(root), boards)
-    return _notices(store, Path(root), {}, orders, prs)
+    return _notices(store, Path(root), {}, orders, prs, branch_of_homes, home)
 
 
 def notice_press(root: str | Path, key: str, action: str, reason: str = "") -> dict[str, Any]:
@@ -672,6 +802,17 @@ def notice_press(root: str | Path, key: str, action: str, reason: str = "") -> d
     except stage_end.Refused as e:
         return {"refused": str(e)}
     return {"key": key}
+
+
+def _given(home: str, branch: homes.Branch | None, now: datetime | None) -> Callable[..., str] | None:
+    """`homes.given_to` with this home and its reading bound, or None with no homes' files read."""
+    return None if branch is None else functools.partial(homes.given_to, home, branch, now=now)
+
+
+def _logins(branch: homes.Branch | None) -> tuple[str, ...]:
+    """Every home's account on the code host, as its file says."""
+    files = branch.files.values() if branch is not None else ()
+    return tuple(str(d["login"]) for d in files if d.get("login"))
 
 
 def _pr_waits(
@@ -690,6 +831,10 @@ def _pr_waits(
     started: Collection[str],
     held: Collection[Mapping[str, Any]],
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    begins: stage_job_tick.Begins | None = None,
+    checkouts: Mapping[str, Collection[str]] | None = None,
+    branch_of_homes: homes.Branch | None = None,
+    given: Callable[..., str] | None = None,
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on, for rule 13 (`stage_job_tick.pr_waits`, §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152): read once every sweep is done, over the records as they left them and the
@@ -727,6 +872,10 @@ def _pr_waits(
             cannot=lambda: seat_cannot_run(call, repo, stage_job_tick.PR_SEAT, host, local),
             team_cannot=lambda team: team_cannot_run(call, team),
             elsewhere=elsewhere,
+            begins=begins,
+            held_prs=held_read(rows, sessions, checkouts or {}, local=local) or (),
+            logins=_logins(branch_of_homes),
+            given=given,
         )
     except Exception:  # noqa: BLE001 — a reading: the home keeps its last one
         log.exception("what the pull requests of %s wait on could not be read for rule 13", root)
@@ -829,6 +978,13 @@ def accounts(
     return {"held": tuple(held), "unread_refs": tuple(unread), "settled": tuple(settled)}
 
 
+def _begun(call: Callable[..., Any], store: StageStore, root: Path, there: Elsewhere) -> Callable[[int], str | None]:
+    """Why an audit's filing pull request is not to be merged (`stage_audit_add.merge_check`), its live claims asked
+    of the host agent at the check, with what other homes' live sessions claim."""
+    others = [c.ref for c in there.claims]
+    return stage_audit_add.merge_check(store, root, lambda: stage_audit_add.claimed_refs(call("list"), root, others))
+
+
 def _jobs(
     store: StageStore,
     root: Path,
@@ -854,6 +1010,9 @@ def _jobs(
     protected: Collection[str] | None = None,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    there: Elsewhere | None = None,
+    ours: Callable[[], bool] | None = None,
+    begins: stage_job_tick.Begins | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -889,6 +1048,7 @@ def _jobs(
     return stage_job_tick.run(
         store,
         reach,
+        begun=_begun(call, store, root, there or NOWHERE),
         now=now,
         orders=orders,
         pr_orders=pr_orders,
@@ -909,6 +1069,9 @@ def _jobs(
         protected=protected,
         disk_full=disk_full,
         elsewhere=elsewhere,
+        there=there,
+        ours=ours,
+        begins=begins,
     )
 
 
@@ -966,7 +1129,12 @@ def unteamed_waits(
         f,
         local=local,
         cannot=lambda: None,
-        elsewhere=homes.listed_elsewhere(home, branch_of_homes, now),
+        elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
+        there=homes.elsewhere(home, branch_of_homes, now),
+        repo=Path(root).name,
+        begins=None
+        if branch_of_homes is None
+        else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
     )
 
 
@@ -979,10 +1147,13 @@ def unteamed_pr_waits(
     now: datetime | None = None,
     branch_of_homes: homes.Branch | None = None,
     home: str = "",
+    held_prs: Collection[int] = (),
 ) -> dict[str, dict[str, Any]] | None:
     """What each open pull request's work waits on in a repo no team of `settings.yml` names (§6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), as `unteamed_waits` reads its decided lines: its records read with no team
-    started. None where the records or the pull requests cannot be read: the home keeps its last reading."""
+    started. `held_prs` are those a session here holds, which this home reads whoever does the shared work (§4.4c
+    *Stuck work another home has*, 2). None where the records or the pull requests cannot be read: the home keeps its
+    last reading."""
     rows = rows_of(prs, (), lambda _n: None)
     if rows is None:
         return None
@@ -1001,7 +1172,13 @@ def unteamed_pr_waits(
         local=local,
         cannot=lambda: None,
         team_cannot=lambda _team: None,
-        elsewhere=homes.listed_elsewhere(home, branch_of_homes, now),
+        elsewhere=homes.record_elsewhere(home, branch_of_homes, now),
+        begins=None
+        if branch_of_homes is None
+        else functools.partial(homes.begins_here, home, branch_of_homes, now=now),
+        held_prs=held_prs,
+        logins=_logins(branch_of_homes),
+        given=_given(home, branch_of_homes, now),
     )
 
 
@@ -1065,6 +1242,8 @@ def _audits(
     visited: list[str] | None = None,
     gate_land: tuple[stage_merge.Gate, stage_merge.Land] | None = None,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> tuple[stage_audit_pass.AuditStep, ...]:
     """Act 6 over the started teams' audits. A run's session launches on its team's host from the flow in force, its
     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
@@ -1151,6 +1330,7 @@ def _audits(
         born=stage_audit_pass.born(root, ref),
         entry_open=stage_audit_pass.entry_open(root, ref, ledger.ledger_path(root)),
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
+        begun=_begun(call, store, root, homes.elsewhere(home, branch_of_homes, now)),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(
@@ -1164,11 +1344,35 @@ def _audits(
         limits={t: stage_size.limits(teams.get(t)) for t in started},
         agent_start=stage_audit_measure.AGENT_START,
         disk_full=disk_full,
+        **_audit_homes(store, docs, branch_of_homes, home, now),
     )
     steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
     if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full
         visited.extend(t for t in started if t in (rooms or {}))
     return steps
+
+
+def _audit_homes(
+    store: StageStore,
+    docs: Mapping[str, Mapping[str, Any]],
+    branch: homes.Branch | None,
+    home: str,
+    now: datetime,
+) -> dict[str, Any]:
+    """What the audits' pass reads of the other homes (§4.4c): which teams are not this home's, and the audits of
+    `docs` another home runs. Nothing with no homes' files read."""
+    if branch is None:
+        return {}
+    keys = [
+        flow3.key_of(a.get("name"))
+        for doc in docs.values()
+        for a in doc.get("audits") or ()
+        if isinstance(a, Mapping) and a.get("name")
+    ]
+    return {
+        "foreign": homes.not_mine(home, branch, now),
+        "left": homes.audits_left(store, home, branch, keys, now),
+    }
 
 
 def _measure_other(store: StageStore, team: str, key: str, run: Mapping[str, Any], reason: str) -> Any:

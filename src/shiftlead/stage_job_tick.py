@@ -43,6 +43,7 @@ from shiftlead.stage_job_pass import JobFacts, JobStep
 from shiftlead.stage_merge import Gate, Head, Land
 from shiftlead.stage_read import pickable_on
 from shiftlead.stagerecord import StageStore, StateError
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 log = logging.getLogger(__name__)
 
@@ -114,6 +115,60 @@ def _look_of(looks: Mapping[str, Callable[[], str | None]]) -> Callable[[Mapping
     return look
 
 
+def _drop_held_elsewhere(
+    objects: Mapping[str, dict[str, Any]],
+    jobs: Mapping[str, Mapping[str, Any]],
+    rows: Iterable[Mapping[str, Any]],
+    there: Elsewhere,
+    repo: str,
+) -> None:
+    """The objects with no open job here that another home's live session holds taken out of the seats' triggers
+    (§4.4c *A claim no team made*): a decided line or an answered entry claimed there, and a pull request claimed there
+    or on a branch a session there stands on. A job open here goes on."""
+    by_number = {r.get("number"): r for r in rows}
+    opened = {k for k, r in jobs.items() if not r.get("closed_at")}
+    for seat, got in objects.items():
+        for key in [k for k in got if k not in opened]:
+            if seat == "board-answers":
+                held = there.claimed(_line_ref(key), repo)
+            else:
+                n = int(key.removeprefix("pr-"))
+                held = there.holds_pr(by_number.get(n) or {"number": n}, repo)
+            if held:
+                del got[key]
+
+
+def _line_ref(key: str) -> str:
+    """The reference a board-answers job's session claims, from the job's key (`stage_job.order_key`)."""
+    if key.startswith("answer-"):
+        return key.removeprefix("answer-")
+    return f"{workorders.PREFIX}{key.removeprefix('board-')}"
+
+
+Begins = Callable[..., bool]  # `homes.begins_here` with this home and its reading bound: `(team=, takes=, mine_pr=)`
+
+
+def pr_teams(
+    entries: Iterable[Mapping[str, Any]],
+    records: Mapping[str, Mapping[str, Any]],
+    rows: Iterable[Mapping[str, Any]],
+    repo: str,
+) -> dict[int, tuple[str, bool]]:
+    """Each open pull request that is the work of an entry naming a team, with that team and whether a session of it
+    could take the entry now (§4.4c *Stuck work another home has*, 4). An entry with an open record is read by it."""
+    named = {str(e.get("id")): dict(e) for e in entries if e.get("team")}
+    takes = {tid for tid, e in named.items() if pickable_on(e, str(e["team"]))}
+    got = stage_job.entry_prs(named, records, rows, repo=repo)
+    return {n: (str(named[tid]["team"]), tid in takes) for n, tid in got.items()}
+
+
+def begins_pr(n: int, begins: Begins, teams: Mapping[int, tuple[str, bool]], rows: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether this home would begin work on pull request `n`, which no record carries and nobody holds."""
+    team, takes = teams.get(n, ("", False))
+    outside = next((r.get("outside") for r in rows if r.get("number") == n), None)
+    return begins(team=team, takes=takes, mine_pr=not outside)
+
+
 def board_waits(
     records: Mapping[str, Mapping[str, Any]],
     orders: Iterable[Mapping[str, Any]],
@@ -122,6 +177,9 @@ def board_waits(
     local: str,
     cannot: Callable[[], str | None],
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    there: Elsewhere | None = None,
+    repo: str = "",
+    begins: Begins | None = None,
 ) -> dict[str, dict[str, Any]]:
     """What each work order's job waits on, for rule 13 (design §4.9e *Rule 13*, TD-2539), by the decided line's eight
     hex digits, or by the `TD-n` of a moved repo's answered entry (§4.4b): `{why: person}` for a record that
@@ -132,7 +190,10 @@ def board_waits(
     back and which runs on that stage's own model), `{why: cannot_run, words}` (`cannot`, read only here: the set's
     *cannot run board answers* words, or None), `{why: busy, holder}` (the seat's one running job session) and
     `{why: next}`. A holder is the graph's address: the home's own bare, a node's `id@<node>`. A line whose job is
-    another listed home's team's is `{why: elsewhere}` (§4.4c *Stuck work another home has*, 1)."""
+    another listed home's team's is `{why: elsewhere}` (§4.4c *Stuck work another home has*, 1). So is, with
+    `unheld: true`, one that no record of a team carries and another home's claim holds (3), and one with no job that
+    this home would not begin (`begins`, 4): a session here that holds the line has it read here all the same (2),
+    which the reader of this knows and these records do not."""
 
     seat = {str(k): r for k, r in records.items() if r.get("seat") == "board-answers" and not r.get("closed_at")}
     said: list[str | None] = []
@@ -145,7 +206,12 @@ def board_waits(
         line = oid.removeprefix(workorders.PREFIX)
         r = seat.get(key) or {}
         if r and elsewhere(r.get("team")):
-            out[line] = {"why": "elsewhere"}
+            # a job naming no team is read as work no record carries: a session here holding it comes first
+            out[line] = {"why": "elsewhere", **({} if r.get("team") else {"unheld": True})}
+        elif (not r.get("team") and there and there.claimed(_line_ref(key), repo)) or (
+            not r and begins is not None and not begins(mine_pr=False)  # a line is the shared-work home's alone
+        ):
+            out[line] = {"why": "elsewhere", "unheld": True}
         elif r.get("waits") in ("person", "merging"):
             out[line] = {"why": r["waits"]}
         elif r.get("holder"):
@@ -186,6 +252,10 @@ def pr_waits(
     team_cannot: Callable[[str], str | None],
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
     repo: str = "",
+    begins: Begins | None = None,
+    held_prs: Collection[int] = (),
+    logins: Collection[str] = (),
+    given: Callable[..., str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """What each open pull request's work waits on, for rule 13 after the cut-over (design §6 rule 13 *An open pull
     request, after the cut-over*, TD-3152), by its number as text. Read once every sweep of the pass is done: `records`,
@@ -203,6 +273,12 @@ def pr_waits(
     kind starts in, with the entry as `offer`; else the seat's order (`orders`) reads the seat's reasons. One that is
     neither is left out. `{why: board}` is one a board answers' job carries, which rule 13 reads by its line.
 
+    One no record carries, no session here holds (`held_prs`) and this home would not begin (`begins`) is
+    `{why: elsewhere}` (§4.4c *Stuck work another home has*, 4). So is a stranger's pull request, one whose author is
+    no listed home's account (`logins`), with `stranger: true`: its *Inbox row: another login's PR* is drawn on no
+    other home than the one this order gives it to, a carried one's included, and `on` names that home (`given`,
+    `homes.given_to` bound), where a hand-over is to be pressed.
+
     `cannot` is the seat's set's *cannot run* words and `team_cannot` a team's, each asked once and only where needed.
     A holder is the graph's address, as `board_waits` gives it."""
     entries, held, limits = [dict(e) for e in entries], list(held), limits or {}
@@ -219,14 +295,16 @@ def pr_waits(
 
     seat = _Seat(jobs, f, refused, local, cannot)
     out: dict[str, dict[str, Any]] = {}
+    carriers: dict[str, str] = {}  # each pull request another home's record carries, with the record's team
     for r in jobs.values():
         if r.get("closed_at"):
             continue
         if elsewhere(r.get("team")):
             # a job of the seat for pull requests nobody holds names its pull request as its object, having none yet
             for num in (r.get("pr"), r.get("object") if r.get("seat") == PR_SEAT else None):
-                if (n := _number(num)) is not None:
+                if (n := _number(num)) is not None and (r.get("team") or n not in held_prs):
                     out[str(n)] = {"why": "elsewhere"}
+                    carriers[str(n)] = str(r.get("team") or "")
             continue
         if _number(r.get("pr")) is None:
             continue
@@ -239,6 +317,7 @@ def pr_waits(
         if elsewhere(r.get("team")):  # the pull request it names, or the one reconcile would write on it
             for num in stage_job.carried_prs([r], f.rows):
                 out.setdefault(str(num), {"why": "elsewhere"})
+                carriers.setdefault(str(num), str(r.get("team") or ""))
             continue
         n = _number(r.get("pr"))
         if n is None or str(n) in out:
@@ -273,6 +352,7 @@ def pr_waits(
             for num in (n, *fixes):
                 if num is not None:
                     out.setdefault(str(num), {"why": "elsewhere"})
+                    carriers.setdefault(str(num), str(team or ""))
             continue
         if n is not None and str(n) not in out:
             since = (run.get(stage_audit.FILING_MERGE) or {}).get("since")
@@ -298,6 +378,31 @@ def pr_waits(
         n = key.removeprefix("pr-")
         if n not in out:
             out[n] = seat.wait(int(n), {})
+    if begins is None:
+        return out
+    teams = pr_teams(entries, records, f.rows, repo)
+    theirs = {str(login).casefold() for login in logins}
+    carried = {n for n, got in out.items() if "by" in got or got.get("why") in ("board", "elsewhere")}
+    for row in f.rows:
+        number = _number(row.get("number"))
+        if number is None or row.get("state") != "open":
+            continue
+        stranger = bool(row.get("outside")) and str(row.get("author") or "").casefold() not in theirs
+        team, takes = teams.get(number, ("", False))
+        if (by := carriers.get(str(number))) is not None and out.get(str(number)) == {"why": "elsewhere"}:
+            if stranger:  # its row is the record's home's (§4.4c *A collaborator's pull request*)
+                on = given(team=by, carried=True) if given else ""
+                out[str(number)] = {"why": "elsewhere", "stranger": True, "on": on}
+            continue
+        if str(number) in carried or number in held_prs:
+            continue
+        # a stranger's is read by the home that would begin it, whatever account the homes are on
+        here = begins(team=team, takes=takes, mine_pr=False) if stranger else begins_pr(number, begins, teams, f.rows)
+        if not here:
+            got = {"why": "elsewhere"}
+            if stranger:
+                got |= {"stranger": True, "on": given(team=team, takes=takes) if given else ""}
+            out[str(number)] = got
     return out
 
 
@@ -473,6 +578,10 @@ def run(
     protected: Collection[str] | None = None,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    there: Elsewhere | None = None,
+    ours: Callable[[], bool] | None = None,
+    begins: Begins | None = None,
+    begun: Callable[[int], str | None] = lambda _number: None,
 ) -> dict[str, tuple[JobStep, ...] | None]:
     """Both seats' passes, then the merges (`merges`, with `gate_land`). `entries` are the ledger's rows, for which
     pull requests are a pickable entry's work; `started` the repo's started teams and `docs` their flows. A seat whose
@@ -491,7 +600,9 @@ def run(
     except (StateError, ValueError):
         log.exception("the stage records could not be read for the jobs' triggers")
         return dict.fromkeys(stage_job.SEATS)
-    held = held_read(rows, sessions, checkouts, local=local)
+    there = there or NOWHERE
+    repo = Path(root).name if root else ""
+    held = held_read(rows, sessions, checkouts, local=local, there=there, repo=repo)
     first = min(started) if started else None
     pickable = [str(e.get("id")) for e in entries if first and pickable_on(dict(e), first)]
     work = stage_job.entries_work(pickable, records, rows, held=held or (), repo=Path(root).name if root else "")
@@ -503,9 +614,19 @@ def run(
     }
     if held is None:
         objects["unheld-pull-requests"] = {}  # a node not read may hold any pull request: none is nobody's this pass
+    _drop_held_elsewhere(objects, jobs, rows, there, repo)
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     for n in stage_job.carried_prs((r for r in records.values() if elsewhere(r.get("team"))), rows):
         objects["unheld-pull-requests"].pop(f"pr-{n}", None)  # another home's record's pull request, named or not yet
+    repo = Path(root).name if root else ""
+    if begins is not None:  # a job is offered for none another home would begin (§4.4c *Stuck work*, 4)
+        teams = pr_teams(entries, records, rows, repo)
+        for key in list(objects["unheld-pull-requests"]):
+            if not begins_pr(int(key.removeprefix("pr-")), begins, teams, rows):
+                objects["unheld-pull-requests"].pop(key)
+    if ours is not None and not ours():  # no new job but by the shared-work home (§4.4c); an open one is its team's
+        kept = {k for k, r in jobs.items() if not r.get("closed_at") and r.get("team")}
+        objects = {seat: {k: o for k, o in got.items() if k in kept} for seat, got in objects.items()}
     f = JobFacts(
         now=now,
         live=stage_job_pass.live_keys(orders, rows, jobs),
@@ -523,17 +644,29 @@ def run(
     out: dict[str, tuple[JobStep, ...] | None] = {}
     for seat in stage_job.SEATS:
         try:
-            out[seat] = stage_job_pass.seat_pass(store, seat, objects[seat], f, reach, elsewhere)
+            out[seat] = stage_job_pass.seat_pass(store, seat, objects[seat], f, reach, elsewhere, ours)
         except Exception:  # noqa: BLE001 — one seat's failure is that seat's
             log.exception("the job pass of seat %s failed", seat)
             out[seat] = None
     if gate_land is not None:
-        for seat, steps in merges(store, rows, docs, gate_land, reach, reread, elsewhere).items():
+        for seat, steps in merges(store, rows, docs, gate_land, reach, reread, elsewhere, begun).items():
             if out.get(seat) is not None:
                 out[seat] = (*(out[seat] or ()), *steps)
     if waits is not None:
         try:
-            waits.append(board_waits(store.jobs(), orders, f, local=local, cannot=cannot, elsewhere=elsewhere))
+            waits.append(
+                board_waits(
+                    store.jobs(),
+                    orders,
+                    f,
+                    local=local,
+                    cannot=cannot,
+                    elsewhere=elsewhere,
+                    there=there,
+                    repo=repo,
+                    begins=begins,
+                )
+            )
         except (StateError, ValueError):
             log.exception("the job records could not be read for rule 13")
             waits.append(None)
@@ -580,6 +713,7 @@ def merges(
     reach: JobReach,
     reread: Head | None = None,
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    begun: Callable[[int], str | None] = lambda _number: None,
 ) -> dict[str, tuple[JobStep, ...]]:
     """Each job waiting `merging` has its merge made, by seat. Its head is its pull request's as `rows` read it (an
     open one's `head`), and its flow its team's (`docs`); a job whose team's flow is not read this pass is left as it
@@ -605,7 +739,9 @@ def merges(
             continue
         try:
             pr = record.get("pr")
-            made = stage_job_merge.run(store, key, heads.get(pr), doc, gate, land, shut=pr in shut, reread=reread)
+            made = stage_job_merge.run(
+                store, key, heads.get(pr), doc, gate, land, shut=pr in shut, reread=reread, begun=begun
+            )
         except Exception:  # noqa: BLE001 — one job's merge failing is that job's
             log.exception("the merge of job %s failed", key)
             continue

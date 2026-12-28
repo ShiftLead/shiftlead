@@ -16,6 +16,12 @@ from shiftlead import coverage as cov
 ROOT = Path(__file__).resolve().parents[1]
 FILE = ROOT / ".shiftlead" / "flows" / "design-wise-shiftlead" / flow3.FILE
 BUILTIN = "design-wise"
+# the code this repo copies in from another (design §4.9c *Code a repo copies in from another is not counted*)
+VENDORED = (
+    "src/shiftlead/ui/static/vendor/**",
+    "src/sessionorc/ledgerboard/**",
+    "src/sessionorc/agent_cadence.py",
+)
 
 
 def as_set() -> dict:
@@ -49,6 +55,9 @@ def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
     # the copy is not edited, being removed (TD-3180): the built-in alone sends a build back to Design (TD-3852)
     build = next(st for st in got["stages"] if st["name"] == "Build")
     assert build.pop("design-needs-changing") == {"to": "design", "limit": 3}
+    # nor what the coverage ignores: the built-in's setting alone leaves the vendored files out (TD-4288)
+    for flow in (got, copy):
+        next(a for a in flow["audits"] if a["name"] == "Tests audit")["coverage"].pop("ignore")
     assert got == copy
 
 
@@ -69,7 +78,7 @@ def test_the_docs_audit_counts_code_and_design_and_fixes_the_docs_read_by_fact_c
     a = audits()["Docs audit"]
     assert (a["every"], a["brief"]) == ("20 merged-pull-requests", "docs")
     assert a["touching"] == ["src/**", "docs/design/**"]
-    assert a["batch"] == {"by": "cause", "max": 5}
+    assert a["batch"] == {"findings": 15, "files": 3}
     assert a["fixes"] == {"paths": ["docs/design/**", "docs/glossary.md", "README.md"], "to": "fact-check"}
     assert "coverage" not in a
 
@@ -78,7 +87,7 @@ def test_the_tests_audit_counts_code_and_tests_and_measures_python_coverage():
     a = audits()["Tests audit"]
     assert (a["every"], a["brief"]) == ("20 merged-pull-requests", "tests")
     assert a["touching"] == ["src/**", "tests/**"]
-    assert a["batch"] == {"by": "cause", "max": 5}
+    assert a["batch"] == {"findings": 15, "files": 3}
     assert "fixes" not in a
     c = cov.config_of(a)
     assert c is not None, cov.problem(a["coverage"])
@@ -94,7 +103,7 @@ def test_the_tests_audit_counts_code_and_tests_and_measures_python_coverage():
     assert tool.run.rstrip().endswith(
         f'test -s "$T/report.xml"; }} && cp "$T/report.xml" "${cov.REPORT_ENV}" && test -s "${cov.REPORT_ENV}"'
     )
-    assert c.ignore == ("tests/**", "docs/**", "**/*.md")
+    assert c.ignore == ("tests/**", "docs/**", "**/*.md", *VENDORED)
     assert c.unlisted == "ignore"
     assert c.waive_max == 20
     assert c.goal["changed"] == 80
@@ -108,6 +117,27 @@ def test_the_coverage_tool_takes_the_python_under_src_and_leaves_the_rest_unlist
     assert got.by_tool == {"python": ("src/shiftlead/coverage.py",)}
     assert (got.ignored, got.unlisted) == (2, 1)
     assert not audit_globs.matches("src/shiftlead/ui/static/app.js", c.tools[0].paths)
+
+
+def test_the_coverage_ignores_the_vendored_files_the_size_leaves_out():
+    """TD-4288: the two lists are read apart, so a file vendored later must join both."""
+    size = code_size.config_of(audits()["Code audit"])
+    left_out = {p.removeprefix("!") for p in size.source if p.startswith("!")}
+    ignore = cov.config_of(audits()["Tests audit"]).ignore
+    assert left_out and left_out <= set(ignore)
+    assert {p for p in ignore if p.startswith("src/")} == left_out
+
+
+def test_the_coverage_tool_counts_no_vendored_python():
+    c = cov.config_of(audits()["Tests audit"])
+    files = [
+        "src/sessionorc/ledgerboard/ledger.py",
+        "src/sessionorc/agent_cadence.py",
+        "src/sessionorc/board.py",
+    ]
+    got = cov.assign(c, files, files)
+    assert got.by_tool == {"python": ("src/sessionorc/board.py",)}
+    assert (got.ignored, got.unlisted) == (2, 0)
 
 
 def test_pytest_cov_is_in_the_dev_group():
@@ -135,7 +165,7 @@ def test_the_builtin_carries_the_code_audit_after_the_tests_audit_and_passes_ao_
         "model": "sonnet",
         "every": "40 merged-pull-requests",
         "touching": EXCLUDED,
-        "batch": {"by": "cause", "max": 5},
+        "batch": {"findings": 15, "files": 3},
         "brief": "code",
         "size": {
             "source": ["!docs/**", "!**/vendor/**", "!**/node_modules/**"],
@@ -149,7 +179,7 @@ def test_the_builtin_carries_the_code_audit_after_the_tests_audit_and_passes_ao_
 def test_this_repo_narrows_the_code_audit_to_its_source():
     a = audits()["Code audit"]
     assert a["touching"] == ["src/**"]
-    assert (a["every"], a["brief"], a["batch"]) == ("40 merged-pull-requests", "code", {"by": "cause", "max": 5})
+    assert (a["every"], a["brief"], a["batch"]) == ("40 merged-pull-requests", "code", {"findings": 15, "files": 3})
 
 
 def test_a_repo_turns_the_code_audit_off(tmp_path, capsys):

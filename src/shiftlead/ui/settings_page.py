@@ -968,6 +968,7 @@ def repo_cards(
     settings_repos: Mapping[str, Any] | None,
     pulls: Mapping[str, Any] | None = None,
     readings: Mapping[str, Any] | None = None,
+    promotes: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """**Repos** (§4.5 screen 8): a card per registered checkout with its `.shiftlead.yml` values
     read-only — the keys the clients read — and, where main's head's file carries `promote:`, the one
@@ -979,7 +980,8 @@ def repo_cards(
     checkout's file that does not parse says so in place of its values. Every card, block or not,
     carries **pull** (§6 *Pull*: on when absent) and the home's last reading of it from `pulls`, and
     **sync** (§6 *Sync*: on when absent) with the repo's last verdict from the repo facts' `sync`
-    (`readings`, keyed by the checkout's path; a checkout with no reading says nothing of it)."""
+    (`readings`, keyed by the checkout's path; a checkout with no reading says nothing of it). Where `promotes`, the
+    home's readings by repo name, says another home promotes the repo, the card names it (§4.4c *One for all*)."""
     out = []
     for path in checkouts:
         root = Path(path)
@@ -999,6 +1001,7 @@ def repo_cards(
         # before the checkout's file is read: a file there that does not parse hides no switch the home acts on
         card["promote"] = bool(block)
         card["auto"] = auto is True
+        card["promoter"] = str(((promotes or {}).get(name) or {}).get("elsewhere") or "")
         try:
             cfg = repoconfig.load(root)
         except (ValueError, OSError) as e:

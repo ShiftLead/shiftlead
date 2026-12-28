@@ -876,7 +876,9 @@ VERSION = flow_version("format: 3\nname: f\n", [{"stage": "build", "text": "Buil
 def test_an_offer_writes_its_hash_and_keeps_the_text_once_in_its_own_commit(store, monkeypatch):
     writes: list[list[str]] = []
     real = store.write
-    monkeypatch.setattr(store, "write", lambda changes, msg: writes.append(sorted(changes)) or real(changes, msg))
+    monkeypatch.setattr(
+        store, "write", lambda changes, msg, **kw: writes.append(sorted(changes)) or real(changes, msg, **kw)
+    )
     act = choose(None, READY)
     assert offer(store, TID, act, READY, FLOW, lambda *_a: "s9", lambda *_a: None, team="t", version=VERSION).made
     path = f"flows/versions/{VERSION[1]}.json"
@@ -892,7 +894,9 @@ def test_a_reopen_under_a_new_hash_writes_record_copy_and_text_in_one_commit(sto
     put(store, closed_at="2026-11-01T00:00:00Z")
     writes: list[list[str]] = []
     real = store.write
-    monkeypatch.setattr(store, "write", lambda changes, msg: writes.append(sorted(changes)) or real(changes, msg))
+    monkeypatch.setattr(
+        store, "write", lambda changes, msg, **kw: writes.append(sorted(changes)) or real(changes, msg, **kw)
+    )
     act = choose(store.entry(TID), READY)
     assert offer(store, TID, act, READY, FLOW, lambda *_a: "s9", lambda *_a: None, team="t", version=VERSION).made
     assert writes == [[f"closed/{TID}@2026-11-01.json", f"entries/{TID}.json", f"flows/versions/{VERSION[1]}.json"]]

@@ -21,7 +21,7 @@ A job goes to the person as any job does: the record keeps why and waits, and it
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -39,6 +39,7 @@ from shiftlead.stage_merge import (
     Gate,
     Head,
     Land,
+    another_homes,
     conflicts,
     head_again,
 )
@@ -76,7 +77,7 @@ def _to_person(store: StageStore, record: dict[str, Any], reason: str) -> Made:
     }
     history = [*(record.get("history") or []), step]
     waiting = stage_job.to_person({**record, "merging": None, "history": history}, reason)
-    store.put_job(waiting, f"merging: to the person ({reason})")
+    store.put_job(waiting, f"merging: to the person ({reason})", again=True)
     return Made(True)
 
 
@@ -90,7 +91,7 @@ def _no_reading(store: StageStore, key: str, head: str | None, why: str, now: da
         since = merging.get("unread_since")
         if not since:
             merging["unread_since"] = now.strftime(_STAMP)
-            store.put_job({**record, "merging": merging}, f"merging: no reading yet ({why})")
+            store.put_job({**record, "merging": merging}, f"merging: no reading yet ({why})", again=True)
             return Made(False, why)
         # a stamp nobody can read must not keep the record here for good
         began = instant(since) or now - NO_READING_FOR
@@ -144,6 +145,7 @@ def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, An
                 "offers": 0,
             },
             f"merging: refused, to {went}",
+            again=True,
         )
         return Made(True)
 
@@ -159,12 +161,15 @@ def run(
     *,
     shut: bool = False,
     reread: Head | None = None,
+    begun: Callable[[int], str | None] = lambda _number: None,
 ) -> Made:
     """Run the gate on the job's head and take the one way it ended. `head_now` is its pull request's head as the
     pass read it (None: not read), and `doc` the flow of the job's team. `shut`: the pass read its pull request merged
     or closed, so no gate runs and the record stays `merging` until Reconcile reads its object gone (TD-2579), the
     hour's bound of no reading sending it to the person should that never come. A `head_now` that is not the
-    record's is read again by its number (`reread`, `head_again`, TD-2772) before it refuses the merge."""
+    record's is read again by its number (`reread`, `head_again`, TD-2772) before it refuses the merge. `begun(pr)`,
+    asked once the gate passes, is why an audit's filing pull request is not to be merged (§4.9c *A later run adds to
+    an open entry in place of filing another*, TD-4408): a refusal a session cures; a raise is no reading."""
     at = now or datetime.now(UTC)
     with store.locked():
         record = store.job(key)
@@ -204,9 +209,20 @@ def run(
         return _refused(store, key, head, doc, f"the merge gate failed on {rows}")
     if verdict != "pass":
         return unread("the merge gate gave no reading")
+    try:
+        taken_up = begun(int(pr))
+    except Exception as e:  # noqa: BLE001 — a ledger or a forge not read is no reading, whatever it raised
+        return unread(f"whether its entries can still be added to could not be read: {e}")
+    if taken_up:
+        return _refused(store, key, head, doc, taken_up)
+    if store.beside():
+        store.ask()  # asked once more just before it merges (§4.4c), outside the span, inside which nothing asks
     with store.locked():
-        if _current(store, key, head) is None:
+        record = _current(store, key, head)
+        if record is None:
             return Made(False, "the record moved while the gate ran")
+        if another_homes(store, record):
+            return Made(False, "the record is no longer this home's")
     try:
         why = land(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves the record to be tried again

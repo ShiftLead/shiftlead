@@ -84,9 +84,20 @@ def test_seat_names_the_line_alone_and_refuses_another_roles(repo):
         sr.compose(repo, "fact-checker", "grok-reader", seat="nope")
 
 
-def test_a_role_with_no_seat_line_needs_a_brief_which_replaces_the_template(repo, tmp_path):
-    with pytest.raises(sr.SeatRefused, match="no seat line"):
-        sr.compose(repo, "sweeper", "p")
+def test_a_role_with_no_seat_line_runs_on_its_own_template_named_seat_smoke(repo, tmp_path):
+    """TD-3748: a switched home's repo has no seat lines, so the smoke needs no `--brief`."""
+    (repo / "docs" / "briefs" / "repo-fc.md").write_text("THE REPO'S PART\n", encoding="utf-8")
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    got = sr.compose(bare, "fact-checker", "p")
+    assert got.name == sr.DEFAULT_NAME and got.line == "no seat line"
+    assert "{repo}" not in got.text and "{lane}" not in got.text
+    (bare / "part.md").write_text("THE REPO'S PART\n", encoding="utf-8")
+    (bare / ".shiftlead.yml").write_text("roles:\n  fact-checker:\n    brief: part.md\n", encoding="utf-8")
+    assert "THE REPO'S PART" in sr.compose(bare, "fact-checker", "p").text
+
+
+def test_a_brief_file_replaces_the_template(repo, tmp_path):
     old = tmp_path / "old.md"
     old.write_text("AN OLD TEMPLATE\n\n{repo}\n\nlane: {lane}; techlead: {techlead}\n", encoding="utf-8")
     got = sr.compose(repo, "sweeper", "p", brief_file=old)

@@ -2335,6 +2335,48 @@ def cmd_feedback_digest(args: argparse.Namespace) -> int:
     return 1 if any(r.get("error") for r in index["records"]) else 0
 
 
+def cmd_feedback_friction(args: argparse.Namespace) -> int:
+    """`ao feedback friction --since <when> [--until <when>]` and `--check <file>…` (design §4.7 *What misled a
+    session, in its own words*, TD-4123). Exit 0; 1 where a host or an adapter failed, or the check flags a
+    line; 2 where a name source, the pinned tree or the check cannot be read, with nothing printed. The rules
+    are `shiftlead.friction`'s."""
+    from shiftlead import feedback_report as fr
+    from shiftlead import friction
+
+    def refused(e: Exception) -> int:
+        return fail(args, str(e), 2, prose=f"ao feedback friction: {e}")
+
+    if args.check:
+        if args.since or args.until:
+            return fail(args, "--check takes neither --since nor --until", 2)
+        try:
+            code, lines = friction.check(args.check, checkout=fr.install_checkout(fr.direct_url()))
+        except fr.Refused as e:
+            return refused(e)
+        emit(args, {"exit": code, "lines": lines}, lambda: print("\n".join(lines) or "the publish check passed"))
+        return code
+    if not args.since:
+        return fail(args, "--since <when> is needed, but with --check", 2)
+    zone = feedback.local_zone()
+    tz = feedback.zone_of(zone)
+    try:
+        since = feedback.resolve_when(args.since, tz)
+        until = feedback.resolve_when(args.until, tz) if args.until else datetime.now(UTC)
+        names = friction.gather_names(build_parser(), checkout=fr.install_checkout(fr.direct_url()))
+    except (ValueError, fr.Refused) as e:
+        return refused(e)
+    own = feedback.own_conversation(call_sync, os.environ.get("SHIFTLEAD_SESSION") or None)
+    home = hosts.home_name() if hosts.is_node() else hosts.local_host().name
+    try:
+        got = friction.run(call_sync, since=since, until=until, zone=tz, names=names, own=own, home=home)
+    except AgentError as e:
+        if "unknown method" not in str(e):
+            raise
+        raise AgentError(f"{e}: the running host agent predates `ao feedback friction`") from e
+    emit(args, got, lambda: print("\n".join(friction.prose(got))))
+    return 1 if any(u["failed"] for u in got["unread"]) else 0
+
+
 def cmd_feedback_report(args: argparse.Namespace) -> int:
     """`ao feedback report --findings <file> --out <file.md>`, and its `--build` read (design §4.7 *Feedback*,
     *Reports from other installs*, TD-1794): the findings scrubbed of the install's names the scrub knows, written
@@ -2924,6 +2966,10 @@ def _promote_line(name: str, r: dict[str, Any]) -> str:
         line += "\n  installed by hand — `ao promote` runs it again to tag it"
     elif u := r.get("unmet"):
         line += f"\n  not now: {u.get('text')}"
+    if r.get("refused"):  # §4.4c *One for all*: another home promotes it, or this one is held back
+        line += f"\n  {r['refused']}"
+    elif words := promote.move_words(promote.move_standing(r), name, datetime.now(UTC)):
+        line += f"\n  {words}"
     if r.get("held") and not r.get("inflight"):
         line += "\n  held: nothing is promoted by itself; `ao promote` once main holds the cure ends it"
     return line
@@ -3014,6 +3060,9 @@ def _home_lines(got: Mapping[str, Any]) -> list[str]:
             f"  {h['name']}: {who}; teams {teams or 'none'}; {h['entries']} entries"
             + ("".join(f"; {x}" for x in extra))
         )
+    for x in got.get("stuck") or ():  # this home's log answered these, and it could not lift them (TD-4141)
+        why = x["why"] or "no reason given"
+        lines.append(f"  {x['id']} waits on something this machine saw, and could not be lifted: {why}")
     if got.get("unlisted"):
         lines.append(f"  unlisted: open records of {', '.join(got['unlisted'])}, a home that has not said it is there")
     if held := got.get("held"):
@@ -4551,6 +4600,8 @@ def cmd_progress(args: argparse.Namespace) -> int:
     # a slice (TD-325): the reply says the entry stays claimed, which the report line cannot; a `done`
     # with a PR is told what its checks read (§4.8, TD-637): pending, unknown, closed, not required
     said = f"\n  {s['checks_said']}" if s.get("checks_said") else ""
+    if (untold := s.get("homes_untold")) and not args.json:
+        print(f"{s['id']}: {untold}", file=sys.stderr)
     return emit(args, s, lambda: print(f"{s['id']}: {s.get('slice') or report_line(s) or args.ref}{said}"))
 
 
@@ -5561,6 +5612,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
     order with `--repo`. An id takes `<repo>#TD-n` for another repo's entry; the repo defaults as `ao td
     add`'s does. The person's and an interactive session's: the home refuses an unattended one."""
     cards: list[dict[str, Any]] = (call_sync("queue", omit=["completed", "other_work"]) or {}).get("cards") or []
+    readings = call_sync("repos") or {}
+    entryid.learn(readings)  # each repo's prefixes, which say where an id is written bare
     if args.list:
         want = pathlib.Path(_td_repo(args.repo)[0]).expanduser().name if args.repo else None
         shown = [c for c in cards if not want or want in (c.get("repos") or ())]
@@ -5588,7 +5641,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
                 if any(r.get("state") == word and not r.get("archived") for r in rows):
                     status = word if status in ("", "ready") else f"{status} · {word}"
                 print(
-                    f"{num}  {_short(c['id'], want):<18} {pr} {(top.get('title') or '')[:70]} · "
+                    f"{num}  {entryid.show(c['id'], own=want):<18} {pr} {(top.get('title') or '')[:70]} · "
                     f"{n} entr{'y' if n == 1 else 'ies'} · {status}"
                     + (" · not landed — retrying" if c.get("not_landed") else "")
                 )
@@ -5604,7 +5657,7 @@ def cmd_rank(args: argparse.Namespace) -> int:
         if args.repo:
             raise
         home = ""  # outside a registered repo: every id names its repo
-    repos = entryref.repos_of(call_sync("repos") or {})
+    repos = entryref.repos_of(readings)
     q = _qid(args.entry, home, repos)
     card = next((c for c in cards if q in (c.get("order") or ())), None)
     if card is None:
@@ -5634,7 +5687,8 @@ def cmd_rank(args: argparse.Namespace) -> int:
     shared = sorted(set(card.get("repos") or ()) & set((mc or card).get("repos") or ()))
     if not shared:
         raise AgentError(
-            f"{_short(q, home)} and {_short(m, home)} share no repo: a card moves among its own repo's cards"
+            f"{entryid.show(q, own=home)} and {entryid.show(m, own=home)} share no repo: "
+            "a card moves among its own repo's cards"
         )
     for repo in shared:  # the first by name whose order the move changes; with none, the home says already there
         mine = [c for c in ups if repo in (c.get("repos") or ())]
@@ -5646,11 +5700,11 @@ def cmd_rank(args: argparse.Namespace) -> int:
 
     def said() -> None:
         n = got.get("entries") or 1
-        who = f"{_short(str(got.get('card') or q), home)}'s card ({n} entr{'y' if n == 1 else 'ies'})"
+        who = f"{entryid.show(str(got.get('card') or q), own=home)}'s card ({n} entr{'y' if n == 1 else 'ies'})"
         if not got.get("moved"):
             print(f"{who} is already there: nothing lands")
             return
-        where = f"just above {_short(nxt, home)}" if nxt else f"just below {_short(prev, home)}"
+        where = f"just above {entryid.show(nxt, own=home)}" if nxt else f"just below {entryid.show(prev, own=home)}"
         now = f"is now {_numbers(got['places'])}, " if got.get("places") else "moves "
         print(f"{who} {now}{where} — lands within a minute")
 
@@ -5683,12 +5737,6 @@ def _qid(item: str, repo: str, repos: Mapping[str, entryref.Repo] | None = None)
     if not (r or repo):
         raise AgentError(f"{raw} names no repo, and this directory is not in a registered one: <repo>#{tid}, or --repo")
     return f"{r or repo}#{entryid.norm(tid)}"
-
-
-def _short(q: str | None, repo: str | None) -> str:
-    """A qid as `ao rank` prints it: the id alone in `repo`, `<repo>#TD-n` elsewhere."""
-    r, _, tid = str(q or "").partition("#")
-    return tid if r == repo else str(q or "")
 
 
 def _settle_mark(e: dict[str, Any], now: datetime | None = None) -> str:
@@ -6855,6 +6903,13 @@ def cmd_card(args: argparse.Namespace) -> int:
         if args.ui or os.environ.get("SHIFTLEAD_SESSION"):
             try:
                 got = _ui_card(base, args.ref)
+                # each repo's prefixes, which say where an id is written bare; unread, every id stays qualified.
+                # Another home's UI (`--ui`) serves repos this host's readings do not name, so none are learned
+                if not args.ui:
+                    try:
+                        entryid.learn(call_sync("repos") or {})
+                    except AgentError as e:
+                        print(f"[shiftlead] the repos were not read ({e}): every id names its repo", file=sys.stderr)
             except _NoUI:
                 raise _CardRefusal(f"no UI answers at {args.ui}" if args.ui else NO_UI_CARD) from None
         else:
@@ -8240,6 +8295,12 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--out", help="the report's Markdown file")
     q.add_argument("--build", action="store_true", help="read the build this install runs, and write nothing")
     q.set_defaults(fn=cmd_feedback_report)
+    q = fsub.add_parser("friction", help="the FRICTION: lines sessions wrote over a window, scrubbed and grouped")
+    q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
+    q.add_argument("--since", help="a local day (YYYY-MM-DD, its midnight) or an RFC 3339 instant")
+    q.add_argument("--until", help="a local day or an RFC 3339 instant (default: now)")
+    q.add_argument("--check", nargs="+", metavar="file", help="run the publish check over each file instead")
+    q.set_defaults(fn=cmd_feedback_friction)
     q = fsub.add_parser("intake", help="the open feedback reports' saved list, parsed into their fixed fields")
     q.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="print the result as JSON")
     q.add_argument("--issues", required=True, help="gh issue list's saved JSON (number,title,body,author,createdAt)")

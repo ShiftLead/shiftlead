@@ -54,6 +54,7 @@ from sessionorc.instants import instant
 from sessionorc.killed import machine_ended
 from sessionorc.mail import LEASE_TTL
 from sessionorc.models import Session, is_ended, winding
+from shiftlead import findings
 from shiftlead.flow3 import key_of, sets_aside, way_in
 from shiftlead.stage_acts import Holder, Reading
 from shiftlead.stage_work import EntryWork, entry_work
@@ -507,6 +508,7 @@ class EntryFacts:
     holds_new: bool = False
     flow_text: str | None = None
     gates: bool = True
+    claimed_elsewhere: bool = False  # a live session of another home claims it, so it is offered to nobody (§4.4c)
 
 
 def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | None:
@@ -532,6 +534,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
     common = {
         "design": f.ledger.design,
         "live_check": f.ledger.live_check,
+        "group": findings.group_kind(f.text),
         "open_parts": f.ledger.open_parts,
         "had_parts": f.ledger.had_parts,
         "archive_open": forge.archive_open,
@@ -552,7 +555,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         handed = record if record is not None and record.get("sent_back_closed") else {}
         passed = {x.get("pr") for x in handed.get("set_aside") or [] if isinstance(x, Mapping)}
         return Reading(
-            pickable=f.entry is not None and pickable_on(f.entry, f.team),
+            pickable=f.entry is not None and not f.claimed_elsewhere and pickable_on(f.entry, f.team),
             work=entry_work(
                 f.tid, [r for r in f.rows if r.get("number") not in passed], held=f.held, jobs=f.jobs, repo=f.repo
             ),

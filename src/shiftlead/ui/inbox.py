@@ -850,6 +850,10 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
     (`precheck_failed`) is drawn under *Needs you*, counted, whatever `auto` says, *checks failed on
     `<sha7>`* with the log's last lines, until main's head moves.
 
+    **Another home's** (§4.4c *Work that belongs to no team*): a reading with `elsewhere` set draws no row. **The
+    wait after a move** (`move_wait`, under `auto`, no hold and nothing in flight) is *Needs you*, counted, reading
+    *· auto waits for one press here: …*.
+
     **A wait that stands** (§6 *A wait that stands is told*, TD-2314): under `auto`, a reading carrying
     `stale` moves the row under *Needs you*, counted (`stale` on the row, `fyi` off), reading *· auto has
     not promoted for <age> — <why>*, with **Promote now**; it wins over the FYI retry row of a failure at
@@ -862,7 +866,8 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
     at = now or datetime.now(UTC)
     out: list[dict[str, Any]] = []
     for repo, r in sorted((promotes or {}).items()):
-        if not isinstance(r, dict):
+        # another home promotes it, or this one is held back: no row (§4.4c *One for all*)
+        if not isinstance(r, dict) or r.get("elsewhere") is not None:
             continue
         failed = r.get("failed") if isinstance(r.get("failed"), dict) else None
         flight = r.get("inflight") if isinstance(r.get("inflight"), dict) else None
@@ -876,13 +881,15 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
         # in flight, a failed precheck on main's head or a failure at main's head (the policy writes none then)
         stale = r.get("stale") if isinstance(r.get("stale"), dict) and r.get("auto") else None
         stale = stale if not (held or flight or pre or (failed and blocks == r.get("main"))) else None
+        # `auto` waits for one press here after the shared work moved (§4.4c): under *Needs you*, never over a hold
+        move = promote_mod.move_standing(r)
         auto_row = bool(r.get("auto")) and (behind or bool(stale)) and not (held or flight or pre)
-        auto_row = auto_row and (not failed or bool(stale))
+        auto_row = auto_row and (not failed or bool(stale) or bool(move))
         by_hand = bool(r.get("by_hand")) and not (failed or held or flight or pre)
         # a failure main's head has moved past, under `auto` and no hold: the policy's own to retry (TD-1554)
         # a precheck failed on main's head stays under *Needs you* whatever else stands (§4.5a)
         retry = bool(failed) and bool(r.get("auto")) and not held and not pre and blocks != r.get("main")
-        retry = retry and not stale
+        retry = retry and not stale and not move
         # the newest commit the home's precheck passed (§6 *The newest green commit*, TD-2406): on every form of the
         # row that draws Promote or Promote now, none that `green` cannot be read beside (in flight, held, by hand)
         g = r.get("green") if isinstance(r.get("green"), dict) else None
@@ -931,6 +938,8 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 said += [" · ", *green_said(green)]
         if held:
             said.append(f" · auto {'on' if r.get('auto') else 'off'} · held")
+        elif move:
+            said.append(f" · {promote_mod.move_words(move, repo, at)}")
         elif stale:
             said.append(f" · {promote_mod.stale_words(stale, at)}")
         elif auto_row or retry:
@@ -969,12 +978,14 @@ def promote_rows(promotes: Mapping[str, Any] | None, now: datetime | None = None
                 "by_hand": by_hand,
                 "retry": retry,
                 "stale": stale,
+                "move_wait": move,
                 "failed": failed,
                 "held": held,
                 "precheck_failed": pre,
                 "inflight": flight,
                 "green": green,
-                "fyi": not stale and ((bool(flight) and not failed and not pre) or auto_row or by_hand or retry),
+                "fyi": not (stale or move)
+                and ((bool(flight) and not failed and not pre) or auto_row or by_hand or retry),
                 "find": " ".join(x for x in (repo, "promote", text, (failed or {}).get("why") or "") if x),
             }
         )
@@ -1014,6 +1025,7 @@ def notice_rows(repos: Mapping[str, Any] | None, now: datetime | None = None) ->
                     "entry": n.get("entry"),
                     "url": str(n.get("url") or ""),
                     "reason": str(n.get("reason") or ""),
+                    "press_on": str(n.get("press_on") or ""),
                     "subject": kind_subject("Seat stopped" if job else "Audit stopped", f"{repo} · {obj}"),
                     "team": "",
                     "at": since,
@@ -1056,7 +1068,7 @@ def red_pr_rows(
             continue
         if seams_mod.unserved(r):
             orders = teamrun.person_pr_orders(r)  # the gate sweep's PRs are the person's there (TD-1854)
-        elif teamrun.serviced(str(r.get("root") or root), records):
+        elif teamrun.serviced(str(r.get("root") or root), records, r.get("homes")):
             if not cut_over:
                 continue
             # after the cut-over a fork's sync is the person's, since no job takes it (TD-2165)
@@ -1246,11 +1258,13 @@ def login_pr_rows(
             continue
         repo = str(r.get("name") or Path(str(root)).name)
         where = str(r.get("root") or root)
-        team = teamrun.serviced(where, records)
+        team = teamrun.serviced(where, records, r.get("homes"))
         for p in ((r.get("prs") or {}).get("open")) or []:
             if not isinstance(p, dict) or not reports_mod.another_login(p) or p.get("draft"):
                 continue
             n = p["number"]
+            if str(n) in ((r.get("homes") or {}).get("elsewhere_prs") or {}):
+                continue  # one home asks about a collaborator's (§4.4c *A collaborator's pull request*)
             since = str(p.get("created") or "")
             whose, state = f"{p.get('author') or '(unknown)'}'s", login_pr_said(p, at)
             parts = clauses(f"{repo} #{n}", whose, state)
@@ -4335,11 +4349,13 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             split = board_in_full(e["detail"])
             md_add(CONTEXT, split["rest"])
             md_add(FULL, split["full"])
+        # an id is drawn without its repo where its short name says whose it is, so the refs are read from `id`
         for x in e.get("holds") or ():
-            named(QUESTION, f"holds {x.get('show')}", x.get("show"))
+            add(QUESTION, f"holds {x['show']}", x["show"], src=x["id"])
         if isinstance(rel := e.get("releases"), Mapping):
+            label = _s(rel.get("label"))
             for x in rel.get("ids") or ():
-                named(QUESTION, f"{rel.get('label')} releases {x.get('show')}", rel.get("label"), x.get("show"))
+                add(QUESTION, f"{label} releases {x['show']}", f"{label} {x['show']}", src=f"{label} {x['id']}")
         for r in e.get("replies") or ():
             add(QUESTION, f"{r.get('by')}, {r.get('date')}: {drawn_text(_s(r.get('text')))}",
                 f"{r.get('by')} {r.get('date')} {drawn_text(_s(r.get('text')))}",

@@ -94,7 +94,7 @@ def _ended(record: dict[str, Any], case: str, run: Run) -> None:
 def _close(store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], *, run: Run = None) -> Made:
     _ended(record, "close", run)
     record.update(closed_at=_now(), holder=None, waits=None, intent=None, asked=None)
-    store.put_entry(record, "closed: the entry is archived")
+    store.put_entry(record, "closed: the entry is archived", again=True)
     return Made(True)
 
 
@@ -113,7 +113,7 @@ def _sent_back(
 ) -> Made:
     _ended(record, "sent-back", run)
     _close_sent_back(record)
-    store.put_entry(record, "closed: the entry went back to design")
+    store.put_entry(record, "closed: the entry went back to design", again=True)
     return Made(True)
 
 
@@ -126,7 +126,7 @@ def _sent_back_mark(
     _ended(record, "sent-back", run)
     record["holder"] = None
     record.setdefault("set_aside_from", set_aside_mark(str(record["stage"]), SENT_BACK))
-    store.put_entry(record, "sent back to design: its build is set aside first")
+    store.put_entry(record, "sent back to design: its build is set aside first", again=True)
     return Made(True)
 
 
@@ -137,7 +137,7 @@ def _renumbered(
     if store.entry(new) is not None:
         return Made(False, f"{new} already has a record")
     record["id"] = new
-    store.move_entry(record, old, f"renumbered from {old}")
+    store.move_entry(record, old, f"renumbered from {old}", again=True)
     return Made(True)
 
 
@@ -157,7 +157,7 @@ def _land_intent(
         if (intent.get("refused") or {}).get("why") != words:
             intent["refused"] = {"why": words, "at": _now()}
             record["intent"] = intent
-            store.put_entry(record, f"the question could not be asked: {words}")
+            store.put_entry(record, f"the question could not be asked: {words}", again=True)
             log.warning("%s: the question to the person could not be asked: %s", tid, words)
         return Made(False, words)
     return Made(True)
@@ -176,7 +176,7 @@ def _adopt_gate(
     record.update(
         intent=None, waits="person", answers=answers, asked={**asked, "adopted": {"gate": gate, "lifts": s.lifts}}
     )
-    store.put_entry(record, f"waits on the person: adopts the standing {gate}")
+    store.put_entry(record, f"waits on the person: adopts the standing {gate}", again=True)
     log.info("%s: adopted the standing %s in place of asking again", record["id"], gate)
     return Made(True)
 
@@ -186,7 +186,7 @@ def _wait_for_parts(
 ) -> Made:
     _ended(record, "wait-for-parts", run)
     record.update(waits="parts", holder=None)
-    store.put_entry(record, "merged: waits for its parts")
+    store.put_entry(record, "merged: waits for its parts", again=True)
     return Made(True)
 
 
@@ -194,7 +194,7 @@ def _mark_waiting(
     store: StageStore, record: dict[str, Any], _s: Reading, _doc: dict[str, Any], *, run: Run = None
 ) -> Made:
     record["waits"] = "person"
-    store.put_entry(record, "carries the home's gate: waits on the person")
+    store.put_entry(record, "carries the home's gate: waits on the person", again=True)
     return Made(True)
 
 
@@ -205,7 +205,7 @@ def _found_pr(store: StageStore, record: dict[str, Any], s: Reading, _doc: dict[
     if row is None or not isinstance(row.get("number"), int):
         return Made(False, "no pull request was found")
     record.update(branch=row.get("branch"), pr=row["number"])
-    store.put_entry(record, f"its pull request #{row['number']} found on {row.get('branch')}")
+    store.put_entry(record, f"its pull request #{row['number']} found on {row.get('branch')}", again=True)
     return Made(True)
 
 
@@ -224,7 +224,7 @@ def _rewrite_flow(
         if stage is not None and (outcome in stage or outcome == "refused"):  # a refused merge's count is its own
             kept[count] = n
     record.update(flow=name, counts=kept)
-    store.put_entry(record, f"rewritten to flow {name}")
+    store.put_entry(record, f"rewritten to flow {name}", again=True)
     return Made(True)
 
 
@@ -245,7 +245,7 @@ def _re_enter(store: StageStore, record: dict[str, Any], s: Reading, doc: dict[s
     }
     record.setdefault("history", []).append({**row, "run": run} if run is not None else row)
     record.update(flow=name, stage=to, holder=None, offers=0, entered_at=_now(), answer=None)
-    store.put_entry(record, f"re-entered at {to}")
+    store.put_entry(record, f"re-entered at {to}", again=True)
     return Made(True)
 
 
@@ -305,7 +305,7 @@ def _check_merged(
     if nonce:
         if record.get("clearing") != nonce:
             record["clearing"] = nonce
-            store.put_entry(record, "its live check merged: its question is to be cleared")
+            store.put_entry(record, "its live check merged: its question is to be cleared", again=True)
         try:
             store.clear_question(str(record["id"]), person, str(nonce), STEP_WHY if step else CHECKED_WHY)
         except board.Refused as e:
@@ -319,6 +319,7 @@ def _check_merged(
         "closed: merged, the entry waits on the person's last step"
         if step
         else "closed: its live check merged, the entry waits behind its blocker",
+        again=True,
     )
     return Made(True)
 
@@ -353,7 +354,7 @@ def _ask(
     record.update(holder=None, waits="person" if s.gate else None, gate_after_merge=s.gate and s.pr_state == "merged")
     if s.gate:  # a gate this record did not ask: no earlier question's map or mark applies to its answer
         record.update(answers=None, asked=None)
-        store.put_entry(record, "carries the home's gate: waits on the person")
+        store.put_entry(record, "carries the home's gate: waits on the person", again=True)
     else:
         store.record_intent(
             str(record["id"]),
@@ -474,7 +475,7 @@ def _merge_again(store: StageStore, record: dict[str, Any], words: str) -> Made:
     record.update(
         waits="merging", merging=fresh, answers=None, asked=None, blocked=None, answer=words, gate_after_merge=False
     )
-    store.put_entry(record, "the person's answer: try the merge again")
+    store.put_entry(record, "the person's answer: try the merge again", again=True)
     return Made(True)
 
 
@@ -488,7 +489,7 @@ def _unapplied(store: StageStore, record: dict[str, Any], label: str) -> Made:
     except board.Refused as e:  # the record still waits, so the next pass tries again
         return Made(False, f"the entry's Log could not be written: {e}")
     record.update(waits=None, answers=None, asked=None, blocked=None, merging=None, gate_after_merge=False)
-    store.put_entry(record, "the person's answer: applied to nothing, its pull request merged")
+    store.put_entry(record, "the person's answer: applied to nothing, its pull request merged", again=True)
     return Made(True)
 
 
@@ -523,7 +524,7 @@ def _adopted_answer(
         record.update(
             answers=None, asked=None, blocked=None, answer=label, waits="parts", holder=None, gate_after_merge=False
         )
-        store.put_entry(record, "the person's answer: Go, waits for its parts")
+        store.put_entry(record, "the person's answer: Go, waits for its parts", again=True)
         return Made(True)
     if s.go and s.design and s.had_parts:
         try:
@@ -587,7 +588,7 @@ def _write_carry(store: StageStore, record: Mapping[str, Any], rows: list[dict[s
     if found is not None and not found.get("closed_at"):
         return f"the job pr-{rows[0]['pr']} of its closed pull request has not closed yet"
     job = stage_job.carry_job(rows, str(record.get("team") or ""), str(record["id"]), _now())
-    store.put_job(job, "what its closed pull requests filed is to be carried")
+    store.put_job(job, "what its closed pull requests filed is to be carried", again=True)
     return None
 
 
@@ -672,7 +673,7 @@ def _move(
     # whose act needs its number
     if s.pr_state == "merged" or (s.pr_state == "closed" and not aside):
         record.update(branch=None, pr=None)
-    store.put_entry(record, f"the person's answer: to {to}")
+    store.put_entry(record, f"the person's answer: to {to}", again=True)
     return Made(True)
 
 
@@ -741,7 +742,7 @@ def _offer_again(
     record["holder"] = None
     if act.counted:
         record["offers"] = int(record.get("offers") or 0) + 1
-    store.put_entry(record, f"offered again: {act.case}")
+    store.put_entry(record, f"offered again: {act.case}", again=True)
     return Made(True)
 
 
@@ -858,7 +859,7 @@ def _write_marked(
         if record is None or not now or now.get("stage") != mark.get("stage"):
             raise _Moved()
         change(record)
-        store.put_entry(record, why)
+        store.put_entry(record, why, again=True)
         return record
 
 
@@ -1062,7 +1063,12 @@ def offer(
     leaves a `run`*); none, or one that raises, drops the id's value. `version` is the flow's canonical text and its
     hash (`stagerecord.flow_version`), written as the record's `flow_hash`, the text kept under `flows/versions/` in
     the same commit where the branch keeps none for it; None writes `flow_hash` null and keeps nothing (§4.9c *The
-    flow's content hash*)."""
+    flow's content hash*).
+
+    **Where another home is listed, a first offer is two writes** (§4.4c, TD-3957): the record with no holder, before
+    the session is created, and then, after it, the holder, as an entry offered again is written. The first is the
+    claim: its push, never made again, is refused where the branch moved, so one home's lands and the other finds the
+    entry taken. A home whose create then fails keeps the record and offers the entry again at a later pass."""
     with store.locked():
         record = store.entry(tid)
         if act.name != "offer" or choose(record, s) != act:
@@ -1087,12 +1093,37 @@ def offer(
         listed = tuple(x for x in (record or {}).get("set_aside") or [] if isinstance(x, Mapping)) if handed else ()
         rebuilt = not first and _rebuilt(record or {}, doc, key)
         design_read = not first and _design_read(record or {}, doc)
+
+        def entering(holder: str | None) -> dict[str, Any]:
+            new = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
+            new["sent_back"] = s.sent_backs
+            new["live_check"] = s.live_check
+            new["design_first"] = s.design
+            if listed:  # taken over from the record **Back to design…** closed
+                new["set_aside"] = [dict(x) for x in listed]
+                new["built_before"] = any("left" not in x for x in listed)
+            return new
+
+        def beside_it(written: dict[str, Any]) -> dict[str, str]:
+            """`written`'s flow hash set, and the files its write carries with it: a reopened entry's closed copy and
+            a flow version the branch keeps none of."""
+            written["flow_hash"] = version[1] if version is not None else None
+            kept: dict[str, str] = store.copy_closed(tid) if reopened else {}
+            if version is not None and store.version(version[1]) is None:
+                kept[store.version_path(version[1])] = version[0]
+            return kept
+
+        if first and store.beside():
+            claimed = entering(None)
+            also = beside_it(claimed)
+            store.put_entry(claimed, f"taken at {key}, its holder to follow", also=also)
+            record, was, first, reopened = store.entry(tid), store.entry(tid), False, False
     # the lock is let go while the session is created (§4.9c act 5): an `ao stage end` of another entry is answered
     try:
         work = Work(tid, branch, pr, came, answer, live_check=s.live_check, set_aside=listed, rebuilt=rebuilt,
-                    design_read=design_read)  # fmt: skip
+                    design_read=design_read, group=s.group)  # fmt: skip
         holder = start(key, work)
-    except NoRoom as e:  # held for room: no record written, no refusal counted (§4.9 *Room on a host*, TD-2512)
+    except NoRoom as e:  # held for room: nothing more written, no refusal counted (§4.9 *Room on a host*, TD-2512)
         return Made(False, "held for room on its host", room=e.room)
     except NotStarted as e:  # the reason the note of a refusal that stands names (TD-2582)
         return Made(False, f"no session was started: {e}")
@@ -1106,13 +1137,7 @@ def offer(
             if moved := _second_look(store, store.entry(tid) != was, team, copy, look):
                 return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
             if record is None or first:
-                record = {**new_record(tid, str(name), key, team=team, holder=holder), "branch": branch, "pr": pr}
-                record["sent_back"] = s.sent_backs
-                record["live_check"] = s.live_check
-                record["design_first"] = s.design
-                if listed:  # taken over from the record **Back to design…** closed
-                    record["set_aside"] = [dict(x) for x in listed]
-                    record["built_before"] = any("left" not in x for x in listed)
+                record = entering(holder)
             else:  # a count a loss left stands, so the next loss is the second
                 record.update(holder=holder, offers=max(int(record.get("offers") or 0), 1))
             before = dict(record.get("spent_before") or {})
@@ -1121,11 +1146,9 @@ def offer(
             else:
                 before[bare(holder)] = sums
             record["spent_before"] = before
-            record["flow_hash"] = version[1] if version is not None else None
-            kept: dict[str, str] = store.copy_closed(tid) if reopened else {}
-            if version is not None and store.version(version[1]) is None:
-                kept[store.version_path(version[1])] = version[0]
-            store.put_entry(record, f"offered at {key} to {holder}", also=kept)
+            kept = beside_it(record)
+            # the one-write first offer takes work, so it is never made again; a held record's holder is
+            store.put_entry(record, f"offered at {key} to {holder}", also=kept, again=not first)
     except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
         return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
@@ -1177,11 +1200,14 @@ def _spent_at_offer(spent: Callable[[str], Any] | None, holder: str, tid: str) -
     return got if isinstance(got, Mapping) else None
 
 
-def sweep_closed(store: StageStore, now: datetime | None = None) -> list[str]:
+def sweep_closed(store: StageStore, now: datetime | None = None, ours: Callable[[], bool] | None = None) -> list[str]:
     """Move the closed records kept their thirty days to their closed copies, bytes unchanged, in one commit (§4.9c *A
-    closed record is kept thirty days*)."""
+    closed record is kept thirty days*). Every team's, a deleted team's among them, by the home that does the repo's
+    shared work alone: `ours` is read in this write's span (§4.4c *Work that belongs to no team*)."""
     with store.locked():
         gone = sorted(tid for tid, r in store.entries().items() if closed_expired(r, now))
+        if gone and ours is not None and not ours():
+            return []
         if gone:
             store.keep_closed(gone, f"kept {len(gone)} closed record(s) past thirty days as closed copies")
     return gone

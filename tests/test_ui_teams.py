@@ -20,7 +20,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from sessionorc import teamstore
+from sessionorc import teamstore, terminal
 from shiftlead import teamrun
 from shiftlead.ui import app as uiapp
 from shiftlead.ui import settings_page as setmod
@@ -780,7 +780,7 @@ def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attache
             seen["argv"] = argv
             raise RuntimeError("no pty in this test")
 
-    monkeypatch.setattr(uiapp, "PtySession", NoPty)
+    monkeypatch.setattr(terminal, "PtySession", NoPty)
     # the window's size is read through `docker exec` before the attach (TD-1919): a `docker` first on PATH
     # records it and fails, so the reading is none and the machine's own docker is never run (TD-2393)
     bin_dir, calls = tmp_path / "fake-bin", tmp_path / "docker-calls"

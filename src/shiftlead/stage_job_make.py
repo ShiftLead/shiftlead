@@ -24,6 +24,7 @@ from shiftlead.stage_start import NoRoom, NotStarted, Nudge
 from shiftlead.stagerecord import StageStore, StateMoved
 
 LOST_TWICE = "two job sessions in a row were lost or went silent"
+NOT_OURS = "another home does the repo's shared work"
 PR_CLOSED = "its pull request was closed unmerged, and its line is still decided"
 ANSWER_PR_CLOSED = "its pull request was closed unmerged, and its answer still stands"
 CARRY_PR_CLOSED = "its pull request was closed unmerged, and what it was to carry is on no branch"
@@ -54,6 +55,7 @@ def _offer(
     reach: JobReach,
     was: Mapping[str, Any] | None,
     freed: bool = False,
+    ours: Callable[[], bool] | None = None,
 ) -> Made:
     """Offer and Offer again: a fresh session (the seat's, or the review stage's the record stands at) holds the job,
     with its claim, and the record says so. Called with the repo's lock let go (§4.9c act 5): once the session is
@@ -78,9 +80,14 @@ def _offer(
         if refused := reach.claim(holder, lane_of(record)):
             return Made(False, f"the claim was refused: {refused}", end=holder)
         with store.locked():  # the second look (§4.9c act 5)
-            if moved := _second_look(store.job(str(record["id"])) != was, reach.look, record):
+            moved = _second_look(store.job(str(record["id"])) != was, reach.look, record)
+            if not moved and ours is not None and not ours():  # asked in the write's span (§4.4c)
+                moved = NOT_OURS
+            if moved:
                 return Made(False, f"{CREATE_MOVED}: {moved}", end=holder, moved=True)
-            store.put_job(stage_job.offered(record, holder, act), f"offered to {holder}")
+            # a job's first record takes work, so it is never made again; an open one's offer is on work held
+            held_already = was is not None and not was.get("closed_at")
+            store.put_job(stage_job.offered(record, holder, act), f"offered to {holder}", again=held_already)
     except StateMoved:  # no refusal: the started session is ended and the act chosen again (§4.9c)
         return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
@@ -99,13 +106,13 @@ def _second_look(
 
 def _to_person(store: StageStore, record: dict[str, Any], reason: str) -> Made:
     """The job waits on the person: why kept on the record, from which its notice is drawn (§4.4b)."""
-    store.put_job(stage_job.to_person(record, reason), f"to the person: {reason}")
+    store.put_job(stage_job.to_person(record, reason), f"to the person: {reason}", again=True)
     return Made(True)
 
 
 def _gone(store: StageStore, record: dict[str, Any]) -> Made:
     """The object is gone: the record closed, and its notice with it."""
-    store.put_job(stage_job.closed(record), "closed: its object is gone")
+    store.put_job(stage_job.closed(record), "closed: its object is gone", again=True)
     return Made(True)
 
 
@@ -133,10 +140,13 @@ def make(
     reason: str = "",
     doc: Mapping[str, Any] | None = None,
     asked: Mapping[str, Any] | None = None,
+    ours: Callable[[], bool] | None = None,
 ) -> Made:
     """Write `act` on the job `key`, if a fresh read under the lock still chooses it. `seat`, `obj`, `team` and
     `opened_at` make the record of an object with none, or one whose record closed (a new job, written over it), and a
-    pull request's `kind` and a sync's `reason` are kept on it (`stage_job.new_job`); `asked`, an answered entry's
+    pull request's `kind` and a sync's `reason` are kept on it (`stage_job.new_job`); `ours`, given for a job no home
+    holds yet (a new one, or one a Delete let go), is whether the repo's shared work is this home's, read in the span
+    of each write (§4.4c *Work that belongs to no team*); `asked`, an answered entry's
     `need` as read now, is kept on every offer's record, for the brief (§4.4b). An offer's session is created
     with the lock let go (§4.9c act 5); a silent holder is ended before it is, since a live session holds the name."""
     offering: tuple[dict[str, Any], Mapping[str, Any] | None, str | None] | None = None
@@ -145,6 +155,8 @@ def make(
         found = store.job(key)
         if stage_job.choose(found, s) != act:
             return Made(False, "the record moved since it was read")
+        if ours is not None and not ours():
+            return Made(False, NOT_OURS)
         starts = act.name in ("offer", "offer-again") and act.case != "to-person"
         fresh = found is not None and not found.get("closed_at") and s.job_stage is not None
         if starts and fresh and act.review != (found.get("stage") not in (None, s.job_stage)):
@@ -179,7 +191,7 @@ def make(
             got = _to_person(store, record, CARRY_PR_CLOSED if carry else closed_why)
         elif act.case == "stage-gone":
             moved = {**stage_job.moved(record, str(record["team"])), "holder": None}  # its holder ended first
-            store.put_job(moved, "its stage left the flow: offered afresh")
+            store.put_job(moved, "its stage left the flow: offered afresh", again=True)
             got = Made(True)
         elif act.case == "team-moved" and s.first_started:
             store.put_job(stage_job.moved(record, s.first_started), f"given to team {s.first_started}")
@@ -192,7 +204,7 @@ def make(
             return got
     # the lock is let go while the session is created (§4.9c act 5)
     record, was, held = offering
-    got = _offer(store, record, act, reach, was, freed)
+    got = _offer(store, record, act, reach, was, freed, ours)
     if got.made and held and got.end is None:
         return Made(True, got.why, end=str(held))
     return got

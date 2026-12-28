@@ -8,6 +8,7 @@ the settings, the login rows and the head. Reads only. The page draws from this 
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Collection, Iterable, Mapping
 from contextlib import nullcontext
 from dataclasses import replace
@@ -21,7 +22,7 @@ from sessionorc import builtinstore, cadence, gitinfo, ledger, logins, teamstore
 from sessionorc.cadence import NO_PRECHECK, NO_PRECHECK_CURE
 from sessionorc.instants import instant
 from sessionorc.models import Session
-from shiftlead import cure, flow3, flow_save, flowdefs, repoconfig, stage_audit, stage_audit_pass
+from shiftlead import cure, flow3, flow_save, flowdefs, homes, repoconfig, stage_audit, stage_audit_pass
 from shiftlead import org as orgmod
 from shiftlead.stage_acts import switch_case
 from shiftlead.stage_fetch import SessionsRead, repo_flows_at, sessions_read
@@ -31,6 +32,7 @@ from shiftlead.stagerecord import StageStore, StateError
 
 RUNNING_KEYS = ("schedule", "until", "reserve", "balance", "on_work")
 UNREADABLE = (StateError, ValueError, OSError, yaml.YAMLError)
+log = logging.getLogger(__name__)
 
 
 def _root(repo: str, roots: Iterable[str | Path]) -> Path | None:
@@ -89,12 +91,21 @@ def _flow_doc(team: str, name: str, store: StageStore | None, roots: Iterable[st
     return _as_set([row], repo, roots)[0]["doc"] if row else None
 
 
+def _added_by_repo(flow_doc: Mapping[str, Any], audit: Any) -> bool:
+    """Whether `audit` is one the repo adds to a built-in (TD-4124): its `repo-set:` keys then hold `name`."""
+    by_audit = flow_doc.get(flow3.REPO_SET)
+    keys = by_audit.get(flow3.key_of(audit)) if isinstance(by_audit, Mapping) else None
+    return isinstance(keys, list) and "name" in keys
+
+
 def _set_by_repo(flow_doc: Mapping[str, Any], audit: Any) -> list[str]:
     """The keys of `audit` the repo sets in the copy the team runs, its `repo-set:` (§4.9c *A repo sets a built-in
     flow's audits without copying it*, TD-3160); a hand-edited copy may hold anything there."""
     by_audit = flow_doc.get(flow3.REPO_SET)
     keys = by_audit.get(flow3.key_of(audit)) if isinstance(by_audit, Mapping) else None
-    return [k for k in keys if k in flow3.REPO_KEYS] if isinstance(keys, list) else []
+    if not isinstance(keys, list) or "name" in keys:  # an added audit is all the repo's: `_added_by_repo` says it
+        return []
+    return [k for k in keys if k in flow3.REPO_KEYS]
 
 
 def _maps(value: Any) -> list[Mapping[str, Any]]:
@@ -318,6 +329,7 @@ def view(
             "every": a.get("every"),
             "next": (rounds or {}).get(flow3.key_of(a.get("name"))) or None,
             "set_by_repo": _set_by_repo(flow_doc, a.get("name")),
+            "added_by_repo": _added_by_repo(flow_doc, a.get("name")),
             **_stop(order, a.get("model"), rows, on, node is not None),
             **({"cure": None} if a.get("every") == flow3.NEVER else {}),  # one turned off needs no login (TD-3644)
         }
@@ -622,6 +634,7 @@ def audit_rounds(
     *,
     sessions: SessionsRead | None = None,
     started: Collection[str] = (),
+    homes_read: tuple[Any, str] | None = None,
 ) -> dict[str, str]:
     """When each of the flow's audits next comes round (`stage_audit.next_round`), by key, from its run record on the
     state branch and, on a `merged-pull-requests` clock, the merges since its base on the default branch that its
@@ -632,7 +645,16 @@ def audit_rounds(
         return {}
     now = now or datetime.now(UTC)
     read = sessions or SessionsRead({}, frozenset(), frozenset())  # not read: another team's holder stands
+    branch, home = homes_read or (None, "")
     facts = stage_audit_pass.AuditFacts(now=now, sessions=read.sessions, read_nodes=read.read_nodes, started=started)
+    left: dict[str, str] = {}
+    if branch is not None:
+        keys = [flow3.key_of(a.get("name")) for a in _maps(flow_doc.get("audits"))]
+        try:
+            left = homes.audits_left(store, home, branch, keys, now)
+        except UNREADABLE:
+            log.warning("which home runs the audits of %s could not be read", team, exc_info=True)
+        facts = replace(facts, foreign=homes.not_mine(home, branch, now))
     records: dict[tuple[str, str], dict[str, Any]] | None = None
     count = None
     out: dict[str, str] = {}
@@ -647,10 +669,21 @@ def audit_rounds(
             continue
         if run is not None and not isinstance(run, Mapping):
             continue  # a hand-edited record that is no object: unread, never the page's failure
+        if key in left and not (run and run.get("holder")):
+            out[key] = f"run by {left[key]}"
+            continue
         if listed:
             out[key] = _listed_round(team, key, every, run, records, root, facts)
             continue
         merged = None
+        if facts.foreign is not None and branch is not None:
+            try:  # the clock goes from the audit's last run, whichever home made it (§4.4c)
+                run, waits = stage_audit_pass.last_run(store, team, key, run, facts)
+            except UNREADABLE:
+                continue
+            if waits:
+                out[key] = f"waits for {waits}'s run"
+                continue
         if every is not None and every.unit == "merged-pull-requests" and run and run.get("base"):
             if count is None:
                 count = stage_audit_pass.merged_since(root, f"origin/{gitinfo.default_branch(root)}")
@@ -678,6 +711,7 @@ def call(
     graph: Mapping[str, Session] | None = None,
     snapshotted: Collection[str] = (),
     mine: bool = True,
+    homes_read: tuple[Any, str] | None = None,
 ) -> dict[str, Any]:
     """The `team_show` RPC's body, in a thread of the host agent. `node_mark` is the home's *cannot run* mark of a
     team on a node (§4.9d *A team on a node*), as the host record keeps it, `set_marks` its marks of the built-in sets,
@@ -713,7 +747,7 @@ def call(
         if unread is None:
             read = None if graph is None else addressed(sessions_read(graph, snapshotted), here)
             started = tuple(t for t in teams if teamstore.started(marks, t))
-            rounds = audit_rounds(team, flow_doc, store, root, sessions=read, started=started)
+            rounds = audit_rounds(team, flow_doc, store, root, sessions=read, started=started, homes_read=homes_read)
     bare = root is not None and cadence.sets_no_precheck(root)
     reply = view(
         team, doc, rows, head, here, flow_doc, records, director=director, rounds=rounds, node_mark=node_mark,
@@ -1008,5 +1042,5 @@ def switch_push(
     with store.locked():
         old = _flow_doc(team, str(doc["teams"][team].get("flow") or ""), store, where, repo)
         if store.flow(team) != row["text"]:
-            store.put_flow(team, row["text"])
+            store.put_flow(team, row["text"], again=True)
     return _keys(row["doc"], old)

@@ -395,6 +395,7 @@ OPTIONAL_METHODS = (
     "models",
     "new_home",
     "prompts",
+    "said",
     "signin_command",
     "spend",
     "title",
@@ -466,6 +467,7 @@ OFFER_MEMBERS = (
     "prompts",
     "read_transcript",
     "rule_matches",
+    "said",
     "signin_command",
     "spend",
     "start_context",
@@ -714,6 +716,16 @@ class Conversation:
 
     def to_dict(self) -> dict:
         return {"id": self.id, "first_at": self.first_at, "last_at": self.last_at, "size": self.size}
+
+
+@dataclass
+class Said:
+    """One line of the assistant's own top-level text (design §4.3 `said`, TD-4123): the conversation it was
+    written in, when, and the line as written."""
+
+    conversation: str
+    at: str
+    text: str
 
 
 # The handoff a moved session is told (design §4.9e *The handoff is one adapter method*, TD-2069): the newest

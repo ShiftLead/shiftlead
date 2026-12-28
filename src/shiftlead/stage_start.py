@@ -21,7 +21,7 @@ from typing import Any, Literal
 from sessionorc import builtinstore, entryid, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.models import is_ended
-from shiftlead import flow3, repoconfig, teams
+from shiftlead import flow3, flow_added, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import idle_stamp
 
@@ -67,6 +67,11 @@ LIVE_CHECK = (
     "(a fresh subagent on the cadence's review model) and post its `cadence-review:` comment. A pull request a review "
     "stage has given a verdict is never merged past it: end that one with `other`. A later check of this entry starts "
     "a new branch, its name holding the entry's id and not already on origin, and reads the entry's Log first."
+)
+
+PRESSED_ON = (  # §4.4c *A wait each home answers from its own log*: the check is run on a home without the record
+    "\nThe press this check waited on was made on {name}, which you cannot read: read what you can here, and ask the "
+    "person for the rest."
 )
 
 DESIGN_PR = (
@@ -138,6 +143,56 @@ DESIGN_ROUNDS = (
 REVIEW_LINE = (
     "\nThe home posts the cadence's `cadence-review:` line, from your outcome: post none. A finding the cadence calls "
     "`build-changing` is one that `--blocking` counts."
+)
+
+
+# An entry with a `Group:` is a list its build ends line by line (§4.9c *A build ends each finding, and may leave the
+# rest*); its review reads each end
+WHEN_TO_STOP = (
+    "\n**This entry is a list of findings that are worked together.** Work down it, with a commit for each finding or "
+    "for a few alike, and write each one's end on its line. You need not finish it. Stop after a finding, never inside "
+    "one, once the pull request changes about 500 lines, once your conversation has been summarised or you are told it "
+    "is long, or once one finding took most of your run. Then file the rest as one new entry, end those lines `left "
+    "to` it, and end `work-pushed` as usual."
+)
+FINDING_ENDS = (
+    "\n**Each finding gets its end on its own line**, after the closing bracket:\n\n"
+    "| The line ends | When |\n"
+    "|---|---|\n"
+    "| ` → tested — <the test>` | a test now holds it; one test may be named by several lines |\n"
+    "| ` → removed — <why that is safe>` | the check or the code is taken out |\n"
+    "| ` → excused — <why no test can reach it>` | only the live system runs it |\n"
+    "| ` → fixed` | the wording, the code or a weak test is put right |\n"
+    "| ` → gone — <why>` | it no longer holds on the default branch |\n"
+    "| ` → filed as TD-n` | it is another kind of work: it changes behaviour, needs a design, has to wait, or is far "
+    "larger than its line said |\n"
+    "| ` → left to TD-n` | you stopped before it |\n\n"
+    "Write the ends with `agent-cadence run ledger.py edit {id} --section Findings --from <file>` before you archive "
+    "{id}: the archive closes the entry to edits. `work-pushed` is refused for a line with no end, and for a line the "
+    "default branch has that yours lacks or has reworded."
+)
+LEFT_FILED = (
+    "\n**What is left goes on one new entry**, filed in this pull request: the same `Group:`, Priority and header "
+    "fields, the lines left copied word for word without an end, and in its Why the entry it came from. Take its id "
+    "with `ao td reserve`, file it with `agent-cadence run ledger.py new --id TD-n`, and write its `Group:` and "
+    "`Findings:` with `agent-cadence run ledger.py edit TD-n --section Group --from <file>` and `--section Findings`. "
+    "At least one line is ended otherwise than `left to`. An entry that waits for {id} and needs what is left is made "
+    "to wait for the new one."
+)
+READ_THE_ENDS = (
+    "\n**This entry is a list.** Read each line's end against the change. A line `left to` another entry is not a "
+    "fault. A line ended `removed`, `excused` or `gone` is a claim: check it as it was made. The *Done when* is "
+    "judged on the lines that are not left or filed apart."
+)
+THREE_WAYS = (
+    "\n**A line no test runs ends in one of three ways**: **tested**, where the line protects something (one test may "
+    "cover a group of like refusals); **removed**, where nothing can reach it, or another check already covers it, and "
+    "the line says why that is safe: every caller searched and what keeps the case from arising, or the other check by "
+    "its path and line (the reviewer makes the same search and refuses a claim it cannot repeat, since a check can "
+    "look pointless until it is needed); **excused**, only where no test can reach the line and the live system does, "
+    "its reason on the line. **A check on what comes from outside is never removed as unreachable**: what a person "
+    "typed, a file, the network, another process or tool, a record an older version wrote. Our own callers say nothing "
+    "about those."
 )
 
 
@@ -228,12 +283,14 @@ class Work:
     came: str | None = None
     answer: str | None = None
     live_check: bool = False  # the entry's `Kind:` is `live-check`, as the offer read it from the ledger
+    group: str | None = None  # the kind of the entry's `Group:`, as the offer read it (§4.9c *A build ends each …*)
     # the record's `set_aside` list, and whether an earlier build stage of the entry is in its history (§4.9c *A design
     # begun after a build starts clean*)
     set_aside: tuple[Mapping[str, Any], ...] = ()
     rebuilt: bool = False
     design_read: bool = False  # the entry's latest `work-pushed` row is a design stage's: a review here reads a design
     job: bool = False  # a built-in seat's job's review, whose `entry` may be a moved repo's `TD-n` (§4.4b)
+    pressed_on: str = ""  # a live check: the home whose log holds the press it waited on, where this one's does not
 
 
 @dataclass(frozen=True)
@@ -287,24 +344,43 @@ def _body(text: str) -> str:
     return text.strip()
 
 
-def brief_for(stage: dict[str, Any], place: str, flow_dir: Path | None, read: repoconfig.Reader | None = None) -> str:
+def brief_for(
+    stage: dict[str, Any],
+    place: str,
+    flow_dir: Path | None,
+    read: repoconfig.Reader | None = None,
+    checkout: Path | None = None,
+) -> str:
     """The stage's brief, its `also` appended (§4.9c): no `brief:` is its kind's standard one; a name is a standard
-    brief, one in the flow's own directory, or, for a flow that is not a repo's, one of the org's."""
+    brief, one in the flow's own directory, or, for a flow that is not a repo's, one of the org's. In a built-in any
+    other name is the brief of an audit the repo adds, a path in the team's `checkout` (TD-4124)."""
     name = stage.get("brief") or stage["does"]
     if name in flow3.STANDARD:
         text = (flow3.STANDARD_DIR / f"{name}.md").read_text(encoding="utf-8")
     else:
         reader = read or flow3._read
         try:
-            text = reader(flow_dir / "briefs" / f"{name}.md") if flow_dir is not None and place != "package" else None
+            if place == "package":
+                text = _repo_brief(str(name), checkout, read)
+            else:
+                text = reader(flow_dir / "briefs" / f"{name}.md") if flow_dir is not None else None
         except (OSError, ValueError) as e:
             raise teams.TeamError(f"{stage.get('name')}: brief {name!r} cannot be read ({e})") from None
         if text is None and place not in ("repo", "package"):
             text = flow3._read(flow3.org_briefs() / f"{name}.md")
         if text is None:
             raise teams.TeamError(f"{stage.get('name')}: brief {name!r} cannot be read")
+        if place == "package" and not _body(text):  # an added audit's, emptied in the checkout
+            raise teams.TeamError(f"{stage.get('name')}: brief {name!r} has no text")
     also = stage.get("also")
     return _body(text) + (f"\n\n{also.strip()}" if isinstance(also, str) and also.strip() else "")
+
+
+def _repo_brief(name: str, checkout: Path | None, read: repoconfig.Reader | None) -> str | None:
+    """The brief `name`, a path in the repo, from the team's `checkout`: this host's disk with no `read`."""
+    if checkout is None or flow_added.paths_problem(name) is not None:
+        return None
+    return flow_added.read_checkout(checkout, name) if read is None else read(checkout / name)
 
 
 def briefs(
@@ -330,6 +406,15 @@ def briefs(
 
 def _worth_keeping() -> str:
     return WORTH_KEEPING.read_text(encoding="utf-8").strip()
+
+
+def _group_lines(kind: str, work: Work) -> list[str]:
+    """What the build and the review of an entry with a `Group:` are told; no other session is told it."""
+    if not work.group or work.job or kind not in ("build", "review"):
+        return []
+    out = [WHEN_TO_STOP, FINDING_ENDS, LEFT_FILED] if kind == "build" else [READ_THE_ENDS]
+    out = [x.format(id=work.entry) if x in (FINDING_ENDS, LEFT_FILED) else x for x in out]
+    return [*out, THREE_WAYS] if work.group == "tests" else out
 
 
 def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, aside: bool = False) -> str:
@@ -362,6 +447,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
     if check:
         lines.append(f"- `{CHECK_WAITS}`: {CHECK_WAITS_FACT}")
         lines.append(LIVE_CHECK)
+        if work.pressed_on:
+            lines.append(PRESSED_ON.format(name=work.pressed_on))
     elif kind == "build":
         lines[-1] += LAST_STEP  # nothing in a repo that has not moved (§4.4b *What finishes an entry's work …*)
     elif kind == "design":
@@ -369,6 +456,8 @@ def told(stage: dict[str, Any], key: str, work: Work, *, adds_review: bool, asid
         lines.append(ANSWER_WORTH.format(words=_worth_keeping()))
     elif kind == "review" and work.design_read and not work.live_check:
         lines.append(CHECK_WORTH.format(words=_worth_keeping()))
+    if not work.live_check:
+        lines += _group_lines(kind, work)
     lines += _set_aside_lines(kind, work, aside, check)
     if entryid.is_id(work.entry) and not work.job:  # a job's end to the person is a notice, and takes no question
         lines.append(TO_PERSON)

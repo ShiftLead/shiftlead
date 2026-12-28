@@ -27,7 +27,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 
 from sessionorc import board as board_mod
-from sessionorc import build, hosts, identity, mail, paths, promote, teamstore
+from sessionorc import build, entryid, hosts, identity, mail, paths, promote, teamstore
 from sessionorc import queue as queue_mod
 from sessionorc import reading as reading_mod
 from sessionorc import unanswered as unanswered_mod
@@ -44,6 +44,7 @@ from . import help as helpmod
 from . import render as rendermod
 from . import timing, uiconf
 from .icons import role_svg
+from .sent import sent
 
 HERE = Path(__file__).parent
 log = logging.getLogger("uvicorn.error")  # the logger uvicorn already shows on the console
@@ -557,9 +558,9 @@ def state_words(state: Any, today: date_cls | None = None) -> str:
 
 
 def bare_id(ref: Any, own: Any) -> str:
-    """An id as the card draws it: bare in the card's own repo (`own#TD-n` → `TD-n`), another repo's qualified."""
-    s, o = str(ref or ""), str(own or "")
-    return s[len(o) + 1 :] if o and s.startswith(o + "#") else s
+    """An id as the card draws it: bare in the card's own repo (`own#TD-n` → `TD-n`), another repo's qualified unless
+    its prefix alone says whose it is (`entryid.show`)."""
+    return entryid.show(str(ref or ""), own=str(own or ""))
 
 
 def own_repo(card_id: Any) -> str:
@@ -629,6 +630,18 @@ templates.env.globals["DISK_WORD"] = queue_mod.DISK_WORD
 templates.env.globals["short_date"] = short_date
 templates.env.globals["state_words"] = state_words
 templates.env.globals["bare_id"] = bare_id
+
+
+def shown_id(ref: Any, repo: Any = None) -> str:
+    """A ref as the Inbox writes it, its repos mixed (`entryid.shown`): `repo` is the mail's own (`text_repo`), whose
+    entry a bare id is."""
+    return entryid.shown(str(ref or ""), _repo_of(repo))
+
+
+templates.env.filters["shown_id"] = shown_id
+templates.env.filters["sent"] = sent
+templates.env.globals["entry_prefixes"] = entryid.prefix_map  # what `app.js`'s reader of an id takes (`<body>`)
+templates.env.globals["only_entry_repo"] = entryid.only_repo
 templates.env.globals["own_repo"] = own_repo
 templates.env.globals["cap_first"] = cap_first
 templates.env.globals["plain"] = rendermod.plain
@@ -1216,7 +1229,8 @@ def build_chip(info: dict[str, Any] | None) -> dict[str, str] | None:
     ]
     more["page"] = build.info()
     chip = build.chip(b, str(info.get("started_at") or ""), a, **more)
-    if repo and chip.get("cls") == "behind":
+    elsewhere = ((info.get("promotes") or {}).get(repo) or {}).get("elsewhere")  # no row to link to (§4.4c)
+    if repo and elsewhere is None and chip.get("cls") == "behind":
         # *main +n* links to the Inbox's promote row, the chip's one pressable part: the press is the row's (TD-581)
         chip["link"], chip["href"] = f"main +{a['ahead']}", f"/inbox#promote-{quote(str(repo))}"
     return chip
@@ -1292,6 +1306,7 @@ def live_divider(p: Mapping[str, Any] | None, rows: list[dict[str, Any]], name: 
         "text": " · ".join(w for w in words if w),
         "held": f"rolled back to {str(held.get('sha') or '')[:7]}" if held else "",
         "repo": name,
+        "press": p.get("elsewhere") is None,  # no **Promote** where another home promotes it (§4.4c)
     }
 
 

@@ -106,6 +106,7 @@ const read = () => {
     audits: h.split('class="flarow').slice(1).map((r) => [...r.matchAll(/<div class="flsub flkeys( flset)?">(.*?)<\/div>/g)].map((m) => text(m[2]))),
     set: [...h.matchAll(/<div class="flsub flkeys flset">(.*?)<\/div>/g)].map((m) => m[1]),
     markup: h.includes("<img"),
+    added: [...h.matchAll(/<div class="flsub flkeys flset flrepo">(.*?)<\/div>/g)].map((m) => text(m[1])),
   };
 };
 (async () => {
@@ -132,13 +133,15 @@ def drawn(tmp_path: Path, sets: list[dict[str, Any]]) -> dict[str, Any]:
     return json.loads(run.stdout)
 
 
-OWN = "batches by cause, at most 5"
+OWN = "up to 15 findings in 3 files an entry"
 
 
 def test_the_flows_page_draws_a_line_per_repo_under_the_audit_in_the_audits_own_words(tmp_path: Path) -> None:
     tool = {"name": "py", "paths": ["src/**"], "run": "x", "format": "lcov"}
     one = {"docs-audit": {"touching": ["src/**", "docs/design/**"], "coverage": {"tools": [tool]}, "fixes": FIXES}}
+    small = {"batch": {"findings": 5, "files": 1}}
     two = {"docs-audit": {"touching": None, "fixes": FIXES}, "tests-audit": {"touching": ["tests/**"]}}
+    two["code-audit"] = small
     got = drawn(tmp_path, [{"repo": "one", "sets": one, "problems": []}, {"repo": "two", "sets": two, "problems": []}])
     docs, tests, code, waste = got["wise"]["audits"]
     lead = "sets, in its .shiftlead.yml:"
@@ -148,7 +151,8 @@ def test_the_flows_page_draws_a_line_per_repo_under_the_audit_in_the_audits_own_
         f"two {lead} touching taken off · fixes docs/design/**",
     ]
     assert tests[-1] == f"two {lead} touching tests/**"
-    assert code == [f"{OWN} · measures size"], "a repo that sets nothing of an audit adds it no line"
+    assert code == [f"{OWN} · measures size", f"two {lead} up to 5 findings in 1 file an entry"]
+    assert got["wise"]["audits"][3] == waste, "a repo that sets nothing of an audit adds it no line"
     assert waste == ["one list, at most 5"]
     assert got["wise"]["notes"] == []
     assert not any(w in h for h in got["wise"]["set"] for w in ("<button", "<input", "<a ", "data-fl"))

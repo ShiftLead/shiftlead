@@ -117,6 +117,7 @@ class AuditReach:
     close_fix: Callable[[str, str], Any] | None = None
     size: Callable[[str, str | None, code_size.Config], Mapping[str, Any]] | None = None
     nudge: Nudge | None = None  # a line to a holder at rest (§4.9c act 4, TD-3459); None: none
+    begun: Callable[[int], str | None] | None = None  # why a filing is not to be merged (`stage_audit_add`, TD-4408)
     born: Callable[[], datetime | None] | None = None
     entry_open: Callable[[str], bool | None] | None = None
 
@@ -138,6 +139,10 @@ class AuditFacts:
     limits: Mapping[str, Limits] = field(default_factory=dict)
     agent_start: str = ""  # the host agent's own start, which a measure's `measure_by` names (TD-3040)
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3461)
+    # whether a team is not on this home's list (another home's, or one no home lists), and the audits another home
+    # runs, by key, with its name (§4.4c, TD-3958)
+    foreign: Callable[[str], bool] | None = None  # None: no homes' files read, so every team is this home's
+    left: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -354,6 +359,26 @@ def list_open(
         return None
 
 
+def last_run(
+    store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, f: AuditFacts
+) -> tuple[Mapping[str, Any] | None, bool]:
+    """`run`, the team's own record, as a start reads it, and the team whose run under way holds the start, "" for none
+    (§4.4c *An audit goes on from its last run*): the newest by `started_at` of it and the records under the same key of
+    every team not on this home's list. A run of this team under way, or measured and not started, is its own."""
+    if run and (
+        run.get("holder") or stage_audit.measuring(run) or (run.get("measure") == "done" and not run.get("ended"))
+    ):
+        return run, ""
+    if f.foreign is None:
+        return run, ""
+    theirs = {t: r for t, r in _records(store, key).items() if t != team and f.foreign(t)}
+    newest = stage_audit.newest([*theirs.values(), *([run] if run else [])])
+    if newest is None or newest is run:
+        return run, ""
+    owner = next(t for t, r in theirs.items() if r is newest)
+    return stage_audit.carried(run, newest), owner if stage_audit.under_way(newest, f.now) else ""
+
+
 def repo_newest(
     records: Mapping[str, Mapping[str, Any]], team: str, f: AuditFacts
 ) -> tuple[str, Mapping[str, Any]] | None:
@@ -365,7 +390,12 @@ def repo_newest(
         return None
     owner = next(t for t, v in records.items() if v is run)
     held = str(run.get("holder") or "")
-    if held and owner != team and owner not in f.started:
+    if owner != team and f.foreign is not None and f.foreign(owner):
+        # its session is another home's to see: it holds the run for 24 hours from its start, whatever is read here
+        run = (
+            {**run, "holder": held or "another home"} if stage_audit.under_way(run, f.now) else {**run, "holder": None}
+        )
+    elif held and owner != team and owner not in f.started:
         read, session = _session(f, held)
         if read and (session is None or is_ended(session.state)):
             run = {**run, "holder": None}
@@ -392,12 +422,14 @@ def _listed(
     got = list_open(ends[-1] if ends else None, r.pr_state, r.entry_open)
     if got != "unfiled":
         return replace(s, list_open=got)
+    if owner != team and f.foreign is not None and f.foreign(owner):  # not this home's record to write (§4.4c)
+        return replace(s, list_open=False, repo_run=stage_audit.without_end(run, ends[-1]))
     with store.locked():
         current = store.audit(owner, key)
         if current != records[owner]:  # moved since it was read: the next pass reads it again
             return s
         dropped_end = stage_audit.without_end(current, ends[-1])
-        store.put_audit(owner, key, dropped_end)
+        store.put_audit(owner, key, dropped_end, again=owner == team)
     return replace(s, list_open=False, repo_run=dropped_end)
 
 
@@ -447,15 +479,15 @@ def give_back(store: StageStore, team: str, key: str, run: Mapping[str, Any] | N
     with store.locked():
         if store.audit(team, key) != run:  # moved since it was read: the next pass reads it again
             return None
-        store.put_audit(team, key, now)
+        store.put_audit(team, key, now, again=True)
     return now
 
 
 def land_filing(
     store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, r: AuditReach, now: datetime
 ) -> dict | None:
-    """Merge the run's accepted filing pull request by the merge gate's steps at `filing_head` (§4.9c *Findings that
-    share a cause share an entry*, TD-3038): the gate's script, then cadence step 5's merge (`stage_merge.
+    """Merge the run's accepted filing pull request by the merge gate's steps at `filing_head` (§4.9c *Findings worked
+    together share an entry*, TD-3038): the gate's script, then cadence step 5's merge (`stage_merge.
     gate_and_land`). It passes and merges: `merged`. A refusal of any cause (a row failed, a conflict, a head moved, the
     pull request no longer open): `refused`. No reading leaves the mark for the next pass; past an hour since the end
     marked it, `unread`. Each end but `merged` leaves the pull request to the seat for pull requests nobody holds, as a
@@ -498,6 +530,13 @@ def land_filing(
         return refused(f"the merge gate failed on {rows}")
     if verdict != "pass":
         return unread("the merge gate gave no reading")
+    if r.begun is not None:  # just before the merge: a build may have begun an entry the run added findings to
+        try:
+            taken_up = r.begun(pr)
+        except Exception as e:  # noqa: BLE001 — a ledger or a forge not read is no reading, whatever it raised
+            return unread(f"whether its entries can still be added to could not be read: {e}")
+        if taken_up:
+            return refused(taken_up)
     try:
         why = r.land(pr, head)
     except Exception as e:  # noqa: BLE001 — a merge that cannot run is tried again
@@ -521,7 +560,7 @@ def _write_filing(
         if current.get("filing_head") != run.get("filing_head"):
             return None
         out = stage_audit.filing_ended(current, outcome, reason, now)
-        store.put_audit(team, key, out)
+        store.put_audit(team, key, out, again=True)
     if outcome != "merged":
         log.info("audit %s/%s: filing pull request #%s %s (%s)", team, key, run.get("filing"), outcome, reason)
     return out
@@ -639,7 +678,7 @@ def _offer(
                 record = stage_audit.with_ends(record, listed["ends"], listed["last"])
             if sized is not None:  # else the record keeps the last figures read
                 record["size"] = sized
-            store.put_audit(team, key, record)
+            store.put_audit(team, key, record, again=not fresh)  # a run's start takes work (§4.4c)
     except StateMoved:  # no refusal: the started session is ended and the run chosen again (§4.9c)
         return Made(False, MOVED, end=holder, moved=True)
     except Exception as e:  # noqa: BLE001 — whatever failed, a started session must not be left unnamed
@@ -670,7 +709,7 @@ def _queue(
     else:
         read_from = _read_from(store, team, key, run, base, reach)
     record = stage_audit.queued(base, f.now, f.agent_start, read_from=read_from, prior=run)
-    store.put_audit(team, key, record)
+    store.put_audit(team, key, record, again=act.name == "measure-again")  # a measured start takes work
     try:
         reach.measure(team, key, audit, record)
     except Exception as e:  # noqa: BLE001 — a queued measure no thread took is begun again past its bound
@@ -718,6 +757,7 @@ def make(
     *,
     was: str = "",
     audit: Mapping[str, Any] | None = None,
+    listed: bool = False,
 ) -> Made:
     """Write `act` on the audit `key` of `team`, if a fresh read under the lock still chooses it and names the holder
     `was` that `s` read. The old holder, ended or live, is ended before anything starts, as `stage_make.make` ends a
@@ -727,7 +767,8 @@ def make(
     with store.locked():
         run = store.audit(team, key)
         held = str(run.get("holder") or "") if run else ""
-        if held != was or stage_audit.choose(run, every, s, f.now) != act:
+        view = run if listed else last_run(store, team, key, run, f)[0]
+        if held != was or stage_audit.choose(view, every, s, f.now) != act:
             return Made(False, "the run record moved since it was read")
         base = None
         if act.name == "rest":  # read before a holder is ended, so a head not read ends nothing
@@ -745,15 +786,15 @@ def make(
                 return Made(False, f"the session holding the run could not be ended: {e}")
         if act.name == "rest":
             _close_fix(team, key, run, f"the run was {act.case or 'lost'} twice", reach)
-            store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now))
+            store.put_audit(team, key, stage_audit.rested(run or {}, act, str(base), f.now), again=True)
             return Made(True)
         if act.name == "drop":  # turned off or superseded: nothing takes the run, and its record holds nobody
             ended = stage_audit.dropped(run or {}, act, f.now)
             _close_fix(team, key, run, ended["ended"]["reason"], reach)
-            store.put_audit(team, key, ended)
+            store.put_audit(team, key, ended, again=True)
             return Made(True)
         if act.name in ("measure", "measure-again"):
-            return _queue(store, team, key, run, act, f, reach, audit)
+            return _queue(store, team, key, view, act, f, reach, audit)
         if act.name == "measure-stale":
             return _stale(team, key, run or {}, reach, s)
         if act.name not in ("start", "offer-again", "start-session"):
@@ -761,7 +802,7 @@ def make(
         was = deepcopy(run)
     # the lock is let go while the session is created (§4.9c act 5)
     start = act.name == "start"
-    prior = run if start else None
+    prior = view if start else None
     return _offer(
         store,
         team,
@@ -808,29 +849,43 @@ def step(
             run = back
     except (StateError, ValueError):  # the record stands as read; the next pass tries again
         log.exception("the handed pull requests of audit %s/%s could not be written", team, key)
-    s = reading_on(team, key, run, every, f, reach, touching_of(audit.get("touching")), audit)
+    listed = flow3.list_of(audit) is not None
+    view, waits = run, ""
+    if not listed:
+        try:
+            view, waits = last_run(store, team, key, run, f)
+        except (StateError, ValueError):
+            log.exception("the repo's records of audit %s could not be read", key)
+            return AuditStep(team, key, read=False)
+    s = reading_on(team, key, view, every, f, reach, touching_of(audit.get("touching")), audit)
     if s is None or every is None:
         return AuditStep(team, key, read=s is not None)
     if not counted or room is not None:
         s = replace(s, within_size=counted and room is not None and room.audit_fits())
-    if flow3.list_of(audit) is not None and not every.off:
+    begun = run is not None and (run.get("holder") or stage_audit.measuring(run) or run.get("measure") == "done")
+    if waits or (key in f.left and not (begun and not (run or {}).get("ended"))):
+        s = replace(s, may_start=False)  # another home's to start, or one under way there (§4.4c)
+    if listed and not every.off:
         try:
             s = _listed(store, team, key, s, every, f, reach)
         except (StateError, ValueError):
             log.exception("the repo's records of audit %s could not be read", key)
             return AuditStep(team, key, read=False)
-    act = stage_audit.choose(run, every, s, f.now)
+    act = stage_audit.choose(view, every, s, f.now)
     if act is not None and act.name == "nudge" and run is not None and s.holder is not None:
         h = s.holder
         got = nudge_holder(reach.nudge, str(run["holder"]), h.rest, h.idle_for, "audit", key, disk=h.spell_stopped)
         if got.get("skipped") != "build":  # writes nothing on the record, spends nothing (§4.9c act 4, TD-3459)
             return AuditStep(team, key, act=act, made=Made(True, str(got.get("answer") or "left")))
         s = replace(s, holder=cannot_nudge(h))  # no line reaches it: silent at two hours, as the act's write reads
-        act = stage_audit.choose(run, every, s, f.now)
+        act = stage_audit.choose(view, every, s, f.now)
     if act is None:  # with no room counted, whether it would have started is unread: no wait it holds is settled
         return AuditStep(team, key, read=counted)
     try:
-        made = make(store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""), audit=audit)
+        made = make(
+            store, team, key, every, act, s, f, reach, was=str((run or {}).get("holder") or ""), audit=audit,
+            listed=listed,
+        )  # fmt: skip
     except StateMoved:  # nothing was written: the act is chosen again at the next pass (§4.9c)
         log.info(
             "the audit act %s %s on %s/%s found the state branch moved; chosen again", act.name, act.case, team, key

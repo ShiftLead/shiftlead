@@ -169,6 +169,30 @@ async def test_a_green_head_passes_the_gate_and_is_merged_with_the_homes_host_fi
     assert out["calls"] == [], "a head with a verdict is never gated again"
 
 
+async def test_the_home_that_wrote_a_lift_lands_it_whoever_does_the_shared_work(agent, out, monkeypatch):
+    """§4.4c *The home that wrote a lift lands it* (TD-4141): landing is no duty of the shared work."""
+    asked: list[str] = []
+
+    async def does(root):
+        asked.append(root)
+        return False
+
+    monkeypatch.setattr(agent, "_does_shared_work", does)
+    _set(agent, _pr())
+    await agent._lifts_repo(ROOT)
+    assert _names(out) == ["pair", "gate", "land", "reread"] and asked == []
+    assert out["calls"][0] == ("pair", witness.host_file())
+    assert _kept(agent)["verdict"] == "merged"
+
+    # the other home: the same pull request open, and an entry for another of its own, none for this one
+    out.update(calls=[], command=("true", None))
+    for over in ({"prechecked": False, "checks": "none"}, {"conflicting": True}, {}):
+        _set(agent, _pr(**over))
+        agent._repos[ROOT]["lifts"] = {"lifts/2026-11-05T0700Z": _entry()}
+        await agent._lifts_repo(ROOT)
+    assert not {"start", "gate", "land", "close", "resweep"} & set(_names(out))
+
+
 @pytest.mark.parametrize(
     "why",
     [

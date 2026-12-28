@@ -19,7 +19,19 @@ from importlib.metadata import entry_points
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import agent_common, entryid, gatesweep, hosts, naming, roomwait, seams, seats, teamstore, workorders
+from sessionorc import (
+    agent_common,
+    entryid,
+    gatesweep,
+    hosts,
+    naming,
+    roomwait,
+    seams,
+    seats,
+    stall,
+    teamstore,
+    workorders,
+)
 from sessionorc import queue as queue_mod
 from sessionorc import settings as settings_mod
 from sessionorc.agent_common import ACT_TIMEOUT, LEASE_TTL, RpcError, _parse, log
@@ -191,16 +203,26 @@ def own_lease(s: Session, ref: str, now: datetime | None = None) -> bool:
     return False
 
 
+# Each module found and loaded, by name, for the process's life (§4.4 *A home call's module is found once*): a search
+# reads the entry points of every installed package. Read from worker threads too; two at once load the same module.
+_found: dict[str, Any] = {}
+
+
 def home_call(name: str) -> Any:
-    """The module the group names `name`, or a refusal naming the install that lacks it."""
+    """The module the group names `name`, or a refusal naming the install that lacks it. Kept once found, so only a
+    name not found, or a module that would not load, is searched for again."""
+    if name in _found:
+        return _found[name]
     for ep in entry_points(group=GROUP):
         if ep.name != name:
             continue
         try:
-            return ep.load()
+            module = ep.load()
         except Exception as e:  # noqa: BLE001 — a broken module refuses this call and never takes the agent down
             log.exception("the %s entry point %s failed to load", GROUP, name)
             raise RpcError(f"the {name} code could not be loaded ({type(e).__name__}): reinstall shiftlead") from None
+        _found[name] = module
+        return module
     raise RpcError(f"this install has no {GROUP} entry point {name}: reinstall shiftlead, then try again")
 
 
@@ -299,8 +321,11 @@ class StageMixin:
     async def _notice_press(self, root: str, key: str, action: str, reason: str) -> dict[str, Any]:
         """The press's write on the record, on the state branch, as an operation (§4.4 *A press is an operation*)."""
         root, key = str(root), str(key)
-        if not any(n.get("key") == key for n in (self.__dict__.get("_notices") or {}).get(root, ())):
+        notice = next((n for n in (self.__dict__.get("_notices") or {}).get(root, ()) if n.get("key") == key), None)
+        if notice is None:
             raise RpcError(f"no notice {key!r}: it has left")
+        if on := notice.get("press_on"):  # another home holds its record (§4.4c)
+            raise RpcError(f"press it on {on}")
         if words := await self._homes_held_why(PurePath(root).name):  # type: ignore[attr-defined]
             raise RpcError(words)  # a home held back writes nothing (§4.4c)
         calls = home_call(TICK)
@@ -344,8 +369,13 @@ class StageMixin:
         address = self._address(s)  # type: ignore[attr-defined]
         repo = PurePath(root).name
         home = self._homes_id()  # type: ignore[attr-defined]
+        # what another live session of this repo claims, which an audit's and a filing job's end read (§4.9c *A later
+        # run adds to an open entry in place of filing another*, TD-4408)
+        of_repo = self._claim_repo(s)  # type: ignore[attr-defined]
+        claimed = tuple(ref for o, ref, _ in self._live_claims(repo=of_repo) if o.id != s.id)  # type: ignore[attr-defined]
         body = functools.partial(
             calls.call,
+            claimed=claimed,
             root=root,
             directory=s.dir,
             team=s.team,
@@ -463,7 +493,7 @@ class StageMixin:
         if time.monotonic() - self._stage_at < STAGE_EVERY:
             return
         self._stage_at = time.monotonic()
-        self._stage_task = asyncio.create_task(self._stage_pass())
+        self._stage_task = asyncio.create_task(stall.timed("task · stage", self._stage_pass()))
 
     async def _stage_pass(self) -> None:
         """One pass over every repo with switched teams, each handed to a task of its own (`_stage_repo`) that runs
@@ -538,9 +568,8 @@ class StageMixin:
                 started = frozenset(t for t in teams if not lack and teamstore.started(host_teams, t))
                 jobs = args.get("orders") is not None and args.get("pr_orders") is not None
                 self.__dict__.setdefault("_stage_covers", {})[name] = roomwait.covers(teams, started, jobs)
-                running[name] = asyncio.create_task(
-                    self._stage_repo(calls, root, args, began, name=name), name=f"stage-pass-{name}"
-                )
+                repos_pass = self._stage_repo(calls, root, args, began, name=name)
+                running[name] = asyncio.create_task(stall.timed("task · stage", repos_pass), name=f"stage-pass-{name}")
             if renewed:
                 self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
         except Exception:  # noqa: BLE001 — a pass that fails is a log line and the next minute's retry
@@ -625,6 +654,8 @@ class StageMixin:
                 continue
             branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
             seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
+            if seen and field == "_pr_waits":  # what a session here holds is read here (§4.4c *Stuck work*, 2)
+                seen["held_prs"] = self._held_prs(root)
             try:
                 got = await asyncio.to_thread(call, root, *args, local=self.host, **seen)  # type: ignore[attr-defined]
             except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
@@ -633,6 +664,17 @@ class StageMixin:
             if isinstance(got, Mapping):
                 waits: dict[str, Any] = self.__dict__.setdefault(field, {})
                 waits[name] = {str(k): dict(v) for k, v in got.items() if isinstance(v, Mapping)}
+
+    def _held_prs(self, root: str) -> frozenset[int]:
+        """The open pull requests of `root` that a session this home knows of holds."""
+        rows = (((self._repos.get(root) or {}).get("prs") or {}).get("open")) or []  # type: ignore[attr-defined]
+        records = [r for r in self._graph().values() if r.repo == root]  # type: ignore[attr-defined]
+        return frozenset(
+            row["number"]
+            for row in rows
+            if isinstance(row, dict) and isinstance(row.get("number"), int)
+            if any(workorders.holds_pr(r, row) for r in records)
+        )
 
     async def _unteamed_notices(self, calls: Any, names: Mapping[str, str], named: set[str]) -> None:
         """The notices of each registered repo no team names, its records' and the old lines' (§4.4b holds in every
@@ -648,9 +690,11 @@ class StageMixin:
         orders, boards = board_orders(reading), reading.get("boards")
         if read is None or orders is None:
             return
+        branch_of_homes, home = self._homes_predicate(name)  # type: ignore[attr-defined]
+        seen = {"branch_of_homes": branch_of_homes, "home": home} if branch_of_homes is not None else {}
         try:
             prs = copy.deepcopy(reading.get("prs"))
-            got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs)
+            got = await asyncio.to_thread(read, root, orders, copy.deepcopy(boards), prs, **seen)
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's reading
             log.exception("the notices of %s could not be read", root)
             return
@@ -709,6 +753,9 @@ class StageMixin:
         branch_of_homes, home = self._homes_predicate(repo)  # type: ignore[attr-defined]
         if homes is not None and homes.held:  # no pass at all: rule 13 keeps reading it, as held back
             return
+        # this home's id whatever was read: a shared duty asks `shared.json` in its own write's span (§4.4c)
+        args = {**args, "home": self._homes_id()}  # type: ignore[attr-defined]
+        args["live_commit"] = self._live_commits().get(repo, "") if getattr(self, "_promotes_read", False) else ""  # type: ignore[attr-defined]
         if branch_of_homes is not None:
             elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)
             args = {
@@ -717,7 +764,6 @@ class StageMixin:
                 # this home's teams, a switching one's among them, which a `Team:` line is read against (§4.4c)
                 "home_teams": tuple(sorted(t for t, r in (self._stage_teams or {}).items() if r == repo)),
                 "branch_of_homes": branch_of_homes,
-                "home": home,
             }
             if not args[
                 "teams"

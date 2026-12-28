@@ -68,7 +68,9 @@ def test_the_queue_draws_every_item_whole_with_every_control_and_no_preview(tmp_
     # two questions: each box has its own ⋯, the card's holds the card's (§4.5 screen 12 *⋯*), filled on first open
     head = card20[: card20.index('<div class="qbody">')]
     assert 'class="more qdots"' in head and 'data-repo="s" data-ref="TD-20"' in head  # its mark (TD-3299)
-    assert 'class="qproxy"' not in head and 'class="qproxy" data-px-msg="m1"' in card20
+    # an item's ⋯ is sent as its mark, its items built in the browser from the row's controls (TD-4342)
+    assert 'class="qproxy"' not in card20 and ">Answer in your own words…</button>" not in card20
+    assert 'data-pxl="Not clear"' in card20 and 'aria-label="more: Not clear' in card20
 
 
 def test_the_header_draws_start_session_then_details_then_its_dots(tmp_path, monkeypatch):
@@ -159,12 +161,9 @@ def test_a_press_on_an_items_sentence_does_on_the_queue_what_it_does_on_the_card
     item = 'class="mailrow" tabindex="0" data-page="/inbox/m1"'
     assert item in q and item in p
     one = lambda h: h[h.index(item) : h.index('class="st rowerr"', h.index(item))]  # noqa: E731
-    # the Queue hides the controls its ⋯ draws, in place (§4.5 screen 12 *⋯*): the row is the card's page's
-    plain = lambda s: re.sub(r' data-px="\d+"', "", s.replace("qhid ", ""))  # noqa: E731
-    assert (
-        plain(one(q)).split('<div class="row gap wrap qabar">')[0]
-        == one(p).split('<div class="row gap wrap qabar">')[0]
-    )
+    # the Queue leaves out what its ticket does not show (§4.5 *A ticket sends what it shows*): the sentence is the same
+    sentence = lambda s: re.search(r'<div class="(?:body(?: md)?|subj) sentence">.*?</div>', s, re.S).group(0)  # noqa: E731
+    assert sentence(one(q)) == sentence(one(p))
 
 
 # -- the page holds still under a box; a refused press ends the hold ---------------------------------------------

@@ -101,7 +101,7 @@ def measure(
             if not stage_audit.same_measure(cur, record) or (cur or {}).get("measure") != "queued":
                 return None
             running = stage_audit.measure_running(cur or {}, now())
-            store.put_audit(team, key, running)
+            store.put_audit(team, key, running, again=True)
         try:
             got = _measure(cfg, running, place(team, key, home), r, slot_env)
         except cov.Unanswered as e:
@@ -119,7 +119,7 @@ def measure(
         if not stage_audit.same_measure(cur, running) or (cur or {}).get("measure") != "running":
             return None
         done = stage_audit.measure_done(cur or {}, got)
-        store.put_audit(team, key, done)
+        store.put_audit(team, key, done, again=True)
     return done
 
 

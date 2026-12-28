@@ -21,7 +21,7 @@ from homes_stub import NoHomes
 from sessionorc import agent_stage, identity, modes, reports
 from sessionorc.agent_common import RpcError
 from sessionorc.agent_ids import IdsMixin
-from shiftlead import stage_end
+from shiftlead import flow3, stage_end
 from shiftlead.stage_end import PullRequest, Refused, end
 from shiftlead.stagerecord import new_record
 
@@ -62,7 +62,7 @@ class Store:
 
         return copy.deepcopy(self.record)
 
-    def put_entry(self, record, _why):
+    def put_entry(self, record, _why, **_kw):
         self.record = record
         self.writes += 1
 
@@ -589,6 +589,12 @@ class _Agent(NoHomes, agent_stage.StageMixin, IdsMixin):
 
     def _address(self, s):
         return s.id
+
+    def _claim_repo(self, _s):
+        return "r"
+
+    def _live_claims(self, ref=None, repo=""):
+        return iter(())
 
     def _outside(self, _root, _pr):
         return None
@@ -1436,6 +1442,17 @@ def test_the_host_agent_hands_the_body_its_lease(monkeypatch):
     assert got["leased"] is True
 
 
+def test_the_host_agent_hands_the_body_what_other_sessions_of_the_repo_claim(monkeypatch):
+    got = {}
+    body = SimpleNamespace(call=lambda **kw: got.update(kw) or {"entry": "TD-7", "went": "build"})
+    monkeypatch.setattr(agent_stage, "stage_calls", lambda: body)
+    agent = _Agent()
+    mine, theirs = SimpleNamespace(id=ME), SimpleNamespace(id="ao-r-other")
+    agent._live_claims = lambda ref=None, repo="": iter([(mine, "TD-7", ""), (theirs, "TD-9", "")])
+    asyncio.run(agent.rpc_stage_end(ME, "work-pushed", caller=ME))
+    assert got["claimed"] == ("TD-9",)
+
+
 def test_an_end_runs_on_a_thread_of_its_origins_own_and_never_on_the_default_pool(monkeypatch):
     import threading
 
@@ -1526,12 +1543,15 @@ def test_an_audits_filing_pull_request_is_read_on_the_forge_with_whose_it_is(tmp
 
     forge = Forge()
     forge.outside = "author m is not the home's"
-    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)
+    why, at = stage_end._check_filing(forge, str(tmp_path), None, ["TD-1"], 7, {}, flow3.Batch(15, 3), {"TD-1"}, ())
     assert (why, at) == ("#7 is not the org's own: author m is not the home's", head)
     forge.outside = reports.LOGIN_UNREAD
-    assert stage_end._check_filing(forge, str(tmp_path), ["TD-1"], 7, {}, 5)[0] == f"{reports.LOGIN_UNREAD}: try again"
+    why = stage_end._check_filing(forge, str(tmp_path), None, ["TD-1"], 7, {}, flow3.Batch(15, 3), {"TD-1"}, ())[0]
+    assert why == f"{reports.LOGIN_UNREAD}: try again"
     forge.outside = None
-    why, at = stage_end._check_filing(forge, str(tmp_path), ["TD-1", "TD-2"], 7, {}, 5)
+    why, at = stage_end._check_filing(
+        forge, str(tmp_path), None, ["TD-1", "TD-2"], 7, {}, flow3.Batch(15, 3), {"TD-1", "TD-2"}, ()
+    )
     assert why == "TD-2: #7 does not add its file" and at == head, "TD-2 is at the base: only TD-1 is added"
     assert ("docs/ledger/TD-2.md", "main") in reads
 

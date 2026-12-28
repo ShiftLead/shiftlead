@@ -137,7 +137,7 @@ class Store:
     def entry(self, _tid):
         return self.entry_record
 
-    def put_job(self, record, why):
+    def put_job(self, record, why, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.writes.append(why)
 

@@ -48,6 +48,12 @@ class _Home(HomesMixin):
     def _graph(self):
         return self.graph
 
+    def _claim_repo(self, s):
+        return str(s.repo).rsplit("/", 1)[-1]
+
+    def _live_claims(self, **_kw):
+        return iter(())
+
     async def rpc_close(self, rid):
         self.closed.append(rid)
 
@@ -82,7 +88,7 @@ def _started(h: _Home) -> None:
 
 
 def _session(team="ao", stage="build", at="", state="idle"):
-    return SimpleNamespace(team=team, stage=stage, repo=at, state=state)
+    return SimpleNamespace(team=team, stage=stage, repo=at, state=state, git=None)
 
 
 def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person_told_once(host):
@@ -517,3 +523,12 @@ def test_a_start_that_waits_behind_a_delete_lists_nothing_again(host, monkeypatc
 
     asyncio.run(go())
     assert "ao" not in homes.teams_of(homes.read(a.store).files.get(h._homes_id()))
+
+
+def test_the_repos_homes_read_carries_what_this_homes_log_answered_and_could_not_lift(host):  # noqa: F811
+    _a, make, root = host
+    h = make()
+    stuck = [{"id": "TD-9", "gate": "event (applied)", "why": "w"}]
+    h._repos[root] = {"host_log_stuck": stuck}
+    [row] = asyncio.run(h.rpc_repo_homes(root.rsplit("/", 1)[-1]))["repos"]
+    assert row["stuck"] == stuck

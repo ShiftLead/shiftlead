@@ -12,6 +12,7 @@ the next one needs. Nothing calls this yet.
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
@@ -43,6 +44,7 @@ from shiftlead.stage_make import Made
 from shiftlead.stage_read import EntryFacts, pickable_on, reading_on
 from shiftlead.stage_start import Work
 from shiftlead.stagerecord import ANY, StageStore, StateError, StateMoved, flow_version, session_fields
+from shiftlead.statebranch import NOWHERE, Elsewhere
 
 log = logging.getLogger(__name__)
 
@@ -88,14 +90,18 @@ def reach_for(
     head: stage_merge.Head | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
     forge: ForgeFacts | None = None,
+    pressed_on: Mapping[str, str] | None = None,
     **where: Any,
 ) -> Reach:
     """A `Reach` through the host agent's `call`. `where` is `stage_start.launch`'s placing of the session (`host`,
     `here`, `place`, `flow_dir`, `files`); `head` reads a merge's pull request again by its number (TD-2772). The
     team's started mark is read at each start. `room_out` is the repo pass's hosts that refused a start for room
-    (§4.9 *Room on a host*, TD-2512), shared by every start of the pass."""
+    (§4.9 *Room on a host*, TD-2512), shared by every start of the pass. `pressed_on` names, by entry, the home whose
+    log holds the press a live check waited on where this one's does not, which its session is told (§4.4c)."""
 
     def start(key: str, work: Work) -> str | None:
+        if name := (pressed_on or {}).get(work.entry):
+            work = dataclasses.replace(work, pressed_on=name)
         got = stage_start.launch(org, team, doc, key, work, **where)
         made = stage_start.start(call, org, team, got, room_out=room_out)
         return stage_start.holder_of(got, made) if made else None
@@ -346,13 +352,20 @@ def open_targets(records: Mapping[str, Mapping[str, Any]], team: str) -> list[st
     return [k for k, r in records.items() if TD_ID.fullmatch(k) and r.get("team") == team and not r.get("closed_at")]
 
 
-def new_targets(records: Mapping[str, Mapping[str, Any]], entries: Iterable[Mapping[str, Any]], team: str) -> list[str]:
-    """Each entry `team`'s lane may take that no open record names, in the rank's order: the second sweep's targets."""
+def new_targets(
+    records: Mapping[str, Mapping[str, Any]],
+    entries: Iterable[Mapping[str, Any]],
+    team: str,
+    held_off: Collection[str] = (),
+) -> list[str]:
+    """Each entry `team`'s lane may take that no open record names, in the rank's order: the second sweep's targets.
+    A live check of `held_off` is left for another home: one whose own copy has its build, or the one that saw the
+    press it waited on (§4.4c)."""
     keys = {ledgerboard._num(k): k for k in records if TD_ID.fullmatch(k)}
     out: list[str] = []
     for e in sorted(entries, key=_rank_order):
         tid = str(e.get("id"))
-        if not TD_ID.fullmatch(tid) or not pickable_on(dict(e), team):
+        if not TD_ID.fullmatch(tid) or tid in held_off or not pickable_on(dict(e), team):
             continue
         key = keys.get(ledgerboard._num(tid))
         if key is None or records[key].get("closed_at"):
@@ -502,7 +515,7 @@ def open_sweep(
     ended = tuple(found.ended)
     if put is not None:
         try:
-            store.put_flow(repo.team, put, over=kept)
+            store.put_flow(repo.team, put, over=kept, again=True)
         except StateMoved:
             log.info("the flow copy of team %s moved before its new copy was stored; chosen again next pass", repo.team)
             return TeamPass(seen=found.seen, finished=found.finished, unended=tuple(unended), read=False, ended=ended)
@@ -559,7 +572,7 @@ def new_sweep(
         return TeamPass(read=False)
     skip = first.turned | first.waiting
     steps = []
-    for tid in new_targets(records, repo.entries, repo.team):
+    for tid in new_targets(records, repo.entries, repo.team, repo.held_off):
         if ledgerboard._num(tid) in skip:
             continue
         steps.append(_entry_step(store, repo, reach, tid, records.get(tid), room, first.left, tries))
@@ -638,12 +651,14 @@ def repo_facts(
     merging: Collection[str] = (),
     started: bool = False,
     within_size: bool = False,
+    held_off: Collection[str] = (),
     named: Callable[[str], Mapping[str, Any] | None] | None = None,
     limits: stage_size.Limits | None = None,
     gates: bool = True,
     jobs: Collection[int] = (),
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     moves_to: Collection[str] | None = None,
+    there: Elsewhere = NOWHERE,
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -678,7 +693,7 @@ def repo_facts(
         entries=tuple(entries),
         teams=teams_on(read) if moves_to is None else tuple(moves_to),
         rows=rows,
-        held=held_read(rows, sessions, checkouts, local=local),
+        held=held_read(rows, sessions, checkouts, local=local, there=there, repo=Path(root).name),
         jobs=jobs,
         branches=branches,
         protected=protected,
@@ -697,6 +712,8 @@ def repo_facts(
         limits=limits,
         gates=gates,
         disk_full=disk_full,
+        there=there,
+        held_off=frozenset(held_off),
     )
 
 
@@ -847,6 +864,7 @@ def repo_pass(
     now: datetime | None = None,
     which: str = "all",
     carry: Carry | None = None,
+    ours: Callable[[], bool] | None = None,
 ) -> RepoPass:
     """One pass over a repo's teams. `flows` holds each team's flow as read now (None: unreadable) and its check's
     problems, or `UNREAD`; `facts` makes a team's `RepoFacts` from the flow it runs and the records (`repo_facts`, its
@@ -904,7 +922,7 @@ def repo_pass(
         if first.read:  # a team pass with no reading neither counts nor ends a run
             refused += note_refusals(state, team, first.steps, at)
     try:
-        swept = tuple(stage_make.sweep_closed(store, now))
+        swept = tuple(stage_make.sweep_closed(store, now, ours))
     except Exception:  # noqa: BLE001 — a failed sweep is tried again next pass and never fails this one
         log.exception("the closed stage records could not be swept")
         swept = ()

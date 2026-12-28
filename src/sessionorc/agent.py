@@ -58,6 +58,7 @@ from sessionorc import (
     ownscope,
     paths,
     prefs_groom,
+    queuereader,
     readcount,
     reports,
     roomwait,
@@ -304,6 +305,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
 from sessionorc.agent_director import DirectorMixin
 from sessionorc.agent_doctor import DoctorMixin
 from sessionorc.agent_forget import ForgetMixin
+from sessionorc.agent_friction import FrictionMixin
 from sessionorc.agent_homes import HomesMixin
 from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
@@ -732,6 +734,7 @@ class HostAgent(
     HomesMixin,
     PaneEndMixin,
     ForgetMixin,
+    FrictionMixin,
     DirectorMixin,
 ):
     # the repo readings by root (§4.4 *Repo facts*), each replacement counted (`readcount.Counted`, TD-3217):
@@ -1303,6 +1306,15 @@ class HostAgent(
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None
+        # the derivation runs in a process of its own (§4.4 *The pass runs in a process of its own*, TD-4314):
+        # the reader, the pass last made, the one not yet begun, what the pass under way was sent, and whether the
+        # reading held is a held-back one
+        self._queue_reader = queuereader.READER(self.build)
+        self._queue_task: asyncio.Task[Exception | None] | None = None
+        self._queue_next: asyncio.Task[Exception | None] | None = None
+        self._queue_tasks: set[asyncio.Task[Exception | None]] = set()  # each pass not yet ended, for the stop
+        self._queue_sent: dict[str, Any] | None = None
+        self._queue_held = False
         # moved at each pass whose reading differs from the last, its `at` aside (§4.4 *An event the kept rows already
         # hold asks for no build*, TD-3580): said with the counts by the RPC and the event, never in a press's answer
         self._queue_q = time.time_ns() // 1_000_000
@@ -1374,6 +1386,7 @@ class HostAgent(
         self._uploads: dict[str, dict[str, Any]] = {}
         # the home's own install (§6 *The live copy is read as installed*, TD-3346): None where it is not read
         self._install: dict[str, Any] | None = None
+        self._loop_kept: tuple[float, dict[str, Any]] | None = None  # the `host` reading's `loop`, when made
         self._install_bad = ""  # the last read's failure, logged once
         self._install_read_at = float("-inf")
         self._promote_read_at = float("-inf")  # monotonic: the first tick reads
@@ -1535,6 +1548,7 @@ class HostAgent(
                         w.close()
         finally:
             ticker.cancel()
+            await self._queue_stop()
             if self._ended_marked:  # `ended.json` on the agent's stop (§4.6, TD-2680)
                 try:
                     endedbook.write(self._ended)
@@ -1771,7 +1785,8 @@ class HostAgent(
     async def rpc_queue(self, omit: list[str] | None = None) -> dict[str, Any]:
         """The Queue's reading (design §4.4 *The Queue: cards, and the rank that orders them*, TD-769):
         the cards in rank order, In progress first, the completed cards and the other work, as
-        `sessionorc.queue.reading` derives them, with the moves not yet landed applied (`_queue_ranked`);
+        `sessionorc.queue.reading` derives them in the Queue's reader, a process of its own, the last pass's reading
+        (§4.4 *The pass runs in a process of its own*), with the moves not yet landed applied (`_queue_ranked`);
         `omit` as the `repos` RPC takes it. The home's: a
         node, or a home before its first tick, serves an empty reading."""
         got = self._queue or {"cards": [], "completed": [], "other_work": [], "at": None}
@@ -1947,7 +1962,10 @@ class HostAgent(
         subject and text name and its envelope's `repo` — computed here, never stored, and never the text)."""
         out = {"host": self.host, "home": self.home, "mode": self.mode, "home_reachable": self.home_reachable()}
         out["built_from"], out["started_at"] = dict(self.build), self.started_at
-        out["loop"] = stall.spent.view()  # the loop's account over the last hour (§4.4, TD-3102)
+        # the loop's account over the last hour (§4.4, TD-3102), made at most once in `LOOP_KEPT` (TD-4436)
+        if self._loop_kept is None or time.monotonic() - self._loop_kept[0] >= stall.LOOP_KEPT:
+            self._loop_kept = time.monotonic(), stall.pick(stall.spent.view())
+        out["loop"] = self._loop_kept[1]
         if self.mode == "home":
             out["links"] = {h: dict(v) for h, v in sorted(self.links.items())}
             out["promotes"] = self._promotes_view()
@@ -6167,13 +6185,42 @@ class HostAgent(
             and (words := settle_mod.team_refusal(self._ledger_entry(s, entry.ref), s.team, s.name or s.id))
         ):
             raise RpcError(words)  # another team's entry, or one that needs a team: `force` passes it (§4.4, TD-730)
-        holder = self._lease_holder(s, entry) if new_claim else None
+        holder = self._lease_check(s, entry, force) if new_claim else None
+        # a renewal of a claim this session holds is granted by no push: the step writes its new instant (§4.4c)
+        renewal = new_claim and any(o.id == s.id for o, _, _ in self._live_claims(entry.ref, self._claim_repo(s)))
+        held_forced = any(e.forced and e.status == "claimed" and s._is_ref(e.ref, entry.ref) for e in s.progress)
+        entry.forced = new_claim and bool(force or held_forced)
+        asks = self._homes_claiming(s, entry.ref, force) if new_claim and not renewal else contextlib.nullcontext({})
+        async with asks as there:  # type: ignore[attr-defined]
+            if words := there.get("refused"):
+                raise RpcError(words)
+            if new_claim:  # again: another claim may have landed here while the homes' file was written
+                holder = self._lease_check(s, entry, force)
+            out = await self._progress_write(s, entry, caller)
+        if holder is not None and not out.get("refused"):
+            out["lease_overridden"] = holder
+        elif there.get("overridden"):
+            out["lease_overridden"] = {"session": there["overridden"], "at": entry.at}
+        if why_untold := there.get("untold"):
+            out["homes_untold"] = f"the other homes have not been told of this claim: {why_untold}"
+        if said and said["line"]:
+            out["checks_said"] = said["line"]
+        return out
+
+    def _lease_check(self, s: Session, entry: ProgressEntry, force: bool) -> dict[str, str] | None:
+        """`_lease_holder`, raised as its refusal where `force` does not pass it."""
+        holder = self._lease_holder(s, entry)
         if holder is not None and not force:
             raise RpcError(
                 f"{entry.ref} is claimed by {holder['session']} since {holder['at']} (a lease, design §4.8): pick "
                 "another reference, or claim it anyway with --force",
                 holder=holder,
             )
+        return holder
+
+    async def _progress_write(self, s: Session, entry: ProgressEntry, caller: Any) -> dict[str, Any]:
+        """`rpc_progress`'s write of an entry it did not refuse, and what a claim or a drop takes with it."""
+        status = entry.status
         mine = s._prefixes()
         claimed_at = next(
             (e.at for e in s.progress if entryid.same(e.ref, entry.ref, mine) and e.status == "claimed"), None
@@ -6214,12 +6261,7 @@ class HostAgent(
                 "still hold the work",
                 wake="person",
             )
-        out = await self._report(s, applied, entry)
-        if holder is not None and applied:
-            out["lease_overridden"] = holder
-        if said and said["line"]:
-            out["checks_said"] = said["line"]
-        return out
+        return await self._report(s, applied, entry)
 
     def _settle_refusal(self, s: Session, ref: str) -> str | None:
         """Why a declared claim on a ledger entry is refused because it settles (design §4.8 *A claim is a
@@ -6467,9 +6509,10 @@ class HostAgent(
                 return {"session": o.id, "at": at}
         return None
 
-    def _claim_repo(self, s: Session) -> str:
-        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`)."""
-        return mail.claim_repo(s, queue_mod.repo_roots(self._repos))
+    def _claim_repo(self, s: Session, names: Mapping[str, str] | None = None) -> str:
+        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`). `names` is the
+        readings' `queue.repo_roots`, from a caller that asks for many records and so makes it once."""
+        return mail.claim_repo(s, queue_mod.repo_roots(self._repos) if names is None else names)
 
     def _live_claims(self, ref: str | None = None, repo: str = "") -> Iterator[tuple[Session, str, str]]:
         """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given and
@@ -6478,10 +6521,11 @@ class HostAgent(
         counted apart*). Two ids of one repo are one entry by their number (`mail.same_claim`)."""
         now = datetime.now(UTC)
         want = mail.claim_key(ref, repo) if ref is not None else None
+        names = queue_mod.repo_roots(self._repos)
         for o in self._graph().values():
             if is_ended(o):
                 continue
-            theirs = self._claim_repo(o)
+            theirs = self._claim_repo(o, names)
             for e in o.progress:
                 if e.status != "claimed" or e.source != "declared":
                     continue

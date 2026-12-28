@@ -36,7 +36,8 @@ the person is looking, which would leave what falls due untold for two minutes (
 - `ao status --json`, `ao repo --json`, `ao promote status --json` and `ao service status --json` must each exit 0
   with JSON.
 - Each page is loaded twice, the first printed *cold* and the second judged against §4.5 *Page loads*'
-  budget (`BUDGET`, `WIRE_BUDGET`, `DOM_BUDGET`, TD-805): a page over it is told on the last line, naming
+  budget (`BUDGET`, `WIRE_BUDGET`, `DOM_BUDGET`, TD-805, and its size decoded, `DECODED_BUDGET`: 850 KB on the
+  Queue, 1 MB on any other page, TD-4345): a page over it is told on the last line, naming
   the page and its longest `Server-Timing` step, and fails nothing (TD-881).
 - It reads the home's press timings (`press-timings.jsonl`, the person's own presses, TD-3191): a control whose
   presses over the last week have a median, press to answer, over `PRESS_BUDGET` is told on the last line, one line
@@ -121,6 +122,10 @@ DOWN = 3  # `ao`'s exit when the host agent does not answer (§4.7)
 # the HTML on the wire, and DOM ready, in seconds and bytes
 BUDGET = {"/": 0.5, "/inbox": 0.5, "/queue": 0.5, "/repo/shiftlead": 0.5, "/settings": 0.2}
 WIRE_BUDGET = 150 * 1024
+# the HTML decoded, by route, as `(bytes, as told)` (TD-4345): a page that grows with the home holds on the wire long
+# after it has grown past this
+DECODED_BUDGET = {"/queue": (850 * 1024, "850 KB")}
+DECODED_DEFAULT = (1024 * 1024, "1 MB")
 PRESS_BUDGET = 1.0  # §4.5 *Responsiveness*: a press's answer, in seconds, its median over the week told (TD-3191)
 PRESS_WEEK = 7 * 86400.0
 ROWS_BUDGET = 2000.0  # §4.5 *Responsiveness*: what a move waits to be drawn, ms, the week's median (TD-3581)
@@ -204,7 +209,7 @@ def load(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> tuple[s
 
 def fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> dict[str, Any]:
     """One GET taking gzip, as a browser does: its page, route, status, first byte and total (seconds), its
-    bytes on the wire, its `Server-Timing`, why it failed (None when it did not) and whether it was slow — no
+    bytes on the wire and decoded, its `Server-Timing`, why it failed (None when it did not) and whether it was slow — no
     answer within `bound`, or a body still coming at it."""
     t0 = time.monotonic()
     first, body, status, why, timing, zipped, slow = None, b"", None, None, "", False, False
@@ -235,7 +240,7 @@ def fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> dict[s
         why = f"{page} {route}: status {status}"
     elif why is None and not body.rstrip().lower().endswith(b"</html>"):
         why = f"{page} {route}: the body does not end its </html> ({len(body)} bytes)"
-    got = {"page": page, "route": route, "status": status, "first": first, "total": total, "bytes": wire}
+    got = {"page": page, "route": route, "status": status, "first": first, "total": total, "bytes": wire, "decoded": len(body)}
     return got | {"timing": timing, "why": why, "slow": slow}
 
 
@@ -257,12 +262,12 @@ def timed_fetch(base: str, page: str, route: str, bound: float = PAGE_BOUND) -> 
         return box["got"]
     if "error" in box:
         e = box["error"]
-        return {"page": page, "route": route, "status": None, "first": None, "total": 0.0, "bytes": 0, "timing": ""} | {
+        return {"page": page, "route": route, "status": None, "first": None, "total": 0.0, "bytes": 0, "decoded": 0, "timing": ""} | {
             "why": f"{page} {route}: {e}",
             "slow": False,
         }
     why = f"{page} {route}: no answer within {bound:g} s"
-    return {"page": page, "route": route, "status": None, "first": None, "total": bound, "bytes": 0, "timing": ""} | {
+    return {"page": page, "route": route, "status": None, "first": None, "total": bound, "bytes": 0, "decoded": 0, "timing": ""} | {
         "why": why,
         "slow": True,
     }
@@ -300,6 +305,9 @@ def over_budget(got: dict[str, Any], dom: float | None = None) -> str | None:
         over.append(f"first byte {got['first']:.2f} s over {fb:g} s")
     if got["bytes"] > WIRE_BUDGET:
         over.append(f"{got['bytes'] // 1024} KB of HTML over {WIRE_BUDGET // 1024} KB")
+    most, named = DECODED_BUDGET.get(got["route"], DECODED_DEFAULT)
+    if got["decoded"] > most:
+        over.append(f"{got['decoded'] // 1024} KB of HTML decoded over {named}")
     if dom is not None and dom > DOM_BUDGET:
         over.append(f"DOM ready {dom:.2f} s over {DOM_BUDGET:g} s")
     if not over:

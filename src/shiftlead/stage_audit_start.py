@@ -82,17 +82,7 @@ def told(
             f"`ao td reserve`, filed with `ledger.py new` in a pull request of ledger files alone), and {keep}."
         )
     else:
-        lines.append(
-            f"You look where your brief says, group the findings by cause, at most {cap} an entry, and {keep} "
-            "(design §4.9c *Findings that share a cause share an entry*). Each entry's id comes from `ao td reserve`, "
-            "filed with `ledger.py new`, and carries two sections written with `ledger.py edit`: `**Cause:**`, one "
-            "line, a path followed by the words in it the findings share (`src/x.py entry_role`), or `#<n>`, a "
-            "pull request merged in your range; and `**Findings:**`, one line a finding, "
-            "`- <where> — <what> (Cause: <cause>)`, `<where>` a path, `<path>:<n>` or `<path>:<n>-<m>`. Findings with "
-            f"different causes are never in one entry, and a cause's entries are as few as {cap} a piece allows. You "
-            "file every entry in **one filing pull request** of ledger files alone, rebase it on the default branch, "
-            "post its fact-check, and end with it open: never merge it, since the home merges it after your end."
-        )
+        lines.append(_batched(cap, keep))
     if fixes:
         paths = ", ".join(f"`{g}`" for g in fixes["paths"])
         lines.append(
@@ -147,13 +137,13 @@ def told(
         lines.append(
             "- `findings-filed --filing <n>`: `--reason` names each entry you filed in this run (`TD-n`, …), at "
             "least one, each filed in it; `<n>` is your filing pull request, still open, adding the file of each "
-            "entry named and of no other, and each entry's cause and findings are as above."
+            "entry named and of no other, and each entry's group and findings are as above."
         )
     else:
         lines.append(
             "- `findings-filed [--filing <n>] [--fix-pr <n>]`: `--reason` names each entry you filed in this run "
             "(`TD-n`, …), each filed in it, with `--filing` your filing pull request, still open, adding the file of "
-            "each entry named and of no other, each entry's cause and findings as above; `--fix-pr` is your fix pull "
+            "each entry named and of no other, each entry's group and findings as above; `--fix-pr` is your fix pull "
             "request; at least an entry or the fix pull request. A run whose every finding is wording names its fix "
             "pull request alone, with no entry and no filing pull request. " + fix_check
         )
@@ -177,6 +167,39 @@ def told(
         + "the last choice."
     )
     return "\n".join(lines)
+
+
+def _batched(cap: flow3.Batch, keep: str) -> str:
+    """What a run under `batch:` is told of grouping and filing (§4.9c *Findings worked together share an entry*)."""
+    return (
+        f"You look where your brief says, group the findings by file and kind, and {keep} (design §4.9c *Findings "
+        "worked together share an entry*). An entry holds findings one session would fix together, at most "
+        f"{cap.findings} findings in {cap.files} different files: start from one file's findings of one kind and, "
+        "where there is room, add those of files a builder would have open with it. The kinds are four: `tests` "
+        "(tests, or a check that is not needed), `documents` (wording alone), `code` (code, with nothing a "
+        "person, a caller or a record would see) and `behaviour` (what the program does). A `behaviour` finding "
+        "is alone in its entry, and so is a finding that needs a design, in an entry that is `design-first`. "
+        "What one change cures is one finding, however many places it names. Two entries of one kind with a file "
+        "in common that would fit in one are refused, unless one is `behaviour`, `design-first` or has a "
+        "blocker. Each entry's id comes from `ao td reserve`, filed with `ledger.py new`, takes the highest "
+        "Priority among its findings, and carries two sections written with `ledger.py edit`: `**Group:**`, one "
+        "line, `<kind> — <what the findings share>`, and `**Findings:**`, one line a finding, `- <where> — "
+        "<what> (Cause: <cause>)`, `<where>` a path, `<path>:<n>` or `<path>:<n>-<m>`. Each finding names its "
+        "own cause: a path followed by at least one word that is in that file (`src/x.py entry_role`), or "
+        "`#<n>`, a pull request merged in your range. **Before you file a new entry, look for an open one of the "
+        "same kind naming the same file, and add to it where you can**: it can be added to where it is open on the "
+        "default branch, has a `**Group:**`, is `Kind: build`, has no blocker and no session has begun it (no stage "
+        "holds it and no session claims it). Put your lines after its lines, which stay word for word and in order, "
+        "with `ledger.py edit TD-n --section Findings`; mend its title, `Location:` and Priority where they no longer "
+        "fit; keep its kind, inside the limit; and name it in your end's `--reason` beside the entries you filed. "
+        "A refusal that says an entry cannot be added to, or was not named, is cured on the same pull request: put "
+        "those lines in a new entry under an id from `ao td reserve` and give the old one back its own, or name the "
+        "one you added to; one that says two would fit in one tells you which to add to. You file every entry "
+        "in **one filing pull request** of "
+        "ledger files alone, rebase it on the default branch, post its fact-check, and end with it open: never "
+        "merge it, since the home merges it after your end. Tell the fact-check's reader to read each finding's "
+        "cause, and to look for a `behaviour` filed as another kind."
+    )
 
 
 def _list(base: str | None, listed: Mapping[str, Any] | None) -> list[str]:
@@ -218,12 +241,16 @@ def _coverage(cfg: coverage.Config, measured: Mapping[str, Any] | None) -> list[
         "Every uncovered changed line is in a finding's `<path>:<n>` or `<path>:<n>-<m>` (a bare path covers only a "
         "file its tool's report did not list), of an entry you file or one open at the default branch's head, or "
         f"in a waiver: at most {cfg.waive_max} lines waived, each a line only the live system reaches.",
+        "An entry of uncovered lines asks its build to end each line in one of three ways, never *add tests*: tested; "
+        "removed, where nothing can reach it or another check covers it; or excused, where only "
+        "the live system runs it.",
     ]
     if below:
         said = ", ".join(f"{b['where']} {b['figure']} {b['got']}% (goal {b['goal']}%)" for b in below)
         out.append(
             f"Goals below: {said}. Each needs an entry with `**Cause:** coverage goal`, Priority Medium, a "
-            "`**Findings:**` line per goal below, its `<where>` the tool's name (`coverage` for the list's goal): one "
+            "`**Findings:**` line per goal below, each citing `coverage goal` (such an entry, as one of `coverage "
+            "waivers`, has no `**Group:**`), its `<where>` the tool's name (`coverage` for the list's goal): one "
             "you file, or one open at the default branch's head with that tool's line."
         )
     return out
@@ -374,7 +401,7 @@ def launch(
             ledger=str(cfg.ledger or ""),
             listed=listed,
         ),
-        brief=brief_for(audit, place, flow_dir, read),
+        brief=brief_for(audit, place, flow_dir, read, checkout),
     )
     try:
         prompt, made = role.compose(

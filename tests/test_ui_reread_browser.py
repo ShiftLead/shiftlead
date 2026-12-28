@@ -497,9 +497,17 @@ def say_refused(pg):
     return got
 
 # every proxy of a card's ⋯ menus beside the control it presses
-PROXIES = '''(id) => [...T.card(id).querySelectorAll(".qproxy")].map((p) => {
+PROXIES = '''(id) => (T.card(id).querySelectorAll("details.qdots:not(.qhid)").forEach((d) => AO.fillMenu(d)),
+  [...T.card(id).querySelectorAll(".qproxy")]).map((p) => {
   const x = T.row(T.card(id), p.dataset.pxMsg).querySelector(`[data-px="${p.dataset.px}"]:not(.qproxy)`);
   return [p.textContent.trim(), x ? x.dataset.pxl : null]; })'''
+
+# the two boxes of `id`'s card marked, and every press of a row's own control caught and recorded in `hit`
+SPY = '''(id) => { window.hit = [];
+  T.card(id).querySelectorAll(".qask.boxed > details.qdots").forEach((d, i) => { d.dataset.probe = i; });
+  document.addEventListener("click", (e) => { const x = e.target.closest("[data-px]:not(.qproxy)");
+    if (!x) return; e.preventDefault(); e.stopImmediatePropagation();
+    window.hit.push([x.closest(".mailrow").dataset.msg, x.dataset.pxl]); }, true); }'''
 
 # a second question reaches a one-question card: the drawn question keeps its ⋯ controls
 @case
@@ -516,6 +524,7 @@ def second_question(pg):
 @case
 def renumbered(pg):
     load(pg)
+    pg.evaluate(PROXIES, TWO)  # its ⋯ opened before the re-read: the patch keeps its names right (TD-4342)
     pg.evaluate('''async (id) => { T.put((d) => { const r = T.card(id, d).querySelector(".mailrow");
       const xs = [...r.querySelectorAll("[data-px]")]; xs.forEach((x) => { x.dataset.px = String(Number(x.dataset.px) + 1); });
       const b = d.createElement("button"); b.className = "btn sm qhid"; b.dataset.px = "0"; b.dataset.pxl = "Lift the hold"; b.textContent = "Lift the hold";
@@ -530,6 +539,76 @@ def renumber_all(pg):
     return pg.evaluate('''async () => { await T.read(); T.gone(); let n = 0;
       T.put((d) => d.querySelectorAll("#qcards .qblock .qplace").forEach((x) => { x.textContent = x.textContent.replace(/\\d+/, (v) => { n += 1; return String(Number(v) + 1); }); }));
       await T.read(); return { numbered: n > 1, gone: T.gone() }; }''')
+
+# the pointer and the focus off every card, which holds no card against a patch
+def let_go(pg):
+    pg.mouse.move(2, 2)
+    pg.evaluate("() => document.activeElement.blur()")
+
+# a box of a card with two questions: its ⋯ opened by a press, `Enter` and the arrows lists one set of names, and each
+# presses its own box's control (TD-4342). The controls are caught before they act: what is under test is which is pressed
+@case
+def box_menu(pg):
+    out = {}
+    for how in ("press", "Enter", "ArrowDown"):
+        load(pg)
+        pg.evaluate(SPY, TWO)
+        for i in (0, 1):
+            mark = pg.locator(f'[data-probe="{i}"] > summary')
+            want = pg.evaluate("(i) => [...document.querySelectorAll(`[data-probe='${i}'] ~ .qmail [data-px]`)]"
+                               ".map((x) => [x.closest('.mailrow').dataset.msg, x.dataset.pxl])", str(i))
+            listed = []
+            for k in range(len(want)):
+                if how == "press":
+                    mark.click()
+                else:
+                    mark.focus()
+                    pg.keyboard.press(how)
+                names = pg.locator(f'[data-probe="{i}"] .menu [role="menuitem"]')
+                listed = names.all_inner_texts()
+                pg.evaluate("() => { window.hit = []; }")
+                names.nth(k).click()
+                out.setdefault("hit", []).append(pg.evaluate("window.hit") == [want[k]])
+            said = mark.get_attribute("aria-label").removeprefix("more: ").split(", ")
+            out.setdefault("same", []).append(bool(want) and listed == [n for _, n in want] == said)
+    return {"same": all(out["same"]), "hit": bool(out["hit"]) and all(out["hit"])}
+
+# the row swapped: a ⋯ whose item has no names left is hidden, and one never opened lists the new row's
+@case
+def menu_emptied(pg):
+    load(pg)
+    pg.evaluate(SPY, TWO)
+    pg.locator('[data-probe="0"] > summary').click()
+    pg.keyboard.press("Escape")
+    let_go(pg)  # a card the person is on holds (§4.5 screen 12)
+    pg.evaluate('''async (id) => { T.put((d) => { const [a, b] = T.card(id, d).querySelectorAll(".qask.boxed .mailrow");
+      a.querySelectorAll("[data-px]").forEach((x) => x.remove());
+      const x = b.querySelector("[data-px]"); x.dataset.pxl = "A new name"; x.textContent = "A new name"; });
+      await T.read(); }''', TWO)
+    got = pg.evaluate('''(id) => [...T.card(id).querySelectorAll(".qask.boxed > details.qdots")].map((d) =>
+      [d.hidden, d.querySelector("summary").getAttribute("aria-label")])''', TWO)
+    mark = pg.locator(f'.qcard[data-card="{TWO}"] .qask.boxed > details.qdots').nth(1)
+    mark.locator("summary").click()
+    return {"hidden": [h for h, _ in got], "emptied": got[0][1] == "more: ", "renamed": "A new name" in got[1][1],
+            "listed": "A new name" in mark.locator('[role="menuitem"]').all_inner_texts()}
+
+# a question's ⋯ opened and closed on the card's page is no change to its re-read. A one-question card's is its
+# header's, which the re-read compares whole (`AO.sameDrawn`): a change swaps it for a new node
+@case
+def menu_on_card_page(pg):
+    load(pg, card_path(ONE))
+    pg.evaluate("async () => { await T.read(); T.gone(); }")
+    mark = pg.locator(".qcard > .qhead .qright > details.qdots")
+    mark.locator("summary").click()
+    built = mark.locator(".qproxy").count()
+    # taken before the menu closes: the page patches the reading it holds as soon as the card is let go
+    pg.evaluate('() => { T.qright = document.querySelector(".qcard > .qhead .qright"); }')
+    pg.keyboard.press("Escape")
+    let_go(pg)
+    # another word of the header moves, so the re-read is patched in: the ⋯'s part of it is not swapped
+    got = pg.evaluate('''async () => { T.put((d) => { d.querySelector(".qcard > .qhead .qtitle").textContent = "other words"; }); await T.read();
+      return { patched: document.querySelector(".qcard > .qhead .qtitle").textContent === "other words", kept: T.qright.isConnected }; }''')
+    return {"built": built > 0, "open": mark.get_attribute("open"), **got}
 
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -584,6 +663,9 @@ EXPECTED = {
     },
     "second_question": {"some": True, "kept": True, "asks": 1},
     "renumbered": {"named": True, "lift": True},
+    "box_menu": {"same": True, "hit": True},
+    "menu_emptied": {"hidden": [True, False], "emptied": True, "renamed": True, "listed": True},
+    "menu_on_card_page": {"built": True, "open": None, "patched": True, "kept": True},
     "renumber_all": {"numbered": True, "gone": []},
     "stub_status": {"stub": "stalled", "changed": True, "back": True},
     "stub_retopped": {"reread": True, "read": True, "moved": True, "drawn": True, "numbers": []},

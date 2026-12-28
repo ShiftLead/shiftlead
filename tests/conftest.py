@@ -58,7 +58,7 @@ if not os.environ.get("PYTEST_XDIST_WORKER") and (
 
 from _stubs import AgentShellStub, ComposerStub, HookFedStub, refuse_home_binaries
 
-from sessionorc import paths, person_words, scratch
+from sessionorc import paths, person_words, queuereader, scratch
 from sessionorc.agent import HostAgent
 from sessionorc.tmux import Tmux
 
@@ -82,6 +82,32 @@ def _no_node_holds(monkeypatch: pytest.MonkeyPatch) -> None:
     from sessionorc import teamstore
 
     monkeypatch.setattr(teamstore, "NODE_HOLDS", teamstore.NodeHolds())
+
+
+@pytest.fixture(autouse=True)
+def _no_kept_home_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Design §4.4 *A home call's module is found once*: the modules a process keeps would answer past a test's own
+    `entry_points`. Every test starts with none kept and leaves none."""
+    from sessionorc import agent_stage
+
+    monkeypatch.setattr(agent_stage, "_found", {})
+
+
+@pytest.fixture(autouse=True)
+def _no_kept_real_paths() -> None:
+    """Design §4.4 *Where a path really is, is kept for a minute*: what the process keeps of one test's links would
+    answer for the next's. Every test starts with no path kept."""
+    paths.forget_real()
+
+
+@pytest.fixture(autouse=True)
+def _no_known_prefixes(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Design §4.4 *An entry's id carries its repo's short name*: what a process learned of repos (`entryid.learn`)
+    says how a page writes an id. Every test starts knowing none, so no test's repos change another's pages."""
+    from sessionorc import entryid
+
+    for name, empty in (("_REPO_PREFIXES", {}), ("_REPO_IDS", {}), ("_SPELLED", {}), ("_SEEN", set())):
+        monkeypatch.setattr(entryid, name, empty)
 
 
 @pytest.fixture(autouse=True)
@@ -123,6 +149,14 @@ def _no_real_cutshort_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     from sessionorc import cutshort
 
     monkeypatch.setattr(cutshort, "SWEEP", lambda *a, **k: [])
+    monkeypatch.setattr(cutshort, "LOOK", lambda *a, **k: set())
+
+
+@pytest.fixture(autouse=True)
+def _queue_read_in_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No agent of a test starts the Queue's reader child (design §4.4 *The pass runs in a process of its own*,
+    TD-4314): each derives in the test's own process; `tests/test_queue_reader.py` holds the child."""
+    monkeypatch.setattr("sessionorc.queuereader.READER", queuereader.LocalReader)
 
 
 @pytest.fixture(autouse=True)

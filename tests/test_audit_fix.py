@@ -123,11 +123,11 @@ class Store:
     def audit(self, team, key):
         return copy.deepcopy(self.record)
 
-    def put_audit(self, team, key, record):
+    def put_audit(self, team, key, record, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.writes.append("audit")
 
-    def put_fix(self, team, key, record, job, why):
+    def put_fix(self, team, key, record, job, why, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.jobs_[job["id"]] = copy.deepcopy(dict(job))
         self.writes.append("fix")
@@ -206,7 +206,7 @@ def end(
         facts=forge if forge is not None else Forge(fix_pr()),
         filing=filing,
         cap=lambda _team, _key: batch,
-        check_filing=(lambda named, n, run, cap: filed) if filed is not None else None,
+        check_filing=(lambda named, n, run, cap, _mine: filed) if filed is not None else None,
     )
 
 
@@ -238,7 +238,7 @@ def test_findings_filed_names_entries_and_its_fix_pull_request_together():
 def test_under_batch_a_wording_only_run_ends_with_its_fix_pull_request_alone():
     """TD-3038's Log: under `batch:` `findings-filed --fix-pr <n>` with no entry and no `--filing` is a whole end, so
     `filing_refusal` and `end_refusal` let a fix pull request stand in for an entry."""
-    assert flow3.batch_of(wise()["audits"][0]) == 5, "design-wise's docs audit batches by cause"
+    assert flow3.batch_of(wise()["audits"][0]) == flow3.Batch(15, 3), "design-wise's docs audit batches"
     store = Store(run())
     got = end(store, "findings-filed", "", fix=77, batch=5)
     assert got["went"] == "done" and store.writes == ["fix"]
@@ -385,7 +385,7 @@ class MemStore:
     def audit(self, team, key):
         return copy.deepcopy(self.audits.get((team, key)))
 
-    def put_audit(self, team, key, record):
+    def put_audit(self, team, key, record, **_kw):
         self.audits[(team, key)] = copy.deepcopy(dict(record))
 
     def audit_versions(self, team, key):
@@ -443,7 +443,7 @@ class JobStore:
     def jobs(self):
         return {self.record["id"]: copy.deepcopy(self.record)}
 
-    def put_job(self, record, why):
+    def put_job(self, record, why, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.writes.append(why)
 

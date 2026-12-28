@@ -74,6 +74,7 @@ def _job_notice(
     row = rows.get(pr) if pr is not None else None
     return {
         "key": key,
+        "team": str(record.get("team") or ""),
         "job": True,
         "seat": SEAT_WORDS.get(seat, seat),
         "object": lane_of(record),
@@ -100,6 +101,7 @@ def _audit_notice(
     ended = run.get("ended") or {}
     return {
         "key": f"{AUDIT_KEY}{team}/{name}",
+        "team": team,
         "job": False,
         "seat": "audit",
         "object": f"{name} of {team}",
@@ -121,8 +123,9 @@ def notices(
     docs: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
     """What each job and audit record that waits on the person draws: `{key, job, seat, object, pr, entry, url, reason,
-    since, count}`, the oldest first. `rows` are the repo's pull requests (open and recently merged or closed), `orders`
-    its board's open decided lines (`teamrun.work_orders`) and `docs` each team's flow."""
+    since, count, team}`, the oldest first (`team` "" for a job a Delete let go). `rows` are the repo's pull requests
+    (open and recently merged or closed), `orders` its board's open decided lines (`teamrun.work_orders`) and `docs`
+    each team's flow."""
     by_number = {r["number"]: r for r in rows if isinstance(r.get("number"), int)}
     by_key = {key: o for o in orders if (key := stage_job.order_key(o))}
     out = []
@@ -184,7 +187,7 @@ def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[
             out = {k: v for k, v in record.items() if k != "person_line"}
             if out.get("waits") == "person" and not out.get("closed_at"):
                 out.setdefault("person_reason", _reason(record))
-            store.put_job(out, "its board line is retired")
+            store.put_job(out, "its board line is retired", again=True)
     for (team, name), found in audits.items():
         if not found.get("person_line"):
             continue
@@ -193,7 +196,7 @@ def retire(store: StageStore, boards: Mapping[str, Any] | None, close: Callable[
             line = str((run or {}).get("person_line") or "")
             if not run or not line or line in failed:
                 continue
-            store.put_audit(team, name, {k: v for k, v in run.items() if k != "person_line"})
+            store.put_audit(team, name, {k: v for k, v in run.items() if k != "person_line"}, again=True)
 
 
 def _waiting(store: StageStore, key: str) -> tuple[Mapping[str, Any], str]:
@@ -235,7 +238,9 @@ def offer_again(store: StageStore, key: str, read_pr: Callable[[int], Mapping[st
         if _own_pr(record) != pr:
             raise Refused(f"{key} changed as you pressed: press again")
         out = stage_job.cleared(record)
-        store.put_job(stage_job.let_go(out) if state not in (None, "open") else out, "the person offered it again")
+        store.put_job(
+            stage_job.let_go(out) if state not in (None, "open") else out, "the person offered it again", again=True
+        )
 
 
 def dismiss(store: StageStore, key: str, reason: str) -> None:
@@ -247,7 +252,7 @@ def dismiss(store: StageStore, key: str, reason: str) -> None:
             record, now = _waiting(store, key)
             if now != reason:
                 raise Refused(changed)
-            store.put_job({**record, "dismissed": now}, "the person dismissed its notice")
+            store.put_job({**record, "dismissed": now}, "the person dismissed its notice", again=True)
         return
     team, slash, name = key.removeprefix(AUDIT_KEY).partition("/")
     with store.locked():
@@ -256,7 +261,7 @@ def dismiss(store: StageStore, key: str, reason: str) -> None:
             raise Refused(f"{key} no longer waits on you")
         if run["person_reason"] != reason:
             raise Refused(changed)
-        store.put_audit(team, name, {**run, "dismissed": reason})
+        store.put_audit(team, name, {**run, "dismissed": reason}, again=True)
 
 
 def pr_numbers(jobs: Mapping[str, Mapping[str, Any]]) -> Collection[int]:

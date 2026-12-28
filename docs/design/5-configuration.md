@@ -21,7 +21,7 @@
   under the node banner — *hosts.yml changed: name kmaster → box — restart pending* — naming each
   value that moved, the agent's (from its `host` and `identity` answers) against the file's.
   A node's `link:`
-  key is the node→home link of §4.4a (built for a container node; a machine node's code is built, its ssh link has not run live and none is in use, §7 phase 2). **`home:`** names the host whose agent holds the org's graph
+  key is the node→home link of §4.4a (built for a container node, and for a machine node, whose ssh link has run live since 2026-12-27, §7 phase 2). **`home:`** names the host whose agent holds the org's graph
   and mail; an agent whose file names no `home:`, or names itself, is the home. On Paul's machines
   it is `home: kmaster`.
 - **The settings a person moves** (the ADR [settings
@@ -137,10 +137,11 @@ scale: {live: {kmaster: 30}}                 # TD-1529, §4.9 *The bounds*: per 
 sweep: {on: false, every: 7d, profile: grind}   # TD-1061, §4.9b *The sweep*: on, ao team start gives every team it starts a sweeper seat, one filled per repo, due once its board's Swept: stamp is `every` old (read each tick); profile from the next start, absent the role's precedence; a team's own sweeper seat wins
 director: {level: conservative, groom: 7d, work: off, watch: 1h, delegate: [], merge_paths: docs, review: none, digest_at: "08:00"}    # TD-657, §4.9b *The director answers what is passed up to it*: conservative | extrapolate | liberal; groom every <duration> | off (how long after the director's last concluded groom pass the next is due, §6 rule 3 `groom`; printed by `ao prefs` and drawn by the Director card). TD-1910, §4.9b *The director works for the person* (`work` and `watch` built by TD-1934, `direct` by TD-1938, `decide` by TD-3131, the rest by TD-1936): work on | off (off, the default, answers only); watch every <duration>; delegate a list of merge | direct | decide (`decide` answers only what a board's own `Delegates:` line grants the director seat); merge_paths `docs` (each repo's own `[precheck-paths]` docs globs less `docs/design.md`, `docs/design/**`, `docs/briefs/**`, `docs/decisions/**`, `**/AGENTS.md`, `**/CLAUDE.md`, `**/GEMINI.md`, `docs/claude-memory/**` and the repo's `held:`, the default) or a list of globs, the host agent's bound on what `merge` may merge; review none | digest | each; digest_at a local time, read only under digest; `answers: [scope, style]` (§4.9j; *designed, not built*, TD-4179) the kinds of question the director answers by itself, of scope | risk | spending | style | permissions, none by default
 repos:                                        # per registered checkout, by its directory name; `about: <line>` (TD-3634) is the person's description of a repo, over `about:` in its .shiftlead.yml, §4.9f *The accounts*
-  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
+  shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on, explain: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent; `explain` (designed, not built, TD-4467), §4.9i *Turning it off*: off starts no explainer for the repo's questions, on when absent
 personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
-person:                                       # the person's own — nothing here reaches a policy
+person:                                       # the person's own — nothing here reaches a policy, but `name`
+  name: paul                                  # TD-4163 (designed, not built, TD-4410), §4.4d *Whose home it is*: who this home's person is on each repo's `People:` line; absent, the checkout's git user.name where the line lists it, else that line's one name, either given up where another home on another account has as good a claim; on a repo whose ledger names nobody, git's name as it is, never given up. `repos.<repo>.person` (the same) is the name on that repo alone, read there in place of this one
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
   answer_undo: 5                              # TD-3492, TD-3496: seconds an answer pressed on the Queue waits before it is sent, with Undo, 0–30; 0 sends at once; below
@@ -184,6 +185,8 @@ reach:                                        # §4.5b *The setting*: the person
   and `label` (what the person reads in place of the name), and `approvals` (which work comes to the person at an
   approval step, by stage key: `every`, `far-reaching` or `never`; absent, as the flow says; §4.9h *The team's setting*;
   *designed, not built*, TD-4109);
+  `stand_ins` maps a model a flow names to the model the team runs in its place (absent, the flow's own; §4.9d *A team may run
+  another model in place of one its flow names*; *designed, not built*, TD-4451);
   `flow` names the one format-3 flow the team runs, by its name (§4.9c has no flow id); `schedule` names a
   `login:` of the list, as `<tool>:<name>`, where it named a `profile:`; `balance` keeps `prs` and `oldest` and loses `review`; `size`, `max` and `on_work` go (a started team takes
   work as it appears, §4.9d *When it runs*).
@@ -352,7 +355,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
   TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
   audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644). A block there that writes
-  `name:` adds an audit of the repo's own, its `brief:` a path in the repo (*designed, not built*, TD-4124; §4.9c *A repo adds an
+  `name:` adds an audit of the repo's own, its `brief:` a path in the repo (§4.9c *A repo adds an
   audit of its own to a built-in flow*). With no `hands-on:` under it, that flow reads the `design-wise:` block
   (*designed, not built*, TD-4286).
 
@@ -360,15 +363,16 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   paragraph stands in (§4.9f *The accounts*). A live copy older than TD-3634 does not know the key and refuses the whole
   file, so a repo writes it only once the live copy that serves it carries that build, on its node as well as on the home.
 
-  **`promote.each_home`** (*designed, not built*: read from TD-3958, acted on from TD-3971) is `true` or `false`, any other
+  **`promote.each_home`** (read from TD-3958; acted on from TD-3971) is `true` or `false`, any other
   value refused by name. `true` says that `run` installs a copy of the home it runs on, so with several homes on the repo
   each promotes its own; absent or `false`, the live copy is one for all of them and one home promotes it (§4.4c *Work that
   belongs to no team*). With one home it changes nothing. A live copy older than TD-3958 does not know the key and refuses
   the whole file, so a repo writes it only once the live copy of every home that has the repo
-  registered carries that build. This repo's is to be `true`, set by TD-3971.
+  registered carries that build. This repo's is `true`, set by TD-3971.
 
   **Which code host a repo is on** is no key of this file: it is agent-cadence's `forge`, in `docs/cadence.toml` or the
-  machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114).
+  machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). The same word picks how its pull requests are read (§4.4
+  *Which code hosts are read*; *designed, not built*, TD-4463), and the sign-in is the host's own tool's, never a key here.
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
@@ -532,12 +536,11 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   so it adds no read to a brief's composition, a container node's included. Its text carries the old pin's
   cure in one sentence after the line: *where the line is refused because `--trailers` is unrecognized or `squash-message` is not
   a choice (a pin older than agent-cadence TD-233), merge with `gh pr merge {pr} --squash`*. That fallback lasts only until the repo's
-  next sync bump. The slot is the GitHub line, as `{gate}` and the home's PR reads assume `gh`; a
-  GitLab origin is outside these seams. The sync's own merge reads its tree instead (§6 *Sync*, `cadence.composes`). Every built-in brief or flow stage
+  next sync bump. That is GitHub's line; on GitLab the slot is `glab`'s (*What a brief says of a code host's tool*, below). The sync's own merge reads its tree instead (§6 *Sync*, `cadence.composes`). Every built-in brief or flow stage
   that has a session merge a PR names `{merge}`, never a bare `gh pr merge`, and says it is typed whole as
   one command, since `$m` does not survive a tool's separate calls: a line split at its `;` fails at
   `squash-message`, which finds no gate file, and nothing merges. That is never a cue to fall back to
-  the bare merge. The merge stays the literal `gh pr merge` before the line's ending, which a guard on that
+  the bare merge. The merge stays the literal `gh pr merge` (`glab mr merge` on GitLab) before the line's ending, which a guard on that
   command still sees), `{board}`
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
@@ -558,6 +561,50 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   past the cap is refused by name and is there, and any other failure stops the start rather than tell
   the brief a seam is absent — after every other slot, and fill a supplement's text as they fill the
   template's. `commands:` is also read in its older list form, `[{name, run}]`.
+  **What a brief says of a code host's tool** (TD-4466; *designed, not built*, TD-4484; until then every brief names `gh`, on any host). A session
+  works a merge request with `glab` where it works a pull request with `gh`, so no built-in text names either by itself. Each command is a slot, filled by the kind of code host
+  the repo is on, and on GitHub it gives the command it gives today.
+
+  *The kind* is `codehost.of`'s answer (§4.10 *Which code host a repo is on*) for **the home's own checkout of the repo**, whatever host the session runs on and
+  however that host's files are read: the repo is the same one, and the home's checkout can be asked without the link. So no start reads the origin on a node, and none needs the home's reading handed to it; both come
+  from the same origin and setting. `gitlab` takes the GitLab column. Any other kind, and none known, takes GitHub's, as today: no team starts on those hosts (§4.9d). On a GitHub
+  Enterprise host the `gh api` commands carry `--hostname <host>`, which `gh api` does not find by itself.
+
+  *Every start has it, by one road.* `teams.placed(cfg, org, repo, host, here)` puts on the config both what a start on another host needs: the node's venv, and the home's checkout of the repo
+  (`org.checkout(repo, here)`). Six starts name a node's venv, and each goes through it: a stage's, an audit's, a job's, a built-in seat's, a team's (its manager, tech lead, members and seats, and a member added
+  later), and the New session form's on another host, which finds the repo by its directory there, as its Project block does (`teams.repo_here`). A test refuses a venv set on a config anywhere else, so a new start cannot have the one
+  without the other. `ao new --host` finds the home's checkout the same way. A start with none put on it (`ao new` and the form on this host, or a node's own `ao new`) asks about the checkout it reads on this disk. A repo
+  checked out on a node alone has no checkout to ask about, so its kind is not known; no flow works one, since the home ends and merges a stage's work from its own checkout.
+
+  | slot | on GitHub | on GitLab |
+  |---|---|---|
+  | `{merge}` | the line above | `m=$(mktemp -d); <check> --pr {pr} --trailers "$m/gate"; <forge> squash-message {pr} --gate "$m/gate" --out "$m" && t="$(cat "$m/subject"; printf '\n\n'; cat "$m/body")" && glab mr merge {pr} --yes --auto-merge=false --squash --sha "$(cat "$m/sha")" --squash-message "$t" --message "$t"; r=$?; rm -rf "$m"; (exit $r)`, then the two sentences below |
+  | `{forge_cli}` | `gh` | `glab` |
+  | `{forge_pr}`, the commands on one | `gh pr` | `glab mr` |
+  | `{pr_merged}`, the last ten merged | `gh pr list --state merged --limit 10` | `glab mr list --merged --order merged_at --sort desc --per-page 10` |
+  | `{pr_merged_since}` | `gh pr list --state merged --search "merged:>=<that time, UTC>"` | `glab api --paginate "projects/:fullpath/merge_requests?state=merged&merged_after=<that time, UTC>&per_page=100"` |
+  | `{pr_merged_named}`, the merged ones whose title names an entry | `gh pr list --state merged --search "TD-n in:title"` | `glab api "projects/:fullpath/merge_requests?state=merged&in=title&search=TD-n"` |
+  | `{pr_diff}` | `gh pr diff <n>` | `git fetch origin && git fetch origin refs/merge-requests/<n>/head && git diff origin/<target>...FETCH_HEAD`, `<target>` the `target_branch` that `glab mr view <n> -F json` gives |
+  | `{pr_conflict}`, how a conflict reads | `gh pr view <n> --json mergeable` must not say `CONFLICTING` | `glab mr view <n> -F json` must not say `"has_conflicts":true` |
+  | `{pr_branch}` | `gh pr view <n> --json headRefName` | `glab mr view <n> -F json`, its `source_branch` |
+  | `{pr_retarget}` | `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<default>` | `glab mr update <n> --target-branch <default>` |
+  | `{pr_edit}`, a title or a body | `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`, with `-f title=…` or `-F body=@<file>` | `glab mr update <n>`, with `--title "…"` or `--description-file <file>` |
+  | `{pr_ready}` | `gh pr ready <n>` | `glab mr update <n> --ready` |
+  | `{pr_closed_head}` | `git fetch origin pull/<n>/head` | `git fetch origin refs/merge-requests/<n>/head` |
+
+  - *The merge on GitLab* is agent-cadence's own GitLab line (its procedure `cadence.md`, step 5) with `--auto-merge=false`, and with the message given to the merge commit too, as the home gives it (§4.9c *The merge on GitLab*). Without that, `glab` asks GitLab to merge later wherever the head has a pipeline
+    still running, a job that may fail among them, and exits 0 with nothing merged. Two sentences follow the line: *It merged only where `glab mr view <n> -F json` then says `"state":"merged"`: `glab` can exit 0
+    on one that did not.* And the old pin's cure, as on GitHub, its merge `glab mr merge {pr} --yes --auto-merge=false --squash`. The message goes on the command line, so one past
+    128 KB fails there and merges nothing.
+  - *GitLab's diff is git's*, since GitLab cuts a long one short. It is taken against the merge request's own target branch, as `gh pr diff` takes the pull request's base, so one stacked on another branch shows its own
+    commits alone.
+  - *Who has it.* Every built-in text that names a command of either tool: the seats' templates (the sweeper, the auditor, the hunter, the tech lead, the grinder, the designer, the manager in both its forms), the
+    flows' own stage texts, the jobs' and the standard audits'. A repo's supplement may name the slots too, and what it writes out itself is its own. So **a GitLab team has every seat a GitHub team has**: its stages never merge, and the seats that land
+    a pull request of their own, the sweeper's and the tech lead's entry among them, merge by `{merge}`.
+  - *Two texts name both tools* and take no slot, since they act on many repos: the director's brief and `team_skill.md`. The feedback run's (`feedback.md`) is about ShiftLead's own repo, on github.com, and keeps `gh`.
+  - *A test* fails on any other built-in text of a brief, a flow, a job or a standard audit that holds a `gh` or `glab` command, `refs/merge-requests` or `pull/<n>/head` outside a slot.
+  - *The slots are layout slots* in every other way: recorded at the launch and replayed as recorded.
+
   **What the cadence's guide slot holds** (TD-3452, built by TD-3588). `{cadence_guide}` is a block with a section of its own, **The cadence's
   rules**, in each of those ten: in the stage, audit, job and reviewer templates just before how the work ends, in the
   others just before *Your own rules*. Their first sentence no longer names the rules, and no built-in template carries

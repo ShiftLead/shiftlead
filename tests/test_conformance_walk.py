@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from sessionorc.adapters import CAPTURE_ENV
+from sessionorc.adapters import CAPTURE_ENV, Prompt
 
 pytestmark = pytest.mark.unit
 
@@ -26,8 +26,33 @@ SCRIPT = ROOT / "scripts" / "conformance.py"
 def _load():
     spec = importlib.util.spec_from_file_location("conformance_walk", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
+    mod.Walk.reader = lambda walk: StandIn(walk)  # a walk here reads no real tool's files
     return mod
+
+
+class StandIn:
+    """An adapter whose reads answer what a healthy tool's would for `walk`; a test breaks one by replacing
+    its method."""
+
+    def __init__(self, walk, gaps=()):
+        self.walk, self.gaps = walk, {name: object() for name in gaps}
+
+    def context(self, sid, cwd, profile=""):
+        return {"tokens": 1200, "at": None, "window": 200_000}
+
+    def prompts(self, sid, cwd, profile="", *, cursor=0):
+        cw = sys.modules[type(self.walk).__module__]
+        texts = (cw.SHORT_PROMPT, cw.permission_prompt(self.walk.adapter))
+        return [Prompt(at=None, text=t) for t in texts], None, 1
+
+    def spend(self, profile, cursors=None):
+        turn = {"conversation": self.walk.adapter_id, "model": "claude-sonnet-5", "cost": None}
+        return {"turns": [turn], "cursors": {}, "reason": "ok"}
+
+    def usage_for(self, profile):
+        return {"windows": [{"label": "5h", "pct": 1, "resets": None}], "reason": "ok"}
 
 
 def test_it_refuses_ci_and_a_walk_with_no_profile(monkeypatch, capsys):
@@ -68,14 +93,54 @@ def test_the_scratch_profile_is_the_named_ones_asking_its_permissions(tmp_path):
     assert got["permission_prompts"] == "all" and got["model"] == "sonnet" and got["account"] == "c"
     assert got["config_dir"] == str(Path("~/.claude-conformance").expanduser())
     assert "extra_args" not in got  # the adapter's `asking_args` come with `all` (§4.3, TD-823)
-    with pytest.raises(cw.Refused, match="no profile 'missing'"):
+    with pytest.raises(cw.Refused, match="no login or profile 'missing'"):
         cw.scratch_profile("claude-code", "missing", live)
     with pytest.raises(cw.Refused, match="runs gemini-cli"):
         cw.scratch_profile("claude-code", "other", live)
     with pytest.raises(cw.Refused, match="no config_dir"):
         cw.scratch_profile("claude-code", "grind", live)  # the person's own tool home is never walked
-    with pytest.raises(cw.Refused, match="no profile"):
-        cw.scratch_profile("claude-code", "default", tmp_path / "absent.yml")
+    with pytest.raises(cw.Refused, match="no config_dir"):
+        cw.scratch_profile("claude-code", "default", tmp_path / "absent" / "profiles.yml")
+
+
+def _logins(home: Path, folder: Path, **more) -> Path:
+    """A switched home: `logins.yml` alone, no `profiles.yml`; returns where `profiles.yml` would be."""
+    entry = {"folder": str(folder), "account": "claude-code:c", "pin": "sonnet", **more}
+    data = {"logins": {"claude-code:conformance": entry}, "accounts": {}, "forgotten": {}}
+    (home / "logins.yml").write_text(json.dumps(data), encoding="utf-8")
+    return home / "profiles.yml"
+
+
+def test_a_switched_home_with_no_profiles_yml_finds_the_login_by_name(tmp_path):
+    """TD-3748: the walk and the smoke take the entry from the login, which loads back from the scratch home."""
+    from shiftlead import profiles
+
+    cw = _load()
+    cfg = tmp_path / "claude-conformance"
+    live = _logins(tmp_path, cfg, unattended_args=["--x"])
+    for smoke, prompts in ((False, "all"), (True, "skip")):
+        entry = cw.scratch_profile("claude-code", "conformance", live, env={}, smoke=smoke)
+        home = tmp_path / f"scratch-{prompts}"
+        home.mkdir()
+        cw.write_profiles(home, "conformance", entry)
+        p = profiles.load(home / "profiles.yml")[0]["conformance"]
+        assert (p.adapter, p.account, p.model, p.config_dir) == ("claude-code", "c", "sonnet", cfg)
+        assert (p.permission_prompts, p.unattended_args) == (prompts, ["--x"])
+    assert not live.exists()  # the live home is read, never written
+    with pytest.raises(cw.Refused, match=r"no login or profile 'missing'.*conformance"):
+        cw.scratch_profile("claude-code", "missing", live)
+
+
+def test_a_metered_logins_prices_reach_the_scratch_home(tmp_path):
+    from shiftlead import profiles
+
+    cw = _load()
+    live = _logins(tmp_path, tmp_path / "api", billing="metered", prices={"input": 3, "output": 15})
+    home = tmp_path / "scratch"
+    home.mkdir()
+    cw.write_profiles(home, "conformance", cw.scratch_profile("claude-code", "conformance", live, env={}))
+    p = profiles.load(home / "profiles.yml")[0]["conformance"]
+    assert p.metered and p.prices == {"input": 3.0, "output": 15.0}
 
 
 def test_a_config_dir_shared_or_the_tools_default_is_refused(tmp_path, monkeypatch):
@@ -141,7 +206,7 @@ def test_the_seat_smoke_keeps_the_profiles_own_prompts_and_takes_a_shared_home(t
     )
     got = cw.scratch_profile("gemini", "a", live, env={}, smoke=True)
     assert got["permission_prompts"] == "skip" and got["config_dir"] == str(tmp_path / "x")
-    assert "permission_prompts" not in cw.scratch_profile("gemini", "b", live, env={}, smoke=True)
+    assert cw.scratch_profile("gemini", "b", live, env={}, smoke=True)["permission_prompts"] == "skip"  # the default
     with pytest.raises(cw.Refused, match="shares it with b"):
         cw.scratch_profile("gemini", "a", live, env={})
 
@@ -292,7 +357,8 @@ def test_the_walk_takes_every_step_in_order(tmp_path):
     walk = cw.Walk("claude-code", "conformance", tmp_path, fake, out=said.append)
     assert walk.run()
     assert [n for n, ok, _ in walk.results if ok] == [
-        "launch", "first hook", "a short prompt", "a permission", "a doorbell", "a resume", "the transcript"
+        "launch", "first hook", "a short prompt", "a permission", "a doorbell", "a resume", "the transcript",
+        "the reads"
     ]  # fmt: skip
     assert walk.id == "ao-walk-2" and walk.adapter_id == "tool-1"  # resumed on the same tool session
     assert "allowed: Bash: ao inbox" in said[4]
@@ -444,7 +510,7 @@ def test_capture_saves_each_steps_pane_and_title(tmp_path, monkeypatch):
         "a doorbell needs-you",
         *steps[4:],
     ]
-    assert snaps[0] == ("launch", "ao-walk-1") and snaps[-1] == ("the transcript", "ao-walk-2")
+    assert snaps[0] == ("launch", "ao-walk-1") and snaps[-1] == ("the reads", "ao-walk-2")
     seen = []  # the dialog is snapped while it is up, before the press answers it
     dialog = FakeAgent(tmp_path, channel=False)
     real = dialog.__call__
@@ -685,3 +751,87 @@ def test_a_stop_signal_reaches_the_seat_smoke_and_a_second_cannot_cut_its_teardo
         for sig, handler in saved.items():
             signal.signal(sig, handler)
     assert seen == {"interrupted": True, "teardown_ran": True}
+
+
+# -- the reads (TD-4290) ----------------------------------------------------------------------------
+
+
+def _reads_walk(tmp_path, *, gaps=(), metered=False, **broken):
+    """A walk taken to its end with a stand-in adapter whose reads `broken` replaces; (walk, ok, the line)."""
+    cw = _load()
+    walk = cw.Walk("claude-code", "conformance", tmp_path, FakeAgent(tmp_path), out=lambda _s: None, metered=metered)
+
+    def reader(w):
+        ad = StandIn(w, gaps)
+        for name, fn in broken.items():
+            setattr(ad, name, fn)
+        return ad
+
+    cw.Walk.reader = reader
+    ok = walk.run()
+    name, _good, said = walk.results[-1]
+    assert name == "the reads" and len(walk.results) == len(walk.steps()) == 8
+    return walk, ok, said
+
+
+def test_the_reads_pass_and_name_what_was_read(tmp_path):
+    _walk, ok, said = _reads_walk(tmp_path)
+    assert ok
+    assert said == (
+        "context 1200 of 200000 tokens, 2 prompts, the walk's among them, "
+        "1 turns of this conversation with a cost or a weight, usage windows 5h"
+    )
+
+
+def _boom(*_a, **_k):
+    raise OSError("unreadable")
+
+
+@pytest.mark.parametrize(
+    ("name", "answer", "expect"),
+    [
+        ("context", lambda *a, **k: None, "context: gave None"),
+        ("context", lambda *a, **k: {"tokens": 0, "window": 10}, "context: gave {'tokens': 0"),
+        ("context", lambda *a, **k: {"tokens": 11, "window": 10}, "within its window"),
+        ("context", lambda *a, **k: {"tokens": 5, "window": None}, "within its window"),
+        ("prompts", lambda *a, **k: None, "prompts: gave None"),
+        ("prompts", lambda *a, **k: ([], None, 0), "gave 0 prompts"),
+        ("spend", lambda *a, **k: {"turns": [], "reason": "no sessions"}, "spend: reason no sessions, 0 turns"),
+        (
+            "spend",
+            lambda *a, **k: {"turns": [{"conversation": "tool-1", "model": "new-9", "cost": None}], "reason": "ok"},
+            "(models ['new-9']), none with a cost",
+        ),
+        ("usage_for", lambda *a: {"reason": "no_credentials"}, "usage_for: gave {'reason': 'no_credentials'}"),
+        ("usage_for", lambda *a: {"reason": "ok", "windows": []}, "not reason ok with a window"),
+        ("usage_for", _boom, "usage_for: OSError: unreadable"),
+    ],
+)
+def test_the_reads_fail_on_each_read_that_does_not_hold(tmp_path, name, answer, expect):
+    _walk, ok, said = _reads_walk(tmp_path, **{name: answer})
+    assert not ok
+    assert expect in said
+
+
+def test_the_reads_name_two_failures_at_once(tmp_path):
+    _walk, ok, said = _reads_walk(tmp_path, context=_boom, usage_for=lambda *a: {"reason": "error"})
+    assert not ok
+    assert "context: OSError: unreadable; usage_for: gave" in said
+
+
+def test_a_turn_with_a_cost_needs_no_weight(tmp_path):
+    turn = {"conversation": "tool-1", "model": "unheard-of", "cost": 0.01}
+    _walk, ok, _said = _reads_walk(tmp_path, spend=lambda *a: {"turns": [turn], "reason": "ok"})
+    assert ok
+
+
+def test_a_read_in_the_adapters_gaps_is_left_out_and_said(tmp_path):
+    _walk, ok, said = _reads_walk(tmp_path, gaps=("prompts", "usage"), prompts=_boom, usage_for=_boom)
+    assert ok
+    assert said.endswith("; not read: prompts (the adapter's gap), usage_for (the adapter's gap)")
+
+
+def test_a_metered_logins_usage_is_left_out_and_said(tmp_path):
+    _walk, ok, said = _reads_walk(tmp_path, metered=True, usage_for=_boom)
+    assert ok
+    assert said.endswith("; not read: usage_for (a metered login has no plan to read)")

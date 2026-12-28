@@ -125,6 +125,10 @@ not mix:
   `build`, `design-build-review` (*designed, not built*, TD-4122) and `hands-on`, where the person approves each design
   and each finished build (*designed, not built*, TD-4286). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul;
   TD-307), reshaped 2026-11-21 (TD-1954).
+- **stand-in** — the model a team runs wherever its flow names another one, set once for each model on the team page, so
+  that a built-in flow runs on the logins the person has (*designed, not built*, design §4.9d *A team may run another model
+  in place of one its flow names*, TD-4347). *Not:* a fallback: it runs always, not when the named model is missing. —
+  *proposed* 2026-12-27.
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
@@ -142,7 +146,10 @@ not mix:
   adds to in `docs/cadence.toml`. An approval step or a review may run for such designs alone (*designed, not built*,
   design §4.9h). — *proposed* 2026-12-25.
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
-  `check-waits` on a live check, `build-waits` on a build that cannot be made yet, `waits-for-parts` on a merged design, `ship`, `changes-wanted`, or `other` when none fits), reported by `ao stage end` and checked against the facts
+  `check-waits` on a live check, `build-waits` on a build that cannot be made yet (*designed, not built*, TD-4336),
+  `pr-waits` on finished work whose pull request waits for another's merge (*designed, not built*, TD-4432),
+  `waits-for-parts` on a merged design (*designed, not built*, TD-3863), `ship`, `changes-wanted`, or `other` when
+  none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
   (design §4.9c, TD-1954).
 - **limit** — how many times one entry may take one move between stages before it comes to the person; a
@@ -162,10 +169,10 @@ not mix:
   2026-12-25 (TD-3963; *designed, not built*, TD-4132 and TD-4133). *Not:* escape, although the field is `Escaped from:`.
 - **audit** — a part of a flow that takes no entry: started on a clock (every n merged PRs that touch
   its paths, hours or days) with a brief (the standard docs, tests, code or waste brief, or one of the person's own) that says
-  where to look, it files the problems it finds in entries, those of one cause in one entry where its flow batches them,
+  where to look, it files the problems it finds in entries, those one session would fix together in one entry where its flow batches them (a **group**),
   and changes nothing but the documents its flow lets it fix, in one pull request a run (TD-3036). One kind, the
   *Waste audit*, looks at how the whole project works and brings the person one short **list** to choose from.
-  A repo may add one of its own to a built-in flow (*designed, not built*, TD-4124). *Not:* what a
+  A repo may add one of its own to a built-in flow. *Not:* what a
   hunter or an auditor seat does on a trigger. — *proposed* 2026-11-21 (design §4.9c *Audits start on a clock*).
 - **built-in seat** — one of the six seats that stand outside every flow's path: tech lead, the prompts seat
   (which answers a permission prompt where the org has no director), board answers, pull requests nobody holds,
@@ -317,19 +324,27 @@ not mix:
   on Paul's machines. *Not:* hub, master, server. — **decided** 2026-09-16 (Paul, design §4.4a).
   (The *home* of an agent — its checkout — is a different, older sense; say *home host agent* when
   the context could mean either.) *Several homes on one repo*: each its own host agent, sharing only the repo's
-  origin (design §4.4c, TD-2033; each home's file and a team belonging to one home are built, TD-3956, the rest
-  designed, not built).
+  origin (design §4.4c, TD-2033; each home's file and a team belonging to one home are built, TD-3956, and two
+  writers on one branch, TD-3957, and one home doing the shared work, TD-3958; what live sessions hold is told across
+  homes, TD-3959; one home promotes a live copy that is one for all, TD-3971; an entry waiting on a press is freed by the
+  home the press was made on, TD-4141; the rest designed, not built).
 - **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
-  sweeper, sync merges, the daily gate sweep (but for waits another home's own log answers), a rank place for an entry
-  that has none, untagged entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one
-  live copy serves all, and whatever no rule gives to a home. With several homes on a repo, one of them does it (design
-  §4.4c *Work that belongs to no team*). — *proposed* 2026-12-24 (TD-2033).
+  sweeper (until TD-4413, from which each home fills its own, design §4.4d *The chores, one by one*), sync merges, the
+  daily gate sweep (but for waits another home's own log answers), a rank place for an entry that has none, untagged
+  entries handed to a tech lead, the tidy of closed records, the live tag, the promote where one live copy serves all,
+  and whatever no rule gives to a home. With several homes on a repo, one of them does it (design §4.4c *Work that
+  belongs to no team*). With several people on the repo it is to pass to another person's home by that person's press alone
+  (design §4.4d, TD-4163; *designed, not built*, TD-4414). — *proposed* 2026-12-24 (TD-2033).
+- **the home's person** — the name on a repo's `People:` line that a home's pages, answers and questions go by; with
+  several people on one repo, each home has its own (design §4.4d *Whose home it is*; *designed, not built*, TD-4410).
+  *Not:* the account, which is the code host's sign-in and decides whose pull request it is. — *proposed* 2026-12-27
+  (TD-4163).
 - **node** — any other host agent: keeps its host's tmux, pty and hooks, and dials the home. —
   **decided** 2026-09-16 (Paul, design §4.4a).
 - **sandbox node** — a node in a microVM the home makes with Docker Sandboxes, where agents hold placeholders and not
   the secrets, and reach only allowed hosts (design §4.4a *A sandbox node*; *designed, not built*, TD-3270). *Not:* a
   container node, which shares the home's kernel and holds its tokens inside. — *proposed* 2026-12-24.
-- **code host** — the site a repo's pull requests live on: GitHub, GitLab, Bitbucket, Gitea; read from the origin's address and agent-cadence's `forge` setting (design §4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). *Not:* host (a machine ShiftLead runs on). *Also:* forge, its name in code and in the setting. — *proposed* 2026-12-25 (the designer).
+- **code host** — the site a repo's pull requests live on: GitHub, GitLab, Bitbucket, Gitea; read from the origin's address and agent-cadence's `forge` setting (design §4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). Pull requests are read on GitHub and GitLab alone (§4.4 *Which code hosts are read*). A flow finishes on GitHub, and on GitLab once TD-4474 is built (§4.9c *A flow on GitLab*). *Not:* host (a machine ShiftLead runs on). *Also:* forge, its name in code and in the setting. — *proposed* 2026-12-25 (the designer).
 - **reference** — how text names work for the person: an entry `TD-n` (`<repo>#TD-n` across repos), a pull request `#n` (`<repo>#n`; GitLab's merge request `!n`), never a message id; the UI's renderer draws each as a link it makes itself, `a.reflink` (design §4.10 *How work is named in text for the person*, TD-2418). *Not:* link (a node's connection, below), and a markdown link, whose target the text carries. — *proposed* 2026-11-28.
 - **link** — a node's one long-lived connection to the home (`shiftlead-agent link`, over ssh). —
   **decided** 2026-09-16 (Paul, design §4.4a).
@@ -464,8 +479,7 @@ not mix:
   ledger (design §4.4 *An entry's id carries its repo's short name*). A repo that names none uses `TD`, and older entries
   keep the letters they were filed with. It labels a number and identifies no repo: two repos may have the same one.
   In the ledger's file and the code it is the *prefix*. *Not:* project key, code. — **decided** 2026-12-21 (Paul,
-  TD-3506; the home and `ao` built by TD-3604, the screens, TD-3605, designed,
-  not built).
+  TD-3506; the home and `ao` built by TD-3604, the screens by TD-3605).
 - **step (`step (<person>)`)** — a gate on a ledger entry: something the person has to do before the entry goes on, or,
   as its **last step**, before it is finished (design §4.4b). *Yours* on a screen.
   *Not:* a stage, or a question, which is `decision (<person>)`. — *proposed* 2026-12-22.
@@ -532,7 +546,8 @@ not mix:
 - **rollback** — a person's promote of a commit of `main` older than what is live (`ao promote --sha`, `--back`; design §6 *A rollback*, TD-212). It leaves a **hold**: the automatic promote starts nothing for that repo until a promote of main's head the person presses concludes (TD-1554: there is no Dismiss). *Not:* revert (a commit on `main` that undoes another; the cure a rollback buys time for), downgrade. — *proposed* 2026-09-28.
 - **reserve** — the usage gate's setting (design §6, TD-100, 2026-09-22): what the person keeps back of a quota window for their own interactive work — a flat percent (`30` of a session window) or a percent per day (`{per_day: 10}` of a weekly one). Per account (the usage key `<adapter>:<account>` every profile on it shares; TD-1581, 2026-11-11), per window label, in the home's `settings.yml` (replicated to nodes, §4.4a). A team has none of its own (§6, TD-2544; *designed, not built*, TD-4293). The gate computes the **line** from it. On a **metered** account the reserve is an **amount** per window — money (`$5`) with prices, tokens (`2M tok`) without — that is the window's 100, read against the account's spend (design §4.2a, §6; 2026-09-25). — *proposed 2026-09-22*
 - **line** — the percentage at which the usage gate pauses an account's unattended sessions (TD-1581): `100 − reserve` for a flat reserve, `100 − per_day × days left` (today counted whole) for a per-day one, so a weekly line rises as the week goes; on a metered window 100, the amount itself. Shown beside the number on the top bar's chip; a session paused at it carries the *paused · usage* mark, not a state. — *proposed 2026-09-22*
-- **metered** — a profile billed per token: `billing: metered` in `profiles.yml` (design §4.2a, TD-128) — an API key, a hosted open-weights model, a second adapter billed the same way — with the profile's own prices per million tokens by kind, or none for a self-hosted model. Its reading is the account's spend, summed by the home over `day`, `week` and `month` (§4.4), never a poll; its bound is an amount reserve (§6). *Not:* API profile, pay-as-you-go, budget (the word for the wake budget, §4.10). — *proposed* 2026-09-25 (the designer, #547; reconciled with Paul).
+- **metered** — a profile billed per token: `billing: metered` in `profiles.yml` (design §4.2a, TD-128) — an API key, a hosted open-weights model, a second adapter billed the same way — with the profile's own prices per million tokens by kind, or none where the person knows none. Its reading is the account's spend, summed by the home over `day`, `week` and `month` (§4.4), never a poll; its bound is an amount reserve (§6). *Not:* API profile, pay-as-you-go, budget (the word for the wake budget, §4.10). — *proposed* 2026-09-25 (the designer, #547; reconciled with Paul).
+- **own server** — a login whose model runs on the person's own machine or network: `billing: own` in `logins.yml` (design §4.2a, TD-4319; *designed, not built*, TD-4440). It has no plan, no price and no reserve; its account is the server's address, it works on the home's own machine alone, and what limits it is `at_once`, how many unattended sessions may be there for a new one to start, and whether the server answers. *Not:* a metered login with no prices, a local login, on-prem (goal 9's word, used of the tool).
 - **API-equivalent** — a subscription profile's spend as an estimate at API prices (design §4.4 *Spend per seat*, TD-818): the tool's own figure where it prices its turns (Grok Build), else the turns weighed at the person's weights (`spend.weights`), drawn `≈$`; never a bill, and read by no gate. *Not:* cost, bill (a metered profile's). — *proposed* 2026-10-17
 - **seat ledger** — the home's record of who spent what (`seat_spend.json`, design §4.4 *Spend per seat*, TD-818): each turn of every profile charged to the record that spent it and the entry it was doing. *Not:* the account's ledger (`spend.json`, a metered key's bill). — *proposed* 2026-10-17
 - **starved** — a team member idle with no claim, or declared out of work, while its own lane holds nothing it could pick (design §4.4 *Team shape*, TD-819). *Not:* idle with work (idle while its lane holds work: a pick problem, not a shape one). — *proposed* 2026-10-17
@@ -551,8 +566,9 @@ not mix:
 
 ## Collisions with the tools' own words
 
-- **agent / subagent** — a *subagent* is always Claude Code's, inside one shiftlead session; an
-  shiftlead session is never called a subagent. The daemon is always *host agent*.
+- **agent / subagent** — a *subagent* is a helper a tool starts inside one shiftlead session, by the tool's own means:
+  Claude Code, Gemini CLI and Grok Build each have them. A shiftlead session is never called a subagent. The *reader a
+  session starts itself* is one (design §4.9c). The daemon is always *host agent*.
 - **team / teammate** — Claude Code has its own agent teams and *teammates*. Write "Claude Code
   team" if that feature is meant; never call an shiftlead member a *teammate*.
 - **session** — bare *session* is the shiftlead record. Say *tmux session* and *the tool's session

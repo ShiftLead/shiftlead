@@ -447,7 +447,8 @@ is agent code and needs no grant; a session doing the same work does.
      the seat's repo's default branch since the seat's record was created, read with `gh` on the
      reports' five-minute cadence, one read per repo, at the home in the seat's checkout (a
      node's is at the same absolute path, §4.4a; a path the home cannot see gives no reading), a
-     read that failed leaving the last reading rather than zero; for `every: <d>`, when `d` has
+     read that failed leaving the last reading rather than zero (on a code host that is not GitHub there is none, and the
+     trigger never comes due: §4.4 *Which code hosts are read*; GitLab gains one with TD-4476, *designed, not built*); for `every: <d>`, when `d` has
      passed since it was created; for `swept: <d>` (§4.9b *The sweep*, TD-1061), when the repo's
      board's `Swept:` stamp is older than `d` or absent, read with the board at the repo facts'
      cadence (§4.4), **and** `d` has passed since the seat's last `seat_filled` entry `by: swept`, so a
@@ -1893,7 +1894,9 @@ is agent code and needs no grant; a session doing the same work does.
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
              wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763), or
              behind an entry that still blocks it (*designed, not built*, TD-3768): not
-             read, whether its team is started or not, since nothing is to act until the wait ends;
+             read, whether its team is started or not, since nothing is to act until the wait ends. The same holds while
+             its record waits for another pull request (`gate` with `on: pr`, *TD-465 waits for #437*; §4.9c *A finished
+             pull request that waits for another*; *designed, not built*, TD-4432): the one waited for is read by itself;
            - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
              (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
              (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
@@ -2058,7 +2061,7 @@ is agent code and needs no grant; a session doing the same work does.
          pull requests are read too, since the person's own session that has ended holds nothing; one they mean to
          leave is made a draft.
      - **With several homes on one repo** (§4.4c *Stuck work another home has*; the record of a team another home lists is
-       built, TD-3956, the rest of this paragraph *designed, not built*, TD-2033) a
+       built, TD-3956, what no record carries TD-3958, and a claim's and a branch's TD-3959) a
        decided line or a pull request that another home has is not read here: one carried by a record of a team
        another home lists (TD-3956), one a claim or a branch of another home holds (TD-3959), and one nobody holds that is
        another home's to begin (TD-3958). One no rule gives to a home, under a team no home lists among them, is read by
@@ -2676,7 +2679,7 @@ is agent code and needs no grant; a session doing the same work does.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
   never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*; *designed, not built*, TD-2363: today an unread main drops the repo from the readings, so no such wait is counted or told), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
-  `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
+  `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no other home's promote or this home held back, no wait for one press after the shared work moved here (§4.4c), no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*; for (2) main's reading's own
@@ -2685,8 +2688,8 @@ is agent code and needs no grant; a session doing the same work does.
   and `stale.json`'s **`waiting`**, the first `auto` pass that found the policy not starting with none of
   the exclusions above standing — main ahead with a precondition unmet, or live or main unread (no
   `ahead_since`, so `waiting` alone) — written then, and cleared when the wait ends (a run starts, live
-  catches up) and on any pass where an exclusion stands (something in flight, a hold, a failed precheck
-  on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends; a readings'
+  catches up) and on any pass where an exclusion stands (something in flight, another home's promote or this home held back,
+  the wait for one press after the shared work moved here, a hold, a failed precheck on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends; a readings'
   pass with `auto` off clears it too (a write only when the file holds it), so a stretch with `auto` off
   carries no count over: so turning `auto` on, ending a hold or
   clearing a failure while main is days ahead stands only two hours of `auto`'s own waiting later, never
@@ -2819,7 +2822,7 @@ is agent code and needs no grant; a session doing the same work does.
   in no branch list or PR base picker, and a branch protection rule never refuses it; it must not be
   matched by a tag protection rule. It says which commit is live, so on a public repo that is public
   too. It assumes one home per origin: a second home that promotes the same repo reads the first's tag
-  as someone else's, below. (*Designed, not built*, TD-3958: with several homes on one repo, only the one that does its
+  as someone else's, below. (TD-3958: with several homes on one repo, only the one that does its
   shared work pushes the tag, §4.4c *Work that belongs to no team*; and it alone promotes a repo whose live copy is one for
   all homes, TD-3971.)
   **The home tags only a commit a run finished at** (TD-1554; Fable's F132 form, Paul's Hold on TD-1437). A
@@ -3221,6 +3224,26 @@ is agent code and needs no grant; a session doing the same work does.
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
+    - **It tells of a Queue that keeps the browser busy** (TD-4492; designed, built by TD-4496): last of all, the
+      browser half reads the main thread's tasks of `/queue` and `/queue?filter=needs-you` as §4.5 *Responsiveness*
+      rule 4 (*How the figure is read*) says, three reads of each, the two pages in turn, each after a load that is
+      not read. A read is a trace of one load up to five seconds after its first paint, not ten: no unasked re-read is
+      sent before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws
+      whole, does not change it. A page that says its rows are still loading is not read. The log has a line a page,
+      its median by processor time and by the clock, the size of its largest task and the load: *tasks Queue /queue ·
+      176 ms of processor time (427 by the clock), largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule
+      judges at, the promote's note has a line, *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the
+      first paint — load 30.1 on 24 CPUs* (*Queue, needs you* for the other); past that load the log's line ends *not
+      judged* and the note has none. It fails nothing. It takes some 45 seconds, starts no read that could end past
+      `DEADLINE`, saying which pages it left out in the log, and is counted in the child's uncut timeout; the reading
+      before the install skips it, and a browser that gives no trace, or one with no processor times, is said in the
+      log and judges nothing. The two reads by hand are the same function: `scripts/smoke.py --tasks` reads the
+      installed UI's two pages and exits, `--reads` (nine) reads of each over `--window` (ten) seconds, printing each
+      read and the medians; over ten seconds a re-read can land, and a hidden document would draw it whole, so there
+      the document stays seen and the two places it says so to the home are changed in the page before they are sent:
+      its stream's `visible` is sent false, and its count read goes without `watching` (never by Playwright's routing
+      of requests, which turns the browser's cache off). Every request but a GET is answered in the page and never
+      sent. It says for each read whether a re-read's answer landed in it and whether that had a body.
     - **A slow load is not yet a broken one** (TD-2513, TD-2919; the browser half judged
       like against like by TD-3096, TD-3099). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
@@ -3409,9 +3432,9 @@ is agent code and needs no grant; a session doing the same work does.
       page, its status, time to first byte, total time, size, DOM ready and the page's `Server-Timing`
       steps — the HTTP half's numbers and the browser half's DOM ready on the one line.
       A page over §4.5 *Page loads*' budget is a line on the promote's note naming the page and its
-      longest step; it fails nothing. Its decoded size is judged with the rest (TD-4341; *designed, not built*, TD-4345):
+      longest step; it fails nothing. Its decoded size is judged with the rest (TD-4341, built by TD-4345):
       past 850 KB on the Queue and 1 MB on any other page the line says it, *Queue over budget: 990 KB of HTML decoded over
-      850 KB*, so a page that grows with the home is told at the next promote. The Queue is loaded with no pick, as now; with
+      850 KB* (*over 1 MB* for another page), after its size on the wire where it is over both, so a page that grows with the home is told at the next promote. The Queue is loaded with no pick, as now; with
       its needs-you switch it is a few percent larger. It also reads the home's press timings (`press-timings.jsonl`, §4.5 *Responsiveness*, TD-3191): a control whose presses over the last week have a median, press to answer, over a second is a line on the note (*press <control> over budget: median <s> over <n> presses*), after the pages', and fails nothing. It reads the UI's builds of the rows a page draws beside them (`rows-timings.jsonl`'s `rows` lines, §4.4 *The rows a page draws*, TD-3217): the week's median of `told_ms`, how long a move waited from the keeper hearing it to its rows kept (§4.4 *What a build costs*, TD-3485), past two seconds is a line after the presses', and fails nothing; it says the same builds' reads, own work and end beside it (*rows over budget: median <s> from a move told to its rows kept, over <n> builds (reads <ms>, own work <ms>, end <ms>)*); a line without `told_ms` is not judged.
     - The browser half (script errors, `load`) needs Playwright and its Chromium headless shell.
       They live in `~/.local/share/shiftlead-smoke/`, a venv of their own that
@@ -3649,8 +3672,9 @@ is agent code and needs no grant; a session doing the same work does.
     main nothing else will say so, so the promote row (§4.5a *Inbox row: promote*) is drawn under
     **Needs you**, counted, whatever `auto` says, *checks failed on `<sha7>`*, with the log's last
     lines as text, until main's head moves. The way past it is a merge that mends main (its head is
-    checked afresh) or the person's press, which goes through (2) as ever; a failed status is never
-    run again on its commit. **A run that ends with no status** — the process gone by any road (an
+    checked afresh) or the person's press, which goes through (2) as ever; the home never runs a failed
+    status again on its commit. Where the fault came from outside the commit and is mended there, whoever mended it runs
+    `precheck.py --commit` on the head, and the newer status is read like any other. **A run that ends with no status** — the process gone by any road (an
     exit 2 or 3, a crash, the bound's kill) and no `cadence/precheck` on the sha — reads `unknown`,
     *precheck on <sha7> ended and recorded nothing*, with its exit code and its log's last line where
     the home that started it saw them (a restarted home cannot read a detached process's exit), and
@@ -4120,6 +4144,11 @@ teams:
   field set and clear it (the field's shape is §4.5a *Settings page: Teams*; TD-1346). A rule on a **metered** profile (§4.2a) waits on that profile's own spend reading, which has no account to fall back on and is kept only while some session — anyone's — runs under that profile, so with none running a wound-down team's rule has no reset to wait for and fires nothing; the field offers no such profile. A start time for one session is **Start time**,
   above. Window overrides with an expiry, calendar-shaped windows and one-off runs were dropped on the
   person's scope answer of 2026-09-25: none is designed or to be built.
+  **There is no preset for a known window of extra usage** (TD-3537): no named set of numbers that is applied together
+  and put back at an end time. The usage gate's reserve, a team's sessions at once, *suites at once* and the sessions'
+  unit's memory each stay a setting of their own that the person sets and puts back. The steps, in order, and why a
+  preset is not worth its upkeep are the checklist in
+  [ADR 2026-12-26](../decisions/2026-12-26-extra-usage-window.md) (*Next time*).
 - **Team stop time** (§5 `teams.<team>.until`; the Settings page and `ao team until`, §4.7): the
   team-wide form of a session's `run_until`. On every tick, each live session carrying the team's
   badge — members and seats — whose `run_until` is unset or later than the team's takes the team's
@@ -4319,6 +4348,11 @@ teams:
   the week goes**, so a team paused on a Wednesday at 60% resumes on the Thursday when the line
   moves to 70%, and one paused on the last day resumes at the reset, when the window empties. A
   window with no reserve has no line and pauses nothing; the tool's own 100% shows `limited`.
+  An account billed `own` has no line at all. The gate holds a session on it only after a turn of its own failed because
+  the server did not answer or refused it, reason `server`, with nothing typed at the hold and a line of its own at the resume (§4.2b
+  *A server that does not answer*; TD-4319, *designed, not built*, TD-4440). The pass over the windows, below, neither
+  writes, ends nor resumes such a mark: finding no line crossed, it would drop it. Only a move to
+  another login, the person taking the session over, or its end clears it early.
   **A pause is a send, not a kill** (the PAUSE flag of this section's last bullet): the host agent
   submits the record's `pause_prompt` once — *pause: finish the step in hand, commit and push what
   you have, then stop and wait for a resume* — which a working session takes as its next prompt

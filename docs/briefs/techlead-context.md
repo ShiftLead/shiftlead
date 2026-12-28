@@ -42,7 +42,7 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   creates, kills or types into an `ao-*` tmux session (§9 invariant 1). It serves RPCs on a unix
   socket, ticks, keeps each session's **record** (`src/sessionorc/models.py`) and its run log.
   At the home it derives the Queue in a child process of its own, the Queue's reader (§4.4 *What a
-  build costs*; designed, not built, TD-4314: today on its own loop).
+  build costs*, `src/sessionorc/queuereader.py`).
   **What starts a session depends on what it is, and nothing reads `org.yml` for it.** A stage's
   session, an audit's run and a job's session (board answers, pull requests nobody holds and an
   audit's fix pull request, which the home merges after the review stage its `fixes:` names reads it,
@@ -77,12 +77,17 @@ person is on the ledger entry it is about, as a `decision` or `step` gate (this 
   its git runs there with hooks off, the prechecks it starts run on the node, the repo has no promote, no unattended
   session of it starts on the home, and a container node of it is left alone until it is forgotten. A session in it starts and
   acts on that node's sessions alone, reads its own repo, and mails the person, its node and whoever wrote to it (TD-3943).
+- **Code hosts** (§4.4 *Which code hosts are read*, §4.9c *A flow on GitLab*; *designed, not built*, TD-4116 and TD-4466): GitHub and
+  GitLab, by the repo's `forge` setting. Everything the home does to a pull request is to go through one module with a side
+  for each host's own tool; until then it runs `gh`, and a team on GitLab is to be refused its Start. Gitea and Bitbucket are linked only.
 - **Several homes on one repo** (§4.4c, TD-2033): two homes that share only the repo's origin. Built (TD-3956): each
   home's file on `shiftlead/state`, a team belonging to one home, and `ao repo homes` with a take-over; until TD-3960 a
-  second home that lists a team refuses every Start. The rest is designed, not built: a team is one home's, its records
-  with it; one home does the repo's shared work, and whatever no rule gives to a home; a
-  home that is gone is taken over by the person. Both homes are on one account of the code host. Each lifts the waits
-  its own log of presses answers.
+  second home that lists a team refuses every Start. Built (TD-3957): where another home is listed, a span asks origin,
+  a push refused for another home's own change is made again, a first offer is two writes and a merge asks before it
+  merges. Built (TD-4141): each home lifts the waits its own log of presses answers. The rest is designed, not built:
+  a team is one home's, its records with it; one home does the repo's shared work, and whatever no rule gives to a
+  home; a home that is gone is taken over by the person. Both homes are on one account of the code host. Several people, each with a home and an account, are §4.4d's (TD-4163, *designed, not
+  built*): a pull request goes by the account that opened it, a question by the person it names, a chore by its own rule.
 - **State** (§4.2): hooks first, screen-scraping as a labelled fallback; a state shown as `hook`
   came from a hook (§9 invariant 4). Adapters (`src/shiftlead/adapters/`) hold everything that
   knows a tool: its hooks, its composer, its usage endpoint, its transcript.
@@ -205,7 +210,11 @@ The cadence rules: `agent-cadence path cadence.md` prints the pinned file (this 
 in `docs/cadence.toml`). Every change goes branch → PR → squash merge; the pre-push hook blocks `main`.
 Every PR gets an **independent review** by the repo's `review-model` (code: round one's reviewer,
 `agent-cadence run cadence_config.py get review-model --first`, the rounds as cadence §4.8 sizes them)
-or a **fact-check** by its `fact-check-model` (docs: `get fact-check-model`), recorded
+or a **fact-check** by its `fact-check-model` (docs: `get fact-check-model`). A review stage's read is on its stage's
+model instead, and a session whose own tool cannot run the setting's model, or runs on it itself, is given at launch
+another model of its tool, or, where the tool can give no other (Gemini CLI today), its own, and that read is marked as on
+its author's model (design §4.9c *The reader a session starts itself runs on a model its own tool has*; designed, not built,
+TD-4454). The read is recorded
 as a PR comment whose first line is `cadence-review: SHIP|FIXED|BLOCK · <model> · <code|docs> ·
 <n> findings` and which is never edited; merge only when `agent-cadence run check_cadence.py --pr
 N` exits 0. GitHub will refuse a merge too where the head carries no passing `cadence/precheck` status, on this repo,

@@ -18,13 +18,10 @@
   </div>
 {%- endmacro %}
 
-{% macro proxies(t) %}{% for x in t.more %}
-  <button type="button" role="menuitem" class="qproxy" data-px-msg="{{ x.msg }}" data-px="{{ x.n }}"{% if x.title %} title="{{ x.title }}"{% endif %}>{{ x.label }}</button>
-{%- endfor %}{% endmacro %}
-
-{#- a ⋯'s proxies are rebuilt from its rows after a patch (`AO.qTktMenus`, app.js): `data-own` keeps the names the
-    mark reads beside them, and a ⋯ with nothing in it is drawn hidden, so the patch always has its place #}
-{% macro dots(names) %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own="[]">⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>{{ caller() }}</div></details>{% endmacro %}
+{#- a question's ⋯ is sent as its mark alone: the browser builds its items from the row's controls on the first open
+    (`AO.qTktNames`, app.js). `data-own` keeps the names the mark reads beside them, and a ⋯ with nothing in it is drawn
+    hidden, so a patch always has its place #}
+{% macro dots(names) %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own="[]">⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}></div></details>{% endmacro %}
 
 {#- *About the question* (§4.5 screen 12 *The ticket card's page*): a panel for each question that has something to
     say — a design's own, the synopsis's words at its pull request's head (`syn`, `ui.cardpage`), with a link to that
@@ -74,7 +71,7 @@
 {%- set secs = [('decide', w.decide or []), ('do', w.do or []), ('with_you', (w.with_you or []) + (w.answered or []) + v.acted)] %}
 {%- set asked = (secs[0][1] | length) + (secs[1][1] | length) + (secs[2][1] | length) %}
 {%- set drawn = [] %}{% for sec, ms in secs %}{% for m in ms %}{% set _ = drawn.append((sec, m, ticket_item(m.html, 'do' if sec == 'do' else 'decide', '' if page else href, page))) %}{% endfor %}{% endfor %}
-<div class="qcard tkt{% if page %} tktpage{% endif %} b-{{ v.block.css }} edge-{{ c.edge or 'ended' }} g-{{ c.group or 'new' }} st-{{ (c.status or '') | replace(' ', '-') }}{% if n.decide or n.do %} wants{% endif %}{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}"{% if up %} data-up="1"{% endif %} data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if c.lneed %} data-lneed{% endif %}{% if w.director %} data-director{% endif %} data-lead="{{ lead.qid }}" data-after='{{ v.after | tojson }}'{% if not page %} data-entries='{{ v.entries | tojson }}'{% endif %}{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
+<div class="qcard tkt{% if page %} tktpage{% endif %} b-{{ v.block.css }} edge-{{ c.edge or 'ended' }} g-{{ c.group or 'new' }} st-{{ (c.status or '') | replace(' ', '-') }}{% if n.decide or n.do %} wants{% endif %}{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}"{% if up %} data-up="1"{% endif %} data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if c.lneed %} data-lneed{% endif %}{% if w.director %} data-director{% endif %} data-lead="{{ lead.qid }}" data-after='{{ v.after | tojson }}'{% if not page %} data-entries='{{ v.entries | sent('entry') }}'{% endif %}{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
   {{ block(v, up and not page) }}
   <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}"{% if t.archived %} data-done{% endif %} tabindex="-1">
     <div class="qmain">
@@ -102,7 +99,6 @@
         {%- set keys = [] %}
         {%- if not t.lift_here or t.archived %}{% for name in names %}{% if name in ('Back to design…', 'Done…', 'Open') %}{% set _ = keys.append({'Back to design…': 'design', 'Done…': 'done', 'Open': 'open'}[name]) %}{% endif %}{% endfor %}{% endif %}
         {%- if names or drawn %}<details class="more qdots"{% if not names %} hidden{% endif %}><summary class="qdotsbtn" role="button" aria-haspopup="menu" title="{{ names | join(' · ') }}" aria-label="more: {{ names | join(', ') }}" data-own='{{ own | list | tojson }}'{% if keys %} data-menu="{{ keys | join(',') }}" data-repo="{{ t.repo }}" data-ref="{{ t.id }}"{% if t.moved %} data-moved="1"{% endif %}{% if 'design' in keys or 'done' in keys %} data-quote="{{ t.id }} {{ t.title }}"{% endif %}{% endif %}>⋯</summary><div class="menu" role="menu"{{ help_attr('card-dots') }}>
-          {%- if single %}{{ proxies(drawn[0][2]) }}{% endif %}
           {%- if up and not page %}<button type="button" role="menuitem" class="qmove" data-move="top">Move to top</button><button type="button" role="menuitem" class="qmove" data-move="up">Move up</button><button type="button" role="menuitem" class="qmove" data-move="down">Move down</button>{% endif %}
           {%- if live and t.lift_here %}<button role="menuitem" type="button" data-act="ledger" data-id="person" data-repo="{{ t.repo }}" data-ref="{{ t.id }}" data-words="go ahead" data-answer="go ahead" data-lift="1" {{ go_attrs(t.id, t.go_builds) }}>{{ go_now(t.id, t.go_builds).label }}</button>
           {{- controls(t, in_menu=True) }}{{ open_item(t.repo, t.id) }}{% endif %}
@@ -128,7 +124,7 @@
     <div class="qsec qwant qsec-{{ sec }}" data-sec="{{ sec }}">
       {%- for s2, m, ti in drawn if s2 == sec %}
       <section class="qask{% if drawn | length > 1 %} boxed{% endif %}" data-want="{{ sec }}">
-        {%- if drawn | length > 1 %}{% call dots(ti.more | map(attribute='label') | list) %}{{ proxies(ti) }}{% endcall %}{% endif %}
+        {%- if drawn | length > 1 %}{{ dots(ti.more | map(attribute='label') | list) }}{% endif %}
         {%- if m.on_row and m.on_row != lead.qid %}{% set e = v.entries | selectattr('q', 'equalto', m.on_row) | first %}{% if e %}{% if page %}<div class="qabout">About <span class="mono">{{ e.s }}</span>, {{ md(e.t, inline=True) }}</div>{% else %}<div class="qabout"><a href="{{ href }}" data-cardhref>{{ md(e.t, inline=True) }}</a> <span class="mono">{{ e.s }}</span></div>{% endif %}{% endif %}{% endif %}
         <div class="qmail inboxrows">{{ ti.html }}</div>
       </section>
@@ -148,11 +144,11 @@
 {#- the grouped steps (§4.5 screen 12 *The grouped steps*, §4.5a *Queue page, Recently completed*, TD-3497): a repo's
     kept cards that each wait for one step, an `act` line or a moved repo's `step` (whose open cards are here too,
     `ui.ticket.gather_steps`, TD-4092), drawn as one box. Each line is still its own `.qcard` (its id, its
-    address, the picks, the counts and the page's patch read it as any card) with the item's own drawn row inside, its
-    other controls hidden by the sheet. The box is no card. -#}
+    address, the picks, the counts and the page's patch read it as any card) with the item's own drawn row inside, what a
+    line does not show left out of it (`ui.ticket.item`). The box is no card. -#}
 {% macro step_line(x) %}{% set c = x.c %}{% set v = ticket_view(c) %}{% set t = c.top %}{% set w = c.wants %}
-{%- set href = card_path(c.id) %}{% set ti = ticket_item(x.m.html, 'do', href) %}
-<div class="qcard qstep edge-{{ c.edge or 'ended' }} g-kept st-{{ (c.status or '') | replace(' ', '-') }} wants{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}" data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if w.director %} data-director{% endif %} data-lead="{{ t.qid }}" data-item="{{ x.m.item }}" data-entries='{{ v.entries | tojson }}'{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
+{%- set href = card_path(c.id) %}{% set ti = ticket_item(x.m.html, 'do', line=True) %}
+<div class="qcard qstep edge-{{ c.edge or 'ended' }} g-kept st-{{ (c.status or '') | replace(' ', '-') }} wants{% if c.off %} qoff{% endif %}" data-card="{{ c.id }}" data-ids="{{ c.ids | join(' ') }}" data-status="{{ c.status or '' }}" data-repos="{{ (c.repos or []) | join(' ') }}"{% if w.director %} data-director{% endif %} data-lead="{{ t.qid }}" data-item="{{ x.m.item }}" data-entries='{{ v.entries | sent('entry') }}'{% if v.note_ids %} data-notes="{{ v.note_ids | join(' ') }}"{% endif %}>
   <div class="qhead"{% if t.anchor %} id="{{ t.anchor }}"{% endif %} data-qid="{{ t.qid }}"{% if t.archived %} data-done{% endif %} tabindex="-1">
     <a class="qid mono" href="{{ href }}" data-cardhref title="{{ t.title }}">{{ t.show }}</a><span class="qpword p-{{ v.pcls }}">{{ v.priority }}{% if v.design_first %} <span class="qdfirst">· design first</span>{% endif %}</span>
   </div>
