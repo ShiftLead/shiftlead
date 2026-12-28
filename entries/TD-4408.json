@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4408",
+ "holder": null,
  "branch": "build-td-4408",
  "pr": 7267,
  "entered_at": "2026-12-28T18:39:09Z",
@@ -13,7 +13,7 @@
  },
  "moves": 2,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -22,6 +22,11 @@
   "review": {
    "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
    "stage": "review",
+   "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
+   "stage": "protected-read",
    "outcome": "ship"
   }
  },
@@ -103,6 +108,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T18:39:09Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "ship",
+   "reason": "Read at ae1e64e9; the audit, job and stage-end test files pass (938). Six minor findings, none blocking; 1 to 4 were raised at Review and still stand. (1) No test holds the live wiring of the merge check (stage_tick._begun) or other homes' claims in stage_end.call; by reading, both are right. (2) stage_end._read_findings counts only entries a filing job's pull request adds, not lines it adds to an open entry, so a later run can be made to file those lines again. (3) docs/briefs/auditor.md: 'file first nowhere else' does not parse, and 'Its Group: line' after it has lost its subject. (4) The branch conflicts with main in docs/ledger/TD-3890.md, one Log line on each side: keep both before the merge. (5) New: at a filing job's end and merge, stage_audit_add.begun_refusal looks only at lists that gained a line, so a job that takes its added lines back out and loses an old line with them passes (reproduced: TD-1 begun, one of its two old lines dropped, no refusal). The run's own end does refuse that. (6) New: .shiftlead.yml turns the tests audit on at the merge, and the live copy (76ba8b42) has TD-4407 but not this build. A run started before the next promote is told by docs/briefs/auditor.md to add to open entries, and the live end refuses the entry as not filed in this run; the run can cure it by filing a new entry.",
+   "by": "ao-shiftlead-protected-read-td-4408",
+   "to": "merge",
+   "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4408",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T18:39:28Z",
+    "ended": "2026-12-28T18:51:38Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1724160,
+      "cache_write": 150547,
+      "input": 30,
+      "output": 7948,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7083
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T18:51:38Z"
   }
  ],
  "intent": null,
@@ -117,5 +163,10 @@
  },
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "ae1e64e9feb95e9e01aa70d298519c07751e95cd",
+  "stage": "protected-read",
+  "outcome": "ship"
+ }
 }
