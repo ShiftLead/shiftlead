@@ -208,7 +208,7 @@ def test_the_page_draws_three_groups_and_up_next_alone_moves(tmp_path, monkeypat
     upnext = html[html.index('id="qupnext"') :]
     assert 'data-card="s#TD-10"' in inprog and "1 of 2 done" in inprog and "qmove" not in inprog
     assert "other work" in inprog and "board:keep-it" in inprog and "grinder-2" in inprog
-    assert re.search(r'id="qcards" data-upnext=\'\["s#TD-20", "s#TD-30"\]\'', upnext)
+    assert re.search(r'id="qcards" data-upnext=\'\["s#TD-20","s#TD-30"\]\'', upnext)
     assert upnext.count('data-move="top"') == 2 and '<span class="qbword qplace">1</span>' in upnext
     leg = html[html.index('class="qsleg"') : html.index('id="queuelists"')]
     assert re.findall(r"<b>(\d+)</b>([a-z ]+)</span>", leg) == [

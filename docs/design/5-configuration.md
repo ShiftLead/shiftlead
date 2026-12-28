@@ -21,7 +21,7 @@
   under the node banner — *hosts.yml changed: name kmaster → box — restart pending* — naming each
   value that moved, the agent's (from its `host` and `identity` answers) against the file's.
   A node's `link:`
-  key is the node→home link of §4.4a (built for a container node; a machine node's code is built, its ssh link has not run live and none is in use, §7 phase 2). **`home:`** names the host whose agent holds the org's graph
+  key is the node→home link of §4.4a (built for a container node, and for a machine node, whose ssh link has run live since 2026-12-27, §7 phase 2). **`home:`** names the host whose agent holds the org's graph
   and mail; an agent whose file names no `home:`, or names itself, is the home. On Paul's machines
   it is `home: kmaster`.
 - **The settings a person moves** (the ADR [settings
@@ -140,7 +140,8 @@ repos:                                        # per registered checkout, by its 
   shiftlead: {promote: {auto: false}, pull: true, sync: {auto: true}, director: {level: extrapolate}, sweep: on}   # §6 *Promote*: the one switch a person flips (run and check stay in .shiftlead.yml); §6 *Pull*: the checkout follows origin, on when absent; §6 *Sync*: a mechanical sync PR merged at the home, on when absent; §4.9b *The sweep*: off leaves the repo out of the sweep switch, on when absent
 personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
-person:                                       # the person's own — nothing here reaches a policy
+person:                                       # the person's own — nothing here reaches a policy, but `name`
+  name: paul                                  # TD-4163 (designed, not built, TD-4410), §4.4d *Whose home it is*: who this home's person is on each repo's `People:` line; absent, the checkout's git user.name where the line lists it, else that line's one name, either given up where another home on another account has as good a claim; on a repo whose ledger names nobody, git's name as it is, never given up. `repos.<repo>.person` (the same) is the name on that repo alone, read there in place of this one
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
   answer_undo: 5                              # TD-3492, TD-3496: seconds an answer pressed on the Queue waits before it is sent, with Undo, 0–30; 0 sends at once; below
