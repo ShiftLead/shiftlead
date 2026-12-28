@@ -2,17 +2,18 @@
  "id": "TD-4492",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4492",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4492",
  "pr": 7278,
- "entered_at": "2026-12-28T21:45:38Z",
+ "entered_at": "2026-12-28T21:50:30Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "948a69c09f46dfd0df65c111d845c4606cc024b4",
+   "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T21:45:38Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at bc6c7d796. Ready; both findings are minor. Trial figures, TD-3315 counts and the synopsis shape check out. 1. minor: \u00a74.5 (What is out of the window is laid out after the paint) says a person who scrolls before the steps end sees every card drawn and only the scroll bar moves. That leans on the browser's scroll anchoring. Without it (Safari releases, so an iPhone, as far as a search found: it is listed from Technology Preview 241), a card that leaves the window goes back to the 130 px stand-in, and later steps change heights above the person, so the content jumps. Consider `contain-intrinsic-size: auto 130px` / `auto 36px`, and say what such a browser shows (also in the synopsis, which promises only a scroll bar shift). 2. minor: \u00a74.5 and TD-4494 say what needs the reading finishes the idle steps first, but not that a newly taken reading ends them. In app.js the rest read (restIn) and the boot's restored-picks and Back reads assign `reading = fresh`, and can land before the steps end. A finish or later step that then parses the served string would overwrite the fresh reading or its records. Say that taking a new reading drops the pending steps (or finishes them before the assignment), add the rest read to the list, and test the boot-read path with the steps held back.",
+   "by": "ao-shiftlead-first-read-td-4492",
+   "to": "second-read",
+   "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4492",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T21:47:31Z",
+    "ended": "2026-12-28T21:50:30Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1467171,
+      "cache_write": 132831,
+      "input": 28,
+      "output": 17062,
+      "turns": 13,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8487
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 32,
+      "output": 17492,
+      "cache_read": 1772508,
+      "cache_write": 148348,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9456
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-28T21:50:30Z"
   }
  ],
  "intent": null,
