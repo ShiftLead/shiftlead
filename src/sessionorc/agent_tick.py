@@ -1087,11 +1087,11 @@ class TickMixin:
         at = str(reading.get("root") or root)
         name = str(reading.get("name") or Path(root).name)
         names = {Path(root).name, name}
-        entries, numbers = stuck_mod.with_the_person(reading, names)
+        entries, numbers = self._kept.with_the_person(root, reading, names)
         return {
             "peers": {a: r for a, r in graph.items() if r.repo == root},
             "name": name,
-            "names": stuck_mod.pr_entries(name, reading.get("prs")),
+            "names": self._kept.pr_entries(root, name, reading.get("prs")),
             "lifts": self._lifts_entries(name, reading),
             "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
             "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
@@ -1104,12 +1104,11 @@ class TickMixin:
         """What each open lifts PR of a repo holds up, `<repo>#TD-n`, the one its item is drawn on first (§6 rule 13
         *its entry*): first by its card's key, else, with none on a card, the body's order."""
         out: dict[int, list[str]] = {}
-        index: dict[str, tuple[str, ...]] | None = None
         for row in (reading.get("prs") or {}).get("open") or ():
             if not (isinstance(row, dict) and row.get("lifts") and isinstance(row.get("number"), int)):
                 continue
             if held := [queue_mod.qid(name, i) for i in workorders.lifts_held_up(reading, row["lifts"])]:
-                index = queue_mod.card_index(self._queue) if index is None else index
+                index = self._kept.index(self._queue)
                 first = queue_mod.first_by_key(held, index) or held[0]
                 out[row["number"]] = [first, *(q for q in held if q != first)]
         return out
@@ -6571,6 +6570,7 @@ class TickMixin:
                 self._drop_no_lane_roots(gone)
             for r in gone:
                 self._repos.pop(r, None)
+                self._kept.drop(r)
                 self._ledger_mtime.pop(r, None)
                 self._archived.pop(r, None)
                 self._ledger_branch.pop(r, None)

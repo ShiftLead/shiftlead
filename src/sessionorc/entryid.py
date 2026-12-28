@@ -99,6 +99,21 @@ def spelled(tid: str, held: Iterable[str]) -> str:
     return next((norm(h) for h in held if is_id(h) and number(h) == n), norm(tid))
 
 
+def by_number(held: Iterable[str]) -> dict[int, str]:
+    """`held` by number, each as `spelled` answers it, the first held spelling of a number: made once where many ids
+    are looked for in one `held`."""
+    index: dict[int, str] = {}
+    for h in held:
+        if is_id(h):
+            index.setdefault(number(h), norm(h))
+    return index
+
+
+def spelled_in(tid: str, index: Mapping[int, str]) -> str:
+    """`spelled`, of an index `by_number` made."""
+    return index.get(number(tid)) or norm(tid)
+
+
 def short(tid: str) -> str:
     """An id with no padding: `TD-42`."""
     return written(number(tid), prefix_of(tid))
@@ -192,8 +207,8 @@ def held_of(repo: str | None) -> tuple[str, ...]:
 
 @lru_cache(maxsize=64)
 def _by_number(held: tuple[str, ...]) -> dict[int, str]:
-    """`held` by number, made once a reading: `as_held` is asked of every entry of one."""
-    return {number(i): norm(i) for i in held if is_id(i)}
+    """`by_number`, made once a reading: `as_held` is asked of every entry of one."""
+    return by_number(held)
 
 
 def as_held(tid: str, repo: str | None) -> str:
@@ -204,7 +219,7 @@ def as_held(tid: str, repo: str | None) -> str:
     held = held_of(repo)
     if not held or not is_id(tid) or prefix_of(tid) not in prefixes_of(repo):
         return tid
-    return _by_number(held).get(number(tid)) or norm(tid)
+    return spelled_in(tid, _by_number(held))
 
 
 def prefix_map() -> dict[str, list[str]]:
