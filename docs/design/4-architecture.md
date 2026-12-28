@@ -13,7 +13,7 @@ laptop browser ──https──▶ shiftlead UI (one process on the home, `shif
                               ▲ the node→home link (ssh, or a per-node socket)
               ┌───────────────┴───────────────┐
         node host agent                  node host agent
-        (a container on kmaster)         (laptop, vps … — a machine node, not yet in use)
+        (a container on kmaster)         (laptop, vps … — a machine node)
           each with its own tmux server, state dir, run logs and stopping policies (§4.4a)
 ```
 
