@@ -2,17 +2,17 @@
  "id": "TD-4466",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4466",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
- "entered_at": "2026-12-28T14:31:15Z",
+ "entered_at": "2026-12-28T14:36:01Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "d37b742dec5ee7af26eee1c94194ebf017af00db",
+   "head": "9ba357b327ff7ed30581521b16f9c4a891f85e38",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -265,6 +265,81 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T14:31:15Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 9ba357b327ff7ed30581521b16f9c4a891f85e38. Three findings, one blocking. 1. build-changing: nothing ties a GitLab merge request's file list to the head it is for. \u00a74.9c *A flow on GitLab* (step table, \"its files, protected ones among them\") reads `M/diffs`, going to git only where `changes_count` ends in `+`. \u00a74.4 raises `forge.Unread` for \"a list that is not whole\", but not for one that is not ready or is for an older head. GitLab's merge request API docs say `diff_refs` and `changes_count` are empty when a merge request is created and filled in asynchronously (`preparing` = \"diff is being created\"). The design waits for that only on the home's own merge requests (\u00a74.4 *The home's own change on GitLab*). After a push the diff is, as far as I know, also rebuilt in the background (I did not confirm that in the docs). So a stage end, or the reading, can get an empty or old list: a protected file is not seen, the protected read is skipped, and the merge takes that head, since its `sha` matches. TD-4475 reads files \"once a head\", so a stale list would be kept. TD-4472 \"Done when\" has no case for it. Wanted: say when the list counts (for example `diff_refs.head_sha` is the head and `changes_count` is set, else unread; or take the files from git), add the case to TD-4472, and have TD-4474's walk read the files right after a push. 2. minor: \u00a74.4 *The home's own change on GitLab* ends \"A press on a GitLab repo works from then on whether or not the repo has a team\", and \u00a74.9d refuses *Pipelines must succeed* only where the project has its own pipeline. A project with that setting on, no pipeline of its own and no `precheck` gets no status from the home, so no pipeline; by GitLab's documented behaviour (from memory, not checked) the merge is then refused and every press fails. Say so, or name the case. 3. minor: TD-4466 *Worth keeping*. \"Stores or adds\" leaves out what TD-4478 adds to the CI spells (`forge`, `host` and `path` for each group). \"Replaces\" says the `gh` calls in sixteen modules give way to one module, while \u00a74.4's *What stays outside* keeps some in `reports.py`, `ui/inbox.py`, `containers.py`, `seams` and, until TD-4477, `director_merge.py`.",
+   "by": "ao-shiftlead-first-read-td-4466",
+   "to": "design",
+   "head": "9ba357b327ff7ed30581521b16f9c4a891f85e38",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T14:32:19Z",
+    "ended": "2026-12-28T14:36:01Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 4051,
+      "cache_write": 22428,
+      "input": 4,
+      "output": 1342,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0052
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 738846,
+      "cache_write": 150774,
+      "input": 16,
+      "output": 14121,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8182
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 4,
+      "output": 1480,
+      "cache_read": 4068,
+      "cache_write": 26081,
+      "turns": 2,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.006
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 64,
+      "output": 30632,
+      "cache_read": 3496254,
+      "cache_write": 289611,
+      "turns": 31,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8145
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T14:36:01Z"
   }
  ],
  "intent": null,
