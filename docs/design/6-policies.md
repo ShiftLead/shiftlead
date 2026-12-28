@@ -3651,8 +3651,9 @@ is agent code and needs no grant; a session doing the same work does.
     main nothing else will say so, so the promote row (§4.5a *Inbox row: promote*) is drawn under
     **Needs you**, counted, whatever `auto` says, *checks failed on `<sha7>`*, with the log's last
     lines as text, until main's head moves. The way past it is a merge that mends main (its head is
-    checked afresh) or the person's press, which goes through (2) as ever; a failed status is never
-    run again on its commit. **A run that ends with no status** — the process gone by any road (an
+    checked afresh) or the person's press, which goes through (2) as ever; the home never runs a failed
+    status again on its commit. Where the fault came from outside the commit and is mended there, whoever mended it runs
+    `precheck.py --commit` on the head, and the newer status is read like any other. **A run that ends with no status** — the process gone by any road (an
     exit 2 or 3, a crash, the bound's kill) and no `cadence/precheck` on the sha — reads `unknown`,
     *precheck on <sha7> ended and recorded nothing*, with its exit code and its log's last line where
     the home that started it saw them (a restarted home cannot read a detached process's exit), and
