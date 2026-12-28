@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import park_ticks
 from test_homes import NOW, Home, two  # noqa: F401 — the fixture
+from test_stage_read import facts
 from test_stagerecord import git, repo  # noqa: F401 — the fixture `two` takes
 from test_stuck import ORDER_WAIT, PR_WAIT, home, member, pr, prs, put, read  # noqa: F401 — the fixture
 
@@ -20,6 +21,7 @@ from sessionorc import sync as sync_mod
 from sessionorc.client import AgentError, LocalClient
 from shiftlead import homes, stage_job, stage_job_tick, stagerecord, statebranch
 from shiftlead.stage_fetch import SessionsRead, held_read
+from shiftlead.stage_read import reading_on
 from shiftlead.stagerecord import StageStore, new_record
 from shiftlead.statebranch import NOWHERE, Claim, Elsewhere
 
@@ -401,3 +403,9 @@ async def test_with_no_other_home_listed_the_command_makes_no_push(agent, two, m
     async with LocalClient() as person:
         await person.call("progress", id="ao-w", ref="TD-190")
     assert calls == []
+
+
+def test_an_entry_claimed_elsewhere_is_offered_to_nobody_here():
+    row = {"id": "TD-9", "kind": "build", "owner": "grinder", "pickable": "yes", "team": ""}
+    assert reading_on(None, facts(entry=row, teams=("t",))).pickable
+    assert not reading_on(None, facts(entry=row, teams=("t",), claimed_elsewhere=True)).pickable
