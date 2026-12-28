@@ -1893,7 +1893,9 @@ is agent code and needs no grant; a session doing the same work does.
            - **its entry waits** for a date, an event or a decision, on a stage record with no holder (`gate`, with the
              wait's words; §4.9c *An entry that waits is offered no session*; *designed, not built*, TD-3763), or
              behind an entry that still blocks it (*designed, not built*, TD-3768): not
-             read, whether its team is started or not, since nothing is to act until the wait ends;
+             read, whether its team is started or not, since nothing is to act until the wait ends. The same holds while
+             its record waits for another pull request (`gate` with `on: pr`, *TD-465 waits for #437*; §4.9c *A finished
+             pull request that waits for another*; *designed, not built*, TD-4432): the one waited for is read by itself;
            - **it waits on nothing**: for a stage record, the first that holds of *<team> is not started*
              (`stopped`: the record's team not started, a Stop included), *<team> cannot run <flow>: …*
              (`cannot_run`, the team page's own words, §4.9d *A team that cannot run says why*), **it waits for
@@ -3649,8 +3651,9 @@ is agent code and needs no grant; a session doing the same work does.
     main nothing else will say so, so the promote row (§4.5a *Inbox row: promote*) is drawn under
     **Needs you**, counted, whatever `auto` says, *checks failed on `<sha7>`*, with the log's last
     lines as text, until main's head moves. The way past it is a merge that mends main (its head is
-    checked afresh) or the person's press, which goes through (2) as ever; a failed status is never
-    run again on its commit. **A run that ends with no status** — the process gone by any road (an
+    checked afresh) or the person's press, which goes through (2) as ever; the home never runs a failed
+    status again on its commit. Where the fault came from outside the commit and is mended there, whoever mended it runs
+    `precheck.py --commit` on the head, and the newer status is read like any other. **A run that ends with no status** — the process gone by any road (an
     exit 2 or 3, a crash, the bound's kill) and no `cadence/precheck` on the sha — reads `unknown`,
     *precheck on <sha7> ended and recorded nothing*, with its exit code and its log's last line where
     the home that started it saw them (a restarted home cannot read a detached process's exit), and
