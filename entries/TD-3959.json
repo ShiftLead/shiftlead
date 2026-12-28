@@ -2,17 +2,18 @@
  "id": "TD-3959",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-3959",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-3959",
  "pr": 7221,
- "entered_at": "2026-12-28T09:01:39Z",
+ "entered_at": "2026-12-28T09:10:21Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "3f59e6b6e43da813dbb0c2b88f8845d5bef3b38e",
+   "head": "85802c70d7eaa14e2dfb19698dfc2ac50ce834bd",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T09:01:39Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 85802c70d. The three findings of the last review are fixed, each with a test: unteamed_waits reads the other homes' claims, a claim made before the step has handled a take-over leaves the taken mark, and a claimed entry's pull request is held. The claims, homes, stage and stuck tests I ran pass (1297). Two findings, both minor. 1. minor: the pull request now conflicts with main, since #7218 (TD-3958) has merged; its body still calls that one open. The conflicts are in homes.py, agent_homes.py, agent_tick.py, stage_job_tick.py, stage_pass.py, stage_tick.py and three design files, so the merge is more than text. Whoever takes main in should check that design 4.4c Stuck work another home has keeps its order: a record, then a session here, then another home's claim or branch, and only then TD-3958's shared-work home. The offer of a job and rule 13 should still ask one function. 2. minor: src/shiftlead/homes.py was past 1,000 lines on main and gains a new job here, the claims (live_holds, held_by, _holds, claim). Cadence 7.21 would put them in a module of their own. Advice only.",
+   "by": "ao-shiftlead-review-td-3959",
+   "to": "protected-read",
+   "head": "85802c70d7eaa14e2dfb19698dfc2ac50ce834bd",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-3959",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T09:02:31Z",
+    "ended": "2026-12-28T09:10:21Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 448412,
+      "cache_write": 137151,
+      "input": 12,
+      "output": 8471,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3563
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 44,
+      "output": 24477,
+      "cache_read": 2487342,
+      "cache_write": 318761,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.5373
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T09:10:21Z"
   }
  ],
  "intent": null,
