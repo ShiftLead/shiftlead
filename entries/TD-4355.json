@@ -2,18 +2,19 @@
  "id": "TD-4355",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4355",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4355",
  "pr": 7202,
- "entered_at": "2026-12-28T03:28:14Z",
+ "entered_at": "2026-12-28T03:32:17Z",
  "counts": {
   "design:work-pushed": 4,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 8,
- "offers": 1,
+ "moves": 9,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -410,6 +416,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:28:14Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "TD-4355, #7202 read at 7df770340. The names the design and TD-4432 cite are in the code (stage_end.py's ForgeFacts, NodeFacts and the green-precheck test at line 508; stage_make.py's _move, _adopted_answer, _unapplied, _re_enter, _rewrite_flow; stage_job_tick.pr_waits; agent_tick._stuck_pr; promote.precheck_on_main, which starts a run only on a head with no status). precheck.py at the pin bears out --commit, the names from pytest's and run_tests.sh's output, and the linked comment. The synopsis has the shape (38 lines). The four answers on work given to a model are there and hold. No store is kept twice. 4 findings, all minor; the first read's findings 2 and 3 are not answered at this head and stand too. 1. minor: \u00a74.9c \"It ends at the first of these\" says a fault mended with no merge is seen only once somebody runs precheck.py --commit. In a repo with no `promote:` the same is true of a fault mended by a merge: the home prechecks no default branch there (\u00a76 The precheck on main, When), and a pull request the home merges has no session left to run it. guardians-devenv, the repo of the filed case, has no `promote:`, so the #440 case the history gives for this end would have waited out its day or #437. Say so, and say who runs the check after such a merge. The synopsis's \"by any other road\" and its next bullet say more than this. 2. minor: \u00a74.9c \"From the line to the rows\" adds `pr-waits` to the rows that name a pull request's author, and not to the line above it: a review passed it where \"no later work-pushed, check-waits or build-waits row\" carries another head. A `pr-waits` row carries a head too (TD-4432), so a review would count as passing a head it never read where a person merges after a wait. 3. minor: TD-4355 \"Worth keeping: Stores or adds\" leaves out a step the design adds: a session whose precheck fails runs the whole precheck on the base commit, which takes a suite slot (precheck.py: every --commit run takes one), even over a recorded pass. The first read said so; I checked it and agree. 4. minor: TD-4432 builds \"in the place TD-3763 has for a gate\" and has own words go back \"as TD-4336 has it\". Both are Open, and TD-4432 has no Blocked by and no \"whichever lands second\" line for either, as it has for TD-4337.",
+   "by": "ao-shiftlead-second-read-td-4355",
+   "to": "fact-check",
+   "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4355",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:28:56Z",
+    "ended": "2026-12-28T03:32:17Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 463614,
+      "cache_write": 87578,
+      "input": 14,
+      "output": 7116,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7787
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:32:17Z"
   }
  ],
  "intent": null,
