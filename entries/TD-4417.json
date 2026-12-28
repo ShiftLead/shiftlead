@@ -2,20 +2,20 @@
  "id": "TD-4417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4417",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
- "entered_at": "2026-12-28T05:50:11Z",
+ "entered_at": "2026-12-28T05:53:51Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
-  "first-read:ship": 1,
+  "first-read:ship": 2,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 11,
- "offers": 1,
+ "moves": 12,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "059623deba5372f6e434666ed204526dc10bec24",
+   "head": "0a8a91dc0d7912cacf7194a22442c4b29a090d33",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   },
   "second-read": {
    "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
@@ -553,6 +553,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:50:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "All three minor, read at 0a8a91dc0. (1) Design \u00a74.4 'Asking the disk where a path really is' says the home resolves a claim's repo 'for every record it draws', and TD-4445's Why says the same of the pushes; agent_serve.py:127 does so only for a record holding a claimed entry. The build is unchanged. (2) \u00a74.4 'Where a path really is' says what a minute-old login answer decides but not what a minute-old repo answer decides: repo_named also names the repo a claim is in (the claim refusal) and which records the director's merge reads. The synopsis states the claim case, which the design does not. (3) TD-4417's Done when asks for what brings the wait to two seconds, or a moved budget; the design gives neither and says so ('not yet known whole'), so the entry's line should be reworded to what was designed.",
+   "by": "ao-shiftlead-first-read-td-4417",
+   "to": "second-read",
+   "head": "0a8a91dc0d7912cacf7194a22442c4b29a090d33",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:50:30Z",
+    "ended": "2026-12-28T05:53:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1567969,
+      "cache_write": 135491,
+      "input": 28,
+      "output": 17712,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8759
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 116,
+      "output": 66954,
+      "cache_read": 5861555,
+      "cache_write": 481512,
+      "turns": 58,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.182
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:53:51Z"
   }
  ],
  "intent": null,
