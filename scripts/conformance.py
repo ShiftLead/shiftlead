@@ -7,8 +7,9 @@ Walks the life a session has with the real tool: a launch with the id the adapte
 hook, a short prompt (`working` → `idle`), a `send` the composer confirms, a permission seen as
 `needs-you` and allowed (through the hook channel, or for a tool with none by an Enter the walk presses in
 its terminal, acting as the person), a doorbell ringing for a mail the walk sends as the person, a
-resume with the same id, and the transcript read back. Each step prints `ok` or `FAIL` with what it
-read; the exit is 0 only when every step held.
+resume with the same id, the transcript read back, and the adapter's reads of that conversation — its
+context's size, its prompts, its turns' spend and the plan's usage, each the adapter does not leave out
+as a gap. Each step prints `ok` or `FAIL` with what it read; the exit is 0 only when every step held.
 
 **Two homes.** A scratch `SHIFTLEAD_HOME` under a short path (a unix socket's path is capped), where the
 walk starts its own host agent on a private tmux socket and stops it by the pid it holds, never by a
@@ -366,8 +367,10 @@ class Walk:
         out=print,
         snap: Callable[[str, str], None] | None = None,
         resize: Callable[[str, int, int], None] | None = None,
+        metered: bool = False,
     ):
         self.adapter, self.profile, self.work, self.call, self.out = adapter, profile, work, call, out
+        self.metered = metered  # a metered login has no plan usage to read
         self.snap = snap  # under `--capture`: (step, session id) → its pane and title saved
         self.resizer = resize  # (session id, cols, rows) → the walk's own private window resized
         self.listed = ""  # how the adapter's listing was read, said by the *first hook* step
@@ -540,8 +543,82 @@ class Walk:
         kinds = sorted({e.get("kind") for e in entries})
         return f"{len(entries)} entries ({', '.join(map(str, kinds))}), the walk's prompts among them"
 
-    def run(self) -> bool:
-        for name, fn in (
+    def reader(self) -> Any:
+        """The adapter whose reads the last step calls, in this process: it reads the profile from the home
+        `SHIFTLEAD_HOME` names, the walk's scratch one."""
+        from sessionorc import adapters
+
+        return adapters.get(self.adapter)
+
+    def reads(self) -> str:
+        """What a card and the Spend page are drawn from, on the walk's own conversation (design §4.3 *Live, by
+        hand*): every read is tried before the step is judged, so one failure never hides the next."""
+        ad = self.reader()
+        gaps = getattr(ad, "gaps", None) or {}
+        held, failed, left = [], [], []
+        for name, offer, read in (
+            ("context", "context", self.read_context),
+            ("prompts", "prompts", self.read_prompts),
+            ("spend", "spend", self.read_spend),
+            ("usage_for", "usage", self.read_usage),
+        ):
+            if offer in gaps:
+                left.append(f"{name} (the adapter's gap)")
+            elif offer == "usage" and self.metered:
+                left.append(f"{name} (a metered login has no plan to read)")
+            else:
+                try:
+                    held.append(read(ad))
+                except StepFailed as e:
+                    failed.append(f"{name}: {e}")
+                except Exception as e:  # noqa: BLE001 — a read that breaks is that read's failure; the rest are tried
+                    failed.append(f"{name}: {type(e).__name__}: {e}")
+        unread = f"; not read: {', '.join(left)}" if left else ""
+        if failed:
+            raise StepFailed("; ".join(failed) + unread)
+        return ", ".join(held) + unread
+
+    def read_context(self, ad: Any) -> str:
+        got = ad.context(self.adapter_id, self.work, self.profile)
+        tokens, window = (got or {}).get("tokens"), (got or {}).get("window")
+        if not (isinstance(tokens, int) and isinstance(window, int) and 0 < tokens <= window):
+            raise StepFailed(f"gave {got}, not a size above nought and within its window")
+        return f"context {tokens} of {window} tokens"
+
+    def read_prompts(self, ad: Any) -> str:
+        got = ad.prompts(self.adapter_id, self.work, self.profile, cursor=0)
+        if got is None:
+            raise StepFailed("gave None: no transcript found")
+        texts = [p.text for p in got[0]]
+        missing = [p for p in (SHORT_PROMPT, permission_prompt(self.adapter)) if not any(p in t for t in texts)]
+        if missing:
+            raise StepFailed(f"gave {len(texts)} prompts, and the walk's {missing} are not among them")
+        return f"{len(texts)} prompts, the walk's among them"
+
+    def read_spend(self, ad: Any) -> str:
+        from sessionorc.seats import WEIGHTS, weight_for
+
+        got = ad.spend(self.profile, {})
+        turns = got.get("turns") or []
+        mine = [t for t in turns if t.get("conversation") == self.adapter_id]
+        worth = [t for t in mine if t.get("cost") is not None or weight_for(str(t.get("model") or ""), WEIGHTS)]
+        if not worth:
+            models = sorted({str(t.get("model") or "") for t in mine})
+            raise StepFailed(
+                f"reason {got.get('reason')}, {len(turns)} turns, {len(mine)} of this conversation"
+                f"{f' (models {models})' if mine else ''}, none with a cost or a model that has a weight"
+            )
+        return f"{len(worth)} turns of this conversation with a cost or a weight"
+
+    def read_usage(self, ad: Any) -> str:
+        got = ad.usage_for(self.profile) or {}
+        windows = got.get("windows")
+        if got.get("reason") != "ok" or not windows:
+            raise StepFailed(f"gave {got or None}, not reason ok with a window")
+        return f"usage windows {', '.join(str(w.get('label')) for w in windows)}"
+
+    def steps(self) -> tuple[tuple[str, Callable[[], str]], ...]:
+        return (
             ("launch", self.launch),
             ("first hook", self.first_hook),
             ("a short prompt", self.prompt),
@@ -549,10 +626,11 @@ class Walk:
             ("a doorbell", self.doorbell),
             ("a resume", self.resume),
             ("the transcript", self.transcript),
-        ):
-            if not self.step(name, fn):
-                return False
-        return True
+            ("the reads", self.reads),
+        )
+
+    def run(self) -> bool:
+        return all(self.step(name, fn) for name, fn in self.steps())  # stops at the first that fails
 
 
 def save_capture(capture: Path, dest: Path, sock: str) -> list[Path]:
@@ -799,14 +877,22 @@ def main(argv: list[str] | None = None) -> int:
                 timeout=5,
             )
 
-        walk = Walk(args.adapter, args.profile, work, lambda m, **p: call_sync(m, **p), snap=snap, resize=resize)
+        walk = Walk(
+            args.adapter,
+            args.profile,
+            work,
+            lambda m, **p: call_sync(m, **p),
+            snap=snap,
+            resize=resize,
+            metered=entry.get("billing") == "metered",
+        )
         ok = walk.run()
         if capture is not None:
             dest = ROOT / "tests" / "conformance" / "fixtures" / args.adapter / "captured"
             for f in save_capture(capture, dest, sock):
                 print(f"captured: {f.relative_to(ROOT)}")
         held = sum(1 for _n, good, _s in walk.results if good)
-        print(f"conformance: {args.adapter} {'passed' if ok else 'FAILED'} — {held} of 7 steps held")
+        print(f"conformance: {args.adapter} {'passed' if ok else 'FAILED'} — {held} of {len(walk.steps())} steps held")
         return 0 if ok else 1
     except KeyboardInterrupt:
         print("conformance: stopped", file=sys.stderr)
