@@ -2,17 +2,18 @@
  "id": "TD-4406",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4406",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4406",
  "pr": 7211,
- "entered_at": "2026-12-28T05:15:27Z",
+ "entered_at": "2026-12-28T05:20:41Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "0f123e869858fe900e261a3959c6b137fe7d7cd9",
+   "head": "fe62a6235efa76de099ba82095b3abfd20987801",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:15:27Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at fe62a6235. Ready; one minor finding. The three findings of the last round are fixed: a list is read past a blank line at the head, on the default branch and in the entry lines are left to; `fixed` with words after it is refused; a test offers the new entry. Checked by running the reader on cases of my own (a cause holding `) \u2192 `, one finding that begins another, a doubled line, a line already ended on the default branch, a line added at the head, no list, an unreadable head): each is taken or refused as design \u00a74.9c says. The ledger helper writes `Group:` and `Findings:` as the reader expects. 721 tests of the change and its neighbours pass, and 41 of the 61 in tests/test_findings.py fail with the check, the told words and the read of the group taken out. The precheck is green at this head. 1. minor: the one-file branch of `findings.entry_text` (src/shiftlead/findings.py:94) writes a second time the rule that cuts one entry out of a one-file ledger, which `stage_fetch.entry_text` (src/shiftlead/stage_fetch.py:68) already holds. The two match ids differently: the older by number, so a padded id is found, the new one by exact text. Keep the cut in one place both can import; TD-4437, which spreads the new reader through `stage_end`, is a good time.",
+   "by": "ao-shiftlead-review-td-4406",
+   "to": "protected-read",
+   "head": "fe62a6235efa76de099ba82095b3abfd20987801",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4406",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:16:18Z",
+    "ended": "2026-12-28T05:20:41Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 223367,
+      "cache_write": 92477,
+      "input": 8,
+      "output": 4408,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8727
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 34,
+      "output": 16255,
+      "cache_read": 1386757,
+      "cache_write": 186851,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0974
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:20:41Z"
   }
  ],
  "intent": null,
