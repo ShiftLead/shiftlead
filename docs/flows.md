@@ -57,8 +57,11 @@ yours runs in its place. For example, on Grok: `grok` in place of Opus and Fable
 stays on the built-in flow and gets its later changes. If two stages that check each other end up on one model, the page
 says which. Until then, press **Copy** on a flow and change the models in the copy.
 
-- **Pick a flow with a review stage.** On `build`, the session that builds an entry starts its own reviewer, on a Claude
-  model unless your repo names another (TD-4348).
+- **Some work still asks for a Claude reader, on every flow** (TD-4348). A few sessions start a second reader of their own,
+  on a Claude model unless your repo names another, and on another tool they cannot. These are the builder on `build`, each
+  audit's check of what it found on `design-wise`, a check of the live copy that has to wait, and two built-in seats, the
+  director and the tech lead. `build-review` avoids the first two. On `design-wise`, you can turn an audit off with
+  `every: never` under its name in the repo's `.shiftlead.yml`.
 - **The built-in seats** (the tech lead, the sweep and the others) have a model pick each, on the Built-in seats page, and
   you can change them today. One of them, which sorts what you add with **+ Entry**, runs only on Claude Code: without it,
   you place what you add yourself.
