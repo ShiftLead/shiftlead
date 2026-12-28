@@ -475,6 +475,7 @@ def new_team_form(
     flows: Iterable[str],
     here: str,
     readings: Mapping[str, Any],
+    homes: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """What **+ New team**'s form offers (§4.9d *New team*, TD-2063): the registered checkouts, each repo's hosts (the
     home, then the nodes the org lists it on), its teams and the names its ledger declares, which the second-team
@@ -491,6 +492,8 @@ def new_team_form(
         "declared": {r: declared_names(r, readings) or [] for r in repos},
         "unserved": {r: lack for r in repos if (lack := seams.unserved(seams.reading_named(dict(readings), r)))},
         "flows": listed,
+        # by repo, the words for each name another home holds (§4.4c): said as it is typed, and the team still made
+        "taken": {r: got["taken"] for r in repos if (got := (homes or {}).get(r)) and got.get("taken")},
     }
 
 
@@ -694,6 +697,8 @@ def switched_team(show: Mapping[str, Any], tools: Mapping[str, Any] | None) -> d
         "no_precheck": show.get("no_precheck"),
         # the home reads the team's repo as unserved: the head's line, and Start drawn disabled (§4.9d, TD-2936)
         "unserved": "; ".join(str(x) for x in show.get("unserved") or ()),
+        # another home has the name, or the branch says why not: Start drawn disabled with its words (§4.4c)
+        "start_refused": show.get("start_refused"),
         "note": show.get("note"),
         "unread": show.get("unread"),
         "builtins": show.get("builtins"),

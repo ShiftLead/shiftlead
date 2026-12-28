@@ -39,6 +39,7 @@ from shiftlead.stage_merge import (
     Gate,
     Head,
     Land,
+    another_homes,
     conflicts,
     head_again,
 )
@@ -76,7 +77,7 @@ def _to_person(store: StageStore, record: dict[str, Any], reason: str) -> Made:
     }
     history = [*(record.get("history") or []), step]
     waiting = stage_job.to_person({**record, "merging": None, "history": history}, reason)
-    store.put_job(waiting, f"merging: to the person ({reason})")
+    store.put_job(waiting, f"merging: to the person ({reason})", again=True)
     return Made(True)
 
 
@@ -90,7 +91,7 @@ def _no_reading(store: StageStore, key: str, head: str | None, why: str, now: da
         since = merging.get("unread_since")
         if not since:
             merging["unread_since"] = now.strftime(_STAMP)
-            store.put_job({**record, "merging": merging}, f"merging: no reading yet ({why})")
+            store.put_job({**record, "merging": merging}, f"merging: no reading yet ({why})", again=True)
             return Made(False, why)
         # a stamp nobody can read must not keep the record here for good
         began = instant(since) or now - NO_READING_FOR
@@ -144,6 +145,7 @@ def _refused(store: StageStore, key: str, head: str | None, doc: Mapping[str, An
                 "offers": 0,
             },
             f"merging: refused, to {went}",
+            again=True,
         )
         return Made(True)
 
@@ -204,9 +206,14 @@ def run(
         return _refused(store, key, head, doc, f"the merge gate failed on {rows}")
     if verdict != "pass":
         return unread("the merge gate gave no reading")
+    if store.beside():
+        store.ask()  # asked once more just before it merges (§4.4c), outside the span, inside which nothing asks
     with store.locked():
-        if _current(store, key, head) is None:
+        record = _current(store, key, head)
+        if record is None:
             return Made(False, "the record moved while the gate ran")
+        if another_homes(store, record):
+            return Made(False, "the record is no longer this home's")
     try:
         why = land(int(pr), str(head))
     except Exception as e:  # noqa: BLE001 — a merge that cannot run leaves the record to be tried again

@@ -11,8 +11,18 @@
 
   // The page's one reader of an entry's id (design §4.4 *One place knows the form*, TD-3603), held equal to
   // `sessionorc.entryid` by shared cases, and the only place in this file that knows the form.
-  AO.entryIds = (prefixes = ["TD"]) => {
-    const alt = `(?:${prefixes.join("|")})`, id = `${alt}-\\d+`;
+  AO.entryIds = (prefixes) => {
+    // the page carries the prefixes by repo (`<body data-prefixes>`, `entryid.prefix_map`): a box, an address and a
+    // drawn id are read for any of them
+    const carried = typeof document !== "undefined" && document.body?.dataset?.prefixes;
+    const byRepo = carried ? JSON.parse(carried) : {};
+    const names = [...new Set(prefixes || ["TD", ...Object.values(byRepo).flat()])].sort((a, b) => b.length - a.length);
+    const alt = `(?:${names.join("|")})`, id = `${alt}-\\d+`;
+    const key = (repo) => String(repo || "").replace(/^.*\//, "").toLowerCase();
+    const prefixesOf = (repo) => byRepo[Object.keys(byRepo).find((r) => key(r) === key(repo))] || ["TD"];
+    const whole = new RegExp(`^(?:([^#\\s]+)#)?(${alt})-(\\d+)$`, "i");  // made once: a find asks it of every word
+    const parts = (ref) => whole.exec(String(ref));
+    const padding = new RegExp(`(?<![a-z])(${alt.toLowerCase()})-0*(?=\\d)`, "g");
     const path = "[\\w.-]+(?:/[\\w.-]+)*";  // a checkout's name or its origin's path
     return {
       // the entries a text names, in order, each once, numbered as the ledger writes them: `entryid.read`
@@ -44,7 +54,56 @@
       },
       isMessage: (w) => /^m-[0-9a-f]{12}$/.test(w),
       isIdWord(w) { return this.isFindRef(w) || this.isMessage(w) || new RegExp(`^(?:${path})?[#!]\\d+$`).test(w); },
-      unpad: (text) => String(text).replace(new RegExp(`(${alt.toLowerCase()})-0*(?=\\d)`, "g"), "$1-"),
+      // nothing to strip in a word with no `-0`: a find asks this of every word of every card
+      unpad(text) {
+        const s = String(text);
+        return s.includes("-0") ? s.replace(padding, "$1-") : s;
+      },
+      // a typed `[<repo>#]<id>` names the entry of `ref`, a `<repo>#<id>`: one number, and both prefixes ones `ref`'s
+      // repo lists (`entryid.same_word`)
+      sameWord(word, ref) {
+        const w = parts(word);
+        // the number first: most of a card's words cannot end in it, and are not read further
+        if (!w || !String(ref).endsWith(String(+w[3]))) return false;
+        const r = parts(ref);
+        if (!r || !r[1] || (w[1] && key(w[1]) !== key(r[1]))) return false;
+        const listed = prefixesOf(r[1]);
+        return listed.includes(w[2].toUpperCase()) && listed.includes(r[2].toUpperCase()) && +w[3] === +r[3];
+      },
+      // the repo a ref names, or "", and whether its prefix is `TD`
+      repoOf: (ref) => (parts(ref) || [])[1] || "",
+      isTd: (ref) => ((parts(ref) || [])[2] || "").toUpperCase() === "TD",
+      // `ref`, a `<repo>#<id>`, as a line of this page writes it (`entryid.show`): bare for the one repo the home reads
+      // and on its own Repo page, else only where its prefix is not `TD`, its repo lists it and no other repo does
+      show(ref) {
+        const r = parts(ref);
+        if (!r || !r[1]) return String(ref);
+        const tail = String(ref).slice(r[1].length + 1), pre = r[2].toUpperCase();
+        const data = typeof document !== "undefined" ? document.body?.dataset : null;
+        const page = typeof location !== "undefined" ? /^\/repo\/([^/]+)/.exec(location.pathname || "") : null;
+        if ((data && data.oneRepo && key(data.oneRepo) === key(r[1])) || (page && key(decodeURIComponent(page[1])) === key(r[1]))) return tail;
+        const others = Object.keys(byRepo).some((o) => key(o) !== key(r[1]) && byRepo[o].includes(pre));
+        return pre !== "TD" && prefixesOf(r[1]).includes(pre) && !others ? tail : String(ref);
+      },
+      // what an address `/queue#<id>` names among the entries `qids` of the page (§4.5 screen 12 *Addresses*): `id` as
+      // the entry is spelled; or, for a bare id of a prefix other than `TD` that two repos list, `repos`, naming them
+      address(asked, qids) {
+        const a = parts(asked);
+        if (!a) return { id: asked };
+        const pre = a[2].toUpperCase(), tail = `${pre}-${a[3].padStart(3, "0")}`;
+        let want = a[1] ? `${a[1]}#${tail}` : tail;
+        if (!a[1] && pre !== "TD") {
+          const listing = Object.keys(byRepo).filter((r) => byRepo[r].includes(pre)).sort();
+          if (listing.length > 1) return { id: asked, repos: listing };
+          if (listing.length) want = `${listing[0]}#${tail}`;
+        }
+        const exact = (q) => q === want || q === asked || (!want.includes("#") && q.replace(/^.*#/, "") === want);
+        if (qids.some(exact)) return { id: qids.find((q) => q === want) || want };
+        // by number under another prefix only within one repo, the one the address names or its prefix says: a
+        // typed `TD` id reaches no further than it did (§4.4)
+        const near = want.includes("#") ? [...new Set(qids.filter((q) => this.sameWord(want, q)))] : [];
+        return { id: near.length === 1 ? near[0] : want.includes("#") ? want : asked };
+      },
       // the word as a pattern of itself, an id's number at any padding
       source: (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
         .replace(new RegExp(`(${alt.toLowerCase()}-)(\\d+)`, "g"), (m, pre, n) => `${pre}0*${parseInt(n, 10)}`),
@@ -60,7 +119,10 @@
         w = this.unpad(w);
         const marked = /^[#!]/.test(w), bare = marked || (!/[#!]/.test(w) && !this.isMessage(w));
         const tail = marked ? w : `#${w}`;
-        return refs.some((ref) => { const r = this.unpad(ref); return r === w || (bare && r.endsWith(tail)); });
+        return refs.some((ref) => {
+          const r = this.unpad(ref);
+          return r === w || (bare && r.endsWith(tail)) || this.sameWord(w, ref);
+        });
       },
       any: /^[A-Za-z]+-\d+$/,  // any prefix, as a ledger row's own id is read
     };
@@ -2805,7 +2867,9 @@
   // heard to land is kept in the browser's storage (`ao.unsent`), so a later load asks the home after it.
   AO.answers = {};  // item key → record
   AO.UNSENT_AGE = 86400000;  // a day, as long as the home knows an id
-  AO.LOST_AFTER = 10000;  // an id the home does not know is *Sending* this long from its sending, then *Not sent*
+  // an answer the home has not heard is tried this long with the page in front of the person, then *Not sent*; a
+  // record still *held* this long after its hold ended is one its page never sent
+  AO.LOST_AFTER = 10000;
   const ANSWER_SAID = "A session picks this up next.";
   // a held answer's line, which holds its card as an open words box does (§4.5 *While held nothing has been sent*)
   AO.qHeld = ".qhold[data-state^='held:']";
@@ -2826,7 +2890,8 @@
     put(rec) {
       const v = this.read();
       v[rec.id] = { id: rec.id, key: rec.key, act: rec.act, url: rec.url, body: rec.body, words: rec.words, said: rec.said,
-        box: rec.box, sig: rec.sig, at: rec.at, why: rec.why || "", noretry: !!rec.noretry };
+        box: rec.box, sig: rec.sig, at: rec.at, why: rec.why || "", noretry: !!rec.noretry, sends: rec.sends || [],
+        held: rec.state === "held" ? rec.until : 0 };
       this.write(v);
     },
     drop(id) { const v = this.read(); if (v[id]) { delete v[id]; this.write(v); } },
@@ -2984,9 +3049,11 @@
       rec.body = { ...rec.body, op: rec.id, wait: AO.OP_WAIT, was: rec.sig };
       if (had) answerStore.drop(had.id);  // a new answer in place of one that was not sent is a new press
       AO.answers[key] = rec;
+      Object.values(answerStore.read()).forEach((r) => { if (r.key === key) answerStore.drop(r.id); });
       const wait = AO.answerWait();
       if (!wait || boundNear(at, wait)) { AO.sendAnswer(rec); return; }
-      rec.state = "held"; rec.until = Date.now() + wait * 1000; rec.width = String(wait).length + 1;
+      rec.state = "held"; rec.until = Date.now() + wait * 1000; rec.width = String(wait).length + 1; rec.at = Date.now();
+      answerStore.put(rec);  // a page that goes without sending it leaves it for the next load
       const had2 = at && at.contains(document.activeElement);
       AO.drawAnswer(rec);
       if (had2 || document.activeElement === document.body) AO.answerFocus(rec, "[data-answer-undo]");
@@ -3010,7 +3077,7 @@
       tick = null;
       Object.values(AO.answers).forEach((r) => {
         if (r.state !== "held") return;
-        if (Date.now() >= r.until) { AO.sendAnswer(r); return; }
+        if (Date.now() >= r.until) { AO.sendAnswer(r, false, "timer"); return; }
         const el = itemOf(r.key);
         const n = el && el.parentElement && el.querySelector(".qhn");
         if (n) n.textContent = `${AO.secondsLeft(r)}s`;
@@ -3133,12 +3200,17 @@
   };
 
   // sent: the page's record written first, so a page that goes now leaves it behind; `leaving` sends by a request
-  // the browser finishes without the page
-  AO.sendAnswer = async function (rec, leaving) {
+  // the browser finishes without the page. `by` is what sent it (`press`, `timer`, `hidden`, `retry`, `return`),
+  // told to the home with every earlier send's, so its log says which arrived and when each began
+  AO.sendAnswer = async function (rec, leaving, by = "press") {
     const el = itemOf(rec.key);
     const had = el && el.contains(document.activeElement);
     const wasHeld = rec.state === "held";
-    rec.state = "writing"; rec.why = ""; rec.changed = false; rec.at = Date.now();
+    // one sent again unasked stays *Sending*: the person is told it is being written once the home has it
+    rec.state = by === "return" ? "asking" : "writing"; rec.why = ""; rec.changed = false; rec.at = Date.now();
+    if (by === "press" || by === "retry") rec.since = 0;
+    rec.sends = [...(rec.sends || []), [by, rec.at]].slice(-8);
+    rec.sending = true;
     answerStore.put(rec);
     AO.opMineAdd(rec.id);
     if (el) {
@@ -3154,19 +3226,38 @@
     if (rec.act === "intake" && AO.reviewSent) AO.reviewSent(rec.body.part);
     try {
       await AO.timePress(rec.control, async (clock) => {
+        // no response, or one cut off: the home said nothing, so the answer is not known to have been refused
+        const unheard = (e) => { e.unheard = true; throw e; };
+        const sends = rec.sends.map(([was, at]) => [was, Date.now() - at]);
         const r = await clock.fetch(rec.url, { method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify(rec.body), keepalive: !!leaving });
+          body: JSON.stringify({ ...rec.body, sends }), keepalive: !!leaving }).catch(unheard);
         AO.pressKeep(r.headers && r.headers.get ? r.headers.get("X-Rows-Press") : null);
         if (!r.ok) {
           let t = r.statusText; try { t = (await r.json()).detail || t; } catch (e) {}
           const err = new Error(t); err.status = r.status;
           err.sent = !!(r.headers && r.headers.get && r.headers.get("X-AO-Sent")); throw err;
         }
-        let res = await r.json();
+        let res = await r.json().catch(unheard);
         if (res && res.state === "running" && res.op) res = await AO.opWait(res.op, res.started, rec.key);
         AO.answerLanded(rec, res || {});
       });
-    } catch (e) { AO.answerFailed(rec, e); }
+      rec.sending = false;
+    } catch (e) {
+      rec.sending = false;
+      if (e && e.unheard) AO.answerUnheard(rec); else AO.answerFailed(rec, e);
+    }
+  };
+  // a send the home was not heard to get: still *Sending*, the home asked and the same id sent again
+  AO.answerUnheard = function (rec) {
+    if (AO.answers[rec.key] !== rec) return;
+    rec.state = "asking"; rec.since = rec.since || Date.now();
+    answerStore.put(rec);
+    AO.drawAnswer(rec);
+    askSoon(rec);
+  };
+  const askSoon = (rec) => {
+    clearTimeout(rec.asks);
+    rec.asks = setTimeout(() => AO.answerAsk(rec), 1000);
   };
   AO.answerLanded = function (rec, res) {
     answerStore.drop(rec.id);
@@ -3196,7 +3287,17 @@
     } else AO.drawAnswer(rec);
     if (res.handed) AO.toast(res.handed.words, res.handed.ok);
     else if (res.note) AO.toast(res.note, true);
-    else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${res.lifted.split("#").pop()}`, true);
+    else if (res.lifted && typeof res.lifted === "string") AO.toast(`hold lifted on ${AO.entryIds().show(res.lifted)}`, true);
+    if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
+  };
+  // a *Not sent*, however it was learnt: kept and drawn, its item counted again, said where the item is not on the
+  // page, and the page read again, which tells whether the question has changed
+  const drawFailed = (rec) => {
+    answerStore.put(rec);
+    if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
+    AO.drawAnswer(rec);
+    if (!itemOf(rec.key)) AO.toast(`Not sent: ${rec.words}. ${rec.why}`);
+    if (rec.act === "intake" && AO.reviewFailed) AO.reviewFailed();
     if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
   };
   // **Not sent**: the home refused it, it failed while it was written, or it never arrived
@@ -3208,12 +3309,7 @@
     // one that had written something says what, and is not sent again; no answer at all, the home down among them,
     // is safe under its id
     rec.noretry = !!(e && e.sent);
-    answerStore.put(rec);
-    if (!rec.key.startsWith("q:")) { delete AO.inflight[rec.key]; AO.qcardBack(rec.key); }
-    AO.drawAnswer(rec);
-    if (!itemOf(rec.key)) AO.toast(`Not sent: ${rec.words}. ${rec.why}`);
-    if (rec.act === "intake" && AO.reviewFailed) AO.reviewFailed();
-    if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage();
+    drawFailed(rec);
   };
 
   // whatever redraws the items: the lines put back, a held answer whose item another road answered dropped
@@ -3251,54 +3347,101 @@
     });
   };
 
-  // a load: what was sent and has not been heard to land
+  // a load: what was pressed and has not been heard to land
+  AO.answersWaiting = new Set();  // the ids of kept records not yet taken up
   AO.answersResume = async function () {
     if (!AO.onAnswerPage()) return;
     const kept = answerStore.read();
     for (const k of Object.keys(kept)) {
-      const r = kept[k];
-      if (Date.now() - r.at > AO.UNSENT_AGE) { answerStore.drop(k); continue; }
-      const el = itemOf(r.key);
-      if (!el) continue;
-      if (!r.key.startsWith("q:") && !answerable(el)) { answerStore.drop(k); continue; }
-      const rec = { ...r, act: r.act || "", control: "answer" };
-      AO.answers[rec.key] = rec;
-      if (rec.why) { rec.state = "failed"; rec.changed = !!rec.sig && !!el.dataset.sig && el.dataset.sig !== rec.sig; AO.drawAnswer(rec); continue; }
-      rec.state = "asking";
-      AO.answerAsk(rec);
+      if (Date.now() - kept[k].at > AO.UNSENT_AGE) answerStore.drop(k); else AO.answersWaiting.add(k);
     }
+    if (AO.answersWaiting.size) AO.answersListen();
+    AO.answersTakeUp();
   };
+  // each waiting record whose item is drawn; one on a card the Queue's cut left as a stub waits for the card
+  AO.answersTakeUp = function () {
+    if (!AO.answersWaiting.size) return;
+    const kept = answerStore.read();
+    AO.answersWaiting.forEach((id) => {
+      const r = kept[id];
+      if (r && !itemOf(r.key)) return;
+      AO.answersWaiting.delete(id);
+      if (!r) return;
+      // still held: its own page may be counting it down, in another tab, so it is this page's only well past its end
+      const due = r.held ? r.held + AO.LOST_AFTER - Date.now() : 0;
+      if (due > 0) setTimeout(() => AO.answerTake(id), due + 100); else AO.answerTake(id);
+    });
+  };
+  // a kept record, read again as it is taken up: **Undo**, a landing or a newer press may have ended it
+  AO.answerTake = function (id) {
+    const r = answerStore.read()[id], el = r && itemOf(r.key);
+    if (!el || AO.answers[r.key] || (r.held && r.held + AO.LOST_AFTER > Date.now())) return;
+    if (!r.key.startsWith("q:") && !answerable(el)) { answerStore.drop(id); return; }
+    const rec = { ...r, act: r.act || "", control: "answer" };
+    AO.answers[rec.key] = rec;
+    if (rec.why) { rec.state = "failed"; rec.changed = !!rec.sig && !!el.dataset.sig && el.dataset.sig !== rec.sig; AO.drawAnswer(rec); return; }
+    rec.state = "asking"; rec.since = Date.now();
+    AO.answerAsk(rec);
+  };
+  // what became of a send not heard to land. One the home does not know never reached it, so the same id is sent
+  // again (§4.4 *A press sent twice is carried out once*); after `AO.LOST_AFTER` of that it is *Not sent*. A hidden
+  // page waits for its return, where the phone would cut the request off again
   AO.answerAsk = async function (rec) {
+    clearTimeout(rec.asks);
+    const waiting = () => AO.answers[rec.key] === rec && !rec.sending && (rec.state === "asking" || rec.state === "writing");
+    if (!waiting() || document.visibilityState === "hidden") return;
     let got = null;
     try { got = await AO.opsAsk([rec.id]); } catch (e) { /* asked again below */ }
-    if (AO.answers[rec.key] !== rec) return;
+    if (!waiting()) return;
     const o = got && (got.ops || []).find((x) => x.id === rec.id);
     if (o && o.state === "done") { forget(rec); if (typeof AO.refreshInboxPage === "function") AO.refreshInboxPage(); return; }
     if (o && o.state === "failed") {
       rec.state = "failed"; rec.why = o.error || "it failed";
       // one a restart cut off: the home's words and **Change answer** alone
       rec.noretry = !!o.sent;
-      answerStore.put(rec); AO.drawAnswer(rec); return;
+      drawFailed(rec); return;
     }
-    rec.state = o ? "writing" : "asking";
-    if (!o && Date.now() - rec.at >= AO.LOST_AFTER) {
-      rec.state = "failed"; rec.why = "it did not reach shiftlead"; answerStore.put(rec); AO.drawAnswer(rec); return;
-    }
+    // one the home has: its ten seconds are not running
+    if (o) { rec.state = "writing"; rec.since = Date.now(); AO.drawAnswer(rec); askSoon(rec); return; }
+    rec.state = "asking";
+    const fail = (why, changed) => {
+      rec.state = "failed"; rec.why = why; rec.since = 0; rec.changed = changed;
+      drawFailed(rec);
+    };
+    if (Date.now() - rec.since >= AO.LOST_AFTER) { fail("it did not reach shiftlead", false); return; }
     AO.drawAnswer(rec);
-    setTimeout(() => AO.answerAsk(rec), 1000);
+    if (!got) { askSoon(rec); return; }
+    // an old answer is never sent to a question that has moved on
+    const el = itemOf(rec.key);
+    if (el && !rec.key.startsWith("q:") && !answerable(el)) { dropAnswered(rec); return; }
+    if (el && rec.sig && el.dataset.sig && el.dataset.sig !== rec.sig) { fail("the question changed before it arrived", true); return; }
+    AO.sendAnswer(rec, false, "return");
+  };
+  // the page is in front of the person again: what has not landed is asked after afresh, its time counted from now,
+  // one being written and one whose send is still out among them
+  AO.answersReturn = function () {
+    Object.values(AO.answers).forEach((r) => {
+      if (r.state !== "asking" && r.state !== "writing") return;
+      r.since = Date.now();
+      if (!r.sending) AO.answerAsk(r);
+    });
   };
 
   // the hold lasts while the page is in front of the person
   AO.answersFlush = function () {
-    Object.values(AO.answers).forEach((r) => { if (r.state === "held") AO.sendAnswer(r, true); });
+    Object.values(AO.answers).forEach((r) => { if (r.state === "held") AO.sendAnswer(r, true, "hidden"); });
   };
-  // heard from the first answer held: a page with none held has nothing to send as it goes
+  // heard from the first answer held or kept: a page with neither has nothing to send as it goes or comes back
   let listening = false;
   AO.answersListen = function () {
     if (listening || typeof window === "undefined" || !window.addEventListener) return;
     listening = true;
     window.addEventListener("pagehide", () => AO.answersFlush());
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") AO.answersFlush(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") AO.answersFlush(); else AO.answersReturn();
+    });
+    window.addEventListener("pageshow", (e) => { if (e.persisted) AO.answersReturn(); });
+    window.addEventListener("online", () => AO.answersReturn());
   };
   if (typeof document !== "undefined" && document.addEventListener) {
     document.addEventListener("click", (ev) => {
@@ -3306,16 +3449,16 @@
       if (!x) return;
       const line = x.closest(".qhold"), rec = line && AO.answers[line.dataset.key];
       if (!rec) return;
-      if (x.hasAttribute("data-answer-retry")) AO.sendAnswer(rec);  // the same press, under its own id
+      if (x.hasAttribute("data-answer-retry")) AO.sendAnswer(rec, false, "retry");  // the same press, under its own id
       else AO.answerBack(rec);
     });
     const start = () => {
       if (!AO.onAnswerPage() || typeof MutationObserver === "undefined") return;
       let due = false;
       new MutationObserver(() => {
-        if (due || !Object.keys(AO.answers).length) return;
+        if (due || (!Object.keys(AO.answers).length && !AO.answersWaiting.size)) return;
         due = true;
-        queueMicrotask(() => { due = false; AO.answersRedraw(); });
+        queueMicrotask(() => { due = false; AO.answersTakeUp(); AO.answersRedraw(); });
       }).observe(document.body, { childList: true, subtree: true });
       AO.answersResume();
     };
@@ -3965,7 +4108,7 @@
       else if (action === "message" || action === "reply") say(`mailed to ${(res.delivered || []).join(", ")} — lands in the inbox, nothing typed`, true);
       if (action === "answer" && !orphanNote) say(`answered ${(res.delivered || []).join(", ")} — the reply is the answer you pressed`, true);
       // a lifting answer to an `ask --lift` (§4.10 *An `ask` that lifts the person's gate*, TD-1833)
-      const liftedRef = (r) => String(r || "").split("#").pop();
+      const liftedRef = (r) => AO.entryIds().show(r || "");
       if (["answer", "reply"].includes(action) && res.lifted) say(`hold lifted on ${liftedRef(res.lifted)}`, true);
       else if (["answer", "reply"].includes(action) && res.lifted_before) say(`${liftedRef(res.lifted_before)} was no longer held`, true);
       if (action === "unmail") {
@@ -8334,7 +8477,7 @@
       const why = $("#qwhy", box); if (why) why.hidden = true;
       // neither drawn neighbour is in the latest reading's Up next: nothing is sent, the card stays (TD-1761)
       if (m.refused) {
-        if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${m.refused}`; why.hidden = false; }
+        if (why) { why.textContent = `${AO.entryIds().show(card.dataset.card)} stays where it was: ${m.refused}`; why.hidden = false; }
         return;
       }
       // the move is drawn in the press's frame and its answer is the refusal's put-back, or none: timed to the frame
@@ -8365,7 +8508,7 @@
         mark();
         if (mates) slide(at);  // the card goes back, the page stays where it is
         if (latest) still.refused(latest);  // that one card back, in both copies
-        if (why) { why.textContent = `${card.dataset.card.replace(/^.*#/, "")} stays where it was: ${err.message}`; why.hidden = false; }
+        if (why) { why.textContent = `${AO.entryIds().show(card.dataset.card)} stays where it was: ${err.message}`; why.hidden = false; }
       }
       });
     }
@@ -8779,7 +8922,7 @@
       const goneOn = (u, k, word) => {
         const to = now[k];
         if (!to) { AO.qGone(u, true, word); return; }
-        AO.qGone(u, true, `gone — now on ${to.replace(/^.*#/, "")} ›`, `/card/${encodeURIComponent(to)}`);
+        AO.qGone(u, true, `gone — now on ${AO.entryIds().show(to)} ›`, `/card/${encodeURIComponent(to)}`);
       };
       // a page drawn as a completed line whose card reopened (or a card drawn now as a line): one change, for Refresh
       if (!c) { drawBar(isFound && !!rc ? { left: false, items: 0, asks: 0, moved: "", done: false, changed: 1 } : null); return; }
@@ -9040,8 +9183,24 @@
     const word = ids.unpad(w), entry = ids.isFindRef(w) && !w.includes("#");  // `findrule.in_tokens`
     return String(text).split(/\s+/).some((x) => {
       const t = ids.unpad(ids.trim(x));
-      return t === word || (entry && t.endsWith("#" + word));
+      return t === word || (entry && t.endsWith("#" + word)) || ids.sameWord(word, t);
     });
+  };
+  // whether `ids`, the text of a card's ids, holds the entry a find's `ref` names: `apply_picks`'s rule, held to it
+  // by shared cases. A typed `TD` id reaches no further than it did (§4.4): another prefix's entry of its number is it
+  // only in a repo the picks name (`repos`, `qPickedRepos`)
+  AO.qHolds = (ids, ref, repos) => {
+    const e = AO.entryIds(), typed = !e.repoOf(ref) && e.isTd(ref);
+    return AO.qRefs(ids).some((r) => r === ref || r.replace(/^.*#/, "") === ref
+      || ((!typed || !!(repos && repos.has(e.repoOf(r)))) && e.sameWord(ref, r)));
+  };
+  // the repos the picked chips name, or null where none is picked: a team's repo (`teams`: name → repo), and a name
+  // no team holds is a repo
+  AO.qPickedRepos = (picks, teams) => {
+    if (!picks.team.length) return null;
+    const own = (t) => Object.prototype.hasOwnProperty.call(teams || {}, t);
+    const repos = new Set(picks.team.filter((t) => t !== "@director").map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
+    return repos.size ? repos : new Set(["\0"]);
   };
   AO.qPicks = (search) => {
     const p = new URLSearchParams(search || "");
@@ -9167,13 +9326,8 @@
   // the Director chip (`@director`, §4.9b *The Director filter*, TD-1935) adds to the team chips: an item passes it
   // while it carries the director's open mail (`item.director`, a card's `data-director`)
   AO.qPass = (item, picks, teams) => {
-    let repos = null;
+    const repos = AO.qPickedRepos(picks, teams);
     const byDirector = picks.team.includes("@director");
-    if (picks.team.length) {
-      const own = (t) => Object.prototype.hasOwnProperty.call(teams || {}, t);
-      repos = new Set(picks.team.filter((t) => t !== "@director").map((t) => (own(t) ? teams[t] : t)).filter(Boolean));
-      if (!repos.size) repos = new Set(["\0"]);
-    }
     const words = picks.find.split(/\s+/).filter(Boolean).map(AO.qWord);
     const statusPick = !!picks.filter;
     if (item.kind === "other") return !(statusPick || !!repos || words.length > 0);
@@ -10114,6 +10268,8 @@
     // ---- the words of a card's page, asked of the server (§4.5 screen 12 *The find reads the card's page too*,
     // TD-3760). `found` is the last answer, `{q, cards, lines}`; it only adds to what ids and titles show
     let found = null, findFailed = false, findWait = null, findAbort = null, afterFind = null, waitY = null;
+    // a hidden page's draw asks nothing: the ask it owes is sent when the tab is seen again (TD-4157)
+    let findOwed = false;
     const answered = () => (found && found.q === picks.find ? found : null);
     const hitOf = (map, key) => { const a = answered(); return a && Object.prototype.hasOwnProperty.call(a[map], key) ? a[map][key] : null; };
     // the answer for these words is still to come: a landing and a scroll offset wait for it
@@ -10135,6 +10291,7 @@
       if (none) none.textContent = findOut() ? "Looking in the cards’ pages…" : "no open card fits these picks";
     }
     async function askFind() {
+      findOwed = false;
       clearTimeout(findWait); findWait = null;
       if (findAbort) findAbort.abort();
       findFailed = false;
@@ -10283,8 +10440,7 @@
     }
     // an id the find names that no open card holds is asked of the server once, for the archive's line
     function held(ref) {
-      return $$(".qgroup .qcard:not(.qstand)", lists).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
-        .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
+      return heldIn(lists, ref, ".qgroup .qcard:not(.qstand)");
     }
     // the window of Recently completed's lines the page holds, and the wider one picked, if any (TD-882)
     const loaded = () => ($("#qcompleted", lists) || { dataset: {} }).dataset.loaded || "day";
@@ -10401,31 +10557,55 @@
     function hashMiss(note) { const old = $("#qhashmiss", box); if (old) old.remove(); if (note) lists.before(note); }
     const asked = new Set();  // the addresses read with `find=`, once each: never again on a re-read
     const notes = new Map();  // each address's note, drawn again when the person comes back to it
-    async function findHash(id) {
-      if (notes.has(id)) { hashMiss(notes.get(id).cloneNode(true)); return; }
-      if (asked.has(id)) return;
-      asked.add(id);
+    // the qualified ids of the entries `root` holds, drawn or named by a stub: what an address is matched against
+    const pageIds = (root) => {
+      const out = $$("[data-qid]", root).map((e) => e.dataset.qid);
+      $$(".qcard[data-ids], .qdline[data-ids]", root).forEach((e) => out.push(...e.dataset.ids.split(" ")));
+      $$(".qcard[data-entries]", root).forEach((c) => out.push(...(AO.qEntries(c) || []).map((e) => e.q)));
+      if (root === lists && stubbed()) [...pastOf(), ...linesPast()].forEach((st) => out.push(...(st.ids || [])));
+      return out.filter(Boolean);
+    };
+    // the address as typed (`raw`) and the entry it names (`id`), which is what is looked for
+    async function findHash(id, raw) {
+      if (notes.has(raw)) { hashMiss(notes.get(raw).cloneNode(true)); return; }
+      if (asked.has(raw)) return;
+      asked.add(raw);
       try {
         const res = await fetch(`/queue?${new URLSearchParams({ part: "1", win: "month", find: id })}`);
         const fresh = res.ok ? parse(await res.text()) : null;
-        if (!fresh || !$("#qcounts", fresh)) { asked.delete(id); return; }
-        if (AO.hashId(location.hash) !== id) { asked.delete(id); return; }  // gone on to another address: unread
-        if (lineFor(fresh, id)) {
+        if (!fresh || !$("#qcounts", fresh)) { asked.delete(raw); return; }
+        if (AO.hashId(location.hash) !== raw) { asked.delete(raw); return; }  // gone on to another address: unread
+        const named = AO.entryIds().address(id, pageIds(fresh)).id;
+        if (lineFor(fresh, named)) {
           drawWindow(fresh);
           apply();  // the picks' marks on the lines drawn in, never the find's
-          const ln = lineFor(lists, id); if (ln) showLine(ln);
+          const ln = lineFor(lists, named); if (ln) showLine(ln);
           return;
         }
         const m = $("#qfindmiss", fresh); if (!m) return;
         const n = m.cloneNode(true); n.id = "qhashmiss"; delete n.dataset.for;
-        notes.set(id, n.cloneNode(true));
+        notes.set(raw, n.cloneNode(true));
         hashMiss(n); reveal(n, true);
-      } catch (err) { asked.delete(id); }
+      } catch (err) { asked.delete(raw); }
     }
     function showHash() {
-      const id = AO.hashId(location.hash);
+      const raw = AO.hashId(location.hash);
+      let id = raw;
       hashMiss(null);
       if (!id) return;
+      if (!id.startsWith("loose:")) {
+        const got = AO.entryIds().address(id, pageIds(lists));
+        if (got.repos) {  // a bare id two repos share opens nothing, and says so (§4.5 screen 12 *Addresses*)
+          const n = document.createElement("div"); n.className = "qnote qfindmiss"; n.id = "qhashmiss";
+          const typed = raw.toUpperCase(), pre = typed.split("-")[0];
+          const named = `${got.repos.slice(0, -1).join(", ")} and ${got.repos.at(-1)}`;
+          n.textContent = `${typed} is not opened: ${named} ${got.repos.length > 2 ? "all" : "both"} use ${pre}. `
+            + `Name the repo too, as in /queue#${got.repos[0]}%23${typed}.`;
+          hashMiss(n); reveal(n, true);
+          return;
+        }
+        id = got.id;
+      }
       if (id.startsWith("loose:")) {
         const sel = `.qgroup .qcard[data-card="${CSS.escape(id)}"]`, c = $(sel, lists);
         if (!c) { history.replaceState(restMark(history.state), "", location.pathname + location.search); return; }
@@ -10437,17 +10617,17 @@
       // a card, an open member or a mail item a stub names: Up next's rest first, then the address again (TD-3246); a
       // failed read drops it, the line saying why
       if (stubbed() && stubNames(id, true)) {
-        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === raw) showHash(); });
         return;
       }
       const ln = lineFor(lists, id);
       if (ln) { showLine(ln); return; }
       // an entry a line stub names: the rest first, then the completed line's road (TD-3331)
       if (stubbed() && lineStubNames(id)) {
-        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === id) showHash(); });
+        readRest().then((ok) => { if (ok && AO.hashId(location.hash) === raw) showHash(); });
         return;
       }
-      findHash(id);
+      findHash(id, raw);
     }
     box.addEventListener("click", (e) => {
       // a board line's *holds* link (§4.5 screen 12 *Three verbs*, TD-1380): its row's anchor, unless a pick hides
@@ -10538,6 +10718,11 @@
     let typing = null;
     const typed = () => ({ ...picks, find: String(findbox.value || "").split(/\s+/).filter(Boolean).join(" ") });
     if (findbox) {
+      // the box's focus warms the find's index before a word is typed (TD-4157): an ask with no words, beside any
+      // ask with words, neither dropping the other, its answer and its failure drawn nowhere
+      findbox.addEventListener("focus", () => {
+        if (!document.hidden) fetch("/api/queue/find?q=", { cache: "no-store" }).catch(() => {});
+      });
       findbox.addEventListener("input", () => {
         if (stubbed()) readRest();  // a find's first keystroke reads Up next's rest (TD-3246)
         clearTimeout(typing);
@@ -10955,7 +11140,9 @@
         });
       passed = kept.length > 0;  // a kept node is not the reading's copy
       drawing = true;
-      if (picks.find) setTimeout(askFind, 0);  // the answer stands until this draw's own replaces it (TD-3760)
+      // the answer stands until this draw's own replaces it (TD-3760); a hidden page's draw leaves its ask owed
+      // (TD-4157: a tab left behind would else keep the find's index in use)
+      if (picks.find) { findOwed = document.hidden; if (!findOwed) setTimeout(askFind, 0); }
       kept.forEach((k) => k.node.remove());
       const opened = $$(".qdline .qdbody:not([hidden])", lists).map((el) => el.closest(".qdline").dataset.key);
       const menus = AO.openMenus(lists);
@@ -11171,11 +11358,12 @@
     // returning to the tab re-reads at once and draws whole, unless a hold began before the reading arrived
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) { pointerOn = ""; touchOn = ""; gate.hidden(); return; }
-      gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true });
+      gate.ask({ whole: !$$(".qgroup .qcard[data-card]", lists).some(holds), returned: true })
+        .then(() => { if (findOwed && !document.hidden) askFind(); });
     });
-    function heldIn(root, ref) {
-      return $$(".qgroup .qcard", root).some((el) => AO.qRefs((el.dataset.ids || "").split(" ").join(" "))
-        .some((r) => r === ref || r.replace(/^.*#/, "") === ref));
+    function heldIn(root, ref, sel = ".qgroup .qcard") {
+      const repos = AO.qPickedRepos(picks, teams);
+      return $$(sel, root).some((el) => AO.qHolds(el.dataset.ids || "", ref, repos));
     }
     // ---- Up next's rest (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
     // a stand-in: a stub whose card the rest holds as no open card — one quiet line, its id and *done — refresh*, no
@@ -11488,7 +11676,11 @@
     // have folded, and a hidden row cannot be scrolled to: unfold that list, then go to the row. On the
     // cards, the card that holds the entry is opened first (§4.5a *Repo page: Technical debt cards*).
     function showHash() {
-      const id = AO.hashId(location.hash), row = id && document.getElementById(id);
+      const id = AO.hashId(location.hash);
+      // the row that has the id, or the one it names by another of the repo's prefixes (`TD-4` for `SL-004`)
+      const own = (x) => (x.includes("#") ? x : `${repo}#${x}`);
+      const row = id && (document.getElementById(id)
+        || [...box.querySelectorAll("[id]")].find((el) => AO.entryIds().sameWord(own(id), own(el.id))));
       // the kind bar's `#debt-<kind>` (§4.5 screen 11 *The facet's segments land here*, TD-3488)
       const kind = /^debt-([a-z-]+)$/.exec(id);
       if (kind) return landKind(id, kind[1]);

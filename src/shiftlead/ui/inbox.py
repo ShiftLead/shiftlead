@@ -2238,7 +2238,7 @@ def ci_not_run_kinds(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 WORK_IDS = 5  # §4.5a *Inbox row: team start*: five ids at most, then *and n more*
 # §4.5a *Inbox row: team start*, a stopped team's: the words after *stopped*, by `stopped.by` (TD-781)
-STOPPED_BY = {"person": " by you", "until": " at its stop time"}
+STOPPED_BY = {"person": " by you", "until": " at its stop time", "taken": ": another home has its work"}
 
 
 def work_ids(mark: Mapping[str, Any]) -> list[str]:
@@ -4335,11 +4335,13 @@ def row_words(e: Mapping[str, Any], section: str = "", step: bool = False) -> li
             split = board_in_full(e["detail"])
             md_add(CONTEXT, split["rest"])
             md_add(FULL, split["full"])
+        # an id is drawn without its repo where its short name says whose it is, so the refs are read from `id`
         for x in e.get("holds") or ():
-            named(QUESTION, f"holds {x.get('show')}", x.get("show"))
+            add(QUESTION, f"holds {x['show']}", x["show"], src=x["id"])
         if isinstance(rel := e.get("releases"), Mapping):
+            label = _s(rel.get("label"))
             for x in rel.get("ids") or ():
-                named(QUESTION, f"{rel.get('label')} releases {x.get('show')}", rel.get("label"), x.get("show"))
+                add(QUESTION, f"{label} releases {x['show']}", f"{label} {x['show']}", src=f"{label} {x['id']}")
         for r in e.get("replies") or ():
             add(QUESTION, f"{r.get('by')}, {r.get('date')}: {drawn_text(_s(r.get('text')))}",
                 f"{r.get('by')} {r.get('date')} {drawn_text(_s(r.get('text')))}",

@@ -20,6 +20,9 @@
 9. **Framework, not a Claude tool**: the core knows sessions, hosts, repos, and adapters. Claude
    Code is the first adapter; Gemini CLI, Codex CLI, and on-prem harnesses are later adapters.
    Share with other devs once it proves useful.
+   A model on the person's own network is reached through a tool that runs it, never directly (§4.3 *A tool always
+   stands between ShiftLead and a model*), and a design that gives work to a model says what that work needs of a tool
+   (§4.9c *A design that gives work to a model says where it runs*).
 10. **Phone triage**: the Sessions page works on a phone over a private network or an authenticated
     tunnel (§4.5) — state, pending question, one-tap answers — so a blocked session can be
     unblocked from anywhere. The embedded terminal is a desktop feature.

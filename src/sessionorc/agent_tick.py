@@ -51,6 +51,7 @@ from sessionorc import (
     prefs_groom,
     reports,
     roomwait,
+    stall,
     teamstore,
     tempsweep,
     witness,
@@ -69,7 +70,6 @@ from sessionorc import ledger as ledger_mod
 from sessionorc import memory as memory_mod
 from sessionorc import no_lane as no_lane_mod
 from sessionorc import queue as queue_mod
-from sessionorc import reading as reading_mod
 from sessionorc import scratch as scratch_mod
 from sessionorc import screen as screen_mod
 from sessionorc import seams as seams_mod
@@ -107,6 +107,7 @@ from sessionorc.agent_common import (
     RESTART_PUSHED_CEILING,
     RESTART_WINDOW,
     RESUME_MIN,
+    SCHEDULE_ASK_PAUSE,
     SCHEDULE_LATE,
     SEAT_ASK_LINGER,
     SEAT_IDLE_GRACE,
@@ -1026,6 +1027,9 @@ class TickMixin:
                     out.update({k: v for k, v in kept[m].items() if v.get("repo") == name})
                 continue
             waits = self._pr_waits.get(name)
+            held_back = name in self.__dict__.get("_homes_held", {})  # §4.4c: all but what a session holds is elsewhere
+            if held_back:
+                waits = waits if waits is not None else {}
             settled = stuck_mod.board_read(reading) == "good" and stuck_mod.ledger_read(reading)
             facts = self._pr_facts(graph, root, reading, roots, now) if settled and waits is not None else None
             for row in prs["open"]:
@@ -1034,6 +1038,9 @@ class TickMixin:
                     continue
                 key = stuck_mod.pr_key(name, n)
                 wait = (waits or {}).get(str(n)) or {}
+                if held_back:
+                    mine = any(workorders.holds_pr(r, row) for r in graph.values() if r.repo == root)
+                    wait = {} if mine else {"why": "elsewhere"}
                 if wait.get("why") == "board":
                     continue
                 stored = {m: d[key] for m, d in kept.items() if key in d}
@@ -1114,7 +1121,7 @@ class TickMixin:
         mine = {a: r for a, r in facts["peers"].items() if workorders.holds_pr(r, row)}
         holder = graph.get(str(wait.get("holder") or "")) if carried and why == "held" else None
         left = (
-            why == "person"
+            why in ("person", "elsewhere")
             or (bool(entry) and entry in facts["entries"])
             or n in facts["prs"]
             or reports.another_login(row)
@@ -1218,6 +1225,9 @@ class TickMixin:
                 held = stuck_mod.holders(ref, peers, now)
                 held_at = max((t for a in held if (t := stuck_mod.claim_at(peers[a], ref))), default=None)
                 muted = stuck_mod.asked_about(o, asked, str(reading.get("name") or ""))
+                waits = (self._board_waits.get(name) or {}).get(key.removeprefix(workorders.PREFIX)) or {}
+                if waits.get("why") == "elsewhere" or (name in self.__dict__.get("_homes_held", {}) and not held):
+                    muted = True  # another home's (§4.4c *Stuck work another home has*): its clock kept, `asked` set
                 entry = stuck_mod.opened(kept["open"].get(key), name, held_at, now, asked=muted)
                 open_new[key] = entry
                 if muted:
@@ -3664,12 +3674,15 @@ class TickMixin:
         has no `stopped` record or was stopped by its stop time; a team the person wound down waits for their Start,
         and one whose repo the home reads as unserved is left alone, logged with the lack (§4.9d *A team whose repo is
         unserved is not started*, TD-2936). Either way the reset counts as fired. Nothing is replayed: the stage pass
-        reads the mark."""
+        reads the mark. The homes' files are asked in a task of their own (`_schedule_ask`) and the reset held until a
+        later tick finds the answer. Nothing here awaits, so `rec` is the record as it stands when that is applied."""
         login = self._schedule_login(doc, team, rule)
         if login is None:
             rec.pop("schedule_next", None)  # nothing upcoming; `schedule_fired` stays, a fact
             return
         which = {"login": login, "window": rule["window"]}
+        # what the reset was held for on the last tick, read before `_schedule_due` writes the next one
+        waited = rec["schedule_next"].get("held") if isinstance(rec.get("schedule_next"), dict) else None
         due = self._schedule_due(team, which, self._login_resets(login, rule["window"]), rec, now)
         if due is None:
             return
@@ -3686,10 +3699,42 @@ class TickMixin:
             log.info("schedule: %s at the reset %s is left alone: %s", team, _iso_of(due), why)
             how = "left"
         else:
-            teamstore.mark_started(held, team, "schedule", now_iso())
-            log.info("schedule: %s started at the reset %s", team, _iso_of(due))
-            how = "started"
+            key = (repo, *which.values(), _iso_of(due))
+            answer = self._schedule_ask(team, repo, key, now)
+            if answer is None:  # no answer yet: the reset is held under the wait it already had
+                how = "wait-check" if waited == SCHEDULE_WAITS["wait-check"] else "wait-branch"
+            elif (refused := answer[0]) is not None:
+                how, words = refused
+                if how != "left":
+                    self._schedule_again[team] = now + SCHEDULE_ASK_PAUSE
+                if self._schedule_said.get(team) != (key[-1], how):  # a wait is said once, not every try
+                    self._schedule_said[team] = (key[-1], how)
+                    said = "is left alone" if how == "left" else "waits"
+                    log.info("schedule: %s at the reset %s %s: %s", team, key[-1], said, words)
+            else:
+                teamstore.mark_started(held, team, "schedule", now_iso())
+                log.info("schedule: %s started at the reset %s", team, _iso_of(due))
+                how = "started"
         self._schedule_fired(which, rec, due, how)
+
+    def _schedule_ask(
+        self, team: str, repo: str, key: tuple[str, ...], now: datetime
+    ) -> tuple[tuple[str, str] | None] | None:
+        """What the homes' files answered for the start `key` names, as `(answer,)`, the answer `_schedule_homes`'; None
+        while there is none. They are asked over the network, so in a task the tick never waits for, one a team: one
+        still running is left to end, an answer for another start is dropped, and after a wait the next ask is no sooner
+        than `SCHEDULE_ASK_PAUSE` on."""
+        had = self._schedule_asks.get(team)
+        if had is not None:
+            if not had[1].done():
+                return None
+            del self._schedule_asks[team]
+            if had[0] == key:
+                return (had[1].result(),)
+        if (again := self._schedule_again.get(team)) is None or now >= again:
+            ask = self._schedule_homes(team, repo)  # type: ignore[attr-defined]
+            self._schedule_asks[team] = (key, asyncio.create_task(ask, name=f"schedule-{team}"))
+        return None
 
     def _schedule_due(
         self, team: str, which: dict[str, str], resets: datetime | None, rec: dict[str, Any], now: datetime
@@ -3723,8 +3768,8 @@ class TickMixin:
 
     def _schedule_fired(self, which: dict[str, str], rec: dict[str, Any], due: datetime, how: str) -> None:
         """What a start at the reset leaves on the team's host record: `started`, `left`, or a wait, `SCHEDULE_WAITS`'
-        — a member's node link down, the tmux server's refusal (§4.1, TD-2514) or a member's adapter its host does not
-        have (§4.3, TD-3443)."""
+        — a member's node link down, the tmux server's refusal (§4.1, TD-2514), a member's adapter its host does not
+        have (§4.3, TD-3443), or the homes' branch not read or written, or their ten minutes' check (§4.4c)."""
         how, _, tool = how.partition(":")  # `wait-ok:<tool>`: the tool whose OK is waited for
         if how in SCHEDULE_WAITS:
             # held, with its why: the same reset, next tick, however long the wait lasts; `held` names which, for the
@@ -6860,46 +6905,79 @@ class TickMixin:
         seconds after the last reading that succeeded (`_queue_ok`, which one that raised clears, so it is tried at
         the next tick), and sooner where a repo's reading is not the one last derived from, the person inbox was
         saved since, the graph's claims changed, or a full disk
-        spell began or ended. A press derives it in its own call, whatever this says
-        (`_applying_push`)."""
-        if self._queue is None or self._queue_ok is None or now - self._queue_ok >= QUEUE_EVERY:
+        spell began or ended. While a pass is under way the test is against what that one was sent (`_queue_sent`),
+        so the tick asks no second pass for what it already reads (TD-4314). A press derives it in its own call,
+        whatever this says (`_applying_push`)."""
+        if (sent := self._queue_sent) is not None:
+            from_, rev, claims, spells = sent["from"], sent["rev"], sent["claims"], sent["spells"]
+            counts = sent["n"]
+        else:
+            if self._queue is None or self._queue_ok is None or now - self._queue_ok >= QUEUE_EVERY:
+                return True
+            from_, rev, claims, spells = self._queue_from, self._queue_rev, self._queue_claims, self._queue_spells
+            counts = None if self._queue_counts is None else self._queue_counts["n"]
+        if self._repos.keys() != from_.keys() or any(from_[r] is not v for r, v in self._repos.items()):
             return True
-        if self._repos.keys() != self._queue_from.keys() or any(
-            self._queue_from[r] is not v for r, v in self._repos.items()
-        ):
-            return True
-        if getattr(self.person_store, "rev", None) != self._queue_rev:
+        if getattr(self.person_store, "rev", None) != rev:
             return True
         # a count moved with its reading kept — a press's or a balance's mark laid over it — is a change too: the
         # `queue` reading names the counts it was derived from (TD-3217)
-        if self._queue_counts is not None and any(
-            self._queue_counts["n"].get(r) != self._repos.n.get(r) for r in self._repos
-        ):
+        if counts is not None and any(counts.get(r) != self._repos.n.get(r) for r in self._repos):
             return True
-        if queue_mod.spells_key(self._disk_full()) != self._queue_spells:
+        if queue_mod.spells_key(self._disk_full()) != spells:
             return True
-        return queue_mod.claims_key(self._graph().values()) != self._queue_claims
+        return queue_mod.claims_key(self._graph().values()) != claims
 
     async def _queue_pass(self, now: datetime) -> None:
-        """The Queue's reading (§4.4 *The Queue*, TD-769), at the home when the tick finds it due (`_queue_due`) and
-        in a press's own call: derived from the repo readings, the live graph's claims and their holders' own
-        questions, the person inbox and the doing log, and told by a `queue` event that carries no reading when it
-        changed — its `at` aside; each page asks for its own (§4.4 *One owner*, TD-2589). A surprise
-        is a log line, and the last reading stands."""
+        """A pass of the Queue's reading that reads whatever its caller changed before calling (§4.4 *The pass runs in
+        a process of its own*, *One pass at a time*, TD-4314): the pass not yet begun, or a new one, begun when the
+        one under way ends and shared by all who come meanwhile. A node runs none. A caller's cancel leaves the pass
+        to the others; the agent's stop cancels it (`_queue_stop`)."""
+        if self.mode != "home":
+            return
+        if (task := self._queue_next) is None:
+            task = self._queue_task = self._queue_next = asyncio.create_task(self._queue_turn(self._queue_task, now))
+            self._queue_tasks.add(task)
+            task.add_done_callback(self._queue_tasks.discard)
+        if (failed := await asyncio.shield(task)) is not None:
+            steps.step_caught(failed)  # the tick's step counts it, whichever caller made the pass
+
+    async def _queue_turn(self, before: asyncio.Task[Any] | None, now: datetime) -> Exception | None:
+        """`_queue_pass`'s task: after the pass `before`, one pass, its loop time counted once as `queue`."""
+        try:
+            if before is not None and not before.done():
+                await asyncio.wait([before])
+                now = datetime.now(UTC)
+        finally:
+            self._queue_next = None  # from here its inputs are taken, in this same step
+        return await stall.timed("queue", self._queue_once(now))
+
+    async def _queue_stop(self) -> None:
+        """The agent's stop: the pass under way and the one waiting on it are cancelled, then the reader ended."""
+        if tasks := list(self._queue_tasks):
+            for task in tasks:
+                task.cancel()
+            await asyncio.wait(tasks)
+        await self._queue_reader.close()
+
+    async def _queue_once(self, now: datetime) -> Exception | None:
+        """The Queue's reading (§4.4 *The Queue*, TD-769): derived from the repo readings, the live graph's claims and
+        their holders' own questions, the person inbox and the doing log, and told by a `queue` event that carries no
+        reading when it changed — its `at` aside; each page asks for its own (§4.4 *One owner*, TD-2589). The
+        derivation is the reader's (`sessionorc.queuereader`, TD-4314): this takes what it is derived from in one
+        step, and puts the reading in place whole. A surprise is a log line, the last reading stands, and the
+        exception is returned."""
         # what this reading is derived from, taken before it is read: a change that lands while it is read is
         # still a change at the next tick
         from_ = dict(self._repos)
         from_n = {r: self._repos.n.get(r) for r in from_}  # the counts it is derived from (TD-3217)
         rev = getattr(self.person_store, "rev", None)
-        held = False
+        held = moved = False
         try:
-            claims = queue_mod.claims_key(self._graph().values())
+            graph = list(self._graph().values())
+            claims = queue_mod.claims_key(graph)
             disk_full = self._disk_full()
             spells = queue_mod.spells_key(disk_full)
-            # each holder's own questions are read by the reading itself, from its `outbox` and the person inbox by
-            # its address (§4.4 *When a holder is stuck*, TD-3421)
-            graph = list(self._graph().values())
-            doing = {t: list(r) for t, r in self.doing_log.rings.items()}
             applied = {r: self._applied(r, v) for r, v in self._repos.items()}
             # a repo with no archive yet (after a restart, before its first ledger read) keeps the last cards
             # rather than drawing them without one (§4.4 *The ledger is read against origin*, TD-1471), with the
@@ -6914,20 +6992,34 @@ class TickMixin:
                 got = queue_mod.lay_held(self._queue_read or self._queue, applied)
                 held = True
             else:
-                handed = handed_list(self._graph())  # the person's handed asks: the handed cover (TD-1660)
-                # one reading, as the UI's build is (§4.4 *The home's loop is held by the Queue's pass*, TD-3580):
-                # its indexes are made once, not for every row; no await inside, so nothing kept outlives it
-                with reading_mod.one_reading():
-                    got = queue_mod.reading(
-                        applied, graph, now, doing=doing, questions=list(self.person_inbox),
-                        archived=self._archived, host=self.host, handed=handed, disk_full=disk_full,
-                    )  # fmt: skip
+                # each holder's own questions are read by the reading itself, from its `outbox` and the person inbox
+                # by its address (§4.4 *When a holder is stuck*, TD-3421); of the doing log, only the lines of
+                # records that hold a live claim are read
+                claimers = {str(c[0]) for c in claims}
+                job = {
+                    "records": graph,
+                    "now": now,
+                    "doing": {
+                        t: [e for e in ring if e.get("id") in claimers] for t, ring in self.doing_log.rings.items()
+                    },
+                    "questions": list(self.person_inbox),
+                    "handed": handed_list(self._graph()),  # the person's handed asks: the handed cover (TD-1660)
+                    "host": self.host,
+                    "disk_full": disk_full,
+                }
+                # what the pass is sent, which the tick tests against and a mark set meanwhile moves (§4.4 *A mark
+                # set or moved during a pass carries its bump onto that pass's counts*)
+                self._queue_sent = {"from": from_, "n": from_n, "rev": rev, "claims": claims, "spells": spells}
+                try:
+                    got, moved, took = await self._queue_reader.read(applied, dict(self._archived), job)
+                finally:
+                    self._queue_sent = None
+                stall.spent.passed(took)
                 self._queue_read = got
         except Exception as e:  # noqa: BLE001 — the Queue is a reading: the last one stands, the next tick tries again
             log.exception("reading the queue failed")
-            steps.step_caught(e)
             self._queue_ok = None  # tried again at the next tick, a press's own call too (whose marks gate nothing)
-            return
+            return e
         # a reading held back for an archive not yet read derives nothing from the readings: it is not a success, and
         # the next tick reads again, as every tick did before TD-2589, so the archive is drawn when it lands
         self._queue_ok, self._queue_from, self._queue_rev, self._queue_claims = (
@@ -6937,15 +7029,20 @@ class TickMixin:
         # the counts it names (TD-3217): none for a reading held back, which holds no re-read back
         said = self._queue_counts
         self._queue_counts = None if held else {"n": from_n, "rev": rev}
-        old = self._queue or {}
+        old = self._queue
         self._queue = got
-        differs = {k: v for k, v in got.items() if k != "at"} != {k: v for k, v in old.items() if k != "at"}
+        if held:
+            differs = {k: v for k, v in got.items() if k != "at"} != {k: v for k, v in (old or {}).items() if k != "at"}
+        else:  # the reader compares; the first reading after a held one counts as moved
+            differs = moved or self._queue_held or old is None
+        self._queue_held = held
         if differs:
             self._queue_q += 1
         # told when the cards changed, and when the counts it was derived from moved, so a build that waits on them
         # never waits on a tick that changed nothing it draws (§4.4 *It is never behind a press*, TD-3217)
         if differs or self._queue_counts != said:
             await self._broadcast({"event": "queue", "counts": self._queue_said()})
+        return None
 
     def _applied(self, root: str, v: dict[str, Any]) -> dict[str, Any]:
         """A reading with this home's press marks laid over its board items and ledger entries (`_applying`,
@@ -7452,9 +7549,13 @@ class TickMixin:
         TD-710): a fresh reading is recorded and marked, a carried one marked again, so a window ends when its
         time does; an unserved repo has none (§5 *The seams*, TD-1011), but its waits are marked all the same,
         since a wait needs no clock: a gated build would otherwise read pickable in every count but `ao repo`'s
-        (TD-1403)."""
+        (TD-1403). `led` is the caller's own, its entries perhaps the stored reading's (a carried ledger, a failed
+        read's): they are copied before they are marked, since a stored reading is never changed — the pass's compare
+        must see a mark that moved, and the Queue's reader is sent a reading again only when it is another object
+        (TD-4314)."""
         if not isinstance(led.get("entries"), list):
             return
+        led["entries"] = [dict(e) if isinstance(e, dict) else e for e in led["entries"]]
         if not seams_mod.unserved({"seams": seams}):
             TickMixin._settle(root, remote, led["entries"], now, fresh=fresh)
         else:
@@ -10546,7 +10647,14 @@ class TickMixin:
 
 
 # what a schedule's start waits for, as `schedule_next.held` keeps it (§6 *Schedule*)
-SCHEDULE_WAITS = {"wait": "link", "wait-tmux": "tmux", "wait-adapter": "adapter", "wait-ok": "ok"}
+SCHEDULE_WAITS = {
+    "wait": "link",
+    "wait-tmux": "tmux",
+    "wait-adapter": "adapter",
+    "wait-ok": "ok",
+    "wait-branch": "branch",
+    "wait-check": "check",
+}
 
 
 def _started_on(params: Mapping[str, Any]) -> str | None:

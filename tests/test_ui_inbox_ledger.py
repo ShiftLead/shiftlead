@@ -171,15 +171,18 @@ def test_a_ledger_row_is_a_mail_rows_shape(tmp_path, monkeypatch):
     the age from `Added:` with the letter; the id and title first; *details* the Why and Fix, open on
     a row with answers; **Open** the Repo page on the id; the rail's kind, section, team and find on
     the row."""
+    from sessionorc import entryid
     from shiftlead.ui.app import ledger_for_you
 
-    html = _render(ledger_for_you(_repos(tmp_path), _fleet(tmp_path), {}), tmp_path, monkeypatch)
+    repos = _repos(tmp_path)
+    entryid.learn(repos)  # as the app does with each `repos` reading: three repos on `TD`, so the mixed list names it
+    html = _render(ledger_for_you(repos, _fleet(tmp_path), {}), tmp_path, monkeypatch)
     row = _row(html, "ledger:agentorc:TD-319")
     assert 'class="mailrow ledgerrow"' in row and 'data-rkind="ledger"' in row and 'data-section="later"' in row
     assert 'data-team="ao-grind"' in row and "td-319" in row and "grinder-ao-1" in row
     assert '<span class="ref" title="agentorc' in row and ">ledger · your decision</span>" in row
     assert "held by grinder-ao-1" in row and ">L</span>" in row
-    assert '<b class="mono">TD-319</b> entry TD-319' in row and "<details" not in row  # no detail: no fold
+    assert '<b class="mono">agentorc#TD-319</b> entry TD-319' in row and "<details" not in row  # no detail: no fold
     assert '<a class="btn sm ghost" href="/repo/agentorc#TD-319"' in row and ">Open</a>" in row
     t133 = _row(html, "ledger:agentorc:TD-133")
     assert ">added Oct 7" in t133 and '<details class="fold" data-fold="ledger:agentorc:TD-133" open>' in t133

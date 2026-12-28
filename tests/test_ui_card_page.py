@@ -145,7 +145,7 @@ def test_the_client_draws_now_on_links_to_other_cards_and_the_left_box():
     js = (UI / "static" / "app.js").read_text(encoding="utf-8")
     body = js[js.index("AO.cardPage = function") : js.index("AO.cardPage = function") + 20000]
     assert 'q.append("u", AO.qUnitKey(u))' in body  # the re-read names its units
-    assert "gone — now on ${to.replace" in body and "/card/${encodeURIComponent(to)}" in body
+    assert "gone — now on ${AO.entryIds().show(to)}" in body and "/card/${encodeURIComponent(to)}" in body
     # a link to another card's row is that card's page, the server's opening finding the card that draws it
     assert "`/card/${encodeURIComponent(q)}?row=${encodeURIComponent(q)}`" in body
     # a box open over a card that left: words kept, send disabled, its line

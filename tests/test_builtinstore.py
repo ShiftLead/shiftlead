@@ -8,6 +8,7 @@ import copy
 from types import SimpleNamespace
 
 import pytest
+from homes_stub import NoHomes
 
 from sessionorc import builtinstore as bs
 from sessionorc import hosts
@@ -305,7 +306,7 @@ def test_a_team_page_says_when_its_repos_set_cannot_run_a_seat_and_a_node_team_i
     assert team_show.view("n", doc, rows, {}, "home", None, ())["builtins_cannot_run"] == []
 
 
-class _Agent(SettingsMixin):
+class _Agent(NoHomes, SettingsMixin):
     def __init__(self):
         self.saved = 0
 

@@ -17,7 +17,7 @@ from typing import Any, Literal
 
 from sessionorc.agent_common import STAGE_NUDGE_AFTER
 from sessionorc.instants import instant
-from shiftlead.stage_work import EntryWork
+from shiftlead.stage_work import EntryWork, may_carry
 
 SILENT_AFTER = timedelta(hours=2)
 NEVER_TOOK_AFTER = timedelta(minutes=10)  # a live holder at its composer that never took a turn is stuck (TD-2642)
@@ -155,6 +155,8 @@ class Reading:
     merge_running: bool = False
     team_moved: bool = False
     sent_backs: int = 0  # the entry Log's `sent back to design` lines (§4.4b)
+    # **Back to design…** closes the build's open pull requests first: a moved repo's record that a build wrote (§4.9c)
+    back_aside: bool = False
     stage_known: bool = True
     flow_current: bool = True
     gate: bool = False  # the entry carries the home's `decision` gate
@@ -257,7 +259,11 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
         return "close"
     # **Back to design…** pressed since the record was written (§4.4b): it closes, and the entry enters by its way in
     if waits != "merging" and s.sent_backs > int(record.get("sent_back") or 0):
-        return "sent-back"
+        if not s.back_aside:
+            return "sent-back"
+        if record.get("holder") or not record.get("set_aside_from"):
+            return "sent-back-mark"
+        return _SETTLED if s.build_live else "sent-back-aside"
     if checked(record, s):  # such a merge closes its record with the entry open, ahead of any intent
         return "check-merged"
     if intent := record.get("intent"):
@@ -295,7 +301,7 @@ def _reconcile(record: Mapping[str, Any], s: Reading) -> str | None:
     elif not s.gate and _lifted(record, s) is None:
         return "gate-again"
     # its holder opened one: never another login's, nor a job's, which wait for their own end (§4.9e, TD-3150)
-    if not record.get("pr") and s.work.state in ("take", "wait") and s.work.ours and not _gates_wait(record):
+    if may_carry(record, s.work):
         return "found-pr"
     return _SETTLED if settled else None
 
@@ -388,7 +394,10 @@ def cannot_nudge(h: Holder) -> Holder:
 
 
 def closed_expired(record: Mapping[str, Any], now: datetime | None = None) -> bool:
-    """Whether a closed record has been kept its thirty days and leaves the branch's head."""
+    """Whether a closed record has been kept its thirty days and leaves the branch's head. One **Back to design…**
+    closed with a `set_aside` stays until the entry's next offer takes that list over (§4.4b)."""
+    if record.get("sent_back_closed") and record.get("set_aside"):
+        return False
     at = instant(record.get("closed_at"))
     # kept where it cannot be read: one bad date must not stop the sweep of the others
     return at is not None and (now or datetime.now(UTC)) - at >= CLOSED_KEPT

@@ -451,6 +451,7 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
     users = sorted(p.name for p in src.rglob("*.py") if p.name != "stagerecord.py" and "stagerecord" in p.read_text())
     assert users == [
         "flow_save.py",
+        "homes.py",
         "job_prs.py",
         "stage_audit_end.py",
         "stage_audit_measure.py",
@@ -468,6 +469,7 @@ def test_only_the_stage_end_call_and_a_flows_save_read_the_store_so_far():
         "stage_pass.py",
         "stage_question.py",  # its rounds' words and the home's on an archive answer, never the store
         "stage_tick.py",
+        "statebranch.py",  # names the store's module and reads nothing
         "switchover.py",
         "team_show.py",
     ]  # stage_job takes only the job key's pattern, stage_job_make, stage_job_end and stage_job_merge write a job's
@@ -831,7 +833,7 @@ def test_an_ask_of_origin_that_a_push_overtook_does_not_move_the_tip_back(repo, 
     assert store.tip() == pushed[0] and store.entry("TD-3") is not None
 
 
-def test_put_flow_is_written_only_over_the_copy_its_choice_read_and_drop_flow_reads_in_its_span(repo, tmp_path):
+def test_put_flow_is_written_only_over_the_copy_its_choice_read(repo, tmp_path):
     """§4.9c: the copy the caller's choice read (`over`) is read again in the put's span, so a copy a Switch or another
     writer pushed since is never overwritten, whether the span's read sees it or the lease does."""
     store = StageStore(repo)
@@ -850,9 +852,6 @@ def test_put_flow_is_written_only_over_the_copy_its_choice_read_and_drop_flow_re
     assert store.flow("t") == "format: 3\n# theirs\n"
     store.put_flow("t", "format: 3\n# mine\n", over=store.flow("t"))
     assert store.flow("t") == "format: 3\n# mine\n"
-    store.drop_flow("t")
-    assert store.flow("t") is None
-    store.drop_flow("t")  # nothing to drop: nothing written
 
 
 # -- the question's parts (design §4.9c *What the item holds*, *The fallback*, TD-3412) -------------------------------

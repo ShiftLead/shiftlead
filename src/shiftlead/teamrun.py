@@ -959,6 +959,16 @@ def readings_via(call: Call) -> dict[str, Any]:
     return got if isinstance(got, dict) else {}
 
 
+def listed_via(call: Call) -> dict[str, list[str]]:
+    """Each repo's teams as every listed home names them (§4.4c), from the home's reading (the `host` RPC), or {}
+    where it cannot be asked."""
+    try:
+        got = call("host")
+        return {str(repo): list(v["teams"]) for repo, v in (got.get("homes") or {}).items()}
+    except Exception:  # noqa: BLE001 — as `readings_via`: no reading says nothing, never a failed check
+        return {}
+
+
 def unserved(call: Call, plan: teams.Plan) -> str | None:
     """Why a start is refused for a team of an unserved repo (§5 *The seams*, §4.7 *Teams*, TD-1011),
     naming each lack in §5's words, or None: the home's reading (the `repos` RPC) of each checkout the

@@ -78,16 +78,19 @@ def _link(text: str, url: str, origin: str | None) -> str | None:
 # -- references (§4.10 *A reference is drawn as a link*, TD-2428) ----------------------------------------------
 
 _REPO = r"[A-Za-z0-9][\w.-]*(?:/[\w.-]+)*"  # a name, or an origin path (a GitLab group's `group/sub/name`)
-# an entry (`TD-n`, `<repo>#TD-n`) or a number (`#n`, `!n`, `<repo>#n`), the leftmost match taken whole
-_FORM = (
-    rf"(?:(?:(?P<erepo>{_REPO})#)?{entryid.linked_id()}|(?P<nrepo>{_REPO})?(?P<mark>[#!])(?P<num>\d+))"
-    r"(?![\w-]|\.\w)"
-)
+# an entry (`TD-n`, `<repo>#TD-n`) or a number (`#n`, `!n`, `<repo>#n`), the leftmost match taken whole. A bare id is
+# none where `#` or `!` and a digit follow: there it is a repo's name (`web-2#14`)
+_ENTRY = rf"(?:(?P<erepo>{_REPO})#)?{entryid.LINKED_ID}(?(erepo)|(?![#!]\d))"
+_NUMBER_FORM = rf"(?P<nrepo>{_REPO})?(?P<mark>[#!])(?P<num>\d+)"
+_END = r"(?![\w-]|\.\w)"
+_FORM = rf"(?:{_ENTRY}|{_NUMBER_FORM}){_END}"
 # before it, no word character and none of `- . # ! /`. A `/` is admitted only where a reference ends just before it,
 # which `_matches` reads by `_CHAINED` from there (a lookbehind of a reference is of no fixed width). Refusing it here
 # also keeps a long path's time linear: no start stands inside a run of the name's characters (TD-2428)
 REFERENCE = re.compile(r"(?<![\w.#!/-])" + _FORM, re.ASCII)
 _CHAINED = re.compile(_FORM, re.ASCII)  # tried only at the character after such a `/`
+# the number form alone, the entry's groups kept and never matched: what stands where an id-shaped word is no id
+_NUMBER = re.compile(rf"(?:(?!){_ENTRY}|{_NUMBER_FORM}){_END}", re.ASCII)
 _URL = re.compile(r"https?://\S+")  # a bare URL: no reference inside it, its trailing stop or bracket left out
 _URL_TRAIL = ".,;:!?)]"
 
@@ -117,16 +120,19 @@ SHAPES = {
 }
 
 _forges: tuple[Forge, ...] = ()
+_named: dict[str, dict[str, list[str]]] = {}  # `entryid.named_repos` as the caches were made against
 
 
 def set_forges(rows: Iterable[tuple[str, str | None, str, str]]) -> None:
     """The forge table, `(name, origin_path, forge, web)` for each registered repo; the caches of what was read
-    against it are cleared only when the rows differ."""
-    global _forges
+    against it are cleared only when the rows differ, or a repo's prefixes or entries under them have
+    (`entryid.learn`, which the same `repos` reading feeds)."""
+    global _forges, _named
     new = tuple(Forge(*r) for r in rows)
-    if new == _forges:
+    named = entryid.named_repos()
+    if new == _forges and named == _named:
         return
-    _forges = new
+    _forges, _named = new, named
     render.cache_clear()
     references.cache_clear()
     _named_refs.cache_clear()
@@ -157,9 +163,20 @@ class _Ref(NamedTuple):
     title: str
 
 
-def _matches(run: str) -> list[re.Match[str]]:
-    """The pattern's matches in one plain run, the edges code holds applied: none inside a bare URL, and one after
-    a `/` only where the run's previous match ends at it."""
+def _is_entry(m: re.Match[str], repo: str) -> bool:
+    """Whether an entry-shaped match in a text of `repo` has a prefix of the repo it is read by (`entryid.linked`)."""
+    named = m.group("erepo")
+    if not named:
+        return entryid.linked(m.group("pre"), repo, qualified=False)
+    f = _resolve(named)
+    return entryid.linked(m.group("pre"), f.name if f else named, qualified=True)
+
+
+def _matches(run: str, repo: str | None = "") -> list[re.Match[str]]:
+    """The pattern's matches in one plain run of a text of `repo` ("" for none), the edges code holds applied: none
+    inside a bare URL, and one after a `/` only where a reference ends just before it. A bare word shaped like an id
+    with no prefix of the repo is no match, so nothing chains from it, and a number that starts there is still read
+    (`web-2/group#4`). With `repo` None, every shape the pattern reads, id or not (`_forms`)."""
     if "#" not in run and "!" not in run and "-" not in run:
         return []
     urls = [(u.start(), u.start() + len(u.group(0).rstrip(_URL_TRAIL))) for u in _URL.finditer(run)]
@@ -169,8 +186,14 @@ def _matches(run: str) -> list[re.Match[str]]:
         if any(a <= first.start() < b for a, b in urls):
             continue
         while m:
+            chains = True
+            if repo is not None and m.group("n") is not None and not _is_entry(m, repo):
+                if m.group("erepo"):
+                    chains = False  # it names its repo: kept, for a find to read as written (`_named_refs`)
+                elif (m := _NUMBER.match(run, m.start())) is None:
+                    break
             out.append(m)
-            m = _CHAINED.match(run, m.end() + 1) if run.startswith("/", m.end()) else None
+            m = _CHAINED.match(run, m.end() + 1) if chains and run.startswith("/", m.end()) else None
     return out
 
 
@@ -179,7 +202,7 @@ def bare_refs(text: str) -> list[tuple[str, str]]:
     `ao msg` reads to say one looks to be another repo's (§4.10, TD-3998). `form` is `TD-n` spelled, or `#n`/`!n`."""
     out: list[tuple[str, str]] = []
     for _at, run in _plain_runs((text or "").replace("\r\n", "\n").replace("\r", "\n")):
-        for m in _matches(run):
+        for m in _matches(run):  # it names no repo, so a bare id is read for `TD` alone
             if m.group("erepo") or m.group("nrepo"):
                 continue
             form = entryid.spell(m.group("n")) if m.group("n") is not None else m.group("mark") + m.group("num")
@@ -190,12 +213,15 @@ def bare_refs(text: str) -> list[tuple[str, str]]:
 def _reference(m: re.Match[str], repo: str) -> _Ref | None:
     """What a match links to in a text of `repo` ("" for none), or None where it is characters."""
     if m.group("n") is not None:
-        tid = entryid.spell(m.group("n"))
         name = repo
         if m.group("erepo"):
             if (f := _resolve(m.group("erepo"))) is None:
                 return None
             name = f.name
+        if not entryid.linked(m.group("pre"), name, qualified=bool(m.group("erepo"))):
+            return None
+        # spelled as its repo's ledger has it, whichever of the repo's prefixes was typed
+        tid = entryid.as_held(entryid.spell(m.group("n"), m.group("pre")), name)
         ref = f"{name}#{tid}" if name else tid
         href = f"/queue#{quote(name, safe='')}%23{tid}" if name else f"/queue#{tid}"
         shown = ref if name != repo else tid
@@ -218,7 +244,7 @@ def _reference(m: re.Match[str], repo: str) -> _Ref | None:
 
 def _read_run(run: str, repo: str) -> list[_Ref]:
     """The references of one plain run, the per-run reader `inline` and `references` both call."""
-    return [r for m in _matches(run) if (r := _reference(m, repo)) is not None]
+    return [r for m in _matches(run, repo) if (r := _reference(m, repo)) is not None]
 
 
 # a Repo page named in a text (§4.10 *A Repo page named is a link*, TD-4128): `<repo> Repo page`, `<repo>'s Repo page`,
@@ -350,7 +376,7 @@ def references(text: str, repo: str) -> tuple[tuple[str, str, int, int], ...]:
 
 
 # what every match of `REFERENCE` holds: a text with none names nothing, and costs no parse and no cache slot
-_MAY_NAME = re.compile(rf"[#!]\d|{entryid.linked_id()}", re.ASCII)
+_MAY_NAME = re.compile(rf"[#!]\d|{entryid.LINKED_ID}", re.ASCII)
 
 
 def named_refs(text: str, repo: str) -> tuple[str, ...]:
@@ -367,7 +393,7 @@ def _named_refs(text: str, repo: str) -> tuple[str, ...]:
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
     out: list[str] = []
     for _, run in _plain_runs(text):
-        for m in _matches(run):
+        for m in _matches(run, repo):
             if (r := _reference(m, repo)) is not None:
                 out.append(r.ref.lower())
             elif m.group("erepo") or m.group("nrepo"):
@@ -379,7 +405,7 @@ def _named_refs(text: str, repo: str) -> tuple[str, ...]:
 
 def _forms(text: str) -> list[str]:
     """What the pattern reads in `text`, resolved or not: what `fold`'s cut may not change."""
-    return [m.group(0) for _, run in _plain_runs(text) for m in _matches(run)]
+    return [m.group(0) for _, run in _plain_runs(text) for m in _matches(run, None)]
 
 
 def _around(text: str, matches: list[re.Match[str]], head: str, tail: str) -> list[tuple[str, str]]:
@@ -562,7 +588,7 @@ def _clear_of_references(text: str, cut: int) -> int:
     """`cut` moved so that each half reads the references the whole does (§4.10): to a reference's start where it
     falls inside one, else to the word's start where the split would make or unmake one (`TD-12a`, a path)."""
     for at, run in _plain_runs(text):
-        for m in _matches(run):
+        for m in _matches(run, None):
             if at + m.start() < cut < at + m.end():
                 return at + m.start() or cut
     if _forms(text[:cut].rstrip()) + _forms(text[cut:].strip()) != _forms(text):

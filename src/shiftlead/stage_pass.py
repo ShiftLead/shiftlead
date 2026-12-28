@@ -201,7 +201,7 @@ def offer_stage(record: Mapping[str, Any] | None, s: Reading, doc: Mapping[str, 
 
 def way_in(doc: Mapping[str, Any] | None, design: bool) -> str | None:
     """The stage a new entry starts in, by its kind (§4.9c *Ways in*); None with no flow read."""
-    return stage_make._way_in(dict(doc), design) if doc is not None else None
+    return flow3.way_in(doc, design) if doc is not None else None
 
 
 def step(
@@ -502,7 +502,7 @@ def open_sweep(
     ended = tuple(found.ended)
     if put is not None:
         try:
-            store.put_flow(repo.team, put, over=kept)
+            store.put_flow(repo.team, put, over=kept, again=True)
         except StateMoved:
             log.info("the flow copy of team %s moved before its new copy was stored; chosen again next pass", repo.team)
             return TeamPass(seen=found.seen, finished=found.finished, unended=tuple(unended), read=False, ended=ended)
@@ -643,6 +643,7 @@ def repo_facts(
     gates: bool = True,
     jobs: Collection[int] = (),
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+    moves_to: Collection[str] | None = None,
 ) -> RepoFacts | None:
     """`team`'s `RepoFacts` from what the pass read once. `prs` is the repo's pull request reading and `read_one` reads
     one by its number, asked for each open record's pull request the reading lacks; `records` are only for which those
@@ -651,7 +652,9 @@ def repo_facts(
     line on open pull requests is offered no new entry (`holds_new`); its entries already in a stage carry on. None:
     the pull requests could not be read, so no entry of the team can be told from one whose work is in flight.
     `limits` are the team's numbers, from which each offer's room is counted; without them `within_size` is taken as
-    given. `jobs` are the pull requests the repo's open job records name (`stage_job.named_prs`)."""
+    given. `jobs` are the pull requests the repo's open job records name (`stage_job.named_prs`). `moves_to` are the
+    teams a `Team:` line can move an entry to, this home's and every listed home's (§4.4c); None, no homes' files
+    read, is the ledger's declared names."""
     wanted = sorted(
         {
             r["pr"]
@@ -673,7 +676,7 @@ def repo_facts(
         doc=flow.doc,
         flow_text=flow.text,
         entries=tuple(entries),
-        teams=teams_on(read),
+        teams=teams_on(read) if moves_to is None else tuple(moves_to),
         rows=rows,
         held=held_read(rows, sessions, checkouts, local=local),
         jobs=jobs,

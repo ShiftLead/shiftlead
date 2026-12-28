@@ -283,6 +283,7 @@ from .common import (  # re-exported: routes, templates and tests read these fro
     said_text,  # noqa: F401
     shaped,  # noqa: F401
     short_date,  # noqa: F401
+    shown_id,  # noqa: F401
     stalled_title,  # noqa: F401
     start_fields,  # noqa: F401
     state_words,  # noqa: F401
@@ -714,6 +715,7 @@ from .repo import (  # re-exported: routes, templates and tests read these from 
     team_notes,
     waiting_sent,
     who_for_what,  # noqa: F401
+    with_listed,
 )
 from .rows import RowsKeeper
 from .spend import INTERACTIVE as SPEND_INTERACTIVE
@@ -1741,6 +1743,21 @@ def _press_args(body: Mapping[str, Any]) -> dict[str, Any]:
     return {"op": oid[:64], "wait": wait, "was": str(body.get("was") or "")[:64]}
 
 
+def _log_sends(body: Mapping[str, Any]) -> None:
+    """design §4.5 *After an answer*: a held answer's request says what sent it and every earlier send of it, each
+    with how long ago it began (`sends`, `[[by, ms], …]`), so the log tells a send that arrived late from one that
+    never did (TD-4405)."""
+    sends = body.get("sends")
+    if not isinstance(sends, list) or not sends:
+        return
+    said = [
+        f"{str(s[0])[:8]} {s[1] / 1000:.1f} s ago"
+        for s in sends[-8:]
+        if isinstance(s, list) and len(s) == 2 and isinstance(s[1], (int, float))
+    ]
+    log.info("answer %s arrived; sent by %s", str(body.get("op") or "")[:64], ", ".join(said))
+
+
 def _row_line(body: Mapping[str, Any]) -> int | None:
     """A board press's `line`, where the row still sends one (a v2 board's), else None: a v3 item has no line, and
     its `key` names it (ledgerboard v3.0, TD-1881)."""
@@ -1998,6 +2015,18 @@ REPOS_MEMO_TTL = 2.0
 # set inside the rows' build (TD-3192): there the board's and the ledger's reads derive, and everywhere else in a
 # process that keeps the rows they read what the build kept
 _DERIVING: contextvars.ContextVar[bool] = contextvars.ContextVar("rows_deriving", default=False)
+# a rows' build's seven reads as they answered, `(ok, answer or failure)` by `_asked_key` (§4.4, TD-4156)
+_ASKED: contextvars.ContextVar[dict[tuple[str, str], tuple[bool, Any]] | None] = contextvars.ContextVar(
+    "rows_asked", default=None
+)
+
+
+def _asked_key(method: str, params: Mapping[str, Any]) -> tuple[str, str]:
+    """A read's name among a build's seven. `watching` is no part of it: it only tells the home that someone looks
+    and changes nothing in the answer."""
+    return method, json.dumps({k: v for k, v in params.items() if k != "watching"}, sort_keys=True, default=str)
+
+
 # the counts a request's reads of the kept rows wait for (TD-3217): the page's last press's, and a `queue` reading's
 # the request read (`wait_for_queue`)
 _ROWS_AT: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar("rows_at", default=None)
@@ -2451,8 +2480,14 @@ class Readings:
         self.watching: Callable[[], bool] = lambda: False
 
     async def call(self, method: str, **params: Any) -> Any:
-        """One host-agent RPC of this reader's. A rows' build adds up its waits here (`timing.Work`): it makes them in
-        turn, so their sum is the time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411)."""
+        """One host-agent RPC of this reader's. A rows' build's seven reads (`_ask_together`) answer here with what
+        they got; each other call of a build's adds up its wait (`timing.Work`), which with the seven's makes the
+        time it waited, and the rest its own work (§4.4 *What a build costs*, TD-3411, TD-4156)."""
+        if (asked := _ASKED.get()) and (got := asked.get(_asked_key(method, params))) is not None:
+            ok, value = got
+            if not ok:
+                raise value
+            return value
         work = timing.work_now()
         if work is None:
             return await self._call(method, **params)
@@ -2485,15 +2520,15 @@ class Readings:
         return got
 
     async def found(self) -> tuple[cardfind.Index | None, bool]:
-        """The find's index as the last build made it (§4.5 screen 12 *The read*, TD-3942), and whether the rows are
-        still to be read: `(None, True)` before a first build that has not come within its wait; `(None, False)` where
-        the ask derives — no keeper, builds failing with none kept, or a reading with no `queue`. While a press holds a
-        row out it waits for a build begun after that press, so the row is not found again."""
+        """The find's index of the kept rows (§4.5 screen 12 *The read*, TD-3942), made by this ask where they have none
+        (TD-4157), and whether the rows are still to be read: `(None, True)` before a first build that has not come
+        within its wait; `(None, False)` where the ask derives — no keeper, builds failing with none kept, a reading
+        with no `queue`, or an index that could not be made. While a press holds a row out it waits for a build begun
+        after that press, so the row is not found again."""
         if self.rows is None or not rows_mod.KEEP:
             return None, False
         press = self.rows.presses if self.rows.held() else _ROWS_PRESS.get()
-        with timing.step("rows"):
-            got, kept = await self.rows.found(at=_ROWS_AT.get(), press=press)
+        got, kept = await self.rows.found(at=_ROWS_AT.get(), press=press)
         return got, not kept and not self.rows.failing
 
     async def mine(self) -> dict[str, Any] | None:
@@ -2541,15 +2576,16 @@ class Readings:
         return {**mine["inbox"], "sections": mine["sections"], "down": self.rows.down if self.rows else None}
 
     async def rows_build(self) -> dict[str, Any]:
-        """The rows' one build (TD-3192, TD-3217): the `repos` reading once, without the parts no row of it reads
-        (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox and the `queue` reading, then what is true for
-        everyone — every repo's board rows, derived again only for the repos whose reading moved — and a person's
-        view of it by name: the ledger's rows that wait on them, each repo's derived again only where its reading or
-        what it reads beside it moved (TD-3245), and the cards' mail, derived whole. Each derivation runs off the
-        loop. It answers the counts it was made from and whether its `queue` reading is under its repo readings
-        (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and each repo reading's `n`
-        (`repos_n`), from which the keeper says how many moved (TD-3411). Run by the keeper in a context of its own,
-        never a request's.
+        """The rows' one build (TD-3192, TD-3217), its seven reads asked together (`_ask_together`): the `repos` reading
+        once, without the parts no row of it reads (`REPOS_OMIT_INBOX`, TD-3410), the records, the person inbox and the
+        `queue` reading, then what is true for everyone — every repo's board rows, derived again only for the repos
+        whose reading moved — and a person's view of it by name: the ledger's rows that wait on them, each repo's
+        derived again only where its reading or what it reads beside it moved (TD-3245), and the cards' mail, derived
+        whole. Each derivation runs off the loop. It answers the counts it was made from and whether its `queue` reading
+        is under its repo readings (`rows.made_from`), how long it waited for the host agent's answers (`read_ms`) and
+        each repo reading's `n` (`repos_n`), from which the keeper says how many moved (TD-3411). It hands the keeper
+        its `queue` reading, from which the find's index is made after the rows are kept, never in the build (TD-4157).
+        Run by the keeper in a context of its own, never a request's.
 
         The build is one reading (`reading.one_reading`, TD-3372): a file it reads for every row it derives — this
         host's entry, a checkout's board path, the profiles and logins — is read once per build, and a scan its rows
@@ -2564,7 +2600,52 @@ class Readings:
             "work": {"cpu_ms": work.cpu - work.read, "gc_ms": work.gc, "parts": work.parts, "reads": work.reads},
         }
 
+    async def _ask_together(self) -> dict[tuple[str, str], tuple[bool, Any]]:
+        """A build's seven reads, asked at once (§4.4 *A build's reads are made together*, TD-4156): each answer, or the
+        failure it met, by `_asked_key`, for `call` to give where the derivation asks for it. It returns once every read
+        has ended, a cancelled build's too."""
+        work = timing.work_now()
+        asks: list[tuple[str, dict[str, Any]]] = [
+            ("settings", {}),
+            ("list", {}),
+            ("queue", {}),  # whole: the find's index reads each completed line's words
+            # with `watching` while a page is visible: the home hears Looking from the build (TD-3262)
+            ("inbox", {"id": PERSON, **({"watching": True} if self.watching() else {})}),
+            ("repos", {"omit": list(REPOS_OMIT_INBOX)}),  # what no row of it reads stays at the home (TD-3410)
+            ("ops", {"failed": True}),
+            ("host", {}),
+        ]
+
+        async def ask(method: str, params: dict[str, Any]) -> tuple[bool, Any]:
+            t0 = time.perf_counter()
+            try:
+                return True, await self._call(method, **params)
+            except Exception as e:  # noqa: BLE001 — raised where the derivation asks for it, which says what it means
+                return False, e
+            finally:
+                if work is not None:
+                    work.reads[method] = work.reads.get(method, 0.0) + (time.perf_counter() - t0) * 1000
+
+        t0 = time.perf_counter()
+        try:
+            # a group, not `gather`, which ends a cancel at the first read to end and leaves the others closing
+            async with asyncio.TaskGroup() as group:
+                tasks = [group.create_task(ask(m, p)) for m, p in asks]
+        finally:
+            if work is not None:
+                work.waited += (time.perf_counter() - t0) * 1000
+        return {_asked_key(m, p): g for (m, p), g in zip(asks, (t.result() for t in tasks), strict=True)}
+
     async def _rows_build(self) -> dict[str, Any]:
+        asked = await self._ask_together()
+        token = _ASKED.set(asked)
+        try:
+            return await self._rows_derive()
+        finally:
+            asked.clear()  # a task the build left behind asks for itself
+            _ASKED.reset(token)
+
+    async def _rows_derive(self) -> dict[str, Any]:
         _DERIVING.set(True)
         _REPOS_MEMO.set({"omit": REPOS_OMIT_INBOX})  # what no row of it reads stays at the home (TD-3410)
         _BUILT.set({})
@@ -2592,15 +2673,7 @@ class Readings:
             repos, inbox.get("rev"), (queue or {}).get("counts") if isinstance(queue, dict) else None
         )
         repos_n = {str(root): v.get("n") for root, v in (repos or {}).items() if isinstance(v, dict)}
-        found = None
-        if isinstance(queue, dict):
-            mine = people[PERSON]
-            try:
-                with timing.part("find"):
-                    found = await timing.off(find_index, queue, mine["sections"], mine["later"], fleet)
-            except Exception:  # an ask then derives, and says what it meets: never a build lost to the find
-                log.warning("rows: the find's index could not be made", exc_info=True)
-        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots(), "find": found}
+        made = {"counts": counts, "whole": whole, "repos_n": repos_n, "roots": await self.repo_roots(), "queue": queue}
         made["records"] = mail_records(fleet)
         return {**everyone, "people": people, **made}
 
@@ -3004,6 +3077,11 @@ class Readings:
         # names `person` (TD-634): no caller's own inbox ever stands in for it — a caller the host reads
         # as a session is refused the person's, and marks nothing
         got = await (self.call("inbox", id=PERSON, watching=True) if watching else self.call("inbox", id=PERSON))
+        # written into below, on copies: a build's answer is read by others as it came (TD-4156)
+        got = {
+            **got,
+            **{k: [dict(e) if isinstance(e, dict) else e for e in got[k]] for k in ("entries", "trail") if got.get(k)},
+        }
         names = {o.get("id"): o.get("name") or o.get("id") for o in fleet}
         records = {o.get("id"): o for o in fleet}
         # §4.5a *Inbox row: FYI* → **Put on the board** (TD-140): the form's board is the sender's
@@ -3684,7 +3762,7 @@ def create_app() -> FastAPI:
         inbox_rev=lambda: rd.rows.inbox_rev if rd.rows is not None else None,  # its revision now (TD-3262)
         looking=rd.looking,  # the person inbox's `watching` read, its answer set aside (TD-3262)
         mine=rd.mine,  # …and the person's view of them: the cards' mail (TD-3217)
-        found=rd.found,  # the find's index as the last build made it (TD-3942)
+        found=rd.found,  # the find's index of the kept rows, made at an ask where they have none (TD-3942, TD-4157)
         rows_down=lambda: rd.rows.down if rd.rows is not None else None,
         team_spend=rd.team_spend,  # each team card's *spend* figure (TD-832)
         failed_ops=rd.failed_ops,  # a page's failed presses, laid over the Repo page's For you rows (TD-3193)
@@ -3703,8 +3781,9 @@ def create_app() -> FastAPI:
         omit=REPOS_OMIT_ASK,
         parts=rows_parts,  # `rev` and the Inbox's own `inbox_rev` (TD-3262)
         present=rows_present,  # …and whether a hold that ends leaves its row standing
+        index=rows_index,  # the find's index, made after the rows are kept and only while the find is in use (TD-4157)
         # each build's time, a `rows` line in the home's rows file — never the press file, whose presses it would
-        # push out — its `told_ms` judged by the smoke against a second (TD-3581)
+        # push out — its `told_ms` judged by the smoke against two seconds (TD-3581)
         keep=lambda rec: timing.keep_build(paths.home(), rec),
     )
     rd.watching = lambda: h.counts.watching  # the build reads the person inbox with `watching` (TD-3262)
@@ -4080,7 +4159,9 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 else ledger_lists(r, motion, lanes, now, names)
             )
         # only what is shown (§4.5 *Page loads*, TD-882): the lists unfolded, and an anchor's id not yet sent
-        opened = [k for k in str(request.query_params.get("open") or "").split(",") if k]
+        # an entry's id is opened as the ledger spells it, whatever prefix of the repo was typed
+        opened = [entryid.as_held(k, name) if entryid.is_id(k) else k
+                  for k in str(request.query_params.get("open") or "").split(",") if k]  # fmt: skip
         with timing.step("columns"):  # the board's columns and Doing
             cards = debt_cards(queue, name, lists) if (r.get("ledger") or {}).get("entries") is not None else None
             drows = repo_doing(serving)
@@ -4181,7 +4262,12 @@ def _pages_routes(app: FastAPI, h: SimpleNamespace) -> None:
             # after the cut-over a definition is a team settings.yml holds for the repo, by name (§4.4 *A stale
             # team*, TD-2604), started or not
             notes = team_notes(
-                r, stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)), sessions
+                r,
+                with_listed(
+                    stale_defs(org, r, host_name(), await asyncio.to_thread(teamstore.first_shape_off)),
+                    ((info.get("homes") or {}).get(str(r.get("name") or "")) or {}).get("teams") or (),
+                ),
+                sessions,
             )
         ctx = {
             "r": r,
@@ -6822,14 +6908,21 @@ def attach_cards(
     )
 
 
-def find_index(
-    queue: Mapping[str, Any], sections: Mapping[str, Any], later: Any, fleet: list[dict[str, Any]]
-) -> cardfind.Index:
+def rows_index(queue: Mapping[str, Any], got: Mapping[str, Any]) -> cardfind.Index:
+    """The find's index of one kept reading (§4.4 *The find's index is made after the rows are kept*, TD-4157): its
+    `queue` reading and the person's sections and *Later*, none of them written. A reading of its own
+    (`reading.one_reading`): what it reads for every card is read once."""
+    mine = got["people"][PERSON]
+    with reading_mod.one_reading():
+        return find_index(queue, mine["sections"], mine["later"])
+
+
+def find_index(queue: Mapping[str, Any], sections: Mapping[str, Any], later: Any) -> cardfind.Index:
     """What the Queue's find matches against (§4.5 screen 12 *The read*, TD-3942): the Queue's view over the `queue`
     reading and the cards' mail read raw, and each card's and completed line's words by place. No Start session is
     read, and no fleet names a session: the reading alone does."""
     cards = [*(queue.get("cards") or ()), *(queue.get("completed") or ())]
-    mail = attach_cards(sections, later, fleet, cards, lambda e, sec: "", raw=True, starts=False)
+    mail = attach_cards(sections, later, [], cards, lambda e, sec: "", raw=True, starts=False)
     return cardfind.index(queue_view(queue, datetime.now(UTC), mail))
 
 
@@ -7146,9 +7239,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
     async def queue_find(q: str = "") -> JSONResponse:
         """§4.5 screen 12 *The find reads the card's page too* (TD-3760): the cards and completed lines whose page
         holds every word of `q`, each with where it says it matched, naming only what ids and titles do not pass. It
-        only matches, on a worker thread, against what the rows' build made (*The read*, TD-3942); where the process
-        keeps no rows it derives the same from the `queue` reading. 503 with the host agent down or the rows not yet
-        read, 502 from a home that serves no Queue."""
+        only matches, on a worker thread, against the index of the rows' build's readings, made by the first ask of them
+        (*The read*, TD-3942, TD-4157); where the process keeps no rows it derives the same from the `queue` reading.
+        503 with the host agent down or the rows not yet read, 502 from a home that serves no Queue."""
         steps, t0 = timing.begin(), time.perf_counter()
         words = " ".join(q.split())
         if (down := h.rows_down()) is not None:
@@ -7156,6 +7249,8 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         kept, loading = await h.found()
         if loading:
             return JSONResponse({"error": ROWS_LOADING_NOTE}, status_code=503)
+        if kept is None and not words:  # the box's focus, with no index to make: nothing is derived for it (TD-4157)
+            return JSONResponse({"q": words, "cards": {}, "lines": {}})
         if kept is None:
             try:
                 got = await call("queue")
@@ -7171,7 +7266,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 else:
                     sections, later = await mail_reading(h, fleet, card_index(got))
             with timing.step("views"):
-                kept = find_index(got, sections, later, fleet)
+                kept = find_index(got, sections, later)
         with timing.step("find"):
             answer = await asyncio.to_thread(cardfind.match, kept, words)
         response = JSONResponse(answer)
@@ -7275,6 +7370,7 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
         if not isinstance(body, dict) or not body.get("part") or not body.get("act"):
             raise HTTPException(400, "send {part, act}")
+        _log_sends(body)
         keys = ("part", "act", "choice", "pick", "words", "place", "owner", "priority")
         got = await call("intake_act", **{k: body[k] for k in keys if k in body}, **_press_args(body))
         return JSONResponse({"ok": True, **(got if isinstance(got, dict) else {})})
@@ -7960,7 +8056,9 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if cut:  # **+ New team** is drawn disabled until the cut-over's marker (§4.9d *Before and after the cut-over*)
             listed = await read("flows")
             flows = [] if isinstance(listed, HTTPException) else [str(f["name"]) for f in listed.get("flows") or ()]
-            new_team = setmod.new_team_form(org, by_repo, repo_roots(readings), flows, host_name(), readings)
+            info = await read("host")
+            held_by = {} if isinstance(info, HTTPException) else info.get("homes") or {}
+            new_team = setmod.new_team_form(org, by_repo, repo_roots(readings), flows, host_name(), readings, held_by)
         card, head, group = None, None, None
         if team in org.teams or team in held:
             names = repo_roots(readings) if team in held else {}
@@ -9133,6 +9231,7 @@ def _inbox_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if action not in PERSON_ACTIONS:  # each action named, so every press is in `HOLDS`, `NO_WAIT` or `WAITS`
             raise HTTPException(404, f"no action {action}")
         body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+        _log_sends(body)
         if action in PERSON_ACTS or action == "snooze":
             ref = str(body.get("msg") or "").strip()
             if not ref:

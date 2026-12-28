@@ -77,7 +77,7 @@ def test_the_hash_rings_what_it_opens_then_falls_back_in_order():
         in show
     )
     # then the completed line, then the one read
-    assert show.index("onCardQualified(id)") < show.index("lineFor(lists, id)") < show.index("findHash(id)")
+    assert show.index("onCardQualified(id)") < show.index("lineFor(lists, id)") < show.index("findHash(id, raw)")
     # a loose id is matched whole and, finding none, ends on the plain /queue: no archive ask
     loose = show[show.index('id.startsWith("loose:")') : show.index("const el = onCardQualified(id);")]
     assert 'data-card="${CSS.escape(id)}"' in loose and "location.pathname + location.search" in loose
@@ -100,17 +100,17 @@ def test_the_completed_line_widens_the_window_for_one_apply_and_opens():
 
 def test_the_hash_reads_the_queue_once_per_address_with_the_picks_untouched():
     js = JS.read_text()
-    find = js[js.index("    async function findHash(id) {") :]
+    find = js[js.index("    async function findHash(id, raw) {") :]
     find = find[: find.index("\n    }\n")]
-    assert find.index("if (asked.has(id)) return;") < find.index("asked.add(id);") < find.index("await fetch(")
+    assert find.index("if (asked.has(raw)) return;") < find.index("asked.add(raw);") < find.index("await fetch(")
     # its own query, never location.search: the person's picks stay as they are
     assert 'new URLSearchParams({ part: "1", win: "month", find: id })' in find and "location.search" not in find
     # a line past the window held is drawn in and shown; else the find's note, outside the lists a re-read draws
     assert find.index("drawWindow(fresh)") < find.index("showLine(ln)") < find.index('$("#qfindmiss", fresh)')
     assert 'n.id = "qhashmiss"' in find and "hashMiss(n)" in find
     # an address come back to draws its note again, without a second read; one left mid-read stays unread
-    assert find.index("if (notes.has(id))") < find.index("if (asked.has(id)) return;")
-    assert "notes.set(id, n.cloneNode(true));" in find and "{ asked.delete(id); return; }" in find
+    assert find.index("if (notes.has(raw))") < find.index("if (asked.has(raw)) return;")
+    assert "notes.set(raw, n.cloneNode(true));" in find and "{ asked.delete(raw); return; }" in find
     assert "lists.before(note)" in js
 
 

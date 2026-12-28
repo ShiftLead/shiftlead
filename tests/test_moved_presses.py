@@ -19,7 +19,7 @@ from sessionorc import ledger as ledger_mod
 from sessionorc.client import AgentError, LocalClient
 from sessionorc.ledgerboard import ledger as lb_ledger
 from shiftlead import cli, stage_acts
-from shiftlead.stagerecord import new_record
+from shiftlead.stagerecord import StageStore, new_record
 from shiftlead.ui import app as uiapp
 
 README = "# Ledger\n\nLedgerboard: 4\nPeople: paul\n\n"
@@ -495,16 +495,66 @@ async def test_a_question_written_again_after_not_clear_has_a_new_mark(agent, tm
     assert "Do you want this built now?" in text
 
 
-def test_a_stages_question_without_its_mark_passes_the_verdict_and_with_it_does_not_yet(tmp_path, forge):
-    """ledgerboard's `ask` writes no mark, so the verdict refuses the home's question for that one line until
-    TD-4104's pin: the write without it is the writer's own."""
-    root = make(tmp_path, forge, {190: entry(190)})
-    put_question(root)
+STAGE_ANSWERS = {"Go — the build stage takes it": "carry-on", "Stop — it goes to you": "not-yet"}
+STAGE_PARTS = {
+    "about": "The build stopped.",
+    "rounds": ["Build, 2026-12-01: it failed", "Review, 2026-12-02: changes wanted"],
+    "open": "one thing",
+    "links": ["Pull request #9", "[Synopsis](https://example.com/s.md)"],
+    "full": "The `pytest -q` run **failed** on one test.\n\nIt needs a second look.",
+    "recommend": "Go",
+    "because": "Go is safest.",
+}
+
+
+def land_stage_question(store: StageStore, ask_: str, context: str = "", parts: dict | None = None) -> str:
+    """One question through the stage record's road (`record_intent`, then `land_intent`); its mark's nonce."""
+    record = store.record_intent("TD-190", "paul", ask_, context, STAGE_ANSWERS, parts=parts)
+    nonce = record["intent"]["nonce"]
+    assert not store.land_intent("TD-190").get("gone")
+    return nonce
+
+
+def passes_with_its_mark(root: Path, nonce: str) -> None:
+    """The landed commit passes the one verdict, its mark is the Log's last line, and one more word changed in the
+    entry's Fix takes review."""
+    subject = passes(root)
+    assert origin_entry(root, 190).rstrip().endswith(f"asked by the stage record: {nonce}")
     base, now = tree(root, "origin/main~1"), tree(root, "origin/main")
-    bare = {p: t.replace("\n- " + TODAY.isoformat() + ": asked by the stage record: abc-1", "") for p, t in now.items()}
-    subject = "shiftlead: person ask TD-190 (session n/a)"
-    assert ledgerboard.ledger.person_pr_verdict(base, bare, subject)["carve_out"] is True
-    assert re.sub(r" \(#\d+\)$", "", git(root, "log", "-1", "--format=%s", "origin/main")) == subject
+    path = "docs/ledger/TD-190.md"
+    assert "**Fix:** fix it." in now[path]
+    more = {**now, path: now[path].replace("**Fix:** fix it.", "**Fix:** fix it now.")}
+    assert ledgerboard.ledger.person_pr_verdict(base, more, subject)["carve_out"] is False
+
+
+async def test_every_stage_question_passes_the_verdict_with_its_own_mark(agent, tmp_path, forge, monkeypatch):
+    """TD-4104: the question with a stage's parts, the home's own with nothing recommended, and one written again
+    after Not clear, each land as a write the one verdict passes, the home's mark included."""
+    root = make(tmp_path, forge, {190: entry(190)})
+    store = StageStore(root)
+    store.ensure_branch()
+    store.put_entry(new_record("TD-190", "f", "build"), "entered")
+    full = land_stage_question(store, "Do you want it built?", parts=STAGE_PARTS)
+    assert "Go (default)" in origin_entry(root, 190) and "**failed**" in origin_entry(root, 190)
+    passes_with_its_mark(root, full)
+
+    other = make(tmp_path / "plain", forge, {190: entry(190)})
+    plain = StageStore(other)
+    plain.ensure_branch()
+    plain.put_entry(new_record("TD-190", "f", "build"), "entered")
+    own = land_stage_question(plain, "The build stopped twice. What now?", "The build stage lost its session.")
+    assert "**Recommended:** None: " in origin_entry(other, 190) and "(default)" not in origin_entry(other, 190)
+    passes_with_its_mark(other, own)
+
+    git(root, "merge", "-q", "--ff-only", "origin/main")
+    where = await home(agent, root, monkeypatch)
+    async with LocalClient() as me:
+        await press(me, where, "TD-190", words=board.LEDGER_NOT_CLEAR)
+    again = land_stage_question(store, "Do you want this built now?", parts=STAGE_PARTS)
+    text = origin_entry(root, 190)
+    assert "asked again: decision (paul)" in text and f"asked by the stage record: {full}" in text
+    assert again != full
+    passes_with_its_mark(root, again)
 
 
 def test_the_homes_clear_of_a_moved_question_takes_the_gate_off_and_leaves_what_was_asked(tmp_path, forge):

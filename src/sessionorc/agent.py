@@ -32,7 +32,7 @@ import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from sessionorc import (
@@ -58,6 +58,7 @@ from sessionorc import (
     ownscope,
     paths,
     prefs_groom,
+    queuereader,
     readcount,
     reports,
     roomwait,
@@ -179,6 +180,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
     RESUME_MIN,  # noqa: F401
     ROUND_LINE_CAP,  # noqa: F401
     SCALE_STEP,  # noqa: F401
+    SCHEDULE_ASK_PAUSE,  # noqa: F401
     SCHEDULE_LATE,  # noqa: F401
     SEAT_ASK_LINGER,  # noqa: F401
     SEAT_IDLE_GRACE,  # noqa: F401
@@ -303,6 +305,7 @@ from sessionorc.agent_common import (  # re-exported: callers and tests read the
 from sessionorc.agent_director import DirectorMixin
 from sessionorc.agent_doctor import DoctorMixin
 from sessionorc.agent_forget import ForgetMixin
+from sessionorc.agent_homes import HomesMixin
 from sessionorc.agent_hook import HookMixin
 from sessionorc.agent_identity import IdentityMixin
 from sessionorc.agent_ids import IdsMixin
@@ -727,6 +730,7 @@ class HostAgent(
     LoginsMixin,
     NodeToolsMixin,
     StageMixin,
+    HomesMixin,
     PaneEndMixin,
     ForgetMixin,
     DirectorMixin,
@@ -1300,6 +1304,15 @@ class HostAgent(
         # the counts the reading held was derived from (TD-3217): each repo's `n`, the inbox's `rev`; None for a
         # reading held back, which names none
         self._queue_counts: dict[str, Any] | None = None
+        # the derivation runs in a process of its own (§4.4 *The pass runs in a process of its own*, TD-4314):
+        # the reader, the pass last made, the one not yet begun, what the pass under way was sent, and whether the
+        # reading held is a held-back one
+        self._queue_reader = queuereader.READER(self.build)
+        self._queue_task: asyncio.Task[Exception | None] | None = None
+        self._queue_next: asyncio.Task[Exception | None] | None = None
+        self._queue_tasks: set[asyncio.Task[Exception | None]] = set()  # each pass not yet ended, for the stop
+        self._queue_sent: dict[str, Any] | None = None
+        self._queue_held = False
         # moved at each pass whose reading differs from the last, its `at` aside (§4.4 *An event the kept rows already
         # hold asks for no build*, TD-3580): said with the counts by the RPC and the event, never in a press's answer
         self._queue_q = time.time_ns() // 1_000_000
@@ -1335,6 +1348,11 @@ class HostAgent(
         self._work_first: dict[tuple[str, str], datetime] = {}
         # §6 *Schedule* (TD-133): (team, profile, window) whose schedule has no reset to wait for, said once a run
         self._schedule_quiet: set[tuple[str, str, str]] = set()
+        # a switched team's ask of the homes' files (§6 *Schedule*, TD-3956): the task and the start it is for, when a
+        # team may be asked for again after a wait, and the wait last said
+        self._schedule_asks: dict[str, tuple[tuple[str, ...], asyncio.Task[tuple[str, str] | None]]] = {}
+        self._schedule_again: dict[str, datetime] = {}
+        self._schedule_said: dict[str, tuple[str, str]] = {}
         self._question_ended = False  # rule 8: a lapse wrote a question's mark the sweep must push (TD-274)
         # rule 9 (§6, TD-241): team → when the home's reading of *finished* first held; in memory, and
         # dropped the tick it stops holding, so a restart of the home starts the settle again
@@ -1527,6 +1545,7 @@ class HostAgent(
                         w.close()
         finally:
             ticker.cancel()
+            await self._queue_stop()
             if self._ended_marked:  # `ended.json` on the agent's stop (§4.6, TD-2680)
                 try:
                     endedbook.write(self._ended)
@@ -1763,7 +1782,8 @@ class HostAgent(
     async def rpc_queue(self, omit: list[str] | None = None) -> dict[str, Any]:
         """The Queue's reading (design §4.4 *The Queue: cards, and the rank that orders them*, TD-769):
         the cards in rank order, In progress first, the completed cards and the other work, as
-        `sessionorc.queue.reading` derives them, with the moves not yet landed applied (`_queue_ranked`);
+        `sessionorc.queue.reading` derives them in the Queue's reader, a process of its own, the last pass's reading
+        (§4.4 *The pass runs in a process of its own*), with the moves not yet landed applied (`_queue_ranked`);
         `omit` as the `repos` RPC takes it. The home's: a
         node, or a home before its first tick, serves an empty reading."""
         got = self._queue or {"cards": [], "completed": [], "other_work": [], "at": None}
@@ -2001,6 +2021,10 @@ class HostAgent(
                 for team, rec in sorted((self._host_rec.get("teams") or {}).items())
                 if isinstance(rec, dict) and any(isinstance(rec.get(k), dict) for k in ("started", "stopped"))
             }
+            # why a team's **Start** is refused, as the homes' step last read the branch (§4.4c *Start is refused*)
+            for team, words in sorted((self.__dict__.get("_homes_refused") or {}).items()):
+                out["team_marks"].setdefault(team, {})["refused"] = words
+            out["homes"] = self._homes_readings()  # §4.4 *A stale team*, §4.9d *New team*: every listed home's teams
         else:
             out["link"] = dict(self.home_link)
         return out
@@ -5577,6 +5601,12 @@ class HostAgent(
             renames=renames,
             delete=delete,
             roots=hosts.local_host().repos(),
+            home=self._homes_id(),  # a save re-keys this home's alone
+            blocked={  # and none on a repo it is held back from
+                p.name: words
+                for p in map(PurePath, hosts.local_host().repos())
+                if (words := self._homes_held_now(p.name))
+            },
         )
         if "refused" in got:
             raise RpcError(str(got["refused"]))

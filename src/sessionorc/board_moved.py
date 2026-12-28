@@ -300,8 +300,8 @@ def ask(
     nonce: str,
     parts: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """**A move to the person** in a moved repo (§4.9c, §4.4b): `plan_ask` writes the question on the entry, and in
-    the same commit the Log's last line `asked by the stage record: <nonce>`, by ledgerboard's note writer. No item.
+    """**A move to the person** in a moved repo (§4.9c, §4.4b): `plan_ask` writes the question on the entry and, as
+    its `mark`, the Log's last line `asked by the stage record: <nonce>`. No item.
     `{already}` where the Log holds that mark (a crash after the merge), `{gone}` for an entry that is no more. A
     decision already standing is written again only where the person's last answer on it answered nothing (**Not
     clear**); any other refusal of the writers is `QuestionRefused`."""
@@ -338,13 +338,9 @@ def ask_locked(
             if got is None or not ledgerboard._answers_nothing(got["words"], off):
                 raise QuestionRefused(f"{tid} already waits on decision ({standing[0]}): it is asked once at a time")
         try:
-            asked = lb_ledger.plan_ask(led, tid, question_file(ask_, answers, lifts, parts), person=person)
-            lb_ledger.write(asked.changes)
-            noted = lb_ledger.plan_edit(lb_ledger.Ledger.open(led.path), "note", tid, words=mark)
+            return lb_ledger.plan_ask(led, tid, question_file(ask_, answers, lifts, parts), person=person, mark=nonce)
         except ledgerboard.Refused as e:
             raise QuestionRefused(str(e)) from None
-        changes = {**asked.changes, **noted.changes}
-        return lb_ledger.Plan("ask", None, changes, {"id": asked.info["id"], "notes": []})
 
     return _run(root, tid, plan, "ask", ASK_BODY, "", False, clock)
 

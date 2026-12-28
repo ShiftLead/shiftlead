@@ -27,7 +27,8 @@ import yaml
 
 from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
 from sessionorc.held import REST_FILES_CAP
-from shiftlead import flow3, repoconfig, stage_question, stage_work
+from shiftlead import flow3, homes, repoconfig, stage_question, stage_work
+from shiftlead.flow3 import sets_aside
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
     HOME,
@@ -667,31 +668,6 @@ def _flow_answers(where: Mapping[str, Any]) -> dict[str, Any]:
     return {f"{label} — a session takes it to {flow3.key_of(to)}": flow3.key_of(to) for label, to in offered}
 
 
-def _kind_of_stage(doc: Mapping[str, Any], key: str, design: bool) -> str:
-    """What the stage `key` of `doc` does; one the flow no longer has counts by the entry's `Kind:`."""
-    for st in doc.get("stages") or []:
-        if isinstance(st, Mapping) and flow3.key_of(st.get("name")) == key:
-            return str(st.get("does"))
-    return "design" if design else "build"
-
-
-def sets_aside(
-    record: Mapping[str, Any], doc: Mapping[str, Any], to: str, *, design: bool = False, live_check: bool = False
-) -> bool:
-    """Whether a move of `record`, at its stage now, to the stage `to` sets its build's work aside (§4.9c *A design
-    begun after a build starts clean*): `to` is a design stage whose design merges by itself, and the last design or
-    build stage the entry was in, this one and then each its history was moved from, was a build. A live check is
-    never one."""
-    if live_check or not flow3.merges_alone(doc, to):
-        return False
-    rows = [r.get("from") for r in reversed(record.get("history") or []) if isinstance(r, Mapping)]
-    for key in (record.get("stage"), *rows):
-        kind = _kind_of_stage(doc, str(key), design)
-        if kind in flow3.WRITES:
-            return kind == "build"
-    return False
-
-
 def aside_stages(
     record: Mapping[str, Any], doc: Mapping[str, Any], *, design: bool = False, live_check: bool = False
 ) -> frozenset[str]:
@@ -832,12 +808,12 @@ def _apply(
     if went == "merge":
         record["waits"] = "merging"
         record["merging"] = {"head": head, "stage": key, "outcome": outcome}
-        store.put_entry(record, f"{outcome}: merging")
+        store.put_entry(record, f"{outcome}: merging", again=True)
     elif went == "person":
         args = (store, record, doc, stage, key, outcome, reason, where, person, blocked)
         _to_person(*args, head or pushed, question, by, design=design, live_check=live_check)
     else:
-        store.put_entry(record, f"{outcome}: to {went}")
+        store.put_entry(record, f"{outcome}: to {went}", again=True)
     return went
 
 
@@ -1040,9 +1016,19 @@ def _reading(spent: Callable[[], Any] | None, tid: str) -> Any:
 
 
 def _person_of(root: Path) -> str:
-    people = ledgerboard.board_people(board._board(root, workorders.board_rel(root)))
+    """Who a stage of the repo at `root` asks: the first name of its `People:` line as the checkout has it, the
+    ledger's in a moved repo (§4.4b *Whose question it is*) and the board's in any other."""
+    try:
+        readme = ledger.checkout_readme(root)
+    except (OSError, UnicodeDecodeError):
+        log.warning("the ledger of %s could not be read", root, exc_info=True)
+        raise Refused("the repo's ledger could not be read, so who to ask is not known") from None
+    if readme is not None and ledger.is_moved(readme):
+        where, people = "ledger", ledgerboard.ledger_people(readme)
+    else:
+        where, people = "board", ledgerboard.board_people(board._board(root, workorders.board_rel(root)))
     if not people:
-        raise Refused("the repo's board names no person to ask")
+        raise Refused(f"the repo's {where} names no person to ask")
     return people[0]
 
 
@@ -1075,6 +1061,8 @@ def call(
     whose: Whose | None = None,
     question: str | None = None,
     can_ask: bool = False,
+    home: str = "",
+    held: str | None = None,
 ) -> dict:
     """The `stage_end` RPC's body, in a thread of the host agent: a refusal is `{refused: <the fact>}`. `seen` is a
     node session's worktree as its node read it; `root` is then the home's checkout of that repo. `tid` is the entry the
@@ -1089,11 +1077,18 @@ def call(
     the docs itself*, TD-3039); each is refused on any other session's end. `whose` is the home's word on whose a
     pull request is (`reports.outside` by its own login and hand-overs, TD-3150), a node session's read here too.
     `question` is the text of an entry's `--question <file>` and `can_ask` whether the client can send one (§4.9c *The
-    stage's question*, TD-3413); an audit's and a job's end refuse it."""
+    stage's question*, TD-3413); an audit's and a job's end refuse it. `home` is this home's id and `held` why it
+    does nothing on the repo (§4.4c): an end is refused where the record is not this home's team's."""
 
     store = StageStore(root)
+    if home:
+        store.home = home  # an end may come before the homes' step has run (§4.4c)
     try:
         with store.locked():  # the flow's copy and the record read in the span of the end's write (§4.9c)
+            if held:
+                raise Refused(held)
+            if home and (words := _not_this_homes(store, home, tid)):
+                raise Refused(words)
             return _call(
                 store,
                 root,
@@ -1120,6 +1115,24 @@ def call(
         return {"refused": f"{e}: run `ao stage end` again"}
     except (Refused, StateError) as e:
         return {"refused": str(e)}
+
+
+def _not_this_homes(store: StageStore, home: str, tid: str) -> str | None:
+    """*TD-n is <team>'s on <name> now*, where the record of `tid` is another home's team's (§4.4c *A team belongs to
+    one home*): the team is read before the holder, since two homes' sessions for one stage can have the same name."""
+    kind, _, rest = tid.partition(":")
+    if kind == "audit":  # the lease is `audit:<team>/<audit>`
+        team = rest.partition("/")[0]
+    else:
+        record = store.job(f"{kind}-{rest}") if rest else store.entry(tid)
+        team = str((record or {}).get("team") or "")
+    if not team:
+        return None
+    got = homes.whose(team, home, homes.read(store), datetime.now(UTC))
+    if got.kind == homes.MINE:
+        return None
+    where = got.name or homes.UNLISTED_WORDS
+    return f"{tid} is {team}'s on {where} now"
 
 
 def _audit_cap(store: StageStore, team: str, key: str) -> int | None:

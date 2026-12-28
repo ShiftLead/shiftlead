@@ -15,6 +15,7 @@ from typing import Any
 
 from markupsafe import Markup
 
+from sessionorc import entryid
 from sessionorc.queue import DISK_WORD
 from shiftlead.ui.common import _clock, disk_title, drawn_leads, templates
 from shiftlead.ui.help import BUTTON_SENTENCES
@@ -254,7 +255,7 @@ def notices(c: Mapping[str, Any]) -> list[str]:
     elif c.get("pending"):
         out.append("Moved, lands within a minute")
     for r in c.get("start_refused") or ():
-        out.append(f"Start refused: {r['qid']} — {r['why']}")
+        out.append(f"Start refused: {entryid.shown(r['qid'])} — {r['why']}")
     for f in c.get("passed_over") or ():
         out.append(f"Passed over by {f['name']}{': ' + str(f['why']) if f.get('why') else ''}")
     h = c.get("stalled_holder")

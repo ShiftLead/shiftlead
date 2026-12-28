@@ -47,7 +47,7 @@ class Store:
     def job(self, _key):
         return copy.deepcopy(self.record)
 
-    def put_job(self, record, why):
+    def put_job(self, record, why, **_kw):
         self.record = copy.deepcopy(dict(record))
         self.writes.append(why)
 
