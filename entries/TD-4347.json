@@ -2,17 +2,18 @@
  "id": "TD-4347",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4347",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4347",
  "pr": 7222,
- "entered_at": "2026-12-28T15:12:53Z",
+ "entered_at": "2026-12-28T15:17:51Z",
  "counts": {
   "design:work-pushed": 4,
-  "first-read:changes-wanted": 3
+  "first-read:changes-wanted": 3,
+  "first-read:ship": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "633a52535b8351219632c07e33d12c9b53f82afd",
+   "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -356,6 +357,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T15:12:53Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 646f3c5: ready. Checked against the code: the built-in flows' models, each adapter's model families, only Claude Code having no_tools_args, seat_model on the session record, the flow laying road, the list of readers still told to use Claude, and the Worth keeping answers. 1. minor: docs/flows.md line 48 says design-wise and hands-on need a login that offers the Fable model. Once TD-4451 and TD-4452 land, a stand-in makes that false, and TD-4452's Fix only removes the Coming mark and the Until then line in the section below. TD-4452's build should reword that sentence too.",
+   "by": "ao-shiftlead-first-read-td-4347",
+   "to": "second-read",
+   "head": "646f3c544e8bc7e879ce70bcd7bf0689a2751401",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4347",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T15:14:27Z",
+    "ended": "2026-12-28T15:17:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1562146,
+      "cache_write": 134052,
+      "input": 30,
+      "output": 15032,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8428
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 96,
+      "output": 51533,
+      "cache_read": 5557916,
+      "cache_write": 451430,
+      "turns": 48,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.877
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T15:17:51Z"
   }
  ],
  "intent": null,
