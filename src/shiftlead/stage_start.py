@@ -21,7 +21,7 @@ from typing import Any, Literal
 from sessionorc import builtinstore, entryid, logins, naming, teamstore
 from sessionorc.client import AgentError, AgentUnavailable
 from sessionorc.models import is_ended
-from shiftlead import flow3, repoconfig, teams
+from shiftlead import flow3, flow_added, repoconfig, teams
 from shiftlead import org as orgmod
 from shiftlead.stage_fetch import idle_stamp
 
@@ -338,16 +338,26 @@ def _body(text: str) -> str:
     return text.strip()
 
 
-def brief_for(stage: dict[str, Any], place: str, flow_dir: Path | None, read: repoconfig.Reader | None = None) -> str:
+def brief_for(
+    stage: dict[str, Any],
+    place: str,
+    flow_dir: Path | None,
+    read: repoconfig.Reader | None = None,
+    checkout: Path | None = None,
+) -> str:
     """The stage's brief, its `also` appended (§4.9c): no `brief:` is its kind's standard one; a name is a standard
-    brief, one in the flow's own directory, or, for a flow that is not a repo's, one of the org's."""
+    brief, one in the flow's own directory, or, for a flow that is not a repo's, one of the org's. In a built-in any
+    other name is the brief of an audit the repo adds, a path in the team's `checkout` (TD-4124)."""
     name = stage.get("brief") or stage["does"]
     if name in flow3.STANDARD:
         text = (flow3.STANDARD_DIR / f"{name}.md").read_text(encoding="utf-8")
     else:
         reader = read or flow3._read
         try:
-            text = reader(flow_dir / "briefs" / f"{name}.md") if flow_dir is not None and place != "package" else None
+            if place == "package":
+                text = _repo_brief(str(name), checkout, read)
+            else:
+                text = reader(flow_dir / "briefs" / f"{name}.md") if flow_dir is not None else None
         except (OSError, ValueError) as e:
             raise teams.TeamError(f"{stage.get('name')}: brief {name!r} cannot be read ({e})") from None
         if text is None and place not in ("repo", "package"):
@@ -356,6 +366,13 @@ def brief_for(stage: dict[str, Any], place: str, flow_dir: Path | None, read: re
             raise teams.TeamError(f"{stage.get('name')}: brief {name!r} cannot be read")
     also = stage.get("also")
     return _body(text) + (f"\n\n{also.strip()}" if isinstance(also, str) and also.strip() else "")
+
+
+def _repo_brief(name: str, checkout: Path | None, read: repoconfig.Reader | None) -> str | None:
+    """The brief `name`, a path in the repo, from the team's `checkout`: this host's disk with no `read`."""
+    if checkout is None or flow_added.paths_problem(name) is not None:
+        return None
+    return flow_added.read_checkout(checkout, name) if read is None else read(checkout / name)
 
 
 def briefs(

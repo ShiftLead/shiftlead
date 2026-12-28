@@ -175,7 +175,11 @@ def login_prompts(login: str, doc: Mapping[str, Any] | None = None, roots: Itera
         if login not in (entry.get("logins") or ()):
             continue
         root = by_name.get(str(entry.get("repo")).strip(), Path("/nonexistent"))
-        flow = flow_doc_of(flow_now(root, entry.get("flow"))[0]) or {}
+        name = entry.get("flow")
+        # a built-in as the repo sets it, for an audit it adds may write `prompts:` (TD-4124); as it is defined where
+        # git cannot read the settings
+        now = flow_now(root, name, ref=f"origin/{gitinfo.default_branch(root)}") if root.is_dir() else stage_pass.UNREAD
+        flow = flow_doc_of((flow_now(root, name) if now == stage_pass.UNREAD else now)[0]) or {}
         for raw in (*(flow.get("stages") or ()), *(flow.get("audits") or ())):
             if isinstance(raw, Mapping) and (word := flow3.prompts_of(raw)):
                 words.add(word)

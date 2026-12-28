@@ -355,7 +355,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   keeps its last good copy, and never stops a launch (§4.9c). A live copy older than
   TD-3177 does not know the key and refuses the whole file, so a repo writes it only once the live copy carries that. An
   audit's `every:` is among the keys a repo may set, `never` turning the audit off (TD-3644). A block there that writes
-  `name:` adds an audit of the repo's own, its `brief:` a path in the repo (*designed, not built*, TD-4124; §4.9c *A repo adds an
+  `name:` adds an audit of the repo's own, its `brief:` a path in the repo (§4.9c *A repo adds an
   audit of its own to a built-in flow*). With no `hands-on:` under it, that flow reads the `design-wise:` block
   (*designed, not built*, TD-4286).
 

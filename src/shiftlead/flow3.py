@@ -11,14 +11,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 import yaml
 
 from sessionorc import adapters, briefs, cadence, ledgerboard, paths, teamstore
-from shiftlead import audit_globs, code_size, coverage, repoconfig
+from shiftlead import audit_globs, code_size, coverage, flow_added, repoconfig
 
 FORMAT = 3
 FILE = "flow.yml"
@@ -173,11 +174,14 @@ def check(
     repo_root: Path | str | None = None,
     read: Reader | None = None,
     saving: bool = False,
+    added: Mapping[str, str | None] | None = None,
 ) -> Checked:
     """§4.9c's check of a parsed `flow.yml`. `place` is `package`, `org`, `repo` or `file` (rule 10's brief lookup);
     `repo_root`, where given, is the repo the flow is checked against (a `merge` destination needs its gate).
     `saving` is true where the flow is saved (the page's save and its preview, `ao flow check`), never on a read: it
-    alone names a stage key past `KEY_MAX` (rule 7), so a flow saved before that rule keeps running."""
+    alone names a stage key past `KEY_MAX` (rule 7), so a flow saved before that rule keeps running. `added` holds, by
+    audit key, why the brief of an audit a repo adds, a file of the repo, cannot serve it, or None where it can
+    (`lay`)."""
     out = Checked()
     bad, info = out.problems, out.info
     reader = read or _read
@@ -193,7 +197,7 @@ def check(
     if not isinstance(mm, int) or isinstance(mm, bool) or mm < 2:
         bad.append("`max-moves` is a whole number, 2 or more (rule 9)")
     models = model_families()
-    audits = _audits(doc.get("audits"), models, place, flow_dir, reader, bad)
+    audits = _audits(doc.get("audits"), models, place, flow_dir, reader, bad, added or {})
     stages, takes = _stages(doc["stages"], audits, models, place, flow_dir, reader, bad)
     _fixes(doc.get("audits"), stages, bad)
     for kind, who in takes.items():
@@ -228,7 +232,13 @@ def check(
 
 
 def _audits(
-    raw: Any, models: Collection[str], place: str, flow_dir: Path | None, read: Reader, bad: list[str]
+    raw: Any,
+    models: Collection[str],
+    place: str,
+    flow_dir: Path | None,
+    read: Reader,
+    bad: list[str],
+    added: Mapping[str, str | None] = MappingProxyType({}),
 ) -> dict[str, str]:
     audits: dict[str, str] = {}
     if raw is None:
@@ -279,7 +289,9 @@ def _audits(
             bad.append(
                 f"{name}: an audit needs a `brief:`: docs, tests, code, waste, or a brief of the person's own (rule 10)"
             )
-        elif why := _brief_problem(a["brief"], "audit", place, flow_dir, read):
+        elif why := (
+            added[key_of(name)] if key_of(name) in added else _brief_problem(a["brief"], "audit", place, flow_dir, read)
+        ):
             bad.append(f"{name}: {why} (rule 10)")
         if key_of(name) in audits or key_of(name) in FIXED:
             bad.append(f"{name}: the name is already used, or is a reserved word (rule 7)")
@@ -746,6 +758,8 @@ class RepoFlows:
     value: Any = None
     written: bool = False
     problem: str | None = None
+    # the brief files the audits it adds name (`flow_added.wanted`), by path: their text, None where there is none
+    briefs: Mapping[str, str | None] = field(default_factory=dict)
 
 
 def repo_flows(text: str | None) -> RepoFlows:
@@ -769,7 +783,9 @@ def repo_flows_in(directory: Path | str) -> RepoFlows:
     `ao org check`. Teams run the one at origin's default branch."""
     path = Path(directory).expanduser() / repoconfig.FILE
     try:
-        return repo_flows(path.read_text(encoding="utf-8"))
+        got = repo_flows(path.read_text(encoding="utf-8"))
+        texts = {p: flow_added.read_checkout(directory, p) for p in flow_added.wanted(got.value)}
+        return replace(got, briefs=texts)
     except FileNotFoundError:
         return RepoFlows()
     except (OSError, UnicodeDecodeError) as e:
@@ -806,7 +822,14 @@ def lay(name: str, text: str, settings: RepoFlows, **how: Any) -> Laid:
     doc = repoconfig.parse_yaml(text)
     at = f"{repoconfig.FILE}: flows.{name}"
     repo_set = _lay_audits(doc, blocks[name], at, bad)
-    got = check(doc, place="package", flow_dir=flow_dir, **how)
+    added = {
+        key_of(a["name"]): flow_added.brief_problem(a["brief"], settings.briefs)
+        for a in doc.get("audits") or []
+        if "name" in repo_set.get(key_of(a["name"]), ())
+        and isinstance(a.get("brief"), str)
+        and a["brief"] not in STANDARD
+    }
+    got = check(doc, place="package", flow_dir=flow_dir, added=added, **how)
     bad += [f"{at}: {p}" for p in got.problems]
     if bad:
         return Laid(text, doc, Checked(bad, got.info), repo_set)
@@ -839,7 +862,9 @@ def _no_mapping(value: Any, wanted: str) -> str:
 def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dict[str, list[str]]:
     """Lay one flow's `block` over `doc`'s audits in place, adding to `bad` each setting that cannot be, and return the
     keys set by audit key, in the flow's order. A value replaces the flow's whole, in its place, or goes after the
-    audit's last key, in `AUDIT_KEYS`' order; `null` takes the flow's key off."""
+    audit's last key, in `AUDIT_KEYS`' order; `null` takes the flow's key off. A block that writes `name:` adds an audit
+    of the repo's own after the flow's (§4.9c *A repo adds an audit of its own to a built-in flow*), every key of it
+    set."""
     if not isinstance(block, dict) or not block:
         bad.append(f"{at}: {_no_mapping(block, 'a mapping with `audits:`')}")
         return {}
@@ -852,6 +877,7 @@ def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dic
         bad.append(f"{at}: {_no_mapping(given, 'a mapping of audits by key')}")
         return {}
     audits = {key_of(a["name"]): a for a in doc.get("audits") or []}
+    stages = {key_of(st["name"]) for st in doc.get("stages") or []}
     spelt: dict[str, Any] = {}
     taken: dict[str, list[str]] = {}
     for written, keys in given.items():
@@ -860,8 +886,16 @@ def _lay_audits(doc: dict[str, Any], block: Any, at: str, bad: list[str]) -> dic
             bad.append(f"{here}: is the audit `{spelt[key]}` written a second time")
             continue
         spelt[key] = written
+        if isinstance(keys, dict) and "name" in keys:
+            have = {*stages, *audits}
+            new = flow_added.audit(keys, key, key_of(keys["name"]), have, AUDIT_KEYS, here, bad)
+            if new is not None:
+                doc.setdefault("audits", []).append(new)
+                audits[key], taken[key] = new, list(new)
+            continue
         if key not in audits:
-            bad.append(f"{here}: the flow has no such audit; it has {', '.join(audits) or 'none'}")
+            has = ", ".join(audits) or "none"
+            bad.append(f"{here}: the flow has no such audit; it has {has}; to add one, give it a `name:`")
             continue
         if not isinstance(keys, dict) or not keys:
             bad.append(f"{here}: {_no_mapping(keys, 'a mapping of ' + ', '.join(REPO_KEYS))}")

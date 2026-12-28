@@ -76,6 +76,20 @@
     });
     return `<div class="flsub flkeys flset"><b>${esc(r.repo)}</b> sets, in its ${REPO_FILE}: ${parts.join(" · ")}</div>`;
   }).join("");
+  // an audit a repo adds (TD-4124) is one the server sends with its `name`: the flow draws no row for it, so it has a
+  // line of its own, its model, clock and brief first and every other key it sends after them
+  const repoAddedOf = (f) => repoSetsOf(f).map((r) => Object.values(isObj(r.sets) ? r.sets : {}).map((set) => {
+    if (!isObj(set) || set.name === undefined) return "";
+    const { name, model, every, brief, ...rest } = set, m = clockOf(every);
+    const first = [`${esc(name)}`, esc(String(model).replace(/^./, (c) => c.toUpperCase())),
+      m[2] === "never" ? "never starts" : `every ${esc(m[1])} ${esc(unitWord(m[2]))}`, `<span class="mono">${esc(brief)}</span>`];
+    const more = Object.entries(rest).map(([k, v]) => {
+      if (k === "touching") return `touching <span class="mono">${esc(touchingOf(rest))}</span>`;
+      if (k === "prompts") return `its permission prompts: ${esc((PROMPTS.find((p) => p[0] === v) || [0, v])[1])}`;
+      return keyParts({ [k]: v })[0];
+    });
+    return `<div class="flsub flkeys flset flrepo"><b>${esc(r.repo)}</b> adds, in its ${REPO_FILE}: ${[...first, ...more].join(" · ")}</div>`;
+  }).join("")).join("");
   const repoNotesOf = (f) => repoSetsOf(f).map((r) => {
     if (r.unread) return `<div class="flwarn flrepo">${esc(r.repo)}'s ${REPO_FILE} could not be read</div>`;
     const bad = (r.problems || []).map((p, i) => (i && p.startsWith(`${REPO_FILE}: `) ? p.slice(REPO_FILE.length + 2) : p));
@@ -422,6 +436,7 @@
     h += repoNotesOf(f);
     const rows = auditsOf(f).map((a, i) => auditRow(f, a, i)).join("");
     h += rows ? `<section class="flaudits k-audit" aria-label="Audits">${rows}</section>` : '<p class="note">None.</p>';
+    h += repoAddedOf(f);
     if (editable(f)) h += '<p><button type="button" class="btn sm" data-fl="addaudit">+ Add an audit</button></p>';
     return h;
   }
