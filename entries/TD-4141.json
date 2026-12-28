@@ -2,22 +2,29 @@
  "id": "TD-4141",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4141",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4141",
  "pr": 7269,
- "entered_at": "2026-12-28T17:59:17Z",
+ "entered_at": "2026-12-28T18:05:00Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b9399801a39d55d748a599149c2a41bac7da6f87",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T17:59:17Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b9399801a. The sweep, the branch-name retry, the lift's landing and the offer order do what the entry asks in the ordinary case; precheck is green and the 124 tests of the three related files pass in a clone. Three findings block, four are minor. Each marked (run) was reproduced at the head. BUILD-CHANGING 1. Two homes with the same name break the order of a live check (run). `homes.press_names` (src/shiftlead/homes.py) takes each name from `name_of`, which draws two alike as `box (aaaa)` and `box (bbbb)`, while the sweep signs the lift with `by_token(self.host)`, plain `box`. So `press_offer` finds no listed home of that name and lets this home offer the check at once: with both homes named `box`, a press on the other and a started team there, it returned may=True on the third day; with the names different, may=False. Design \u00a74.4c says a home's `name` is compared after the rewrite, and that the week holds while a listed home of that name, *other than itself*, has a started team. The docstring's \"where two share a name, one with a started team stands for it\" can never happen for the same reason. Compare the files' raw `name`, and add a test with two homes of one name. 2. The design's own opening still calls this unbuilt. docs/design/4.4c-several-homes.md:3 reads \"Built: TD-3956, TD-3957, TD-3958 and TD-3959; the rest is *designed, not built*\". The Done-when asks that this entry's marks come off: add TD-4141 there. 3. A Done-when case has a test that proves nothing (run). \"The second home lands the lift it wrote, with its own host file handed to the merge check, also after the shared work has moved; the first neither prechecks, merges nor closes it\" is left to `test_the_home_that_wrote_a_lift_lands_it_whoever_does_the_shared_work`, which gives `_lifts_repo` an empty `lifts` and so returns at its first check: no pull request, no landing, no host file. It passes on main's source too, though the PR body says the tests were seen failing there. Land a real `lifts/` entry with `_does_shared_work` answering no, and give the first home the same open pull request with no entry. MINOR 4. A push of the live tag during the log-only sweep does bring a second reading (run: it ran twice). `_live_ref_moved` puts the root in `_resweep`, and `_sweep_done` (agent_tick.py) clears `_swept_on` without asking `_swept_in_half`. \u00a74.4c says it brings none. 5. What could not be lifted disappears without a clear reading (run). With a lift refused on day one and `gh` down on day two, `host_log_sweep` returns `stuck: []`, since `_land_lifts` turns the outage into a line, and `_keep_stuck` clears the kept one. A raise from `write_lifts` after a refusal loses its `failed` list the same way. \u00a74.4c keeps it until a later reading is clear of it. 6. A home held back now retries on every tick, 2 s apart, for as long as it is held, and standing aside has no clock (run: five passes, five asks). Each calls `_homes_held_why`, which reads the branch; where origin does not answer nothing holds the ask back, so it is an `ls-remote` a tick, against \u00a74.4c's \"no sooner than a minute after it did not answer\". `_homes_held_now` first, or the minute's wait, would do. 7. The primer is left behind: docs/briefs/techlead-context.md:84-87 puts \"Each lifts the waits its own log of presses answers\" under \"The rest is designed, not built\". TD-4459, which is to mend that bullet, says these waits \"stay designed (TD-4141)\", so its builder would write a false line; change one or both here.",
+   "by": "ao-shiftlead-review-td-4141",
+   "to": "build",
+   "head": "b9399801a39d55d748a599149c2a41bac7da6f87",
+   "findings": {
+    "all": 7,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4141",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T18:00:00Z",
+    "ended": "2026-12-28T18:05:00Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 680777,
+      "cache_write": 150714,
+      "input": 14,
+      "output": 10952,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.561
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T18:05:00Z"
   }
  ],
  "intent": null,
