@@ -393,6 +393,12 @@ class HomesMixin:
         asks[key] = asyncio.create_task(ask(), name=f"shared-{PurePath(root).name}")
         return None
 
+    def _swept_in_half(self, root: str) -> bool:
+        """Whether `root`'s day is marked by the `host-log` half alone (`_sweep_root`), which a home given the shared
+        work, or a push of the live tag, does not read again (§4.4c: it sweeps in full from the next day)."""
+        day = self.__dict__.get("_swept_half", {}).get(root)
+        return day is not None and day == self._swept_on.get(root)  # type: ignore[attr-defined]
+
     def _homes_due_again(self, repo: str, branch: Any) -> None:
         """A duty of `repo`'s that is done once, the day's gate sweep or a rank join, is due again where it was
         refused (another home's work, or this home held back) and this home now does the work (§4.4c *A duty asks
@@ -404,7 +410,8 @@ class HomesMixin:
         for root in roots:
             left.discard(root)
             self.__dict__.get("_shared_refused", {}).pop(root, None)
-            self._swept_on.pop(root, None)  # type: ignore[attr-defined]
+            if not self._swept_in_half(root):  # its log was read today (§4.4c)
+                self._swept_on.pop(root, None)  # type: ignore[attr-defined]
         with self.rank_store.lock:  # type: ignore[attr-defined]
             state = self.rank_store.load()  # type: ignore[attr-defined]
             state["flushed"] = []  # the joins left unflushed are found again
@@ -568,6 +575,9 @@ class HomesMixin:
                 continue
             try:
                 got = await self._homes(root, "view", repo=name, set_up=self._homes_set_up(name, doc) or [])
+                stuck = (self._repos.get(root) or {}).get("host_log_stuck")  # type: ignore[attr-defined]
+                if stuck:
+                    got = {**got, "stuck": stuck}
             except Exception as e:  # noqa: BLE001 — one repo's branch not read is said, not a failed command
                 got = {"repo": name, "homes": [], "unlisted": [], "unread": str(e)}
             rows.append(got)

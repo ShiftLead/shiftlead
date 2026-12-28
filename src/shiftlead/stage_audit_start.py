@@ -401,7 +401,7 @@ def launch(
             ledger=str(cfg.ledger or ""),
             listed=listed,
         ),
-        brief=brief_for(audit, place, flow_dir, read),
+        brief=brief_for(audit, place, flow_dir, read, checkout),
     )
     try:
         prompt, made = role.compose(

@@ -91,12 +91,21 @@ def _flow_doc(team: str, name: str, store: StageStore | None, roots: Iterable[st
     return _as_set([row], repo, roots)[0]["doc"] if row else None
 
 
+def _added_by_repo(flow_doc: Mapping[str, Any], audit: Any) -> bool:
+    """Whether `audit` is one the repo adds to a built-in (TD-4124): its `repo-set:` keys then hold `name`."""
+    by_audit = flow_doc.get(flow3.REPO_SET)
+    keys = by_audit.get(flow3.key_of(audit)) if isinstance(by_audit, Mapping) else None
+    return isinstance(keys, list) and "name" in keys
+
+
 def _set_by_repo(flow_doc: Mapping[str, Any], audit: Any) -> list[str]:
     """The keys of `audit` the repo sets in the copy the team runs, its `repo-set:` (§4.9c *A repo sets a built-in
     flow's audits without copying it*, TD-3160); a hand-edited copy may hold anything there."""
     by_audit = flow_doc.get(flow3.REPO_SET)
     keys = by_audit.get(flow3.key_of(audit)) if isinstance(by_audit, Mapping) else None
-    return [k for k in keys if k in flow3.REPO_KEYS] if isinstance(keys, list) else []
+    if not isinstance(keys, list) or "name" in keys:  # an added audit is all the repo's: `_added_by_repo` says it
+        return []
+    return [k for k in keys if k in flow3.REPO_KEYS]
 
 
 def _maps(value: Any) -> list[Mapping[str, Any]]:
@@ -320,6 +329,7 @@ def view(
             "every": a.get("every"),
             "next": (rounds or {}).get(flow3.key_of(a.get("name"))) or None,
             "set_by_repo": _set_by_repo(flow_doc, a.get("name")),
+            "added_by_repo": _added_by_repo(flow_doc, a.get("name")),
             **_stop(order, a.get("model"), rows, on, node is not None),
             **({"cure": None} if a.get("every") == flow3.NEVER else {}),  # one turned off needs no login (TD-3644)
         }

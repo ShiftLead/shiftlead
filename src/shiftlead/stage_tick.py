@@ -34,7 +34,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from sessionorc import board, builtinstore, gitinfo, ledger, paths, promote, reports, teamstore, workorders
+from sessionorc import board, builtinstore, gitinfo, ledger, paths, promote, reports, teamstore, witness, workorders
+from sessionorc import ledgerboard as lb
 from sessionorc import settings as settings_mod
 from sessionorc.models import Session
 from shiftlead import (
@@ -120,9 +121,10 @@ def flow_now(
 
     With `ref`, origin's default branch, a built-in is the flow as the repo's `.shiftlead.yml` there sets its audits
     (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160), and `stage_pass.UNREAD` where git could
-    not read that file. Without one it is the flow as defined, for a caller that reads only stages or `prompts:`, which
-    no repo sets. `node` is the host of `team` where that is not the home: an audit with `coverage:` is then a problem
-    of a flow of any place, since the home measures on its own host."""
+    not read that file. Without one it is the flow as defined: for a caller that reads only stages, which no repo sets,
+    and for `login_prompts` where git cannot read the settings (an audit a repo adds may write `prompts:`). `node`
+    is the host of `team` where that is not the home: an audit with `coverage:` is then a problem of a flow of any
+    place, since the home measures on its own host."""
     if not isinstance(name, str) or not name.strip():
         return None, ("the team names no flow",)
     got = flow_file(root, name)
@@ -176,7 +178,11 @@ def login_prompts(login: str, doc: Mapping[str, Any] | None = None, roots: Itera
         if login not in (entry.get("logins") or ()):
             continue
         root = by_name.get(str(entry.get("repo")).strip(), Path("/nonexistent"))
-        flow = flow_doc_of(flow_now(root, entry.get("flow"))[0]) or {}
+        name = entry.get("flow")
+        # a built-in as the repo sets it, for an audit it adds may write `prompts:` (TD-4124); as it is defined where
+        # git cannot read the settings
+        now = flow_now(root, name, ref=f"origin/{gitinfo.default_branch(root)}") if root.is_dir() else stage_pass.UNREAD
+        flow = flow_doc_of((flow_now(root, name) if now == stage_pass.UNREAD else now)[0]) or {}
         for raw in (*(flow.get("stages") or ()), *(flow.get("audits") or ())):
             if isinstance(raw, Mapping) and (word := flow3.prompts_of(raw)):
                 words.add(word)
@@ -239,6 +245,7 @@ def _reach(
     look: Callable[[str | None], str | None] | None = None,
     room_out: dict[str, dict[str, Any]] | None = None,
     whose: stage_end.Whose | None = None,
+    pressed_on: Mapping[str, str] | None = None,
 ) -> Reach:
     """`team`'s `Reach`: the repo's one gate and land, kept between passes, and the session half through the host
     agent's `call`, launching from `doc`, the flow the pass runs — the last good copy while the team's flow fails its
@@ -282,6 +289,7 @@ def _reach(
         here=local,
         place=place,
         flow_dir=flow_dir,
+        pressed_on=pressed_on,
     )
     return dataclasses.replace(got, look=look) if look is not None else got
 
@@ -371,9 +379,13 @@ def run(
         log.exception("the stage pass of %s could not read the repo", root)
         return None
     sessions = sessions_read(graph, snapshotted)
-    not_live: frozenset[str] = frozenset()
-    if branch_of_homes is not None and homes.services(branch_of_homes, home, now) is not None:
-        not_live = _not_live_checks(root, ref, entries, live_commit)
+    held_off: frozenset[str] = frozenset()  # live checks this home offers to no session this pass
+    pressed_on: Mapping[str, str] = {}  # those whose press another home's log holds, by that home's name
+    if branch_of_homes is not None:
+        away, pressed_on = _pressed_checks(root, ref, entries, branch_of_homes, home, now)
+        held_off = away
+        if homes.services(branch_of_homes, home, now) is not None:
+            held_off |= _not_live_checks(root, ref, entries, live_commit)
     flows = {
         team: flow_now(root, entry.get("flow"), ref=ref, team=team, node=_node_of(entry, local))
         for team, entry in teams.items()
@@ -427,7 +439,7 @@ def run(
             disk_full=disk_full,
             moves_to=moves_to,
             there=there,
-            not_live=not_live,
+            held_off=held_off,
         )
 
     held: list[orgmod.Org | None] = []
@@ -453,7 +465,7 @@ def run(
             if team in flows
             else None
         )
-        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out, whose)
+        return _reach(call, root, entry, local, kept, team, org, doc, look, room_out, whose, pressed_on)
 
     store = StageStore(root)
     try:  # origin is asked for the state branch's tip once, at the pass's start (§4.9c *The records are read once*)
@@ -581,6 +593,39 @@ def _show(root: Path, spec: str) -> str | None:
         [*gitinfo.GIT, "-C", str(root), "show", spec], capture_output=True, text=True, timeout=30, check=False
     )
     return cp.stdout if cp.returncode == 0 else None
+
+
+def _pressed_checks(
+    root: Path, ref: str, entries: Collection[Mapping[str, Any]], branch: homes.Branch, home: str, now: datetime
+) -> tuple[frozenset[str], dict[str, str]]:
+    """Of the `Kind: live-check` entries, those this home leaves for now to the home that saw the press they waited
+    on, and each whose press this home's log does not hold, by the name of the home whose does (§4.4c *A wait each
+    home answers from its own log*). An entry or a log that cannot be read orders nothing."""
+    me, others = homes.press_names(branch, home, now)
+    where = ledger.ledger_path(root).removesuffix(".md")
+    today = now.astimezone(UTC).date()
+    held: set[str] | None = None
+    away: set[str] = set()
+    pressed: dict[str, str] = {}
+    for e in entries:
+        if e.get("kind") != "live-check":
+            continue
+        tid = str(e.get("id"))
+        try:
+            text = _show(root, f"{ref}:{where}/{tid}.md")
+            if not text:
+                continue
+            if held is None:
+                held = {str(r.get("id")) for r in witness.records()}
+            got = homes.press_offer(text, me=me, held=held, others=others, today=today)
+        except (OSError, ValueError, lb.Refused, subprocess.TimeoutExpired):
+            log.warning("which home saw the press %s waited on could not be read in %s", tid, root, exc_info=True)
+            continue
+        if got.made_on:
+            pressed[tid] = got.made_on
+        if not got.may:
+            away.add(tid)
+    return frozenset(away), pressed
 
 
 def _not_live_checks(root: Path, ref: str, entries: Collection[Mapping[str, Any]], live: str) -> frozenset[str]:

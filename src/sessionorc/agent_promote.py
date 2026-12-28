@@ -218,7 +218,7 @@ class PromoteMixin:
         for root in roots:
             if root in self._sweeping:
                 self._resweep.add(root)
-            else:
+            elif not self._swept_in_half(root):  # type: ignore[attr-defined] — no second reading of its log (§4.4c)
                 self._swept_on.pop(root, None)
 
     @staticmethod

@@ -14,7 +14,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from functools import cached_property
 from pathlib import Path
@@ -25,7 +25,7 @@ import yaml
 
 from sessionorc import agent_common, entryid, held, ledger, ledgerboard, mail, naming, reports, workorders
 from sessionorc.models import Session, is_live
-from shiftlead import flow3, repoconfig, stage_audit
+from shiftlead import flow3, flow_added, repoconfig, stage_audit
 from shiftlead.stage_read import (
     EntryFacts,
     EntryLedger,
@@ -93,21 +93,33 @@ def entry_on(root: Path | str, ref: str, read: LedgerRead, tid: str, index: Ledg
     return EntryOn(standing, text=own if own is not None else entry_text(read.text, tid))
 
 
-def _repo_file_at(root: Path | str, ref: str) -> tuple[bool, str | None]:
-    """`.shiftlead.yml` at `ref`: whether git answered, and its text, None where the tree holds no such file."""
-    listed = ledger._git(root, "ls-tree", "--full-tree", "--name-only", ref, "--", repoconfig.FILE)
-    if listed is None or not listed.strip():
+def _repo_file_at(
+    root: Path | str, ref: str, path: str = repoconfig.FILE, *, regular: bool = False
+) -> tuple[bool, str | None]:
+    """The file `path`, `.shiftlead.yml` by default, at `ref`: whether git answered, and its text, None where the tree
+    holds no such file. With `regular`, for a brief, a directory and a link are none. `.shiftlead.yml` is read without
+    it: a link there reads as its target's name, which is no mapping, so `protected_at` keeps its review."""
+    listed = ledger._git(root, "ls-tree", "--full-tree", ref, "--", path)
+    if listed is None or not listed.strip() or (regular and not listed.startswith("100")):  # a link's mode is 120000
         return listed is not None, None
-    text = ledger._git(root, "show", f"{ref}:{repoconfig.FILE}")
+    text = ledger._git(root, "show", f"{ref}:{path}")
     return text is not None, text
 
 
 def repo_flows_at(root: Path | str, ref: str) -> flow3.RepoFlows | None:
     """What the repo sets of the built-in flows' audits at `ref`, `.shiftlead.yml`'s `flows:` (§4.9c *A repo sets a
     built-in flow's audits without copying it*, TD-3160). None: git could not read it, which is neither no settings (no
-    file there, or no key) nor wrong ones."""
+    file there, or no key) nor wrong ones. The briefs of the audits it adds are read with it (TD-4124)."""
     read, text = _repo_file_at(root, ref)
-    return flow3.repo_flows(text) if read else None
+    if not read:
+        return None
+    got = flow3.repo_flows(text)
+    texts: dict[str, str | None] = {}
+    for path in flow_added.wanted(got.value):
+        read, texts[path] = _repo_file_at(root, ref, path, regular=True)
+        if not read:
+            return None
+    return replace(got, briefs=texts)
 
 
 def protected_at(root: Path | str, ref: str) -> list[str] | None:
@@ -604,7 +616,7 @@ class RepoFacts:
     holds_new: bool = False
     named: Callable[[str], Mapping[str, Any] | None] | None = None  # another flow's doc by its name, for a switch
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3460)
-    not_live: frozenset[str] = frozenset()  # live checks whose build this home's own copy lacks (§4.4c, TD-3958)
+    held_off: frozenset[str] = frozenset()  # live checks left for another home to offer (§4.4c, TD-3958, TD-4141)
     flow_text: str | None = None  # `doc`'s own text (`TeamFlow.text`), which an offer hashes
     gates: bool = True
     seen_by: SessionsRead | None = None  # the sessions as read, one address each, with the repo's `checkouts` by node
