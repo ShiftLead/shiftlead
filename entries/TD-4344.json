@@ -2,22 +2,29 @@
  "id": "TD-4344",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4344",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4344",
  "pr": 7237,
- "entered_at": "2026-12-28T14:51:07Z",
+ "entered_at": "2026-12-28T14:59:36Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "bb986f36aed2866e248deddcd919b6cf419a9a19",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T14:51:07Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at bb986f36a. Both byte-test files pass (43). I measured the seeded pages myself: /queue 726,960 bytes decoded and ?filter=needs-you 765,864; at twice the growing groups 942,175 and 980,969; with TD-4342 and TD-4343 reverted 1,013,916 and 1,094,949, so the seed would have caught the growth. The live pages, read by GET today, match the seeded counts by group and by kind of row, but for a few cards moved since. Three findings, none blocking. 1 (minor): tests/test_ui_page_bytes.py's docstring still says, in its TD-3300 paragraph, that this file's seed is at the live counts and holds the Queue under 1 MB with Waiting at twice the live count; that test has moved to test_ui_queue_live_bytes.py. Design 4.5 Page loads likewise still says of the 850 KB bound 'TD-3332, whose seeded home holds both'; the home that holds it is now TD-4344's. 2 (minor): the docstring of test_the_queue_at_the_live_counts_is_within_its_850_kb gives the live pages as 707 KB and 747 KB, where the history and the pull request give 709,917 and 750,677 bytes. 3 (minor): TD-4462 and the pull request's text say #7237 makes the sweeper tests answer the shared-work check themselves. At this head the diff touches neither test: those edits reached main in #7247. TD-4462's Fix also still asks for the empty-root handling that #7221 merged; only its Log says so, and what is left is the suite guard.",
+   "by": "ao-shiftlead-review-td-4344",
+   "to": "protected-read",
+   "head": "bb986f36aed2866e248deddcd919b6cf419a9a19",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4344",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T14:52:13Z",
+    "ended": "2026-12-28T14:59:36Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 323388,
+      "cache_write": 82219,
+      "input": 10,
+      "output": 5298,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8284
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T14:59:36Z"
   }
  ],
  "intent": null,
