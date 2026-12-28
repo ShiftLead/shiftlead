@@ -448,7 +448,7 @@ is agent code and needs no grant; a session doing the same work does.
      reports' five-minute cadence, one read per repo, at the home in the seat's checkout (a
      node's is at the same absolute path, §4.4a; a path the home cannot see gives no reading), a
      read that failed leaving the last reading rather than zero (on a code host that is not GitHub there is none, and the
-     trigger never comes due: §4.4 *Which code hosts are read*); for `every: <d>`, when `d` has
+     trigger never comes due: §4.4 *Which code hosts are read*; GitLab gains one with TD-4476, *designed, not built*); for `every: <d>`, when `d` has
      passed since it was created; for `swept: <d>` (§4.9b *The sweep*, TD-1061), when the repo's
      board's `Swept:` stamp is older than `d` or absent, read with the board at the repo facts'
      cadence (§4.4), **and** `d` has passed since the seat's last `seat_filled` entry `by: swept`, so a
