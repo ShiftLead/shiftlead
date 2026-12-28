@@ -2,16 +2,17 @@
  "id": "TD-4348",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
- "entered_at": "2026-12-28T16:45:25Z",
+ "entered_at": "2026-12-28T16:50:39Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "7a523383050a9abaf1a769ab534ad79e7ec7a7ad",
+   "head": "ca3fad7f3ac94ab1831b5e49d05de1e3306b8447",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -470,6 +471,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T16:45:25Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7226 at ca3fad7f3. The earlier reads' points are answered, and the adapter, settings-order and launch-path claims I checked hold. One thing to mend. 1. build-changing. \u00a74.9c \"Not followed\" says a setting that cannot be read sets nothing and \"the session's own `get` would fail the same way\", and TD-4454 step 2 reads the settings with `cadence_config.py --json`. The two do not fail alike: `--json` resolves every key, the machine's and the repo's own among them, while `get review-model` resolves one. Run here with `sweep-every = \"often\"` and `review-model = \"opus\"` in a scratch repo: `--json` exits 2, `get review-model` prints opus. Built as written, one bad value in an unrelated key (a typo under `suite-workers` in the machine's file reaches every repo) sets no variable and adds no paragraph, so a Grok or Gemini session is sent to a Claude reader again and a Sonnet one to Sonnet, with only a log line. Read the three keys with `get` (within the one 10 s bound), or otherwise make an unrelated bad key harmless; mend the sentence; have TD-4454 test a bad unrelated key. 2. minor. A known Grok session in a repo whose `review-model` and `fact-check-model` already name Grok models, `sweep-model` left at its default, has only the sweep variable set, to `your-own-model`. The paragraph then fills the adapter's `how` `{model}` with \"the first model named\", which is `your-own-model`, and the sentence explaining that word is given only beside a reader's model. Say what the paragraph says for a sweep-only `your-own-model`. 3. minor. A setting written `<adapter>/<model>` for the session's own adapter (`grok/grok-4.7-build-fast`): \"set only where the choice is not what the setting already says\" does not say whether the prefixed value counts as the same. Left unset, `get` answers a word the subagent cannot take. Say that a prefixed value is always set to the bare word, and test it.",
+   "by": "ao-shiftlead-first-read-td-4348",
+   "to": "design",
+   "head": "ca3fad7f3ac94ab1831b5e49d05de1e3306b8447",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T16:46:41Z",
+    "ended": "2026-12-28T16:50:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1793427,
+      "cache_write": 162164,
+      "input": 30,
+      "output": 17866,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0067
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 136,
+      "output": 82603,
+      "cache_read": 8201609,
+      "cache_write": 562803,
+      "turns": 67,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8977
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T16:50:39Z"
   }
  ],
  "intent": null,
