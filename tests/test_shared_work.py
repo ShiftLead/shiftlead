@@ -386,3 +386,61 @@ def test_a_promote_block_takes_each_home_as_true_or_false_only():
         repoconfig._promote({"run": "r", "check": "c", "each_home": "yes"}, "p")
     with pytest.raises(ValueError, match="each_home"):
         promote._parse_block(text.replace("true", "yes-please"), "x")
+
+
+# -- each duty asks first, and a home that does not do the work begins none ------------------------------------
+
+
+class _Asks:
+    """A host agent's half as far as a duty's gate reads it: `_does_shared_work` answering `answer`."""
+
+    def __init__(self, answer: bool | None, **kept) -> None:
+        self.answer, self.asked = answer, []
+        self.__dict__.update(kept)
+
+    async def _does_shared_work(self, root: str) -> bool | None:
+        self.asked.append(root)
+        return self.answer
+
+
+@pytest.mark.parametrize(("answer", "kept"), [(False, {}), (None, {"/r": 1})])
+def test_the_sync_merges_nothing_where_the_work_is_another_homes(answer, kept):
+    from sessionorc import agent_sync
+
+    home = _Asks(answer, _repos={"/r": {"prs": {"open": [{"number": 1, "sync": True}]}}}, _sync_ran={"/r": 1})
+    assert asyncio.run(agent_sync.SyncMixin._sync_repo(home, "/r", True, [])) is None
+    assert home.asked == ["/r"] and home._sync_ran == kept
+
+
+@pytest.mark.parametrize(("answer", "got"), [(False, None), (None, False)])
+def test_the_gate_sweep_is_left_and_asked_again_only_where_the_ask_failed(monkeypatch, answer, got):
+    from datetime import date
+
+    from sessionorc import agent_tick
+
+    monkeypatch.setattr(agent_tick.gatesweep_mod, "eligible", lambda _root: (True, ""))
+    home = _Asks(answer)
+    assert asyncio.run(agent_tick.TickMixin._sweep_root(home, "/r", ["/r"], date(2026, 12, 26), "tick")) is got
+    assert home.asked == ["/r"]
+
+
+@pytest.mark.parametrize(
+    "fields", [{"builtin": "sweeper", "seat_due": None}, {"builtin": "", "seat_due": {"by": "tag"}}]
+)
+def test_the_sweeper_and_the_untagged_hand_are_not_filled_elsewhere(fields):
+    from datetime import UTC, datetime
+    from types import SimpleNamespace
+
+    from sessionorc import agent_tick
+
+    home = _Asks(
+        False,
+        _unfillable_word=lambda _s, _now: None,
+        _ctl=lambda _s: [],
+        _fills_in_window=lambda *_a: [],
+        unfillable={},
+    )
+    seat = SimpleNamespace(repo="/r", id="s", seat=True, superseded_by=None, scale=None, restarts=[], **fields)
+    # anything past the gate is not there to call, so reaching it fails
+    asyncio.run(agent_tick.TickMixin._fill(home, seat, datetime.now(UTC), [seat]))
+    assert home.asked == ["/r"]

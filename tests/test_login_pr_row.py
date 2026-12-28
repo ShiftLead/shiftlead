@@ -299,3 +299,8 @@ async def test_a_snooze_of_the_row_is_taken(home):
 def test_its_authors_past_the_bound():
     red = pr(red_since=(now() - timedelta(hours=3)).isoformat(), checks="red", draft=True)
     assert [x["whose"] for x in teamrun.red_prs(reading(ROOT, red), [rec("g1", ROOT)], now())] == [teamrun.FORK_WHOSE]
+
+
+def test_a_collaborators_pr_another_home_asks_about_has_no_row_here():
+    over = {"homes": {"elsewhere_prs": {"901": True}}}
+    assert [r["pr"] for r in rows(pr(901), pr(902), **over)] == [902]

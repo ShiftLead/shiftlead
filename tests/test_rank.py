@@ -601,3 +601,26 @@ def test_a_write_that_takes_a_done_line_out_passes_the_queue_row(repo, kind):
                          capture_output=True, text=True, check=True)  # fmt: skip
     got_row = json.loads(out.stdout)
     assert got_row and got_row["carve_out"] == "queue-edit", got_row
+
+
+async def test_a_repo_another_home_does_the_shared_work_of_gets_no_join(agent, tmp_path, monkeypatch):
+    """§4.4c *Work that belongs to no team* (TD-3958): the joins are the shared-work home's."""
+    from conftest import park_ticks
+
+    await park_ticks(agent)
+    root, r = _join_and_prune(tmp_path)
+    agent._repos = {root: r}
+    agent._archived = archives(agent._repos)
+    await agent._queue_pass(NOW)
+
+    async def elsewhere(_root: str) -> bool:
+        return False
+
+    monkeypatch.setattr(agent, "_does_shared_work", elsewhere)
+    landed = _spy_land(monkeypatch)
+    await agent._rank_pass(NOW)
+    _age_found(agent)
+    await agent._rank_pass(NOW)
+    if agent._rank_task is not None:
+        await agent._rank_task
+    assert not [lines for _, lines, _ in landed if "TD-006" in lines]
