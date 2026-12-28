@@ -6183,13 +6183,42 @@ class HostAgent(
             and (words := settle_mod.team_refusal(self._ledger_entry(s, entry.ref), s.team, s.name or s.id))
         ):
             raise RpcError(words)  # another team's entry, or one that needs a team: `force` passes it (§4.4, TD-730)
-        holder = self._lease_holder(s, entry) if new_claim else None
+        holder = self._lease_check(s, entry, force) if new_claim else None
+        # a renewal of a claim this session holds is granted by no push: the step writes its new instant (§4.4c)
+        renewal = new_claim and any(o.id == s.id for o, _, _ in self._live_claims(entry.ref, self._claim_repo(s)))
+        held_forced = any(e.forced and e.status == "claimed" and s._is_ref(e.ref, entry.ref) for e in s.progress)
+        entry.forced = new_claim and bool(force or held_forced)
+        asks = self._homes_claiming(s, entry.ref, force) if new_claim and not renewal else contextlib.nullcontext({})
+        async with asks as there:  # type: ignore[attr-defined]
+            if words := there.get("refused"):
+                raise RpcError(words)
+            if new_claim:  # again: another claim may have landed here while the homes' file was written
+                holder = self._lease_check(s, entry, force)
+            out = await self._progress_write(s, entry, caller)
+        if holder is not None and not out.get("refused"):
+            out["lease_overridden"] = holder
+        elif there.get("overridden"):
+            out["lease_overridden"] = {"session": there["overridden"], "at": entry.at}
+        if why_untold := there.get("untold"):
+            out["homes_untold"] = f"the other homes have not been told of this claim: {why_untold}"
+        if said and said["line"]:
+            out["checks_said"] = said["line"]
+        return out
+
+    def _lease_check(self, s: Session, entry: ProgressEntry, force: bool) -> dict[str, str] | None:
+        """`_lease_holder`, raised as its refusal where `force` does not pass it."""
+        holder = self._lease_holder(s, entry)
         if holder is not None and not force:
             raise RpcError(
                 f"{entry.ref} is claimed by {holder['session']} since {holder['at']} (a lease, design §4.8): pick "
                 "another reference, or claim it anyway with --force",
                 holder=holder,
             )
+        return holder
+
+    async def _progress_write(self, s: Session, entry: ProgressEntry, caller: Any) -> dict[str, Any]:
+        """`rpc_progress`'s write of an entry it did not refuse, and what a claim or a drop takes with it."""
+        status = entry.status
         mine = s._prefixes()
         claimed_at = next(
             (e.at for e in s.progress if entryid.same(e.ref, entry.ref, mine) and e.status == "claimed"), None
@@ -6230,12 +6259,7 @@ class HostAgent(
                 "still hold the work",
                 wake="person",
             )
-        out = await self._report(s, applied, entry)
-        if holder is not None and applied:
-            out["lease_overridden"] = holder
-        if said and said["line"]:
-            out["checks_said"] = said["line"]
-        return out
+        return await self._report(s, applied, entry)
 
     def _settle_refusal(self, s: Session, ref: str) -> str | None:
         """Why a declared claim on a ledger entry is refused because it settles (design §4.8 *A claim is a
@@ -6483,9 +6507,10 @@ class HostAgent(
                 return {"session": o.id, "at": at}
         return None
 
-    def _claim_repo(self, s: Session) -> str:
-        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`)."""
-        return mail.claim_repo(s, queue_mod.repo_roots(self._repos))
+    def _claim_repo(self, s: Session, names: Mapping[str, str] | None = None) -> str:
+        """The repo `s`'s claims are in, named as the home's readings name it (`mail.claim_repo`). `names` is the
+        readings' `queue.repo_roots`, from a caller that asks for many records and so makes it once."""
+        return mail.claim_repo(s, queue_mod.repo_roots(self._repos) if names is None else names)
 
     def _live_claims(self, ref: str | None = None, repo: str = "") -> Iterator[tuple[Session, str, str]]:
         """Every live record's unexpired declared claim (§4.8 *A claim is a lease*), on `ref` where one is given and
@@ -6494,10 +6519,11 @@ class HostAgent(
         counted apart*). Two ids of one repo are one entry by their number (`mail.same_claim`)."""
         now = datetime.now(UTC)
         want = mail.claim_key(ref, repo) if ref is not None else None
+        names = queue_mod.repo_roots(self._repos)
         for o in self._graph().values():
             if is_ended(o):
                 continue
-            theirs = self._claim_repo(o)
+            theirs = self._claim_repo(o, names)
             for e in o.progress:
                 if e.status != "claimed" or e.source != "declared":
                     continue

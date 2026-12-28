@@ -3,6 +3,8 @@ mixin it tests: one home alone, whose branch is read by `tests/test_homes.py`.""
 
 from __future__ import annotations
 
+from shiftlead.statebranch import Elsewhere
+
 
 class NoHomes:
     def _homes_id(self) -> str:
@@ -22,6 +24,9 @@ class NoHomes:
 
     def _homes_predicate(self, repo):
         return None, ""
+
+    def _homes_elsewhere(self, repo):
+        return Elsewhere()
 
     async def _homes_start(self, team, repo, *, person=False) -> None:
         pass

@@ -650,3 +650,22 @@ async def test_host_log_and_ao_host_log_are_gone(agent, capsys):
     with pytest.raises(SystemExit) as e:
         cli.main(["host-log", "press", "--since", "2026-11-04"])
     assert e.value.code == 2 and "invalid choice" in capsys.readouterr().err
+
+
+def test_the_checkout_named_is_the_deepest_that_holds_the_folder(tmp_path):
+    """TD-4456: the kept real paths are compared as strings, so a name that begins with another's is told apart."""
+    outer, inner, sibling = tmp_path / "app", tmp_path / "app" / "vendor" / "lib", tmp_path / "app-old"
+    for d in (inner / "src", sibling / "src", outer / "vendor" / "libs"):
+        d.mkdir(parents=True)
+    for roots in ([str(outer), str(inner)], [str(inner), str(outer)]):
+        assert witness.repo_named(str(inner / "src"), roots) == (str(inner), "lib")
+        assert witness.repo_named(str(inner), roots) == (str(inner), "lib")
+        assert witness.repo_named(str(outer), roots) == (str(outer), "app")
+        assert witness.repo_named(str(outer / "vendor" / "libs"), roots) == (str(outer), "app")
+        assert witness.repo_named(str(sibling / "src"), roots) is None
+        assert witness.repo_named(str(sibling), roots) is None
+    assert witness.repo_named(str(sibling / "src"), [str(outer), str(sibling)]) == (str(sibling), "app-old")
+    assert witness.repo_named(str(outer), [f"{outer}/"]) == (f"{outer}/", "app")
+    assert witness.repo_named(str(outer), ["/"]) == ("/", "")
+    assert witness.repo_named("/", ["/"]) == ("/", "")
+    assert witness.repo_named(str(inner), ["/", str(outer)]) == (str(outer), "app")

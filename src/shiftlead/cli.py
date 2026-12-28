@@ -4551,6 +4551,8 @@ def cmd_progress(args: argparse.Namespace) -> int:
     # a slice (TD-325): the reply says the entry stays claimed, which the report line cannot; a `done`
     # with a PR is told what its checks read (§4.8, TD-637): pending, unknown, closed, not required
     said = f"\n  {s['checks_said']}" if s.get("checks_said") else ""
+    if (untold := s.get("homes_untold")) and not args.json:
+        print(f"{s['id']}: {untold}", file=sys.stderr)
     return emit(args, s, lambda: print(f"{s['id']}: {s.get('slice') or report_line(s) or args.ref}{said}"))
 
 

@@ -48,6 +48,12 @@ class _Home(HomesMixin):
     def _graph(self):
         return self.graph
 
+    def _claim_repo(self, s):
+        return str(s.repo).rsplit("/", 1)[-1]
+
+    def _live_claims(self, **_kw):
+        return iter(())
+
     async def rpc_close(self, rid):
         self.closed.append(rid)
 
@@ -82,7 +88,7 @@ def _started(h: _Home) -> None:
 
 
 def _session(team="ao", stage="build", at="", state="idle"):
-    return SimpleNamespace(team=team, stage=stage, repo=at, state=state)
+    return SimpleNamespace(team=team, stage=stage, repo=at, state=state, git=None)
 
 
 def test_a_team_another_home_lists_is_stopped_its_sessions_closed_and_the_person_told_once(host):
