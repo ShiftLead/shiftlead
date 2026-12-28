@@ -2,19 +2,20 @@
  "id": "TD-4417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4417",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
- "entered_at": "2026-12-28T03:09:17Z",
+ "entered_at": "2026-12-28T03:12:05Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
   "first-read:ship": 1,
-  "second-read:ship": 1
+  "second-read:ship": 1,
+  "fact-check:changes-wanted": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -30,6 +31,11 @@
    "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
    "stage": "second-read",
    "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
+   "stage": "fact-check",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -253,6 +259,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:09:17Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "changes-wanted",
+   "reason": "Read at 4b05ad9fc. One statement must be corrected; the two others are minor. The code claims the builds rest on hold at that head (home_call searches at each use; the host reading asks once per repo; _await_chain ends at a timer; wait and pr_wait both pass _dispatch). 1) build-changing (a false statement; no build changes). docs/synopses/TD-4417.md, \"The key choices\": \"The other is new: the home searches every installed package again each time it uses one of its own parts ... It came in with the work on several homes\". The same is in the new TD-4417 Log line: \"a search of the installed packages at every use of a home module, which came in with TD-3956\". The search at every use is not new and did not come with TD-3956: home_call with entry_points(group=GROUP) is at 0afc46309^ (src/sessionorc/agent_stage.py) and dates from f79caa726, TD-2050, #4362, 2026-11-23. What TD-3956 added is the host reading calling it once for each repo (_homes_readings). Cure: say that in the synopsis, correct the Log by a further ledger.py note, and make \"It went live\" in \u00a74.4 \"What still holds the home\" name the per-repo asking, not the search. 2) minor (the second read's, still open). \u00a74.4 \"What still holds the home\": the Queue's pass \"leaves the loop with TD-4314\". \"The pass runs in a process of its own\" (same file, line 3527) keeps the pass on the loop for 250 ms on average, under a second. The replay's 60% cut takes all 32 of its stacks out, so say its share is cut to that, not to nothing. 3) minor (the second read's, still open). The synopsis's \"What it assumes\" leaves out that the pass, once TD-4314 is live, stops holding the reads; if it still does, the wait misses by more than 0.3 s.",
+   "by": "ao-shiftlead-fact-check-td-4417",
+   "to": "design",
+   "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:10:03Z",
+    "ended": "2026-12-28T03:12:05Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 484589,
+      "cache_write": 90586,
+      "input": 14,
+      "output": 5041,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4612
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:12:05Z"
   }
  ],
  "intent": null,
