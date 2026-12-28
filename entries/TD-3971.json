@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "protected-read",
- "holder": null,
+ "holder": "ao-shiftlead-protected-read-td-3971",
  "branch": "build-td-3971",
  "pr": 7245,
  "entered_at": "2026-12-28T18:11:07Z",
@@ -13,7 +13,7 @@
   "review:ship": 1
  },
  "moves": 6,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -341,7 +341,8 @@
      "\u2248$": 3.3776
     }
    }
-  }
+  },
+  "ao-shiftlead-protected-read-td-3971": {}
  },
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
