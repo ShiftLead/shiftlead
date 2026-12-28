@@ -2,18 +2,19 @@
  "id": "TD-4492",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4492",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4492",
  "pr": 7278,
- "entered_at": "2026-12-28T21:50:30Z",
+ "entered_at": "2026-12-28T21:55:22Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-28T21:50:30Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at bc6c7d796. Ready; four findings, all minor. The trial figures, the names in app.js and smoke.py, the 5 s spacing of unasked reads, the 30-day promote logs, the Worth keeping answers and the synopsis's shape check out. 1. minor: \u00a74.5 (A load that does not start at the top is not skipped) names three loads, but three more draw whole at the boot and so get neither cut: a bare /queue with remembered picks (the head rewrites the address and app.js reads again and calls drawWhole), a remembered window wider than the day's, and a Back load that reads Up next's rest. The smoke's browser has no stored picks, so it never reads such a load, and a person who keeps a filter gains nothing from the Queue tab. Say these loads are laid out whole and whether their figure is held, and add them to the synopsis's last line under What you will see. 2. minor (the first read's second, confirmed): three places assign a new reading without reading the old one first, the re-read (`reading = fresh` before patch), restIn and the restored-picks read before drawWhole. TD-4494's re-read and wider-window tests with the steps held back cover the first; neither boot path has a test, and a finish that parses the served string there would put the served page under the new validator. Say a new reading drops the pending steps, and test both boot paths. 3. minor (the first read's first, confirmed): the claim that a person who scrolls early sees only the scroll bar move leans on the browser's scroll anchoring, which the synopsis's What it assumes leaves out. 4. minor: neither \u00a76 nor TD-4496 names which trace event is a task or which mark is the first paint, and the trial's script was scratch. With 277 ms against a bound of 300, two builders' choices could land on either side. Name both events.",
+   "by": "ao-shiftlead-second-read-td-4492",
+   "to": "fact-check",
+   "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4492",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T21:51:37Z",
+    "ended": "2026-12-28T21:55:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 700888,
+      "cache_write": 89870,
+      "input": 18,
+      "output": 12878,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.0934
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-28T21:55:22Z"
   }
  ],
  "intent": null,
