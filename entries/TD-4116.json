@@ -2,18 +2,19 @@
  "id": "TD-4116",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4116",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4116",
  "pr": 7242,
- "entered_at": "2026-12-28T12:21:33Z",
+ "entered_at": "2026-12-28T12:27:09Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T12:21:33Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read #7242 at 7bd0ad17c. Done-when is met: the design says which code hosts are read, how the setting steers it and how the home signs in, and TD-4463, TD-4464, TD-4465 and TD-4466 are filed. Checked against the code and the tools: every caller of reports.forge_of is given a job; stage_end and sync.merge run gh alone; an unread visibility counts as public (agent_tick 3146); gh 2.46.0 and glab 1.123.0 both have --insecure-storage, and glab has --api-host; the cadence's forge key (\u00a79.18.3) reads none, github, gitlab and an ssh alias as the design says. Worth keeping has its three answers, stores nothing already stored, and its third can be counted. No session is started, so no work is given to a model. The synopsis keeps its shape and leaves out no choice. Eight findings, all minor; the first five are the first read's, which I checked and confirm stand unanswered in the text. 1. (minor) forge = \"none\" in agent-cadence's machine file stops the reading and every team Start in each repo with no setting of its own, and the words then say the repo sets it, which is false. 2. (minor) TD-4463 step 7 says the ready fields answer as today; for an ssh alias origin they newly pass _gh_repo while director_merge.slug still builds gh -R from the raw origin (director_merge.py 194), until TD-4464 step 3. 3. (minor) A repo that turns unread keeps its stored stuck and open pull request rows for good: agent_tick 1031 keeps them while prs has error, and an unasked reading always has one; a pr:<n> claim is likewise never judged (_order_reading, 311). \u00a74.4 says every rule that waits on a failed reading waits on this one, which here is for ever; TD-4463 should drop them. 4. (minor) TD-4465's Location names shiftlead files alone, while its stage pass, sweep, tag and note changes are in sessionorc (agent_stage.py, agent_tick.py), so its one function must live in sessionorc. 5. (minor) \u00a74.10 A reference is drawn as a link says in the present tense that links go by the code host's kind, which TD-4114 has not built. 6. (minor) \u00a74.7's ao team start paragraph (line 2035) names the unserved refusal and not the new one, and no part of \u00a74.7 names ao team show's cannot_finish; only \u00a74.9d does. 7. (minor) An ssh alias with a dot that stands for a host that is not public (git.work for git.corp.example) is left as written, while the cadence asks the host ssh names for every alias (\u00a79.18.3), so the two tools would ask different hosts for one repo; \u00a74.10 gives no reason for the narrower rule. 8. (minor) The reading's new prs.unasked uses a word the same reading already has for another thing, pr_orders.unasked, the held pull requests nobody asked a reader for (agent_tick 6826, cli.py 3131); another word would spare the builder.",
+   "by": "ao-shiftlead-second-read-td-4116",
+   "to": "fact-check",
+   "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
+   "findings": {
+    "all": 8,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4116",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T12:22:18Z",
+    "ended": "2026-12-28T12:27:09Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1590056,
+      "cache_write": 112311,
+      "input": 34,
+      "output": 15725,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.7443
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T12:27:09Z"
   }
  ],
  "intent": null,
