@@ -2,22 +2,29 @@
  "id": "TD-4148",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4148",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4148",
  "pr": 7238,
- "entered_at": "2026-12-28T10:24:17Z",
+ "entered_at": "2026-12-28T10:27:03Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T10:24:17Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read 33f5edbbd. Two minor. (1) docs/design/4.5e-what-goes-live.md, 'The heading of Recently completed': the new pointer sentence sits before 'So the list is reached when no line is drawn', so 'So' now follows from the link's place rather than from the link being there; move the pointer after that sentence. (2) docs/design/4.5-ui.md screen 17 (What changed) still says it is reached from 'the right end' of the heading and does not point to \u00a74.5a's row, which says the order is given there and nowhere else; it does not contradict the order.",
+   "by": "ao-shiftlead-first-read-td-4148",
+   "to": "second-read",
+   "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4148",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T10:25:14Z",
+    "ended": "2026-12-28T10:27:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 386393,
+      "cache_write": 90776,
+      "input": 12,
+      "output": 2166,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4234
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T10:27:03Z"
   }
  ],
  "intent": null,
