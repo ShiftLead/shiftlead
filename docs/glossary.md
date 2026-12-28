@@ -143,6 +143,7 @@ not mix:
   design §4.9h). — *proposed* 2026-12-25.
 - **outcome** — the word a session ends its stage with (`work-pushed`, `no-design-needed`, `not-needed`, `design-needs-changing`,
   `check-waits` on a live check, `build-waits` on a build that cannot be made yet (*designed, not built*, TD-4336),
+  `pr-waits` on finished work whose pull request waits for another's merge (*designed, not built*, TD-4432),
   `waits-for-parts` on a merged design (*designed, not built*, TD-3863), `ship`, `changes-wanted`, or `other` when
   none fits), reported by `ao stage end` and checked against the facts
   before it is taken; the flow says where each sends the entry. *Not:* ending, state. — *proposed* 2026-11-21
