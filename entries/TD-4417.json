@@ -2,22 +2,29 @@
  "id": "TD-4417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4417",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
- "entered_at": "2026-12-28T02:02:54Z",
+ "entered_at": "2026-12-28T02:07:12Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "688b545c24433a67f7c94a9418abd1e06dec9b7a",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T02:02:54Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7207 at 688b545c2: changes wanted, 3 build-changing, 1 minor. 1. build-changing: docs/ledger/TD-4436.md Fix says to run `_dispatch` as the section `call \u00b7 <method>` and that `wait` and `subscribe` \"are answered on roads of their own and stay in none\"; design \u00a74.4 *What the calls spend is named too* says `wait` is in none. `wait`'s road calls `_dispatch` too (`src/sessionorc/agent_serve.py:608`, `_serve_wait`), so built as written `call \u00b7 wait` appears. Say that `wait` is left out by name, or time the call somewhere `_serve_wait` does not pass, and have a Done when test hold it. Note `_dispatch` is also the node link's road (`agent_remote.py:246`). 2. build-changing: timing a call through `stall.timed` breaks the slow and cancelled call log (\u00a74.4 *A call whose client has gone*, TD-2490), and neither the design nor TD-4436 says so. `_await_chain` (`agent_serve.py:78`) follows `cr_await`/`gi_yieldfrom`; `_Timed.__await__` drives the coroutine with `send` and bare `yield`, so the chain ends at it. Run with this head's `stall.py` and `_await_chain`: plain gives `dispatch \u2192 inner_lock_wait \u2192 sleep`, timed gives `timed \u2192 _Timed.__await__` and nothing below. The `awaiting:` line would no longer name the call that parks, for every call. `tests/test_agent_gone_client.py:127` checks only that it starts at `ServeMixin._dispatch`, so it can stay green. The design and TD-4436 need: the chain still reaches the parked call, with a test that asserts the inner frame. 3. build-changing: \u00a74.4 *The budget stays at two seconds* says the replay cuts the held time \"by 60 to 80%, which is what the two causes above are of the stacks\". The two causes are 43 of 72 stacks (60%) and 56 of 95 late seconds (59%); I recounted 32 + 11 of 72 in the journal. Nothing measured gives 80%. So the stacks support 2.3 s, a miss; 1.8 s rests on the unmeasured guess that short searches are under-counted. Say that (60% is measured, 80% is a supposition), in the design, and in the synopsis's \"1.8 to 2.3 ... may hold or just miss\" as needed. 4. minor: \u00a74.4 and TD-4436 say `replies` is the writing of \"every answer\" as text and name `_reply_line`. A node's calls over the link go through `_dispatch` (`agent_remote.py:246`) but their answers are not written by `_reply_line`, so `replies` leaves them out. Say \"every answer on the home's own socket\", or name the link's writer too. Checked and matching: `home_call` searches at every use and `_homes_readings` calls it per repo; 54 installed packages; TD-4314 archived; the rows-file medians (2001/633/304 ms reads/work/end, 5003 ms before), the 1,530-build ops split (0.44 s / 5.3 s, 26 / 333), two builds in five waiting, and the stack counts.",
+   "by": "ao-shiftlead-first-read-td-4417",
+   "to": "design",
+   "head": "688b545c24433a67f7c94a9418abd1e06dec9b7a",
+   "findings": {
+    "all": 4,
+    "blocking": 3
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T02:04:11Z",
+    "ended": "2026-12-28T02:07:12Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1262779,
+      "cache_write": 104336,
+      "input": 28,
+      "output": 14179,
+      "turns": 14,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6855
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T02:07:12Z"
   }
  ],
  "intent": null,
