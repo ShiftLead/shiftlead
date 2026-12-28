@@ -2,17 +2,18 @@
  "id": "TD-4124",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4124",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4124",
  "pr": 7264,
- "entered_at": "2026-12-28T18:56:00Z",
+ "entered_at": "2026-12-28T19:02:28Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "229490b69731a6c632a4f4bf2038fc51e20cd43a",
+   "head": "5c7c516c109e2e6bb9b2f8ec11e232f770462666",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T18:56:00Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 5c7c516c1. The four findings of the last read are fixed and tested: a linked .shiftlead.yml reads as before, an empty brief is refused at the check and the launch, the docstring is true, and a part the block lacks is not drawn. The check's refusals, the brief's three readings, the run from the laid copy and both pages match the design and the screenshots; the new tests, the audit, start, tick, flow and team tests, and lint pass in a clone. 1. minor: `stage_tick.login_prompts` loses an added audit's `prompts:` when any setting of that repo's block is wrong. `flow3.lay` then returns the package's text, while the team goes on running its last good copy with the added audit in it. Run here: an added audit with `prompts: all` gives {'all'}; the same file with an unknown key under `docs-audit` gives an empty set. What a Grok login's doctor check reads is then short of a word the team still launches under. Reading the team's own copy there, or saying the limit in section 4.9c beside \"as it is defined where git cannot read the settings\", would settle it.",
+   "by": "ao-shiftlead-review-td-4124",
+   "to": "protected-read",
+   "head": "5c7c516c109e2e6bb9b2f8ec11e232f770462666",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4124",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T18:57:13Z",
+    "ended": "2026-12-28T19:02:28Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 517237,
+      "cache_write": 105466,
+      "input": 14,
+      "output": 6733,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0819
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 10357,
+      "cache_read": 966903,
+      "cache_write": 122416,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3799
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:02:28Z"
   }
  ],
  "intent": null,
