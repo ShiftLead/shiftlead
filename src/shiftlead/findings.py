@@ -78,7 +78,17 @@ def group_kind(text: str | None) -> str | None:
 
 
 def lines_of(text: str | None) -> list[str]:
-    return [x.strip() for x in section(text or "", "Findings") or [] if x.strip()]
+    """Every line of the entry's `**Findings:**` list: its section up to the next bold header or `## ` heading. A blank
+    line does not end it, since `ledger.py edit` keeps one between items; a `---` rule is no line."""
+    lines = iter((text or "").splitlines())
+    head = "**Findings:**"
+    first = next((x[len(head) :] for x in lines if x.startswith(head)), "")
+    out = [first.strip()]
+    for line in lines:
+        if line.startswith(("**", "## ")):
+            break
+        out.append(line.strip())
+    return [x for x in out if x and x.strip("-")]
 
 
 def entry_text(read: Callable[[str], str | None], ledger: str, tid: str, *, archived: bool = True) -> str | None:
@@ -114,8 +124,8 @@ def _end_problem(end: str) -> str | tuple[str, str | None]:
         return word, said
     if word in NEEDS_WHY and not (rest.startswith("—") and rest[1:].strip()):
         return f"ends `{word}` with nothing after it: `{word} — <words>`"
-    if word == "fixed" and rest and not rest.startswith("—"):
-        return f"ends `{end}`: `fixed` stands alone, or before `— <words>`"
+    if word == "fixed" and rest:
+        return f"ends `{end}`: `fixed` stands alone"
     return word, None
 
 

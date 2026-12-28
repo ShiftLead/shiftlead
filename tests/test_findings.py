@@ -11,8 +11,9 @@ from test_stage_make import TID, offer_it, store  # noqa: F401 — `store` is a 
 from test_stage_read import facts as entry_facts
 from test_stage_start import builtin, made, world  # noqa: F401 — `world` is a fixture
 
+from sessionorc import ledger
 from shiftlead import findings, stage_start
-from shiftlead.stage_acts import Reading
+from shiftlead.stage_acts import Reading, choose
 from shiftlead.stage_end import Refused
 from shiftlead.stage_read import EntryLedger, reading_on
 
@@ -93,6 +94,7 @@ def test_an_archived_entry_whose_every_line_has_an_end_is_taken(end):
         ("excused because", "`excused` with nothing after it"),
         ("gone", "`gone` with nothing after it"),
         ("fixed later", "`fixed` stands alone"),
+        ("fixed — the wording", "`fixed` stands alone"),
         ("filed as", "no entry's id"),
         ("filed as TD-55", "TD-55, which the ledger at your head does not hold"),
         ("left to TD-55", "TD-55, which the ledger at your head does not hold"),
@@ -156,6 +158,28 @@ def test_an_end_that_names_the_entry_itself_is_refused(end):
     refused(forge(entry(lines=ended((A, "fixed"), (B, end)))), "itself")
 
 
+@pytest.mark.parametrize("base", [entry(lines=(A, "", B)), BASE, None])
+def test_a_line_after_a_blank_line_is_a_line_of_the_list(base):
+    refused(forge(entry(lines=(f"{A} → fixed", "", B)), base=base), "src/b.py .* has no end")
+    taken(forge(entry(lines=(f"{A} → fixed", "", f"{B} → fixed")), base=base))
+
+
+def test_a_line_after_a_blank_line_of_the_default_branchs_copy_is_held_to():
+    refused(forge(entry(lines=ended((A, "fixed"))), base=entry(lines=(A, "", B))), "is not at your head")
+
+
+def test_the_entry_left_to_is_read_past_a_blank_line():
+    rest = entry("TD-9", (B, "", C))
+    lines = ended((A, "fixed"), (B, "left to TD-9"), (C, "left to TD-9"))
+    taken(left(lines, rest=rest))
+
+
+def test_the_list_ends_at_the_next_header_and_a_rule_is_no_line():
+    after = "**Log:**\n- 2026-12-27: filed\n"
+    assert findings.lines_of(entry(lines=(A, "", B, "", "---", ""), extra=after)) == [A, B]
+    assert findings.lines_of(entry(lines=("", A))) == [A]  # the list may start under its header
+
+
 def left(head_lines, *, rest=TWO, more=None):
     at = {("docs/ledger/TD-9.md", HEAD): rest} if rest else {}
     return forge(entry(lines=head_lines), more={**at, **(more or {})})
@@ -163,6 +187,16 @@ def left(head_lines, *, rest=TWO, more=None):
 
 def test_left_to_takes_one_new_entry_of_the_same_kind_holding_the_lines():
     taken(left(ended((A, "fixed"), (B, "left to TD-9"))))
+
+
+def test_the_new_entry_a_list_is_left_to_is_offered_as_any_new_entry_is():
+    text = entry("TD-9", (B,))  # as the build files it: no end, no gate, no record
+    (row,) = ledger.entries(text)
+    ready = entry_facts(text=text, entry=row, may_start=True, within_size=True)
+    reading = reading_on(None, ready)
+    assert reading is not None and reading.pickable and reading.group == "tests"
+    act = choose(None, reading)
+    assert act is not None and act.name == "offer"
 
 
 def test_left_to_is_refused_where_every_line_has_it():
