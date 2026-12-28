@@ -2,18 +2,19 @@
  "id": "TD-4417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4417",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
- "entered_at": "2026-12-28T03:05:25Z",
+ "entered_at": "2026-12-28T03:09:17Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:05:25Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 4b05ad9fc; both minor, and none of the first read's three is repeated. The code claims hold at that head: home_call searches at each use, the host reading asks once per repo on the loop, the awaiting chain ends at the timer, both blocking roads pass _dispatch, the live install has 54 packages; the rows file gives 473 builds at a 3.96 s median with reads 2.0 s, own work 0.63, end 0.30 and ops 1.1. 1) \u00a74.4 'What still holds the home' says the Queue's pass leaves the loop with TD-4314, and the replay's 60% cut takes all 32 of its stacks out; but 'The pass runs in a process of its own' (same file, line 3527) keeps the pass on the loop for 250 ms on average and under a second, holds no stack records. So the 2.3 s leans hopeful by whatever those holds cost the seven reads, which nothing here measures; say that the pass's share is cut to that, not to nothing. 2) docs/synopses/TD-4417.md 'What it assumes' leaves that out: the design takes it, with TD-4314 not live and so unchecked, that the pass stops holding the reads; if it still does, the wait misses by more than 0.3 s. Its one bullet is no filler.",
+   "by": "ao-shiftlead-second-read-td-4417",
+   "to": "fact-check",
+   "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:05:55Z",
+    "ended": "2026-12-28T03:09:17Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 755057,
+      "cache_write": 87276,
+      "input": 20,
+      "output": 4852,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7417
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:09:17Z"
   }
  ],
  "intent": null,
