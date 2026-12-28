@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4349",
+ "holder": null,
  "branch": "design-td-4349",
  "pr": 7244,
  "entered_at": "2026-12-28T11:29:53Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T11:29:53Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at e7ca2a4b84: the design's claims about the code hold (settings.REPO_KEYS has no explain; sweep is kept, sent and printed as the design says), and the Worth keeping answers hold. Five minor findings. 1. \u00a74.9i The session and the \u00a74.5a row's off text say questions read as their askers wrote them with explanations off, while Turning it off keeps words already written on the card. 2. The synopsis says an off repo does not change the two-in-three measure and that its card is today's; per \u00a74.9i already-explained questions still count and keep their words, and once TD-4169 is built Tell me more stands where Start session did. 3. \u00a75's list of the repos.<repo> keys set_settings writes is not given explain. 4. TD-4467 is blocked by TD-4167 alone, yet its Done when needs words drawn on a card, which TD-4168 builds. 5. docs/history/TD-4349.md has no lines under \u00a74.5, \u00a74.7 or \u00a74.9d, which the diff also changes.",
+   "by": "ao-shiftlead-fact-check-td-4349",
+   "to": "merge",
+   "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4349",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T11:30:19Z",
+    "ended": "2026-12-28T11:32:03Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 374229,
+      "cache_write": 83732,
+      "input": 12,
+      "output": 3034,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4027
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T11:32:03Z"
   }
  ],
  "intent": null,
@@ -165,5 +211,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
