@@ -119,9 +119,10 @@ def flow_now(
 
     With `ref`, origin's default branch, a built-in is the flow as the repo's `.shiftlead.yml` there sets its audits
     (§4.9c *A repo sets a built-in flow's audits without copying it*, TD-3160), and `stage_pass.UNREAD` where git could
-    not read that file. Without one it is the flow as defined, for a caller that reads only stages or `prompts:`, which
-    no repo sets. `node` is the host of `team` where that is not the home: an audit with `coverage:` is then a problem
-    of a flow of any place, since the home measures on its own host."""
+    not read that file. Without one it is the flow as defined: for a caller that reads only stages, which no repo sets,
+    and for `login_prompts` where git cannot read the settings (an audit a repo adds may write `prompts:`). `node`
+    is the host of `team` where that is not the home: an audit with `coverage:` is then a problem of a flow of any
+    place, since the home measures on its own host."""
     if not isinstance(name, str) or not name.strip():
         return None, ("the team names no flow",)
     got = flow_file(root, name)

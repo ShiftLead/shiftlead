@@ -93,11 +93,14 @@ def entry_on(root: Path | str, ref: str, read: LedgerRead, tid: str, index: Ledg
     return EntryOn(standing, text=own if own is not None else entry_text(read.text, tid))
 
 
-def _repo_file_at(root: Path | str, ref: str, path: str = repoconfig.FILE) -> tuple[bool, str | None]:
+def _repo_file_at(
+    root: Path | str, ref: str, path: str = repoconfig.FILE, *, regular: bool = False
+) -> tuple[bool, str | None]:
     """The file `path`, `.shiftlead.yml` by default, at `ref`: whether git answered, and its text, None where the tree
-    holds no such file (a directory and a link are none)."""
+    holds no such file. With `regular`, for a brief, a directory and a link are none. `.shiftlead.yml` is read without
+    it: a link there reads as its target's name, which is no mapping, so `protected_at` keeps its review."""
     listed = ledger._git(root, "ls-tree", "--full-tree", ref, "--", path)
-    if listed is None or not listed.startswith("100"):  # a regular file's mode; a link's is 120000
+    if listed is None or not listed.strip() or (regular and not listed.startswith("100")):  # a link's mode is 120000
         return listed is not None, None
     text = ledger._git(root, "show", f"{ref}:{path}")
     return text is not None, text
@@ -113,7 +116,7 @@ def repo_flows_at(root: Path | str, ref: str) -> flow3.RepoFlows | None:
     got = flow3.repo_flows(text)
     texts: dict[str, str | None] = {}
     for path in flow_added.wanted(got.value):
-        read, texts[path] = _repo_file_at(root, ref, path)
+        read, texts[path] = _repo_file_at(root, ref, path, regular=True)
         if not read:
             return None
     return replace(got, briefs=texts)

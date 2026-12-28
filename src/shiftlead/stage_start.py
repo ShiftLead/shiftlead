@@ -364,6 +364,8 @@ def brief_for(
             text = flow3._read(flow3.org_briefs() / f"{name}.md")
         if text is None:
             raise teams.TeamError(f"{stage.get('name')}: brief {name!r} cannot be read")
+        if place == "package" and not _body(text):  # an added audit's, emptied in the checkout
+            raise teams.TeamError(f"{stage.get('name')}: brief {name!r} has no text")
     also = stage.get("also")
     return _body(text) + (f"\n\n{also.strip()}" if isinstance(also, str) and also.strip() else "")
 

@@ -110,6 +110,38 @@ def test_a_brief_that_links_out_of_the_repo_is_not_read(repo: Path, tmp_path_fac
     assert any("is not a file of the repo" in p for p in problems(repo))
 
 
+@pytest.mark.parametrize("brief", ["", " \n", "---\nx: y\n---\n\n"])
+def test_a_brief_with_no_text_is_a_problem_and_launches_nothing(repo: Path, brief: str) -> None:
+    write(repo, settings(FRICTION), brief=brief)
+    assert any(f"`brief: {PATH}` has no text" in p for p in problems(repo)), problems(repo)
+    with pytest.raises(teams.TeamError, match="has no text"):
+        stage_start.brief_for({**FRICTION, "also": None}, "package", None, None, repo)
+
+
+def test_a_brief_that_is_a_link_at_origins_default_branch_is_not_read(root: Path) -> None:  # noqa: F811
+    write(root, settings(FRICTION), brief=None)
+    (root / PATH).parent.mkdir(parents=True, exist_ok=True)
+    (root / "words.md").write_text(WORDS, encoding="utf-8")
+    (root / PATH).symlink_to("../../words.md")
+    git(root, "add", "words.md", PATH)
+    merged(root, settings(FRICTION))
+    got = stage_fetch.repo_flows_at(root, "origin/main")
+    assert got is not None and got.briefs == {PATH: None}
+    _, why = stage_tick.flow_now(root, "design-wise", ref="origin/main")
+    assert any("is not a file of the repo" in p for p in why), why
+
+
+def test_a_linked_repo_file_is_still_no_mapping_and_protects_nothing_silently(root: Path) -> None:  # noqa: F811
+    (root / "real.yml").write_text("held: [src/x.py]\n" + settings(FRICTION), encoding="utf-8")
+    (root / ".shiftlead.yml").unlink(missing_ok=True)
+    (root / ".shiftlead.yml").symlink_to("real.yml")
+    git(root, "add", "real.yml", ".shiftlead.yml")
+    git(root, "commit", "-qm", "a linked repo file")
+    assert stage_fetch.protected_at(root, "HEAD") is None
+    got = stage_fetch.repo_flows_at(root, "HEAD")
+    assert got is not None and "no mapping" in str(got.problem), got
+
+
 def test_the_pass_reads_the_brief_at_origins_default_branch_and_not_the_checkouts(root: Path) -> None:  # noqa: F811
     write(root, settings(FRICTION))
     merged(root, settings(FRICTION))
@@ -223,6 +255,13 @@ def test_the_team_page_reads_an_added_audit_as_added(repo: Path) -> None:
     got = team_show.view("t", doc, {}, {"word": "stopped"}, "h", laid(repo), ())
     by_name = {a["name"]: (a["added_by_repo"], a["set_by_repo"]) for a in got["audits"]}
     assert by_name["Friction audit"] == (True, []) and by_name["Docs audit"] == (False, [])
+
+
+def test_the_flows_page_leaves_out_what_an_added_audits_block_lacks(tmp_path: Path) -> None:
+    sets = {"friction-audit": {"name": "Friction audit"}}
+    got = drawn(tmp_path, [{"repo": "one", "sets": sets, "problems": ["x"]}])["wise"]
+    [line] = got["added"]
+    assert line == "one adds, in its .shiftlead.yml: Friction audit"
 
 
 def test_the_flows_page_draws_a_line_for_an_added_audit(tmp_path: Path) -> None:

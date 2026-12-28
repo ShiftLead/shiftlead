@@ -26,7 +26,10 @@ def brief_problem(name: str, texts: Mapping[str, str | None]) -> str | None:
     """Why an added audit's `brief:`, a path, cannot serve it, `texts` the files read with the settings, or None."""
     if why := paths_problem(name):
         return why
-    return None if texts.get(name) is not None else f"`brief: {name}` is not a file of the repo that reads as text"
+    text = texts.get(name)
+    if text is None:
+        return f"`brief: {name}` is not a file of the repo that reads as text"
+    return None if briefs.body_of(text).strip() else f"`brief: {name}` has no text to tell a session"
 
 
 def wanted(flows: Any) -> list[str]:

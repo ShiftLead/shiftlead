@@ -85,9 +85,11 @@
   // line of its own, its model, clock and brief first and every other key it sends after them
   const repoAddedOf = (f) => repoSetsOf(f).map((r) => Object.values(isObj(r.sets) ? r.sets : {}).map((set) => {
     if (!isObj(set) || set.name === undefined) return "";
+    // a part the block lacks is left out (its problem is under the flow's head)
     const { name, model, every, brief, ...rest } = set, m = clockOf(every);
-    const first = [`${esc(name)}`, esc(String(model).replace(/^./, (c) => c.toUpperCase())),
-      m[2] === "never" ? "never starts" : `every ${esc(m[1])} ${esc(unitWord(m[2]))}`, `<span class="mono">${esc(brief)}</span>`];
+    const first = [`${esc(name)}`, model && esc(String(model).replace(/^./, (c) => c.toUpperCase())),
+      every && (m[2] === "never" ? "never starts" : `every ${esc(m[1])} ${esc(unitWord(m[2]))}`),
+      brief && `<span class="mono">${esc(brief)}</span>`].filter(Boolean);
     const more = Object.entries(rest).map(([k, v]) => {
       if (k === "touching") return `touching <span class="mono">${esc(touchingOf(rest))}</span>`;
       if (k === "prompts") return `its permission prompts: ${esc((PROMPTS.find((p) => p[0] === v) || [0, v])[1])}`;
