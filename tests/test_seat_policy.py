@@ -712,11 +712,19 @@ def test_filled_for_names_a_tag_causes_ids():
     [("techlead", 24, True), ("techlead", 25, False), ("sweeper", 24, True), ("sweeper", 25, False)],
     ids=["techlead-under", "techlead-at", "sweeper-under", "sweeper-at"],
 )
-async def test_a_built_in_seats_fills_are_counted_alone_a_tech_leads_to_25(agent, tmp_path, builtin, fills, filled):
+async def test_a_built_in_seats_fills_are_counted_alone_a_tech_leads_to_25(
+    agent, tmp_path, monkeypatch, builtin, fills, filled
+):
     """§4.9d *How each one runs* (TD-2065): a tech lead's record is bounded at `TECHLEAD_FILL_CEILING` fills an hour,
     the sweeper's at `FILL_CEILING`, each counted for that seat alone, never with another seat's fills."""
     assert TECHLEAD_FILL_CEILING == 25
     await park_ticks(agent)
+
+    # the sweeper's fill asks whose the shared work is (§4.4c); a seat with no repo would ask the suite's own checkout
+    async def ours(root: str) -> bool:
+        return True
+
+    monkeypatch.setattr(agent, "_does_shared_work", ours)
     now = datetime.now(UTC)
     async with LocalClient() as person:
         sid = await _seat(person, tmp_path, name=f"{builtin}-t", builtin=builtin)
