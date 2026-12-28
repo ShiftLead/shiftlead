@@ -2,16 +2,17 @@
  "id": "TD-4466",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4466",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
- "entered_at": "2026-12-28T16:59:04Z",
+ "entered_at": "2026-12-28T17:02:54Z",
  "counts": {
-  "design:work-pushed": 5
+  "design:work-pushed": 5,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -19,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "8635e54842bc876c2c788d7c94119eb66f8e4135",
+   "head": "49a9c37b59bdfc2eedce06ac39a05b3ad579c971",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -525,6 +526,81 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T16:59:04Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at head 49a9c37b5 (design, ledger, synopsis; code checked on the same base). The last round's two findings are answered. Two findings, one blocking. 1. build-changing, blocking: the list of starts that learn a repo is on GitLab leaves out the team start. \u00a75 \"What a brief says of a code host's tool\" (docs/design/5-configuration.md) says the kind is put on the config \"by each of the starts that put [a node's venv] there: a stage's, an audit's, a job's and a seat's. Any other start asks codehost.of for a checkout on this host\", and TD-4484 Fix 1 names stage_start, stage_audit_start, stage_job_start and stage_seats. A fifth place sets the venv: teams._launch (src/shiftlead/teams.py:1049), which teams.plan uses to compose a team start's manager, tech lead, members and seats. For a team on a container node that start reads the checkout across the link, so as written it falls to \"a checkout read across the link with no reading take GitHub's\". Those sessions are told to merge with `gh pr merge`, on a node \u00a74.4a in this same PR provisions with glab for GitLab. TD-4484's Done-when would pass. That breaks \"a GitLab team has every seat a GitHub team has\". Change: name the team start among the starts that take the kind from the home's reading (and say where it gets the reading), add teams.py to TD-4484's Location and Fix 1, and test a GitLab team start on a node. 2. minor: {pr_diff}'s GitLab form diffs against origin/<default> (same table), where `gh pr diff` diffs against the pull request's own base. On a merge request stacked on another branch, which the {pr_retarget} slot allows for, the reader is shown the base branch's commits too. Diff against the merge request's target_branch.",
+   "by": "ao-shiftlead-first-read-td-4466",
+   "to": "design",
+   "head": "49a9c37b59bdfc2eedce06ac39a05b3ad579c971",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T17:00:14Z",
+    "ended": "2026-12-28T17:02:54Z",
+    "models": {
+     "claude-haiku-5-5": {
+      "cache_read": 0,
+      "cache_write": 0,
+      "input": 0,
+      "output": 0,
+      "turns": 0,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.0
+      }
+     },
+     "claude-sonnet-5-6": {
+      "cache_read": 998278,
+      "cache_write": 121720,
+      "input": 22,
+      "output": 10171,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6884
+      }
+     }
+    },
+    "spent_before": {
+     "claude-haiku-5-5": {
+      "input": 10,
+      "output": 7059,
+      "cache_read": 30547,
+      "cache_write": 65995,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.017
+      }
+     },
+     "claude-sonnet-5-6": {
+      "input": 128,
+      "output": 73142,
+      "cache_read": 7855087,
+      "cache_write": 629247,
+      "turns": 63,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 4.0342
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T17:02:54Z"
   }
  ],
  "intent": null,
