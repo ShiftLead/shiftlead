@@ -2,17 +2,17 @@
  "id": "TD-4348",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
- "entered_at": "2026-12-28T08:03:11Z",
+ "entered_at": "2026-12-28T08:07:14Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "2a8f6b86279a8866575e76ae3315b52c003610c4",
+   "head": "9a40318e0a5fbbdb7f25463c496484c7b8cb636f",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T08:03:11Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7226 at 9a40318e0. The first read's five findings are answered. One to fix, four minor. 1. build-changing. A Gemini session whose model is not known at launch has no defined choice. \u00a74.9c \"The choice\": the Gemini adapter's models are empty, so steps 1 and 2 give nothing and step 3 is \"the session's own model\". The same section says that model can be unknown (\"none is counted as its own, and step 2 takes the strongest\"), and here there is no strongest. It is reachable: model_env sets AGENT_MODEL only where the profile names a model, and the Gemini adapter passes --model only then. One builder sets no variable (get still answers sonnet, no paragraph is added: the fault this entry is for), another guesses the account's default. Say what is set and said in that case, and add it to TD-4454's Done when, which tests Gemini and an unknown model only apart. A Grok session with no model has the neighbouring hole: step 2 takes grok, probably its own, unmarked. 2. minor. The paragraph's three parts (\u00a74.9c \"One paragraph beside it\") never tell the session that a named model is its own. Part 3 speaks of a refused model, then of \"a reader on your own model\". On Gemini nothing is refused and the named model is the session's own, so the mark rests on the session matching an id itself. The home knows when the choice is the own model and could say so in part 2. 3. minor. \u00a78 (8-lessons.md) says the variables are set \"only where a session's tool needs another reader than the settings name\". \u00a74.9c now also sets the two reader variables where the choice is the session's own model, even when the setting names it. 4. minor. \u00a74.9c says \"the home\" works out the choice and reads the settings for the session's directory. TD-4454 Fix 2 says \"on the host that starts the session\". For a session on a node these differ, and the home does not have that directory. Say in the design which host does it. 5. minor. Worth keeping, \"Stores or adds\", names one read, three variables and one paragraph. It leaves out what the builds add to every Grok launch (GROK_SUBAGENT_MODEL_INHERITANCE=0, TD-4453), the new adapter contract member, and the paragraph on every launch of a tool with no subagent. Checked and held: the Gemini generalist's 20 turns, 10 minutes and inherited model (0.74.1 bundle); Grok's model argument and the variable's precedence (its 1.0.116 guide); design-wise's three Sonnet audits and its Review stage after Build; check_cadence keeps the \"(its author's model)\" text.",
+   "by": "ao-shiftlead-first-read-td-4348",
+   "to": "design",
+   "head": "9a40318e0a5fbbdb7f25463c496484c7b8cb636f",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T08:03:57Z",
+    "ended": "2026-12-28T08:07:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 934446,
+      "cache_write": 104118,
+      "input": 22,
+      "output": 13839,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6483
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 18073,
+      "cache_read": 1130178,
+      "cache_write": 139268,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8509
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T08:07:14Z"
   }
  ],
  "intent": null,
