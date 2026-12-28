@@ -2,18 +2,19 @@
  "id": "TD-4163",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4163",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4163",
  "pr": 7193,
- "entered_at": "2026-12-28T03:57:44Z",
+ "entered_at": "2026-12-28T04:03:18Z",
  "counts": {
   "design:work-pushed": 5,
   "second-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -26,9 +27,9 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "ee1738bb965cb56be004dcd531ec09ccf2931d4a",
+   "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
    "stage": "second-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -571,6 +572,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:57:44Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 12040c3ce, the design's claims checked against the code and the pinned agent-cadence (the names the builds cite exist; ledger.py ask, step and new take --person; ledgerboard's _answers_for reads Answered by: any; the stamp's form is the procedure's). Worth keeping's three answers are there and name each store. Seven findings, all minor; none changes what the plan does. For the builds: 1. minor, TD-4413 Fix: the Friction audit's block gains each_home once promote/live carries the build, but that tag is one for the repo, pushed by the shared-work home, and each home promotes its own copy. flow3.py:245 refuses an audit key it does not know, so one person's second machine on an older copy would fail the flow check when the line lands. Say every listed home is past the build first. 2. minor, \u00a74.4d What one person sees, and the synopsis's Alone: neither names the transcript audit that now runs on each of one person's two machines, which Worth keeping counts as a step; the synopsis also leaves out that the machine with started teams begins a stuck pull request at once (the first read's 5). 3. minor, TD-4163 Worth keeping: 'marks that four notes were sent'; I find three new notes that need a mark (person not known under a started team, the shared work stopped, relieved of it). 4. minor, the first read's 1 holds: TD-4415's test of one person's second home on any build fails where the person is not the line's first name, since a file with no person reads as that name. 5. minor, the first read's 2 holds: an answer goes first to the asked person's shared-work home with no started team asked for, unlike step 2 of the pull-request order. 6. minor, the first read's 3 holds: a colleague's branch with no pull request is run with no press, against the reason the press is given. 7. minor, the first read's 4 holds: TD-4413 waits on TD-4125, which waits on two events (command-live, audit-live), and TD-4415 waits on TD-4413, so a second person waits on the Friction audit going live; the question's Caveats name only the two-machine builds.",
+   "by": "ao-shiftlead-second-read-td-4163",
+   "to": "fact-check",
+   "head": "12040c3ce46c2489ec659193c66ab4601ac976e7",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4163",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:58:18Z",
+    "ended": "2026-12-28T04:03:18Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1651927,
+      "cache_write": 120354,
+      "input": 36,
+      "output": 15955,
+      "turns": 18,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.8946
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 44,
+      "output": 27992,
+      "cache_read": 2475115,
+      "cache_write": 141567,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.8801
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T04:03:18Z"
   }
  ],
  "intent": null,
