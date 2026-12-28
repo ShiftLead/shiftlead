@@ -10,20 +10,22 @@ repo's state, and the copy is kept by the call's own `save` before anything else
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from datetime import UTC, datetime
 from pathlib import PurePath
 from typing import Any
 
-from sessionorc import agent_common, hosts, naming, paths, reports, stall, teamstore
+from sessionorc import agent_common, hosts, mail, naming, paths, reports, stall, teamstore
 from sessionorc import settings as settings_mod
 from sessionorc import sync as sync_mod
 from sessionorc import work as work_mod
 from sessionorc.agent_common import RpcError, log
 from sessionorc.agent_stage import home_call
 from sessionorc.mail import PERSON
-from sessionorc.models import now_iso
+from sessionorc.models import ProgressEntry, Session, is_ended, now_iso
 
 HOMES = "homes"  # the `shiftlead.home_calls` entry point, and the `host` record's section
 NOT_OURS_FOR = (
@@ -97,19 +99,118 @@ class HomesMixin:
         """One call on the homes' files of the repo at `root` (`shiftlead.homes.call`), in a thread, in its turn.
         `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
         a **Delete** reads them as the Delete left them."""
-        repo = PurePath(root).name
         me = await self._homes_me(root, login=op != "shared")
-        async with self._homes_lock(repo):
-            me["id"] = self._homes_id()  # as `--new-id` left it, where this call waited behind one
+        async with self._homes_lock(PurePath(root).name):
             if in_turn is not None:
                 kw.update(await in_turn())
-            loop = asyncio.get_running_loop()
-            state = copy.deepcopy((self._homes_rec().get("repos") or {}).get(repo) or {})
+            return await self._homes_in_turn(root, me, op, **kw)
 
-            def save() -> None:
-                asyncio.run_coroutine_threadsafe(self._homes_keep(repo, copy.deepcopy(state)), loop).result(30)
+    async def _homes_in_turn(self, root: str, me: dict[str, Any], op: str, **kw: Any) -> Any:
+        """`_homes`' call itself, the repo's turn already held."""
+        repo = PurePath(root).name
+        me = {**me, "id": self._homes_id()}  # as `--new-id` left it, where this call waited behind one
+        loop = asyncio.get_running_loop()
+        state = copy.deepcopy((self._homes_rec().get("repos") or {}).get(repo) or {})
 
-            return await asyncio.to_thread(home_call(HOMES).call, op, root=root, me=me, state=state, save=save, **kw)
+        def save() -> None:
+            asyncio.run_coroutine_threadsafe(self._homes_keep(repo, copy.deepcopy(state)), loop).result(30)
+
+        return await asyncio.to_thread(home_call(HOMES).call, op, root=root, me=me, state=state, save=save, **kw)
+
+    def _homes_claim_repo(self, root: str) -> str:
+        """The name the checkout at `root`'s claims are read under (`mail.claim_repo`)."""
+        return str((self._repos.get(root) or {}).get("name") or PurePath(root).name)  # type: ignore[attr-defined]
+
+    def _homes_live(self, root: str) -> list[dict[str, Any]]:
+        """Every live session of the repo at `root`, the home's and its nodes' (§4.4c *A claim no team made*):
+        `{id, branch, claims: [{ref, at, forced}]}`, the branch the one its checkout stands on."""
+        repo = self._homes_claim_repo(root)
+        graph = self._graph()  # type: ignore[attr-defined]
+        addresses = {id(s): str(a) for a, s in graph.items()}
+        out: dict[str, dict[str, Any]] = {}
+
+        def row(s: Session) -> dict[str, Any]:
+            address = addresses[id(s)]
+            # a session of another repo is here for its claim alone: its checkout's branch is not one of this repo
+            ours = self._claim_repo(s).casefold() == repo.casefold()  # type: ignore[attr-defined]
+            branch = (s.git or {}).get("branch") if ours else None
+            return out.setdefault(address, {"id": address, "branch": branch, "claims": []})
+
+        for s in graph.values():
+            if not is_ended(s) and self._claim_repo(s).casefold() == repo.casefold():  # type: ignore[attr-defined]
+                row(s)
+        for s, ref, at in self._live_claims(repo=repo):  # type: ignore[attr-defined]
+            forced = any(e.forced and e.status == "claimed" and e.at == at for e in s.progress)
+            row(s)["claims"].append({"ref": ref, "at": at, "forced": forced})
+        return list(out.values())
+
+    async def _homes_lost(self, repo: str, lost: tuple[tuple[str, str, str], ...]) -> None:
+        """A claim here that another home holds by the time it can be written (§4.4c *A claim no team made*): ended,
+        and its session sent one note with the refusal's words. `repo` is the claim repo `lost`'s references are in,
+        each given without it: a claim is found by both together, however its session wrote it."""
+        for address, ref, words in lost:
+            s = self._graph().get(address)  # type: ignore[attr-defined]
+            if s is None:
+                continue
+            want, theirs = mail.claim_key(ref, repo), self._claim_repo(s)  # type: ignore[attr-defined]
+            held = [
+                e.ref
+                for e in s.progress
+                if e.status == "claimed" and e.source == "declared" and mail.same_claim(want, e.ref, theirs)
+            ]
+            ended: list[str] = []
+            for written in held:  # one entry claimed in two spellings is two claims, and one note
+                entry = ProgressEntry(ref=written, status="dropped", why=words)
+                if s.report_progress(entry):
+                    await self._report(s, True, entry)  # type: ignore[attr-defined]
+                    ended.append(written)
+            if not ended:
+                continue
+            try:
+                self._system_note(address, f"your claim on {ended[0]} is ended: {words}")  # type: ignore[attr-defined]
+            except Exception:  # noqa: BLE001 — the claim is ended either way; a note that fails is a log line
+                log.exception("%s could not be told that its claim on %s is ended", address, ended[0])
+
+    @contextlib.asynccontextmanager
+    async def _homes_claiming(self, s: Session, ref: str, force: bool) -> AsyncIterator[dict[str, Any]]:
+        """A new claim's part of the homes' files (§4.4c *A claim no team made*), around the write of the claim on
+        the record: `{refused}`, `{untold}` or `{}` with `overridden` (`homes.claim`). The repo's turn is held until
+        the body ends, so no step writes the file between the push and the record. With no other home listed by the
+        last step's reading nothing is asked or pushed."""
+        name, _ = mail.claim_key(ref, self._claim_repo(s))  # type: ignore[attr-defined]
+        root = next(
+            (str(r) for r in hosts.local_host().repos() if self._homes_claim_repo(str(r)).casefold() == name), None
+        )
+        dirname = PurePath(root).name if root else ""
+        branch, hid = self._homes_predicate(dirname)
+        if self.mode == "node" or root is None or branch is None:  # type: ignore[attr-defined]
+            yield {}
+            return
+        if not home_call(HOMES).others(branch, hid, datetime.now(UTC)):
+            yield {}
+            return
+        if held := self._homes_held_now(dirname):
+            yield {"untold": held}
+            return
+        me = await self._homes_me(root)
+        async with self._homes_lock(dirname):
+            live = self._homes_live(root)
+            address = str(self._address(s))  # type: ignore[attr-defined]
+            mine = next((r for r in live if r["id"] == address), None)
+            if mine is None:
+                live.append(mine := {"id": address, "branch": None, "claims": []})
+            mine["claims"].append({"ref": mail.claim_key(ref, name)[1], "at": now_iso(), "forced": force})
+            try:
+                got = await self._homes_in_turn(root, me, "claim", repo=name, ref=ref, live=live, force=force)
+            except Exception as e:  # noqa: BLE001 — a network's fault stops nobody: the claim stands here, and says so
+                log.warning("the claim on %s was not written to the homes' file of %s", ref, dirname, exc_info=True)
+                got = {"untold": str(e)}
+            yield got
+
+    def _homes_elsewhere(self, repo: str) -> Any:
+        """What the other homes' live sessions hold, as the last homes' step read it (`homes.elsewhere`)."""
+        branch, me = self._homes_predicate(repo)
+        return home_call(HOMES).elsewhere(me, branch)
 
     def _homes_set_up(self, repo: str, doc: Mapping[str, Any] | None) -> list[str] | None:
         """The teams this home's settings put on `repo`; None where the settings cannot be read."""
@@ -131,7 +232,7 @@ class HomesMixin:
             nonlocal doc
             doc = await asyncio.to_thread(settings_mod.read)
             marks = copy.deepcopy(self._host_rec.get("teams") or {})  # type: ignore[attr-defined]
-            return {"marks": marks, "set_up": self._homes_set_up(repo, doc)}
+            return {"marks": marks, "set_up": self._homes_set_up(repo, doc), "live": self._homes_live(root)}
 
         try:
             got = await self._homes(root, "step", in_turn=own, repo=repo, first=first)
@@ -165,6 +266,7 @@ class HomesMixin:
             await self._homes_stamp(root, got.branch)
         await self._homes_stop(repo, got.stop)
         await self._homes_end(repo, got.end)
+        await self._homes_lost(self._homes_claim_repo(root), got.lost)
         for fold, text in got.notes:
             try:
                 self._system_note(PERSON, text, fold=fold)  # type: ignore[attr-defined]
@@ -242,6 +344,8 @@ class HomesMixin:
         duty has something to do, over a tip asked of origin now. None: origin or the branch could not be asked, so
         the duty is not begun and the next pass tries again. A reading that finds a foreign mark or a higher `format`
         runs the homes' step, which begins the wait or the standing aside, and the duty is not begun."""
+        if not root:  # a record with no repo has no other home: never read whatever repo this process stands in
+            return True
         repo = PurePath(root).name
         left: set[str] = self.__dict__.setdefault("_shared_left", set())  # refused a duty: see `_homes_due_again`
         if self._homes_held_now(repo):

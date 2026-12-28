@@ -124,6 +124,9 @@ class _Agent(PromoteMixin, HomesMixin):
     def _graph(self):
         return {}
 
+    def _live_claims(self, **_kw):
+        return iter(())
+
     def _system_note(self, _to, text, *, fold):
         self.notes.append(text)
 
