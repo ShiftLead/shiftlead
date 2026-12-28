@@ -578,7 +578,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
 
   | slot | on GitHub | on GitLab |
   |---|---|---|
-  | `{merge}` | the line above | `m=$(mktemp -d); <check> --pr {pr} --trailers "$m/gate"; <forge> squash-message {pr} --gate "$m/gate" --out "$m" && glab mr merge {pr} --yes --auto-merge=false --squash --sha "$(cat "$m/sha")" --squash-message "$(cat "$m/subject"; printf '\n\n'; cat "$m/body")"; r=$?; rm -rf "$m"; (exit $r)`, then the two sentences below |
+  | `{merge}` | the line above | `m=$(mktemp -d); <check> --pr {pr} --trailers "$m/gate"; <forge> squash-message {pr} --gate "$m/gate" --out "$m" && t="$(cat "$m/subject"; printf '\n\n'; cat "$m/body")" && glab mr merge {pr} --yes --auto-merge=false --squash --sha "$(cat "$m/sha")" --squash-message "$t" --message "$t"; r=$?; rm -rf "$m"; (exit $r)`, then the two sentences below |
   | `{forge_cli}` | `gh` | `glab` |
   | `{forge_pr}`, the commands on one | `gh pr` | `glab mr` |
   | `{pr_merged}`, the last ten merged | `gh pr list --state merged --limit 10` | `glab mr list --merged --order merged_at --sort desc --per-page 10` |
@@ -592,7 +592,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   | `{pr_ready}` | `gh pr ready <n>` | `glab mr update <n> --ready` |
   | `{pr_closed_head}` | `git fetch origin pull/<n>/head` | `git fetch origin refs/merge-requests/<n>/head` |
 
-  - *The merge on GitLab* is agent-cadence's own GitLab line (its procedure `cadence.md`, step 5) with `--auto-merge=false`. Without that, `glab` asks GitLab to merge later wherever the head has a pipeline
+  - *The merge on GitLab* is agent-cadence's own GitLab line (its procedure `cadence.md`, step 5) with `--auto-merge=false`, and with the message given to the merge commit too, as the home gives it (§4.9c *The merge on GitLab*). Without that, `glab` asks GitLab to merge later wherever the head has a pipeline
     still running, a job that may fail among them, and exits 0 with nothing merged. Two sentences follow the line: *It merged only where `glab mr view <n> -F json` then says `"state":"merged"`: `glab` can exit 0
     on one that did not.* And the old pin's cure, as on GitHub, its merge `glab mr merge {pr} --yes --auto-merge=false --squash`. The message goes on the command line, so one past
     128 KB fails there and merges nothing.
