@@ -2,22 +2,29 @@
  "id": "TD-4147",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4147",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4147",
  "pr": 7229,
- "entered_at": "2026-12-28T07:56:04Z",
+ "entered_at": "2026-12-28T07:58:38Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "61de395aaeb4b9f53b4fc9464f89f52372701cc1",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T07:56:04Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at 61de395aaeb4b9f53b4fc9464f89f52372701cc1. No blocking finding. Checked: the 43 questions (42 First read, 1 Second read) against the stage records; that a kept flow copy runs unchecked and an older release reads the limit alone; TD-4455's blockers and tests; the flow yaml and synopses against the design. 2 minor. 1: docs/design/4.9c-flows.md, Where it is on: 'Any flow may set it on either' now follows the new sentence on hands-on and design-build-review, so 'either' no longer plainly means design or build reviews. 2: TD-4147's Worth keeping, Stores or adds, says what is added (up to three more rounds) but not why it must be.",
+   "by": "ao-shiftlead-first-read-td-4147",
+   "to": "second-read",
+   "head": "61de395aaeb4b9f53b4fc9464f89f52372701cc1",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4147",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T07:56:32Z",
+    "ended": "2026-12-28T07:58:38Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 865390,
+      "cache_write": 94817,
+      "input": 22,
+      "output": 9420,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5601
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T07:58:38Z"
   }
  ],
  "intent": null,
