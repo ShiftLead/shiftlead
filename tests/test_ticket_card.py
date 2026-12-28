@@ -235,15 +235,18 @@ def _kinds(tmp_path, monkeypatch):
     ]
 
 
-def test_every_kind_of_item_keeps_its_controls_on_the_card_or_in_a_menu(tmp_path, monkeypatch):
-    """The card rewrites the renderer's HTML: of every kind, no control is lost on the card's page, and each one hidden
-    there is in a ⋯ under its name. One goes: an **Answer…** beside its item's **Something else** box."""
+@pytest.mark.parametrize("page", [True, False])
+def test_every_kind_of_item_keeps_its_controls_on_the_card_or_in_a_menu(tmp_path, monkeypatch, page):
+    """The card rewrites the renderer's HTML: of every kind, no control is lost, on the card's page or on the Queue,
+    and each one hidden is in a ⋯ under its name. One goes: an **Answer…** beside its item's **Something else** box.
+    The Queue is not sent the kind line, a fold or the foot (§4.5 *A ticket sends what it shows*), nor theirs."""
     hid = 0
     for name, before, want in _kinds(tmp_path, monkeypatch):
-        got = ticket.item(before, want, "/card/x", page=True)
+        got = ticket.item(before, want, "/card/x", page=page)
         after = str(got["html"]) + str(got["context"]) + str(got["full"])
-        assert _labels(before), name
-        lost = Counter(_labels(before)) - Counter(_labels(after))
+        kept = before if page else ticket._cut(before, ticket._not_on_ticket)
+        assert _labels(kept), name
+        lost = Counter(_labels(kept)) - Counter(_labels(after))
         assert set(lost) <= ({"Answer…"} if "Something else" in after else set()), (name, lost)
         for tag in re.findall(r"<(?:button|a)\b[^>]*qhid[^>]*>", after):
             px = re.search(r'data-px="(\d+)"', tag)

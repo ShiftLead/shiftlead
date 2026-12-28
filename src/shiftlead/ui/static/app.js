@@ -1536,8 +1536,9 @@
     const tpl = document.getElementById("qmenutpl");
     if (!tpl) return false;
     const off = mark.getAttribute("aria-disabled") === "true";
-    // what the page drew in the menu itself stays (a ticket card's moves, TD-3494); the filled items follow it
-    const own = [...(m.children || [])].filter((x) => !(x.dataset && x.dataset.lazyitem));
+    // what the page drew in the menu itself stays (a ticket card's moves, TD-3494), its white space too, or a card's
+    // page would read the filled menu as a change (`drawnClone`); the filled items follow it
+    const own = [...(m.childNodes || [])].filter((x) => !(x.dataset && x.dataset.lazyitem));
     m.replaceChildren(...own, ...menu.split(",").filter((k) => MENU_ITEMS[k]).map((k) => {
       const x = tpl.content.querySelector(MENU_ITEMS[k]).cloneNode(true);
       if (k === "open") {
@@ -3216,7 +3217,8 @@
       el.querySelectorAll("details.qdots").forEach((d) => AO.fillMenu(d));  // a ⋯'s items are drawn when asked for
       const x = [...el.querySelectorAll(`[data-act="${rec.box.act}"]`)].find((c) => sameBox(boxOf(c.dataset), rec.box));
       if (x) {
-        const words = [rec.body.reply, rec.body.words, rec.body.text, rec.body.answer].find((w) => typeof w === "string");
+        // a board press's `text` is its line: the words typed are `reply`, or `answer` of a form, before it
+        const words = [rec.body.reply, rec.body.words, rec.body.answer, rec.body.text].find((w) => typeof w === "string");
         AO.put = { key: rec.key, box: rec.box, words: words || "" };
         x.click();
         return;

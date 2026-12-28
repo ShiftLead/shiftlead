@@ -10,7 +10,9 @@ import os
 import subprocess
 
 import pytest
+from test_help_tip_browser import _serve
 from test_queue_grouped_steps_browser import served  # noqa: F401 — the seeded home, served
+from test_ui_page_bytes import NOW, WAITING, _app, _home
 
 pytestmark = pytest.mark.integration
 
@@ -110,4 +112,76 @@ def test_the_queue_sends_only_what_its_tickets_show(served, browser_python):  # 
     assert got["undone"] == "my own words"
     assert got["line_buttons"] == ["Done"]
     assert all("Not sent: Done. The tree is locked." in got[k] for k in ("err", "err_again")), got["err"]
+    assert got["errors"] == []
+
+
+def _with_a_form(root: str):
+    """The seeded home with one board decide on an In progress card whose answers end in a form, *Something else:
+    <what>*, as a stopped stage writes it: the Queue draws **Something else…** and no **Answer…** beside it."""
+    repos, fleet, doing = _home(root)
+    repos[root]["boards"]["boards"][0]["items"].append(
+        {
+            "at": 20800,
+            "text": f"decide 2026-12-15 — **Should TD-20800 go on?** Context: TD-20800. Due: {NOW.date()}.",
+            "context": "TD-20800",
+            "kind": "decide",
+            "answers": ["Yes — go on", "Something else: <what>"],
+            "heads": ["", "Something else"],
+            "due": NOW.date().isoformat(),
+            "refs": ["TD-20800"],
+            "key": "board:f0000001",
+            "due_tag": "due today",
+        }
+    )
+    return repos, fleet, doing
+
+
+@pytest.fixture
+def form_home(tmp_path, monkeypatch):
+    yield from _serve(_app(tmp_path, monkeypatch, home=_with_a_form, waiting=WAITING))
+
+
+FORM = r"""
+import json, sys
+from playwright.sync_api import sync_playwright
+
+url, out = sys.argv[1], {}
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1400, "height": 900})
+    ctx.route_web_socket("**/events*", lambda ws: None)
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.route("**/api/person/board", lambda r: r.fulfill(
+        status=503, content_type="application/json", body=json.dumps({"detail": "the home is down"})))
+    pg.goto(url + "/queue", wait_until="load")
+    row = pg.locator('.qcard.tkt .mailrow[data-msg$="board:f0000001"]')
+    out["buttons"] = row.locator(".qabar button:visible").all_inner_texts()
+
+    def send(words):
+        pg.fill(".qsay textarea", words)
+        pg.click(".qsay button[type=submit]")
+
+    row.locator("[data-form]").click()
+    send("some other road")
+    row.locator("[data-answer-undo]").click()
+    pg.wait_for_selector(".qsay textarea")
+    out["undone"] = pg.input_value(".qsay textarea")
+    send("a third road")  # held, then sent and refused
+    row.locator("[data-answer-change]").click(timeout=20000)
+    pg.wait_for_selector(".qsay textarea")
+    out["changed"] = pg.input_value(".qsay textarea")
+    out["errors"] = errs
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def test_undo_and_change_answer_give_a_something_else_forms_words_back(form_home, browser_python):
+    p = subprocess.run([browser_python, "-c", FORM, form_home], capture_output=True, text=True, timeout=240)
+    assert p.returncode == 0, p.stderr
+    got = json.loads(p.stdout)
+    assert "Something else…" in got["buttons"] and "Answer…" not in got["buttons"], got["buttons"]
+    assert got["undone"] == "some other road" and got["changed"] == "a third road"
     assert got["errors"] == []

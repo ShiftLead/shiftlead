@@ -2743,7 +2743,6 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qstep .qpword.p-high { color: var(--strong); font-weight: 600; }
 .qstep > .qhead:target { background: var(--alarm-bg); }
 .qstep .qsec { min-width: 0; }
-/* the item's sentence alone: the rest of its words are on its entry's page */
 .qstep .qmail { padding: 0; }
 .qstep { align-items: center; }
 /* the sentence, then **Done** at its right; a press's error line under both */
@@ -2752,7 +2751,6 @@ html:has(.qbar.qwaits):has(.topbar.away) { scroll-padding-top: calc(var(--qbarh,
 .qstep .qmail .mailrow > .sentence p { margin: 0; }
 .qstep .qmail .mailrow > .qabar { margin: 0 0 0 auto; }
 .qstep .qmail .mailrow > .rowerr, .qstep .qmail .mailrow > .qpress { flex: 1 0 100%; }
-/* a line's one button is its own **Done** */
 .qsteps-rest:not(:has(.mailrow)) { display: none; }
 .qsteps-rest > summary { padding: 8px 14px; cursor: pointer; border-top: 1px solid var(--line2); }
 @media (max-width: 720px) {
