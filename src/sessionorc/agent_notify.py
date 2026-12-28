@@ -82,7 +82,7 @@ class NotifyMixin:
         built from structured fields alone (§4.10 *What a message says*)."""
         graph = self._graph()
         rows: dict[str, _Row] = {}
-        index = queue_mod.card_index(self._queue)
+        index = self._kept.index(self._queue)
         for key, (kind, began, _text) in self._attention.items():
             sid, slot = key.split("|", 1)
             s = graph.get(sid)

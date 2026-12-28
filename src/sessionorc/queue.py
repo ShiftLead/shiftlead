@@ -179,6 +179,12 @@ def design_prs(
     return out
 
 
+# the parts of the reading `card_index` is made from, each replaced alone when it alone moved: the host agent keeps the
+# index until one is another object (`tickkept`, §4.4 *What the tick reads of an unmoved repo or Queue is kept*). A
+# part `card_index` reads and this does not name fails a test
+INDEXED = ("cards", "completed", "origins", "pr_refs", "holds", "design_prs")
+
+
 def card_index(reading: Mapping[str, Any] | None) -> dict[str, tuple[str, ...]]:
     """The open cards' entries (§4.5 screen 6 *Where a row is drawn*): each `<repo>#TD-n` a card holds —
     its top entry and every row, an open card's archived rows among them — to `(card id, row qid)`, and
