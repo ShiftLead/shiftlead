@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4116",
+ "holder": null,
  "branch": "design-td-4116",
  "pr": 7242,
  "entered_at": "2026-12-28T12:27:09Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T12:27:09Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read #7242 at 7bd0ad17c against the code. Ready: ten findings, all minor. 1-8 are the second read's; I checked them and they still stand: (1) a machine-file forge = \"none\" gets words saying the repo sets it; (2) TD-4463 alone lets an ssh-alias origin reach gh -R under the raw alias; (3) a repo that turns unread keeps its stuck and open rows; (4) TD-4465's Location omits the sessionorc files; (5) \u00a74.10 says in the present tense that links go by the code host's kind; (6) \u00a74.7's ao team start paragraph lacks the new refusal; (7) a dotted alias for a non-public host is resolved by the cadence and not here; (8) prs.unasked reuses a word pr_orders already has. New: (9) minor: an unasked reading carries error, so workorders.ci_failed_owners (1449) counts a github.com repo set to none as a failed read at every pass, and that owner's CI-not-starting spell never ends, for its other repos too (\u00a74.4 Its spell); TD-4463 should pass over unasked readings there. (10) minor: the synopsis says a repo not read names which setting to use, but only the unknown-host words do; and it says a company's GitHub is treated as GitHub throughout, while \u00a74.4 keeps CI-not-starting, the billing kind and the compare on github.com.",
+   "by": "ao-shiftlead-fact-check-td-4116",
+   "to": "merge",
+   "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
+   "findings": {
+    "all": 10,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4116",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T12:27:23Z",
+    "ended": "2026-12-28T12:29:44Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1004464,
+      "cache_write": 137083,
+      "input": 20,
+      "output": 6313,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7119
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T12:29:44Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7bd0ad17c89334944de5dd6ebf91ca4c2d64e704",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
