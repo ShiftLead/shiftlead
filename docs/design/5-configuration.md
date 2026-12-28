@@ -369,7 +369,8 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   registered carries that build. This repo's is to be `true`, set by TD-3971.
 
   **Which code host a repo is on** is no key of this file: it is agent-cadence's `forge`, in `docs/cadence.toml` or the
-  machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114).
+  machine's agent-cadence file (§4.10 *Which code host a repo is on*; *designed, not built*, TD-4114). The same word picks how its pull requests are read (§4.4
+  *Which code hosts are read*; *designed, not built*, TD-4463), and the sign-in is the host's own tool's, never a key here.
 
   **`promote:`** (`run` and `check`, both required; `smoke` optional; `auto` refused as `settings.yml`'s) is the repo's own
   answer to *how does `main` become what is running*, and nothing in shiftlead names pip, a venv,
