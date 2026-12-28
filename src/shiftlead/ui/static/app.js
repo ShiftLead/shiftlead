@@ -7893,12 +7893,18 @@
     return el.closest(".qrows") ? "rows" : "head";
   };
   // the entries a ticket card holds, drawn or not (`data-entries`, §4.5 screen 12 *The Queue draws no rows*): the top
-  // first, `{q, s, t, st, d}`; null on a card that draws its rows
+  // first, `{q, s, t, st, d}`; null on a card that draws its rows. The page leaves out what an id says (*A stub leaves
+  // out what its id says*, TD-4343: the server's `ui/sent.py`), and `qEntries`, `qPast` and `qLinePast` put it back
   AO.qEntries = (card) => {
     const t = card && card.dataset && card.dataset.entries;
     if (!t) return null;
-    try { return JSON.parse(t); } catch (e) { return null; }
+    try { return JSON.parse(t).map((e) => ({ s: e.q, ...e })); } catch (e) { return null; }
   };
+  // an id's own repo, what stands before its `#`, as the stubs' `repos` where left out
+  const qRepoOf = (id) => (String(id || "").includes("#") ? [String(id).split("#")[0]] : []);
+  const qStubFull = (x) => ({ ids: [x.id], repos: qRepoOf(x.id), status: "ready", done: [], msgs: [], keys: [],
+    director: false, ...x });
+  const qLineFull = (x) => ({ n: 1, repos: qRepoOf((x.ids || [])[0]), ...x });
   // the entries a find passes a card by that the card does not draw (*Matches TD-n*): none where the lead and the top
   // hold every word
   AO.qMatched = (entries, lead, find) => {
@@ -7928,7 +7934,7 @@
       any = true;
       let p = [];
       try { p = JSON.parse(q.dataset[attr] || "[]"); } catch (e) { p = []; }
-      if (Array.isArray(p)) p.filter((x) => x && x.id).forEach((x) => out.push({ ...x, group }));
+      if (Array.isArray(p)) p.filter((x) => x && x.id).forEach((x) => out.push({ ...qStubFull(x), group }));
     });
     return any ? out : null;
   };
@@ -7950,7 +7956,7 @@
     if (!q || q.dataset.dpast === undefined) return null;
     let p = [];
     try { p = JSON.parse(q.dataset.dpast || "[]"); } catch (e) { p = []; }
-    return Array.isArray(p) ? p.filter((x) => x && x.key) : [];
+    return Array.isArray(p) ? p.filter((x) => x && x.key).map(qLineFull) : [];
   };
   // a stubbed copy: any group cut, Up next, Waiting or the completed lines (*A page is cut or whole as one*)
   AO.qStubbed = (root) => AO.qPast(root) !== null || AO.qLinePast(root) !== null;
