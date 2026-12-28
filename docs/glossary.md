@@ -125,6 +125,10 @@ not mix:
   `build`, `design-build-review` (*designed, not built*, TD-4122) and `hands-on`, where the person approves each design
   and each finished build (*designed, not built*, TD-4286). *Not:* workflow, pipeline. — *proposed* 2026-10-04 (Paul;
   TD-307), reshaped 2026-11-21 (TD-1954).
+- **stand-in** — the model a team runs wherever its flow names another one, set once for each model on the team page, so
+  that a built-in flow runs on the logins the person has (*designed, not built*, design §4.9d *A team may run another model
+  in place of one its flow names*, TD-4347). *Not:* a fallback: it runs always, not when the named model is missing. —
+  *proposed* 2026-12-27.
 - **stage** — one step of a flow: one kind of work (`design`, `build` or `review`) on one model, done by a
   fresh session each time an entry enters it, and ended by one of the kind's **outcomes**. An entry is in one
   stage at a time; its name is the **stage chip** on *TDs in motion*, and its key is the name in lower case with
