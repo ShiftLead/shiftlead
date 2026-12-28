@@ -51,7 +51,7 @@ audits:
   fixes: {paths: [docs/design/**, docs/glossary.md, README.md], to: fact-check}
 - name: Tests audit
   model: sonnet
-  every: never
+  every: 20 merged-pull-requests
   touching:
   - src/**
   - tests/**
@@ -76,7 +76,6 @@ repo-set:
   - touching
   - fixes
   tests-audit:
-  - every
   - touching
   - coverage
   code-audit:
