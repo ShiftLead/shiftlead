@@ -2347,14 +2347,16 @@ class InboxMixin(OpsMixin):
         with the running marks laid over it (`rpc_queue`): setting one runs no pass of the Queue (§4.4 *A press is an
         operation*, TD-3193). The mark is laid over the view, so the repo's count moves (§4.4 *It is never behind a
         press*, TD-3217), and the `queue` reading's count of it with it where the reading was at the count before:
-        it lays the running marks live, so it is whole at the new one. A surprise is a log line: the press goes on."""
+        it lays the running marks live, so it is whole at the new one. The counts a pass under way was sent from take
+        the same bump (TD-4314), so the reading that lands names no older count than the one it replaces. A surprise
+        is a log line: the press goes on."""
         try:
             if root in self._repos:
                 was = self._repos.n.get(root)
                 now = self._repos.bump(root)
-                said = self._queue_counts
-                if said is not None and was is not None and said["n"].get(root) == was:
-                    said["n"][root] = now
+                for said in (self._queue_counts, self._queue_sent):
+                    if said is not None and was is not None and said["n"].get(root) == was:
+                        said["n"][root] = now
                 await self._broadcast({"event": "repos", "root": root, "repo": self._repo_view(root)})
             await self._broadcast({"event": "queue", "counts": self._queue_said()})
         except Exception:  # noqa: BLE001

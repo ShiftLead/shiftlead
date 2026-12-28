@@ -141,7 +141,7 @@ repos:                                        # per registered checkout, by its 
 personal: {repo: ~/personal}                  # TD-3500 (designed, not built, TD-3640): the private repo that keeps what is no project's, §4.9f *The Personal repo*; absent, there is none
 setup: {on: true, apart: [permissions/builder]}   # §4.9g (TD-3503, designed, not built, TD-3999): whether this home shares the person's setup through their layer, and the items kept different here; absent, off
 person:                                       # the person's own — nothing here reaches a policy, but `name`
-  name: paul                                  # TD-4163 (designed, not built, TD-4410), §4.4d *Whose home it is*: who this home's person is on each repo's `People:` line; absent, the checkout's git user.name where the line lists it, else that line's one name, either given up where another home on another account has as good a claim
+  name: paul                                  # TD-4163 (designed, not built, TD-4410), §4.4d *Whose home it is*: who this home's person is on each repo's `People:` line; absent, the checkout's git user.name where the line lists it, else that line's one name, either given up where another home on another account has as good a claim. `repos.<repo>.person` (the same) is the name on that repo alone, read there in place of this one
   open_in: vscode                             # the editor button, below
   file_link: {folder_first: true, wait: 1}    # what a file link sends (§4.6): the folder first, and how long before the file, 0–4 s; below
   answer_undo: 5                              # TD-3492, TD-3496: seconds an answer pressed on the Queue waits before it is sent, with Undo, 0–30; 0 sends at once; below
