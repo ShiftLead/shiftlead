@@ -2,22 +2,29 @@
  "id": "TD-4492",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4492",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4492",
  "pr": 7278,
- "entered_at": "2026-12-28T20:46:46Z",
+ "entered_at": "2026-12-28T20:50:57Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "948a69c09f46dfd0df65c111d845c4606cc024b4",
+   "stage": "first-read",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T20:46:46Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of TD-4492, #7278 at 948a69c09. 4 findings, 2 build-changing. 1. build-changing. TD-4492 Worth keeping, \"Not worth keeping if\": the second test counts the promote logs' \"tasks\" lines over 90 days after TD-4496 is live. Those logs are ~/.shiftlead/promotes/<repo>/<sha>.log, pruned with the run logs after runs_keep_days, default 30 (design \u00a76 Promote, docs/design/6-policies.md: \"pruned with the run logs\"; \u00a74.6). On this machine the oldest is 30 days old. So the answer cannot be looked up at 90 days. Cure: a window of 30 days or less, or a place that keeps the count. 2. build-changing. \u00a74.5 rule 4, \"What is out of the window is laid out after the paint\": \"In a tab nobody can see the steps wait until it is seen.\" The same passage schedules them by requestIdleCallback, else a timer, and neither waits for a tab to be seen: a browser only slows them in a hidden tab. TD-4494 Fix 1 also says the chain never reads document.hidden, and TD-4495 adds its steps to that chain. One builder leaves the sentence false; another adds a visibility wait that the smoke's hidden-document override (UNSEEN) would then stop, so its read would leave the layout steps out. Cure: say the browser slows them, or say how they wait without what the smoke overrides. 3. minor. The smoke reads five seconds after the first paint with no re-read (\u00a76), while rule 4 bounds ten seconds and says a re-read counts. So a promote can say nothing while the rule's figure is over, as with the late re-read burst the rule cites. \u00a74.5 \"What holds it\" calls it \"the figure\" of the page without saying this, the synopsis does not say it, and TD-4492's Done when on this branch dropped \"in the ten seconds\" and turned \"holds\" into \"tells of\". Say it where the person weighs it (the synopsis). 4. minor. \u00a74.5's list of what lays out the rest first (and TD-4495 Fix 4, \"each act the design names\") leaves out a rank move by an arrow or the menu. moveCard in app.js measures every Up next card and slides them, and the passage itself gives a slide as a reason for laying out first. Name it, or say why it needs none. Checked and holding: the TD-3315 figures (10 of 15 over by the clock), the tables against the history and synopsis, the boot's users of the reading and records against TD-4494 Fix 3, the two places the page tells the home it is seen.",
+   "by": "ao-shiftlead-first-read-td-4492",
+   "to": "design",
+   "head": "948a69c09f46dfd0df65c111d845c4606cc024b4",
+   "findings": {
+    "all": 4,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4492",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T20:48:15Z",
+    "ended": "2026-12-28T20:50:57Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1608426,
+      "cache_write": 144947,
+      "input": 30,
+      "output": 17109,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.9118
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T20:50:57Z"
   }
  ],
  "intent": null,
