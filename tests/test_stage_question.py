@@ -225,7 +225,9 @@ class Facts(Fake):
     blocked = ""
 
     def text_at(self, path, ref):
-        assert (path, ref) == ("docs/ledger/TD-7.md", "trunk")
+        if ref != "trunk":
+            return None  # `work-pushed` reads the entry's list at the pull request's own refs, which has no `Group:`
+        assert path == "docs/ledger/TD-7.md"
         by = f"**Blocked by:** {self.blocked}\n" if self.blocked else ""
         return f"## TD-7: x\n\n**Status:** Open\n{by}\n**Why:** x\n"
 
