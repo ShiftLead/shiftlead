@@ -536,12 +536,11 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   so it adds no read to a brief's composition, a container node's included. Its text carries the old pin's
   cure in one sentence after the line: *where the line is refused because `--trailers` is unrecognized or `squash-message` is not
   a choice (a pin older than agent-cadence TD-233), merge with `gh pr merge {pr} --squash`*. That fallback lasts only until the repo's
-  next sync bump. The slot is the GitHub line, as `{gate}` and the home's PR reads assume `gh`; a
-  GitLab origin is outside these seams. The sync's own merge reads its tree instead (§6 *Sync*, `cadence.composes`). Every built-in brief or flow stage
+  next sync bump. That is GitHub's line; on GitLab the slot is `glab`'s (*What a brief says of a code host's tool*, below). The sync's own merge reads its tree instead (§6 *Sync*, `cadence.composes`). Every built-in brief or flow stage
   that has a session merge a PR names `{merge}`, never a bare `gh pr merge`, and says it is typed whole as
   one command, since `$m` does not survive a tool's separate calls: a line split at its `;` fails at
   `squash-message`, which finds no gate file, and nothing merges. That is never a cue to fall back to
-  the bare merge. The merge stays the literal `gh pr merge` before the line's ending, which a guard on that
+  the bare merge. The merge stays the literal `gh pr merge` (`glab mr merge` on GitLab) before the line's ending, which a guard on that
   command still sees), `{board}`
   (the board's path, whether or not it is there: a set `board:`, else `docs/user_attention/` where the checkout
   holds its `README.md`, else `docs/user_attention.md`, *`board:`* below; a missing board is the Repo page's warning,
@@ -562,6 +561,42 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   past the cap is refused by name and is there, and any other failure stops the start rather than tell
   the brief a seam is absent — after every other slot, and fill a supplement's text as they fill the
   template's. `commands:` is also read in its older list form, `[{name, run}]`.
+  **What a brief says of a code host's tool** (TD-4466; *designed, not built*, TD-4484; until then every brief names `gh`, on any host). A session
+  works a merge request with `glab` where it works a pull request with `gh`, so no built-in text names either by itself. Each command is a slot, filled by the kind of code host
+  the repo is on, and on GitHub it reads as it does today.
+
+  *The kind* is the `code_host` of the home's reading of the repo (§4.10 *Which code host a repo is on*), put on the config where a node's venv is, by each of the starts that
+  put that there: a stage's, an audit's, a job's and a seat's. Any other start asks `codehost.of` for a checkout on this host. `gitlab` takes the GitLab column. Any other kind, and none known, takes
+  GitHub's, as today: no team starts on those hosts (§4.9d). On a GitHub Enterprise host the `gh api` commands carry `--hostname <host>`, which `gh api` does not find by itself.
+
+  | slot | on GitHub | on GitLab |
+  |---|---|---|
+  | `{merge}` | the line above | `m=$(mktemp -d); <check> --pr {pr} --trailers "$m/gate"; <forge> squash-message {pr} --gate "$m/gate" --out "$m" && glab mr merge {pr} --yes --auto-merge=false --squash --sha "$(cat "$m/sha")" --squash-message "$(cat "$m/subject"; printf '\n\n'; cat "$m/body")"; r=$?; rm -rf "$m"; (exit $r)`, then the two sentences below |
+  | `{forge_cli}` | `gh` | `glab` |
+  | `{forge_pr}`, the commands on one | `gh pr` | `glab mr` |
+  | `{pr_merged}`, the last ten merged | `gh pr list --state merged --limit 10` | `glab mr list --merged --order merged_at --sort desc --per-page 10` |
+  | `{pr_merged_since}` | `gh pr list --state merged --search "merged:>=<that time, UTC>"` | `glab api --paginate "projects/:fullpath/merge_requests?state=merged&merged_after=<that time, UTC>&per_page=100"` |
+  | `{pr_merged_named}`, the merged ones whose title names an entry | `gh pr list --state merged --search "TD-n in:title"` | `glab api "projects/:fullpath/merge_requests?state=merged&in=title&search=TD-n"` |
+  | `{pr_diff}` | `gh pr diff <n>` | `git fetch origin && git fetch origin refs/merge-requests/<n>/head && git diff origin/<default>...FETCH_HEAD` |
+  | `{pr_conflict}`, how a conflict reads | `gh pr view <n> --json mergeable` must not say `CONFLICTING` | `glab mr view <n> -F json` must not say `"has_conflicts":true` |
+  | `{pr_branch}` | `gh pr view <n> --json headRefName` | `glab mr view <n> -F json`, its `source_branch` |
+  | `{pr_retarget}` | `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -f base=<default>` | `glab mr update <n> --target-branch <default>` |
+  | `{pr_edit}`, a title or a body | `gh api -X PATCH repos/<owner>/<repo>/pulls/<n>`, with `-f title=…` or `-F body=@<file>` | `glab mr update <n>`, with `--title "…"` or `--description-file <file>` |
+  | `{pr_ready}` | `gh pr ready <n>` | `glab mr update <n> --ready` |
+  | `{pr_closed_head}` | `git fetch origin pull/<n>/head` | `git fetch origin refs/merge-requests/<n>/head` |
+
+  - *The merge on GitLab* is agent-cadence's own GitLab line (its procedure `cadence.md`, step 5) with `--auto-merge=false`. Without that, `glab` asks GitLab to merge later wherever the head has a pipeline
+    still running, a job that may fail among them, and exits 0 with nothing merged. Two sentences follow the line: *It merged only where `glab mr view <n> -F json` then says `"state":"merged"`: `glab` can exit 0
+    on one that did not.* And the old pin's cure, as on GitHub, its merge `glab mr merge {pr} --yes --auto-merge=false --squash`. The message goes on the command line, so one past
+    128 KB fails there and merges nothing.
+  - *GitLab's diff is git's*, since GitLab cuts a long one short.
+  - *Who has it.* Every built-in text that names a command of either tool: the seats' templates (the sweeper, the auditor, the hunter, the tech lead, the grinder, the designer, the manager in both its forms), the
+    flows' own stage texts, the jobs' and the standard audits'. A repo's supplement may name the slots too, and what it writes out itself is its own. So **a GitLab team has every seat a GitHub team has**: its stages never merge, and the seats that land
+    a pull request of their own, the sweeper's and the tech lead's entry among them, merge by `{merge}`.
+  - *Two texts name both tools* and take no slot, since they act on many repos: the director's brief and `team_skill.md`. The feedback run's (`feedback.md`) is about ShiftLead's own repo, on github.com, and keeps `gh`.
+  - *A test* fails on any other built-in text of a brief, a flow, a job or a standard audit that holds a `gh` or `glab` command, `refs/merge-requests` or `pull/<n>/head` outside a slot.
+  - *The slots are layout slots* in every other way: recorded at the launch and replayed as recorded.
+
   **What the cadence's guide slot holds** (TD-3452, built by TD-3588). `{cadence_guide}` is a block with a section of its own, **The cadence's
   rules**, in each of those ten: in the stage, audit, job and reviewer templates just before how the work ends, in the
   others just before *Your own rules*. Their first sentence no longer names the rules, and no built-in template carries
