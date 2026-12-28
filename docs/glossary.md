@@ -325,7 +325,9 @@ not mix:
   (The *home* of an agent — its checkout — is a different, older sense; say *home host agent* when
   the context could mean either.) *Several homes on one repo*: each its own host agent, sharing only the repo's
   origin (design §4.4c, TD-2033; each home's file and a team belonging to one home are built, TD-3956, and two
-  writers on one branch, TD-3957, and one home doing the shared work, TD-3958; the rest designed, not built).
+  writers on one branch, TD-3957, and one home doing the shared work, TD-3958; what live sessions hold is told across
+  homes, TD-3959; one home promotes a live copy that is one for all, TD-3971; a press lifts the wait on it from a home
+  without the chores, TD-4141; the rest designed, not built).
 - **shared work** — what a repo needs done once whatever its teams: board answers, pull requests nobody holds, the
   sweeper (until TD-4413, from which each home fills its own, design §4.4d *The chores, one by one*), sync merges, the
   daily gate sweep (but for waits another home's own log answers), a rank place for an entry that has none, untagged

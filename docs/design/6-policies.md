@@ -2679,7 +2679,7 @@ is agent code and needs no grant; a session doing the same work does.
   **A wait that stands is told** (TD-2314). Under `auto: true` the policy's waits are drawn under FYI,
   uncounted (§4.5a *Inbox row: promote*), which is right for a settle of minutes and wrong for one that
   never ends. So once main is ahead of live, or unread (*A main that cannot be read keeps its block*; *designed, not built*, TD-2363: today an unread main drops the repo from the readings, so no such wait is counted or told), and the wait has stood for **`PROMOTE_STALE`** (two hours, four times
-  `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
+  `PROMOTE_MAX_WAIT`) by `since` (below), with nothing in flight, no other home's promote and no wait for one press after the shared work moved here (§4.4c), no hold, no failed precheck on main's head, and no failure whose `blocks` is main's head,
   the wait is **standing** (a failure at an older commit, which stops nothing, does not keep it from standing): the reading carries **`stale: {since, why}`** — `since` the time it counts from,
   `why` the policy's own reason for not starting, the text of the first precondition `unmet` names (*checks
   on main are unknown: no cadence/precheck on <sha7>*, *main cannot be read: …*; for (2) main's reading's own
@@ -2688,8 +2688,8 @@ is agent code and needs no grant; a session doing the same work does.
   and `stale.json`'s **`waiting`**, the first `auto` pass that found the policy not starting with none of
   the exclusions above standing — main ahead with a precondition unmet, or live or main unread (no
   `ahead_since`, so `waiting` alone) — written then, and cleared when the wait ends (a run starts, live
-  catches up) and on any pass where an exclusion stands (something in flight, a hold, a failed precheck
-  on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends; a readings'
+  catches up) and on any pass where an exclusion stands (something in flight, another home's promote or this home held back,
+  the wait for one press after the shared work moved here, a hold, a failed precheck on main's head, a failure whose `blocks` is main's head), so the count starts again once it ends; a readings'
   pass with `auto` off clears it too (a write only when the file holds it), so a stretch with `auto` off
   carries no count over: so turning `auto` on, ending a hold or
   clearing a failure while main is days ahead stands only two hours of `auto`'s own waiting later, never
