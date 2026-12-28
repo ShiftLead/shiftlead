@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "first-read",
- "holder": null,
+ "holder": "ao-shiftlead-first-read-td-4466",
  "branch": "design-td-4466",
  "pr": 7246,
  "entered_at": "2026-12-28T15:07:15Z",
@@ -12,7 +12,7 @@
   "first-read:changes-wanted": 3
  },
  "moves": 7,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -412,25 +412,25 @@
   },
   "ao-shiftlead-first-read-td-4466": {
    "claude-haiku-5-5": {
-    "input": 4,
-    "output": 1480,
-    "cache_read": 4068,
-    "cache_write": 26081,
-    "turns": 2,
+    "input": 10,
+    "output": 7059,
+    "cache_read": 30547,
+    "cache_write": 65995,
+    "turns": 5,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 0.006
+     "\u2248$": 0.017
     }
    },
    "claude-sonnet-5-6": {
-    "input": 64,
-    "output": 30632,
-    "cache_read": 3496254,
-    "cache_write": 289611,
-    "turns": 31,
+    "input": 90,
+    "output": 50896,
+    "cache_read": 5173286,
+    "cache_write": 455755,
+    "turns": 44,
     "unweighed": 0,
     "figure": {
-     "\u2248$": 1.8145
+     "\u2248$": 2.8495
     }
    }
   }
