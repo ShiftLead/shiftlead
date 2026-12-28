@@ -2,18 +2,19 @@
  "id": "TD-4482",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4482",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4482",
  "pr": 7271,
- "entered_at": "2026-12-28T19:43:48Z",
+ "entered_at": "2026-12-28T19:47:40Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "4187330ea216f9f0803b404b03e25524261497f4",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "4187330ea216f9f0803b404b03e25524261497f4",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:43:48Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 4187330ea. The design's claims check out in the code: the card index reads exactly the six parts named and only whole ids, so no prefix need be compared; the two per-repo readings depend on what the design lists; the Queue's reader replaces parts and never writes into one; the unnumbered look, the id search, the stage record's copy and the transcripts' listing are as described; every figure I could work out agrees (the shares of 712, 561 and 317 ms a tick, 188 ms, the thirds and halves). Worth keeping is answered and each line can be looked up; no control, page, model work or primer change is involved; the synopsis keeps its shape at 33 lines. Two minor findings, both the first read's and still open at this head. (1) minor: docs/synopses/TD-4482.md says reading each archived entry once brings the ledger's reading from fifteen seconds to seven; docs/history/TD-4482.md gives that step as 10.7 to 7.0 s, with 15.6 to 10.9 from dropping the second look for entries with no number. Say the three changes together bring it to seven. (2) minor: \u00a74.4 'threads' and TD-4489 count a job by its own thread's clock, but the sweep's and the reclaim's saves of git work run in a pool of four threads of their own (sessionorc/keptwork.py:549, WORK_SAVE_JOBS), so that processor time falls under 'the rest', not 'sweep'. TD-4489 should count those workers under 'sweep', or the design say they are in 'the rest'.",
+   "by": "ao-shiftlead-second-read-td-4482",
+   "to": "fact-check",
+   "head": "4187330ea216f9f0803b404b03e25524261497f4",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4482",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:44:54Z",
+    "ended": "2026-12-28T19:47:40Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 1455271,
+      "cache_write": 105864,
+      "input": 32,
+      "output": 6874,
+      "turns": 16,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.2601
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:47:40Z"
   }
  ],
  "intent": null,
