@@ -6,10 +6,13 @@ Pure: every function takes what was read. The reading and the writing are `shift
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from sessionorc import entryid, mail, stuck
 from sessionorc.instants import instant
 
 DIR = "homes"
@@ -25,11 +28,11 @@ def teams_of(doc: Mapping[str, Any] | None) -> dict[str, Any]:
 
 
 def listed(hid: str, doc: Mapping[str, Any], shared: Mapping[str, Any] | None, now: datetime) -> bool:
-    """A home is listed while its file has no `taken`; one with no team, claim or branch and no shared work reads as
-    absent once `seen` is 12 hours old."""
+    """A home is listed while its file has no `taken`; one with no team and no shared work reads as absent once `seen`
+    is 12 hours old, whatever it claims, since its claims and branches lapse by then too."""
     if doc.get("taken"):
         return False
-    if teams_of(doc) or doc.get("claims") or doc.get("branches"):
+    if teams_of(doc):
         return True
     if shared and shared.get("home") == hid:
         return True
@@ -83,6 +86,98 @@ def others_listed(
 ) -> dict[str, Mapping[str, Any]]:
     """The other listed homes' files, by id."""
     return {h: d for h, d in files.items() if h != me and listed(h, d, shared, now)}
+
+
+def name_of(hid: str, files: Mapping[str, Mapping[str, Any]]) -> str:
+    """The home's name; two alike are drawn with four characters of their ids."""
+    name = str((files.get(hid) or {}).get("name") or hid)
+    if sum(1 for d in files.values() if str(d.get("name")) == name) > 1:
+        return f"{name} ({hid[:4]})"
+    return name
+
+
+# -- what another home's live sessions hold (§4.4c *A claim no team made*) ---------------------------------
+
+_PR_REF = re.compile(r"(?:pr:|#)(\d+)")
+
+
+def canon_ref(ref: str) -> str:
+    """A claim's reference in one spelling: a pull request's `#12` and `pr:12` are one."""
+    m = _PR_REF.fullmatch(ref)
+    return f"pr:{int(m[1])}" if m else ref
+
+
+def same_ref(one: str, other: str, repo: str) -> bool:
+    """Whether two references of `repo` are one, by the test a lease is read by (`mail.same_claim`)."""
+    return mail.same_claim(mail.claim_key(canon_ref(one), repo), canon_ref(other), repo)
+
+
+@dataclass(frozen=True)
+class Claim:
+    """One claim another home's file carries: its reference, that home's name and the claim's instant."""
+
+    ref: str
+    name: str
+    at: str
+
+
+@dataclass(frozen=True)
+class Elsewhere:
+    """What the other listed homes' live sessions hold and no record of theirs says, as it counts now."""
+
+    claims: tuple[Claim, ...] = ()
+    branches: Mapping[str, str] = field(default_factory=dict)  # a branch: the name of the home standing on it
+
+    def claim(self, ref: str, repo: str) -> Claim | None:
+        return next((c for c in self.claims if same_ref(c.ref, ref, repo)), None)
+
+    def claimed(self, ref: str, repo: str) -> bool:
+        return self.claim(ref, repo) is not None
+
+    def holds_pr(self, row: Mapping[str, Any], repo: str) -> bool:
+        """Whether an open pull request is held there: claimed, on a branch a session there stands on, or for an entry
+        claimed there. A fork's branch is no branch of this repo, whatever its name."""
+        if isinstance(n := row.get("number"), int):
+            if self.claimed(f"pr:{n}", repo):
+                return True
+            if self.claims and any(self.claimed(e, repo) for e in _entries_of(row, n, repo)):
+                return True
+        return not row.get("fork") and row.get("branch") in self.branches
+
+
+def _entries_of(row: Mapping[str, Any], number: int, repo: str) -> set[str]:
+    """The entries an open pull request is for: the one id its branch holds, wherever in the name, as an offer matches
+    it (`stage_work.named_ids`), and the one rule 13 reads it by, from the branch's start or else the title."""
+    ids = set(entryid.branch_ids(str(row.get("branch") or ""), entryid.prefixes_of(repo)))
+    out = ids if len(ids) == 1 else set()
+    if named := stuck.pr_entries(repo, {"open": [row]}).get(number):
+        out = out | {named}
+    return out
+
+
+NOWHERE = Elsewhere()  # a home alone, or one whose branch was not read
+
+
+def elsewhere(
+    files: Mapping[str, Mapping[str, Any]], shared: Mapping[str, Any] | None, me: str, now: datetime
+) -> Elsewhere:
+    """The other listed homes' claims, each for `LEASE_TTL` from its `at`, and their branches for as long from their
+    file's `seen`, so a home that stopped keeps nothing past half a day."""
+    claims: list[Claim] = []
+    branches: dict[str, str] = {}
+    for hid, doc in sorted(others_listed(files, shared, me, now).items()):
+        name = name_of(hid, files)
+        got = doc.get("claims")
+        for ref, claim in sorted(got.items()) if isinstance(got, Mapping) else ():
+            at = instant(claim.get("at")) if isinstance(claim, Mapping) else None
+            if at is not None and now - at < mail.LEASE_TTL:
+                claims.append(Claim(str(ref), name, str(claim["at"])))
+        seen = instant(doc.get("seen"))
+        theirs = doc.get("branches")
+        if isinstance(theirs, Mapping) and seen is not None and now - seen < mail.LEASE_TTL:
+            for branch in theirs:
+                branches.setdefault(str(branch), name)
+    return Elsewhere(tuple(claims), branches)
 
 
 def home_of_path(path: str) -> str | None:

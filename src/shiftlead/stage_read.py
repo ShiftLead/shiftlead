@@ -508,6 +508,7 @@ class EntryFacts:
     holds_new: bool = False
     flow_text: str | None = None
     gates: bool = True
+    claimed_elsewhere: bool = False  # a live session of another home claims it, so it is offered to nobody (§4.4c)
 
 
 def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | None:
@@ -554,7 +555,7 @@ def reading_on(record: Mapping[str, Any] | None, f: EntryFacts) -> Reading | Non
         handed = record if record is not None and record.get("sent_back_closed") else {}
         passed = {x.get("pr") for x in handed.get("set_aside") or [] if isinstance(x, Mapping)}
         return Reading(
-            pickable=f.entry is not None and pickable_on(f.entry, f.team),
+            pickable=f.entry is not None and not f.claimed_elsewhere and pickable_on(f.entry, f.team),
             work=entry_work(
                 f.tid, [r for r in f.rows if r.get("number") not in passed], held=f.held, jobs=f.jobs, repo=f.repo
             ),
