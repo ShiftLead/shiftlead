@@ -72,7 +72,7 @@ with sync_playwright() as p:
     pg.goto(url + "/queue?filter=needs-you", wait_until="load")
     pg.wait_for_selector("#qmore")
     out["order_stubbed"] = pg.evaluate("AO.qEntryOrder()")
-    past = pg.evaluate("JSON.parse(document.querySelector('#qcards').dataset.past)")
+    past = pg.evaluate("AO.qPast(document).filter((s) => s.group === 'up_next')")
     pg.click("#qmore")
     pg.wait_for_function(WHOLE, timeout=20000)
     out["order_whole"] = pg.evaluate("AO.qEntryOrder()")
@@ -229,7 +229,7 @@ with sync_playwright() as p:
     # a bare /queue#<a card the switch hides (a Waiting one past the ten, a stub, TD-3330)>, the switch remembered:
     # the rest is read, never the restore's bounded read drawn, and the page lands on the card with the picks gone
     calm = pg.evaluate(
-        "JSON.parse(document.querySelector('#qwaiting').dataset.wpast).find((s) => s.status !== 'needs you').id")
+        "AO.qPast(document).filter((s) => s.group === 'waiting').find((s) => s.status !== 'needs you').id")
     pg.evaluate("localStorage.setItem('ao.qpicks', JSON.stringify('?filter=needs-you'))")
     pg.goto("about:blank")  # from /queue the address below would be a fragment's move, no load
     reads.clear()
@@ -527,7 +527,7 @@ with sync_playwright() as p:
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qwmore")
     out["load"] = pg.evaluate(STATE)
-    wpast = pg.evaluate("JSON.parse(document.querySelector('#qwaiting').dataset.wpast)")
+    wpast = pg.evaluate("AO.qPast(document).filter((s) => s.group === 'waiting')")
     out["order_stubbed"] = pg.evaluate("AO.qEntryOrder()")
     out["wmsgs"] = [m for s in wpast for m in s["msgs"]]
     out["upmsgs"] = pg.evaluate(
@@ -660,7 +660,7 @@ STATE = '''() => {
   const d = document.querySelector("#qcompleted .qdone"), m = document.querySelector("#qdmore");
   const vis = (el) => el.getBoundingClientRect().height > 0;
   return { lines: d.querySelectorAll(".qdline").length, shown: [...d.querySelectorAll(".qdline")].filter(vis).length,
-    stubbed: d.dataset.dpast !== undefined, stubs: d.dataset.dpast ? JSON.parse(d.dataset.dpast).length : 0,
+    stubbed: d.dataset.dpast !== undefined, stubs: (AO.qLinePast(document) || []).length,
     line: m && vis(m) ? m.textContent : "",
     heading: document.querySelector('#qcompleted .qghead .qwinword[data-wv="day"] .qshare').textContent,
     none: !document.querySelector("#qcompleted .qdnone").hidden };
@@ -680,7 +680,7 @@ with sync_playwright() as p:
     pg.goto(url + "/queue", wait_until="load")
     pg.wait_for_selector("#qdmore")
     out["load"] = pg.evaluate(STATE)
-    dpast = pg.evaluate("JSON.parse(document.querySelector('#qcompleted .qdone').dataset.dpast)")
+    dpast = pg.evaluate("AO.qLinePast(document)")
     out["entries"] = pg.evaluate(
         "[...document.querySelectorAll('#qcompleted .qdline')].reduce((n, l) => n + Number(l.dataset.n), 0)"
     ) + sum(s["n"] for s in dpast)
@@ -845,7 +845,7 @@ with sync_playwright() as p:
     out["data"] = landed(held["card"])
 
     load()
-    stub = pg.evaluate("JSON.parse(document.querySelector('#qcards').dataset.past)[50]")
+    stub = pg.evaluate("AO.qPast(document).filter((s) => s.group === 'up_next')[50]")
     named = next(x for x in [*stub.get("ids", []), stub["id"]] if "#" in x)
     out["stubbed_before"] = pg.evaluate("(c) => !document.querySelector(`.qcard[data-card='${c}']`)", stub["id"])
     pg.evaluate(PRESS, named)

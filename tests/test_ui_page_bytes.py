@@ -416,7 +416,7 @@ def test_the_seeded_queue_holds_the_live_counts_and_shapes(tmp_path, monkeypatch
         drawn = [c for c in cards if f" g-{group}" in c[:200]]
         # as heavy as the live ones: a big card, folds, synopsis links and Decide items about some
         # a ticket draws no rows, folds or synopsis links (TD-3494): its entries are its data
-        assert max(c.split("data-entries=", 1)[1].split("'")[1].count('"q": ') for c in drawn) >= 20, group
+        assert max(c.split("data-entries=", 1)[1].split("'")[1].count('"q":') for c in drawn) >= 20, group
         assert sum('data-msg="m-group' in c for c in drawn) >= len(drawn) // 3, group
 
 
@@ -516,9 +516,19 @@ def test_the_repo_pages_doing_cuts_each_team_as_its_card_does():
 # ---- the Queue's Up next (§4.5 screen 12 *Up next*: *Only what is shown*, TD-3246) ----
 
 
+def _stubs(got: list) -> list:
+    """Card stubs with their usual values back, as `AO.qPast` puts them (`test_ui_queue_sent` holds the two to one
+    answer)."""
+    return [
+        {"ids": [s["id"]], "repos": [s["id"].partition("#")[0]], "status": "ready", "done": [], "msgs": [], "keys": [],
+         "director": False} | s
+        for s in got
+    ]  # fmt: skip
+
+
 def _past(html: str) -> list | None:
     got = re.search(r"data-past='([^']*)'", html)
-    return json.loads(unescape(got.group(1))) if got else None
+    return _stubs(json.loads(unescape(got.group(1)))) if got else None
 
 
 def _upnext(html: str) -> str:
@@ -531,7 +541,7 @@ def _waiting(html: str) -> str:
 
 def _wpast(html: str) -> list | None:
     got = re.search(r"data-wpast='([^']*)'", _waiting(html))
-    return json.loads(unescape(got.group(1))) if got else None
+    return _stubs(json.loads(unescape(got.group(1)))) if got else None
 
 
 def _worder(html: str) -> list:
@@ -782,7 +792,9 @@ LIVE_DAY = COMPLETED_DAY  # the live Queue's day lines on 2026-12-16
 
 def _dpast(html: str) -> list | None:
     got = re.search(r"data-dpast='([^']*)'", html)
-    return json.loads(unescape(got.group(1))) if got else None
+    if not got:
+        return None
+    return [{"n": 1, "repos": [s["ids"][0].partition("#")[0]]} | s for s in json.loads(unescape(got.group(1)))]
 
 
 def _lines(html: str) -> list[str]:

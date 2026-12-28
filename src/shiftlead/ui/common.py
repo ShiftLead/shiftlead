@@ -44,6 +44,7 @@ from . import help as helpmod
 from . import render as rendermod
 from . import timing, uiconf
 from .icons import role_svg
+from .sent import sent
 
 HERE = Path(__file__).parent
 log = logging.getLogger("uvicorn.error")  # the logger uvicorn already shows on the console
@@ -638,6 +639,7 @@ def shown_id(ref: Any, repo: Any = None) -> str:
 
 
 templates.env.filters["shown_id"] = shown_id
+templates.env.filters["sent"] = sent
 templates.env.globals["entry_prefixes"] = entryid.prefix_map  # what `app.js`'s reader of an id takes (`<body>`)
 templates.env.globals["only_entry_repo"] = entryid.only_repo
 templates.env.globals["own_repo"] = own_repo
