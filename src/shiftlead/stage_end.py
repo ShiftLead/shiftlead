@@ -27,7 +27,7 @@ import yaml
 
 from sessionorc import board, entryid, held, ledger, ledgerboard, reports, workorders
 from sessionorc.held import REST_FILES_CAP
-from shiftlead import flow3, homes, repoconfig, stage_question, stage_work
+from shiftlead import findings, flow3, homes, repoconfig, stage_question, stage_work
 from shiftlead.flow3 import sets_aside
 from shiftlead.stage_start import CHECK_WAITS
 from shiftlead.stagerecord import (
@@ -509,9 +509,9 @@ def _check_pushed(
         raise Refused(f"pull request #{pr.number}'s precheck is not green at its head")
     if stage["does"] == "build" and (where["to"] == "merge" or (after is not None and after["does"] == "review")):
         archived = f"docs/ledger/archive/{tid}.md"
-        if not any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files):
-            if _left_to_a_last_step(facts, records, tid, pr):
-                return pr, True
+        gone = any(f == archived or f.endswith(f"/archive/{tid}.md") for f in pr.files)
+        left = not gone and _left_to_a_last_step(facts, records, tid, pr)
+        if not gone and not left:
             instead = ""
             if _moved_readme(facts, records, pr.base) is not None:
                 instead = (
@@ -519,7 +519,32 @@ def _check_pushed(
                     "**Last step:** and nothing else in its `Blocked by`"
                 )
             raise Refused(f"pull request #{pr.number} does not archive {tid}: archive the entry on the branch{instead}")
+        _check_findings(facts, records, tid, pr)
+        return pr, left
     return pr, False
+
+
+def _check_findings(facts: Facts, records: Records, tid: str, pr: PullRequest) -> None:
+    """An entry with a `Group:` has an end on each finding (§4.9c *A build ends each finding, and may leave the
+    rest*): read at the pull request's head and on the default branch, asked of the forge for this check. A live check
+    is checked as before."""
+
+    def at(ref: str, other: str, *, archived: bool = True) -> str | None:
+        def read(path: str) -> str | None:
+            return facts.text_at(path, ref)
+
+        return findings.entry_text(read, records.ledger, other, archived=archived)
+
+    head, base = at(pr.head, tid), at(pr.base, tid)
+    found = ledgerboard.entries(head or base or "")
+    if found and ledgerboard.first_word(found[0]["fields"].get("kind")) == "live-check":
+        return
+
+    def added(other: str) -> str | None:
+        return None if at(pr.base, other) is not None else at(pr.head, other, archived=False)
+
+    if why := findings.refusal(tid, head, base, functools.partial(at, pr.head), added):
+        raise Refused(why)
 
 
 def _pushed_pr(record: dict[str, Any], facts: Facts, repo: str = "") -> PullRequest:
