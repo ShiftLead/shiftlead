@@ -140,7 +140,7 @@ class AuditFacts:
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None  # the hosts' full disk spells (§4.6, TD-3461)
     # whether a team is not on this home's list (another home's, or one no home lists), and the audits another home
     # runs, by key, with its name (§4.4c, TD-3958)
-    foreign: Callable[[str], bool] = lambda _team: False
+    foreign: Callable[[str], bool] | None = None  # None: no homes' files read, so every team is this home's
     left: Mapping[str, str] = field(default_factory=dict)
 
 
@@ -361,18 +361,21 @@ def list_open(
 def last_run(
     store: StageStore, team: str, key: str, run: Mapping[str, Any] | None, f: AuditFacts
 ) -> tuple[Mapping[str, Any] | None, bool]:
-    """`run`, the team's own record, as a start reads it, and whether another team's run under way holds the start
+    """`run`, the team's own record, as a start reads it, and the team whose run under way holds the start, "" for none
     (§4.4c *An audit goes on from its last run*): the newest by `started_at` of it and the records under the same key of
     every team not on this home's list. A run of this team under way, or measured and not started, is its own."""
     if run and (
         run.get("holder") or stage_audit.measuring(run) or (run.get("measure") == "done" and not run.get("ended"))
     ):
-        return run, False
-    theirs = [r for t, r in _records(store, key).items() if t != team and f.foreign(t)]
-    newest = stage_audit.newest([*theirs, *([run] if run else [])])
+        return run, ""
+    if f.foreign is None:
+        return run, ""
+    theirs = {t: r for t, r in _records(store, key).items() if t != team and f.foreign(t)}
+    newest = stage_audit.newest([*theirs.values(), *([run] if run else [])])
     if newest is None or newest is run:
-        return run, False
-    return stage_audit.carried(run, newest), stage_audit.under_way(newest, f.now)
+        return run, ""
+    owner = next(t for t, r in theirs.items() if r is newest)
+    return stage_audit.carried(run, newest), owner if stage_audit.under_way(newest, f.now) else ""
 
 
 def repo_newest(
@@ -386,7 +389,7 @@ def repo_newest(
         return None
     owner = next(t for t, v in records.items() if v is run)
     held = str(run.get("holder") or "")
-    if owner != team and f.foreign(owner):
+    if owner != team and f.foreign is not None and f.foreign(owner):
         # its session is another home's to see: it holds the run for 24 hours from its start, whatever is read here
         run = (
             {**run, "holder": held or "another home"} if stage_audit.under_way(run, f.now) else {**run, "holder": None}
@@ -418,7 +421,7 @@ def _listed(
     got = list_open(ends[-1] if ends else None, r.pr_state, r.entry_open)
     if got != "unfiled":
         return replace(s, list_open=got)
-    if owner != team and f.foreign(owner):  # not this home's record to write (§4.4c)
+    if owner != team and f.foreign is not None and f.foreign(owner):  # not this home's record to write (§4.4c)
         return replace(s, list_open=False, repo_run=stage_audit.without_end(run, ends[-1]))
     with store.locked():
         current = store.audit(owner, key)
@@ -839,7 +842,7 @@ def step(
     except (StateError, ValueError):  # the record stands as read; the next pass tries again
         log.exception("the handed pull requests of audit %s/%s could not be written", team, key)
     listed = flow3.list_of(audit) is not None
-    view, waits = run, False
+    view, waits = run, ""
     if not listed:
         try:
             view, waits = last_run(store, team, key, run, f)

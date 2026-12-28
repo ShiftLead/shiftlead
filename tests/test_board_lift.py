@@ -6,7 +6,7 @@ its bare origin; every landed commit passes ledgerboard's tripwire."""
 from __future__ import annotations
 
 import subprocess
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -454,7 +454,7 @@ def test_a_gated_archive_cut_short_before_its_merge_is_closed_and_archived_again
     with pytest.raises(Stopped):
         board.archive_entry(repo, "TD-190", "its last part merged")
     monkeypatch.setattr(board, "_gh", real)
-    got = cutshort.sweep([repo], now=datetime.now(UTC) + timedelta(seconds=board.BOUND + 60))
+    got = cutshort.sweep([repo], cutshort.look([repo]))
     assert [(d["pr"], d["action"]) for d in got] == [(1, "closed")]
     assert board.archive_entry(repo, "TD-190", "its last part merged").get("commit")
     git(repo, "fetch", "-q", "origin")

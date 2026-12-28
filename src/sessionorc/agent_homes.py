@@ -78,14 +78,15 @@ class HomesMixin:
             self.host_store.save(self._host_rec)  # type: ignore[attr-defined]
         return hid
 
-    async def _homes_me(self, root: str) -> dict[str, Any]:
-        """This home for the repo at `root`: `{id, name, login}`."""
+    async def _homes_me(self, root: str, login: bool = True) -> dict[str, Any]:
+        """This home for the repo at `root`: `{id, name, login}`; `login` False leaves the account unread, for a call
+        that reads none, so it asks the code host nothing."""
         hid = self._homes_id()
         remote = str((self._repos.get(root) or {}).get("remote") or "")  # type: ignore[attr-defined]
         if not remote:
             remote = await asyncio.to_thread(reports.git_origin, root) or ""
-        login = await asyncio.to_thread(self._homes_login, remote) if remote else None
-        return {"id": hid, "name": hosts.local_host().name, "login": login}
+        account = await asyncio.to_thread(self._homes_login, remote) if remote and login else None
+        return {"id": hid, "name": hosts.local_host().name, "login": account}
 
     async def _homes(
         self, root: str, op: str, *, in_turn: Callable[[], Awaitable[dict[str, Any]]] | None = None, **kw: Any
@@ -94,7 +95,7 @@ class HomesMixin:
         `in_turn` gives the arguments read from this home's own state, once the turn is taken: a call that waited behind
         a **Delete** reads them as the Delete left them."""
         repo = PurePath(root).name
-        me = await self._homes_me(root)
+        me = await self._homes_me(root, login=op != "shared")
         async with self._homes_lock(repo):
             me["id"] = self._homes_id()  # as `--new-id` left it, where this call waited behind one
             if in_turn is not None:

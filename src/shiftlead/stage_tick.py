@@ -589,7 +589,7 @@ def _not_live_checks(root: Path, ref: str, entries: Collection[Mapping[str, Any]
         block = {"each_home": True}
     if not (block or {}).get("each_home"):
         return frozenset()
-    where = str(ledger.ledger_path(root).relative_to(root)).removesuffix(".md")
+    where = ledger.ledger_path(root).removesuffix(".md")
     out: set[str] = set()
     for e in entries:
         if e.get("kind") != "live-check":
@@ -944,6 +944,8 @@ def _jobs(
     protected: Collection[str] | None = None,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    ours: Callable[[], bool] | None = None,
+    begins: stage_job_tick.Begins | None = None,
 ) -> dict[str, Any]:
     """The jobs' pass, once the teams' pass is done: each team's flow as its records read it, the last good copy
     while it fails (`team_flow`), and the rows, with each open board answer's own pull request read by its number.
@@ -999,6 +1001,8 @@ def _jobs(
         protected=protected,
         disk_full=disk_full,
         elsewhere=elsewhere,
+        ours=ours,
+        begins=begins,
     )
 
 

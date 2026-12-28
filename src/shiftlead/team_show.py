@@ -672,7 +672,7 @@ def audit_rounds(
             except UNREADABLE:
                 continue
             if waits:
-                out[key] = "waits for another team's run"
+                out[key] = f"waits for {waits}'s run"
                 continue
         if every is not None and every.unit == "merged-pull-requests" and run and run.get("base"):
             if count is None:

@@ -716,7 +716,7 @@ class StageMixin:
             return
         # this home's id whatever was read: a shared duty asks `shared.json` in its own write's span (§4.4c)
         args = {**args, "home": self._homes_id()}  # type: ignore[attr-defined]
-        args["live_commit"] = self._live_commits().get(repo, "") if self._promotes_read else ""  # type: ignore[attr-defined]
+        args["live_commit"] = self._live_commits().get(repo, "") if getattr(self, "_promotes_read", False) else ""  # type: ignore[attr-defined]
         if branch_of_homes is not None:
             elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)
             args = {
