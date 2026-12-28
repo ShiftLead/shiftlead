@@ -359,6 +359,37 @@ async def test_an_adapter_with_no_said_is_named_and_one_that_raises_fails_the_ho
     assert "permission denied" in failed[0]["why"]
 
 
+@pytest.mark.integration
+async def test_a_profile_that_raises_leaves_the_adapters_other_profiles_read(agent, stubs, capsys, no_scrub):
+    def said(needle, since, until, profile=""):
+        if profile == "broken":
+            raise OSError("permission denied")
+        return [Said("a", AT, said_line("ao one"))]
+
+    stubs.profiles = lambda: [{"name": "broken"}, {"name": "whole"}]
+    stubs.said = said
+    code, reply = await run_command(capsys)
+    assert code == 1 and [g["key"] for g in reply["groups"]] == ["ao one"]
+    failed = [u for u in reply["unread"] if u["failed"]]
+    assert [u["adapter"] for u in failed] == ["saidstub"]
+    assert failed[0]["why"] == "profile 'broken': OSError: permission denied"
+
+
+@pytest.mark.integration
+async def test_a_record_named_ledger_leaves_the_commands_word_in_keys_and_text(
+    agent, stubs, scripts, monkeypatch, capsys
+):
+    monkeypatch.setattr(fr, "install_checkout", lambda raw: str(ROOT))
+    monkeypatch.setattr(fr, "gather_pairs", lambda names, ao: [("ledger", "seat"), ("zorblax", "seat")])
+    stubs.lines = (
+        Said("a", AT, said_line("ledger.py set", "the ledger refused zorblax", "ledger.py")),
+        Said("b", AT, said_line("agent-cadence run ledger.py set", "the ledger again", "ledger.py")),
+    )
+    code, reply = await run_command(capsys)
+    assert code == 0 and [(g["key"], g["sessions"]) for g in reply["groups"]] == [("ledger.py set", 2)]
+    assert sorted(x["said"] for x in reply["groups"][0]["lines"]) == ["the ledger again", "the ledger refused <seat>"]
+
+
 @pytest.mark.unit
 def test_past_its_bound_an_entry_keeps_the_newest_and_counts_the_rest():
     rows = [{"text": str(n)} for n in range(10)]

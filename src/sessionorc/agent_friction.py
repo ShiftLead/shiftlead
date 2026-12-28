@@ -54,7 +54,7 @@ class FrictionMixin:
 def _said(lo: datetime, hi: datetime, held: set[str]) -> dict[str, Any]:
     """This host's entry, in a thread: `{lines: [{conversation, at, text}], unread: [{adapter, why, failed}],
     cut}`, oldest first, a conversation two profiles list read once. An adapter with no `said` is named and not
-    failed; one that raises, or knows no profile it listed, is failed and the others are still read."""
+    failed; a profile that raises, or that its adapter does not know, is failed and the others are still read."""
     seen: dict[tuple[str, str, str], dict[str, str]] = {}
     unread: list[dict[str, Any]] = []
     for name in adapters.names():
@@ -66,20 +66,41 @@ def _said(lo: datetime, hi: datetime, held: set[str]) -> dict[str, Any]:
             continue
         try:
             listed = [str(p.get("name")) for p in ad.profiles()] if callable(getattr(ad, "profiles", None)) else []
-            for profile in dict.fromkeys(listed or [""]):  # no profiles listed: the tool's own default home
-                got = ad.said(friction.WORD, lo, hi, profile)
-                if got is None:
-                    unread.append({"adapter": name, "why": f"it knows no profile {profile!r}", "failed": True})
-                    continue
-                for s in got:
-                    text = friction.opening(s.text)
-                    if text is None or s.conversation in held:
-                        continue
-                    line = {"conversation": s.conversation, "at": s.at, "text": text[: friction.LINE_CHARS]}
-                    seen.setdefault((s.conversation, s.at, line["text"]), line)
         except Exception as e:  # noqa: BLE001 — one adapter's failure is said, and the others are still read
-            log.exception("adapter %s could not say its lines", name)
+            log.exception("adapter %s could not list its profiles", name)
             unread.append({"adapter": name, "why": f"{type(e).__name__}: {e}", "failed": True})
+            continue
+        for profile in dict.fromkeys(listed or [""]):  # no profiles listed: the tool's own default home
+            _ask(ad, name, profile, lo, hi, held, seen, unread)
     ordered = sorted(seen.values(), key=lambda x: (instant(x["at"]) or lo, x["conversation"]))
     lines, cut = friction.bounded(ordered, friction.REPLY_BYTES)
     return {"lines": lines, "unread": unread, "cut": cut}
+
+
+def _ask(
+    ad: Any,
+    name: str,
+    profile: str,
+    lo: datetime,
+    hi: datetime,
+    held: set[str],
+    seen: dict[tuple[str, str, str], dict[str, str]],
+    unread: list[dict[str, Any]],
+) -> None:
+    """One profile's lines into `seen`; its failure into `unread`, the profile named, so the adapter's other
+    profiles are still read."""
+    who = f"profile {profile!r}: " if profile else ""
+    try:
+        got = ad.said(friction.WORD, lo, hi, profile)
+        if got is None:
+            unread.append({"adapter": name, "why": f"it knows no profile {profile!r}", "failed": True})
+            return
+        for s in got:
+            text = friction.opening(s.text)
+            if text is None or s.conversation in held:
+                continue
+            line = {"conversation": s.conversation, "at": s.at, "text": text[: friction.LINE_CHARS]}
+            seen.setdefault((s.conversation, s.at, line["text"]), line)
+    except Exception as e:  # noqa: BLE001 — one profile's failure is said, and the others are still read
+        log.exception("adapter %s could not say its lines for profile %r", name, profile)
+        unread.append({"adapter": name, "why": f"{who}{type(e).__name__}: {e}", "failed": True})
