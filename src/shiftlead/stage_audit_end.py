@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -263,7 +263,9 @@ def end_audit(
     leased: bool = False,
     filing: int | None = None,
     cap: Callable[[str, str], flow3.Batch | None] = lambda _team, _key: None,
-    check_filing: Callable[[Sequence[str], int, Mapping[str, Any], flow3.Batch], tuple[str | None, str]] | None = None,
+    check_filing: (
+        Callable[[Sequence[str], int, Mapping[str, Any], flow3.Batch, Collection[str]], tuple[str | None, str]] | None
+    ) = None,
     listed: Callable[[str, str], int | None] = lambda _team, _key: None,
     check_list: Callable[[Sequence[str], int, int], tuple[str | None, str]] | None = None,
     waive: str | None = None,
@@ -279,7 +281,8 @@ def end_audit(
     the repo (`ids.json`'s `given`).
 
     `filing` is `--filing <n>`; `cap(team, key)` the audit's `batch:` limit (None: no `batch:`); `check_filing(named,
-    n, run, cap)` reads the filing pull request and returns `(why it is refused or None, the head it read)`
+    n, run, cap, mine)` (`mine` the named ids handed out in the run)
+    reads the filing pull request and returns `(why it is refused or None, the head it read)`
     (`stage_audit_filing.refusal`, TD-3038). `listed(team, key)` is the audit's `list:` (None: none) and
     `check_list(named, n, cap)` its check, as `check_filing`'s (`stage_audit_filing.list_refusal`, TD-3645); an accepted
     end of such an audit that reads its range is kept in the record's `ends`.
@@ -338,9 +341,13 @@ def end_audit(
                 raise Refused(refused)
             if holder := _named_by(store, fix_pr):
                 raise Refused(f"pull request #{fix_pr} is named by the open record of {holder}: it is not this run's")
+        mine: set[str] = set()
         if filed:
             mine = filed_in_run(given(), caller, run.get("started_at"))
-            if stray := [t for t in filed if t not in mine]:
+            # under `batch:` an id not handed out may be an open entry the filing pull request added findings to,
+            # which its check reads (§4.9c *A later run adds to an open entry in place of filing another*)
+            adds = batch is not None and filing is not None
+            if (stray := [t for t in filed if t not in mine]) and not adds:
                 raise Refused(
                     f"{', '.join(stray)} {'was' if len(stray) == 1 else 'were'} not filed in this run: name only the "
                     "entries whose ids `ao td reserve` gave you since the run started"
@@ -354,7 +361,7 @@ def end_audit(
             elif check_filing is None:
                 raise Refused("the filing pull request could not be read: try again")
             else:
-                why, head = check_filing(filed, filing, run, batch)
+                why, head = check_filing(filed, filing, run, batch, mine & set(filed))
             if why:
                 raise Refused(why)
         measures, waive_max = coverage_of(owner, key)
