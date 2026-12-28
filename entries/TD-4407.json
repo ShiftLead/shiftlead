@@ -2,17 +2,18 @@
  "id": "TD-4407",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4407",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4407",
  "pr": 7241,
- "entered_at": "2026-12-28T15:26:49Z",
+ "entered_at": "2026-12-28T15:30:35Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "75ed99fe8acb4a9fa31bc56b82fd094445e3d2e1",
+   "head": "527e0a3ae80002e07747de0447afcf76430dd30c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T15:26:49Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 527e0a3ae. Both findings of the last round are fixed (docs/glossary.md audit row; the semicolon in \u00a74.9c check rule 10), and cadence/precheck is green on this head. The code, briefs, tests and both shots do what the Done when asks. Three minor findings, none blocking. 1. minor: docs/design/4.5a-controls.md:257 (row *Does it flow?*) says the band draws \"its same-model warnings\"; the older batch form now adds a second kind of warning, which the same band draws (flows.js drawChecks). Cure: say \"its warnings (a same-model review, an older `batch:`)\". 2. minor: src/shiftlead/stage_audit_filing.py `_entry_problem` compares the whole `Kind:` value with `design-first`, where board.py, board_moved.py and gatesweep.py read `ledgerboard.first_word`; I ran an entry of two findings with `Kind: Design-first (Paul)` and it was taken. No open entry here is written so. Cure: use `lb.first_word`. 3. minor: the pull request body still says it carries the 15 lines of #7237 in two test files; after the merge of main they are no longer in its diff. Cure: drop that paragraph.",
+   "by": "ao-shiftlead-review-td-4407",
+   "to": "protected-read",
+   "head": "527e0a3ae80002e07747de0447afcf76430dd30c",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4407",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T15:28:55Z",
+    "ended": "2026-12-28T15:30:35Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 399795,
+      "cache_write": 119152,
+      "input": 12,
+      "output": 4236,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.1179
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 16,
+      "output": 6463,
+      "cache_read": 740912,
+      "cache_write": 137869,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.3805
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T15:30:35Z"
   }
  ],
  "intent": null,
