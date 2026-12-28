@@ -2,18 +2,19 @@
  "id": "TD-4123",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "protected-read",
- "holder": "ao-shiftlead-protected-read-td-4123",
+ "stage": "build",
+ "holder": null,
  "branch": "build-td-4123",
  "pr": 7252,
- "entered_at": "2026-12-28T16:22:15Z",
+ "entered_at": "2026-12-28T16:36:08Z",
  "counts": {
   "build:work-pushed": 2,
   "review:changes-wanted": 1,
-  "review:ship": 1
+  "review:ship": 1,
+  "protected-read:changes-wanted": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -24,6 +25,11 @@
    "head": "de9aa792cfb5110623d39e88b60f64a2f4a1ebad",
    "stage": "review",
    "outcome": "ship"
+  },
+  "protected-read": {
+   "head": "de9aa792cfb5110623d39e88b60f64a2f4a1ebad",
+   "stage": "protected-read",
+   "outcome": "changes-wanted"
   }
  },
  "history": [
@@ -206,6 +212,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T16:22:15Z"
+  },
+  {
+   "from": "protected-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at de9aa792cfb5110623d39e88b60f64a2f4a1ebad. The code does what the entry's Done when and design \u00a74.7 ask, but the change leaves one design statement false. 1. build-changing: publish_check (src/shiftlead/feedback_report.py:620) now writes its accept file with tempfile.mkstemp in the temp directory, while docs/design/4.7-cli.md:654-656 still says <accept> is <out> with .accept added, written beside it. This behaviour of ao feedback report changed with no design change in the pull request, docs/history/TD-4123.md does not record it, and the function's own docstring (line 618) still says --accept <out>.accept. Say in \u00a74.7 that the accept file is a temporary file, never beside <out>, and removed after the check; add the line to the history; correct the docstring. The code itself is right. 2. minor, still open from the last round and reproduced here: friction.run compares the raw line before fields takes off the closing backtick, so one line written bare in one conversation and wrapped in backticks in another counts as 2 lines from 2 sessions, where \u00a74.7 counts a quotation once. Compare the parsed fields, with a test. Checked here: tests/test_friction.py, tests/test_feedback_report.py and tests/conformance/test_conformance.py pass, lint passes, and the head merges into main without conflict. A further run of the history, identity, disk and digest tests did not get a machine test slot, so for those I rely on the green cadence/precheck on this head.",
+   "by": "ao-shiftlead-protected-read-td-4123",
+   "to": "build",
+   "head": "de9aa792cfb5110623d39e88b60f64a2f4a1ebad",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-protected-read-td-4123",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T16:22:50Z",
+    "ended": "2026-12-28T16:36:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1068725,
+      "cache_write": 113807,
+      "input": 22,
+      "output": 7888,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.282
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T16:36:08Z"
   }
  ],
  "intent": null,
