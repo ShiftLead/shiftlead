@@ -2,17 +2,18 @@
  "id": "TD-4342",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4342",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4342",
  "pr": 7206,
- "entered_at": "2026-12-28T06:41:36Z",
+ "entered_at": "2026-12-28T07:21:58Z",
  "counts": {
   "build:work-pushed": 3,
-  "review:changes-wanted": 2
+  "review:changes-wanted": 2,
+  "review:ship": 1
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "c67de7492a5f72380b6779c5748320fa542fedf8",
+   "head": "3bbe146b2dbd5d9b4ec5ba82ec2319744fca30ee",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -254,6 +255,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T06:41:36Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 3bbe146b2dbd5d9b4ec5ba82ec2319744fca30ee. Both findings of the last round are fixed: design \u00a74.5's 850 KB paragraph says TD-4342 is built, and the byte figures are read with TD-4343 in. The code does what \u00a74.5 *A ticket sends what it shows* says, the entry's *Done when* tests are there, the screenshot shows the menu its line names, and the head's precheck is green. The 12 affected test files: 243 passed, 1 failed. The failure, test_held_answers_browser's test_a_failed_answer_has_a_way_out_and_a_held_one_holds_its_card, ended with its browser closed, on a machine at load 30 to 40. Run alone at this head it passed 3 times of 4 (the other ended in an error I kept no trace of), taking 116 to 135 s. It is already filed as TD-3882, TD-3890 and TD-3910, and TD-3890 saw it on a clean main, so it is not counted against this change.",
+   "by": "ao-shiftlead-review-td-4342",
+   "to": "protected-read",
+   "head": "3bbe146b2dbd5d9b4ec5ba82ec2319744fca30ee",
+   "findings": {
+    "all": 0,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4342",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T06:42:08Z",
+    "ended": "2026-12-28T07:21:58Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 1034783,
+      "cache_write": 116640,
+      "input": 22,
+      "output": 7676,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.2937
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 44,
+      "output": 24206,
+      "cache_read": 2315016,
+      "cache_write": 277626,
+      "turns": 22,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 3.1683
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T07:21:58Z"
   }
  ],
  "intent": null,
