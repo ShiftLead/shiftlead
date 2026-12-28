@@ -2,22 +2,29 @@
  "id": "TD-4349",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4349",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4349",
  "pr": 7244,
- "entered_at": "2026-12-28T11:24:01Z",
+ "entered_at": "2026-12-28T11:27:14Z",
  "counts": {
-  "design:work-pushed": 1
+  "design:work-pushed": 1,
+  "first-read:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "first-read": {
+   "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
+   "stage": "first-read",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "design",
@@ -55,6 +62,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T11:24:01Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at e7ca2a4b84. Ready; four minor findings, for TD-4467 and the next edit. 1. \u00a74.9i The session, and the \u00a74.5a row's off text, say that with explanations off questions are drawn as their askers wrote them; \u00a74.9i Turning it off says words already written stay on the card. 2. The synopsis says a repo that is off does not change the two-in-three measure, and that with it off a card is the one you have today; per \u00a74.9i, cards already explained still count and keep their words, and Tell me more replaces Start session. 3. \u00a75's list of the keys set_settings writes for repos.<repo> (promote, pull, sync, sweep, director) was not given explain. 4. TD-4467 is blocked by TD-4167 alone, but two Done when tests need words drawn on a card, which TD-4168 builds.",
+   "by": "ao-shiftlead-first-read-td-4349",
+   "to": "second-read",
+   "head": "e7ca2a4b84e6060fa94423935e1d1d1c3096ebd4",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4349",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T11:25:18Z",
+    "ended": "2026-12-28T11:27:14Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 361860,
+      "cache_write": 81452,
+      "input": 12,
+      "output": 3394,
+      "turns": 6,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.396
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T11:27:14Z"
   }
  ],
  "intent": null,
