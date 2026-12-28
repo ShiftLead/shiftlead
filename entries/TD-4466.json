@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4466",
+ "holder": null,
  "branch": "design-td-4466",
  "pr": 7246,
  "entered_at": "2026-12-28T19:29:46Z",
@@ -15,7 +15,7 @@
  },
  "moves": 7,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "e78964c15ffba4148190101d4e5b9437a0180081",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "e78964c15ffba4148190101d4e5b9437a0180081",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -897,6 +902,47 @@
     "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
    },
    "at": "2026-12-28T19:29:46Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked #7246 at e78964c15: ready. 3 minor findings, none blocking. (1) minor: design 4.4 says a number typed as !n is taken for a mail's --pr, but 'ao msg --pr' is type=int (src/shiftlead/cli.py:8712) and TD-4491 Fix step 4 does not list it, so '!12' would stay refused. (2) minor: design 4.4 says !n is taken for a mail's --about, but models.reference_of (src/sessionorc/models.py:993) has its own '#?\\d{1,6}' gate ahead of normalize_ref, and TD-4491 names only normalize_ref and the two _PR_ABOUT; a '!12' about would not be tied to its merge request. The TD-4491 build should take both. (3) minor: 4.9c 'What another code host would need' holds a dated note ('Read from their published API descriptions on 2026-12-28 and not run'); AGENTS.md puts the date in docs/history/TD-4466.md, which already has it.",
+   "by": "ao-shiftlead-fact-check-td-4466",
+   "to": "merge",
+   "head": "e78964c15ffba4148190101d4e5b9437a0180081",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4466",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T19:30:42Z",
+    "ended": "2026-12-28T19:32:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 982935,
+      "cache_write": 136053,
+      "input": 20,
+      "output": 10050,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.743
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f"
+   },
+   "at": "2026-12-28T19:32:51Z"
   }
  ],
  "intent": null,
@@ -948,6 +994,10 @@
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
  "check_waits": null,
- "merging": null,
+ "merging": {
+  "head": "e78964c15ffba4148190101d4e5b9437a0180081",
+  "stage": "fact-check",
+  "outcome": "ship"
+ },
  "gate_after_merge": false
 }
