@@ -2,20 +2,20 @@
  "id": "TD-4417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4417",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
- "entered_at": "2026-12-28T05:53:51Z",
+ "entered_at": "2026-12-28T05:57:22Z",
  "counts": {
   "design:work-pushed": 5,
   "first-read:changes-wanted": 3,
   "first-read:ship": 2,
-  "second-read:ship": 1,
+  "second-read:ship": 2,
   "fact-check:changes-wanted": 1
  },
- "moves": 12,
- "offers": 1,
+ "moves": 13,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -28,7 +28,7 @@
    "outcome": "ship"
   },
   "second-read": {
-   "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
+   "head": "0a8a91dc0d7912cacf7194a22442c4b29a090d33",
    "stage": "second-read",
    "outcome": "ship"
   },
@@ -606,6 +606,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T05:53:51Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 0a8a91dc0: ready, four minors. The wait's figures recount from the live timings file (4.0 s over 473 builds; 5.0 s after TD-4314 against 4.3 over 775; 26 builds at 0.44 s where ops was under 0.3), and every function the three builds name exists and behaves as said. (1) New: design \u00a74.4 'Where a path really is' says adapters.same_home's other callers 'write a login's files'; several only read (agent_logins.py:67, tools.py:132, each adapter's home_env and claude_code _console_elsewhere). They do ask the disk each time, so the build is unchanged. (2)-(4) The first read's three stand unfixed at this head and I confirm each: 'for every record it draws' is only a record with a claimed entry (agent_serve.py:127); the design says what a minute-old login answer decides but not a minute-old repo answer (claim refusal, mail.claim_repo), which the synopsis states alone; TD-4417's Done when asks for what brings the wait to two seconds or a moved budget, and the design gives neither, so the line should be reworded. Worth keeping's three lines are answered and can be counted; no model is given work; no control or page changes.",
+   "by": "ao-shiftlead-second-read-td-4417",
+   "to": "fact-check",
+   "head": "0a8a91dc0d7912cacf7194a22442c4b29a090d33",
+   "findings": {
+    "all": 4,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T05:54:32Z",
+    "ended": "2026-12-28T05:57:22Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 547745,
+      "cache_write": 82967,
+      "input": 16,
+      "output": 5982,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.6764
+      }
+     }
+    },
+    "spent_before": {
+     "claude-fable-5-2": {
+      "input": 38,
+      "output": 10838,
+      "cache_read": 1766859,
+      "cache_write": 99437,
+      "turns": 19,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 2.3782
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T05:57:22Z"
   }
  ],
  "intent": null,
