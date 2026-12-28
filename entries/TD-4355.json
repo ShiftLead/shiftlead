@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4355",
+ "holder": null,
  "branch": "design-td-4355",
  "pr": 7202,
  "entered_at": "2026-12-28T03:32:17Z",
@@ -15,7 +15,7 @@
  },
  "moves": 9,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -457,6 +462,47 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T03:32:17Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "TD-4355, #7202 read at 7df770340. The facts the design rests on hold against the code and precheck.py at the pin: a --commit run takes a suite slot and never reuses a pass, the home starts main's precheck only on a head with no status and only where the repo has `promote:`, and `work-pushed` asks a green precheck as \u00a74.9c says. The builds cover the Done when, and the three Worth keeping lines are there. 7 findings, all minor; 1 to 4, 6 and 7 were raised by earlier reads and stand at this head, checked here. 1. minor: \u00a74.9c \"It ends at the first of these\" and the synopsis say a fault mended with no merge is seen only once somebody runs precheck.py --commit. In a repo with no `promote:` a fault mended by a merge is not seen either (\u00a76 The precheck on main, When). guardians-devenv, the filed case, has none. Say so, and who runs the check there. 2. minor: \u00a74.9c \"From the line to the rows\": `pr-waits` is added to the author line, not to \"a review passed it\", whose \"no later work-pushed, check-waits or build-waits row\" carries another head. A pr-waits row carries a head (TD-4432). 3. minor: \u00a74.9c \"A session takes it up\" says \"After an answer there is no such line\", but Carry on is an answer that keeps the wait: say what that session is told, and that the pr-waits end clears an earlier `answer`. 4. minor: a session re-running a recorded pass on main's head can record a flaky failure, which the home never re-runs and which holds the automatic promote until the head moves. Name the cost. 5. minor: \u00a74.9c \"What the session does first\" has the session run precheck.py --commit <base> without saying from which tree. precheck.py takes the command from the working tree it starts in (\u00a76 has the home start it only on a clean checkout of main, TD-2314), so a build whose own change edits the `precheck` command records a status on a main commit under that command: a false red there can carry `pr-waits` and hold the promote. Say to run it from a tree at the default branch. 6. minor: Worth keeping \"Stores or adds\" leaves out the base-commit precheck run the design adds to a failing session. 7. minor: TD-4432 builds on TD-3763 (\"the place TD-3763 has for a gate\") and TD-4336 (\"as TD-4336 has it\"), both Open, with no Blocked by and no \"whichever lands second\" line for either.",
+   "by": "ao-shiftlead-fact-check-td-4355",
+   "to": "merge",
+   "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
+   "findings": {
+    "all": 7,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4355",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T03:33:44Z",
+    "ended": "2026-12-28T03:36:19Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 525122,
+      "cache_write": 106080,
+      "input": 14,
+      "output": 5462,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.5315
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T03:36:19Z"
   }
  ],
  "intent": null,
@@ -496,5 +542,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "7df770340ec15a87465c180c3d1f9ea1b301db55",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
