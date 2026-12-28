@@ -2,17 +2,17 @@
  "id": "TD-4354",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4354",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4354",
  "pr": 7194,
- "entered_at": "2026-12-28T00:13:37Z",
+ "entered_at": "2026-12-28T00:17:29Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "acd6405b646a6da1bf81f7e5800e36c8ba468485",
+   "head": "23dd4ebf7aeee6e1e65148d08bf5abc93d38f018",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T00:13:37Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 23dd4ebf7. The four findings of the first read are answered. One thing to fix, one minor; the second read found both. 1. build-changing (a statement in the synopsis is false): docs/synopses/TD-4354.md, What you will see, says \"Two projects still have to move, contractmatch and pneuma-ops\". samscrape has not moved either: its ledger declares 2 on its default branch, and its move (samscrape#1378) is open. That open move brings its own pin, against the order this design sets, so as the history of this pull request records it fails the person row under the old pin and comes to the person. Fix: say that samscrape move is still open, and whether it gets its pin moved first or comes to the person as it is. 2. minor: agent-cadence#TD-455 is built (agent-cadence#561, merged before this head). The synopsis still calls it \"the planned fix\". In design \u00a74.4b, \"Its ledger check then cannot resolve that blocker, and fails\" and \"In each ... any later check on a machine that reads the new ledger fails\" are not true of a pin that carries TD-455 and cannot read a format after 4: it passes with a note, as the bullet It holds for every newer format itself says. Fix: say fails on a pin from before TD-455, and drop \"planned\". Checked and held: the late-blocker ways against ledger.py (a repo not on the machine is noted and passed; the other clone is read as last fetched); agent-cadence#TD-457 waits on this pull request merging, not on TD-4354, and TD-4416 covers that TD-457 as filed does not ask for the Left behind line; Worth keeping now counts something recorded; the branch merges cleanly with main.",
+   "by": "ao-shiftlead-first-read-td-4354",
+   "to": "design",
+   "head": "23dd4ebf7aeee6e1e65148d08bf5abc93d38f018",
+   "findings": {
+    "all": 2,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4354",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T00:15:10Z",
+    "ended": "2026-12-28T00:17:29Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 487348,
+      "cache_write": 67664,
+      "input": 14,
+      "output": 7978,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.3992
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 22,
+      "output": 13963,
+      "cache_read": 967519,
+      "cache_write": 106516,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6625
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T00:17:29Z"
   }
  ],
  "intent": null,
