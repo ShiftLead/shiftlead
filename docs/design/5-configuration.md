@@ -563,7 +563,7 @@ promote:                              # §6 *Promote*: how a merge to `main` bec
   template's. `commands:` is also read in its older list form, `[{name, run}]`.
   **What a brief says of a code host's tool** (TD-4466; *designed, not built*, TD-4484; until then every brief names `gh`, on any host). A session
   works a merge request with `glab` where it works a pull request with `gh`, so no built-in text names either by itself. Each command is a slot, filled by the kind of code host
-  the repo is on, and on GitHub it reads as it does today.
+  the repo is on, and on GitHub it gives the command it gives today.
 
   *The kind* is the `code_host` of the home's reading of the repo (§4.10 *Which code host a repo is on*), put on the config where a node's venv is, by each of the starts that
   put that there: a stage's, an audit's, a job's and a seat's. Any other start asks `codehost.of` for a checkout on this host. `gitlab` takes the GitLab column. Any other kind, and none known, takes
