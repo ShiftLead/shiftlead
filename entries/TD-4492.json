@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4492",
+ "holder": null,
  "branch": "design-td-4492",
  "pr": 7278,
  "entered_at": "2026-12-28T21:55:22Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-28T21:55:22Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-check at bc6c7d796: ready, all findings minor. The trial and live-read figures that have a source in the repo, the synopsis's numbers, the 5 s spacing of unasked reads, the pruning of promote logs by runs_keep_days and the three Worth keeping answers check out. New: 5. minor (TD-4495 Fix 2, \u00a74.5 What is out of the window): a stored qcardfrom is not only a return. A card link writes it and only the next Queue load clears it (app.js pageshow), so opening a card's page and then pressing the Queue tab gives a load that starts at the top, which the head script would lay out whole with its figure not held. Test for a back_forward navigation as well, or say that load is whole. 6. minor (TD-3315): nothing holds its live read until the three builds are live. It waits on TD-4492, which archives with the last build's merge, before any promote, and no Event line is added as earlier builds had. A read then would run the old installed page, or find no --tasks, and count against this design's Not worth keeping if. The last build (or this PR) should add the event gate. The earlier read's 1 to 4 still stand at this head, counted here: 1 (loads laid out whole; the bare /queue restore does call drawWhole; a wider window goes by a patch, which also lays out the rest), 2 (a new reading does not drop the pending steps), 3 (scroll anchoring not under What it assumes), 4 (trace task and first-paint events unnamed).",
+   "by": "ao-shiftlead-fact-check-td-4492",
+   "to": "merge",
+   "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
+   "findings": {
+    "all": 6,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4492",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T21:55:52Z",
+    "ended": "2026-12-28T21:58:13Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1120653,
+      "cache_write": 118096,
+      "input": 24,
+      "output": 11886,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7034
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-28T21:58:13Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bc6c7d796f861e41bf4347f5dfe18a6e5f875477",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
