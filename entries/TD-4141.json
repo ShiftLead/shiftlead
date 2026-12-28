@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "review",
- "holder": null,
+ "holder": "ao-shiftlead-review-td-4141",
  "branch": "build-td-4141",
  "pr": 7269,
  "entered_at": "2026-12-28T19:37:08Z",
@@ -12,7 +12,7 @@
   "review:changes-wanted": 1
  },
  "moves": 3,
- "offers": 0,
+ "offers": 1,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -173,7 +173,19 @@
     }
    }
   },
-  "ao-shiftlead-review-td-4141": {}
+  "ao-shiftlead-review-td-4141": {
+   "claude-opus-5-6": {
+    "input": 18,
+    "output": 13295,
+    "cache_read": 1024635,
+    "cache_write": 157017,
+    "turns": 9,
+    "unweighed": 0,
+    "figure": {
+     "\u2248$": 1.727
+    }
+   }
+  }
  },
  "flow_hash": "9a94c078efd01d50f4767af956fc76b5d9ff771e3aef4ea77eb49d5514968f9f",
  "last_step": null,
