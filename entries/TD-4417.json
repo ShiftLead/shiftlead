@@ -2,20 +2,20 @@
  "id": "TD-4417",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4417",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4417",
  "pr": 7207,
- "entered_at": "2026-12-28T04:14:20Z",
+ "entered_at": "2026-12-28T04:17:20Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 1,
+  "first-read:changes-wanted": 2,
   "first-read:ship": 1,
   "second-read:ship": 1,
   "fact-check:changes-wanted": 1
  },
- "moves": 7,
- "offers": 1,
+ "moves": 8,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,9 +23,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
+   "head": "4fa3e0e2a9466752f82ce51915aedec2dd32d1f4",
    "stage": "first-read",
-   "outcome": "ship"
+   "outcome": "changes-wanted"
   },
   "second-read": {
    "head": "4b05ad9fc63fedfd077edb2120b1f8dbabbfc485",
@@ -349,6 +349,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T04:14:20Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "First read of #7207 at 4fa3e0e2a. The two lookups (TD-4435, TD-4445) match the code. Two statements in the account's design do not. 1. build-changing: `task \u00b7 stage` does not measure what it says. \u00a74.4 calls it \"the stage pass's part on the loop\" and TD-4436 times `_stage_repo` alone. But the pass is `_stage_pass`, its own task (src/sessionorc/agent_stage.py, `_stage_due`), and it does the heavy loop work before any `_stage_repo` exists: `copy.deepcopy` of the whole graph, of each repo's ledger entries and PRs, and of the host's teams. None of that would be in any section. Fix: time `_stage_pass` as well, both under `task \u00b7 stage`, in \u00a74.4, TD-4436's Fix and its Done when. 2. build-changing: \u00a74.4 *The budget stays at two seconds*, *If it misses*: \"Where none has [5% of the hour], and the loop is still late, it is the home's other threads that hold the interpreter\". This does not follow. The design itself splits the tick (20% of the hour) into some seventy steps and the calls by method, so the loop's own thread can hold 30% with no one section at 5%. And much loop work is in no section (promotes, usage, spend, seats, cadence and held passes, press bodies); the same paragraph on the account says a low share never says the loop is idle. The next entry would be sent to the threads wrongly. Say what is judged instead (for example the sum of the sections, or what the loop thread computes by /proc) before the threads are blamed. 3. minor: \u00a74.4 *A loop that is late* still says the derived reports' and repos' tasks are \"counted in no section but their pushes\", then gives them `task \u00b7 reports` and `task \u00b7 repos` two sentences on. 4. minor: \"Nothing that guards a folder reads what is kept\" (\u00a74.4 *Where a path really is*): `profiles._default_home` is also read by `_metered_dirs`, which refuses a metered profile on the default home, and by `_login_profile`, which decides whether a launch sets the config dir. A minute's staleness there is small, but the sentence should say so or those two should ask the disk. 5. minor: \u00a74.4 *What still holds the home* says 473 builds from 23:08 to 01:25; docs/history/TD-4417.md says 474 for the same span.",
+   "by": "ao-shiftlead-first-read-td-4417",
+   "to": "design",
+   "head": "4fa3e0e2a9466752f82ce51915aedec2dd32d1f4",
+   "findings": {
+    "all": 5,
+    "blocking": 2
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4417",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T04:14:51Z",
+    "ended": "2026-12-28T04:17:20Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 767200,
+      "cache_write": 127969,
+      "input": 18,
+      "output": 12594,
+      "turns": 9,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7146
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 70,
+      "output": 34672,
+      "cache_read": 3527824,
+      "cache_write": 223691,
+      "turns": 35,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.5944
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T04:17:20Z"
   }
  ],
  "intent": null,
