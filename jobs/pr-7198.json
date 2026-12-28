@@ -5,16 +5,28 @@
  "object": "7198",
  "team": "ao-grind",
  "flow": null,
- "stage": null,
- "holder": "ao-shiftlead-job-pr-7198",
- "branch": null,
- "pr": null,
- "entered_at": "2026-12-28T00:03:38Z",
- "counts": {},
- "moves": 0,
- "offers": 1,
+ "stage": "review",
+ "holder": null,
+ "branch": "lifts/2026-12-28T0002Z",
+ "pr": 7198,
+ "entered_at": "2026-12-28T01:21:55Z",
+ "counts": {
+  "build:work-pushed": 1
+ },
+ "moves": 1,
+ "offers": 0,
  "waits": null,
  "verdicts": {},
- "history": [],
+ "history": [
+  {
+   "from": "build",
+   "outcome": "work-pushed",
+   "reason": "#7198 as opened: the TD-4041 lift still passes its check; precheck green on d0cc2cc8; fact-check SHIP, 0 findings",
+   "by": "ao-shiftlead-job-pr-7198",
+   "to": "review",
+   "head": "d0cc2cc81993174539b98da0c86e5820a467cdfe",
+   "at": "2026-12-28T01:21:55Z"
+  }
+ ],
  "closed_at": null
 }
