@@ -21,8 +21,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import yaml
+
+from sessionorc import yamltext
 from sessionorc.instants import instant
-from shiftlead import stage_job
+from shiftlead import flow3, stage_job
 from shiftlead.stagerecord import HOME, StageStore, StateError, StateMoved, StateRefused
 from shiftlead.statebranch import DIR, SHARED, does_shared, listed, others_listed, shared_taker, teams_of
 
@@ -1014,6 +1017,38 @@ def press_on(team: str, me: str, branch: Branch, now: datetime | None = None) ->
     if team and (got := whose(team, me, branch, at)).kind != NOBODY:
         return got.name
     return "" if does_shared(branch.shared, me) else shared_name(branch, me)
+
+
+def audits_left(
+    store: StageStore, me: str, branch: Branch, keys: Collection[str], now: datetime | None = None
+) -> dict[str, str]:
+    """Of the audits this home's started teams declare (`keys`, by the audit's key), those another home runs, each
+    with that home's name (§4.4c *One home runs an audit that both homes' flows declare*): where several homes declare
+    it, read from the flow copies of every listed team that is started, the shared-work home runs it if it is one of
+    them, else the one whose id sorts first."""
+    at = now or datetime.now(UTC)
+    declared: dict[str, set[str]] = {}
+    with store.reading():
+        for hid, doc in others(branch, me, at).items():
+            for team, entry in teams_of(doc).items():
+                if not (isinstance(entry, Mapping) and "started" in entry):
+                    continue
+                try:
+                    flow = yamltext.load(store.flow(team) or "")
+                except (yaml.YAMLError, ValueError):
+                    log.warning("the flow copy of %s, another home's team, could not be read", team, exc_info=True)
+                    continue
+                for audit in (flow or {}).get("audits") or [] if isinstance(flow, Mapping) else []:
+                    if isinstance(audit, Mapping) and audit.get("name"):
+                        declared.setdefault(flow3.key_of(audit["name"]), set()).add(hid)
+    shared = str((branch.shared or {}).get("home") or "")
+    out: dict[str, str] = {}
+    for key in set(keys) & set(declared):
+        among = declared[key] | {me}
+        chosen = shared if shared in among else min(among)
+        if chosen != me:
+            out[key] = name_of(chosen, branch.files)
+    return out
 
 
 def services(branch: Branch, me: str, now: datetime | None = None) -> bool | None:

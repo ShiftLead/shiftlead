@@ -239,7 +239,7 @@ class HomesMixin:
                 log.warning("%s: the session %s of a team stopped here was not closed", repo, address, exc_info=True)
 
     async def _does_shared_work(self, root: str) -> bool | None:
-        """Whether this home begins a duty of `root`'s shared work (§4.4c *Work that belongs to no team*), asked once the
+        """Whether this home begins a duty of `root`'s shared work (§4.4c *Work that belongs to no team*), asked once
         duty has something to do, over a tip asked of origin now. None: origin or the branch could not be asked, so
         the duty is not begun and the next pass tries again. A reading that finds a foreign mark or a higher `format`
         runs the homes' step, which begins the wait or the standing aside, and the duty is not begun."""

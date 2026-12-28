@@ -123,8 +123,9 @@ def notices(
     docs: Mapping[str, Mapping[str, Any]],
 ) -> list[dict[str, Any]]:
     """What each job and audit record that waits on the person draws: `{key, job, seat, object, pr, entry, url, reason,
-    since, count, team}`, the oldest first (`team` "" for a job a Delete let go). `rows` are the repo's pull requests (open and recently merged or closed), `orders`
-    its board's open decided lines (`teamrun.work_orders`) and `docs` each team's flow."""
+    since, count, team}`, the oldest first (`team` "" for a job a Delete let go). `rows` are the repo's pull requests
+    (open and recently merged or closed), `orders` its board's open decided lines (`teamrun.work_orders`) and `docs`
+    each team's flow."""
     by_number = {r["number"]: r for r in rows if isinstance(r.get("number"), int)}
     by_key = {key: o for o in orders if (key := stage_job.order_key(o))}
     out = []

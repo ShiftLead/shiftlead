@@ -526,6 +526,8 @@ def run(
             visited=visited,
             gate_land=kept.gate_land or stage_merge.gate_and_land(root),
             disk_full=disk_full,
+            branch_of_homes=branch_of_homes,
+            home=home,
         )
         got = dataclasses.replace(got, audits=audits)
     except Exception:  # noqa: BLE001 — the audits' pass failing is a log line and never the teams' pass
@@ -1160,6 +1162,8 @@ def _audits(
     visited: list[str] | None = None,
     gate_land: tuple[stage_merge.Gate, stage_merge.Land] | None = None,
     disk_full: Mapping[str, list[dict[str, Any]]] | None = None,
+    branch_of_homes: homes.Branch | None = None,
+    home: str = "",
 ) -> tuple[stage_audit_pass.AuditStep, ...]:
     """Act 6 over the started teams' audits. A run's session launches on its team's host from the flow in force, its
     own brief read from the flow's directory as `_reach` reads a stage's; the head and the count are read at `ref`. No
@@ -1259,11 +1263,35 @@ def _audits(
         limits={t: stage_size.limits(teams.get(t)) for t in started},
         agent_start=stage_audit_measure.AGENT_START,
         disk_full=disk_full,
+        **_audit_homes(store, docs, branch_of_homes, home, now),
     )
     steps = stage_audit_pass.audit_pass(store, f, reach, rooms)
     if visited is not None:  # a team with no room read had its audits' starts untested: its scope is not read in full
         visited.extend(t for t in started if t in (rooms or {}))
     return steps
+
+
+def _audit_homes(
+    store: StageStore,
+    docs: Mapping[str, Mapping[str, Any]],
+    branch: homes.Branch | None,
+    home: str,
+    now: datetime,
+) -> dict[str, Any]:
+    """What the audits' pass reads of the other homes (§4.4c): which teams are not this home's, and the audits of
+    `docs` another home runs. Nothing with no homes' files read."""
+    if branch is None:
+        return {}
+    keys = [
+        flow3.key_of(a.get("name"))
+        for doc in docs.values()
+        for a in doc.get("audits") or ()
+        if isinstance(a, Mapping) and a.get("name")
+    ]
+    return {
+        "foreign": homes.not_mine(home, branch, now),
+        "left": homes.audits_left(store, home, branch, keys, now),
+    }
 
 
 def _measure_other(store: StageStore, team: str, key: str, run: Mapping[str, Any], reason: str) -> Any:
