@@ -709,6 +709,8 @@ class StageMixin:
         branch_of_homes, home = self._homes_predicate(repo)  # type: ignore[attr-defined]
         if homes is not None and homes.held:  # no pass at all: rule 13 keeps reading it, as held back
             return
+        # this home's id whatever was read: a shared duty asks `shared.json` in its own write's span (§4.4c)
+        args = {**args, "home": self._homes_id()}  # type: ignore[attr-defined]
         if branch_of_homes is not None:
             elsewhere = home_call(HOMES).not_mine(home, branch_of_homes)
             args = {
@@ -717,7 +719,6 @@ class StageMixin:
                 # this home's teams, a switching one's among them, which a `Team:` line is read against (§4.4c)
                 "home_teams": tuple(sorted(t for t, r in (self._stage_teams or {}).items() if r == repo)),
                 "branch_of_homes": branch_of_homes,
-                "home": home,
             }
             if not args[
                 "teams"

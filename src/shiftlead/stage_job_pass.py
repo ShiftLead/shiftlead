@@ -196,6 +196,7 @@ def step(
     *,
     asked_at: str | stage_job.PrObject | stage_job.AnswerObject,
     seat_busy: bool,
+    ours: Callable[[], bool] | None = None,
 ) -> JobStep:
     """Take the job `key`'s one act this pass, if it has one. `asked_at` is the seat's trigger's value for the key:
     when its object asked, for a pull request its order's kind, which a new record keeps, and for an answered entry
@@ -223,8 +224,10 @@ def step(
     try:
         pr = asked_at if isinstance(asked_at, stage_job.PrObject) else None
         answer = asked_at if isinstance(asked_at, stage_job.AnswerObject) else None
+        unheld = record is None or record.get("closed_at") or not record.get("team")
         made = stage_job_make.make(
             store, key, act, s, reach, seat=seat, obj=_object_of(key), team=team, doc=f.docs.get(team),
+            ours=ours if unheld else None,
             opened_at=stage_job.since_of(asked_at), kind=pr.kind if pr else "", reason=pr.reason if pr else "",
             asked={**answer.need, "title": answer.title} if answer else None,
         )  # fmt: skip
@@ -263,6 +266,7 @@ def seat_pass(
     f: JobFacts,
     reach: JobReach,
     elsewhere: Callable[[str | None], bool] = lambda _team: False,
+    ours: Callable[[], bool] | None = None,
 ) -> tuple[JobStep, ...] | None:
     """One pass over `seat`'s jobs. `objects` is the seat's trigger (`stage_job.board_objects` or `pr_objects`): each
     object's key and when it asked (a pull request's a `PrObject`, its kind with it). Every open record of the seat
@@ -289,7 +293,7 @@ def seat_pass(
     for key in [*rest, *queued]:
         record = opened.get(key) or records.get(key)
         mine = record is not None and key in opened and busy(record, f)
-        got = step(store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=running and not mine)
+        got = step(store, seat, key, record, f, reach, asked_at=objects.get(key, ""), seat_busy=running and not mine, ours=ours)
         running = running or _started_one(got)
         steps.append(got)
     return tuple(steps)

@@ -847,6 +847,7 @@ def repo_pass(
     now: datetime | None = None,
     which: str = "all",
     carry: Carry | None = None,
+    ours: Callable[[], bool] | None = None,
 ) -> RepoPass:
     """One pass over a repo's teams. `flows` holds each team's flow as read now (None: unreadable) and its check's
     problems, or `UNREAD`; `facts` makes a team's `RepoFacts` from the flow it runs and the records (`repo_facts`, its
@@ -904,7 +905,7 @@ def repo_pass(
         if first.read:  # a team pass with no reading neither counts nor ends a run
             refused += note_refusals(state, team, first.steps, at)
     try:
-        swept = tuple(stage_make.sweep_closed(store, now))
+        swept = tuple(stage_make.sweep_closed(store, now, ours))
     except Exception:  # noqa: BLE001 — a failed sweep is tried again next pass and never fails this one
         log.exception("the closed stage records could not be swept")
         swept = ()

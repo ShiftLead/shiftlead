@@ -211,7 +211,12 @@ class RankMixin:
         `not_landed`)."""
         landed: set[str] = set()
         try:
-            landed = await asyncio.to_thread(self._rank_flush, cards, repos)
+            # a join is the shared-work home's alone (§4.4c), asked once there is one to land; the moves land from any
+            others: set[str] = set()
+            for repo in rank_mod.by_repo(rank_mod.joins(cards)):
+                if repo in repos and await self._does_shared_work(repos[repo][0]) is not True:  # type: ignore[attr-defined]
+                    others.add(repo)
+            landed = await asyncio.to_thread(self._rank_flush, cards, repos, frozenset(others))
         except Exception:  # noqa: BLE001 — the intents stay for the next flush
             log.exception("the rank flush failed")
         for root in sorted(landed or ()):
@@ -221,7 +226,12 @@ class RankMixin:
             # no reading: the page asks for its own (TD-2589); the counts it is at (TD-3217)
             await self._broadcast({"event": "queue", "counts": self._queue_said()})
 
-    def _rank_flush(self, cards: list[dict[str, Any]], repos: Mapping[str, tuple[str, str, Any]]) -> set[str]:
+    def _rank_flush(
+        self,
+        cards: list[dict[str, Any]],
+        repos: Mapping[str, tuple[str, str, Any]],
+        not_joined: frozenset[str] = frozenset(),
+    ) -> set[str]:
         """One flush (§4.4 *A move lands*): every intent re-derived against `cards` in the order made, its
         lines landed as one `queue: rank` PR per repo; then the joins, a PR per repo. Each PR takes out,
         in the same commit, its repo's lines whose card is wholly archived, its subject naming the moved or joined
@@ -258,6 +268,9 @@ class RankMixin:
             for repo, ls in rank_mod.by_repo(want).items():
                 if repo not in repos:
                     continue  # a repo the home no longer reads: nothing to write
+                if kind == "join" and repo in not_joined:
+                    missed = True
+                    continue
                 root, rel, _ = repos[repo]
                 try:
                     msg = lb.queue_subject(rank_mod.TOOL, kind, list(ls))  # the written ids, not the ones taken out

@@ -26,6 +26,7 @@ from sessionorc.mail import PERSON
 from sessionorc.models import now_iso
 
 HOMES = "homes"  # the `shiftlead.home_calls` entry point, and the `host` record's section
+NOT_OURS_FOR = 60.0  # seconds a *no* to `_does_shared_work` stands: a duty left due would ask origin every tick
 LOGIN_EVERY = 3600.0  # seconds after it last asked that the homes' step asks the code host's account again
 UNREAD = "the homes' files have not been read since the host agent started"
 
@@ -155,6 +156,8 @@ class HomesMixin:
         for team in self._homes_set_up(repo, doc) or ():
             refused.pop(team, None)
         refused.update(got.refused)
+        if got.branch is not None:
+            await self._homes_stamp(root, got.branch)
         await self._homes_stop(repo, got.stop)
         await self._homes_end(repo, got.end)
         for fold, text in got.notes:
@@ -163,6 +166,32 @@ class HomesMixin:
             except Exception:  # noqa: BLE001 — a note that cannot be written is a log line, never the step
                 log.exception("the homes' step of %s could not tell the person", repo)
         return got
+
+    async def _homes_stamp(self, root: str, branch: Any) -> None:
+        """What the pages read of the homes on the repo's reading (`homes`): `services`, where another home is listed,
+        and `elsewhere_prs`, the stranger's pull requests another home asks about (rule 13's reading, TD-3958)."""
+        repos = getattr(self, "_repos", None)
+        if repos is None or root not in repos:
+            return
+        repo = PurePath(root).name
+        services = home_call(HOMES).services(branch, self._homes_id())
+        waits = self.__dict__.get("_pr_waits", {}).get(repo) or {}
+        elsewhere = {n: True for n, w in waits.items() if w.get("stranger")}
+        got = {**({"services": services} if services is not None else {}), "elsewhere_prs": elsewhere}
+        had = repos[root].get("homes")
+        if got == (had or {"elsewhere_prs": {}}):
+            return
+        repos[root] = {**repos[root], "homes": got}
+        if hasattr(repos, "bump"):
+            repos.bump(root)
+        await self._push_changes()  # type: ignore[attr-defined]
+
+    async def _homes_press_on(self, repo: str, pr: str = "") -> str:
+        """The words a press is refused with where another home has the thing (§4.4c): *press it on <name>*, the name
+        that of the shared-work home where no home is known by it."""
+        branch, me = self._homes_predicate(repo)
+        name = home_call(HOMES).shared_name(branch, me) if branch is not None else ""
+        return f"press it on {name or 'the other machine'}"
 
     def _homes_held_now(self, repo: str) -> str | None:
         """Why this home does nothing on `repo`, without asking the branch: the wait or standing aside on the `host`
@@ -208,6 +237,30 @@ class HomesMixin:
                     await self.rpc_close(rid)  # type: ignore[attr-defined]
             except RpcError:
                 log.warning("%s: the session %s of a team stopped here was not closed", repo, address, exc_info=True)
+
+    async def _does_shared_work(self, root: str) -> bool | None:
+        """Whether this home begins a duty of `root`'s shared work (§4.4c *Work that belongs to no team*), asked once the
+        duty has something to do, over a tip asked of origin now. None: origin or the branch could not be asked, so
+        the duty is not begun and the next pass tries again. A reading that finds a foreign mark or a higher `format`
+        runs the homes' step, which begins the wait or the standing aside, and the duty is not begun."""
+        repo = PurePath(root).name
+        if self._homes_held_now(repo):
+            return False
+        refused: dict[str, float] = self.__dict__.setdefault("_shared_refused", {})
+        if time.monotonic() - refused.get(root, float("-inf")) < NOT_OURS_FOR:
+            return False  # a *no* alone is kept: a yes is asked afresh, so no duty begins on an old one
+        try:
+            got = await self._homes(root, "shared", repo=repo)
+        except Exception:  # noqa: BLE001 — a branch not read is no leave to begin; said and tried again
+            log.warning("who does the shared work of %s could not be read", root, exc_info=True)
+            return None
+        if got == home_call(HOMES).CHECK:
+            await self._homes_step(root)
+            return False
+        if got != home_call(HOMES).YES:
+            refused[root] = time.monotonic()
+            return False
+        return True
 
     async def _homes_alone(self, root: str) -> None:
         """The homes' step of a repo no pass is taken on, in a task of its own."""

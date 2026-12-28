@@ -133,6 +133,7 @@ def _no_real_cutshort_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
     from sessionorc import cutshort
 
     monkeypatch.setattr(cutshort, "SWEEP", lambda *a, **k: [])
+    monkeypatch.setattr(cutshort, "LOOK", lambda *a, **k: set())
 
 
 @pytest.fixture(autouse=True)

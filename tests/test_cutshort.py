@@ -22,7 +22,12 @@ from sessionorc import board, board_moved, cutshort, hosts
 
 ITEM = "2026-09-20 (session `grinder-ao-1` on kmaster) — **Merged, live check pending: the doorbell.** Look."
 BOARD_TEXT = f"# User attention\n\nFormat: `- [ ] …`\n\n## Needs the user\n\n- [ ] {ITEM}\n"
-LATER = timedelta(minutes=5)  # a pass run this long after a write: past its bound
+LATER = timedelta(minutes=5)  # how long before now a test's write is stamped: nothing reads it
+
+
+def swept(roots) -> list[dict]:
+    """A whole pass, its two looks at once."""
+    return cutshort.sweep(roots, cutshort.look(roots))
 
 
 class _Stopped(BaseException):
@@ -124,7 +129,7 @@ def test_a_stopped_write_s_pull_request_is_closed_and_its_branch_deleted(repo, m
     branch = stopped_write(repo, monkeypatch)
     assert [p["state"] for p in prs(repo).values()] == ["open"]
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
-    got = cutshort.sweep([repo], now=datetime.now(UTC) + LATER)
+    got = swept([repo])
     assert got == [{"repo": "repo", "branch": branch, "pr": 1, "action": "closed"}]
     assert prs(repo)["1"]["state"] == "closed"
     bare = Path(git(repo, "remote", "get-url", "origin"))
@@ -134,33 +139,52 @@ def test_a_stopped_write_s_pull_request_is_closed_and_its_branch_deleted(repo, m
     assert branch not in heads(repo)
     assert f"closed pull request #1 of repo and deleted its branch {branch}" in caplog.text
     # the next pass finds nothing left
-    assert cutshort.sweep([repo], now=datetime.now(UTC) + LATER) == []
+    assert swept([repo]) == []
 
 
 def test_a_stopped_write_s_branch_with_no_pull_request_is_deleted(repo, monkeypatch, caplog):
     branch = stopped_write(repo, monkeypatch, at_step="gh pr create")  # stopped before its pull request
     assert prs(repo) == {}
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
-    got = cutshort.sweep([repo], now=datetime.now(UTC) + LATER)
+    got = swept([repo])
     assert got == [{"repo": "repo", "branch": branch, "pr": None, "action": "deleted"}]
     assert branch not in heads(repo)
     assert f"deleted branch {branch} of repo, a write-back's left with no pull request" in caplog.text
 
 
 def test_what_is_not_a_cut_short_write_s_is_left_alone(repo, caplog):
-    now = datetime.now(UTC)
-    old, young = stamp(now - LATER), stamp(now - timedelta(seconds=board.BOUND / 2))
-    pushed(repo, f"board/repo/{young}-aaaaaaa", body=board.PR_BODY)  # younger than the bound
-    pushed(repo, f"queue/repo/{young}-bbbbbbb")  # a branch alone, younger
+    old = stamp(datetime.now(UTC) - LATER)
     pushed(repo, f"feature/{old}-ccccccc", body=board.PR_BODY)  # a write-back's body on another branch
     pushed(repo, f"board/other/{old}-ddddddd", body=board.PR_BODY)  # another repo's name
     pushed(repo, f"board/repo/{old}-eeeeeee", body="a person's own change")  # a write-back's branch, a person's body
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
     before = heads(repo)
-    assert cutshort.sweep([repo], now=now) == []
+    assert swept([repo]) == []
     assert heads(repo) == before
     assert {p["state"] for p in prs(repo).values()} == {"open"}
     assert "cut-short write" not in caplog.text
+
+
+@pytest.mark.parametrize("skew", [timedelta(minutes=-10), timedelta(minutes=10)])
+def test_a_write_begun_between_the_looks_is_left_alone_whatever_its_name_s_time_says(repo, skew):
+    """Another home's clock may be ten minutes behind, or ahead: a write under way during a pass is one the first look
+    did not find, and one that stood at both looks is closed whatever time its branch's name says."""
+    stood = f"board/repo/{stamp(datetime.now(UTC) + skew)}-aaaaaaa"
+    pushed(repo, stood, body=board.PR_BODY)
+    first = cutshort.look([repo])
+    begun = f"board/repo/{stamp(datetime.now(UTC) + skew)}-bbbbbbb"
+    pushed(repo, begun, body=board.PR_BODY)
+    assert [d["branch"] for d in cutshort.sweep([repo], first)] == [stood]
+    assert begun in heads(repo) and stood not in heads(repo)
+
+
+def test_one_closed_between_the_looks_by_another_home_is_no_failure(repo):
+    branch = f"board/repo/{stamp(datetime.now(UTC))}-aaaaaaa"
+    pushed(repo, branch, body=board.PR_BODY)
+    first = cutshort.look([repo])
+    gh(repo, "pr", "close", "1")
+    git(repo, "push", "-q", "origin", "--delete", branch)
+    assert cutshort.sweep([repo], first) == []
 
 
 def test_a_tree_whose_lock_is_held_is_left_alone_and_done_once_it_is_free(repo, caplog):
@@ -169,11 +193,11 @@ def test_a_tree_whose_lock_is_held_is_left_alone_and_done_once_it_is_free(repo, 
     pushed(repo, branch, body=board.RANK_BODY)
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
     with board.tree_lock(repo):
-        got = cutshort.sweep([repo], now=now)
+        got = swept([repo])
     assert got == [{"repo": "repo", "branch": branch, "pr": 1, "action": "busy"}]
     assert prs(repo)["1"]["state"] == "open" and branch in heads(repo)
     assert "pull request #1 of repo left alone, its tree's lock is held" in caplog.text
-    assert [d["action"] for d in cutshort.sweep([repo], now=now)] == ["closed"]
+    assert [d["action"] for d in swept([repo])] == ["closed"]
     assert branch not in heads(repo)
 
 
@@ -201,7 +225,7 @@ def test_a_branch_whose_digits_are_no_date_is_no_write_back_s(repo):
     pushed(repo, branch)
     pushed(repo, old)
     # it is left alone, and the pass goes on to the one that is a write-back's
-    assert cutshort.sweep([repo]) == [{"repo": "repo", "branch": old, "pr": None, "action": "deleted"}]
+    assert swept([repo]) == [{"repo": "repo", "branch": old, "pr": None, "action": "deleted"}]
     assert branch in heads(repo)
 
 
@@ -211,12 +235,12 @@ def test_a_repo_whose_forge_cannot_be_asked_is_skipped(repo, tmp_path, caplog):
     origin = git(repo, "remote", "get-url", "origin")
     git(repo, "remote", "set-url", "origin", str(tmp_path / "nowhere.git"))
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
-    got = cutshort.sweep([repo])
+    got = swept([repo])
     assert [(d["repo"], d["action"]) for d in got] == [("repo", "skipped")]
     assert "repo skipped until the next pass" in caplog.text
     git(repo, "remote", "set-url", "origin", origin)
     assert branch in heads(repo)
-    assert [d["action"] for d in cutshort.sweep([repo])] == ["deleted"]
+    assert [d["action"] for d in swept([repo])] == ["deleted"]
 
 
 @pytest.mark.parametrize(
@@ -235,9 +259,9 @@ def test_open_pull_requests_that_cannot_be_read_are_never_read_as_none(repo, tmp
     pushed(repo, branch, body="a person's own change")
     with monkeypatch.context() as m:
         first_on_path(m, tmp_path / "odd-bin", "gh", f"#!/bin/sh\n{answer}\n")
-        assert cutshort.sweep([repo]) == [{"repo": "repo", "action": "skipped", "why": why}]
+        assert swept([repo]) == [{"repo": "repo", "action": "skipped", "why": why}]
     assert branch in heads(repo) and prs(repo)["1"]["state"] == "open"
-    assert cutshort.sweep([repo]) == []  # the forge answers again: the branch is an open pull request's
+    assert swept([repo]) == []  # the forge answers again: the branch is an open pull request's
 
 
 def test_a_command_that_does_not_finish_is_stopped_and_its_repo_skipped(repo, tmp_path, monkeypatch, caplog):
@@ -247,7 +271,7 @@ def test_a_command_that_does_not_finish_is_stopped_and_its_repo_skipped(repo, tm
     with monkeypatch.context() as m:
         first_on_path(m, tmp_path / "hung-bin", "git", "#!/bin/sh\nexec sleep 600\n")
         m.setattr(cutshort, "TIMEOUT", 0.2)
-        got = cutshort.sweep([repo])
+        got = swept([repo])
     why = "git ls-remote did not finish within 0.2 s"
     assert got == [{"repo": "repo", "action": "skipped", "why": why}]
     assert f"repo skipped until the next pass ({why})" in caplog.text
@@ -260,7 +284,7 @@ def test_a_command_that_cannot_start_skips_its_repo(repo, tmp_path, monkeypatch,
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
     with monkeypatch.context() as m:
         first_on_path(m, tmp_path / "broken-bin", "gh", "#!/no/such/interpreter\n")
-        (got,) = cutshort.sweep([repo])
+        (got,) = swept([repo])
     assert got["action"] == "skipped"
     # named with the system's own words, and no slow forge's
     assert got["why"].startswith("gh pr list could not start: ") and "No such file or directory" in got["why"]
@@ -276,13 +300,13 @@ def test_a_pull_request_that_could_not_be_closed_keeps_its_branch(repo, monkeypa
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
     with monkeypatch.context() as m:
         gh_answers(m, "close", rc=1, err="GraphQL: was submitted too quickly")
-        got = cutshort.sweep([repo], now=now)
+        got = swept([repo])
     assert got == [{"repo": "repo", "branch": branch, "pr": 1, "action": "failed"}]
     assert branch in heads(repo) and prs(repo)["1"]["state"] == "open"
     assert "pull request #1 of repo not closed (close: GraphQL: was submitted too quickly)" in caplog.text
     assert "closed pull request" not in caplog.text
     # its tree's lock was let go, and the next pass does it
-    assert [d["action"] for d in cutshort.sweep([repo], now=now)] == ["closed"]
+    assert [d["action"] for d in swept([repo])] == ["closed"]
     assert branch not in heads(repo)
 
 
@@ -292,12 +316,12 @@ def test_a_branch_with_no_pull_request_that_could_not_be_deleted_is_said(repo, c
     pushed(repo, branch)
     origin_refuses_deletes(repo)
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
-    assert cutshort.sweep([repo], now=now) == [{"repo": "repo", "branch": branch, "pr": None, "action": "failed"}]
+    assert swept([repo]) == [{"repo": "repo", "branch": branch, "pr": None, "action": "failed"}]
     assert branch in heads(repo)
     assert f"branch {branch} of repo not deleted (git push --delete: " in caplog.text
     assert "deleted branch" not in caplog.text
     origin_refuses_deletes(repo, False)
-    assert [d["action"] for d in cutshort.sweep([repo], now=now)] == ["deleted"]
+    assert [d["action"] for d in swept([repo])] == ["deleted"]
 
 
 def test_a_closed_pull_request_whose_branch_could_not_be_deleted_is_said(repo, caplog):
@@ -306,7 +330,7 @@ def test_a_closed_pull_request_whose_branch_could_not_be_deleted_is_said(repo, c
     pushed(repo, branch, body=board.PR_BODY)
     origin_refuses_deletes(repo)
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
-    assert [d["action"] for d in cutshort.sweep([repo], now=now)] == ["closed"]
+    assert [d["action"] for d in swept([repo])] == ["closed"]
     assert prs(repo)["1"]["state"] == "closed" and branch in heads(repo)
     assert "closed pull request #1 of repo and could not delete (git push --delete: " in caplog.text
 
@@ -329,7 +353,7 @@ def test_a_branch_gone_before_its_delete_counts_as_deleted(repo, monkeypatch, ca
 
     monkeypatch.setattr(cutshort, "_run", run)
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
-    assert cutshort.sweep([repo], now=now) == [{"repo": "repo", "branch": branch, "pr": None, "action": "deleted"}]
+    assert swept([repo]) == [{"repo": "repo", "branch": branch, "pr": None, "action": "deleted"}]
     assert refused == [True]
     assert "not deleted" not in caplog.text
 
@@ -343,7 +367,7 @@ def test_each_repo_is_asked_once_by_its_first_checkout_there_is(repo, tmp_path):
     second = tmp_path / "second" / "repo"
     second.mkdir(parents=True)
     git(second, "init", "-q")
-    got = cutshort.sweep([tmp_path / "missing" / "repo", repo, second], now=now)
+    got = swept([tmp_path / "missing" / "repo", repo, second])
     assert got == [{"repo": "repo", "branch": branch, "pr": 1, "action": "closed"}]
 
 
@@ -356,7 +380,7 @@ def test_a_host_without_gh_skips_each_repo_and_says_why(repo, tmp_path, monkeypa
     why = "gh is not installed"
     with monkeypatch.context() as m:
         m.setattr(cutshort.shutil, "which", lambda name: None)
-        got = cutshort.sweep([repo, other])
+        got = swept([repo, other])
     assert got == [{"repo": r, "action": "skipped", "why": why} for r in ("repo", "other")]
     for r in ("repo", "other"):
         assert f"{r} skipped until the next pass ({why})" in caplog.text
@@ -379,13 +403,14 @@ def test_one_repo_s_fault_is_logged_and_the_pass_goes_on(repo, tmp_path, forge, 
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
     with monkeypatch.context() as m:
         first_on_path(m, tmp_path / "odd-bin", "gh", script)
-        got = cutshort.sweep([repo, other])
+        got = swept([repo, other])
     assert got == [
         {"repo": "repo", "action": "skipped", "why": "failed"},
         {"repo": "other", "branch": f"board/other/{old}-abcdef0", "pr": None, "action": "deleted"},
     ]
-    (fault,) = [r for r in caplog.records if r.levelno == logging.ERROR]
-    assert fault.getMessage() == "cut-short write: repo failed"
+    faults = [r for r in caplog.records if r.levelno == logging.ERROR]
+    fault = faults[-1]  # each of the pass's two looks says it
+    assert [r.getMessage() for r in faults] == ["cut-short write: repo failed"] * 2
     assert fault.exc_info and fault.exc_info[0] is KeyError
     assert f"board/repo/{old}-abcdef0" in heads(repo) and heads(other) == {"main"}
 
@@ -400,12 +425,14 @@ async def test_the_home_runs_the_pass_at_its_start_and_then_hourly(agent, repo, 
     reg.write_text(f"{repo}\n")
     ran: list[list] = []
 
-    def later(roots):
-        got = cutshort.sweep(roots, now=datetime.now(UTC) + LATER)
+    def later(roots, stood):
+        got = cutshort.sweep(roots, stood)
         ran.append(got)
         return got
 
+    monkeypatch.setattr(cutshort, "LOOK", cutshort.look)
     monkeypatch.setattr(cutshort, "SWEEP", later)
+    monkeypatch.setattr(cutshort, "APART", 0)
     agent._cutshort_at = float("-inf")  # a home just started
     caplog.set_level(logging.INFO, logger="sessionorc.cutshort")
     await agent.tick()

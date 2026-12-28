@@ -791,7 +791,13 @@ class TickMixin:
             # what a write cut short by a stop left at the forge, at the start and each hour, in a task of its own
             # (§4.4 *What a cut-short write leaves*, TD-3205): `gh` and `git` over the network, never the tick's wait
             self._cutshort_at = time.monotonic()
-            self._cutshort_task = asyncio.create_task(asyncio.to_thread(cutshort.SWEEP, hosts.local_host().repos()))
+            self._cutshort_task = asyncio.create_task(self._cutshort_pass(hosts.local_host().repos()))
+
+    async def _cutshort_pass(self, roots: list[Any]) -> None:
+        """Two looks `cutshort.APART` apart, one wait and no thread held for it (§4.4c)."""
+        if stood := await asyncio.to_thread(cutshort.LOOK, roots):
+            await asyncio.sleep(cutshort.APART)
+            await asyncio.to_thread(cutshort.SWEEP, roots, stood)
 
     def _due_repos(self) -> None:
         if self._repos_task is None or self._repos_task.done():
@@ -3061,7 +3067,8 @@ class TickMixin:
                 self._swept_on[root] = today
                 self._sweeping.add(root)
                 try:
-                    await self._sweep_root(root, roots, today, by)
+                    if await self._sweep_root(root, roots, today, by) is False:
+                        self._swept_on.pop(root, None)  # who does the shared work could not be asked: asked again
                 finally:
                     self._sweep_done(root)
         except Exception:  # noqa: BLE001 — a detached task: log it, and tomorrow's pass tries again
@@ -3074,7 +3081,9 @@ class TickMixin:
             self._resweep.discard(root)
             self._swept_on.pop(root, None)
 
-    async def _sweep_root(self, root: str, roots: list[str], today: date, by: str, *, again: bool = False) -> None:
+    async def _sweep_root(
+        self, root: str, roots: list[str], today: date, by: str, *, again: bool = False
+    ) -> bool | None:
         """One root's run of the event runner (`_sweep_pass`), or the one that writes a closed lifts PR again
         (`again`, §4.4 *What stops it*)."""
         ok, why = await asyncio.to_thread(gatesweep_mod.eligible, root)
@@ -3082,7 +3091,10 @@ class TickMixin:
             if (root, str(why)) not in self._sweep_quiet:
                 self._sweep_quiet.add((root, str(why)))
                 log.info("%s: no gate sweep — %s", root, why)
-            return
+            return None
+        ours = await self._does_shared_work(root)  # type: ignore[attr-defined] — §4.4c: the event checks and record pass too
+        if ours is not True:
+            return False if ours is None else None
         self._sweep_quiet = {(r, w) for r, w in self._sweep_quiet if r != root}
         others = [r for r in roots if r != root and Path(r).is_dir()]
         try:
@@ -3108,8 +3120,9 @@ class TickMixin:
         await self._lift_pass_ended(root, followed if got is not None else set())
         if got is None:
             log.warning("%s: the gate sweep gave no reading — %s", root, why)
-            return
+            return None
         log.info("%s: gate sweep — %s", root, gatesweep_mod.summary(got))
+        return None
 
     async def _host_log_args(self, root: str) -> dict[str, Any]:
         """What the event runner hands `hostlog.py check` for `root`'s host-log gates (§4.4 *The check*, TD-1388):
@@ -6106,6 +6119,11 @@ class TickMixin:
                 self._save(s)
                 await self._push_changes()
             return
+        # a hand of untagged entries to a tech lead, and the built-in sweeper's fill, are the shared-work home's alone
+        # (§4.4c), asked before the fill
+        shared = s.builtin == "sweeper" or (s.seat_due or {}).get("by") == "tag"
+        if shared and await self._does_shared_work(str(s.repo or "")) is not True:  # type: ignore[attr-defined]
+            return
         on_login = await self._builtin_login(s)
         if on_login is None:
             return  # no login of its set's list can run it now: `unfillable` says why (§4.9d)
@@ -6487,6 +6505,9 @@ class TickMixin:
                 # and the numbers PR's entry is the numbers pass's (§4.4b, TD-3600)
                 if (nm := (self._repos.get(r) or {}).get("numbers")) is not None:
                     v.setdefault("numbers", nm)
+                # and what the homes' step stamps of the other homes (§4.4c, TD-3958)
+                if (hm := (self._repos.get(r) or {}).get("homes")) is not None:
+                    v.setdefault("homes", hm)
                 # a write-back re-read this board and ledger while the pass ran: its reading is the newer
                 # (`_reread_board`), and the archive it read with stands too (TD-1471)
                 if self._boards_pressed.get(r, float("-inf")) >= began and r in self._repos:

@@ -294,7 +294,7 @@ async def test_a_flush_is_due_rank_flush_after_the_last_move(agent, tmp_path, mo
     agent._archived = archives(agent._repos)  # what the ledger reads hand the Queue
     await agent._queue_pass(NOW)
     flushed: list[int] = []
-    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos: flushed.append(len(cards)))
+    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos, *_: flushed.append(len(cards)))
     await agent.rpc_rank_move(ids=["r#TD-005"], prev=None, next="r#TD-001", scope="r")
     await agent._rank_pass(NOW)
     assert flushed == []  # within RANK_FLUSH of the move
@@ -472,7 +472,7 @@ async def test_a_flush_rereads_each_repo_it_landed_in_at_once(agent, monkeypatch
         reread.append(str(root))
 
     monkeypatch.setattr(agent, "_reread_board", spy)
-    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos: {"/r/b", "/r/a"})
+    monkeypatch.setattr(agent, "_rank_flush", lambda cards, repos, *_: {"/r/b", "/r/a"})
     serial = agent._rank_serial
     await agent._rank_run([], {})
     assert reread == ["/r/a", "/r/b"]

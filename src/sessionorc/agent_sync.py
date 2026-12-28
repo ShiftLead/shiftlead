@@ -113,6 +113,9 @@ class SyncMixin:
         row = next((p for p in (r.get("prs") or {}).get("open") or () if p.get("number") == n), None)
         if row is None:
             raise RpcError(f"{key} is not among the open pull requests the home last read")
+        root = self._homes_root(name)  # type: ignore[attr-defined]
+        if root is not None and str(n) in (((self._repos.get(root) or {}).get("homes") or {}).get("elsewhere_prs") or {}):
+            raise RpcError(await self._homes_press_on(name, str(n)))  # type: ignore[attr-defined]
         if not row.get("handed"):
             if row.get("outside") == reports.LOGIN_UNREAD:
                 raise RpcError(f"{reports.LOGIN_UNREAD}: try again")
@@ -214,6 +217,12 @@ class SyncMixin:
         prs = [p for p in prs_r.get("open") or [] if isinstance(p, dict)]
         old = reading.get("sync") or {}
         sync = sync_mod.prune(old, prs)
+        if any(p.get("sync") is True for p in prs):
+            ours = await self._does_shared_work(root)  # type: ignore[attr-defined] — §4.4c, asked as the duty begins
+            if ours is not True:  # nothing judged, merged or written; an ask that failed is made again next pass
+                if ours is False:  # another home merges them, and this one holds none back from the order
+                    self._sync_ran.pop(root, None)
+                return
         if await asyncio.to_thread(cadence.gate, root) is None or seams_mod.unserved(
             reading, but=("age", "ledger_age")
         ):
