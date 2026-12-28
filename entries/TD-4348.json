@@ -2,17 +2,17 @@
  "id": "TD-4348",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4348",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4348",
  "pr": 7226,
- "entered_at": "2026-12-28T08:55:24Z",
+ "entered_at": "2026-12-28T08:59:39Z",
  "counts": {
   "design:work-pushed": 3,
-  "first-read:changes-wanted": 2
+  "first-read:changes-wanted": 3
  },
- "moves": 5,
- "offers": 1,
+ "moves": 6,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "9a40318e0a5fbbdb7f25463c496484c7b8cb636f",
+   "head": "9f92d599940f47ab04d666a869efcea7d20aca2e",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -254,6 +254,59 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T08:55:24Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "Read at 9f92d599940f47ab04d666a869efcea7d20aca2e. 3 findings, 1 blocking. 1. build-changing: TD-4454 *Fix* 1 takes the session's model from \"the launch's `spec.model`, else `models`' default\". `spec.model` is not the model the launch hands the tool. `claude_code/__init__.py` runs `--model (model or prof.model)` but returns `LaunchSpec(model=prof.model)` (:800; Grok's launch does the same). A flow stage launches on a login: the stage's model arrives as `launch(model=\u2026)` (`agent.py` ~2693) and the login's profile model is its `pin`, usually none (`profiles.py`, `model=str(entry[\"pin\"]) if entry.get(\"pin\") else None`). So a Sonnet stage or live check reads as \"not known\", or as whatever the login's settings name. With settings naming opus, nothing is set and the Sonnet session gets the Sonnet reader, unmarked: TD-3517 is not fixed, although TD-4454 archives it. Seen on this review session: `seat_model` sonnet, `AGENT_MODEL` empty (it is built from `spec.model`). \u00a74.9c's own words (\"the one the launch hands the tool\") are right. Mend the Fix to name the `model` handed to `launch`, else the profile's pin, and have the *Done when* test a launch on a login with a `seat_model` of sonnet and no pin. A test that pins the profile passes with the fault in. 2. minor: \u00a74.9c *The session's own model* is \"the one the launch hands the tool, else the one the login's settings name\". In Claude Code a repo's `.claude/settings.json` `model` (and `ANTHROPIC_MODEL`) also sets it, over the login's file, and `models()` reads the login's `settings.json` alone (`claude_code/__init__.py` `def models`). Where the repo says opus and the login says sonnet, the reader chosen is Opus, the author's own, with no mark. Read those, or name it as a limit. 3. minor: \u00a74.9c step 2 (nearest stronger, else weaker) has no point to measure from for a known model of no family. *Fix* 1 of TD-4454 says such a model \"is counted as none of them\", and only the not-known case says \"takes the strongest\". On Grok with default settings step 1 is empty, so a builder must guess which reader, and whether there is a second. Say it is treated as not known, or take the strongest. Checked and holding: the cadence reads `CADENCE_*_MODEL` before its files and unset fact-check follows the review variable; `check_cadence.py` keeps \"(its author's model)\" in the `Review:` trailer; `design-wise` runs Build and three audits on Sonnet; `ao inbox` prints the session's model. Worth keeping answers its three lines. Not run: no Grok or Gemini behaviour was checked against the tools.",
+   "by": "ao-shiftlead-first-read-td-4348",
+   "to": "design",
+   "head": "9f92d599940f47ab04d666a869efcea7d20aca2e",
+   "findings": {
+    "all": 3,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4348",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T08:56:09Z",
+    "ended": "2026-12-28T08:59:39Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1114674,
+      "cache_write": 124882,
+      "input": 22,
+      "output": 15754,
+      "turns": 11,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.7685
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 52,
+      "output": 35525,
+      "cache_read": 2605211,
+      "cache_write": 251771,
+      "turns": 26,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.623
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T08:59:39Z"
   }
  ],
  "intent": null,
