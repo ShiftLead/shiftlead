@@ -3224,6 +3224,26 @@ is agent code and needs no grant; a session doing the same work does.
     - A page **fails at once** on a status other than 200, a body that does not end its `</html>`, a
       gzipped body that does not read, a connection refused once the port has answered, or an uncaught
       script error: each is the build's.
+    - **It tells of a Queue that keeps the browser busy** (TD-4492; designed, built by TD-4496): last of all, the
+      browser half reads the main thread's tasks of `/queue` and `/queue?filter=needs-you` as §4.5 *Responsiveness*
+      rule 4 (*How the figure is read*) says, three reads of each, the two pages in turn, each after a load that is
+      not read. A read is a trace of one load up to five seconds after its first paint, not ten: no unasked re-read is
+      sent before that, so it holds the load's own tasks, and the hidden document (above), on which a re-read draws
+      whole, does not change it. A page that says its rows are still loading is not read. The log has a line a page,
+      its median by processor time and by the clock, the size of its largest task and the load: *tasks Queue /queue ·
+      176 ms of processor time (427 by the clock), largest 98 · load 30.1 on 24 CPUs*. Over 300 ms at a load the rule
+      judges at, the promote's note has a line, *Queue keeps the browser busy: 340 ms of tasks over 300 ms after the
+      first paint — load 30.1 on 24 CPUs* (*Queue, needs you* for the other); past that load the log's line ends *not
+      judged* and the note has none. It fails nothing. It takes some 45 seconds, starts no read that could end past
+      `DEADLINE`, saying which pages it left out in the log, and is counted in the child's uncut timeout; the reading
+      before the install skips it, and a browser that gives no trace, or one with no processor times, is said in the
+      log and judges nothing. The two reads by hand are the same function: `scripts/smoke.py --tasks` reads the
+      installed UI's two pages and exits, `--reads` (nine) reads of each over `--window` (ten) seconds, printing each
+      read and the medians; over ten seconds a re-read can land, and a hidden document would draw it whole, so there
+      the document stays seen and the two places it says so to the home are changed in the page before they are sent:
+      its stream's `visible` is sent false, and its count read goes without `watching` (never by Playwright's routing
+      of requests, which turns the browser's cache off). Every request but a GET is answered in the page and never
+      sent. It says for each read whether a re-read's answer landed in it and whether that had a body.
     - **A slow load is not yet a broken one** (TD-2513, TD-2919; the browser half judged
       like against like by TD-3096, TD-3099). A load past
       `PAGE_BOUND` — no answer within it, a body still coming at it, or in the browser half a `load` that
