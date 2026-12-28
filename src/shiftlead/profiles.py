@@ -319,7 +319,9 @@ def _login_profile(lk: str, entry: dict) -> Profile:
 
 def _default_home(tool: str, folder: Path) -> bool:
     """Whether `folder` is `tool`'s default home, the one its launch uses with no variable set (`default_home` of
-    the adapter, read against this process's environment); False for a tool with no registered adapter."""
+    the adapter, read against this process's environment); False for a tool with no registered adapter. The two are
+    compared as `adapters.same_home` compares them, but by the real paths `paths.real` keeps, since every load of the
+    logins asks (design §4.4 *Where a path really is, is kept for a minute*)."""
     from sessionorc import adapters  # an adapter imports this module: read at the call, never at import
 
     try:
@@ -329,7 +331,9 @@ def _default_home(tool: str, folder: Path) -> bool:
     if getattr(ad, "own_home", None) is not None:
         return False  # it writes into its tool home, so a launch always names a config dir (`_adapter_rules`)
     default = getattr(ad, "default_home", None)
-    return default is not None and adapters.same_home(folder, default(os.environ))
+    if default is None:
+        return False
+    return paths.real(folder.expanduser()) == paths.real(Path(default(os.environ)).expanduser())
 
 
 def _bare_account(tool: str, acct: str) -> str:
