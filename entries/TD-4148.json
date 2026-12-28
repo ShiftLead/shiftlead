@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4148",
+ "holder": null,
  "branch": "design-td-4148",
  "pr": 7238,
  "entered_at": "2026-12-28T10:29:19Z",
@@ -14,7 +14,7 @@
  },
  "moves": 3,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -28,6 +28,11 @@
   "second-read": {
    "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -150,6 +155,35 @@
     "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
    },
    "at": "2026-12-28T10:29:19Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Read 33f5edbbd. The order in \u00a74.5a matches the built heading in queue_part.html and the Done when of the entry and of TD-3987, TD-4034 and TD-4039; none of the three links is built on main. Three minor: (1) docs/synopses/TD-4148.md rules out a menu holding the three links, which neither the design, its history nor the entry mentions; (2) docs/history/TD-4148.md has lines under \u00a74.5a and \u00a74.5 only, though \u00a74.5e, \u00a74.5f and \u00a74.5g changed too; (3) docs/design/4.5e-what-goes-live.md: the new pointer sentence sits between the link and 'So the list is reached when no line is drawn', so 'So' no longer follows from the sentence before it.",
+   "by": "ao-shiftlead-fact-check-td-4148",
+   "to": "merge",
+   "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4148",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-28T10:30:30Z",
+    "ended": "2026-12-28T10:32:20Z",
+    "models": {},
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad"
+   },
+   "at": "2026-12-28T10:32:20Z"
   }
  ],
  "intent": null,
@@ -165,5 +199,10 @@
  },
  "flow_hash": "208b91e91265811174c0d8af94907e7c2aa6056e2dcd1168065a4870ab9e0fad",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "33f5edbbdc0ca28f08b0054cb8012875243df1f4",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
