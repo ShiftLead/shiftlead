@@ -6,7 +6,7 @@
  "team": "ao-grind",
  "flow": null,
  "stage": null,
- "holder": "ao-shiftlead-job-pr-7250",
+ "holder": null,
  "branch": null,
  "pr": null,
  "entered_at": "2026-12-28T14:30:18Z",
@@ -15,6 +15,17 @@
  "offers": 1,
  "waits": null,
  "verdicts": {},
- "history": [],
- "closed_at": null
+ "history": [
+  {
+   "from": "build",
+   "outcome": "closed-unmerged",
+   "reason": "#7250 filed TD-4479, which TD-4480, already on main, covers: the same test counting the repos reading twice. Its measurements are in the closing comment.",
+   "by": "ao-shiftlead-job-pr-7250",
+   "to": "closed",
+   "head": "08c3fb8a68cd4b625efaf1f943b35c49a054e28c",
+   "at": "2026-12-29T17:59:18Z"
+  }
+ ],
+ "closed_at": "2026-12-29T17:59:18Z",
+ "closed_holder": "ao-shiftlead-job-pr-7250"
 }
