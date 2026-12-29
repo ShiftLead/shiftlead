@@ -3,7 +3,7 @@
  "team": "ao-grind",
  "flow": "design-wise",
  "stage": "fact-check",
- "holder": "ao-shiftlead-fact-check-td-4504",
+ "holder": null,
  "branch": "design-td-4504",
  "pr": 7312,
  "entered_at": "2026-12-29T19:21:12Z",
@@ -15,7 +15,7 @@
  },
  "moves": 5,
  "offers": 1,
- "waits": null,
+ "waits": "merging",
  "blocked": null,
  "answers": null,
  "asked": null,
@@ -29,6 +29,11 @@
   "second-read": {
    "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
    "stage": "second-read",
+   "outcome": "ship"
+  },
+  "fact-check": {
+   "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
+   "stage": "fact-check",
    "outcome": "ship"
   }
  },
@@ -253,6 +258,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T19:21:12Z"
+  },
+  {
+   "from": "fact-check",
+   "outcome": "ship",
+   "reason": "Fact-checked at bccad3ec. Reproduced: README 3,676 words; 1,053 design sections, 35 over 3,000, 416 named nowhere (at main d94e28efd); rumdl 0.4.4 finds 17 dead links in 6,742 Markdown files and behaves as the text says on MD051/057/052; agent-cadence#TD-478 and both event gates agree with the design. 2 findings, both minor, beside the earlier reads'. 1) TD-4603 step 4 moves 'Review seats' transcripts for friction' out of README.md, but tests/test_feedback.py asserts four phrases of that section in README.md and design \u00a74.7 says 'the README says so'; step 7 names neither (it lists tests/test_cli_teams.py and \u00a74.1, \u00a74.3, \u00a74.5b, \u00a77), and tests/test_team_skill_switched.py also holds a phrase of 'Stand up a team'. The build keeps those words in the README or moves the tests and \u00a74.7 with the text. 2) The synopsis does not say that the audit will normally not check links (the design: its report will mostly say 'links not checked'), so it reads as if the audit finds dead links; only a repo with --links in its precheck gets them.",
+   "by": "ao-shiftlead-fact-check-td-4504",
+   "to": "merge",
+   "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-fact-check-td-4504",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T19:22:41Z",
+    "ended": "2026-12-29T19:26:16Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1499371,
+      "cache_write": 120212,
+      "input": 30,
+      "output": 11713,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.748
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T19:26:16Z"
   }
  ],
  "intent": null,
@@ -292,5 +338,10 @@
  },
  "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31",
  "last_step": null,
- "check_waits": null
+ "check_waits": null,
+ "merging": {
+  "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
+  "stage": "fact-check",
+  "outcome": "ship"
+ }
 }
