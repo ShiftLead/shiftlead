@@ -38,8 +38,14 @@ const sent = (map, id, how) => {
   const m = AO.qMove(order, order, map, id, way, AO.qMovingRepo(order, map, id));
   return { way, prev: m.prev ?? null, next: m.next ?? null, scope: m.scope };
 };
+// every card's arrows, under each of the table's picks, asked with the numbers counted once and with none given
+const counted = [[], ["a2"], ["a1"]].map((hidden) => { const map = cards(hidden), nums = AO.qNumbers(order, map);
+  return order.flatMap((id) => ["top", "up", "down"].map((how) =>
+    JSON.stringify(AO.qArrow(order, map, id, how, nums)) === JSON.stringify(AO.qArrow(order, map, id, how))));
+}).flat();
 const spot = (ns, k, at, y) => AO.qSpot(ns.map((n) => "n" + n), ns.map((n, i) => 100 * i + 50), ns, k, at, y);
 console.log(JSON.stringify({
+  counted: [counted.length, counted.every(Boolean)],
   mates_a2: AO.qMates(order, all, "a2"), mates_ab: AO.qMates(order, all, "ab"),
   up: sent(all, "a3", "up"), down: sent(all, "a2", "down"), top: sent(all, "a3", "top"),
   hidden_up: sent(cards(["a2"]), "a3", "up"), hidden_down: sent(cards(["a2"]), "a1", "down"),
@@ -67,6 +73,7 @@ def test_the_place_each_arrow_and_drop_names():
     probe.write_text(PROBE)
     out = subprocess.run([node, str(probe), str(JS)], check=True, capture_output=True, text=True).stdout
     got = json.loads(out)
+    assert got["counted"] == [72, True], "the arrows' states are the same from numbers counted once (TD-4494)"
     assert got["mates_a2"] == ["a1", "a2", "a3", "ab"]
     assert got["mates_ab"] == ["a1", "b1", "a2", "b2", "b3", "a3", "ab"], "a card of two repos has both's mates"
     # the arrows step over the other repos' cards and name the one mate passed, and the repo

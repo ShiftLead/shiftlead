@@ -392,7 +392,7 @@ def _end(store, outcome, reason="looked", *, wheres=(), goals=(), body="", waive
         read_findings=lambda named, n, head: (list(wheres), set(goals), body),
         cap=lambda team, key: 5,
         filing=7 if filed else None,
-        check_filing=lambda named, n, run, cap: (None, "f" * 40),
+        check_filing=lambda named, n, run, cap, _mine: (None, "f" * 40),
     )
 
 

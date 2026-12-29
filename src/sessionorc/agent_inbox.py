@@ -29,6 +29,7 @@ from sessionorc import (
     mail,
     naming,
     prefs_groom,
+    stall,
     workorders,
 )
 from sessionorc import board as board_mod
@@ -2406,7 +2407,9 @@ class InboxMixin(OpsMixin):
                 )
                 return False
         try:
-            bds, wos, led, arch = await asyncio.to_thread(self._reread_repo, root, old, here, live, fetched)
+            bds, wos, led, arch = await asyncio.to_thread(
+                stall.threaded("repos", self._reread_repo), root, old, here, live, fetched
+            )
         except Exception:  # noqa: BLE001 — the line is landed; the reading catches up on its own
             log.exception("re-reading the board of %s failed", root)
             return False

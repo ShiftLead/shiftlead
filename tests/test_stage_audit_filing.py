@@ -278,7 +278,7 @@ class Store:
 def _end(store, reason, *, filing=None, cap=CAP, checked=(None, HEAD), outcome="findings-filed"):
     seen = []
 
-    def check_filing(named, n, record, c):
+    def check_filing(named, n, record, c, _mine):
         seen.append((list(named), n, c))
         return checked
 
@@ -469,11 +469,20 @@ def test_another_logins_filing_pull_request_is_refused_naming_whose_it_is():
     assert refusal(["TD-1"], Filing(7, "OPEN", HEAD, False, ("TD-1",), said), 7, 5, {}.get, {}.get, set) == said
 
 
-def test_a_filing_pull_request_that_also_changes_an_open_entry_is_accepted_at_the_end(tmp_path):
+class NoRecords:
+    def entry(self, _tid):
+        return None
+
+    def entries(self):
+        return {}
+
+
+def test_a_filing_pull_request_that_also_changes_an_open_entry_is_accepted_at_the_end(tmp_path, monkeypatch):
     """TD-3703: the `code` brief adds what a run knows of an open entry (`ledger.py note`) in its filing pull request,
     which may change that entry's file though it adds none but those the end names."""
     (tmp_path / "docs" / "ledger").mkdir(parents=True)
     new, open_one = "docs/ledger/TD-1.md", "docs/ledger/TD-2.md"
+    monkeypatch.setattr(stage_end, "_open_entries", lambda *_a: [])
 
     class Forge:
         def pull_request(self, _branch, number):
@@ -484,7 +493,8 @@ def test_a_filing_pull_request_that_also_changes_an_open_entry_is_accepted_at_th
                 return entry("TD-1") if path == new else CODE
             return "## TD-2: t\n" if path == open_one else None  # at the base
 
-    assert stage_end._check_filing(Forge(), str(tmp_path), ["TD-1"], 7, {}, CAP) == (None, HEAD)
+    got = stage_end._check_filing(Forge(), str(tmp_path), NoRecords(), ["TD-1"], 7, {}, CAP, {"TD-1"}, ())
+    assert got == (None, HEAD)
 
 
 def test_an_end_under_way_in_the_old_form_is_refused_with_the_new_form_named(tmp_path):
@@ -500,5 +510,5 @@ def test_an_end_under_way_in_the_old_form_is_refused_with_the_new_form_named(tmp
             return (old if path.endswith(".md") else CODE) if ref == HEAD else None
 
     (tmp_path / "docs" / "ledger").mkdir(parents=True)
-    why, _head = stage_end._check_filing(Forge(), str(tmp_path), ["TD-1"], 7, {}, CAP)
+    why, _head = stage_end._check_filing(Forge(), str(tmp_path), NoRecords(), ["TD-1"], 7, {}, CAP, {"TD-1"}, ())
     assert why is not None and "`**Group:**` line" in why

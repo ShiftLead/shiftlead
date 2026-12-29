@@ -8,8 +8,8 @@ import asyncio
 
 import pytest
 
-from shiftlead.ui import pty_bridge
-from shiftlead.ui.pty_bridge import counts_as_typing, leave_argv, pump
+from sessionorc import terminal
+from sessionorc.terminal import counts_as_typing, leave_argv, pump
 
 pytestmark = pytest.mark.unit
 
@@ -104,8 +104,8 @@ def test_a_read_only_pump_leaves_nothing_and_writes_nothing():
 
 
 def test_a_slow_or_failed_leave_is_bounded_logged_and_the_key_written_anyway(monkeypatch, caplog):
-    monkeypatch.setattr(pty_bridge, "LEAVE_WITHIN", 0.05)
-    with caplog.at_level("WARNING", logger=pty_bridge.__name__):
+    monkeypatch.setattr(terminal, "LEAVE_WITHIN", 0.05)
+    with caplog.at_level("WARNING", logger=terminal.__name__):
         log = asyncio.run(_run([{"scroll": "up"}, "x"], leave_takes=5))
         assert _kinds(log) == ["scroll", "write"]  # the leave never finished; the key went all the same
         log = asyncio.run(_run([{"scroll": "up"}, "x"], leave_fails=True))

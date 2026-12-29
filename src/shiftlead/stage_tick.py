@@ -43,6 +43,7 @@ from shiftlead import (
     coverage,
     flow3,
     homes,
+    stage_audit_add,
     stage_audit_measure,
     stage_audit_pass,
     stage_audit_start,
@@ -977,6 +978,13 @@ def accounts(
     return {"held": tuple(held), "unread_refs": tuple(unread), "settled": tuple(settled)}
 
 
+def _begun(call: Callable[..., Any], store: StageStore, root: Path, there: Elsewhere) -> Callable[[int], str | None]:
+    """Why an audit's filing pull request is not to be merged (`stage_audit_add.merge_check`), its live claims asked
+    of the host agent at the check, with what other homes' live sessions claim."""
+    others = [c.ref for c in there.claims]
+    return stage_audit_add.merge_check(store, root, lambda: stage_audit_add.claimed_refs(call("list"), root, others))
+
+
 def _jobs(
     store: StageStore,
     root: Path,
@@ -1040,6 +1048,7 @@ def _jobs(
     return stage_job_tick.run(
         store,
         reach,
+        begun=_begun(call, store, root, there or NOWHERE),
         now=now,
         orders=orders,
         pr_orders=pr_orders,
@@ -1321,6 +1330,7 @@ def _audits(
         born=stage_audit_pass.born(root, ref),
         entry_open=stage_audit_pass.entry_open(root, ref, ledger.ledger_path(root)),
         nudge=lambda holder, rest, line: stage_start.nudge(call, holder, rest, line),
+        begun=_begun(call, store, root, homes.elsewhere(home, branch_of_homes, now)),
     )
     seen = stage_pass.addressed(sessions, local)  # a holder may be written in the home's `id@<local>` form
     f = stage_audit_pass.AuditFacts(

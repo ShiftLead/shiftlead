@@ -9,7 +9,6 @@ import asyncio
 import base64
 import contextlib
 import contextvars
-import functools
 import gzip
 import html
 import json
@@ -17,7 +16,7 @@ import mimetypes
 import os
 import re
 import time
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -46,6 +45,7 @@ from sessionorc import (
     reports,
     roomwait,
     teamstore,
+    terminal,
     workorders,
 )
 from sessionorc import board as board_mod
@@ -608,21 +608,6 @@ from .org import (  # re-exported: routes, templates and tests read these from t
     team_repo,  # noqa: F401
     team_summary,  # noqa: F401
     under_way_title,  # noqa: F401
-)
-from .pty_bridge import (
-    GRID_READ_WITHIN,
-    JUMP_WITHIN,
-    LEAVE_WITHIN,
-    GridKeeper,
-    PtySession,
-    attach_argv,
-    grid_argv,
-    grid_read,
-    leave_argv,
-    pump,
-    resize_window_argv,
-    run_jump,
-    scroll_argv,
 )
 from .queue import (
     CARD_SECTIONS,
@@ -1727,6 +1712,13 @@ def _still_running(got: Any) -> dict[str, Any] | None:
 # the Start session presses under way by entry (`qid`), each `(operation, the running answer)`: the one-press-per-entry
 # lock is let go at the *running* answer, so a second press meets the start here and waits on the same operation
 _STARTING: dict[str, tuple[str, dict[str, Any]]] = {}
+
+
+async def _marks_after_ops(home_waiting: Callable[..., Awaitable[Any]], ops: list[dict[str, Any]]) -> None:
+    """A team's Start that has ended (§4.4 *A press is an operation*, TD-4309): the started marks are read again
+    before any page hears of it, since the pressing page reads its team again on the end."""
+    if any(o.get("kind") == "team_mark" and o.get("state") in ("done", "failed") for o in ops):
+        await home_waiting(fresh=True)
 
 
 def _press_args(body: Mapping[str, Any]) -> dict[str, Any]:
@@ -3548,6 +3540,8 @@ def create_app() -> FastAPI:
         starts under way (TD-3523). A start's carries `starting` either way (`ops.told`)."""
         want = [i for i in (x.strip() for x in ids.split(",")) if i][:50]
         got = await (call("ops") if running else call("ops", ids=want))
+        if not running:
+            await _marks_after_ops(home_waiting, got["ops"])
         ops = [opsmod.told(o) for o in got["ops"] if not running or o.get("state") == "running"]
         return {**got, "ops": ops}
 
@@ -6593,10 +6587,12 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
         return done
 
-    async def _team_mark(name: str, started: bool) -> JSONResponse:
+    async def _team_mark(name: str, started: bool, body: Mapping[str, Any]) -> JSONResponse:
         """Start and Wind down after the cut-over (§4.9d *Start and Wind down*, TD-2065): the team's started mark set
         or cleared at the home (`team_mark`), as `ao team start|stop` does; no session is started or ended here."""
-        got = await call("team_mark", team=name, started=started)
+        got = await call("team_mark", team=name, started=started, **_press_args(body))
+        if running := _still_running(got):  # the marks are read again as its end is told (`_marks_after_ops`)
+            return JSONResponse(running)
         await h.home_waiting(fresh=True)  # the marks the next delta's headers are drawn by
         return JSONResponse({"ok": True, "team": name, "sessions": [], "text": got.get("change") or ""})
 
@@ -6635,7 +6631,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if hosts.is_node():
             raise HTTPException(409, node_org_note())  # the strip's note, as the toast (§4.4a)
         if await asyncio.to_thread(teamstore.first_shape_off):
-            return await _team_mark(name, True)
+            return await _team_mark(name, True, body)
         org, _notes = org_here()
         if not body.get("anyway"):
             # every lane empty is the dialog's to ask (§4.5a, TD-265); a press that reaches here
@@ -6754,7 +6750,7 @@ def _teams_routes(app: FastAPI, h: SimpleNamespace) -> None:
         if await asyncio.to_thread(teamstore.first_shape_off):
             if now:
                 raise HTTPException(409, teamrun.NO_STOP_NOW)
-            return await _team_mark(name, False)
+            return await _team_mark(name, False, body)
         org, _notes = org_here()
         try:
             st = await asyncio.to_thread(teamrun.stop_members, rpc, org, name, now=now)
@@ -7915,9 +7911,11 @@ def _settings_routes(app: FastAPI, h: SimpleNamespace) -> None:
 
     @app.post("/api/teams/{name}/delete")
     async def team_delete(name: str, request: Request):
-        """§4.5a *Team page: Delete* (TD-2063): the person's own act, at the version the page was drawn at."""
+        """§4.5a *Team page: Delete* (TD-2063): the person's own act, at the version the page was drawn at, sent as an
+        operation (§4.4 *A press is an operation*, TD-4309)."""
         body = await body_of(request)
-        return await call("team_delete", team=name, version=body.get("version"))
+        got = await call("team_delete", team=name, version=body.get("version"), **_press_args(body))
+        return _still_running(got) or got
 
     @app.post("/api/builtins/new")
     async def builtins_new(request: Request):
@@ -9808,6 +9806,7 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
         elif ev.get("event") == "op":
             # a press's operation moved (§4.4 *A press is an operation*, TD-3193): passed to every page as it comes,
             # the page that waits on it ending its press by it, and the rows build reading a failed one
+            await _marks_after_ops(h.home_waiting, [ev.get("op") or {}])
             run.to_all(run.live, {**ev, "op": opsmod.told(ev.get("op") or {})})
         elif ev.get("event") == "queue":
             # the Queue's reading moved (§4.4 *Each reading has one owner*, TD-769): a page drawing cards
@@ -9984,8 +9983,6 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
         sid = sid.removesuffix(f"@{host_name()}")  # a self-addressed id is this host's tmux session
         sock = os.environ.get("SHIFTLEAD_TMUX_SOCKET")
         inside: list[str] = []  # the `docker exec` prefix every tmux command takes for a container node's session
-        # OSC 8 targets reach xterm.js only when the client says it takes them (§4.6, TD-847)
-        argv = attach_argv(sid, socket_name=sock, features=("hyperlinks",))
         if s.get("host") and s["host"] != host_name():
             # Another host's session (design §4.4a "Reach"): a container node on this machine is
             # reached by `docker exec` into it, from what the home derived when it dialed in; a
@@ -10000,23 +9997,15 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                 await ws.close(code=4404)
                 return
             sid, sock = naming.split_address(sid)[0], None  # the bare id, on the user's default server inside
-            argv = attach_argv_in(reach["container"], reach.get("user") or "root", sid, features=("hyperlinks",))
+            argv = attach_argv_in(reach["container"], reach.get("user") or "root", sid)
             inside = argv[: argv.index("tmux")]
         if s.get("state") == "closed" or not s.get("pane", True):  # no pane to attach (TD-023)
             await ws.send_bytes(b"\r\n[shiftlead] this session's pane is gone (see the banner).\r\n")
             await ws.close(code=4404)
             return
         # design §4.6 *A read-only attach* (TD-096): the mode is read once, here, and a read-only attach
-        # tells the page so in its first frame — a text frame, which is the page's to read and not
-        # pane output, so it neither counts as a painted screen nor resets the page's backoff. An
-        # attach that sends none takes keys. A mode change re-attaches.
+        # tells the page so in its first frame. A mode change re-attaches.
         read_only = bool(s.get("unattended"))
-        produced = False
-
-        async def send(data: bytes) -> None:
-            nonlocal produced
-            produced = True
-            await ws.send_bytes(data)
 
         async def recv() -> Any:
             msg = await ws.receive()  # a disconnect arrives as a message, never as an exception here
@@ -10030,127 +10019,29 @@ def _stream_routes(app: FastAPI, h: SimpleNamespace) -> None:
                     return json.loads(text)
             return text
 
-        reapers: set[asyncio.Future[int]] = set()
-
-        async def run_tmux(argv: list[str]) -> None:
-            # One tmux command against the session, through the same prefix and socket, awaited to its
-            # end so the next frame's command never overtakes it (design §4.6 *In order*, TD-667);
-            # bounded, so a stuck container's `docker exec` holds the key pump no longer than a leave's
-            # bound, then is killed and reaped in the background
-            devnull = asyncio.subprocess.DEVNULL
-            proc = await asyncio.create_subprocess_exec(
-                *[a for a in inside if a != "-it"], *argv, stdout=devnull, stderr=devnull
-            )
-            try:
-                await asyncio.wait_for(proc.wait(), timeout=LEAVE_WITHIN)
-            finally:
-                if proc.returncode is None:
-                    with contextlib.suppress(ProcessLookupError):
-                        proc.kill()
-                    reapers.add(asyncio.ensure_future(proc.wait()))
-
-        async def scroll(direction: str, lines: int | None = None) -> None:
-            # A tmux command against the session, not keys into the pane: there is no escape
-            # sequence that enters copy mode (TD-022). The wheel's `lines` scroll lines, their absence
-            # a page (TD-174). A bad direction or count is the client's bug; ignore.
-            try:
-                argv = scroll_argv(sid, direction, lines, socket_name=sock)
-            except ValueError:
-                return
-            with contextlib.suppress(TimeoutError):  # a slow scroll is no reason to end the attach
-                await run_tmux(argv)
-
-        async def leave() -> None:
-            # Back to the live screen before a typed key (design §4.6, TD-667): the pump bounds it
-            # and logs a failure
-            await run_tmux(leave_argv(sid, socket_name=sock))
-
-        async def read_tmux(argv: list[str], within: float) -> str | None:
-            # A tmux command's output, through the same prefix and socket the scroll command takes; a
-            # read slower than `within`, or failed, is no reading
-            argv = [*[a for a in inside if a != "-it"], *argv]
-            pipe, devnull = asyncio.subprocess.PIPE, asyncio.subprocess.DEVNULL
-            proc = await asyncio.create_subprocess_exec(*argv, stdout=pipe, stderr=devnull)
-            try:
-                out, _ = await asyncio.wait_for(proc.communicate(), timeout=within)
-            except TimeoutError:
-                return None
-            finally:
-                # timed out, or cancelled when the pump ended: a hung read (a stuck container's `docker
-                # exec`) is killed and reaped in the background, never left running
-                if proc.returncode is None:
-                    with contextlib.suppress(ProcessLookupError):
-                        proc.kill()
-                    reapers.add(asyncio.ensure_future(proc.wait()))
-            return out.decode(errors="replace") if proc.returncode == 0 else None
-
-        async def read_window() -> str | None:
-            # the window's size, the pty's grid and the page's (design §4.6, TD-1919)
-            return await read_tmux(grid_argv(sid, socket_name=sock), GRID_READ_WITHIN)
-
-        # The attach's pty opens at the window's grid, so tmux draws this client as the window (design §4.6
-        # *Attach behaviour with another client present*, TD-1919); a failed reading opens it at the person's
-        # grid, and the five-second reading resizes it at its first good one that differs
-        grid = grid_read(await read_window())
-        if grid is None:
-            grid = settings_mod.terminal_grid(await asyncio.to_thread(settings_mod.load))
-        try:
-            pty = PtySession(argv, cols=grid[0], rows=grid[1])
-        except Exception as e:  # noqa: BLE001 — no silent failure path (design §4.5)
-            await ws.send_bytes(f"\r\n[shiftlead] could not attach a terminal: {type(e).__name__}: {e}\r\n".encode())
-            await ws.close()
-            return
-        # the attach's own words, before the first pane byte: text frames, the page's to read and not pane
-        # output, so they neither count as a painted screen nor reset the page's backoff
-        if read_only:
-            await ws.send_text(json.dumps({"read_only": True}))
-        await ws.send_text(json.dumps({"grid": list(grid)}))
-        keeper = GridKeeper(pty, read_window, ws.send_text, grid)
-
-        async def resize_window(g: tuple[int, int]) -> None:
-            await run_tmux(resize_window_argv(sid, g[0], g[1], socket_name=sock))
-
-        async def fit(g: tuple[int, int]) -> None:
-            # The person's Fit to window (design §4.6 *Fit to window*, TD-1919): the window, read again, the
-            # pty, and the `grid` frame
-            await keeper.fit(g, resize_window)
-
-        async def jump(openings: list[dict]) -> tuple[int, int] | None:
-            # A press on a Prompts row (design §4.6 *A jump to a prompt*, TD-975): the read bounded at
-            # `JUMP_WITHIN`, the walk and the landing, then the page's text frame — its own word, as
-            # `grid` is, never pane output — with the landed row and the cursor's
-            read = functools.partial(read_tmux, within=JUMP_WITHIN)
-            landed = await run_jump(openings, read, run_tmux, sid, socket_name=sock)
-            answer: dict[str, Any] = {"jumped": landed is not None}
-            if landed is not None:
-                answer["row"], answer["cursor"] = landed
-            with contextlib.suppress(Exception):
-                await ws.send_text(json.dumps(answer))
-            return landed
-
-        watcher = asyncio.ensure_future(keeper.watch())
-        try:
-            await pump(pty, send, recv, scroll, leave=leave, jump=jump, fit=fit, read_only=read_only, name=sid)
-        finally:
-            watcher.cancel()
-            for f in reapers:
-                f.cancel()
-            # `pump` has already closed the pty, so the child is reaped and its status is final:
-            # a `tmux attach` that exited on its own carries its code, and one the teardown
-            # signalled carries None, which is the retryable case (TD-029).
-            status = pty.exit_status()
-            with contextlib.suppress(Exception):
-                if status not in (0, None) or not produced:
-                    # A dead attach is final (TD-029): `tmux attach` exits non-zero when its session
-                    # is gone, and an attach that never painted a screen attached to nothing. Either
-                    # way the record is behind — retrying twice a second would print tmux's "can't
-                    # find session" forever, which is what Paul saw on 2026-09-10.
-                    await ws.send_bytes(
-                        b"\r\n[shiftlead] this session's pane is gone (the attach ended immediately).\r\n"
-                    )
-                    await ws.close(code=4404)
-                else:
-                    await ws.close()
+        # the pty opens at the window's grid; this is what it opens at when the window cannot be read
+        grid = settings_mod.terminal_grid(await asyncio.to_thread(settings_mod.load))
+        # the bridge is `sessionorc`'s (design §4.6 *One bridge, two places*); it serves until either side ends
+        ending = await terminal.serve(
+            sid,
+            ws.send_bytes,
+            ws.send_text,
+            recv,
+            grid=grid,
+            socket_name=sock,
+            inside=inside,
+            read_only=read_only,
+        )
+        with contextlib.suppress(Exception):
+            if ending.word == "dead":
+                # A dead attach is final (TD-029): `tmux attach` exits non-zero when its session is gone,
+                # and an attach that never painted a screen attached to nothing. Either way the record is
+                # behind — retrying twice a second would print tmux's "can't find session" forever, which is
+                # what Paul saw on 2026-09-10.
+                await ws.send_bytes(b"\r\n[shiftlead] this session's pane is gone (the attach ended immediately).\r\n")
+                await ws.close(code=4404)
+            else:
+                await ws.close()
 
 
 app = create_app()

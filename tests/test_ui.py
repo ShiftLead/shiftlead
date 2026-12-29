@@ -238,7 +238,7 @@ def test_the_term_socket_sends_the_grid_frame_for_the_real_window(client, subpro
 
 
 def test_bridge_argv_shapes():
-    from shiftlead.ui.pty_bridge import attach_argv, scroll_argv
+    from sessionorc.terminal import attach_argv, scroll_argv
 
     a = attach_argv("ao-x", socket_name="s")
     # the mouse is the browser's (§4.6, TD-174): the attach sets no option on the session
@@ -330,7 +330,7 @@ def test_a_jump_over_the_term_socket_lands_or_misses_and_says_so(client, subproc
     with a read bounded at `JUMP_WITHIN`, and answers each press with its own `{jumped}` frame — `true`
     with the pane in copy mode on a row found in tmux's history, `false` with the pane on the live
     screen on a miss, and `false` on a read slower than the bound."""
-    from shiftlead.ui import app as ui_app
+    from sessionorc import terminal
 
     r = client.post("/shell", data={"dir": str(tmp_path), "name": "jump"}, follow_redirects=False)
     sid = r.headers["location"].rsplit("/", 1)[-1]
@@ -359,7 +359,7 @@ def test_a_jump_over_the_term_socket_lands_or_misses_and_says_so(client, subproc
         assert _jumped(ws) is False
         assert wait_for(lambda: mode() == "0"), "a miss leaves copy mode"
         # a read slower than the bound is no reading: the press is a miss
-        monkeypatch.setattr(ui_app, "JUMP_WITHIN", 0.0001)
+        monkeypatch.setattr(terminal, "JUMP_WITHIN", 0.0001)
         ws.send_text(json.dumps(hit))
         assert _jumped(ws) is False
         assert mode() == "0"

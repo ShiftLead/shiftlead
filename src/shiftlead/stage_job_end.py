@@ -452,6 +452,7 @@ def end_job(
     given: Callable[[], Iterable[Mapping[str, Any]]] | None = None,
     ledger_dir: str = "docs/ledger",
     filing: Iterable[str] = (),
+    begun: Callable[[int], str | None] = lambda _number: None,
 ) -> dict[str, Any]:
     """Check a job session's `outcome` and write its move: `{entry, outcome, went, repeat}`, `entry` the job's
     reference, or `Refused` with nothing written. `board` is the board's
@@ -460,7 +461,9 @@ def end_job(
     job's record carries it. `leased`: the caller holds the job's live lease, so an end on a record absent, or open with
     no holder and waiting on nothing, is refused with *run it again* (§4.9c act 5, `stage_end.end`). `given()` is the
     home's handed-out ids of the repo and `ledger_dir` its ledger's directory, for a fix job's rework (`fix_files`).
-    `filing` are the ledger's and the board's paths (`workorders.filing_paths`), a `carry` job's `work-pushed`'s."""
+    `filing` are the ledger's and the board's paths (`workorders.filing_paths`), a `carry` job's `work-pushed`'s.
+    `begun(number)` is why an audit's filing pull request is not to be ended with `work-pushed`: an entry it lengthens
+    can no longer be added to (§4.9c *A later run adds to an open entry in place of filing another*, TD-4408)."""
     key = key_of_ref(ref)
     if outcome == CLOSED_UNMERGED and not ref.startswith(workorders.PR_PREFIX):
         raise Refused(PR_JOB_ALONE)
@@ -501,6 +504,8 @@ def end_job(
         went, why = "person", said
         if outcome == "work-pushed":
             pr = _check_pushed(record, facts, board, filing, ledger_dir)
+            if record.get("seat") == "unheld-pull-requests" and (taken_up := begun(pr.number)):
+                raise Refused(taken_up)
             if record.get("kind") == stage_job.FIX:
                 fix_files(record, pr, facts, caller, given, ledger_dir)
             record["branch"], record["pr"], head = pr.branch, pr.number, pr.head

@@ -20,7 +20,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from sessionorc import teamstore
+from sessionorc import teamstore, terminal
 from shiftlead import teamrun
 from shiftlead.ui import app as uiapp
 from shiftlead.ui import settings_page as setmod
@@ -780,7 +780,7 @@ def test_a_container_nodes_session_is_reached_by_docker_exec_and_vs_code_attache
             seen["argv"] = argv
             raise RuntimeError("no pty in this test")
 
-    monkeypatch.setattr(uiapp, "PtySession", NoPty)
+    monkeypatch.setattr(terminal, "PtySession", NoPty)
     # the window's size is read through `docker exec` before the attach (TD-1919): a `docker` first on PATH
     # records it and fails, so the reading is none and the machine's own docker is never run (TD-2393)
     bin_dir, calls = tmp_path / "fake-bin", tmp_path / "docker-calls"
@@ -1882,6 +1882,32 @@ def test_a_switched_teams_head_presses_start_and_wind_down_after_the_cut_over(wo
     now = client.post("/api/teams/solo/stop", json={"now": True})
     assert now.status_code == 409 and now.json()["detail"] == teamrun.NO_STOP_NOW
     assert client.get("/api/teams/solo/lanes").json() == {"line": "", "empty": False, "roles": {}}
+
+
+def test_a_start_and_a_delete_sent_as_operations_are_passed_on_and_answered_running(world, client, monkeypatch):
+    """§4.4 *A press is an operation* (TD-4309): the page's `op` and `wait` go to `team_mark` and `team_delete`, and a
+    home that answers *running* is answered to the page as that."""
+    _tmp_path, fleet = world
+    plain = fleet.handle
+    running = {"op": "op-1", "state": "running", "started": "2026-12-28T00:00:00Z"}
+
+    def handle(method, params):
+        if method in ("team_mark", "team_delete"):
+            fleet.calls.append((method, params))
+            return dict(running)
+        return plain(method, params)
+
+    monkeypatch.setattr(fleet, "handle", handle)
+    monkeypatch.setattr(teamstore, "first_shape_off", lambda: True)
+    press = {"op": "op-1", "wait": 0.15}
+    got = client.post("/api/teams/solo/start", json=press)
+    assert got.status_code == 200 and got.json() == running
+    got = client.post("/api/teams/solo/delete", json={"version": "v1", **press})
+    assert got.status_code == 200 and got.json() == running
+    assert [(m, p["op"], p["wait"]) for m, p in fleet.calls if m.startswith("team_")] == [
+        ("team_mark", "op-1", 0.15),
+        ("team_delete", "op-1", 0.15),
+    ]
 
 
 def test_the_page_says_a_repo_that_sets_no_precheck_on_its_flow_band(world, client, monkeypatch):

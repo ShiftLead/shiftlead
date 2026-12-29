@@ -15,12 +15,13 @@ import time
 import pytest
 from test_ui_teams import client, world  # noqa: F401 — the fixtures, by name
 
+from sessionorc import terminal
+from sessionorc.terminal import GridKeeper, fit_grid, grid_argv, grid_read, pump, resize_window_argv
 from shiftlead.ui import app as uiapp
-from shiftlead.ui.pty_bridge import GridKeeper, fit_grid, grid_argv, grid_read, pump, resize_window_argv
 
 pytestmark = pytest.mark.unit
 
-LOGGER = "shiftlead.ui.pty_bridge"
+LOGGER = "sessionorc.terminal"
 
 
 class FakePty:
@@ -186,12 +187,12 @@ def test_the_focus_terminal_opens_at_the_window_and_sends_its_grid_first(world, 
     _tmp, fleet = world
     fleet.sessions.append({"id": "ao-w", "name": "w", "state": "working", "pane": True})
     made: list[FakePty] = []
-    monkeypatch.setattr(uiapp, "PtySession", lambda *a, **k: made.append(FakePty(*a, **k)) or made[-1])
+    monkeypatch.setattr(terminal, "PtySession", lambda *a, **k: made.append(FakePty(*a, **k)) or made[-1])
 
     async def no_watch(self, every=5.0):
         return None
 
-    monkeypatch.setattr(uiapp.GridKeeper, "watch", no_watch)  # no five-second reading in a unit test
+    monkeypatch.setattr(terminal.GridKeeper, "watch", no_watch)  # no five-second reading in a unit test
     monkeypatch.setattr(uiapp.asyncio, "create_subprocess_exec", _fake_exec("97 31 off"))
     caplog.set_level(logging.INFO, logger=LOGGER)
     with client.websocket_connect("/term/ao-w?cols=300&rows=100") as ws:
@@ -209,12 +210,12 @@ def test_a_failed_reading_opens_at_the_persons_grid(world, client, monkeypatch):
     _tmp, fleet = world
     fleet.sessions.append({"id": "ao-w", "name": "w", "state": "working", "pane": True})
     made: list[FakePty] = []
-    monkeypatch.setattr(uiapp, "PtySession", lambda *a, **k: made.append(FakePty(*a, **k)) or made[-1])
+    monkeypatch.setattr(terminal, "PtySession", lambda *a, **k: made.append(FakePty(*a, **k)) or made[-1])
 
     async def no_watch(self, every=5.0):
         return None
 
-    monkeypatch.setattr(uiapp.GridKeeper, "watch", no_watch)
+    monkeypatch.setattr(terminal.GridKeeper, "watch", no_watch)
     monkeypatch.setattr(uiapp.asyncio, "create_subprocess_exec", _fake_exec(None))
     monkeypatch.setattr(uiapp.settings_mod, "load", lambda: {"person": {"terminal": {"grid": [88, 22]}}})
     with client.websocket_connect("/term/ao-w") as ws:

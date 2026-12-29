@@ -45,7 +45,7 @@ def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
     got, copy = as_set(), yaml.safe_load(FILE.read_text(encoding="utf-8"))
     sets = {
         "docs-audit": ["touching", "fixes"],
-        "tests-audit": ["every", "touching", "coverage"],
+        "tests-audit": ["touching", "coverage"],
         "code-audit": ["touching", "size"],
     }
     assert got.pop(flow3.REPO_SET) == sets
@@ -58,10 +58,6 @@ def test_the_builtin_as_this_repo_sets_it_is_the_copy_but_for_its_name():
     # nor what the coverage ignores: the built-in's setting alone leaves the vendored files out (TD-4288)
     for flow in (got, copy):
         next(a for a in flow["audits"] if a["name"] == "Tests audit")["coverage"].pop("ignore")
-    # the tests audit is off here until audits group what is worked together (TD-4357); the copy is not edited
-    audit = next(a for a in got["audits"] if a["name"] == "Tests audit")
-    assert audit["every"] == "never"
-    audit["every"] = "20 merged-pull-requests"
     assert got == copy
 
 
@@ -89,7 +85,7 @@ def test_the_docs_audit_counts_code_and_design_and_fixes_the_docs_read_by_fact_c
 
 def test_the_tests_audit_counts_code_and_tests_and_measures_python_coverage():
     a = audits()["Tests audit"]
-    assert (a["every"], a["brief"]) == ("never", "tests")  # off until TD-4357 is live
+    assert (a["every"], a["brief"]) == ("20 merged-pull-requests", "tests")
     assert a["touching"] == ["src/**", "tests/**"]
     assert a["batch"] == {"findings": 15, "files": 3}
     assert "fixes" not in a

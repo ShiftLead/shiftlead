@@ -369,8 +369,13 @@ class StageMixin:
         address = self._address(s)  # type: ignore[attr-defined]
         repo = PurePath(root).name
         home = self._homes_id()  # type: ignore[attr-defined]
+        # what another live session of this repo claims, which an audit's and a filing job's end read (§4.9c *A later
+        # run adds to an open entry in place of filing another*, TD-4408)
+        of_repo = self._claim_repo(s)  # type: ignore[attr-defined]
+        claimed = tuple(ref for o, ref, _ in self._live_claims(repo=of_repo) if o.id != s.id)  # type: ignore[attr-defined]
         body = functools.partial(
             calls.call,
+            claimed=claimed,
             root=root,
             directory=s.dir,
             team=s.team,
@@ -771,7 +776,7 @@ class StageMixin:
             if pool is None:
                 pool = self.__dict__["_stage_pool"] = ThreadPoolExecutor(STAGE_POOL, thread_name_prefix="stage-pass")
             got = await asyncio.get_running_loop().run_in_executor(
-                pool, functools.partial(_stage_thread, calls, root, args)
+                pool, functools.partial(stall.threaded("stage", _stage_thread), calls, root, args)
             )
         except Exception:  # noqa: BLE001 — one repo's failure never stops another's pass
             log.exception("the stage pass of %s failed", root)

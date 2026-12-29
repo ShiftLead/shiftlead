@@ -143,3 +143,20 @@ def test_read_rooms_counts_each_teams_open_records_and_reads_none_where_the_reco
 
     monkeypatch.setattr(store, "entries", boom)
     assert stage_pass.read_rooms(store, flows, limits) == {}
+
+
+def test_the_jobs_and_audits_of_a_pass_are_handed_the_filing_merge_check(root, quiet, monkeypatch):
+    """§4.9c *A later run adds to an open entry in place of filing another*: both merges make the test again."""
+    seen, given = wired(root, monkeypatch)
+
+    def check(_number: int) -> None:
+        return None
+
+    handed: list[object] = []
+    monkeypatch.setattr(stage_tick, "_begun", lambda *_a: check)
+    monkeypatch.setattr(stage_tick.stage_job_tick, "run", lambda *_a, begun, **_k: handed.append(begun) or {})
+    monkeypatch.setattr(
+        stage_tick.stage_audit_pass, "audit_pass", lambda _s, _f, reach, _r: handed.append(reach.begun) or ()
+    )
+    a_pass(root, Kept(), **given)
+    assert handed == [check, check]

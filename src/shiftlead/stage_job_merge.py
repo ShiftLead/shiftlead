@@ -21,7 +21,7 @@ A job goes to the person as any job does: the record keeps why and waits, and it
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -161,12 +161,15 @@ def run(
     *,
     shut: bool = False,
     reread: Head | None = None,
+    begun: Callable[[int], str | None] = lambda _number: None,
 ) -> Made:
     """Run the gate on the job's head and take the one way it ended. `head_now` is its pull request's head as the
     pass read it (None: not read), and `doc` the flow of the job's team. `shut`: the pass read its pull request merged
     or closed, so no gate runs and the record stays `merging` until Reconcile reads its object gone (TD-2579), the
     hour's bound of no reading sending it to the person should that never come. A `head_now` that is not the
-    record's is read again by its number (`reread`, `head_again`, TD-2772) before it refuses the merge."""
+    record's is read again by its number (`reread`, `head_again`, TD-2772) before it refuses the merge. `begun(pr)`,
+    asked once the gate passes, is why an audit's filing pull request is not to be merged (§4.9c *A later run adds to
+    an open entry in place of filing another*, TD-4408): a refusal a session cures; a raise is no reading."""
     at = now or datetime.now(UTC)
     with store.locked():
         record = store.job(key)
@@ -206,6 +209,12 @@ def run(
         return _refused(store, key, head, doc, f"the merge gate failed on {rows}")
     if verdict != "pass":
         return unread("the merge gate gave no reading")
+    try:
+        taken_up = begun(int(pr))
+    except Exception as e:  # noqa: BLE001 — a ledger or a forge not read is no reading, whatever it raised
+        return unread(f"whether its entries can still be added to could not be read: {e}")
+    if taken_up:
+        return _refused(store, key, head, doc, taken_up)
     if store.beside():
         store.ask()  # asked once more just before it merges (§4.4c), outside the span, inside which nothing asks
     with store.locked():

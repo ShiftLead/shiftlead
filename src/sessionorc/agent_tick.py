@@ -1087,11 +1087,11 @@ class TickMixin:
         at = str(reading.get("root") or root)
         name = str(reading.get("name") or Path(root).name)
         names = {Path(root).name, name}
-        entries, numbers = stuck_mod.with_the_person(reading, names)
+        entries, numbers = self._kept.with_the_person(root, reading, names)
         return {
             "peers": {a: r for a, r in graph.items() if r.repo == root},
             "name": name,
-            "names": stuck_mod.pr_entries(name, reading.get("prs")),
+            "names": self._kept.pr_entries(root, name, reading.get("prs")),
             "lifts": self._lifts_entries(name, reading),
             "questions": stuck_mod.person_questions(self.person_inbox, at, roots, now),
             "entries": entries | stuck_mod.asked_refs(self.person_inbox, at, roots, now),
@@ -1104,12 +1104,11 @@ class TickMixin:
         """What each open lifts PR of a repo holds up, `<repo>#TD-n`, the one its item is drawn on first (§6 rule 13
         *its entry*): first by its card's key, else, with none on a card, the body's order."""
         out: dict[int, list[str]] = {}
-        index: dict[str, tuple[str, ...]] | None = None
         for row in (reading.get("prs") or {}).get("open") or ():
             if not (isinstance(row, dict) and row.get("lifts") and isinstance(row.get("number"), int)):
                 continue
             if held := [queue_mod.qid(name, i) for i in workorders.lifts_held_up(reading, row["lifts"])]:
-                index = queue_mod.card_index(self._queue) if index is None else index
+                index = self._kept.index(self._queue)
                 first = queue_mod.first_by_key(held, index) or held[0]
                 out[row["number"]] = [first, *(q for q in held if q != first)]
         return out
@@ -6505,7 +6504,9 @@ class TickMixin:
             boards = due or time.monotonic() - self._boards_read_at >= BOARD_EVERY
             roots = hosts.local_host().repos()
             # the stamp taken before the pass's fetch: a fetch that moves origin costs one more read next tick
-            mtimes, branches = await asyncio.to_thread(self._ledger_mtimes, roots, dict(self._ledger_branch))
+            mtimes, branches = await asyncio.to_thread(
+                stall.threaded("repos", self._ledger_mtimes), roots, dict(self._ledger_branch)
+            )
             self._ledger_branch.update(branches)
             ledgers = {r for r in roots if due or mtimes.get(r) != self._ledger_mtime.get(r) or r not in self._repos}
             todo = [r for r in roots if boards or r in ledgers]
@@ -6525,6 +6526,7 @@ class TickMixin:
             closed: list[tuple[str, dict[str, Any]]] = []  # the hand-overs whose PR the pass reads closed (TD-3150)
             side["stamp"] = self._outside_stamp(closed)
             if todo:
+                read = stall.threaded("repos", read)
                 got = await asyncio.to_thread(read, todo, prev, full, roots, live, ledgers, boards, keys, emit, side)
             self._drop_handed(closed)
             for r in side["moved"]:
@@ -6571,6 +6573,7 @@ class TickMixin:
                 self._drop_no_lane_roots(gone)
             for r in gone:
                 self._repos.pop(r, None)
+                self._kept.drop(r)
                 self._ledger_mtime.pop(r, None)
                 self._archived.pop(r, None)
                 self._ledger_branch.pop(r, None)
@@ -7794,7 +7797,8 @@ class TickMixin:
             return True
 
         try:
-            if not await asyncio.to_thread(run) and before is not None and self._pruned_at == now:
+            swept = await asyncio.to_thread(stall.threaded("sweep", run))
+            if not swept and before is not None and self._pruned_at == now:
                 self._pruned_at = before  # a dry run took the lock first: `_pruned_at` as it was, the next tick tries
         except Exception:  # noqa: BLE001 — a detached task: log, and the next pass tries again
             log.exception("the hourly sweep failed")
@@ -7815,13 +7819,13 @@ class TickMixin:
         """One reading of the pool's share free, off the loop, and a reclaim where it is low (§4.6 *The pressure
         pass*, TD-2081); the records' snapshot is built here, on the loop. A detached task: a failure is logged."""
         try:
-            pool, reading = await asyncio.to_thread(self._pressure_read)
+            pool, reading = await asyncio.to_thread(stall.threaded("sweep", self._pressure_read))
             share = None if reading is None else reading.share
             ran = False
             if pool is not None and share is not None and self._pressure_backoff.due(share, time.time()):
                 named = _scratch_named(list(self.sessions.values()), self.host, at)
-                ran = await asyncio.to_thread(self._reclaim, pool, share, named)
-            await asyncio.to_thread(self._low_step, ran)
+                ran = await asyncio.to_thread(stall.threaded("sweep", self._reclaim), pool, share, named)
+            await asyncio.to_thread(stall.threaded("sweep", self._low_step), ran)
         except Exception:  # noqa: BLE001 — a detached task: log, and the next reading tries again
             log.exception("the pressure pass failed")
 

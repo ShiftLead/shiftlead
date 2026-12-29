@@ -46,8 +46,8 @@ regeneration notes in [`docs/mockups/`](docs/mockups/)). The app's stylesheet to
 
 One repo, one distribution (`shiftlead`, with an `[ui]` extra for the host that serves the web
 UI), two import packages: `sessionorc` (the host agent: tmux, hosts, ssh, run logs, the shell
-adapter, the tick's policies, the board's reader and writer) and `shiftlead` (the `ao` command, hook
-adapters, profiles, the stage pass, the web pages with their pty terminal bridge, Ready to close) on
+adapter, the tick's policies, the board's reader and writer, the terminal's pty bridge) and `shiftlead` (the `ao` command, hook
+adapters, profiles, the stage pass, the web pages, Ready to close) on
 top of it. `sessionorc` never imports `shiftlead`; it becomes its own repo only when a second
 consumer appears (docs/design.md §10).
 
@@ -329,7 +329,8 @@ already open then has to be rebased.
 
 `ao feedback --skill` prints `/shiftlead-feedback`, the procedure a person runs from a session they drive: it
 reads chosen seats' transcripts over a window through `ao feedback digest`, finds where shiftlead, the cadence
-or ledgerboard got in their way, files what is new to shiftlead's ledger, and lists for the person what is new
+or ledgerboard got in their way (in file mode, with the `FRICTION:` lines the window's sessions wrote of what misled
+them, `ao feedback friction`), files what is new to shiftlead's ledger, and lists for the person what is new
 to another repo's (design §4.7 *Feedback*). Like `ao team --skill`, it needs no host agent; that is the
 source, and the repo's `/shiftlead-feedback` skill points at it.
 

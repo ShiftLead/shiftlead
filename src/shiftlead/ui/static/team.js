@@ -99,15 +99,16 @@ AO.onDraw(function teamPage() {
         return;
       }
       said.hidden = true;
-      del.disabled = true;
+      const team = del.dataset.team;
+      AO.teamDelete(team, "");  // kept outside the button, which a save's draw in place replaces (TD-4309)
       try {
-        const r = await post(`/api/teams/${encodeURIComponent(del.dataset.team)}/delete`, { version: del.dataset.version }, "team_delete");
-        if (r.ok) { location.href = "/teams"; return; }
-        shout(said, r.why);
-      } catch (e) { shout(said, AWAY); }
-      del.disabled = false;
-      del.dataset.armed = "";
-      del.textContent = `Delete ${del.dataset.team}`;
+        // sent as an operation (§4.4 *A press is an operation*, TD-4309): it may wait on the code host
+        await timed("team_delete", (clock) => AO.teamPost(`/api/teams/${encodeURIComponent(team)}/delete`,
+          { version: del.dataset.version }, { clock, op: true, running: () => AO.teamDelete(team, "deleting…") }));
+        location.href = "/teams";
+        return;
+      } catch (e) { shout(said, e instanceof TypeError ? AWAY : e.message); }
+      AO.teamDelete(team, null);
     });
   }
 

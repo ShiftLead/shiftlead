@@ -9,8 +9,8 @@ import asyncio
 
 import pytest
 
-from shiftlead.ui import pty_bridge
-from shiftlead.ui.pty_bridge import PtySession
+from sessionorc import terminal
+from sessionorc.terminal import PtySession
 
 pytestmark = pytest.mark.unit
 
@@ -42,7 +42,7 @@ def test_what_queued_while_the_loop_was_busy_is_read_as_one_chunk_and_the_end_af
 
 
 def test_a_closed_bridge_never_reads_the_pty_again_and_an_ended_one_stays_ended(monkeypatch):
-    monkeypatch.setattr(pty_bridge, "QUEUE_HIGH", 4096)
+    monkeypatch.setattr(terminal, "QUEUE_HIGH", 4096)
 
     async def run():
         ended = PtySession(["true"])
@@ -65,9 +65,9 @@ def test_a_closed_bridge_never_reads_the_pty_again_and_an_ended_one_stays_ended(
 
 
 def test_past_the_high_mark_the_pty_is_not_read_until_the_queue_drains_and_nothing_is_lost(monkeypatch):
-    monkeypatch.setattr(pty_bridge, "QUEUE_HIGH", 4096)
-    monkeypatch.setattr(pty_bridge, "QUEUE_LOW", 1024)
-    monkeypatch.setattr(pty_bridge, "JOIN_MAX", 2048)
+    monkeypatch.setattr(terminal, "QUEUE_HIGH", 4096)
+    monkeypatch.setattr(terminal, "QUEUE_LOW", 1024)
+    monkeypatch.setattr(terminal, "JOIN_MAX", 2048)
     n = 300_000
 
     async def run():
