@@ -6,17 +6,17 @@
  "team": "ao-grind",
  "flow": null,
  "stage": "build",
- "holder": "ao-shiftlead-job-pr-7187",
+ "holder": null,
  "branch": "td4360-tests-audit-findings",
  "pr": 7187,
- "entered_at": "2026-12-29T00:30:54Z",
+ "entered_at": "2026-12-29T00:37:16Z",
  "counts": {
   "build:work-pushed": 1,
   "review:changes-wanted": 1
  },
  "moves": 2,
- "offers": 1,
- "waits": null,
+ "offers": 0,
+ "waits": "person",
  "verdicts": {
   "review": {
    "head": "b9d4cf31825e52a2626e08be5030e6f27d906f8a",
@@ -42,7 +42,19 @@
    "to": "build",
    "head": "b9d4cf31825e52a2626e08be5030e6f27d906f8a",
    "at": "2026-12-29T00:30:54Z"
+  },
+  {
+   "from": "build",
+   "outcome": "other",
+   "reason": "#7187 is held as a draft at your word; it waits for TD-4358, blocked until 2027-01-05, which takes its findings into grouped entries and closes it. Nothing is asked of you. The hold was checked on 2026-12-28 and nothing lifts it: not merged, prechecked, marked ready or closed by this session.",
+   "by": "ao-shiftlead-job-pr-7187",
+   "to": "person",
+   "head": null,
+   "at": "2026-12-29T00:37:16Z"
   }
  ],
- "closed_at": null
+ "closed_at": null,
+ "person_reason": "#7187 is held as a draft at your word; it waits for TD-4358, blocked until 2027-01-05, which takes its findings into grouped entries and closes it. Nothing is asked of you. The hold was checked on 2026-12-28 and nothing lifts it: not merged, prechecked, marked ready or closed by this session.",
+ "person_since": "2026-12-29T00:37:16Z",
+ "stops": 1
 }
