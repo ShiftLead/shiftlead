@@ -48,6 +48,10 @@ the person is looking, which would leave what falls due untold for two minutes (
   nothing.
 - After a page's second load the browser half reads the document's width at each of `WIDTHS` (§4.5 *Widths*, TD-3170),
   with no load of its own: one wider than its window is told on the last line, one line a page, and fails nothing.
+- Last of all the browser half reads the main thread's long tasks on the Queue and its needs-you view
+  (`smoke_tasks.py`, §4.5 *Responsiveness* rule 4, TD-4496), three reads each over the five seconds after the first
+  paint: a line a page in the log, and on the last line one for a page over 300 ms of processor time at a load the rule
+  judges at. It fails nothing.
 
 One log line per load (page, route, status, first byte, total, bytes on the wire, the browser half's DOM
 ready, the page's `Server-Timing` steps). Exit 0 when all pass, with *smoke passed* then each thing told,
@@ -67,6 +71,11 @@ HTTP half alone judges.
     "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py
     "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py --before
     "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py --setup
+    "$HOME/.local/share/shiftlead-venv/bin/python" scripts/smoke.py --tasks
+
+`--tasks` reads the installed UI's two Queue pages (or those of an address given after it) the same way by hand,
+`--reads` reads of each over `--window` seconds, prints each read and the medians, and exits: the page stays seen, so
+a re-read draws as a person's does, and every request but a GET is answered in the page (`smoke_tasks.SILENT`).
 """
 
 from __future__ import annotations
@@ -90,6 +99,9 @@ import zlib
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the script's own directory, where a test loads it by path
+import smoke_tasks  # noqa: E402
 
 PAGES = (
     ("Sessions", "/"),
@@ -145,8 +157,9 @@ MISSING = object()  # no reading before the install of a route or read
 
 def browser_timeout(bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE) -> float:
     """The browser half's uncut timeout: every load it may make at its bound — a page's two loads and its one
-    retry with the pause before it, five pages — and `BROWSER_SLACK` (435 s at the smoke's own bounds)."""
-    return len(PAGES) * (2 * bound + pause + bound) + BROWSER_SLACK
+    retry with the pause before it, five pages, then the Queue's task reads (`smoke_tasks.reads_bound`) — and
+    `BROWSER_SLACK` (705 s at the smoke's own bounds)."""
+    return len(PAGES) * (2 * bound + pause + bound) + smoke_tasks.reads_bound(bound) + BROWSER_SLACK
 
 
 class Failed(Exception):
@@ -859,6 +872,7 @@ def browser(
     timeout = uncut if timeout is None else min(timeout, uncut)
     argv = [str(python), str(Path(__file__).resolve()), "--browser", base, "--bound", f"{bound:g}"]
     argv += ["--pause", f"{pause:g}", "--retried", ",".join(sorted(retried)), "--settle", f"{settle:g}"]
+    argv += ["--tasks-left", f"{timeout:g}"]  # no task read starts that could end past it
     cut = False
     try:
         p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
@@ -866,8 +880,9 @@ def browser(
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         err, code, cut = "", None, True
-        if timeout >= uncut:
-            rows = _rows(out)
+        rows = _rows(out)
+        # once the task reads have begun every page is done: a cut then is the reads', which fail nothing
+        if timeout >= uncut and not any("reading_tasks" in r for r in rows):
             why = next((f"{r.get('page')} {r.get('route')}: {r['error']}" for r in rows if r.get("error")), None)
             return [], why or f"the browser half did not finish: {e}", {}, rows, False
     except OSError as e:
@@ -880,7 +895,7 @@ def browser(
     lines, why, dom = [], None, {}
     rows = _rows(out)
     for r in rows:
-        if "widths" in r:  # its page's own row came before it
+        if "widths" in r or "tasks" in r or "reading_tasks" in r:  # its page's own row came before it
             continue
         lines.append(f"browser {r.get('page')} {r.get('route')} · {'ok' if not r.get('error') else r['error']}")
         if r.get("error") and not r.get("slow") and why is None:
@@ -911,6 +926,7 @@ def browse(
     retried: set[str] | None = None,
     once: bool = False,
     settle: float = 0.0,
+    tasks_left: float | None = None,
 ) -> int:
     """`--browser`, under the smoke venv: each page loaded twice in headless Chromium, the second with the
     first's cache; one JSON line per page, its `error` an uncaught script error or a load that failed, its `dom`
@@ -925,7 +941,11 @@ def browse(
 
     With `once` (`--once`, the reading before the install's browser half, TD-3096) each page is loaded once, cold,
     with no retry, its row's `load` the seconds from the navigation's start to its `load` event, or None where it did
-    not fire within `bound` (`slow`) or the load failed another way."""
+    not fire within `bound` (`slow`) or the load failed another way.
+
+    With `tasks_left` (`--tasks-left`, the smoke's, never `--once`'s), the Queue's task reads come last
+    (`smoke_tasks.smoke_reads`), none that could end past that many seconds from the start; a page that failed, other
+    than by being slow, leaves them out, since the build is failed for it at once."""
     retried = set(retried or ())
     started = time.monotonic()
     try:
@@ -938,6 +958,7 @@ def browse(
     except Exception as e:  # no Playwright, no Chromium: `UNAVAILABLE`, never a failed page
         print(f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}", file=sys.stderr, flush=True)
         return UNAVAILABLE
+    failed = False
     try:
         for page, route in PAGES:
             pg = b.new_page()  # a context of its own: cold
@@ -988,10 +1009,13 @@ def browse(
                 error, slow = f"script error: {errors[0].splitlines()[0]}", False
             row = {"page": page, "route": route, "error": error, "dom": dom, "slow": slow, "retry": retry}
             row["settled"] = settled
+            failed = failed or bool(error and not slow)
             print(json.dumps(row), flush=True)
             if not error:  # a row of its own, after the verdict's: no reading of it can cost the page's
                 print(json.dumps({"page": page, "route": route, "widths": _widths(pg)}), flush=True)
             pg.close()
+        if tasks_left is not None and not once and not failed:
+            smoke_tasks.smoke_reads(b, base, bound, started + tasks_left, UNSEEN)
     finally:
         try:
             b.close()
@@ -1030,6 +1054,36 @@ def _load_once(pg: Any, page: str, route: str, base: str, bound: float, errors: 
     if errors:  # the old build's fault is no measure of the new one's speed
         error, slow, secs = f"script error: {errors[0].splitlines()[0]}", False, None
     return {"page": page, "route": route, "error": error, "load": secs, "slow": slow}
+
+
+def tasks_browse(base: str, bound: float, reads: int, window: float) -> int:
+    """`--browser --tasks`, under the smoke venv: the reads by hand (`smoke_tasks.by_hand`)."""
+    try:
+        from playwright.sync_api import sync_playwright
+
+        pw = sync_playwright().start()
+        b = pw.chromium.launch()
+    except Exception as e:
+        print(f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}", file=sys.stderr, flush=True)
+        return UNAVAILABLE
+    try:
+        return smoke_tasks.by_hand(b, base, bound, reads, window, os.cpu_count())
+    finally:
+        try:
+            b.close()
+        finally:
+            pw.stop()
+
+
+def tasks(url: str, reads: int, window: float, *, unit: Path = UNIT, venv: Path = SMOKE_VENV) -> int:
+    """`--tasks`, at a person's or a live check's hand: the reads of `url`, else of the installed UI, under the smoke
+    venv's python."""
+    python = venv / "bin" / "python"
+    if not python.exists():
+        print(SKIPPED, flush=True)
+        return 1
+    argv = [str(python), str(Path(__file__).resolve()), "--browser", url or base_of(*address(unit)), "--tasks"]
+    return subprocess.run(argv + ["--reads", str(reads), "--window", f"{window:g}"]).returncode
 
 
 def setup(venv: Path = SMOKE_VENV) -> int:
@@ -1162,6 +1216,11 @@ def smoke(
                 if left_out := [f"the browser half's {p}" for p, rt in PAGES if rt not in done]:
                     s.stop_unreached(left_out)
             s.told += [w for r in rows if (w := too_wide(r))]
+            if any("reading_tasks" in r for r in rows):
+                lines, busy = smoke_tasks.judge(rows, s.cpus)
+                for line in lines:
+                    print(line, flush=True)
+                s.told += busy
         else:
             s.told.append(SKIPPED)
             print(SKIPPED, flush=True)
@@ -1195,12 +1254,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--retried", default="", help=argparse.SUPPRESS)
     ap.add_argument("--settle", type=float, default=0.0, help=argparse.SUPPRESS)
     ap.add_argument("--once", action="store_true", help=argparse.SUPPRESS)  # `--before`'s browser half
+    ap.add_argument("--tasks-left", type=float, default=None, help=argparse.SUPPRESS)
+    ap.add_argument("--tasks", nargs="?", const="", metavar="URL", help="read the Queue's long tasks, then exit")
+    ap.add_argument("--reads", type=int, default=smoke_tasks.HAND_READS, help="with --tasks: reads of each page")
+    window = smoke_tasks.HAND_WINDOW
+    ap.add_argument("--window", type=float, default=window, help="with --tasks: seconds after the first paint")
     args = ap.parse_args(argv)
     if args.setup:
         return setup()
+    if args.browser and args.tasks is not None:
+        return tasks_browse(args.browser, args.bound, args.reads, args.window)
     if args.browser:
         retried = {r for r in args.retried.split(",") if r}
-        return browse(args.browser, args.bound, args.pause, retried, args.once, settle=args.settle)
+        left = args.tasks_left
+        return browse(args.browser, args.bound, args.pause, retried, args.once, settle=args.settle, tasks_left=left)
+    if args.tasks is not None:
+        return tasks(args.tasks, args.reads, args.window)
     sha = os.environ.get("SHIFTLEAD_PROMOTE_SHA") or None
     frm = os.environ.get("SHIFTLEAD_PROMOTE_FROM") or None
     if args.before:

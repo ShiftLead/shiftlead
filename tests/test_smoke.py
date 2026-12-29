@@ -785,7 +785,7 @@ def _before(tmp_path: Path, loads: dict | None = None, ao: dict | None = None, f
 
 def test_the_constants_are_the_designs():
     assert (sm.RETRY_PAUSE, sm.DEADLINE, sm.UNITS_BOUND, sm.AO_BOUND) == (15.0, 480.0, 10.0, 60.0)
-    assert sm.browser_timeout() == 435.0  # 5 × (2 × 20 + 15 + 20) + 60
+    assert sm.browser_timeout() == 705.0  # 5 × (2 × 20 + 15 + 20) + 2 × 3 × (2 × 20 + 5) + 60
     from sessionorc import promote
 
     assert sm.NO_VERDICT == promote.SMOKE_NO_VERDICT == 75
@@ -819,7 +819,7 @@ def test_the_run_hands_the_browser_half_the_routes_whose_retry_the_http_half_spe
     assert args[args.index("--retried") + 1] == "/queue"
     got = {}
     monkeypatch.setattr(
-        sm, "browse", lambda base, bound, pause, retried, once, settle: got.update(retried=retried) or 0
+        sm, "browse", lambda base, bound, pause, retried, once, settle, tasks_left: got.update(retried=retried) or 0
     )
     assert sm.main(args[1:]) == 0 and got["retried"] == {"/queue"}
     # a run with no slow load hands an empty set, and the child reads it as none spent; at the live bound, so a page
@@ -1169,7 +1169,9 @@ def test_a_browser_half_cut_short_by_the_deadline_keeps_its_script_error_and_lea
 
 def test_a_browser_half_outlasting_its_uncut_timeout_fails(tmp_path, stub, capsys, monkeypatch):
     port, _, _ = stub
-    monkeypatch.setattr(sm, "BROWSER_SLACK", 0.0)  # uncut: 5 × (3 × 0.1 + 0.05) = 1.75 s
+    monkeypatch.setattr(sm, "BROWSER_SLACK", 0.0)
+    monkeypatch.setattr(sm.smoke_tasks, "WINDOW", 0.0)
+    monkeypatch.setattr(sm.smoke_tasks, "READS", 0)  # uncut: 5 × (3 × 0.1 + 0.05) = 1.75 s
     code, lines = _run(tmp_path, port, capsys, venv=_sleepy_venv(tmp_path, [], 30), bound=0.1)
     assert code == 1 and lines[-1].startswith("smoke failed: the browser half did not finish")
 
