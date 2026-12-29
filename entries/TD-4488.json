@@ -2,17 +2,18 @@
  "id": "TD-4488",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4488",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4488",
  "pr": 7286,
- "entered_at": "2026-12-29T20:59:16Z",
+ "entered_at": "2026-12-29T21:03:11Z",
  "counts": {
   "build:work-pushed": 2,
-  "review:changes-wanted": 1
+  "review:changes-wanted": 1,
+  "review:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "review": {
-   "head": "4a67bcce7b285cd6e48537dec70fe1abd8cef075",
+   "head": "f1e33d3d65e3a84810c973f5469b11939b54750c",
    "stage": "review",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -200,6 +201,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T20:59:16Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at f1e33d3d6. The code does what the entry asks; 153 tests pass in the three touched files' suites, and the walk equals rglob on 12,041 live transcripts (0.71-0.79 s to 0.29-0.39 s). Two minor findings. (1) minor: docs/ledger/TD-4482.md stays open. TD-4486, TD-4487 and TD-4489 are archived on main, so this is the last of its builds, and its Done when and last Log line say it archives with the last of them: archive it here or right after the merge. (2) minor: docs/design/4.4-host-agent.md, 'No figure is forecast for these either', still says the copying of stage records and the listing of transcripts each lose about two thirds; this pull request measured 316 to 141 ms and 851 to 394 ms, a little over half each.",
+   "by": "ao-shiftlead-review-td-4488",
+   "to": "protected-read",
+   "head": "f1e33d3d65e3a84810c973f5469b11939b54750c",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4488",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T21:00:31Z",
+    "ended": "2026-12-29T21:03:11Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 204759,
+      "cache_write": 69486,
+      "input": 8,
+      "output": 2531,
+      "turns": 4,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6475
+      }
+     }
+    },
+    "spent_before": {
+     "claude-opus-5-6": {
+      "input": 20,
+      "output": 8793,
+      "cache_read": 817312,
+      "cache_write": 91003,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0674
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T21:03:11Z"
   }
  ],
  "intent": null,
