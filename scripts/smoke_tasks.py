@@ -18,6 +18,7 @@ READS = 3  # of each page at a promote, and the fewest a median is judged from
 WINDOW = 5.0  # seconds after the first paint a promote reads: no unasked re-read is sent before that
 HAND_READS = 9  # `--tasks`'
 HAND_WINDOW = 10.0  # rule 4's whole window, a re-read that lands counted
+BUSY_WAIT = 10.0  # the longest a read waits, past its window, for the main thread to end the task it is in
 TASK_MS = 50.0
 BUDGET_MS = 300.0
 LOAD_PER_CPU = 1.5  # the one-minute load a CPU up to which the figure is judged
@@ -106,7 +107,8 @@ def load_now(proc: Path = Path("/proc")) -> float | None:
 
 def read_once(browser: Any, context: Any, url: str, bound: float, window: float) -> dict[str, Any]:
     """One read of one page in its context: a load that is not read (it warms the cache and says whether the rows
-    are built), then a load traced to `window` past its first paint. The figure with the `load` as the read started
+    are built), then a load traced to `window` past its first paint and then until the main thread answers: the trace
+    holds no event for a task still running as it stops, so the longest would be lost. The figure with the `load` as the read started
     and the re-reads answered in the window, or `{not_read: why}`: a browser's fault is never the build's."""
     try:
         pg = context.new_page()
@@ -123,6 +125,7 @@ def read_once(browser: Any, context: Any, url: str, bound: float, window: float)
             try:
                 pg.goto(url, wait_until="load", timeout=bound * 1000)
                 pg.wait_for_timeout(pg.evaluate(WINDOW_LEFT, window * 1000) + 100)
+                pg.wait_for_function("() => true", timeout=BUSY_WAIT * 1000)  # past the task the window ended in
             finally:
                 trace = browser.stop_tracing()
             if pg.evaluate(STILL_LOADING):
@@ -132,14 +135,18 @@ def read_once(browser: Any, context: Any, url: str, bound: float, window: float)
             pg.close()
         got = figure(json.loads(trace).get("traceEvents") or [], window)
     except Exception as e:
-        said = str(e).splitlines()
-        return {"not_read": f"{type(e).__name__}: {said[0] if said else ''}"}
+        return _not_read(e)
     return {"not_read": NO_TIMES} if got is None else got | {"load": load, "rereads": rereads}
 
 
+def _not_read(e: Exception) -> dict[str, str]:
+    said = str(e).splitlines()
+    return {"not_read": f"{type(e).__name__}: {said[0] if said else ''}"}
+
+
 def worst(bound: float, window: float = WINDOW) -> float:
-    """The longest one read may take: its two loads at their bound and its window."""
-    return 2 * bound + window
+    """The longest one read may take: its two loads at their bound, its window and the wait past it."""
+    return 2 * bound + window + BUSY_WAIT
 
 
 def reads_bound(bound: float) -> float:
@@ -157,9 +164,13 @@ def smoke_reads(browser: Any, base: str, bound: float, end: float, init: str) ->
             if time.monotonic() + worst(bound) > end:
                 got: dict[str, Any] = {"not_read": NO_TIME}
             else:
-                if route not in contexts:
-                    contexts[route] = _context(browser, init)
-                got = read_once(browser, contexts[route], base + route, bound, WINDOW)
+                try:
+                    if route not in contexts:
+                        contexts[route] = _context(browser, init)
+                except Exception as e:  # a browser lost in the other page's read
+                    got = _not_read(e)
+                else:
+                    got = read_once(browser, contexts[route], base + route, bound, WINDOW)
             print(json.dumps({"tasks": name, "route": route} | got), flush=True)
 
 

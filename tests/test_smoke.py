@@ -785,7 +785,7 @@ def _before(tmp_path: Path, loads: dict | None = None, ao: dict | None = None, f
 
 def test_the_constants_are_the_designs():
     assert (sm.RETRY_PAUSE, sm.DEADLINE, sm.UNITS_BOUND, sm.AO_BOUND) == (15.0, 480.0, 10.0, 60.0)
-    assert sm.browser_timeout() == 705.0  # 5 × (2 × 20 + 15 + 20) + 2 × 3 × (2 × 20 + 5) + 60
+    assert sm.browser_timeout() == 765.0  # 5 × (2 × 20 + 15 + 20) + 2 × 3 × (2 × 20 + 5 + 10) + 60
     from sessionorc import promote
 
     assert sm.NO_VERDICT == promote.SMOKE_NO_VERDICT == 75

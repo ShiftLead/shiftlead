@@ -51,7 +51,7 @@ the person is looking, which would leave what falls due untold for two minutes (
 - Last of all the browser half reads the main thread's long tasks on the Queue and its needs-you view
   (`smoke_tasks.py`, §4.5 *Responsiveness* rule 4, TD-4496), three reads each over the five seconds after the first
   paint: a line a page in the log, and on the last line one for a page over 300 ms of processor time at a load the rule
-  judges at. It fails nothing.
+  judges at. It fails nothing, a child cut or exiting nonzero in these reads among it.
 
 One log line per load (page, route, status, first byte, total, bytes on the wire, the browser half's DOM
 ready, the page's `Server-Timing` steps). Exit 0 when all pass, with *smoke passed* then each thing told,
@@ -158,7 +158,7 @@ MISSING = object()  # no reading before the install of a route or read
 def browser_timeout(bound: float = PAGE_BOUND, pause: float = RETRY_PAUSE) -> float:
     """The browser half's uncut timeout: every load it may make at its bound — a page's two loads and its one
     retry with the pause before it, five pages, then the Queue's task reads (`smoke_tasks.reads_bound`) — and
-    `BROWSER_SLACK` (705 s at the smoke's own bounds)."""
+    `BROWSER_SLACK` (765 s at the smoke's own bounds)."""
     return len(PAGES) * (2 * bound + pause + bound) + smoke_tasks.reads_bound(bound) + BROWSER_SLACK
 
 
@@ -903,7 +903,11 @@ def browser(
         if isinstance(r.get("dom"), list):
             dom[str(r.get("route"))] = [d / 1000 if isinstance(d, int | float) else None for d in r["dom"]]
     if why is None and not cut and code != 0:
-        why = f"the browser half exited {code}: " + (err.strip().splitlines() or ["no output"])[-1]
+        said = f"the browser half exited {code}: " + (err.strip().splitlines() or ["no output"])[-1]
+        if any("reading_tasks" in r for r in rows):  # every page is done: the reads' exit fails nothing, as their cut
+            lines.append(f"tasks: {said}")
+        else:
+            why = said
     return lines, why, dom, rows, cut
 
 

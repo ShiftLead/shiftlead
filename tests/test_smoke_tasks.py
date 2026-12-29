@@ -160,6 +160,9 @@ class _Context:
             def wait_for_timeout(self, ms):
                 pass
 
+            def wait_for_function(self, script, timeout):
+                pass
+
             def close(self):
                 pass
 
@@ -192,6 +195,30 @@ def test_a_read_that_cannot_be_made_says_why_and_raises_nothing(capsys, browser,
     assert [r.get("not_read") for r in _reads(browser, capsys)] == [why] * 6
 
 
+def test_a_browser_lost_in_the_first_pages_read_leaves_the_other_pages_reads_said_not_raised(capsys):
+    class Dies(_Traced):
+        def new_context(self, service_workers):
+            if self.contexts:
+                raise RuntimeError("Target closed")
+            return super().new_context(service_workers)
+
+    trace = json.dumps({"traceEvents": [_paint(), _task(10, 80, 70)]}).encode()
+    rows = _reads(Dies(trace=trace), capsys)
+    assert [r.get("not_read") for r in rows] == [None, "RuntimeError: Target closed"] * 3
+
+
+@pytest.mark.parametrize("reading", [True, False])
+def test_the_childs_exit_fails_nothing_once_the_task_reads_have_begun(tmp_path, monkeypatch, reading):
+    rows = _half([])
+    out = "".join(json.dumps(r) + "\n" for r in (rows if reading else rows[:-1]))
+    exited = subprocess.CompletedProcess([], 1, out, "boom\n")
+    monkeypatch.setattr(sm.subprocess, "run", lambda *a, **kw: exited)
+    lines, why, _, _, cut = sm.browser(tmp_path / "python", "http://ui")
+    said = "the browser half exited 1: boom"
+    assert not cut and why == (None if reading else said)
+    assert (f"tasks: {said}" in lines) == reading
+
+
 def test_no_read_starts_that_could_end_past_the_time_left(capsys):
     browser = _Traced()
     rows = _reads(browser, capsys, end=time.monotonic() + tasks.worst(20.0) - 1)
@@ -206,7 +233,7 @@ def test_the_uncut_timeout_grows_by_the_reads_and_the_child_is_told_what_is_left
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     monkeypatch.setattr(sm.subprocess, "run", run)
-    assert tasks.reads_bound(sm.PAGE_BOUND) == 270.0
+    assert tasks.reads_bound(sm.PAGE_BOUND) == 330.0
     sm.browser(tmp_path / "python", "http://ui", timeout=123.0)
     argv, timeout = got[0]
     assert timeout == 123.0 and argv[argv.index("--tasks-left") + 1] == "123"
@@ -265,6 +292,9 @@ fetch("/sent", { method: "POST", body: "x" });
 fetch(new Request("/sent", { method: "DELETE" }));
 const x = new XMLHttpRequest(); x.open("POST", "/sent"); x.send("x");
 navigator.sendBeacon("/sent", "x");
+const spin = () => { const t0 = performance.now(); while (performance.now() - t0 < 2000); };
+if (LATE) new PerformanceObserver((_, o) => { o.disconnect(); setTimeout(spin, 2000); })
+  .observe({ type: "paint", buffered: true });
 setTimeout(() => { document.forms[0].submit(); document.forms[0].requestSubmit(); }, 50);
 if (BUSY) setTimeout(() => { let n = 0; for (let i = 0; i < 4e8; i++) n += i % 7; document.title = n; }, 300);
 </script></body></html>
@@ -290,12 +320,16 @@ def queue_pages():
         async for text in ws.iter_text():
             said.append(json.loads(text))
 
+    @app.get("/late/queue")  # quiet but for one long task that starts inside a 3 s window and ends past it
+    async def late():
+        return HTMLResponse(PAGE.replace("BUSY", "false").replace("LATE", "true"))
+
     @app.get("/queue")
     async def queue(request: Request):
         if "part" in request.query_params:
             return Response("{}", media_type="application/json")
         busy = "false" if "filter" in request.query_params else "true"
-        return HTMLResponse(PAGE.replace("BUSY", busy))
+        return HTMLResponse(PAGE.replace("BUSY", busy).replace("LATE", "false"))
 
     @app.get("/{route:path}")
     async def other(route: str):
@@ -324,6 +358,16 @@ def test_tasks_reads_a_busy_page_apart_from_a_quiet_one_and_tells_the_home_nothi
     assert not any("watching" in query for _, _, query in asked)
     assert [m for m in said if "visible" in m] and not any(m.get("visible") for m in said)
     assert {m["seen"] for m in said if "seen" in m} == {"visible"}  # the document stays seen: a re-read draws
+
+
+@pytest.mark.integration
+def test_a_long_task_still_running_as_the_window_ends_is_counted(queue_pages, browser_python):
+    url, _, _ = queue_pages
+    argv = [browser_python, str(SCRIPT), "--browser", f"{url}/late", "--tasks", "--reads", "1", "--window", "3"]
+    p = subprocess.run(argv, capture_output=True, text=True, timeout=120)
+    assert p.returncode == 0, p.stdout + p.stderr
+    clock = [int(ln.split("(")[1].split()[0]) for ln in p.stdout.splitlines() if ln.startswith("median")]
+    assert len(clock) == 2 and min(clock) > 1500, p.stdout
 
 
 @pytest.mark.integration

@@ -3238,9 +3238,12 @@ is agent code and needs no grant; a session doing the same work does.
       needs you* for the other); past that load the log's line ends *not judged* and the note has none. A page with
       fewer than three figures judges nothing, the log saying why (*tasks Queue /queue · not judged: 0 of 3 reads (the
       rows are still loading)*): a browser that gives no trace, or one with no processor times, a read that failed, or
-      no time left. It fails nothing. It takes some 40 seconds, starts no read that could end past `DEADLINE` (a read's
-      two loads at their bound and its window, 45 seconds), and is counted in the child's uncut timeout; a child cut in
-      these reads has failed nothing, since its pages are done. The reading before the install skips them, and so does a
+      no time left. A read's trace is stopped only once the main thread has answered after the window, waited for up to
+      10 seconds, since a task still running as a trace stops is not in it (past that the page is not read, the log
+      saying why). It fails nothing. It takes some 40 seconds, starts no read that could end past `DEADLINE` (a read's
+      two loads at their bound, its window and that wait, 55 seconds), and is counted in the child's uncut timeout; a
+      child cut in these reads, or exiting nonzero in them (a browser that died, say), has failed nothing, since its
+      pages are done, and the log says the exit. The reading before the install skips them, and so does a
       run where a page has failed other than by being slow, which fails the build at once. The two reads by hand are the
       same functions: `scripts/smoke.py --tasks` reads the installed UI's two pages, or those of an address given after
       it, and exits, `--reads` (nine) reads of each over `--window` (ten) seconds, printing each read and the medians;
@@ -3415,9 +3418,10 @@ is agent code and needs no grant; a session doing the same work does.
       is killed and fails, a rollback following. So the script keeps `DEADLINE`, eight minutes from its
       start, two under `SMOKE_BOUND`: a load, a read or a retry whose bound would end past it is not
       started. The browser half's own timeout grows for the retries, to every load it may make at its
-      bound (a page's two loads and its one retry with the pause before it, five pages, and a minute: 435
-      seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child that outlasts the uncut timeout has hung
-      outside any load, and fails as *the browser half did not finish*; one cut short by `DEADLINE` has
+      bound (a page's two loads and its one retry with the pause before it, five pages, then the Queue's task reads
+      above, and a minute: 765 seconds; and what is left of `SETTLE`), and is cut to what is left of `DEADLINE`. A child
+      that outlasts the uncut timeout before the task reads have begun has hung outside any load, and fails as *the
+      browser half did not finish*; one cut in those reads fails nothing; one cut short by `DEADLINE` has
       the pages it reported judged as ever and the rest unreached. What the deadline leaves unreached (a
       page whose retry could not start among them) is named and never passed unchecked, and the smoke
       **cannot judge**: it exits 75, *smoke could not judge: not reached by the deadline: Queue, Settings,
