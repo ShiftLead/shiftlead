@@ -19,6 +19,7 @@ from homes_stub import NoHomes
 from sessionorc import settings as settings_mod
 from sessionorc import teamstore as ts
 from sessionorc.agent_common import RpcError
+from sessionorc.agent_ops import OpsMixin
 from sessionorc.agent_settings import SettingsMixin
 from shiftlead import cli, flow3, stage_start, teams
 from shiftlead.cli import team_skill_text
@@ -29,7 +30,7 @@ def _part_a() -> str:
     return text[text.index("# Part A — a switched home") : text.index("# Part B — a home not yet switched")]
 
 
-class _Home(NoHomes, SettingsMixin):
+class _Home(NoHomes, OpsMixin, SettingsMixin):
     """The mixin's team writes on a scratch `SHIFTLEAD_HOME`, its pushes, commit and caller graph stubbed."""
 
     def __init__(self):

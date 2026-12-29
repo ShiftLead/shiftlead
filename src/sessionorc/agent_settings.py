@@ -1215,6 +1215,7 @@ class SettingsMixin:
         if started and not teamstore.started(self._host_rec.get("teams"), name):
             # listed on the repo's branch before the mark is set, or refused (§4.4c *A team belongs to one home*)
             repo = str(doc["teams"][name]["repo"]).strip()
+            self._op_start("team_mark", f"team:{name}")  # type: ignore[attr-defined] — the branch's write is slow
             await self._homes_start(name, repo, person=True)  # type: ignore[attr-defined]
         teams = self._host_rec.setdefault("teams", {})
         before = copy.deepcopy(teams.get(name))
@@ -1256,6 +1257,8 @@ class SettingsMixin:
             raise RpcError(f"{name} still has live sessions: {', '.join(live)}")
         roots = hosts.local_host().repos()
         body = home_call(TEAM)
+        # the checks from memory have passed; every step from here may wait on the code host
+        self._op_start("team_delete", f"team:{name}")  # type: ignore[attr-defined]
         # a team that is not this home's has nothing on the branch: its records neither refuse the Delete nor change
         mine = (await self._homes_whose(name, repo))["kind"] == "mine"  # type: ignore[attr-defined]
         # a home held back writes nothing, and may share its id with the machine whose team this is (§4.4c)
