@@ -236,11 +236,12 @@ async def test_a_snooze_of_a_fork_pr_row_is_accepted_and_sets_it_aside(agent):
     from shiftlead.ui.app import fork_pr_rows, inbox_sections
 
     await park_ticks(agent)
+    until = (now() + timedelta(days=30)).date().isoformat()  # a snooze that has ended sets nothing aside
     async with LocalClient() as person:
-        got = await person.call("attention_snooze", id="fork_pr:samscrape:901", kind="fork_pr", until="2030-01-01")
-    assert got["row"] == "fork_pr:samscrape:901|fork_pr" and agent.attention_snoozed[got["row"]] == "2030-01-01"
+        got = await person.call("attention_snooze", id="fork_pr:samscrape:901", kind="fork_pr", until=until)
+    assert got["row"] == "fork_pr:samscrape:901|fork_pr" and agent.attention_snoozed[got["row"]] == until
     (row,) = fork_pr_rows({"/r/samscrape": reading("/r/samscrape", fork_row())}, [], "kmaster", now())
-    s = inbox_sections([], states=[row], attention_snoozed={got["row"]: "2030-01-01T00:00:00+00:00"})
+    s = inbox_sections([], states=[row], attention_snoozed={got["row"]: f"{until}T00:00:00+00:00"})
     assert s["needs"] == [] and [e["row"] for e in s["snoozed"]] == ["fork_pr"]
 
 
