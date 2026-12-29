@@ -2,22 +2,29 @@
  "id": "TD-4356",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "review",
- "holder": "ao-shiftlead-review-td-4356",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "build-td-4356-check",
  "pr": 7302,
- "entered_at": "2026-12-29T17:56:11Z",
+ "entered_at": "2026-12-29T17:59:08Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
  "asked": null,
  "answer": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "9586771ebe133de706b250bcf1818df6fc5df83e",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -67,6 +74,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T17:56:11Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Every Done when holds, checked on the machine at 9586771: no People: line on main's board README; the main checkout took #7205 at 2026-12-28T01:42Z; the home's log since holds no 'names no person to ask'; the stage pass wrote shiftlead's seat record at 19:28Z; the stage ends of TD-4486, TD-4489 and TD-4494 are on their records; ledgerboard, agent-cadence and guardians-devenv have each taken their line out. minor: the archived entry's Resolved line has the date alone, with no pull request or pointer (cadence 2.8), and the Fix it replaced is gone; #7205 is named in the Log, so nothing is lost.",
+   "by": "ao-shiftlead-review-td-4356",
+   "to": "protected-read",
+   "head": "9586771ebe133de706b250bcf1818df6fc5df83e",
+   "findings": {
+    "all": 1,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-review-td-4356",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-opus-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T17:57:25Z",
+    "ended": "2026-12-29T17:59:08Z",
+    "models": {
+     "claude-opus-5-6": {
+      "cache_read": 275371,
+      "cache_write": 64024,
+      "input": 10,
+      "output": 3679,
+      "turns": 5,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.6409
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T17:59:08Z"
   }
  ],
  "intent": null,
