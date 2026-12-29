@@ -74,9 +74,14 @@ def test_a_folder_removed_during_the_walk_is_passed_over(tmp_path, monkeypatch):
         return real(path)
 
     monkeypatch.setattr(os, "scandir", scandir)
-    # `rglob` holds its own reference to `scandir`, taken at import: it is handed the same one, so both meet the loss
-    monkeypatch.setattr(glob._StringGlobber, "scandir", staticmethod(scandir))
-    for walk in (_transcripts, lambda r: _rglob(Path(r))):
+    walks = [_transcripts]
+    # 3.13's `rglob` holds its own reference to `scandir`, taken at import: it is handed the same one, so both meet the
+    # loss. 3.12 has no such class, and there only the walk is read.
+    globber = getattr(glob, "_StringGlobber", None)
+    if globber is not None:
+        monkeypatch.setattr(globber, "scandir", staticmethod(scandir))
+        walks.append(lambda r: _rglob(Path(r)))
+    for walk in walks:
         _tree(root, "gone/b.jsonl", "ok/a.jsonl")
         assert walk(str(root)) == [str(root / "ok" / "a.jsonl")]
         assert not (root / "gone").exists()
