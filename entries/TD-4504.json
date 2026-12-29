@@ -2,17 +2,18 @@
  "id": "TD-4504",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4504",
+ "stage": "second-read",
+ "holder": null,
  "branch": "design-td-4504",
  "pr": 7312,
- "entered_at": "2026-12-29T19:13:47Z",
+ "entered_at": "2026-12-29T19:16:50Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 1,
+  "first-read:ship": 1
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,9 +21,9 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "182118f3cde123110fb54488ce2fd05548ab34b0",
+   "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
    "stage": "first-read",
-   "outcome": "changes-wanted"
+   "outcome": "ship"
   }
  },
  "history": [
@@ -152,6 +153,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T19:13:47Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "ship",
+   "reason": "Read at bccad3ec. 5 findings, all minor, to carry into the builds. 1) TD-4602 never bumps the agent-cadence pin and does not wait on TD-4601, which does: doc_check.py and the [docs] keys are not at today's pin. 2) docs/briefs/auditor.md's docs-audit part says to read the range's diffs 'and nothing else' and the repo's part wins; TD-4601 step 4 should say to change it. 3) Prompt files over the 5,000 default (src/shiftlead/team_skill.md 8,303, feedback.md 7,198, briefs/grinder.md 6,718, manager.md 5,263) are read whole by a command or a launch, yet neither the default skip nor TD-4602's zeros name them, so a split would be filed as a documents build. 4) Bulleted bold items open no section, so docs/design/4.4-host-agent.md is one section of 125,747 words, and the report's 'title of its longest part' means nothing for a section row (also in agent-cadence#TD-478). 5) 'reads two documents at most' is untrue: each 'said elsewhere' and each unnamed part means reading further documents.",
+   "by": "ao-shiftlead-first-read-td-4504",
+   "to": "second-read",
+   "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
+   "findings": {
+    "all": 5,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4504",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T19:14:15Z",
+    "ended": "2026-12-29T19:16:50Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 504621,
+      "cache_write": 81754,
+      "input": 14,
+      "output": 7135,
+      "turns": 7,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.4488
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 30,
+      "output": 19352,
+      "cache_read": 1622063,
+      "cache_write": 129792,
+      "turns": 15,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.875
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T19:16:50Z"
   }
  ],
  "intent": null,
