@@ -5,18 +5,25 @@
  "object": "7187",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7187",
+ "stage": "build",
+ "holder": null,
  "branch": "td4360-tests-audit-findings",
  "pr": 7187,
- "entered_at": "2026-12-29T00:28:37Z",
+ "entered_at": "2026-12-29T00:30:54Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:changes-wanted": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "b9d4cf31825e52a2626e08be5030e6f27d906f8a",
+   "stage": "review",
+   "outcome": "changes-wanted"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "b9d4cf31825e52a2626e08be5030e6f27d906f8a",
    "at": "2026-12-29T00:28:37Z"
+  },
+  {
+   "from": "review",
+   "outcome": "changes-wanted",
+   "reason": "Read at b9d4cf318. This pull request must not merge as it is. 4 findings, 2 blocking. 1. build-changing: it is held. It is a draft, held at Paul's word (comment of 2026-12-28T22:15:30Z: \"Please do not merge it or run its precheck\"). TD-4358 on main, Fix 7, says the same: its 45 entries are taken into grouped entries, and it is a draft \"so that they do not land as they are\". TD-4358 is blocked until 2027-01-05, for the project manager trial (TD-4485). The job's session began at 22:11Z, before the hold was posted, on the system note \"merge it or say why\". Its evidence comment does not mention the hold, and I found no later word on the pull request or the ledger that lifts it. 2. build-changing: the entries have the shape design \u00a74.9c \"Findings worked together share an entry\" replaced (TD-4407, merged 2026-12-28). None has a Group: line, so no later audit can add to them. src/shiftlead/homes.py alone is spread over eight entries, TD-4366 to TD-4373, five findings at most in each, where the limit is now 15 findings and 3 files. Merging them adds 45 entries to the clean-up TD-4358 exists to do. 3. minor: TD-4364's Location still names src/sessionorc/agent_tick.py, whose only finding was dropped. 4. minor: every Fix says \"each finding below\", and the findings stand above it. What to do: nothing to the entries here. Do not regroup them on this branch, mark it ready or merge it. Leave it a draft for TD-4358, which carries the findings over and closes it. A session handed this job again ends it `other`, saying it waits for TD-4358 until 2027-01-05; the choice is already made, so there is no new question for Paul. For TD-4358's use: the 187 findings left were compared with the code they cite at 0afc463. 181 cite text still present at this head; the other six are TD-4368's last four, TD-4385's stage_make.py:114-117 (only `again=True` added in the cited lines) and TD-4401's ticket.py:257. I read the cited lines against the claims for most of them and found no wrong one. I ran no test or mutation, so whether a newer test holds one is not checked here.",
+   "by": "ao-shiftlead-review-job-pr-7187",
+   "to": "build",
+   "head": "b9d4cf31825e52a2626e08be5030e6f27d906f8a",
+   "at": "2026-12-29T00:30:54Z"
   }
  ],
  "closed_at": null
