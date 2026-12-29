@@ -2,18 +2,19 @@
  "id": "TD-3574",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-3574",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-3574",
  "pr": 7300,
- "entered_at": "2026-12-29T17:59:03Z",
+ "entered_at": "2026-12-29T18:05:46Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "1b3dbea401da51c970f05967f41a0c0f3b443796",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "1b3dbea401da51c970f05967f41a0c0f3b443796",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T17:59:03Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at 1b3dbea4. I worked the figures out again from the recorded runs: 3823 lines to 12-28 17:01, 2826 that took one of this machine's own slots and ran, median wait 2.8 minutes, mean 4.7, 90th percentile 13, 34% past 5 minutes, 3.3% past 20, 222 hours, 190 a person's, peaks weighted by run time 3.1 GB, and each command's cores and memory. My own replay gives the table's rows: three slots 156 hours, four 24, five 4, weights passing 57, strict at 20 cores and 20 GB 27, at four slots' ceiling 8 (strict at three slots' ceiling 91 against the 93 written, a difference of how a command with no passing run is weighed). The unit's limits are 28 GB and no core quota on 24 cores, so the default is 4. The code bears out TD-4501: the default is read once at the start (agent.py), the keep returns early on a scratch home before its lock, the write skips an unmoved number, and both readers take the default without the lock. The controls row carries designed, not built; the synopsis holds its shape in 30 lines; no work is given to a model; the primer names none of this. Two minor findings, the first read's, which still stand at this head: (1) minor: the synopsis says the fourth place is yours to give and not that it raises the most the suites may load from 17.4 cores and 18 GB to 23.2 and 24, on a unit limited to 28 GB that had reached its limit. (2) minor: the entry's Not worth keeping if can be read as 2000 long waits; design section 6 means 2000 such runs whose 90th percentile is over 5 minutes.",
+   "by": "ao-shiftlead-second-read-td-3574",
+   "to": "fact-check",
+   "head": "1b3dbea401da51c970f05967f41a0c0f3b443796",
+   "findings": {
+    "all": 2,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-3574",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T18:02:18Z",
+    "ended": "2026-12-29T18:05:46Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 722978,
+      "cache_write": 74999,
+      "input": 20,
+      "output": 8917,
+      "turns": 10,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.7014
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T18:05:46Z"
   }
  ],
  "intent": null,
