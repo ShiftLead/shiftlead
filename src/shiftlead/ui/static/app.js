@@ -371,6 +371,21 @@
     return asOp && !(res && res.form_on_fail) ? AO.opAnswer(res, press) : res;
   }
   AO.act = act;
+  // A team's **Start** or **Delete** (§4.4 *A press is an operation*, TD-4309): `body` posted to `url`, as an
+  // operation where `op`, and the answer the call's return would have been. One answered *running* calls `running()`,
+  // which draws the press under way, and is waited on to its operation's end. Throws the refusal or failure's words.
+  AO.teamPost = async function (url, body, { clock, op, running }) {
+    const id = op ? AO.mintKey() : "";
+    if (op) { body = { ...body, op: id, wait: AO.OP_WAIT }; AO.opMineAdd(id); }
+    const r = await clock.fetch(url, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    let got = {}; try { got = await r.json(); } catch (e) {}
+    // A refused start created nothing (design §4.9): the agent's own message is the whole report
+    if (!r.ok) throw new Error(got.detail || r.statusText);
+    if (got.state === "running" && got.op) running();
+    return AO.opAnswer(got, { clock, msg: "" });
+  };
   // a press's answer: one answered *running* is waited on to its operation's end, whose result is the call's return
   AO.opAnswer = (res, press) => {
     if (!res || res.state !== "running" || !res.op) return res;
@@ -5724,12 +5739,38 @@
       // a folded team's header is a stop in the ring in place of its cards (§4.5a *Sessions: keys*)
       if (head) { if (b) head.tabIndex = folded ? 0 : -1; else head.removeAttribute("tabindex"); }
     });
-    // a header re-rendered for a delta must not re-arm a request in flight
-    $$("#groups .ghead [data-team-act]").forEach((b) => (b.disabled = pendingTeams.has(b.dataset.team)));
+    syncTeamPresses();
     $$("#groups .ghead [data-forget-all]").forEach((b) => (b.disabled = pendingTeams.has(b.dataset.forgetAll)));
     syncAnsweredMarks();  // …nor lose the answered-for-you mark the browser counted (§4.9b)
     syncSummaries();
     syncLineFacets();  // a fold or a swap may show or hide a card's Repo facet (TD-1189)
+  }
+  // Start, Wind down, Stop now and Delete as the presses under way leave them, on a card's header, the team page and
+  // Add entry's Start alike: one drawn again meanwhile must not re-arm a request in flight, and an operation's word
+  // goes on whichever button is on the page, and comes off it when the operation ends (§4.4 *A press is an
+  // operation*, TD-4309). Each in-place draw runs it too (`AO.drawInits`).
+  function syncTeamPresses() {
+    syncTeamDelete();
+    $$("#groups .ghead [data-team-act], #teamhead [data-team-act], #memberteamstart").forEach((b) => {
+      b.disabled = pendingTeams.has(b.dataset.team);
+      if (b.dataset.teamAct === "start" && startingTeams.has(b.dataset.team)) {
+        if (b.textContent !== TEAM_STARTING) { b.dataset.startLabel = b.textContent; b.textContent = TEAM_STARTING; }
+      } else if (b.dataset.startLabel !== undefined) {
+        b.textContent = b.dataset.startLabel; delete b.dataset.startLabel;
+      }
+    });
+  }
+  function syncTeamDelete() {
+    const b = $("#teamdelete"); if (!b) return;
+    const word = deletingTeams.get(b.dataset.team);
+    if (word !== undefined) {
+      if (b.dataset.idle === undefined) b.dataset.idle = b.disabled ? "off" : "on";  // as the server drew it
+      b.disabled = true;
+      if (word) b.textContent = word;
+    } else if (b.dataset.idle !== undefined) {
+      b.disabled = b.dataset.idle === "off"; delete b.dataset.idle;
+      b.textContent = `Delete ${b.dataset.team}`; b.dataset.armed = "";
+    }
   }
   // ---- a team's summary: its selectors (design §4.5a *team card: Repo facet*, *Answer needed /
   // Doing*, TD-176 slice 3). Every variant is in the markup; these pick which shows. The window
@@ -5838,6 +5879,15 @@
   // the header, and the fresh Stop would be pressable while the first request is still out — a
   // second wrap-up prompt to every member (review of PR #183). The team's name is the guard.
   const pendingTeams = new Set();
+  // the teams whose Start was answered *running*: a header drawn again by a delta keeps the word
+  const startingTeams = new Set();
+  const TEAM_STARTING = "starting…";
+  // Delete's presses under way, by team: the button's word, "" until answered *running* (team.js sets it)
+  const deletingTeams = new Map();
+  AO.teamDelete = (team, word) => {
+    if (word === null) deletingTeams.delete(team); else deletingTeams.set(team, word);
+    syncTeamPresses();
+  };
   // design §4.5a team card **Start** (TD-262, built by TD-265; TD-563): what every lane the start creates —
   // the members', the manager's where it has one — holds is read on
   // the press. Every lane empty opens the Start anyway / Cancel dialog in place of starting — one
@@ -5919,16 +5969,14 @@
     // Start, Wind down and Stop now each timed as `team_<its data-team-act>` (§4.5 *Responsiveness*, TD-3191)
     await AO.timePress(`team_${what}`, async (clock) => {
     try {
-      const r = await clock.fetch(url, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ now: what === "stopnow", anyway }),
+      // a Start is sent as an operation (§4.4 *A press is an operation*, TD-4309): it may wait on the code host. A
+      // refusal or a failure is thrown in the agent's words, and toasted below (design §4.5 "Errors")
+      const o = await AO.teamPost(url, { now: what === "stopnow", anyway }, {
+        clock, op: !stop, running: () => { startingTeams.add(name); syncTeamPresses(); },
       });
-      let o = {}; try { o = await r.json(); } catch (e) {}
-      // A refused start created nothing (design §4.9): the agent's own message is the whole report,
-      // in a toast, as every other RPC error on this page is (design §4.5 "Errors").
-      if (!r.ok) throw new Error(o.detail || r.statusText);
       // a concluded team's Start closed its sessions first (TD-099): said, since the cards it drew are gone
       const shut = (o.closed || []).length ? ` (closed ${(o.closed || []).map((c) => c.name).join(", ")} first)` : "";
-      AO.toast(o.text || `${name}: ${(o.sessions || []).length} session${(o.sessions || []).length === 1 ? "" : "s"} started${shut}`, true);
+      AO.toast(o.text || o.change || `${name}: ${(o.sessions || []).length} session${(o.sessions || []).length === 1 ? "" : "s"} started${shut}`, true);
       (o.moved || []).forEach((l) => AO.toast(`${name}: ${l}`, true));  // the definition's renames and removals (TD-706)
       // the busy seats the start left running (§4.9a, TD-1569): said, since the page's start returns no text
       const left = (o.left_running || []).map((x) => `${x.name} (${x.state})`);
@@ -5951,6 +5999,7 @@
       AO.toast(`${name}: ${e.message}`);
     } finally {
       pendingTeams.delete(name);
+      startingTeams.delete(name);
       btn.disabled = false;
       syncTeams();  // the button on the page now may not be the one that was pressed
       if (AO.teamHeadMoved) AO.teamHeadMoved();  // the team page's head (§4.5a *Team page: the head*, TD-2059)
@@ -9442,7 +9491,7 @@
   // later save's read overtakes answers with that read, which draws both saves' fields as written. It answers the new
   // region, or null where the read failed, and draws nothing then: the caller says what was saved where the page
   // cannot show it.
-  AO.drawInits = [];
+  AO.drawInits = [syncTeamPresses];  // a region drawn again in place holds its presses under way (TD-4309)
   AO.teamRefused = new Map();  // a team's row values its last save had refused, by team (the settings' submit)
   AO.teamSaid = new Map();  // the home's words for that refusal, said again on the card each time it is drawn
   const DRAW_FIELDS = "input, select, textarea, form, details";
@@ -12212,14 +12261,17 @@
       if (onLogin) { loginLocked = !!(memberLines().length && !underMe); applyLogin(); }
       else if (profSel) profSel.disabled = on;
     }
+    const memberStart = (team) =>
+      ` <button type="button" class="btn sm" id="memberteamstart" data-team-act="start" data-team="${esc(team)}">Start ${esc(team)}</button>`;
     function memberNote() {
       if (!mnote) return;
       const team = teamSel.value, why = lineGot ? (lineGot.why || lineGot.not_running) : "";
       memberBlocked = !!why;
-      if (why) mnote.innerHTML = `⚠ <b>${esc(why)}</b>` + (lineGot.not_running && !lineGot.why ? ` <button type="button" class="btn sm" id="memberteamstart">Start ${esc(team)}</button>` : "");
+      if (why) mnote.innerHTML = `⚠ <b>${esc(why)}</b>` + (lineGot.not_running && !lineGot.why ? memberStart(team) : "");
       else if (keepIn && keepIn.checked) mnote.textContent = "a kept member is the line's: change the line in the definition";
       else if (lineGot) mnote.textContent = `the line's next member, for this run: it ends with ${team}'s run and is never replayed`;
       else mnote.textContent = "";
+      syncTeamPresses();  // drawn again under a Start still out: its word stays
       gate();
     }
     async function loadLine(team, line) {
@@ -12260,14 +12312,20 @@
     if (keepIn) keepIn.addEventListener("change", applyMember);
     if (mnote) mnote.addEventListener("click", async (e) => {
       const b = e.target.closest("#memberteamstart"); if (!b) return;
-      const team = teamSel.value; b.disabled = true;
+      const team = teamSel.value;
+      if (pendingTeams.has(team)) return;
+      pendingTeams.add(team); syncTeamPresses();
       await AO.timePress("team_start", async (clock) => {
       try {
-        const r = await clock.fetch(`/api/teams/${encodeURIComponent(team)}/start`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
-        let o = {}; try { o = await r.json(); } catch (x) { o = {}; }
-        if (!r.ok) { mnote.innerHTML = `⚠ <b>${esc(o.detail || r.statusText)}</b>`; return; }
+        await AO.teamPost(`/api/teams/${encodeURIComponent(team)}/start`, {}, {
+          clock, op: true, running: () => { startingTeams.add(team); syncTeamPresses(); },
+        });
         lineKey = ""; applyMember();  // the line read again: the team's run now holds the member
-      } catch (x) { b.disabled = false; }
+      } catch (x) {
+        // the button stays beside the home's words, to press again; another team picked meanwhile has its own note
+        if (teamSel.value === team) mnote.innerHTML = `⚠ <b>${esc(x.message)}</b>` + memberStart(team);
+        else AO.toast(`${team}: ${x.message}`);
+      } finally { pendingTeams.delete(team); startingTeams.delete(team); syncTeamPresses(); }
       });
     });
     if (rmode) rmode.addEventListener("click", (e) => {
@@ -15688,7 +15746,7 @@
           if (!r.ok || mine !== reads) return;
           const got = new DOMParser().parseFromString(await r.text(), "text/html").querySelector("#teamhead");
           // compared as drawn (`AO.sameDrawn`): a Start or Wind down hovered once carries the `title` helps.js set
-          if (got && mine === reads && !AO.sameDrawn(teamHead, got)) teamHead.innerHTML = got.innerHTML;
+          if (got && mine === reads && !AO.sameDrawn(teamHead, got)) { teamHead.innerHTML = got.innerHTML; syncTeamPresses(); }
         } catch (e) {}  // the next read, or a reload, says it
       };
       AO.teamHeadMoved = () => [0, 3000, 10000, 30000].forEach((ms) => setTimeout(reread, ms));
