@@ -3487,9 +3487,10 @@ is agent code and needs no grant; a session doing the same work does.
   - **N** is `settings.yml`'s `scale: {suites: {<host>: <n>}}` (a whole number, 1 or more), else the host's own: the
     smaller of *half the memory limit over 3 GB* (`SUITE_GB`) and *the cores over 4*, rounded down, never below one.
     The limits are the sessions' unit's (`/sys/fs/cgroup/system.slice/shiftlead-tmux.service/`: `memory.max`, and
-    `cpu.max`'s quota over its period), and the machine's memory and cores where it sets none (`max`). On kmaster (16
-    GB, eight cores) that is 2. The host agent reads them at its start, writes the number to `limit` in the slots'
-    directory then, when the setting changes, and on a tick that finds the file gone, as nothing else does. A caller
+    `cpu.max`'s quota over its period), and the machine's memory and cores where it sets none (`max`). On kmaster (28
+    GB, 24 cores) that is 4. The host agent writes the number to `limit` in the slots' directory at its start, when the
+    number changes, and on a tick that finds the file gone, as nothing else does; its own is read as *The default
+    follows its limits* (below) says. A caller
     with no `limit` reads the same default from its own cgroup, or the nearest ancestor that sets one. The home's
     setting is for its own host; a node runs its own default. Only the live home writes the file: a host agent whose
     `SHIFTLEAD_HOME` is the default path (a symlink to it is), or one whose environment names `CADENCE_SUITE_DIR`,
@@ -3497,6 +3498,28 @@ is agent code and needs no grant; a session doing the same work does.
     directory named) shares the machine's real directory and writes nothing to it, so it never moves how many real
     suites run; its Save is kept in its own `settings.yml`, and its page and `ao doctor` say *not written*. A number lowered frees no slot held: a run past it goes
     on, and the next one waits.
+  - **The default follows its limits** (TD-3574; *designed, not built*, TD-4501: today the limits are read once, at the
+    host agent's start). The host agent reads the unit's two limits, and the machine's memory and cores, on every tick
+    and at a Save, before it settles the number, so a limit raised or lowered on the running unit moves the host's own
+    number by the next tick, with no restart. Where a number is set, the setting stands and `limit` does not move; the
+    default drawn beside it, on the Settings page and wherever the reading is shown, is the new one. A default that
+    changed is one line in the agent's log, with the words it came from. The unit's cgroup is gone for a moment while
+    the unit restarts, and the machine's larger memory is not the answer then: once a limit has been read from the unit, a
+    read that finds the unit's directory gone when it ends keeps the last default whole, until the directory is back. A
+    host whose unit never stood, such as a container, reads the machine's as it always has. A scratch home reads the
+    limits too, for its page, and still writes no file.
+  - **Every suite counts as one** (TD-3574). A slot is a slot whatever takes it: a suite has no weight by the cores or the
+    memory it uses, though they differ about tenfold in cores and more in memory. `SUITE_GB` is the average suite and
+    not the largest: over the time the slots were held in the five days measured, a suite held 3.1 GB. The line is long because the runs ask for
+    more than the machine has, which weights do not change: replayed over those days, weights that commit no more than
+    three slots can at their worst cut the waiting by two fifths but let more runs wait past 20 minutes, since a large
+    suite waits for a larger gap, while one more slot, a number the person sets, cut it by five sixths. One more slot
+    commits more of a machine that was about three quarters busy, so that is the person's choice and no rule's. Weights
+    would also need a learned figure per command, a floor and a ceiling for it, and a guard against a crowded suite
+    reading as a small one, each to be kept right in two repos. The figures are TD-3574's history. What reopens it: over
+    any seven days of `use.jsonl`, *light* suites (a command whose passing runs use, at the 90th percentile, at most 1.5
+    cores and 2 GB) hold more than a third of the slots' time, against 18% in the days measured. The first thing to
+    weigh then is one place more that only a light suite may take, which did as well as weights in the same replay and needs no sum.
   - **Memory, at the take.** `slot-0` is always taken, so one suite always runs. A higher slot is kept only if, at the
     take, the caller's own cgroup and each ancestor that sets a limit leave it `SUITE_GB` plus 1 GB, and the machine's
     available memory, and each limit the caller shares with another holder, leave it that plus `SUITE_GB` for each
@@ -3586,7 +3609,7 @@ is agent code and needs no grant; a session doing the same work does.
     the lock and waiting for a slot would wait on a precheck holding the slot and waiting for the lock. What escapes the
     lock is still counted, since each precheck takes one of the host's N slots, so a session runs at most one run the
     slots do not count, beside prechecks they do.
-  - **Not here.** Weights per repo, an order among waiters beyond *The order*'s two ranks, other repos' runs by hand, a limit across
+  - **Not here.** Weights per repo or command (*Every suite counts as one*, above), an order among waiters beyond *The order*'s two ranks, other repos' runs by hand, a limit across
     two users, and the suites of a container with its own home (the contractmatch node), which are counted in its own
     directory and beside the host's. A host with no room for one more session (TD-2512) and who sets the units' memory
     limits (TD-2515) are their own.
