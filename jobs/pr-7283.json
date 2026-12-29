@@ -5,18 +5,25 @@
  "object": "7283",
  "team": "ao-grind",
  "flow": null,
- "stage": "review",
- "holder": "ao-shiftlead-review-job-pr-7283",
+ "stage": "protected-read",
+ "holder": null,
  "branch": "td4497-docs-audit-findings",
  "pr": 7283,
- "entered_at": "2026-12-29T20:55:43Z",
+ "entered_at": "2026-12-29T20:57:24Z",
  "counts": {
-  "build:work-pushed": 1
+  "build:work-pushed": 1,
+  "review:ship": 1
  },
- "moves": 1,
- "offers": 1,
+ "moves": 2,
+ "offers": 0,
  "waits": null,
- "verdicts": {},
+ "verdicts": {
+  "review": {
+   "head": "0d4270f17715ac6eadf3ad49be925fa195ea4ea1",
+   "stage": "review",
+   "outcome": "ship"
+  }
+ },
  "history": [
   {
    "from": "build",
@@ -26,6 +33,15 @@
    "to": "review",
    "head": "0d4270f17715ac6eadf3ad49be925fa195ea4ea1",
    "at": "2026-12-29T20:55:43Z"
+  },
+  {
+   "from": "review",
+   "outcome": "ship",
+   "reason": "Read at 0d4270f17. The findings of TD-4497 and TD-4498, and the lines added to TD-4588 and TD-4589, hold against the code and the design at that commit, their causes included. Two findings, both minor: - minor: docs/ledger/TD-4588.md and TD-4589.md: each Why still says every line below was grouped from three earlier entries and looked up at 5569db915. The line this pull request adds to each came from the docs audit (the dropped TD-4499), so the Why is not true of it. - minor: docs/ledger/TD-4588.md: the new finding says team_skill.md:97 leaves out `batch` and an added audit, but the Copy help text (src/shiftlead/ui/help.py:1295, \"read, fix and measure\") leaves out the same two, and its finding and Fix ask only for how often an audit runs. A builder following the Fix would leave that text short.",
+   "by": "ao-shiftlead-review-job-pr-7283",
+   "to": "protected-read",
+   "head": "0d4270f17715ac6eadf3ad49be925fa195ea4ea1",
+   "at": "2026-12-29T20:57:24Z"
   }
  ],
  "closed_at": null
