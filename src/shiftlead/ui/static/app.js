@@ -8545,6 +8545,7 @@
     }
     // `how` "top" / "up" / "down" (an arrow, `pressed` its button) or `{before}` / `{after}` (a drop)
     async function moveCard(card, how, pressed) {
+      AO.qLayRest();  // before the first place is read (TD-4495); nothing on the Repo page
       // on a Repo page the neighbours are the repo's own (`data-scope`, TD-901) in the card's column (TD-903):
       // the Up next cards that column draws
       const q = boxOf(card), scope = (q && q.dataset.scope) || "", before = uprank(q), drawnBefore = upnext(q);
@@ -8598,6 +8599,7 @@
         if (!r.ok) { let t = r.statusText; try { t = (await r.json()).detail || t; } catch (err) {} throw new Error(t); }
         if (latest && still.landed) still.landed();
       } catch (err) {
+        AO.qLayRest();
         const at = new Map(upCards().map((c) => [c.dataset.card, c.getBoundingClientRect().top]));
         settle();
         placeCards(before, scope ? undefined : drawnBefore);
@@ -8636,6 +8638,7 @@
     }
     box.addEventListener("dragstart", (e) => {
       const g = e.target.closest && e.target.closest(".qgrip[draggable]"); if (!g) return;
+      AO.qLayRest();  // a drag reads places from its start (TD-4495)
       dragged = g.closest(".qcard"); dragged.classList.add("dragging");
       try { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragged.dataset.card); e.dataTransfer.setDragImage(dragged, 12, 12); } catch (err) {}
       // after the drag image is taken
@@ -10265,6 +10268,41 @@
     requestAnimationFrame(() => ask(run));
   };
 
+  // **What is out of the window is laid out after the paint** (design §4.5 *Responsiveness* rule 4, TD-4495). While the
+  // root carries `data-soon` (the head's script, on a load that starts at the top) the stylesheet skips what is out of
+  // the window. `qLayStep` lays out some four cards or twelve lines, in the page's order, and answers whether any is
+  // left; at the end both marks go. `data-laid` is on drawn nodes alone, never in a reading, so no compare sees it
+  const Q_SOON = "#queuelists .qcards > .qcard, #queuelists .qdline";
+  const soon = () => document.documentElement.dataset.soon !== undefined;
+  const unmark = () => {
+    delete document.documentElement.dataset.soon;
+    $$("#queuelists [data-laid]").forEach((el) => { delete el.dataset.laid; });
+  };
+  AO.qLayStep = () => {
+    if (!soon()) return false;
+    let room = 12;  // a card takes three, a line one; a line the window holds back draws nothing and takes none
+    for (const el of $$(Q_SOON)) {
+      if (el.dataset.laid !== undefined) continue;
+      if (room <= 0) return true;
+      el.dataset.laid = "";
+      if (!el.hidden) room -= el.classList.contains("qcard") ? 3 : 1;
+    }
+    unmark();
+    return false;
+  };
+  // all that is left, at once, before anything reads a card's place, moves a card, scrolls to one or keeps the page's
+  // offset: the topmost card or line in the window stays where it stands on the screen. Nothing on a page not `data-soon`
+  AO.qLayRest = () => {
+    if (!soon()) return;
+    const edge = AO.qbarEdge($("#qbar"));
+    const top = $$(Q_SOON).find((el) => { const b = el.getBoundingClientRect(); return b.height > 0 && b.bottom > edge && b.top < window.innerHeight; });
+    const was = top && top.getBoundingClientRect().top;
+    unmark();
+    if (!top) return;
+    const by = top.getBoundingClientRect().top - was;
+    if (by) window.scrollBy({ top: by, behavior: "instant" });
+  };
+
   AO.queue = function () {
     const box = $("#queuepage"); if (!box) return;
     const lists = $("#queuelists", box);
@@ -10639,6 +10677,7 @@
       const rd = el.closest("details.qread"); if (rd && !rd.open) rd.open = true;  // a Read item's fold
       const card = el.closest(".qcard");
       if (card && card.classList.contains("folded")) qc.toggleFold(card);
+      AO.qLayRest();  // a landing on a card or a row, a find's too (TD-4495)
       el.scrollIntoView({ block: "center" });
       if (ring) { $$(".qring", box).forEach((x) => x.classList.remove("qring")); el.classList.add("qring"); }
     }
@@ -11101,6 +11140,7 @@
     function patch() {
       const reading = heldReading();
       if (!reading) return;
+      AO.qLayRest();
       AO.answersRead(reading, false);
       passed = false;
       const own = AO.qPromoteSettle(lists, reading);
@@ -11261,6 +11301,7 @@
     function drawWhole(opts) {
       if (!heldReading()) return;
       opts = opts || {};
+      AO.qLayRest();
       const atTop = window.scrollY <= 0;
       const before = drawnCards();
       const edge = AO.qbarEdge(bar);
@@ -11377,6 +11418,7 @@
     function drawWindow(fresh) {
       const a = $("#qcompleted", lists), b = $("#qcompleted", fresh);
       if (!a || !b) return;
+      AO.qLayRest();
       const opened = $$(".qdline .qdbody:not([hidden])", a).map((el) => el.closest(".qdline").dataset.key);
       const al = $(".qdone", a), bl = $(".qdone", b);
       if (al && bl) {
@@ -11471,6 +11513,7 @@
       if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
       const c = a.closest(".qgroup .qcard[data-card]"), g = c && c.closest(".qgroup");
       if (!c) return;
+      AO.qLayRest();
       const cs = drawnCards();
       AO.qSess.set(CARD_FROM, { card: c.dataset.card, group: g ? g.dataset.group : "", top: c.getBoundingClientRect().top,
         after: cs.slice(cs.indexOf(c) + 1, cs.indexOf(c) + 41).map((x) => x.dataset.card) });
@@ -11528,6 +11571,7 @@
     // the reading's card for it wherever the reading holds it, else a stand-in; the line goes, and nothing else that
     // waits is released
     function restIn(fresh, html, res, q) {
+      AO.qLayRest();
       hold(fresh); const reading = fresh; readingHtml = html; readAt = Date.now(); validatedBy(res, q);
       if (AO.qLinePast(lists) !== null) drawWindow(fresh);  // the window's lines whole, in place of the stubs (TD-3331)
       const stubs = pastOf();
@@ -11632,15 +11676,23 @@
       })();
     }
     window.addEventListener("pagehide", () => {  // the entry left keeps its `qrest` and its scroll offset
+      AO.qLayRest();  // the offset kept is the whole page's (TD-4495)
       // left before the answer: the offset still waiting is written back, not where the page stands
       try { history.replaceState({ ...restMark(history.state), qy: window.scrollY, ...(waitY === null ? {} : { qy: waitY }) }, ""); } catch (err) { /* nothing kept */ }
     });
+    // a press on a card, or focus coming into one, lays that card before its menu opens (TD-4495); focus a key put
+    // there scrolls to it, and an in-page link (`#…`) the browser follows itself, so both lay all that is left
+    const layOne = (e) => { const c = soon() && e.target.closest && e.target.closest(Q_SOON); if (c) c.dataset.laid = ""; };
+    lists.addEventListener("pointerdown", layOne, true);
+    lists.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) AO.qLayRest(); else layOne(e); }, true);
+    lists.addEventListener("click", (e) => { if (e.target.closest('a[href^="#"]')) AO.qLayRest(); }, true);
     // the page as served is the first reading (TD-1761)
     readingHtml = servedHtml;
     if ($("#qcounts", lists)) {  // not parsed here: the first idle step's, or whoever needs it first (TD-4494)
       unparsed = servedHtml; tag = lists.dataset.etag || ""; readFind = new URLSearchParams(location.search).get("find") || "";
-      AO.idleSteps([() => finishServed(performance.now() + 15)]);
     }
+    // the served reading first, then what is out of the window (§4.5 *Responsiveness* rule 4, TD-4494, TD-4495)
+    AO.idleSteps([...(unparsed === null ? [] : [() => finishServed(performance.now() + 15)]), AO.qLayStep]);
     if (bootRest) {
       keepRest = true;
       document.documentElement.dataset.qpend = "1";

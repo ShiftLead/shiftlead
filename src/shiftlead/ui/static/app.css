@@ -1455,6 +1455,12 @@ mark.findmark { background: var(--alarm-bg); color: inherit; border-radius: 2px;
    a grey dashed one; nothing is red. The rank number is large at a quarter strength in its own column. */
 .qcards { border: 1px solid var(--line); border-radius: 6px; background: var(--card); overflow: hidden; }
 .qcard { border-top: 1px solid var(--line); border-left: 3px solid transparent; }
+/* design §4.5 *Responsiveness* rule 4 *What is out of the window is laid out after the paint* (TD-4495): while the
+   root carries `data-soon`, a card in a group's list and a completed line are skipped where they are out of the window,
+   at a stand-in height, until an idle step or `AO.qLayRest` marks them `data-laid`. For the load alone: kept for good,
+   the containment would cut off a ⋯'s menu at its card's edge */
+html[data-soon] #queuelists .qcards > .qcard:not([data-laid]) { content-visibility: auto; contain-intrinsic-block-size: auto 130px; }
+html[data-soon] #queuelists .qdline:not([data-laid]) { content-visibility: auto; contain-intrinsic-block-size: auto 36px; }
 .qcard:first-child { border-top: 0; }
 .qcard.g-in_progress { border-left-color: var(--working); }
 .qcard.g-waiting { border-left-color: var(--waiting); }
