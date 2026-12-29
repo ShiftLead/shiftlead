@@ -25,10 +25,12 @@
   "reason": "Filed TD-4604, TD-4605, TD-4606, TD-4607, TD-4608, TD-4609. Added findings to TD-4515, TD-4525, TD-4550, TD-4554, TD-4561, TD-4562, TD-4565, TD-4567, TD-4572, TD-4575, TD-4579, TD-4580, TD-4581."
  },
  "filing": 7313,
- "filing_head": "28847c2843bba74f40362872faa23f0723937423",
- "filing_merge": {
-  "since": "2026-12-29T19:10:05Z"
+ "filing_gate": {
+  "at": "2026-12-29T20:10:20Z",
+  "outcome": "unread",
+  "reason": "no reading for an hour: the merge gate gave no reading"
  },
+ "filing_head": "28847c2843bba74f40362872faa23f0723937423",
  "given_back": 7187,
  "handed": [
   {
