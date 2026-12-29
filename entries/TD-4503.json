@@ -2,17 +2,17 @@
  "id": "TD-4503",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "first-read",
- "holder": "ao-shiftlead-first-read-td-4503",
+ "stage": "design",
+ "holder": null,
  "branch": "design-td-4503",
  "pr": 7310,
- "entered_at": "2026-12-29T19:10:10Z",
+ "entered_at": "2026-12-29T19:14:51Z",
  "counts": {
   "design:work-pushed": 2,
-  "first-read:changes-wanted": 1
+  "first-read:changes-wanted": 2
  },
- "moves": 3,
- "offers": 1,
+ "moves": 4,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -20,7 +20,7 @@
  "answer": null,
  "verdicts": {
   "first-read": {
-   "head": "f1e9ed4ca7a17bcc26ff42096bd05661475e561b",
+   "head": "48408a5c0a587d173586910a9455221be191f88b",
    "stage": "first-read",
    "outcome": "changes-wanted"
   }
@@ -152,6 +152,59 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T19:10:10Z"
+  },
+  {
+   "from": "first-read",
+   "outcome": "changes-wanted",
+   "reason": "TD-4503 first read of #7310 at 48408a5c0: changes wanted. 5 findings, 1 build-changing, 4 minor. All read from the code, none run. 1. BUILD-CHANGING: a team that fails alone is not at a standstill. \u00a74.9d says a pass that cannot read what it needs \"offers no stage, merges nothing and starts no audit\", the head's line says \"Nothing has moved for this team since then\", and the alert says \"nothing has moved since 05:02\". This holds where the whole repo's read returns early (stage_tick.run returns None). It does not hold for a team left out of `holds` (branches or job records unreadable, flow copy unreadable or not stored): run() still calls _jobs and _audits. _audits takes every started team with no test that it was read (stage_tick.py, _audits; read_rooms' docstring says the audits take their room \"even where its stage sweeps have no reading\"), and it is handed gate_land, which merges an accepted filing pull request. So such a team's audits can start and merge under a head that says nothing has moved. Fix: either say only what stops (no entry is offered or carried on, none of its entries is merged) in \u00a74.9d, the line, the alert, the synopsis and TD-4597/4598, or say the pass holds its audits and jobs too and put that in TD-4597. 2. minor: \"a Start of a team whose fault already stood is so told\" (\u00a74.9d, the \u00a74.5a row, the synopsis) is not so where another started team of the same repo already has the row standing. The key stage_fault:<repo> is already in `notified`, so _notify_pass sends nothing. Say \"where it makes the row come to stand\". 3. minor: `ao team list` rows of a team that org.yml or .shiftlead.yml defines come from teamrun.rows and print \"n live\" or \"stopped\"; they never read `_team_head`. \u00a74.7 and TD-4597 want the same word and line there, but TD-4597's Fix points at the head's readers and its Location omits teamrun.py. Name the defined rows. 4. minor: the code mapping goes by exception class, and StateError also covers StateRefused (the forge refuses the push to the state branch), which makes a team unread pass after pass through put_flow. It would read \"could not read branches or pull requests\", cure \"it ends by itself if the host was down\". Give it its own words or name it as `fault`. 5. minor: TD-4503's Worth keeping. \"Stores or adds\" lists writes at first failure, fault, reason change and end, but the record also changes at the second and third pass (`passes`). \"Not worth keeping if\" counts the alert from the log, whose lines are per team and include teams not started (their part is kept and never alerted), so it overcounts.",
+   "by": "ao-shiftlead-first-read-td-4503",
+   "to": "design",
+   "head": "48408a5c0a587d173586910a9455221be191f88b",
+   "findings": {
+    "all": 5,
+    "blocking": 1
+   },
+   "run": {
+    "session": "ao-shiftlead-first-read-td-4503",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-sonnet-5-6",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T19:12:11Z",
+    "ended": "2026-12-29T19:14:51Z",
+    "models": {
+     "claude-sonnet-5-6": {
+      "cache_read": 1264065,
+      "cache_write": 150272,
+      "input": 24,
+      "output": 16884,
+      "turns": 12,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 0.8964
+      }
+     }
+    },
+    "spent_before": {
+     "claude-sonnet-5-6": {
+      "input": 34,
+      "output": 17525,
+      "cache_read": 2003754,
+      "cache_write": 170894,
+      "turns": 17,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.0593
+      }
+     }
+    },
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T19:14:51Z"
   }
  ],
  "intent": null,
