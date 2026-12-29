@@ -2,18 +2,19 @@
  "id": "TD-4504",
  "team": "ao-grind",
  "flow": "design-wise",
- "stage": "second-read",
- "holder": "ao-shiftlead-second-read-td-4504",
+ "stage": "fact-check",
+ "holder": null,
  "branch": "design-td-4504",
  "pr": 7312,
- "entered_at": "2026-12-29T19:16:50Z",
+ "entered_at": "2026-12-29T19:21:12Z",
  "counts": {
   "design:work-pushed": 2,
   "first-read:changes-wanted": 1,
-  "first-read:ship": 1
+  "first-read:ship": 1,
+  "second-read:ship": 1
  },
- "moves": 4,
- "offers": 1,
+ "moves": 5,
+ "offers": 0,
  "waits": null,
  "blocked": null,
  "answers": null,
@@ -23,6 +24,11 @@
   "first-read": {
    "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
    "stage": "first-read",
+   "outcome": "ship"
+  },
+  "second-read": {
+   "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
+   "stage": "second-read",
    "outcome": "ship"
   }
  },
@@ -206,6 +212,47 @@
     "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
    },
    "at": "2026-12-29T19:16:50Z"
+  },
+  {
+   "from": "second-read",
+   "outcome": "ship",
+   "reason": "Read at bccad3ec. The text holds against the code and my own counts (35 design sections over 3,000 words; README 3,676 words; 6,742 files; the cause form passes cause_problem). 3 findings, all minor, to carry into the builds, beside the first read's five, which still stand. 1) AGENTS.md is 3,054 words against its 2,000 default, and neither the design nor TD-4602 says so: the audit's first run files it at Medium, while TD-4603 step 8 adds to it; TD-4602 should set its line or say the entry is wanted. 2) A longest part with no title (text before the first heading, or a document with no heading) leaves the length finding's cause a bare path, which cause_problem in src/shiftlead/stage_audit_filing.py refuses; the design and TD-4601 step 3 should say what the cause is then. 3) The design does not say whether the default line \"README.md\" matches at the root alone or at any depth; docs/decisions/2026-11-12-design-trial/baseline/README.md is 1,498 words, so two builders of agent-cadence#TD-478 could judge it by 1,500 or by 0.",
+   "by": "ao-shiftlead-second-read-td-4504",
+   "to": "fact-check",
+   "head": "bccad3ece5c3d1091dceb1da6de6e8027fe5a8a9",
+   "findings": {
+    "all": 3,
+    "blocking": 0
+   },
+   "run": {
+    "session": "ao-shiftlead-second-read-td-4504",
+    "team": "ao-grind",
+    "flow": "design-wise",
+    "model": "claude-fable-5-2",
+    "tool": "claude-code",
+    "tool_version": "2.1.358 (Claude Code)",
+    "login": "claude-code:default",
+    "login_moves": [],
+    "started": "2026-12-29T19:18:31Z",
+    "ended": "2026-12-29T19:21:12Z",
+    "models": {
+     "claude-fable-5-2": {
+      "cache_read": 577755,
+      "cache_write": 82031,
+      "input": 16,
+      "output": 9953,
+      "turns": 8,
+      "unweighed": 0,
+      "figure": {
+       "\u2248$": 1.8263
+      }
+     }
+    },
+    "spent_before": {},
+    "asks": 0,
+    "flow_hash": "b28ab86a7cc1b85cb15e4e2af1afdcc070d2d1ebd3e54c4b4a27f1116d03bc31"
+   },
+   "at": "2026-12-29T19:21:12Z"
   }
  ],
  "intent": null,
